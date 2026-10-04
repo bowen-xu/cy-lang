@@ -1,5 +1,30 @@
 # Cy 语法设计实现审计
 
+### 2026-10-04 PRE-002 TypeFlow summary materialization collaborator boundary
+
+- `typeflow/engine_summary_materialization.py` 的 summary return/index/field、static container fact 和 ownership 协作者已显式绑定，移除 48 个 protected-use warnings；BasedPyright、Ruff、compileall 通过，summary 精准回归 `158 passed / 54 subtests`，提交 `77f6c386`。
+- 本批次只收窄 summary materialization 的跨职责调用边界，不改变 summary return/index/field、ownership、语法定义、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+
+### 2026-10-04 PRE-002 TypeFlow set mutation collaborator boundary
+
+- `typeflow/engine_set_mutation.py` 的 static set update/binary/relation、membership、container fact replacement 和 ownership 协作者已显式绑定，移除 47 个 protected-use warnings；BasedPyright、Ruff、compileall 通过，set 精准回归 `82 passed / 13 subtests`，提交 `87502401`。
+- 本批次只收窄 set mutation 的跨职责调用边界，不改变静态 set facts、membership、ownership、语法定义、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+
+### 2026-10-04 PRE-002 TypeFlow analysis orchestration collaborator boundary
+
+- `typeflow/engine_analysis.py` 的 module initialization、CFG build/analyze、exception route、summary seed 和 policy/lowering 协作者已显式绑定，移除 46 个 protected-use warnings；BasedPyright、Ruff、compileall 通过，完整 TypeFlow 单元回归 `2129 passed / 383 subtests`，提交 `b5bb2640`。
+- 本批次只收窄分析编排的跨职责调用边界，不改变 module initialization、CFG/exception route、summary seed、语法定义、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+
+### 2026-10-04 PRE-002 TypeFlow expression-dispatch collaborator boundary
+
+- `typeflow/engine_expression_dispatch.py` 的 literal/pattern/call/access/operator/ref/type-object 分派协作者已显式绑定，移除 46 个 protected-use warnings；BasedPyright、Ruff、compileall 通过，完整 TypeFlow 单元回归 `2129 passed / 383 subtests`，提交 `5adc6f96`。
+- 本批次只收窄表达式总分派的跨职责调用边界，不改变表达式推导、语法定义、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+
+### 2026-10-04 PRE-002 TypeFlow function-key collaborator boundary
+
+- `typeflow/engine_function_keys.py` 的函数注册、泛型特化、cref 自动绑定、参数窄化和 declared-storage coercion 协作者已显式绑定，移除 44 个 protected/unknown/implicit-concat warnings；BasedPyright、Ruff、compileall 通过，function-key/generic/cref 精准回归 `45 passed`，提交 `f6aca36d`。
+- 本批次只收窄函数 key 与参数窄化的跨职责调用边界，不改变泛型特化、cref/ownership、语法定义、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+
 ### 2026-10-04 PRE-002 TypeFlow lazy iterator effects collaborator boundary
 
 - `typeflow/engine_lazy_iterator_effects.py` 的 current/pending/remaining group、next normal/stop 和 batch effect 协作者已显式绑定，并补齐 next host contract；BasedPyright、Ruff、compileall 通过，lazy iterator 精准回归 `34 passed`，提交 `6117fe55`。

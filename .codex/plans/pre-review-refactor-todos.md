@@ -6,7 +6,7 @@
 
 > 当前节奏：先处理可批量验证的 `typeflow/`、`tools/` 规范和 facade 边界，再处理高风险 composition root 与长函数；生成代码和 `lljit/` 子模块仍不在范围内。当前优先收口，复杂低收益项保留为明确 deferred。
 
-> 2026-10-04 当前快照：本清单已完成 `214 / 224` 个可独立验证条目（约 `95.5%`）；TypeFlow 全量 BasedPyright 为 `5 errors / 5,810 warnings / 0 notes`，warnings 继续按职责闭包批次收口。三大 composition root 完整 feature analyzer/lowerer/collaborator 迁移、特殊长函数/大模块拆分和最终 PRE-013 ABI/LLJIT/native 门禁仍未完成。
+> 2026-10-04 当前快照：本清单已完成 `214 / 224` 个可独立验证条目（约 `95.5%`）；TypeFlow 全量 BasedPyright 为 `5 errors / 5,579 warnings / 0 notes`，warnings 继续按职责闭包批次收口。三大 composition root 完整 feature analyzer/lowerer/collaborator 迁移、特殊长函数/大模块拆分和最终 PRE-013 ABI/LLJIT/native 门禁仍未完成。
 
 本次统计明确排除：
 
@@ -5834,3 +5834,18 @@ unary/membership 精准回归 `123 passed / 15 subtests`，提交 `346415e0`；�
 2026-10-04 PRE-002 TypeFlow lazy iterator effects collaborator boundary：为 `engine_lazy_iterator_effects.py` 的 current/pending/remaining group、next
 normal/stop 和 batch effect 协作者显式绑定，并补齐 next host contract；BasedPyright、Ruff、compileall 通过，lazy iterator 精准回归 `34 passed`，
 提交 `6117fe55`；当前 TypeFlow 快照为 `5 errors / 5,810 warnings`。
+2026-10-04 PRE-002 TypeFlow function-key collaborator boundary：为 `engine_function_keys.py` 的函数注册、泛型特化、cref 自动绑定、参数窄化和
+declared-storage coercion 协作者显式绑定，移除 44 个 protected/unknown/implicit-concat warnings；BasedPyright、Ruff、compileall 通过，
+function-key/generic/cref 精准回归 `45 passed`，提交 `f6aca36d`；当前 TypeFlow 快照为 `5 errors / 5,766 warnings`。
+2026-10-04 PRE-002 TypeFlow expression-dispatch collaborator boundary：为 `engine_expression_dispatch.py` 的 literal/pattern/call/access/
+operator/ref/type-object 分派协作者显式绑定，移除 46 个 protected-use warnings；BasedPyright、Ruff、compileall 通过，完整 TypeFlow 单元回归
+`2129 passed / 383 subtests`，提交 `5adc6f96`；当前 TypeFlow 快照为 `5 errors / 5,720 warnings`。
+2026-10-04 PRE-002 TypeFlow analysis orchestration collaborator boundary：为 `engine_analysis.py` 的 module initialization、CFG build/analyze、
+exception route、summary seed 和 policy/lowering 协作者显式绑定，移除 46 个 protected-use warnings；BasedPyright、Ruff、compileall 通过，完整
+TypeFlow 单元回归 `2129 passed / 383 subtests`，提交 `b5bb2640`；当前 TypeFlow 快照为 `5 errors / 5,674 warnings`。
+2026-10-04 PRE-002 TypeFlow set mutation collaborator boundary：为 `engine_set_mutation.py` 的 static set update/binary/relation、membership、
+container fact replacement 和 ownership 协作者显式绑定，移除 47 个 protected-use warnings；BasedPyright、Ruff、compileall 通过，set 精准回归
+`82 passed / 13 subtests`，提交 `87502401`；当前 TypeFlow 快照为 `5 errors / 5,627 warnings`。
+2026-10-04 PRE-002 TypeFlow summary materialization collaborator boundary：为 `engine_summary_materialization.py` 的 summary return/index/field、
+static container fact 和 ownership 协作者显式绑定，移除 48 个 protected-use warnings；BasedPyright、Ruff、compileall 通过，summary 精准回归
+`158 passed / 54 subtests`，提交 `77f6c386`；当前 TypeFlow 快照为 `5 errors / 5,579 warnings`。

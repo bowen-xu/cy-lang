@@ -15,7 +15,7 @@
 
 - 最近更新：2026-10-04
 - 当前阶段：全仓手写 Python coding-standard strict 已绿；HIR declaration、MIR session、TypeFlow field/summary/tools 边界继续按职责闭包收口；最终 PRE-013 长测仍待执行
-- 最新静态收口快照（2026-10-04）：coding-standard `980 modules / 0 findings`；`basedpyright typeflow` 为 `5 errors / 5,810 warnings`，`cyc` 的生成 parser/registry 边界错误仍排除在人工债务外，warnings 仍有库存，不宣称全仓 0/0。
+- 最新静态收口快照（2026-10-04）：coding-standard `980 modules / 0 findings`；`basedpyright typeflow` 为 `5 errors / 5,579 warnings`，`cyc` 的生成 parser/registry 边界错误仍排除在人工债务外，warnings 仍有库存，不宣称全仓 0/0。
 - 依赖/ownership 快照：`599 modules / 2,264 edges / 0 SCC / 0 forbidden stage edges`；feature ownership `0 findings`。MIR EH + exception integration 仍保持既有通过记录。
 - 仍明确 deferred：TypeInferrer/MirLowerer/LLVMCodeGen 完整 session/collaborator 迁移、特殊长函数、大模块实际拆分，以及最终 compiler/ABI/LLJIT/native 全量门禁。
 - 总体目标：系统 review 并改进编译器代码，同时用可运行的 Cy 例子固化语言行为和关键边界。
@@ -2975,3 +2975,18 @@ unary/membership 精准回归 `123 passed / 15 subtests`，提交 `346415e0`。�
 2026-10-04 PRE-002 TypeFlow lazy iterator effects collaborator boundary：为 `engine_lazy_iterator_effects.py` 的 current/pending/remaining group、next
 normal/stop 和 batch effect 协作者显式绑定，并补齐 next host contract；验证 BasedPyright、Ruff、compileall 与 lazy iterator 精准回归 `34 passed`，
 提交 `6117fe55`。不改变 TypeFlow/HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+2026-10-04 PRE-002 TypeFlow function-key collaborator boundary：为 `engine_function_keys.py` 的函数注册、泛型特化、cref 自动绑定、参数窄化和
+declared-storage coercion 协作者显式绑定，移除 44 个 protected/unknown/implicit-concat warnings；验证 BasedPyright、Ruff、compileall 与
+function-key/generic/cref 精准回归 `45 passed`，提交 `f6aca36d`。不改变 TypeFlow/HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+2026-10-04 PRE-002 TypeFlow expression-dispatch collaborator boundary：为 `engine_expression_dispatch.py` 的 literal/pattern/call/access/operator/
+ref/type-object 分派协作者显式绑定，移除 46 个 protected-use warnings；验证 BasedPyright、Ruff、compileall 与完整 TypeFlow 单元回归
+`2129 passed / 383 subtests`，提交 `5adc6f96`。不改变 TypeFlow/HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+2026-10-04 PRE-002 TypeFlow analysis orchestration collaborator boundary：为 `engine_analysis.py` 的 module initialization、CFG build/analyze、exception
+route、summary seed 和 policy/lowering 协作者显式绑定，移除 46 个 protected-use warnings；验证 BasedPyright、Ruff、compileall 与完整 TypeFlow 单元回归
+`2129 passed / 383 subtests`，提交 `b5bb2640`。不改变 TypeFlow/HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+2026-10-04 PRE-002 TypeFlow set mutation collaborator boundary：为 `engine_set_mutation.py` 的 static set update/binary/relation、membership、container
+fact replacement 和 ownership 协作者显式绑定，移除 47 个 protected-use warnings；验证 BasedPyright、Ruff、compileall 与 set 精准回归 `82 passed / 13 subtests`，
+提交 `87502401`。不改变 TypeFlow/HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+2026-10-04 PRE-002 TypeFlow summary materialization collaborator boundary：为 `engine_summary_materialization.py` 的 summary return/index/field、static
+container fact 和 ownership 协作者显式绑定，移除 48 个 protected-use warnings；验证 BasedPyright、Ruff、compileall 与 summary 精准回归 `158 passed / 54 subtests`，
+提交 `77f6c386`。不改变 TypeFlow/HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
