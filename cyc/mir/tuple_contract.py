@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import TYPE_CHECKING, Protocol
+from typing import TYPE_CHECKING, Protocol, override
 
 from cyc.hir.nodes import HirExpression, HirTupleType, HirType
 from cyc.mir.callable_storage_abi import CallableStorageAbi
@@ -50,6 +50,7 @@ class TupleLoweringHost(LoweringHost, Protocol):
         tuple_callable_storage_abi: CallableStorageAbi | None,
     ) -> CallableStorageMetadata: ...
 
+    @override
     def _apply_projected_callable_storage_metadata(
         self,
         target: MirVar,
@@ -137,6 +138,8 @@ class TupleLoweringHost(LoweringHost, Protocol):
     ) -> MirVar: ...
 
     @property
+    @override
     def _current_block(self) -> MirBasicBlock: ...
     @_current_block.setter
+    @override
     def _current_block(self, value: MirBasicBlock) -> None: ...
