@@ -1,9 +1,14 @@
 # Cy 语法设计实现审计
 
+### 2026-10-04 PRE-002 TypeFlow builtin-call collaborator typing
+
+- `typeflow/engine_builtin_calls.py` 已将 primitive/type/print/dict/container constructor expected-type 协作者收敛为显式局部 collaborators，并将目标文件 BasedPyright 收口至 `0 errors / 0 warnings`；Ruff、compileall 与 builtin/constructor/expected 精准回归 `311 passed / 149 subtests`，提交 `8ba13c4a`。
+- 本批次只收口 builtin-call 的类型/协作边界，不改变 primitive/type/print/dict/container constructor 推导、语法定义、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+
 ### 2026-10-04 PRE-002 TypeFlow collaborator batches full regression
 
 - string/static-membership/static-container/map-filter/operator/dict-index-value 六个职责批次完成后，完整 TypeFlow 单元回归保持 `2,129 passed / 383 subtests`；该验证覆盖本轮静态类型/显式 collaborator 收口的统一行为边界。
-- 当前 TypeFlow 全量 BasedPyright 快照为 `0 errors / 3,490 warnings / 0 notes`；warnings 仍按职责闭包继续收口，未将全量 0/0 误报为完成。
+- 当前 TypeFlow 全量 BasedPyright 快照为 `0 errors / 3,377 warnings / 0 notes`；warnings 仍按职责闭包继续收口，未将全量 0/0 误报为完成。
 
 ### 2026-10-04 PRE-002 TypeFlow static-membership protocol closure
 
