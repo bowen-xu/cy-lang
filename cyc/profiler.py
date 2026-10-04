@@ -46,18 +46,19 @@ class CompilerProfileConfig:
 class NullCompilerProfiler:
     """未启用 profiling 时使用的无副作用 profiler 实现。"""
 
-    enabled = False
+    enabled: bool = False
 
     @contextmanager
     def stage(self, name: str, **meta: object) -> Generator[None, None, None]:
         """提供与真实 profiler 兼容的空阶段上下文。"""
 
+        _ = name, meta
         yield
 
     def event(self, name: str, **meta: object) -> None:
         """忽略 profiling 事件。"""
 
-        return
+        _ = name, meta
 
     def snapshot(
         self,
@@ -69,7 +70,7 @@ class NullCompilerProfiler:
     ) -> None:
         """忽略 snapshot 请求。"""
 
-        return
+        _ = name, obj, kind, meta
 
     def artifact(
         self,
@@ -81,12 +82,12 @@ class NullCompilerProfiler:
     ) -> None:
         """忽略 artifact 写入并返回空结果。"""
 
-        return
+        _ = name, content, suffix, meta
 
     def finish(self, *, status: str = "ok", error: str | None = None) -> None:
         """忽略 profiling 完成事件。"""
 
-        return
+        _ = status, error
 
 
 NULL_COMPILER_PROFILER = NullCompilerProfiler()
@@ -115,7 +116,19 @@ def create_compiler_profiler(
 class CompilerProfiler:
     """记录编译阶段、事件、snapshot 与 artifact 的 JSON-first profiler。"""
 
-    enabled = True
+    enabled: bool = True
+    command: str
+    filepath: str
+    opt_level: int
+    config: CompilerProfileConfig
+    started_at: str
+    _started_perf: float
+    _stage_counter: int
+    _snapshot_counter: int
+    _artifact_counter: int
+    run_dir: Path
+    snapshots_dir: Path
+    artifacts_dir: Path
 
     def __init__(
         self,
@@ -187,7 +200,7 @@ class CompilerProfiler:
             record["duration_ms"] = round(
                 (time.perf_counter() - started_perf) * 1000.0, 3
             )
-            self._stage_stack.pop()
+            _ = self._stage_stack.pop()
 
     def event(self, name: str, **meta: object) -> None:
         """记录当前阶段中的结构化 profiler 事件。"""
@@ -253,9 +266,9 @@ class CompilerProfiler:
             / f"{self._artifact_counter:03d}-{safe_name(name)}{suffix}"
         )
         if isinstance(content, bytes):
-            path.write_bytes(content)
+            _ = path.write_bytes(content)
         else:
-            path.write_text(content, encoding="utf-8")
+            _ = path.write_text(content, encoding="utf-8")
         stat = path.stat()
         entry = {
             "name": name,
@@ -298,7 +311,7 @@ class CompilerProfiler:
                 latest.unlink()
             latest.symlink_to(self.run_dir)
         except OSError:
-            latest.write_text(str(self.run_dir), encoding="utf-8")
+            _ = latest.write_text(str(self.run_dir), encoding="utf-8")
 
     def _write_text_summary(self, profile: Mapping[str, object]) -> None:
         lines = [
@@ -312,6 +325,6 @@ class CompilerProfiler:
         for stage in cast(list[dict[str, object]], profile["stages"]):
             indent = "  " if stage["parent_id"] is not None else ""
             lines.append(f"{indent}- {stage['name']}: {stage['duration_ms']} ms")
-        (self.run_dir / "profile.txt").write_text(
+        _ = (self.run_dir / "profile.txt").write_text(
             "\n".join(lines) + "\n", encoding="utf-8"
         )
