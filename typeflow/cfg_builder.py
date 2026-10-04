@@ -60,6 +60,12 @@ from typeflow.model import (
 __all__: list[str] = ["CFGBuilder"]
 
 
+def _never_stops(_value: Expr | Stmt) -> bool:
+    """表示当前表达式不会触发 StopIteration 分支。"""
+
+    return False
+
+
 class CFGBuilder:
     """构造独立 TypeFlow IR 的控制流图。"""
 
@@ -72,8 +78,8 @@ class CFGBuilder:
     ) -> None:
         self._blocks: dict[BlockId, BasicBlock] = {}
         self._edges: list[Edge] = []
-        self._next_id = 0
-        self._next_temp = 0
+        self._next_id: int = 0
+        self._next_temp: int = 0
         self._loop_stack: list[tuple[BlockId, BlockId]] = []
         self._for_break_stack: list[BlockId] = []
         self._exception_stack: list[
@@ -81,11 +87,15 @@ class CFGBuilder:
         ] = []
         self._control_finally_stack: list[ControlFinally] = []
         self._case_cleanup_stack: list[tuple[str, ...]] = []
-        self._stop_iteration_expr = stop_iteration_expr or (lambda _: False)
-        self._condition_stop_iteration_expr = (
+        self._stop_iteration_expr: TypingCallable[[Expr | Stmt], bool] = (
+            stop_iteration_expr or _never_stops
+        )
+        self._condition_stop_iteration_expr: TypingCallable[[Expr], bool] = (
             condition_stop_iteration_expr or self._stop_iteration_expr
         )
-        self._exception_route = exception_route or conservative_exception_route
+        self._exception_route: TypingCallable[
+            [Expr | None, tuple[ExceptHandler, ...]], ExceptionRoute
+        ] = exception_route or conservative_exception_route
 
     def build(self, statements: Iterable[Stmt]) -> ControlFlowGraph:
         """提供 TypeFlow 的 build 操作。"""
@@ -359,7 +369,7 @@ class CFGBuilder:
 
         self._loop_stack.append((header, after_loop))
         body_exits = self._build_sequence(stmt.body, (body_entry,))
-        self._loop_stack.pop()
+        _ = self._loop_stack.pop()
         for block_id in body_exits:
             self._add_edge(block_id, header)
         return (after_loop,)
@@ -385,8 +395,8 @@ class CFGBuilder:
         self._loop_stack.append((repeat_header, after_loop))
         self._for_break_stack.append(after_loop)
         body_exits = self._build_sequence(stmt.body, (body_entry,))
-        self._for_break_stack.pop()
-        self._loop_stack.pop()
+        _ = self._for_break_stack.pop()
+        _ = self._loop_stack.pop()
         for block_id in body_exits:
             self._add_edge(block_id, repeat_header)
         return (after_loop,)
@@ -406,9 +416,9 @@ class CFGBuilder:
             try_exits = self._build_sequence(stmt.try_body, (try_entry,))
         finally:
             if finally_body:
-                self._control_finally_stack.pop()
+                _ = self._control_finally_stack.pop()
             if handler_entries or finally_body:
-                self._exception_stack.pop()
+                _ = self._exception_stack.pop()
 
         handler_exits: tuple[BlockId, ...] = ()
         if handler_entries:
@@ -427,8 +437,8 @@ class CFGBuilder:
                     exits.extend(self._build_sequence(handler.body, (current_handler_entry,)))
                 finally:
                     if finally_body:
-                        self._control_finally_stack.pop()
-                        self._exception_stack.pop()
+                        _ = self._control_finally_stack.pop()
+                        _ = self._exception_stack.pop()
             handler_exits = tuple(exits)
 
         all_exits = (*try_exits, *handler_exits)
@@ -653,7 +663,7 @@ class CFGBuilder:
         try:
             return self._build_sequence(lowered, current)
         finally:
-            self._case_cleanup_stack.pop()
+            _ = self._case_cleanup_stack.pop()
 
     def _match_case_condition(self, stmt: Match, case: MatchCase) -> Expr | None:
         if case.type_name is not None:
@@ -706,7 +716,7 @@ class CFGBuilder:
             exits = self._build_sequence(body, current)
         finally:
             if bound_names:
-                self._case_cleanup_stack.pop()
+                _ = self._case_cleanup_stack.pop()
         if not exits or not bound_names:
             return exits
         cleanup_exits: list[BlockId] = []
@@ -793,7 +803,7 @@ class CFGBuilder:
         finally_entry = self._active_control_finally(loop_jump=loop_jump)
         if finally_entry is None:
             return current
-        self._control_finally_stack.pop()
+        _ = self._control_finally_stack.pop()
         current_try = self._pop_matching_exception_finally(finally_entry.body)
         try:
             cleanup_exits = self._build_sequence(list(finally_entry.body), current)
@@ -848,7 +858,7 @@ class CFGBuilder:
                     self._blocks[source].jumps = True
             return
 
-        self._control_finally_stack.pop()
+        _ = self._control_finally_stack.pop()
         current_try = self._pop_matching_exception_finally(control_finally.body)
         try:
             cleanup_exits: list[BlockId] = []
@@ -989,7 +999,7 @@ class CFGBuilder:
         current_try = self._exception_stack.pop()
         control_finally = self._pop_matching_control_finally(finally_body)
         try:
-            self._build_sequence([*finally_body, Raise(value)], (finally_entry,))
+            _ = self._build_sequence([*finally_body, Raise(value)], (finally_entry,))
         finally:
             if control_finally is not None:
                 self._control_finally_stack.append(control_finally)
