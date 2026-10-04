@@ -3466,3 +3466,8 @@ compiler strict 当前 `612 modules / 0 findings`，目标 BasedPyright `0 error
 运算和特殊形态五个职责抽出 helper；总入口只负责保持原顺序的 resolver dispatch。该改动不改变静态 generic binding
 的短路、递归环境或 `TypeFlowError` fail-closed 语义。目标 compileall/Ruff/BasedPyright 通过，TypeFlow unit
 `2129 passed / 383 subtests`；目标文件仍仅有既有 4 条 protected-contract warning。
+### 2026-10-05 PRE-013 optimization-gate state-owner refresh
+
+全量 unit 暴露的 3 个 gate 失败来自源码证据匹配落后于 HIR loop state owner 迁移，而非编译行为回归。
+`destructor_policy_prepare_01` 已检查当前 `state.destructor_local_constructor_receivers` 与
+`state.destructor_self_ref_receivers`；gate 文件验证 `95 passed / 747 subtests`，zero-cost EH/cleanup 语义未变。

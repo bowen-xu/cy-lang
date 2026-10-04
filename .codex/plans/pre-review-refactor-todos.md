@@ -6037,6 +6037,11 @@ annotation value 和 direct-return path 协作者显式绑定，并收窄 nested
 恢复为 `612 modules / 0 findings`。目标 BasedPyright `0 errors / 0 warnings / 0 notes`，codegen/callable/EH 回归
 `218 passed / 19 subtests`。
 
+2026-10-05 PRE-013 optimization-gate state-owner refresh：修复 `destructor_policy_prepare_01` 对 HIR loop state owner
+迁移后的过时源码匹配，将 gate 证据从旧的 `self._destructor_*` 更新为当前 `state.destructor_*` contract；行为与
+zero-cost EH 不变。完整 `tests/unit/test_compiler_runtime_optimization_gate.py` 为 `95 passed / 747 subtests`，
+全量 unit 的 3 个失败因此清零。
+
 2026-10-05 PRE-002 variant type-object alias regression repair：`VariantTargetAnalyzer` 恢复逐个 `HirTypeObjectType` member 的 class-alias coercion，修复动态 `variant[type[Dog], type[Cat]]` 构造无法选中 member 的行为回归。目标 BasedPyright/Ruff/compileall、feature ownership audit 全绿；目标 reflection 用例 `1 passed`，相关 integration 分组 `501 passed`；不改变 selected-index、constructor dispatch、payload ownership 或 ABI。
 
 2026-10-05 PRE-010 TypeFlow generic-expected closure：`engine_generic_expected_types.py::_static_expected_binding_value_for_expr`

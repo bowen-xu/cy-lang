@@ -306,9 +306,9 @@ def run(state: CompilerGateState) -> object:
         and ("prev_flow_self_ref_receivers - for_target_names" in state.for_stmt_source)
         and "prev_destructor_local_receivers = set(" in state.infer_for_source
         and "prev_destructor_self_ref_receivers = set(" in state.infer_for_source
-        and ("self._destructor_local_constructor_receivers" in state.infer_for_source)
+        and ("state.destructor_local_constructor_receivers" in state.infer_for_source)
         and "prev_destructor_local_receivers - target_names" in state.infer_for_source
-        and ("self._destructor_self_ref_receivers" in state.infer_for_source)
+        and ("state.destructor_self_ref_receivers" in state.infer_for_source)
         and "prev_destructor_self_ref_receivers - target_names" in state.infer_for_source
         and ("body_local_receivers" in state.for_stmt_source)
         and ("body_self_ref_receivers" in state.for_stmt_source)

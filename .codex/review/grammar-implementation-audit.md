@@ -4098,3 +4098,7 @@ compiler strict、目标 BasedPyright、Ruff/compileall 和 `218 passed / 19 sub
 完成 `engine_generic_expected_types.py` 的静态 expected binding 分派收口：入口由长流程改为五类职责 helper，
 显式保留语法形态优先级和 fail-closed 行为。生成代码、语法树和 ABI 边界未触及；compileall/Ruff/BasedPyright
 目标检查通过，`tests/unit/test_typeflow.py` 为 `2129 passed / 383 subtests`。
+### 2026-10-05 Optimization gate state-owner refresh
+
+析构 policy gate 的静态证据已同步当前 HIR loop state owner，修复旧属性名造成的 3 个 unit gate 假阴性；
+`test_compiler_runtime_optimization_gate.py` 为 `95 passed / 747 subtests`，不涉及生成代码或 ABI。
