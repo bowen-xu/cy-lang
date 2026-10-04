@@ -91,19 +91,28 @@ class MethodEffects:
         call_site: str | None = None,
         stop_iteration_only: bool = False,
     ) -> TypeEnv:
+        field_assignment_root_name = self._field_assignment_root_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        record_param_mutation = self._record_param_mutation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_unknown_external_call_effects = self._apply_unknown_external_call_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        is_type_object_value = self._is_type_object_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_type_object_method_call_effects = self._apply_type_object_method_call_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_positional_builtin_effects = self._apply_positional_builtin_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        method_receiver_dispatch_types = self._method_receiver_dispatch_types  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_positional_builtin_type_effects = self._apply_positional_builtin_type_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_positional_custom_method_effects = self._apply_positional_custom_method_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         receiver = args[0]
         if receiver.type_set.is_top:
             current = env.invalidate_value_fields(receiver, preserve_possible=True)
-            root_name = self._field_assignment_root_name(expr.receiver)
+            root_name = field_assignment_root_name(expr.receiver)
             if root_name is not None:
-                self._record_param_mutation(root_name)
+                record_param_mutation(root_name)
             if self.policy.unknown_external_calls == "allow":
-                current = self._apply_unknown_external_call_effects(
+                current = apply_unknown_external_call_effects(
                     arg_exprs[1:], args[1:], current
                 )
             return current
-        if self._is_type_object_value(receiver):
-            return self._apply_type_object_method_call_effects(
+        if is_type_object_value(receiver):
+            return apply_type_object_method_call_effects(
                 expr.method_name,
                 receiver,
                 arg_exprs[1:],
@@ -114,7 +123,7 @@ class MethodEffects:
                 call_site=call_site,
                 stop_iteration_only=stop_iteration_only,
             )
-        builtin_effects = self._apply_positional_builtin_effects(
+        builtin_effects = apply_positional_builtin_effects(
             expr,
             arg_exprs,
             receiver,
@@ -127,11 +136,11 @@ class MethodEffects:
             return builtin_effects
         current = TypeEnv.unreachable()
         matched = False
-        for typ in self._method_receiver_dispatch_types(receiver):
+        for typ in method_receiver_dispatch_types(receiver):
             member_receiver = receiver.with_type_set(
                 TypeSet.of(typ), origin=f"builtin method effects {typ}"
             )
-            branch, branch_matched = self._apply_positional_builtin_type_effects(
+            branch, branch_matched = apply_positional_builtin_type_effects(
                 expr,
                 arg_exprs,
                 member_receiver,
@@ -144,7 +153,7 @@ class MethodEffects:
                 current = current.join(branch, max_members=self.max_variant_members)
                 matched = True
                 continue
-            custom_branch, custom_matched = self._apply_positional_custom_method_effects(
+            custom_branch, custom_matched = apply_positional_custom_method_effects(
                 typ,
                 expr,
                 arg_exprs,
@@ -173,10 +182,23 @@ class MethodEffects:
         stop_iteration_only: bool,
     ) -> TypeEnv | None:
         """应用 receiver 已确定时的 builtin method effects。"""
-        if self._infer_builtin_method(expr.method_name, receiver, args) is None:
+        infer_builtin_method = self._infer_builtin_method  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        builtin_method_mutates_receiver = self._builtin_method_mutates_receiver  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_builtin_readonly_method_effects = self._apply_builtin_readonly_method_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_builtin_method_iterable_consumption_effects = self._apply_builtin_method_iterable_consumption_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        list_sort_key_reverse_args = self._list_sort_key_reverse_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        arg_expr_for_value_slot = self._arg_expr_for_value_slot  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_bool_like_stop_prefix_and_normal_effects = self._apply_bool_like_stop_prefix_and_normal_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        sort_key_callback_may_raise_stop_iteration = self._sort_key_callback_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_sort_key_callback_effects = self._apply_sort_key_callback_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        field_assignment_root_name = self._field_assignment_root_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        record_param_mutation = self._record_param_mutation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_bool_like_value_effects = self._apply_bool_like_value_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        update_static_builtin_method_fact = self._update_static_builtin_method_fact  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        if infer_builtin_method(expr.method_name, receiver, args) is None:
             return None
-        if not self._builtin_method_mutates_receiver(expr.method_name, receiver):
-            return self._apply_builtin_readonly_method_effects(
+        if not builtin_method_mutates_receiver(expr.method_name, receiver):
+            return apply_builtin_readonly_method_effects(
                 expr.method_name,
                 expr.receiver,
                 arg_exprs[1:],
@@ -187,7 +209,7 @@ class MethodEffects:
             )
         if stop_iteration_only:
             if expr.method_name != "sort":
-                return self._apply_builtin_method_iterable_consumption_effects(
+                return apply_builtin_method_iterable_consumption_effects(
                     expr.method_name,
                     arg_exprs[1:],
                     receiver,
@@ -195,15 +217,15 @@ class MethodEffects:
                     env,
                     stop_iteration_only=True,
                 )
-            key, reverse = self._list_sort_key_reverse_args(args)
+            key, reverse = list_sort_key_reverse_args(args)
             branch = TypeEnv.unreachable()
             current = env
             if reverse is not None:
-                reverse_expr = self._arg_expr_for_value_slot(
+                reverse_expr = arg_expr_for_value_slot(
                     args, arg_exprs[1:], reverse
                 )
                 reverse_branch, current = (
-                    self._apply_bool_like_stop_prefix_and_normal_effects(
+                    apply_bool_like_stop_prefix_and_normal_effects(
                         reverse_expr,
                         reverse,
                         current,
@@ -213,11 +235,11 @@ class MethodEffects:
                 branch = branch.join(
                     reverse_branch, max_members=self.max_variant_members
                 )
-            if self._sort_key_callback_may_raise_stop_iteration(
+            if sort_key_callback_may_raise_stop_iteration(
                 "list.sort", key, receiver, current
             ):
                 branch = branch.join(
-                    self._apply_sort_key_callback_effects(
+                    apply_sort_key_callback_effects(
                         "list.sort",
                         key,
                         receiver,
@@ -228,21 +250,21 @@ class MethodEffects:
                     max_members=self.max_variant_members,
                 )
             return branch if branch.reachable else env
-        root_name = self._field_assignment_root_name(expr.receiver)
+        root_name = field_assignment_root_name(expr.receiver)
         if root_name is not None:
-            self._record_param_mutation(root_name)
+            record_param_mutation(root_name)
         current = env
         if expr.method_name == "sort":
-            _, reverse = self._list_sort_key_reverse_args(args)
+            _, reverse = list_sort_key_reverse_args(args)
             if reverse is not None:
-                current = self._apply_bool_like_value_effects(
-                    self._arg_expr_for_value_slot(args, arg_exprs[1:], reverse),
+                current = apply_bool_like_value_effects(
+                    arg_expr_for_value_slot(args, arg_exprs[1:], reverse),
                     reverse,
                     current,
                     call_site=f"{call_site}:reverse",
                 )
         current = current.invalidate_value_fields(receiver)
-        current = self._apply_builtin_method_iterable_consumption_effects(
+        current = apply_builtin_method_iterable_consumption_effects(
             expr.method_name,
             arg_exprs[1:],
             receiver,
@@ -250,15 +272,15 @@ class MethodEffects:
             current,
         )
         if expr.method_name == "sort":
-            key, _ = self._list_sort_key_reverse_args(args)
-            current = self._apply_sort_key_callback_effects(
+            key, _ = list_sort_key_reverse_args(args)
+            current = apply_sort_key_callback_effects(
                 "list.sort",
                 key,
                 receiver,
                 current,
                 call_site=call_site,
             )
-        return self._update_static_builtin_method_fact(expr, receiver, args, current)
+        return update_static_builtin_method_fact(expr, receiver, args, current)
 
     def _apply_positional_builtin_type_effects(
         self: _MethodEffectsHost,
@@ -272,11 +294,21 @@ class MethodEffects:
         stop_iteration_only: bool,
     ) -> tuple[TypeEnv, bool]:
         """应用单一 receiver type 的 builtin method effects。"""
-        if self._infer_builtin_method(expr.method_name, receiver, args) is None:
+        infer_builtin_method = self._infer_builtin_method  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        builtin_method_mutates_receiver = self._builtin_method_mutates_receiver  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_builtin_method_iterable_consumption_effects = self._apply_builtin_method_iterable_consumption_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        list_sort_key_reverse_args = self._list_sort_key_reverse_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_sort_key_callback_effects = self._apply_sort_key_callback_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        field_assignment_root_name = self._field_assignment_root_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        record_param_mutation = self._record_param_mutation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        clear_static_container_facts = self._clear_static_container_facts  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        builtin_mutation_written_values = self._builtin_mutation_written_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_builtin_readonly_method_effects = self._apply_builtin_readonly_method_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        if infer_builtin_method(expr.method_name, receiver, args) is None:
             return TypeEnv.unreachable(), False
-        if self._builtin_method_mutates_receiver(expr.method_name, receiver):
+        if builtin_method_mutates_receiver(expr.method_name, receiver):
             if stop_iteration_only:
-                branch = self._apply_builtin_method_iterable_consumption_effects(
+                branch = apply_builtin_method_iterable_consumption_effects(
                     expr.method_name,
                     arg_exprs[1:],
                     receiver,
@@ -285,8 +317,8 @@ class MethodEffects:
                     stop_iteration_only=True,
                 )
                 if expr.method_name == "sort":
-                    key, _ = self._list_sort_key_reverse_args(args)
-                    branch = self._apply_sort_key_callback_effects(
+                    key, _ = list_sort_key_reverse_args(args)
+                    branch = apply_sort_key_callback_effects(
                         "list.sort",
                         key,
                         receiver,
@@ -295,11 +327,11 @@ class MethodEffects:
                         stop_iteration_only=True,
                     )
                 return branch, True
-            root_name = self._field_assignment_root_name(expr.receiver)
+            root_name = field_assignment_root_name(expr.receiver)
             if root_name is not None:
-                self._record_param_mutation(root_name)
+                record_param_mutation(root_name)
             branch = env.invalidate_value_fields(receiver)
-            branch = self._apply_builtin_method_iterable_consumption_effects(
+            branch = apply_builtin_method_iterable_consumption_effects(
                 expr.method_name,
                 arg_exprs[1:],
                 receiver,
@@ -307,24 +339,24 @@ class MethodEffects:
                 branch,
             )
             if expr.method_name == "sort":
-                key, _ = self._list_sort_key_reverse_args(args)
-                branch = self._apply_sort_key_callback_effects(
+                key, _ = list_sort_key_reverse_args(args)
+                branch = apply_sort_key_callback_effects(
                     "list.sort",
                     key,
                     receiver,
                     branch,
                     call_site=call_site,
                 )
-            branch = self._clear_static_container_facts(
+            branch = clear_static_container_facts(
                 expr.receiver,
                 receiver,
                 branch,
-                extra_values=self._builtin_mutation_written_values(
+                extra_values=builtin_mutation_written_values(
                     expr.method_name, args
                 ),
             )
         else:
-            branch = self._apply_builtin_readonly_method_effects(
+            branch = apply_builtin_readonly_method_effects(
                 expr.method_name,
                 expr.receiver,
                 arg_exprs[1:],
@@ -348,50 +380,69 @@ class MethodEffects:
         stop_iteration_only: bool,
     ) -> tuple[TypeEnv, bool]:
         """应用无 kwargs 方法调用的用户方法 summary effects。"""
+        dispatch_classes_for_type = self._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_method_layers = self._lookup_method_layers  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        substitute_method_for_receiver_type = self._substitute_method_for_receiver_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        method_expects_receiver = self._method_expects_receiver  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        complete_call_args = self._complete_call_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        complete_call_exprs = self._complete_call_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        function_call_narrowed_candidates = self._function_call_narrowed_candidates  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        specialize_function = self._specialize_function  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        record_generic_specialization = self._record_generic_specialization  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        method_specialization_owner = self._method_specialization_owner  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        method_key = self._method_key  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        function_may_raise_stop_iteration = self._function_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        solve_static_method_summary = self._solve_static_method_summary  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_summary_effects = self._apply_summary_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        is_interface_type = self._is_interface_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        prepare_method_call_candidates = self._prepare_method_call_candidates  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        arg_storage_signature = self._arg_storage_signature  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        solve_method_summary = self._solve_method_summary  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        summaries = self._summaries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         current = TypeEnv.unreachable()
         matched = False
-        for class_def in self._dispatch_classes_for_type(typ):
-            for method_owner, methods in self._lookup_method_layers(
+        for class_def in dispatch_classes_for_type(typ):
+            for method_owner, methods in lookup_method_layers(
                 class_def, expr.method_name
             ):
                 layer_matched = False
                 for method in methods:
-                    method = self._substitute_method_for_receiver_type(
+                    method = substitute_method_for_receiver_type(
                         method, typ, method_owner
                     )
-                    if not self._method_expects_receiver(method):
-                        ordered = self._complete_call_args(method.params, args, (), env)
-                        ordered_exprs = self._complete_call_exprs(
+                    if not method_expects_receiver(method):
+                        ordered = complete_call_args(method.params, args, (), env)
+                        ordered_exprs = complete_call_exprs(
                             method.params, arg_exprs[1:], ()
                         )
                         if ordered is None or ordered_exprs is None:
                             continue
-                        for narrowed_args in self._function_call_narrowed_candidates(
+                        for narrowed_args in function_call_narrowed_candidates(
                             method, ordered, ordered_exprs, env
                         ):
-                            specialized = self._specialize_function(method, narrowed_args)
-                            self._record_generic_specialization(
+                            specialized = specialize_function(method, narrowed_args)
+                            record_generic_specialization(
                                 method,
                                 specialized,
                                 narrowed_args,
-                                owner_name=self._method_specialization_owner(
+                                owner_name=method_specialization_owner(
                                     method_owner, method
                                 ),
                             )
-                            key = self._method_key(method_owner, specialized, narrowed_args)
-                            summary = self._summaries.get(key)
+                            key = method_key(method_owner, specialized, narrowed_args)
+                            summary = summaries.get(key)
                             if (
                                 stop_iteration_only
-                                and not self._function_may_raise_stop_iteration(specialized)
+                                and not function_may_raise_stop_iteration(specialized)
                             ):
                                 continue
                             if summary is None:
-                                self._solve_static_method_summary(
+                                _ = solve_static_method_summary(
                                     method_owner, specialized, narrowed_args
                                 )
-                                summary = self._summaries.get(key)
+                                summary = summaries.get(key)
                             if summary is not None:
-                                branch = self._apply_summary_effects(
+                                branch = apply_summary_effects(
                                     summary,
                                     ordered_exprs,
                                     narrowed_args,
@@ -404,10 +455,10 @@ class MethodEffects:
                                 matched = True
                                 layer_matched = True
                         continue
-                    ordered_tail = self._complete_call_args(
+                    ordered_tail = complete_call_args(
                         method.params[1:], args, (), env
                     )
-                    ordered_tail_exprs = self._complete_call_exprs(
+                    ordered_tail_exprs = complete_call_exprs(
                         method.params[1:], arg_exprs[1:], ()
                     )
                     if ordered_tail is None or ordered_tail_exprs is None:
@@ -415,12 +466,12 @@ class MethodEffects:
                     dispatch_receiver = receiver.with_type_set(
                         TypeSet.of(typ), origin=f"method effects {typ}"
                     )
-                    if self._is_interface_type(typ):
+                    if is_interface_type(typ):
                         dispatch_receiver = receiver.with_type_set(
                             TypeSet.of(class_def.name),
                             origin=f"interface method effects {typ}",
                         )
-                    prepared_candidates = self._prepare_method_call_candidates(
+                    prepared_candidates = prepare_method_call_candidates(
                         method,
                         dispatch_receiver,
                         ordered_tail,
@@ -433,27 +484,27 @@ class MethodEffects:
                         call_exprs = (arg_exprs[0], *ordered_tail_exprs)
                         key = FunctionKey(
                             name=f"{method_owner.name}.{specialized.name}",
-                            arg_storage_types=self._arg_storage_signature(call_args),
+                            arg_storage_types=arg_storage_signature(call_args),
                             module=specialized.module,
                             param_signature=tuple(
                                 param.annotation for param in specialized.params
                             ),
                         )
-                        summary = self._summaries.get(key)
-                        if stop_iteration_only and not self._function_may_raise_stop_iteration(
+                        summary = summaries.get(key)
+                        if stop_iteration_only and not function_may_raise_stop_iteration(
                             specialized
                         ):
                             continue
                         if summary is None:
-                            self._solve_method_summary(
+                            _ = solve_method_summary(
                                 method_owner,
                                 specialized,
                                 narrowed_receiver,
                                 narrowed_tail,
                             )
-                            summary = self._summaries.get(key)
+                            summary = summaries.get(key)
                         if summary is not None:
-                            branch = self._apply_summary_effects(
+                            branch = apply_summary_effects(
                                 summary,
                                 call_exprs,
                                 call_args,
