@@ -3260,6 +3260,12 @@ annotation value 和 direct-return path 协作者显式绑定，并收窄 nested
 - `typeflow/` 与 `tools/` 已分别验证为 `0 errors / 0 warnings / 0 notes`；剩余 warnings 集中在 HIR/MIR/codegen mixin 的 protected-use、未消费返回值与 override contract，不能把它们误报为全仓 0/0。
 - 该快照确认生成代码未进入人工错误统计；全仓 warnings、三大 composition root 完整 session/collaborator 迁移、特殊长函数/大模块拆分和 PRE-013 ABI/LLJIT/native 最终门禁仍待完成。
 
+### 2026-10-05 PRE-002 HIR flow-state property closure
+
+- `statements.py` 的 return-none 状态更新抽为窄 setter；`variables.py` 的析构 local/self receiver proof 改为通过既有 host property 原地 `clear/update`，避免在 mixin 中重新绑定状态 owner。
+- 保持 return inference、析构 receiver proof、异常边界和 cleanup 顺序；不改变 HIR/MIR/LLVM、zero-cost EH、payload ownership 或 ABI。
+- 验证 compiler coding-standard strict `608 modules / 0 findings`、目标 BasedPyright `0 errors / 0 warnings / 0 notes`、Ruff/compileall，name-resolution/flow/semantic-host 结构回归 `21 passed / 39 subtests`；提交 `ab4693d6`。
+
 ### 2026-10-05 PRE-002 HIR constructor inference analyzer
 
 - 新增 session-owned `ConstructorInferenceAnalyzer` 与窄 `ConstructorInferenceHost` Protocol，统一拥有 `new`、class/array placement-new、构造器 overload、kw-star 展开和数组默认构造器检查；`TypeInferrer` 移除 `ConstructorInferenceMixin` composition-root inheritance，直接 bases 从 17 降为 16，保留 root 兼容委托入口。

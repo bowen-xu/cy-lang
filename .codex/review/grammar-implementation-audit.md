@@ -3930,3 +3930,9 @@ zero-cost EH 或 LLJIT/native ABI。
 - 使用统一 generated-source manifest 排除生成代码后，手写 Python `1003` 个源文件的 BasedPyright 结果为 `0 errors / 3160 warnings / 0 notes`；`typeflow/` 与 `tools/` 已为 `0/0/0`。
 - 剩余 warning 主要来自 HIR/MIR/codegen 的 mixin protected-use、未消费返回值和 override contract；这些是解耦与静态 contract 的后续债务，不归因于 ANTLR/registry/Unicode 生成文件。
 - 该结果不能替代完整 composition-root 迁移、特殊长函数/大模块拆分或 PRE-013 最终 ABI/LLJIT/native 回归。
+
+### 2026-10-05 PRE-002 HIR flow-state property closure
+
+- return-none inference state 现在通过窄 setter 更新，析构 local/self receiver proof 复用 host property 的唯一 state owner；没有新增 facade locator 或跨语法单元依赖。
+- 该批次只调整状态写入表达方式，保持 return inference、析构异常边界、cleanup 和 HIR/MIR/LLVM/ABI 行为。
+- 验证：compiler coding-standard strict `608 modules / 0 findings`，目标 BasedPyright `0 errors / 0 warnings / 0 notes`，结构回归 `21 passed / 39 subtests`；提交 `ab4693d6`。
