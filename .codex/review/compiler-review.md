@@ -3479,5 +3479,5 @@ backend `17 passed / 28 subtests`、optimization 关键矩阵 `32 passed / 71 su
 随后已补跑最终集成证明：`tests/integration` 全集 `1738 passed / 213 subtests`，optimization CLI 全集
 `119 passed / 135 subtests`；此前“未跑完整 optimization integration”的风险已关闭。
 
-Unit 全集的单次修复后重跑仍未宣称完成：修复前全量覆盖为 `4574 passed / 3 failed`，修复后完整 gate 文件为
-`95 passed / 747 subtests`，其余测试未受该 gate 源码匹配修复影响。
+随后补跑修复后的完整 unit：`4577 passed / 2151 subtests`，仅 `TestFactory` 的既有 pytest collection warning；
+unit 单次全绿证据已闭合。

@@ -819,7 +819,7 @@ PRE-010 误报为完成。compileall、Ruff、BasedPyright 0 errors，MIR EH `14
 - [x] 全部手写 Python 的 Ruff 为 0 findings；生成文件只执行生成同步与最小 import/语法校验。
 - [ ] 全部手写 Python 的 BasedPyright 为 0 errors / 0 warnings；生成文件不计入人工类型债务。
 - [x] Python coding standard、dependency、feature-import policy 全绿。
-- [ ] 完整 `tests/unit` 单次全绿重跑；当前证据为修复前全量 `4574 passed / 3 failed` 加修复后 gate 文件 `95 passed / 747 subtests`，覆盖完整但未形成单次全绿快照。
+- [x] 完整 `tests/unit` 单次全绿重跑：`4577 passed / 2151 subtests`，仅 1 个既有 pytest collection warning。
 - [x] 相关 integration：scope、ref、container、sequence、vref、exception、TypeFlow、constant evaluation。
 - [x] callable storage、zero-cost EH、payload ownership、cleanup、copy/destroy/assignment/return 回归。
 - [x] codegen EH、LLVM IR verifier、LLJIT/native C ABI 和 provider surface audit。
@@ -6049,6 +6049,9 @@ build CLI `5 passed`、LLJIT status `5 passed`、LLJIT backend `17 passed / 28 s
 
 同日最终 integration 证明：`tests/integration` 全集 `1738 passed / 213 subtests`，optimization CLI 全集
 `119 passed / 135 subtests`；以上均在目标 Python 3.14 环境运行。
+
+随后补跑修复后的完整 unit：`4577 passed / 2151 subtests`，仅 `TestFactory` 的既有 collection warning；PRE-013
+的 unit 单次全绿证据现已闭合。
 
 2026-10-05 PRE-002 variant type-object alias regression repair：`VariantTargetAnalyzer` 恢复逐个 `HirTypeObjectType` member 的 class-alias coercion，修复动态 `variant[type[Dog], type[Cat]]` 构造无法选中 member 的行为回归。目标 BasedPyright/Ruff/compileall、feature ownership audit 全绿；目标 reflection 用例 `1 passed`，相关 integration 分组 `501 passed`；不改变 selected-index、constructor dispatch、payload ownership 或 ABI。
 
