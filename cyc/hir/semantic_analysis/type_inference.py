@@ -29,6 +29,7 @@ from cyc.hir.nodes import (
     HirTupleType,
     HirType,
     HirTypeAlias,
+    HirTypeObjectType,
     HirVarDecl,
     HirVariantConsExpr,
     HirVariantType,
@@ -876,6 +877,13 @@ class TypeInferrer(
         self, expr: HirExpression, expected_type: HirType
     ) -> HirExpression:
         """为后续 variant type-object coercion 保留窄宿主入口。"""
+
+        return self._coerce_type_object_value(expr, expected_type)
+
+    def coerce_variant_member_type_object_value(
+        self, expr: HirExpression, expected_type: HirTypeObjectType
+    ) -> HirExpression:
+        """按单个 variant type-object member 转换 class alias 值。"""
 
         return self._coerce_type_object_value(expr, expected_type)
 

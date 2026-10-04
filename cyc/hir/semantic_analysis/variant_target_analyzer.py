@@ -91,6 +91,12 @@ class VariantTargetAnalyzerHost(Protocol):
         """转换 variant 类型对象值。"""
         ...
 
+    def coerce_variant_member_type_object_value(
+        self, expr: HirExpression, expected_type: HirTypeObjectType
+    ) -> HirExpression:
+        """按单个 type-object member 转换 variant 值。"""
+        ...
+
     def bind_variant_cref_argument(
         self, expr: HirExpression, expected_type: HirCrefType
     ) -> HirExpression:
@@ -366,7 +372,7 @@ class VariantTargetAnalyzer:
     ) -> HirVariantConsExpr:
         """将表达式包装为目标 variant，并修正 ref-like member。"""
 
-        value = self.host.coerce_variant_type_object_value(value, target_type)
+        value = self._coerce_variant_type_object_members(value, target_type)
         resolved_type = value.resolved_type
         if resolved_type is None:
             raise self.host.type_error_cls("Variant value has no resolved type")
@@ -382,6 +388,33 @@ class VariantTargetAnalyzer:
         self.host.infer_variant_expr(boxed)
         self.coerce_selected_ref_like_variant_member(boxed)
         return boxed
+
+    def _coerce_variant_type_object_members(
+        self, value: HirExpression, target_type: HirType
+    ) -> HirExpression:
+        """按 variant 的每个 type-object member 尝试转换 class alias 值。"""
+
+        variant_type = self.target_type(target_type)
+        if not any(
+            isinstance(self._normalize_type(member), HirTypeObjectType)
+            for member in variant_type.members
+        ):
+            return value
+        for member in variant_type.members:
+            member_type = self._normalize_type(member)
+            if not isinstance(member_type, HirTypeObjectType):
+                continue
+            coerced = self.host.coerce_variant_member_type_object_value(
+                value, member_type
+            )
+            if coerced is not value:
+                value = coerced
+            resolved_type = value.resolved_type
+            if resolved_type is not None and isinstance(
+                self._normalize_type(resolved_type), HirTypeObjectType
+            ):
+                return value
+        return value
 
     def coerce_selected_ref_like_variant_member(
         self, expr: HirVariantConsExpr

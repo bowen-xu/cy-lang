@@ -3447,3 +3447,8 @@ annotation value 和 direct-return path 协作者显式绑定，并收窄 nested
 
 - module-global declaration、callable-storage ABI 选择和 function global cache seed 已移至 `global_codegen.py` 显式 host functions；`LLVMCodeGen` 不再继承 `GlobalCodegenMixin`，只保留窄 dispatch wrappers。
 - 保持 legacy callable fail-fast、external/internal linkage、null initializer、tuple/variant recursive storage metadata 和 global cache 顺序；目标 BasedPyright/Ruff/compileall、feature ownership/dependency audit 全绿，global/callable/EH codegen 回归 `218 passed / 19 subtests`。
+
+### 2026-10-05 PRE-002 variant type-object alias regression repair
+
+- variant boxing 恢复按每个 `type[Class]` member 逐一执行 class-alias coercion；此前 analyzer 只把整个 variant 作为 expected type 传入，导致 `DogAlias`/`CatAlias` 动态构造无法选中 member。
+- 目标 BasedPyright/Ruff/compileall、feature ownership audit 全绿；reflection 回归目标用例 `1 passed`，相关 integration 分组 `501 passed`。不改变 variant member selection、selected-index、constructor dispatch 或 ownership。
