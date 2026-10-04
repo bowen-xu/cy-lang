@@ -58,6 +58,16 @@
 
 - expression-inference 批次完成后，全量 TypeFlow BasedPyright 最新快照为 `0 errors / 1,434 warnings / 0 notes`；完整 TypeFlow 单元回归为 `2,129 passed / 383 subtests`。
 - 该刷新只证明本轮 expression-inference 职责边界收口未引入已覆盖行为回归；全仓 warnings、composition-root 迁移、特殊长函数和最终 PRE-013 门禁仍未宣称完成。
+
+### 2026-10-04 PRE-002 TypeFlow callable-stop-iteration collaborator boundary
+
+- `typeflow/engine_callable_stop_iteration.py` 已将 method/invoke/callable-value/type-object StopIteration 风险分派、builtin consumption、函数 specialization 和递归保护协作者收敛为显式局部 collaborators；目标 BasedPyright `0 errors / 0 warnings`，Ruff、compileall 与 StopIteration 精准回归 `132 passed / 5 subtests`，提交 `f8901a91`。
+- 本批次只收口 callable StopIteration 的类型/协作边界，不改变 StopIteration 风险判定、函数 specialization、callable storage effects、zero-cost EH、语法定义、HIR/MIR/LLVM 或 LLJIT/native ABI。
+
+### 2026-10-04 PRE-002 TypeFlow collaborator batch regression refresh
+
+- callable-stop-iteration 批次完成后，全量 TypeFlow BasedPyright 最新快照为 `0 errors / 1,363 warnings / 0 notes`；精准回归为 `132 passed / 5 subtests`。
+- 该刷新只证明本轮 callable StopIteration 职责边界收口未引入已覆盖行为回归；全仓 warnings、composition-root 迁移、特殊长函数和最终 PRE-013 门禁仍未宣称完成。
 - 该刷新只证明本轮 allocation-calls 职责边界收口未引入已覆盖行为回归；全仓 warnings、composition-root 迁移、特殊长函数和最终 PRE-013 门禁仍未宣称完成。
 
 ### 2026-10-04 PRE-002 TypeFlow builtin-call-effects collaborator typing

@@ -6,7 +6,7 @@
 
 > 当前节奏：先处理可批量验证的 `typeflow/`、`tools/` 规范和 facade 边界，再处理高风险 composition root 与长函数；生成代码和 `lljit/` 子模块仍不在范围内。当前优先收口，复杂低收益项保留为明确 deferred。
 
-> 2026-10-04 当前快照：按本文件勾选条目统计已完成 `251 / 261` 项（约 `96.2%`）；TypeFlow 全量 BasedPyright 已降为 `0 errors / 1,434 warnings / 0 notes`，本轮 expression-inference 精准/完整回归保持 `2,129 passed / 383 subtests`，warnings 继续按职责闭包批次收口。三大 composition root 完整 feature analyzer/lowerer/collaborator 迁移、特殊长函数/大模块拆分和最终 PRE-013 ABI/LLJIT/native 门禁仍未完成。
+> 2026-10-04 当前快照：按本文件勾选条目统计已完成 `251 / 261` 项（约 `96.2%`）；TypeFlow 全量 BasedPyright 已降为 `0 errors / 1,363 warnings / 0 notes`，本轮 callable StopIteration 精准回归为 `132 passed / 5 subtests`，完整 TypeFlow 单元回归此前保持 `2,129 passed / 383 subtests`，warnings 继续按职责闭包批次收口。三大 composition root 完整 feature analyzer/lowerer/collaborator 迁移、特殊长函数/大模块拆分和最终 PRE-013 ABI/LLJIT/native 门禁仍未完成。
 
 本次统计明确排除：
 
@@ -5905,3 +5905,4 @@ annotation value 和 direct-return path 协作者显式绑定，并收窄 nested
 2026-10-04 PRE-002 TypeFlow primitive-method collaborator boundary：为 `engine_primitive_methods.py` 的 primitive operator、dict type-object、constructor、iterator/enumerate/zip 协作者显式绑定，并清理一处隐式字符串拼接；验证 BasedPyright、Ruff、compileall 通过，primitive/builtin/dict/iterator 精准回归 `566 passed / 160 subtests`，提交 `c1ef753f`；当前 TypeFlow 快照为 `0 errors / 1,619 warnings / 0 notes`。
 2026-10-04 PRE-002 TypeFlow placement-values collaborator boundary：为 `engine_placement_values.py` 的 placement-new/placement-array 构造、目标 lvalue、引用/ownership 和泛型 class value 协作者显式绑定，并清理未使用参数与隐式字符串拼接；验证 BasedPyright、Ruff、compileall 通过，placement-new/placement-array 精准回归 `12 passed`，提交 `2fcff811`；当前 TypeFlow 快照为 `0 errors / 1,545 warnings / 0 notes`。
 2026-10-04 PRE-002 TypeFlow expression-inference collaborator boundary：为 `engine_expression_inference.py` 的表达式/调用/方法/容器/引用/pattern 分派、effect 传播和 star-argument 协作者显式绑定；验证 BasedPyright、Ruff、compileall 通过，完整 TypeFlow 单元回归 `2,129 passed / 383 subtests`，提交 `7ac00706`；当前 TypeFlow 快照为 `0 errors / 1,434 warnings / 0 notes`。
+2026-10-04 PRE-002 TypeFlow callable-stop-iteration collaborator boundary：为 `engine_callable_stop_iteration.py` 的 method/invoke/callable-value/type-object StopIteration 风险分派、builtin consumption、函数 specialization 和递归保护协作者显式绑定；验证 BasedPyright、Ruff、compileall 通过，StopIteration 精准回归 `132 passed / 5 subtests`，提交 `f8901a91`；当前 TypeFlow 快照为 `0 errors / 1,363 warnings / 0 notes`。
