@@ -4072,3 +4072,8 @@ zero-cost EH 或 LLJIT/native ABI。
 
 - class layout/callable-storage metadata 已从 `LLVMCodeGen` 继承链移至 `class_layout_codegen.py` 的显式 host functions；兼容 `classes.py` 导出保留，root 的 dispatch 只传递窄 `ClassCodegenHost` contract。
 - 结构、feature ownership 和 dependency audit 均为 0 findings；callable-storage/type-identity/LLVM type 相关回归 `213 passed / 15 subtests`，未改变 class ABI、字段顺序或 native IR。
+
+### 2026-10-05 PRE-004 LLVM runtime-extern collaborator boundary
+
+- runtime extern 声明改由 `extern_codegen.py` 通过显式 host functions 负责，`LLVMCodeGen` 不再承载 `ExternDeclCodegenMixin`；声明 symbol、参数类型、EH ABI 和顺序保持不变。
+- 目标静态检查、feature ownership/dependency audit 全绿，相关 codegen/callable-storage/type-identity 回归 `213 passed / 15 subtests`；旧 `externs.py` 仅保留兼容 API。

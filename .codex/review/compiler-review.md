@@ -3437,3 +3437,8 @@ annotation value 和 direct-return path 协作者显式绑定，并收窄 nested
 
 - `LLVMCodeGen` 不再继承 `ClassTypeCodegenMixin`；新增 `class_layout_codegen.py`，以显式 `ClassCodegenHost` 传递 class field layout、callable-storage metadata 和 LLVM type 能力，root 只保留窄 dispatch wrappers。
 - 保持 class inheritance field 顺序、empty-class fallback、recursive callable-storage ABI 和 LLVM struct layout；目标 BasedPyright/Ruff/compileall、feature ownership/dependency audit 全绿，callable-storage/type-identity/LLVM type 结构回归 `213 passed / 15 subtests`。
+
+### 2026-10-05 PRE-004 LLVM runtime-extern collaborator boundary
+
+- runtime symbol declaration 已从 `LLVMCodeGen` 继承链移至 `extern_codegen.py` 的显式 `ExternDeclCodegenHost` functions；root 只保留 `_declare_externs` 与 grounded type-name dispatch，兼容 `externs.py` 导出不删除。
+- 保持 grounded primitive 过滤、memory/list/dict/set/EH symbol 名称、函数签名和 declaration 顺序；目标 BasedPyright/Ruff/compileall、feature ownership/dependency audit 与 codegen/callable ABI 回归 `213 passed / 15 subtests` 通过。

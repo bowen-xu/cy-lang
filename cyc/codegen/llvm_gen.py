@@ -28,7 +28,7 @@ from cyc.codegen.containers import ContainerCodegenMixin
 from cyc.codegen.declaration_context import CodegenDeclarationContext
 from cyc.codegen.eh import EHCodegenMixin
 from cyc.codegen.eh_codegen_host import EHCodegenHost
-from cyc.codegen.externs import ExternDeclCodegenMixin
+from cyc.codegen.extern_codegen import declare_externs, llvm_type_name
 from cyc.codegen.externs_host import ExternDeclCodegenHost
 from cyc.codegen.function_codegen_host import FunctionCodegenHost
 from cyc.codegen.functions import FunctionCodegenMixin
@@ -71,7 +71,6 @@ class LLVMCodeGen(  # pyright: ignore[reportIncompatibleMethodOverride]  # 组�
     ContainerCodegenMixin,
     ContainerCleanupCodegenMixin,
     EHCodegenMixin,
-    ExternDeclCodegenMixin,
     FunctionCodegenMixin,
     GlobalCodegenMixin,
     InlineBuiltinCodegenMixin,
@@ -144,6 +143,16 @@ class LLVMCodeGen(  # pyright: ignore[reportIncompatibleMethodOverride]  # 组�
         # symbols。
         self._initialize_runtime_abi_types()
         cast(ExternDeclCodegenHost, cast(object, self))._declare_externs()
+
+    def _declare_externs(self) -> None:
+        """通过 runtime extern collaborator 声明 ABI symbols。"""
+
+        declare_externs(cast(ExternDeclCodegenHost, cast(object, self)))
+
+    def _llvm_type_name(self, name: str) -> object:
+        """返回 grounded type 对应的 LLVM 类型。"""
+
+        return llvm_type_name(cast(ExternDeclCodegenHost, cast(object, self)), name)
 
     @property
     @override
