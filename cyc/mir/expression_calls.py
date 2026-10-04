@@ -234,7 +234,7 @@ class CallExpressionLoweringMixin(
         resolved_func: HirFunction | None,
         callee_value: MirVar | None,
     ) -> tuple[list[MirVar], bool]:
-        lowered_args = []
+        lowered_args: list[MirVar] = []
         callee_params = list(resolved_func.params) if resolved_func is not None else []
         allow_clean_callable_arg = self._call_site_uses_clean_value_param_abi(
             resolved_func

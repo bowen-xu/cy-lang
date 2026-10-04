@@ -106,7 +106,7 @@ class ConstructorCallLoweringMixin:
         allow_clean_callable = (
             ctor is None or self._function_supports_zero_cost_fast_path(ctor)
         )
-        lowered = []
+        lowered: list[MirVar] = []
         for index, arg in enumerate(args):
             param_index = index + param_offset
             expected_type = (
@@ -150,7 +150,7 @@ class ConstructorCallLoweringMixin:
             )
         lowered_args = [self_var, *args]
         callee = self._constructor_name(class_name, ctor)
-        self._emit_call_or_invoke(
+        _ = self._emit_call_or_invoke(
             callee=MirOperand(kind="const", value=callee),
             args=lowered_args,
             dest=None,

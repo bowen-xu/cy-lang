@@ -38,7 +38,8 @@ class PayloadBorrowAliasAnalysisMixin:
             visiting: set[PayloadVisitKey],
         ) -> bool:
             """判断表达式是否直接返回 payload-ref 容器。"""
-            ...
+            _ = (expr, ref_alias_names, container_alias_names, caught_name, visiting)
+            raise NotImplementedError
 
     def payload_ref_escape_alias_info(
         self,
