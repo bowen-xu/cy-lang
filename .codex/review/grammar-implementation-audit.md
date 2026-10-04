@@ -3971,3 +3971,9 @@ zero-cost EH 或 LLJIT/native ABI。
 - `call_closed_interface.py`、`constructors.py`、`exceptions.py`、`inference_state.py` 与 `name_resolution_bindings.py` 收口 HIR semantic 目录剩余 18 条 warning：补齐 override、显式字符串拼接、异常状态 host setter、binding 返回值消费和冗余类型分支清理。
 - 验证 compileall、Ruff、compiler coding-standard strict `608 modules / 0 findings`；`cyc/hir/semantic_analysis` BasedPyright `0 errors / 0 warnings / 0 notes`；结构回归 `37 passed / 44 subtests`、feature ownership `0 findings`，提交 `4d37cffb`。
 - 该批次保持 constructor、closed-interface、raise policy、flow reset 和 import binding 语义，不改变语法、异常 payload ownership、MIR/LLVM 或 LLJIT/native ABI。
+
+### 2026-10-05 PRE-004 MIR exception state property contract
+
+- `ExceptionLoweringStateMixin` 的 `_function_context`、`_current_block` 与 zero-cost EH region stack 现在具有显式静态 property contract，组合根仍提供 session-backed 实现，独立 EH probe 继续使用最小初始化路径。
+- 验证 compileall、Ruff、compiler coding-standard strict `608 modules / 0 findings`，目标/root BasedPyright `0 errors / 0 warnings / 0 notes`；MIR EH `143 passed`，异常依赖结构 `15 passed / 96 subtests`，提交 `477fd246`。
+- 该批次不改变语法单元、异常分派、cleanup/payload ownership、MIR/LLVM 或 LLJIT/native ABI。

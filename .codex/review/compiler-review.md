@@ -3301,6 +3301,12 @@ annotation value 和 direct-return path 协作者显式绑定，并收窄 nested
 - 验证：compileall、Ruff、compiler coding-standard strict `608 modules / 0 findings`；`cyc/hir/semantic_analysis` BasedPyright `0 errors / 0 warnings / 0 notes`；结构回归 `37 passed / 44 subtests`，feature ownership `0 findings`；提交 `4d37cffb`。
 - 该批次保持异常构造器许可的保存/恢复、constructor/closed-interface/coercion 顺序和 name-resolution binding 行为，不改变 HIR/MIR/LLVM、zero-cost EH、payload ownership 或 LLJIT/native ABI。
 
+### 2026-10-05 PRE-004 MIR exception state property contract
+
+- `ExceptionLoweringStateMixin` 在静态检查分支显式声明 session-backed `_function_context`、`_current_block` 与 `_zero_cost_eh_region_stack` property contract；运行时仍由 composition root 或独立 EH probe 提供同名状态，不新增 runtime host 继承。
+- 验证：compileall、Ruff、compiler coding-standard strict `608 modules / 0 findings`，目标/root BasedPyright `0 errors / 0 warnings / 0 notes`；MIR EH `143 passed`，异常 lowering dependency `15 passed / 96 subtests`；提交 `477fd246`。
+- 该批次只收紧 exception state owner 的静态边界，不改变 zero-cost EH region、cleanup stack、payload ownership、异常分派或 LLJIT/native ABI。
+
 ### 2026-10-05 PRE-002 HIR constructor inference analyzer
 
 - 新增 session-owned `ConstructorInferenceAnalyzer` 与窄 `ConstructorInferenceHost` Protocol，统一拥有 `new`、class/array placement-new、构造器 overload、kw-star 展开和数组默认构造器检查；`TypeInferrer` 移除 `ConstructorInferenceMixin` composition-root inheritance，直接 bases 从 17 降为 16，保留 root 兼容委托入口。
