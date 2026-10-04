@@ -24,7 +24,7 @@
 - HIR class/function/loop/match/variable semantic fragments 已将 `_resolve_type` 与 resolved initializer 的可空返回边界显式化；目标 compileall、Ruff、BasedPyright 通过，声明/引用精准回归通过。最新全量 `cyc` 快照为 `1,075 errors / 7,957 warnings`。
 - `target_info.py`、`lljit_loader.py`、`optimization.py` 与 `profile_snapshots.py` 已将动态 LLJIT、regex 和外部节点边界收窄为 Protocol/cast/object；目标 compileall、Ruff、BasedPyright 通过，target/loader/optimization/main 状态单测 `21 passed`。最新全量 `cyc` 快照为 `1,075 errors / 7,949 warnings`。
 - TypeInferrer 类型别名解析已迁入 `TypeAliasInferenceAnalyzer`，由 `TypeInferenceSemanticSession` 持有；新增结构门禁确认 feature 模块不反向导入 composition root，HIR 引用/声明精准回归 `15 passed`。这只是 semantic analyzer 增量，不宣称完整 TypeInferrer session/collaborator 迁移。
-- 模块 class/protocol/type-alias/grounding/assigned 收集已迁入 `ModuleBindingAnalyzer`，由 semantic session 与 module orchestrator 共享；结构/引用回归 `16 passed`，保留原 binding 收集顺序和 TypeInferrer 兼容入口。
+- 模块 class/protocol/type-alias/grounding/assigned 收集已迁入 `ModuleBindingAnalyzer`，由 semantic session 与 module orchestrator 共享；结构/引用回归 `16 passed`，feature ownership audit `0 findings`，保留原 binding 收集顺序和 TypeInferrer 兼容入口。
 - tools 类型批次最新快照（2026-10-05）：`basedpyright tools` `128 modules / 0 errors / 0 warnings / 0 notes`；该结果覆盖动态 gate state、payload、reader 和 callable-storage verify fragments，不使用整文件 suppression。
 - MIR catch-body fast-path 入口已将 loop/if/match/普通 statement 分派迁入 `_catch_nested_statement_supports`，入口由 94 行降至 52 行；隔离 context、分支证明合并、case 证明不外泄和 zero-cost EH 判定顺序保持不变。
 - TypeFlow `engine_expression_dispatch.py::infer_expr` 已将 name/type-literal、构造调用、命名调用与 operator family 迁入显式 helper，入口由 187 行降至 156 行；callback contract、分派顺序和 ref/cref/effect 传播保持不变。
