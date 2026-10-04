@@ -221,7 +221,21 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
         if not receiver.type_set.members:
             return None
 
-        type_object_builtin = self._infer_builtin_type_object_method(
+        infer_builtin_type_object_method = self._infer_builtin_type_object_method  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_dunder_str_method = self._infer_dunder_str_method  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_primitive_operator_method = self._infer_primitive_operator_method  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_builtin_sequence_method = self._infer_builtin_sequence_method  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_sequence_search = self._infer_sequence_search  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_sequence_pop = self._infer_sequence_pop  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_sequence_dict_methods = self._infer_sequence_dict_methods  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_sequence_views = self._infer_sequence_views  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_sequence_contains = self._infer_sequence_contains  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_sequence_set_methods = self._infer_sequence_set_methods  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_sequence_mutators = self._infer_sequence_mutators  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_sequence_sort = self._infer_sequence_sort  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_sequence_clear = self._infer_sequence_clear  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+
+        type_object_builtin = infer_builtin_type_object_method(
             name, receiver, args, call_expr
         )
 
@@ -229,46 +243,46 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
             return type_object_builtin
 
         if name == "__str__":
-            return self._infer_dunder_str_method(receiver, args)
+            return infer_dunder_str_method(receiver, args)
 
-        primitive_operator_method = self._infer_primitive_operator_method(
+        primitive_operator_method = infer_primitive_operator_method(
             name, receiver, args
         )
         if primitive_operator_method is not None:
             return primitive_operator_method
         # Step 1：复制、字符串和可变序列方法先由独立阶段处理。
-        sequence_result = self._infer_builtin_sequence_method(
+        sequence_result = infer_builtin_sequence_method(
             name, receiver, args, call_expr
         )
         if sequence_result is not BUILTIN_METHOD_UNHANDLED:
             if isinstance(sequence_result, AbstractValue) or sequence_result is None:
                 return sequence_result
             return None
-        result = self._infer_sequence_search(name, receiver, args, call_expr)
+        result = infer_sequence_search(name, receiver, args, call_expr)
         if result is not None:
             return result
-        result = self._infer_sequence_pop(name, receiver, args, call_expr)
+        result = infer_sequence_pop(name, receiver, args, call_expr)
         if result is not None:
             return result
-        result = self._infer_sequence_dict_methods(name, receiver, args, call_expr)
+        result = infer_sequence_dict_methods(name, receiver, args, call_expr)
         if result is not None:
             return result
-        result = self._infer_sequence_views(name, receiver, args, call_expr)
+        result = infer_sequence_views(name, receiver, args, call_expr)
         if result is not None:
             return result
-        result = self._infer_sequence_contains(name, receiver, args, call_expr)
+        result = infer_sequence_contains(name, receiver, args, call_expr)
         if result is not None:
             return result
-        result = self._infer_sequence_set_methods(name, receiver, args, call_expr)
+        result = infer_sequence_set_methods(name, receiver, args, call_expr)
         if result is not None:
             return result
-        result = self._infer_sequence_mutators(name, receiver, args, call_expr)
+        result = infer_sequence_mutators(name, receiver, args, call_expr)
         if result is not None:
             return result
-        result = self._infer_sequence_sort(name, receiver, args, call_expr)
+        result = infer_sequence_sort(name, receiver, args, call_expr)
         if result is not None:
             return result
-        return self._infer_sequence_clear(name, receiver, args, call_expr)
+        return infer_sequence_clear(name, receiver, args, call_expr)
 
     def _infer_sequence_search(
         self: _SequenceMethodsHost,
@@ -279,9 +293,10 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
     ) -> AbstractValue | None:
         """处理 sequence builtin 的 search 分支。"""
         if name in {"index", "count"}:
+            infer_sequence_search_for_type = self._infer_sequence_search_for_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
             result = AbstractValue.bottom()
             for typ in receiver.type_set.members:
-                value = self._infer_sequence_search_for_type(
+                value = infer_sequence_search_for_type(
                     name, receiver, args, typ, call_expr
                 )
                 if value is None:
@@ -298,20 +313,25 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
         call_expr: MethodCall | None,
     ) -> AbstractValue | None:
         """推导单个 sequence 类型成员上的 ``index``/``count`` 结果。"""
+        infer_str_method = self._infer_str_method  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_set_assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_range_search_result = self._static_range_search_result  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_sequence_missing_search_message = self._static_sequence_missing_search_message  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_sequence_search_collection_type = self._infer_sequence_search_collection_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if typ == parse_type("str"):
-            return self._infer_str_method(name, receiver, args, call_expr)
+            return infer_str_method(name, receiver, args, call_expr)
         if typ == parse_type("range"):
             if len(args) != 1:
                 raise TypeFlowError(f"range.{name} expects 1 argument")
-            if not self._type_set_assignable_to(args[0].type_set, "int64"):
+            if not type_set_assignable_to(args[0].type_set, "int64"):
                 raise TypeFlowError(
-                    f"range.{name} cannot accept "
-                    f"{args[0].type_set.to_storage_type()} for range value"
+                    f"range.{name} cannot accept {args[0].type_set.to_storage_type()} "
+                    + "for range value"
                 )
-            const_result = self._static_range_search_result(name, receiver, args[0])
+            const_result = static_range_search_result(name, receiver, args[0])
             if const_result is STATIC_SEARCH_MISSING:
                 raise TypeFlowError(
-                    self._static_sequence_missing_search_message("range", args[0])
+                    static_sequence_missing_search_message("range", args[0])
                 )
             if const_result is None:
                 return AbstractValue.of_type("int64", origin=f"range.{name}")
@@ -324,7 +344,7 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
             TypeKind.LIST,
             TypeKind.ILIST,
         }:
-            return self._infer_sequence_search_collection_type(name, receiver, args, typ)
+            return infer_sequence_search_collection_type(name, receiver, args, typ)
         return None
 
     def _infer_sequence_search_collection_type(
@@ -335,35 +355,44 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
         typ: TypeKey,
     ) -> AbstractValue | None:
         """推导 tuple/array/list/ilist 成员上的 search 结果。"""
+        type_sets_may_overlap = self._type_sets_may_overlap  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        check_optional_str_bounds = self._check_optional_str_bounds  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_str_bounds = self._static_str_bounds  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_sequence_search_result = self._static_sequence_search_result  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_tuple_search_entries = self._static_tuple_search_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_sequence_missing_search_message = self._static_sequence_missing_search_message  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_list_entries = self._static_list_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        single_container_element_storage = self._single_container_element_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_set_assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_list_search_result = self._static_list_search_result  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if typ.kind == TypeKind.TUPLE:
             if name == "count" and len(args) != 1:
                 raise TypeFlowError("tuple.count expects 1 argument")
             if name == "index" and len(args) not in {1, 2, 3}:
                 raise TypeFlowError("tuple.index expects 1 to 3 arguments")
             element_set = TypeSet.from_iterable(typ.args) if typ.args else TypeSet.bottom()
-            if typ.args and not self._type_sets_may_overlap(args[0].type_set, element_set):
+            if typ.args and not type_sets_may_overlap(args[0].type_set, element_set):
                 raise TypeFlowError(
-                    f"tuple.{name} cannot accept "
-                    f"{args[0].type_set.to_storage_type()} for tuple element "
-                    f"type {element_set.to_storage_type()}"
+                    f"tuple.{name} cannot accept {args[0].type_set.to_storage_type()} "
+                    + f"for tuple element type {element_set.to_storage_type()}"
                 )
-            bounds: tuple[int, ...] | None = ()
+            tuple_bounds: tuple[int, ...] | None = ()
             if name == "index" and len(args) > 1:
-                self._check_optional_str_bounds(args[1:], "tuple.index")
-                bounds = self._static_str_bounds(args[1:])
+                check_optional_str_bounds(args[1:], "tuple.index")
+                tuple_bounds = static_str_bounds(args[1:])
             const_result = (
-                self._static_sequence_search_result(
+                static_sequence_search_result(
                     name,
-                    self._static_tuple_search_entries(receiver, typ),
+                    static_tuple_search_entries(receiver, typ),
                     args[0],
-                    bounds or (),
+                    tuple_bounds or (),
                 )
-                if bounds is not None
+                if tuple_bounds is not None
                 else None
             )
             if const_result is STATIC_SEARCH_MISSING:
                 raise TypeFlowError(
-                    self._static_sequence_missing_search_message("tuple", args[0])
+                    static_sequence_missing_search_message("tuple", args[0])
                 )
             if const_result is None:
                 return AbstractValue.of_type("int64", origin=f"tuple.{name}")
@@ -373,10 +402,10 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
         if typ.kind == TypeKind.ARRAY and typ.args:
             family = "array"
             element_type = str(typ.args[0])
-            entries = self._static_list_entries(receiver)
+            entries = static_list_entries(receiver)
         elif typ.kind in {TypeKind.LIST, TypeKind.ILIST} and typ.args:
             family = "list"
-            element_type = self._single_container_element_storage(
+            element_type = single_container_element_storage(
                 receiver, typ.kind
             ) or str(typ.args[0])
             entries = None
@@ -386,30 +415,29 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
             raise TypeFlowError(f"{family}.count expects 1 argument")
         if name == "index" and len(args) not in {1, 2, 3}:
             raise TypeFlowError(f"{family}.index expects 1 to 3 arguments")
-        if not self._type_set_assignable_to(args[0].type_set, element_type):
+        if not type_set_assignable_to(args[0].type_set, element_type):
             raise TypeFlowError(
-                f"{family}.{name} cannot accept "
-                f"{args[0].type_set.to_storage_type()} for {family} element "
-                f"type {element_type}"
+                f"{family}.{name} cannot accept {args[0].type_set.to_storage_type()} "
+                + f"for {family} element type {element_type}"
             )
-        bounds: tuple[int, ...] | None = ()
+        sequence_bounds: tuple[int, ...] | None = ()
         if name == "index" and len(args) > 1:
-            self._check_optional_str_bounds(args[1:], f"{family}.index")
-            bounds = self._static_str_bounds(args[1:])
+            check_optional_str_bounds(args[1:], f"{family}.index")
+            sequence_bounds = static_str_bounds(args[1:])
         const_result = (
-            self._static_list_search_result(name, receiver, args[0], bounds or ())
-            if family == "list" and bounds is not None
+            static_list_search_result(name, receiver, args[0], sequence_bounds or ())
+            if family == "list" and sequence_bounds is not None
             else (
-                self._static_sequence_search_result(
-                    name, entries, args[0], bounds or ()
+                static_sequence_search_result(
+                    name, entries, args[0], sequence_bounds or ()
                 )
-                if bounds is not None
+                if sequence_bounds is not None
                 else None
             )
         )
         if const_result is STATIC_SEARCH_MISSING:
             raise TypeFlowError(
-                self._static_sequence_missing_search_message(family, args[0])
+                static_sequence_missing_search_message(family, args[0])
             )
         if const_result is None:
             return AbstractValue.of_type("int64", origin=f"{family}.{name}")
@@ -422,10 +450,13 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
         name: str,
         receiver: AbstractValue,
         args: list[AbstractValue],
-        call_expr: MethodCall | None = None,
+        _call_expr: MethodCall | None = None,
     ) -> AbstractValue | None:
         """处理 sequence builtin 的 pop 分支。"""
         if name == "pop":
+            single_container_element_storage = self._single_container_element_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            static_list_pop_value = self._static_list_pop_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            static_set_pop_value = self._static_set_pop_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
             result = AbstractValue.bottom()
             handled = False
             for typ in receiver.type_set.members:
@@ -433,19 +464,19 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
                     handled = True
                     if len(args) > 1:
                         raise TypeFlowError("list.pop expects 0 or 1 argument")
-                    element_type = self._single_container_element_storage(
+                    element_type = single_container_element_storage(
                         receiver, TypeKind.LIST
                     ) or str(typ.args[0])
-                    value = self._static_list_pop_value(receiver, args, element_type)
+                    value = static_list_pop_value(receiver, args, element_type)
                     result = result.join(value, max_members=self.max_variant_members)
                 elif typ.kind == TypeKind.SET and typ.args:
                     handled = True
                     if args:
                         raise TypeFlowError("set.pop expects 0 arguments")
-                    element_type = self._single_container_element_storage(
+                    element_type = single_container_element_storage(
                         receiver, TypeKind.SET
                     ) or str(typ.args[0])
-                    value = self._static_set_pop_value(receiver, element_type)
+                    value = static_set_pop_value(receiver, element_type)
                     result = result.join(value, max_members=self.max_variant_members)
                 elif typ.kind == TypeKind.DICT and len(typ.args) == 2:
                     continue
@@ -459,30 +490,36 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
         name: str,
         receiver: AbstractValue,
         args: list[AbstractValue],
-        call_expr: MethodCall | None = None,
+        _call_expr: MethodCall | None = None,
     ) -> AbstractValue | None:
         """处理 sequence builtin 的 dict_methods 分支。"""
         if name in {"get", "update", "pop", "popitem", "setdefault"} and any(
             typ.kind == TypeKind.DICT for typ in receiver.type_set.members
         ):
+            dict_receiver_key_value_types = self._dict_receiver_key_value_types  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            infer_sequence_dict_get = self._infer_sequence_dict_get  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            infer_sequence_dict_pop = self._infer_sequence_dict_pop  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            static_dict_popitem_value = self._static_dict_popitem_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            infer_sequence_dict_setdefault = self._infer_sequence_dict_setdefault  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            validate_sequence_dict_update = self._validate_sequence_dict_update  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
             result = AbstractValue.bottom()
             for typ in receiver.type_set.members:
                 if typ.kind != TypeKind.DICT or len(typ.args) != 2:
                     return None
-                key_type_key, value_type_key = self._dict_receiver_key_value_types(
+                key_type_key, value_type_key = dict_receiver_key_value_types(
                     receiver, typ
                 )
                 key_type = str(key_type_key)
                 value_type = str(value_type_key)
                 if name == "get":
-                    value = self._infer_sequence_dict_get(
+                    value = infer_sequence_dict_get(
                         receiver, args, key_type_key, key_type, value_type
                     )
                     result = result.join(
                         value, max_members=self.max_variant_members
                     )
                 elif name == "pop":
-                    value = self._infer_sequence_dict_pop(
+                    value = infer_sequence_dict_pop(
                         receiver, args, key_type_key, key_type, value_type
                     )
                     result = result.join(
@@ -492,11 +529,11 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
                     if args:
                         raise TypeFlowError("dict.popitem expects 0 arguments")
                     result = result.join(
-                        self._static_dict_popitem_value(receiver, key_type, value_type),
+                        static_dict_popitem_value(receiver, key_type, value_type),
                         max_members=self.max_variant_members,
                     )
                 elif name == "setdefault":
-                    value = self._infer_sequence_dict_setdefault(
+                    value = infer_sequence_dict_setdefault(
                         receiver,
                         args,
                         key_type_key,
@@ -508,7 +545,7 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
                         value, max_members=self.max_variant_members
                     )
                 elif name == "update":
-                    self._validate_sequence_dict_update(
+                    validate_sequence_dict_update(
                         args, key_type_key, value_type_key
                     )
             if name in {"get", "pop", "popitem", "setdefault"}:
@@ -524,28 +561,35 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
         value_type: str,
     ) -> AbstractValue:
         """推导单个静态字典上的 ``get`` 结果。"""
+        type_set_assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        check_hashable_value = self._check_hashable_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_dict_key_value = self._static_dict_key_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_dict_entries = self._static_dict_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_dict_key_present = self._static_dict_key_present  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_dict_dynamic_key_cannot_match = self._static_dict_dynamic_key_cannot_match  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        dict_possible_read_value = self._dict_possible_read_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if len(args) not in {1, 2}:
             raise TypeFlowError("dict.get expects 1 or 2 arguments")
         key = args[0]
-        if not self._type_set_assignable_to(key.type_set, key_type):
+        if not type_set_assignable_to(key.type_set, key_type):
             raise TypeFlowError(
                 "dict.get cannot accept key type "
-                f"{key.type_set.to_storage_type()} for dict key type {key_type_key}"
+                + f"{key.type_set.to_storage_type()} for dict key type {key_type_key}"
             )
-        self._check_hashable_value(key, "dict key")
-        precise = self._static_dict_key_value(receiver, key)
+        check_hashable_value(key, "dict key")
+        precise = static_dict_key_value(receiver, key)
         if precise is not None:
             return precise.with_type_set(precise.type_set, origin="dict.get")
 
-        dict_entries = self._static_dict_entries(receiver)
+        dict_entries = static_dict_entries(receiver)
         present = (
-            self._static_dict_key_present(receiver, key)
+            static_dict_key_present(receiver, key)
             if dict_entries is not None
             else None
         )
         if dict_entries is not None and (
             present is False
-            or self._static_dict_dynamic_key_cannot_match(dict_entries, key)
+            or static_dict_dynamic_key_cannot_match(dict_entries, key)
         ):
             fallback = (
                 args[1]
@@ -554,7 +598,7 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
             )
             return fallback.with_type_set(fallback.type_set, origin="dict.get")
 
-        result = self._dict_possible_read_value(receiver, value_type, "dict.get", key)
+        result = dict_possible_read_value(receiver, value_type, "dict.get", key)
         if present is not True:
             fallback = (
                 args[1]
@@ -576,28 +620,35 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
         value_type: str,
     ) -> AbstractValue:
         """推导单个静态字典上的 ``pop`` 结果。"""
+        type_set_assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        check_hashable_value = self._check_hashable_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_dict_key_value = self._static_dict_key_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_dict_entries = self._static_dict_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_dict_key_present = self._static_dict_key_present  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_dict_dynamic_key_cannot_match = self._static_dict_dynamic_key_cannot_match  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        dict_possible_read_value = self._dict_possible_read_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if len(args) not in {1, 2}:
             raise TypeFlowError("dict.pop expects 1 or 2 arguments")
         key = args[0]
-        if not self._type_set_assignable_to(key.type_set, key_type):
+        if not type_set_assignable_to(key.type_set, key_type):
             raise TypeFlowError(
                 "dict.pop cannot accept key type "
-                f"{key.type_set.to_storage_type()} for dict key type {key_type_key}"
+                + f"{key.type_set.to_storage_type()} for dict key type {key_type_key}"
             )
-        self._check_hashable_value(key, "dict key")
-        precise = self._static_dict_key_value(receiver, key)
+        check_hashable_value(key, "dict key")
+        precise = static_dict_key_value(receiver, key)
         if precise is not None:
             return precise.with_type_set(precise.type_set, origin="dict.pop")
 
-        dict_entries = self._static_dict_entries(receiver)
+        dict_entries = static_dict_entries(receiver)
         present = (
-            self._static_dict_key_present(receiver, key)
+            static_dict_key_present(receiver, key)
             if dict_entries is not None
             else None
         )
         if dict_entries is not None and (
             present is False
-            or self._static_dict_dynamic_key_cannot_match(dict_entries, key)
+            or static_dict_dynamic_key_cannot_match(dict_entries, key)
         ):
             if len(args) == 2:
                 return args[1].with_type_set(args[1].type_set, origin="dict.pop")
@@ -605,10 +656,10 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
                 raise TypeFlowError(f"dict.pop missing static key {key.const_value!r}")
             raise TypeFlowError(
                 "dict.pop missing key type "
-                f"{key.type_set.to_storage_type()} in static dict"
+                + f"{key.type_set.to_storage_type()} in static dict"
             )
 
-        result = self._dict_possible_read_value(receiver, value_type, "dict.pop", key)
+        result = dict_possible_read_value(receiver, value_type, "dict.pop", key)
         if len(args) == 2 and present is not True:
             result = result.join(
                 args[1].with_type_set(args[1].type_set, origin="dict.pop"),
@@ -626,15 +677,22 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
         value_type: str,
     ) -> AbstractValue:
         """推导单个静态字典上的 ``setdefault`` 结果。"""
+        type_set_assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        check_hashable_value = self._check_hashable_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_dict_key_value = self._static_dict_key_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_dict_entries = self._static_dict_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_dict_key_present = self._static_dict_key_present  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_dict_dynamic_key_cannot_match = self._static_dict_dynamic_key_cannot_match  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        dict_possible_read_value = self._dict_possible_read_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if len(args) not in {1, 2}:
             raise TypeFlowError("dict.setdefault expects 1 or 2 arguments")
         key = args[0]
-        if not self._type_set_assignable_to(key.type_set, key_type):
+        if not type_set_assignable_to(key.type_set, key_type):
             raise TypeFlowError(
                 "dict.setdefault cannot accept key type "
-                f"{key.type_set.to_storage_type()} for dict key type {key_type_key}"
+                + f"{key.type_set.to_storage_type()} for dict key type {key_type_key}"
             )
-        self._check_hashable_value(key, "dict key")
+        check_hashable_value(key, "dict key")
         default = (
             args[1]
             if len(args) == 2
@@ -642,28 +700,28 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
                 "NoneType", const_value=None, origin="dict.setdefault default"
             )
         )
-        if not self._type_set_assignable_to(default.type_set, value_type):
+        if not type_set_assignable_to(default.type_set, value_type):
             raise TypeFlowError(
                 "dict.setdefault cannot accept default type "
-                f"{default.type_set.to_storage_type()} for dict value type {value_type_key}"
+                + f"{default.type_set.to_storage_type()} for dict value type {value_type_key}"
             )
-        precise = self._static_dict_key_value(receiver, key)
+        precise = static_dict_key_value(receiver, key)
         if precise is not None:
             return precise.with_type_set(precise.type_set, origin="dict.setdefault")
 
-        dict_entries = self._static_dict_entries(receiver)
+        dict_entries = static_dict_entries(receiver)
         present = (
-            self._static_dict_key_present(receiver, key)
+            static_dict_key_present(receiver, key)
             if dict_entries is not None
             else None
         )
         if dict_entries is not None and (
             present is False
-            or self._static_dict_dynamic_key_cannot_match(dict_entries, key)
+            or static_dict_dynamic_key_cannot_match(dict_entries, key)
         ):
             return default.with_type_set(default.type_set, origin="dict.setdefault")
 
-        result = self._dict_possible_read_value(
+        result = dict_possible_read_value(
             receiver, value_type, "dict.setdefault", key
         )
         if present is not True:
@@ -680,27 +738,31 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
         value_type_key: TypeKey,
     ) -> None:
         """验证单个静态字典的 ``update`` 参数。"""
-        if len(args) > 1 and not self._dict_update_has_keyword_source(args[1:]):
+        dict_update_has_keyword_source = self._dict_update_has_keyword_source  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        dict_update_source_key_value_types = self._dict_update_source_key_value_types  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_assignable_to = self._type_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        check_hashable_type = self._check_hashable_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        if len(args) > 1 and not dict_update_has_keyword_source(args[1:]):
             raise TypeFlowError("dict.update expects 0 or 1 arguments")
         for source in args:
             for member in source.type_set.members:
-                update_types = self._dict_update_source_key_value_types(source, member)
+                update_types = dict_update_source_key_value_types(source, member)
                 if update_types is None:
                     raise TypeFlowError(
                         "dict.update expects dict or iterable of key/value pairs, "
-                        f"got {member}"
+                        + f"got {member}"
                     )
                 update_key_type, update_value_type = update_types
-                if not self._type_assignable_to(update_key_type, key_type_key):
+                if not type_assignable_to(update_key_type, key_type_key):
                     raise TypeFlowError(
                         "dict.update cannot accept key type "
-                        f"{update_key_type} for dict key type {key_type_key}"
+                        + f"{update_key_type} for dict key type {key_type_key}"
                     )
-                self._check_hashable_type(update_key_type, "dict key")
-                if not self._type_assignable_to(update_value_type, value_type_key):
+                check_hashable_type(update_key_type, "dict key")
+                if not type_assignable_to(update_value_type, value_type_key):
                     raise TypeFlowError(
                         "dict.update cannot accept value type "
-                        f"{update_value_type} for dict value type {value_type_key}"
+                        + f"{update_value_type} for dict value type {value_type_key}"
                     )
 
     def _infer_sequence_views(
@@ -708,17 +770,21 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
         name: str,
         receiver: AbstractValue,
         args: list[AbstractValue],
-        call_expr: MethodCall | None = None,
+        _call_expr: MethodCall | None = None,
     ) -> AbstractValue | None:
         """处理 sequence builtin 的 views 分支。"""
         if name in {"keys", "values", "items"}:
+            dict_receiver_key_value_types = self._dict_receiver_key_value_types  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            static_dict_entries = self._static_dict_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            dict_view_local_ref_targets = self._dict_view_local_ref_targets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            dict_view_contained_object_ids = self._dict_view_contained_object_ids  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
             result = TypeSet.bottom()
             for typ in receiver.type_set.members:
                 if typ.kind != TypeKind.DICT or len(typ.args) != 2:
                     return None
                 if args:
                     raise TypeFlowError(f"dict.{name} expects 0 arguments")
-                key_type, value_type = self._dict_receiver_key_value_types(
+                key_type, value_type = dict_receiver_key_value_types(
                     receiver, typ
                 )
                 if name == "keys":
@@ -742,13 +808,13 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
                 else (),
                 origin=f"dict.{name}",
             )
-            entries = self._static_dict_entries(receiver)
+            entries = static_dict_entries(receiver)
             if entries is not None:
                 view = replace(
                     view,
                     const_value=("dict_view", name, entries),
                     local_ref_targets=(
-                        self._dict_view_local_ref_targets(name, entries)
+                        dict_view_local_ref_targets(name, entries)
                         | (
                             receiver.local_ref_targets
                             if name in {"values", "items"}
@@ -756,7 +822,7 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
                         )
                     ),
                     contained_object_ids=(
-                        self._dict_view_contained_object_ids(name, entries)
+                        dict_view_contained_object_ids(name, entries)
                         | (
                             receiver.contained_object_ids
                             if name in {"values", "items"}
@@ -771,20 +837,21 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
         name: str,
         receiver: AbstractValue,
         args: list[AbstractValue],
-        call_expr: MethodCall | None = None,
+        _call_expr: MethodCall | None = None,
     ) -> AbstractValue | None:
         """处理 sequence builtin 的 contains 分支。"""
         if name == "contains":
             if len(args) != 1:
                 raise TypeFlowError("contains expects 1 argument")
-            return self._infer_membership_op("in", args[0], receiver)
+            infer_membership_op = self._infer_membership_op  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            return infer_membership_op("in", args[0], receiver)
 
     def _infer_sequence_set_methods(
         self: _SequenceMethodsHost,
         name: str,
         receiver: AbstractValue,
         args: list[AbstractValue],
-        call_expr: MethodCall | None = None,
+        _call_expr: MethodCall | None = None,
     ) -> AbstractValue | None:
         """处理 sequence builtin 的 set_methods 分支。"""
         if name in {
@@ -800,10 +867,11 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
             "issuperset",
             "isdisjoint",
         }:
+            infer_sequence_set_method_for_type = self._infer_sequence_set_method_for_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
             result = AbstractValue.bottom()
             for typ in receiver.type_set.members:
-                value = self._infer_sequence_set_method_for_type(
-                    name, receiver, args, typ, call_expr
+                value = infer_sequence_set_method_for_type(
+                    name, receiver, args, typ, _call_expr
                 )
                 if value is None:
                     return None
@@ -819,6 +887,18 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
         call_expr: MethodCall | None,
     ) -> AbstractValue | None:
         """推导单个 set 成员类型上的 builtin method 结果。"""
+        single_container_element_storage = self._single_container_element_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        iter_element_type_set = self._iter_element_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        iterable_value_assignable_to_storage = self._iterable_value_assignable_to_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        iter_element_storage_type = self._iter_element_storage_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        check_hashable_type_set = self._check_hashable_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_set_relation_result = self._static_set_relation_result  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_set_multi_entries = self._static_set_multi_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        container_site_id = self._container_site_id  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        set_binary_result_local_ref_targets = self._set_binary_result_local_ref_targets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        set_binary_result_contained_object_ids = self._set_binary_result_contained_object_ids  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        values_local_ref_targets = self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        values_contained_object_ids = self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if typ.kind != TypeKind.SET or not typ.args:
             return None
         single_arg_methods = {
@@ -836,18 +916,18 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
             and name in {"update", "intersection_update", "difference_update"}
         ):
             return AbstractValue.of_type("NoneType", origin=f"set.{name}")
-        element_type = self._single_container_element_storage(
+        element_type = single_container_element_storage(
             receiver, TypeKind.SET
         ) or str(typ.args[0])
         for arg in args:
-            arg_element_set = self._iter_element_type_set(arg)
-            if not self._iterable_value_assignable_to_storage(arg, element_type):
+            arg_element_set = iter_element_type_set(arg)
+            if not iterable_value_assignable_to_storage(arg, element_type):
                 raise TypeFlowError(
-                    f"set.{name} cannot accept element type "
-                    f"{arg_element_set.to_storage_type()} for set element type {typ.args[0]}"
+                    f"set.{name} cannot accept element type {arg_element_set.to_storage_type()} "
+                    + f"for set element type {typ.args[0]}"
                 )
-            arg_element_storage = self._iter_element_storage_type(arg, arg_element_set)
-            self._check_hashable_type_set(
+            arg_element_storage = iter_element_storage_type(arg, arg_element_set)
+            check_hashable_type_set(
                 TypeSet.from_iterable(type_members_from_storage_type(arg_element_storage)),
                 "set element",
             )
@@ -859,7 +939,7 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
         }:
             return AbstractValue.of_type("NoneType", origin=f"set.{name}")
         if name in {"issubset", "issuperset", "isdisjoint"}:
-            const_result = self._static_set_relation_result(name, receiver, args[0])
+            const_result = static_set_relation_result(name, receiver, args[0])
             return AbstractValue.of_type(
                 "bool",
                 const_value=const_result,
@@ -867,17 +947,17 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
             ) if const_result is not None else AbstractValue.of_type(
                 "bool", origin=f"set.{name}"
             )
-        const_entries = self._static_set_multi_entries(name, receiver, args)
+        const_entries = static_set_multi_entries(name, receiver, args)
         object_ids = (
-            (self._container_site_id(call_expr, "set"),) if call_expr is not None else ()
+            (container_site_id(call_expr, "set"),) if call_expr is not None else ()
         )
         value = AbstractValue.of_type(
             f"set[{element_type}]",
             object_ids=object_ids,
-            local_ref_targets=self._set_binary_result_local_ref_targets(
+            local_ref_targets=set_binary_result_local_ref_targets(
                 name, receiver, args
             ),
-            contained_object_ids=self._set_binary_result_contained_object_ids(
+            contained_object_ids=set_binary_result_contained_object_ids(
                 name, receiver, args
             ),
             origin=f"set.{name}",
@@ -886,8 +966,8 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
             value = replace(
                 value,
                 const_value=const_entries,
-                local_ref_targets=self._values_local_ref_targets(const_entries, None),
-                contained_object_ids=self._values_contained_object_ids(
+                local_ref_targets=values_local_ref_targets(const_entries, None),
+                contained_object_ids=values_contained_object_ids(
                     const_entries, None
                 ),
             )
@@ -898,23 +978,32 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
         name: str,
         receiver: AbstractValue,
         args: list[AbstractValue],
-        call_expr: MethodCall | None = None,
+        _call_expr: MethodCall | None = None,
     ) -> AbstractValue | None:
         """处理 sequence builtin 的 mutators 分支。"""
         if name in {"add", "remove", "discard"}:
+            single_container_element_storage = self._single_container_element_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            value_assignable_to_storage = self._value_assignable_to_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            dict_receiver_key_value_types = self._dict_receiver_key_value_types  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            type_set_assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            check_hashable_value = self._check_hashable_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            static_dict_key_present = self._static_dict_key_present  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            static_dict_entries = self._static_dict_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            static_dict_dynamic_key_cannot_match = self._static_dict_dynamic_key_cannot_match  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            static_set_value_present = self._static_set_value_present  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
             result = AbstractValue.bottom()
             for typ in receiver.type_set.members:
                 if typ.kind == TypeKind.LIST and typ.args and name == "remove":
                     if len(args) != 1:
                         raise TypeFlowError("list.remove expects 1 argument")
-                    element_type = self._single_container_element_storage(
+                    element_type = single_container_element_storage(
                         receiver, TypeKind.LIST
                     ) or str(typ.args[0])
-                    if not self._value_assignable_to_storage(args[0], element_type):
+                    if not value_assignable_to_storage(args[0], element_type):
                         raise TypeFlowError(
                             "list.remove cannot accept "
-                            f"{args[0].type_set.to_storage_type()} for list element "
-                            f"type {element_type}"
+                            + f"{args[0].type_set.to_storage_type()} for list element "
+                            + f"type {element_type}"
                         )
                     result = result.join(
                         AbstractValue.of_type("NoneType", origin="list.remove"),
@@ -928,21 +1017,21 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
                 ):
                     if len(args) != 1:
                         raise TypeFlowError("dict.remove expects 1 argument")
-                    key_type_key, _ = self._dict_receiver_key_value_types(receiver, typ)
+                    key_type_key, _ = dict_receiver_key_value_types(receiver, typ)
                     key_type = str(key_type_key)
-                    if not self._type_set_assignable_to(args[0].type_set, key_type):
+                    if not type_set_assignable_to(args[0].type_set, key_type):
                         raise TypeFlowError(
                             "dict.remove cannot accept key type "
-                            f"{args[0].type_set.to_storage_type()} for dict key type "
-                            f"{key_type_key}"
+                            + f"{args[0].type_set.to_storage_type()} for dict key type "
+                            + f"{key_type_key}"
                         )
-                    self._check_hashable_value(args[0], "dict key")
-                    const_result = self._static_dict_key_present(receiver, args[0])
-                    dict_entries = self._static_dict_entries(receiver)
+                    check_hashable_value(args[0], "dict key")
+                    const_result = static_dict_key_present(receiver, args[0])
+                    dict_entries = static_dict_entries(receiver)
                     if (
                         const_result is None
                         and dict_entries is not None
-                        and self._static_dict_dynamic_key_cannot_match(
+                        and static_dict_dynamic_key_cannot_match(
                             dict_entries, args[0]
                         )
                     ):
@@ -958,20 +1047,20 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
                     continue
                 if typ.kind != TypeKind.SET or not typ.args:
                     return None
-                element_type = self._single_container_element_storage(
+                element_type = single_container_element_storage(
                     receiver, TypeKind.SET
                 ) or str(typ.args[0])
                 if len(args) != 1:
                     raise TypeFlowError(f"set.{name} expects 1 argument")
-                if not self._value_assignable_to_storage(args[0], element_type):
+                if not value_assignable_to_storage(args[0], element_type):
                     raise TypeFlowError(
                         f"set.{name} cannot accept "
-                        f"{args[0].type_set.to_storage_type()} for set element "
-                        f"type {typ.args[0]}"
+                        + f"{args[0].type_set.to_storage_type()} for set element "
+                        + f"type {typ.args[0]}"
                     )
-                self._check_hashable_value(args[0], "set element")
+                check_hashable_value(args[0], "set element")
                 if name in {"remove", "discard"}:
-                    const_result = self._static_set_value_present(receiver, args[0])
+                    const_result = static_set_value_present(receiver, args[0])
                     value = (
                         AbstractValue.of_type(
                             "bool", const_value=const_result, origin=f"set.{name}"
@@ -992,37 +1081,44 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
         name: str,
         receiver: AbstractValue,
         args: list[AbstractValue],
-        call_expr: MethodCall | None = None,
+        _call_expr: MethodCall | None = None,
     ) -> AbstractValue | None:
         """处理 sequence builtin 的 sort 分支。"""
         if name in {"reverse", "sort"}:
+            list_sort_key_reverse_args = self._list_sort_key_reverse_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            check_bool_like = self._check_bool_like  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            single_container_element_storage = self._single_container_element_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            iter_element_value_from_storage = self._iter_element_value_from_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            check_higher_order_callable_accepts_all = self._check_higher_order_callable_accepts_all  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            infer_invoke_with_values = self._infer_invoke_with_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            check_orderable_candidates = self._check_orderable_candidates  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
             for typ in receiver.type_set.members:
                 if typ.kind != TypeKind.LIST or not typ.args:
                     return None
                 if name == "reverse" and args:
                     raise TypeFlowError("list.reverse expects 0 arguments")
                 if name == "sort":
-                    key, reverse = self._list_sort_key_reverse_args(args)
+                    key, reverse = list_sort_key_reverse_args(args)
                     if reverse is not None:
-                        self._check_bool_like(reverse, "list.sort reverse")
+                        check_bool_like(reverse, "list.sort reverse")
                     if key is not None:
-                        element_type = self._single_container_element_storage(
+                        element_type = single_container_element_storage(
                             receiver, TypeKind.LIST
                         ) or str(typ.args[0])
-                        item = self._iter_element_value_from_storage(
+                        item = iter_element_value_from_storage(
                             receiver, "list.sort key item", element_type
                         )
-                        self._check_higher_order_callable_accepts_all(
+                        check_higher_order_callable_accepts_all(
                             "list.sort key", key, [item], TypeEnv()
                         )
-                        key_value = self._infer_invoke_with_values(
+                        key_value = infer_invoke_with_values(
                             key,
                             [item],
                             None,
                             TypeEnv(),
                             call_site="list.sort:key",
                         )
-                        self._check_orderable_candidates("list.sort key", (key_value,))
+                        check_orderable_candidates("list.sort key", (key_value,))
             return AbstractValue.of_type("NoneType", origin=f"list.{name}")
 
     def _infer_sequence_clear(
@@ -1030,7 +1126,7 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
         name: str,
         receiver: AbstractValue,
         args: list[AbstractValue],
-        call_expr: MethodCall | None = None,
+        _call_expr: MethodCall | None = None,
     ) -> AbstractValue | None:
         """处理 sequence builtin 的 clear 分支。"""
         if name == "clear":
