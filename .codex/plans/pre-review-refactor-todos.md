@@ -6,7 +6,7 @@
 
 > 当前节奏：先处理可批量验证的 `typeflow/`、`tools/` 规范和 facade 边界，再处理高风险 composition root 与长函数；生成代码和 `lljit/` 子模块仍不在范围内。当前优先收口，复杂低收益项保留为明确 deferred。
 
-> 2026-10-04 当前快照：按本文件勾选条目统计已完成 `251 / 261` 项（约 `96.2%`）；TypeFlow 全量 BasedPyright 已降为 `0 errors / 1,225 warnings / 0 notes`，本轮 expected index/call 精准回归为 `61 passed / 32 subtests`，完整 TypeFlow 单元回归此前保持 `2,129 passed / 383 subtests`，warnings 继续按职责闭包批次收口。三大 composition root 完整 feature analyzer/lowerer/collaborator 迁移、特殊长函数/大模块拆分和最终 PRE-013 ABI/LLJIT/native 门禁仍未完成。
+> 2026-10-04 当前快照：按本文件勾选条目统计已完成 `251 / 261` 项（约 `96.2%`）；TypeFlow 全量 BasedPyright 已降为 `0 errors / 1,157 warnings / 0 notes`，本轮 numeric-comparisons 精准回归为 `71 passed / 8 subtests`，完整 TypeFlow 单元回归此前保持 `2,129 passed / 383 subtests`，warnings 继续按职责闭包批次收口。三大 composition root 完整 feature analyzer/lowerer/collaborator 迁移、特殊长函数/大模块拆分和最终 PRE-013 ABI/LLJIT/native 门禁仍未完成。
 
 本次统计明确排除：
 
@@ -5908,3 +5908,4 @@ annotation value 和 direct-return path 协作者显式绑定，并收窄 nested
 2026-10-04 PRE-002 TypeFlow callable-stop-iteration collaborator boundary：为 `engine_callable_stop_iteration.py` 的 method/invoke/callable-value/type-object StopIteration 风险分派、builtin consumption、函数 specialization 和递归保护协作者显式绑定；验证 BasedPyright、Ruff、compileall 通过，StopIteration 精准回归 `132 passed / 5 subtests`，提交 `f8901a91`；当前 TypeFlow 快照为 `0 errors / 1,363 warnings / 0 notes`。
 2026-10-04 PRE-002 TypeFlow symbol-resolution collaborator boundary：为 `engine_symbol_resolution.py` 的函数/模块符号解析、import alias、type alias、annotation visibility、vref/class bounds 和 inheritance validation 协作者显式绑定，并消费两个纯校验返回值、清理一处隐式拼接；验证 BasedPyright、Ruff、compileall 通过，symbol/type-alias/module-visibility 精准回归 `42 passed`，提交 `d7f1e795`；当前 TypeFlow 快照为 `0 errors / 1,292 warnings / 0 notes`。
 2026-10-04 PRE-002 TypeFlow expected-index-call collaborator boundary：为 `engine_expected_index_and_call.py` 的静态 index/slice/dict access、expected annotation、constructor/type-object call 和 call-effect 协作者显式绑定；验证 BasedPyright、Ruff、compileall 通过，expected-context/index/call 精准回归 `61 passed / 32 subtests`，提交 `d8ae8698`；当前 TypeFlow 快照为 `0 errors / 1,225 warnings / 0 notes`。
+2026-10-04 PRE-002 TypeFlow numeric-comparisons collaborator boundary：为 `engine_numeric_comparisons.py` 的静态 equality key、numeric promotion/comparison、bool-like validation 和 builtin sort/sorted keyword 协作者显式绑定，并收窄 equality-key 集合与诊断拼接；验证 BasedPyright、Ruff、compileall 通过，numeric/comparison/bool/sort 精准回归 `71 passed / 8 subtests`，提交 `caff8c0f`；当前 TypeFlow 快照为 `0 errors / 1,157 warnings / 0 notes`。

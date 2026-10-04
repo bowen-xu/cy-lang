@@ -1,5 +1,15 @@
 # Cy 语法设计实现审计
 
+### 2026-10-04 PRE-002 TypeFlow numeric-comparisons collaborator typing
+
+- `typeflow/engine_numeric_comparisons.py` 已将静态 equality key、numeric promotion/comparison、bool-like validation 和 builtin sort/sorted keyword 协作者收敛为显式局部 collaborators，并收窄 equality-key 集合与诊断拼接；目标 BasedPyright `0 errors / 0 warnings`，Ruff、compileall 与 numeric/comparison/bool/sort 精准回归 `71 passed / 8 subtests`，提交 `caff8c0f`。
+- 本批次只收口 numeric-comparisons 的类型/协作边界，不改变数值 promotion、比较语义、bool-like overload、静态常量 equality、sort/sorted 参数解析、语法定义、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+
+### 2026-10-04 PRE-002 TypeFlow collaborator batch regression refresh
+
+- numeric-comparisons 批次完成后，全量 TypeFlow BasedPyright 最新快照为 `0 errors / 1,157 warnings / 0 notes`；精准回归为 `71 passed / 8 subtests`。
+- 该刷新只证明本轮 numeric-comparisons 职责边界收口未引入已覆盖行为回归；全仓 warnings、composition-root 迁移、特殊长函数和最终 PRE-013 门禁仍未宣称完成。
+
 ### 2026-10-04 PRE-002 TypeFlow literals-and-patterns collaborator typing
 
 - `typeflow/engine_literals_and_patterns.py` 已将 match binding、list/array/set/tuple/dict literal、hashability 与 ownership 协作者收敛为显式局部 collaborators，并收窄 tuple runtime constants；目标 BasedPyright `0 errors / 0 warnings`，Ruff、compileall 与 pattern/literal/hashability 精准回归 `84 passed / 3 subtests`，提交 `0bddc573`。
