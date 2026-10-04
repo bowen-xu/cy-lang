@@ -1,5 +1,10 @@
 # Cy 语法设计实现审计
 
+### 2026-10-05 PRE-002 backend and snapshot dynamic boundaries
+
+- `target_info.py`、`lljit_loader.py`、`optimization.py` 与 `profile_snapshots.py` 已把 LLJIT 动态模块、regex 结果和外部 snapshot 节点收窄为局部 Protocol、`cast(object, ...)` 或显式字符串序列。
+- 目标 compileall、Ruff、BasedPyright 通过，target/loader/optimization/main 状态单测 `21 passed`；全量手写 `cyc` warnings 从 `7,957` 降至 `7,949`。不改变 LLJIT/native C ABI、优化级别语义或 snapshot JSON 结构。
+
 ### 2026-10-05 PRE-002 HIR nullable resolution guards
 
 - `classes.py`、`function_context.py`、`loops.py`、`match_flow.py` 与 `variables.py` 已将 `_resolve_type`、resolved initializer 和 narrowing payload 的可空返回显式建模，保留 unresolved 时的既有诊断和分支行为。
