@@ -90,10 +90,30 @@ class CallableStopIteration:
         expr: MethodCall,
         env: TypeEnv | None = None,
     ) -> bool:
+        infer_expr_for_statement = self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_call_parts_for_statement = self._infer_call_parts_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        is_type_object_value = self._is_type_object_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_object_method_may_raise = self._type_object_method_call_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        normalize_builtin_method_kwargs = self._normalize_builtin_method_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_builtin_method = self._infer_builtin_method  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        normalize_builtin_method_expr_kwargs = self._normalize_builtin_method_expr_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        builtin_readonly_may_raise = self._builtin_readonly_method_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        builtin_iterable_consumption_may_raise = self._builtin_method_iterable_consumption_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        dispatch_classes_for_type = self._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_method_layers = self._lookup_method_layers  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        substitute_method_for_receiver_type = self._substitute_method_for_receiver_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        method_expects_receiver = self._method_expects_receiver  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        complete_call_args = self._complete_call_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        complete_call_exprs = self._complete_call_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        function_call_narrowed_candidates = self._function_call_narrowed_candidates  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        specialize_function = self._specialize_function  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        function_may_raise_stop_iteration = self._function_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        is_interface_type = self._is_interface_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        prepare_method_call_candidates = self._prepare_method_call_candidates  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         current = env or TypeEnv()
         try:
-            receiver_value, current = self._infer_expr_for_statement(expr.receiver, current)
-            args, arg_exprs, kwargs, kwarg_exprs, current = self._infer_call_parts_for_statement(
+            receiver_value, current = infer_expr_for_statement(expr.receiver, current)
+            args, arg_exprs, kwargs, kwarg_exprs, current = infer_call_parts_for_statement(
                 expr.args,
                 expr.kwargs,
                 expr.kwarg_unpacks,
@@ -103,8 +123,8 @@ class CallableStopIteration:
             return env is None
         if receiver_value.type_set.is_top:
             return env is None
-        if self._is_type_object_value(receiver_value):
-            return self._type_object_method_call_may_raise_stop_iteration(
+        if is_type_object_value(receiver_value):
+            return type_object_method_may_raise(
                 receiver_value,
                 expr.method_name,
                 args,
@@ -115,28 +135,28 @@ class CallableStopIteration:
                 env,
             )
         try:
-            builtin_args = self._normalize_builtin_method_kwargs(
+            builtin_args = normalize_builtin_method_kwargs(
                 expr.method_name, receiver_value, args, kwargs
             )
             if builtin_args is not None:
-                builtin = self._infer_builtin_method(
+                builtin = infer_builtin_method(
                     expr.method_name, receiver_value, builtin_args, expr
                 )
                 if builtin is not None:
-                    builtin_arg_exprs = self._normalize_builtin_method_expr_kwargs(
+                    builtin_arg_exprs = normalize_builtin_method_expr_kwargs(
                         expr.method_name,
                         receiver_value,
                         tuple(arg_exprs),
                         kwarg_exprs,
                     )
-                    if self._builtin_readonly_method_may_raise_stop_iteration(
+                    if builtin_readonly_may_raise(
                         expr.method_name,
                         receiver_value,
                         builtin_args,
                         current,
                     ):
                         return True
-                    return self._builtin_method_iterable_consumption_may_raise_stop_iteration(
+                    return builtin_iterable_consumption_may_raise(
                         expr.method_name,
                         receiver_value,
                         builtin_args,
@@ -153,29 +173,29 @@ class CallableStopIteration:
                 TypeSet.of(typ), origin=f"builtin method dispatch {typ}"
             )
             try:
-                member_builtin_args = self._normalize_builtin_method_kwargs(
+                member_builtin_args = normalize_builtin_method_kwargs(
                     expr.method_name, member_receiver, args, kwargs
                 )
                 if member_builtin_args is not None:
-                    member_builtin = self._infer_builtin_method(
+                    member_builtin = infer_builtin_method(
                         expr.method_name, member_receiver, member_builtin_args, expr
                     )
                     if member_builtin is not None:
                         saw_applicable = True
-                        member_builtin_arg_exprs = self._normalize_builtin_method_expr_kwargs(
+                        member_builtin_arg_exprs = normalize_builtin_method_expr_kwargs(
                             expr.method_name,
                             member_receiver,
                             tuple(arg_exprs),
                             kwarg_exprs,
                         )
-                        if self._builtin_readonly_method_may_raise_stop_iteration(
+                        if builtin_readonly_may_raise(
                             expr.method_name,
                             member_receiver,
                             member_builtin_args,
                             current,
                         ):
                             return True
-                        if self._builtin_method_iterable_consumption_may_raise_stop_iteration(
+                        if builtin_iterable_consumption_may_raise(
                             expr.method_name,
                             member_receiver,
                             member_builtin_args,
@@ -189,31 +209,31 @@ class CallableStopIteration:
             except TypeFlowError:
                 # builtin 形状不适用时继续尝试用户定义方法分派。
                 member_builtin_arg_exprs = None
-            for class_def in self._dispatch_classes_for_type(typ):
-                for method_owner, methods in self._lookup_method_layers(
+            for class_def in dispatch_classes_for_type(typ):
+                for method_owner, methods in lookup_method_layers(
                     class_def, expr.method_name
                 ):
                     for method in methods:
-                        method = self._substitute_method_for_receiver_type(
+                        method = substitute_method_for_receiver_type(
                             method, typ, method_owner
                         )
-                        if not self._method_expects_receiver(method):
-                            ordered = self._complete_call_args(method.params, args, kwargs, current)
-                            ordered_exprs = self._complete_call_exprs(
+                        if not method_expects_receiver(method):
+                            ordered = complete_call_args(method.params, args, kwargs, current)
+                            ordered_exprs = complete_call_exprs(
                                 method.params, tuple(arg_exprs), kwarg_exprs
                             )
                             if ordered is None or ordered_exprs is None:
                                 continue
-                            for narrowed_args in self._function_call_narrowed_candidates(
+                            for narrowed_args in function_call_narrowed_candidates(
                                 method, ordered, ordered_exprs, current
                             ):
                                 saw_applicable = True
-                                specialized = self._specialize_function(method, narrowed_args)
-                                if self._function_may_raise_stop_iteration(specialized):
+                                specialized = specialize_function(method, narrowed_args)
+                                if function_may_raise_stop_iteration(specialized):
                                     return True
                             continue
-                        ordered = self._complete_call_args(method.params[1:], args, kwargs, current)
-                        ordered_exprs = self._complete_call_exprs(
+                        ordered = complete_call_args(method.params[1:], args, kwargs, current)
+                        ordered_exprs = complete_call_exprs(
                             method.params[1:], tuple(arg_exprs), kwarg_exprs
                         )
                         if ordered is None or ordered_exprs is None:
@@ -221,12 +241,12 @@ class CallableStopIteration:
                         dispatch_receiver = receiver_value.with_type_set(
                             TypeSet.of(typ), origin=f"method dispatch {typ}"
                         )
-                        if self._is_interface_type(typ):
+                        if is_interface_type(typ):
                             dispatch_receiver = receiver_value.with_type_set(
                                 TypeSet.of(class_def.name),
                                 origin=f"interface dispatch {typ}",
                             )
-                        prepared_candidates = self._prepare_method_call_candidates(
+                        prepared_candidates = prepare_method_call_candidates(
                             method,
                             dispatch_receiver,
                             ordered,
@@ -236,7 +256,7 @@ class CallableStopIteration:
                         )
                         for specialized, _, _ in prepared_candidates:
                             saw_applicable = True
-                            if self._function_may_raise_stop_iteration(specialized):
+                            if function_may_raise_stop_iteration(specialized):
                                 return True
         return env is None and not saw_applicable
 
@@ -251,20 +271,34 @@ class CallableStopIteration:
         current: TypeEnv,
         original_env: TypeEnv | None,
     ) -> bool:
+        normalize_builtin_method_kwargs = self._normalize_builtin_method_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_builtin_method = self._infer_builtin_method  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        normalize_builtin_method_expr_kwargs = self._normalize_builtin_method_expr_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        builtin_iterable_consumption_may_raise = self._builtin_method_iterable_consumption_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_object_value_members = self._type_object_value_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_object_dispatch_classes_for_target = self._type_object_dispatch_classes_for_target  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_method_layers = self._lookup_method_layers  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        substitute_method_for_receiver_type = self._substitute_method_for_receiver_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        method_expects_receiver = self._method_expects_receiver  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        complete_call_args = self._complete_call_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        complete_call_exprs = self._complete_call_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        function_call_narrowed_candidates = self._function_call_narrowed_candidates  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        specialize_function = self._specialize_function  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        function_may_raise_stop_iteration = self._function_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         try:
-            builtin_args = self._normalize_builtin_method_kwargs(
+            builtin_args = normalize_builtin_method_kwargs(
                 method_name, receiver_value, args, kwargs
             )
             if builtin_args is not None:
-                builtin = self._infer_builtin_method(method_name, receiver_value, builtin_args)
+                builtin = infer_builtin_method(method_name, receiver_value, builtin_args)
                 if builtin is not None:
-                    builtin_arg_exprs = self._normalize_builtin_method_expr_kwargs(
+                    builtin_arg_exprs = normalize_builtin_method_expr_kwargs(
                         method_name,
                         receiver_value,
                         positional_exprs,
                         kwarg_exprs,
                     )
-                    return self._builtin_method_iterable_consumption_may_raise_stop_iteration(
+                    return builtin_iterable_consumption_may_raise(
                         method_name,
                         receiver_value,
                         builtin_args,
@@ -276,40 +310,43 @@ class CallableStopIteration:
         except TypeFlowError:
             return original_env is None
         saw_applicable = False
-        for typ in self._type_object_value_members(receiver_value):
+        for typ in type_object_value_members(receiver_value):
             if typ.kind != TypeKind.TYPE_OBJECT or not typ.args:
                 continue
             target = typ.args[0]
-            for class_def in self._type_object_dispatch_classes_for_target(target):
-                for method_owner, methods in self._lookup_method_layers(class_def, method_name):
+            for class_def in type_object_dispatch_classes_for_target(target):
+                for method_owner, methods in lookup_method_layers(class_def, method_name):
                     for method in methods:
-                        method = self._substitute_method_for_receiver_type(
+                        method = substitute_method_for_receiver_type(
                             method, target, method_owner
                         )
-                        if self._method_expects_receiver(method):
+                        if method_expects_receiver(method):
                             continue
-                        ordered = self._complete_call_args(method.params, args, kwargs, current)
-                        ordered_exprs = self._complete_call_exprs(
+                        ordered = complete_call_args(method.params, args, kwargs, current)
+                        ordered_exprs = complete_call_exprs(
                             method.params, positional_exprs, kwarg_exprs
                         )
                         if ordered is None or ordered_exprs is None:
                             continue
-                        for narrowed_args in self._function_call_narrowed_candidates(
+                        for narrowed_args in function_call_narrowed_candidates(
                             method, ordered, ordered_exprs, current
                         ):
                             saw_applicable = True
-                            specialized = self._specialize_function(method, narrowed_args)
-                            if self._function_may_raise_stop_iteration(specialized):
+                            specialized = specialize_function(method, narrowed_args)
+                            if function_may_raise_stop_iteration(specialized):
                                 return True
         return original_env is None and not saw_applicable
 
     def _invoke_may_raise_stop_iteration(
         self: _CallableStopIterationHost, expr: Invoke, env: TypeEnv | None = None
     ) -> bool:
+        infer_expr_for_statement = self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_call_parts_for_statement = self._infer_call_parts_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        callable_value_may_raise = self._callable_value_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         current = env or TypeEnv()
         try:
-            callable_value, current = self._infer_expr_for_statement(expr.callable_expr, current)
-            args, arg_exprs, kwargs, kwarg_exprs, current = self._infer_call_parts_for_statement(
+            callable_value, current = infer_expr_for_statement(expr.callable_expr, current)
+            args, arg_exprs, kwargs, kwarg_exprs, current = infer_call_parts_for_statement(
                 expr.args,
                 expr.kwargs,
                 expr.kwarg_unpacks,
@@ -319,7 +356,7 @@ class CallableStopIteration:
             return env is None
         if callable_value.type_set.is_top:
             return True
-        return self._callable_value_may_raise_stop_iteration(
+        return callable_value_may_raise(
             callable_value,
             args,
             tuple(arg_exprs),
@@ -340,11 +377,22 @@ class CallableStopIteration:
         kwarg_exprs: tuple[tuple[str, Expr], ...] = (),
         original_env: TypeEnv | None = None,
     ) -> bool:
+        is_type_object_value = self._is_type_object_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_object_value_call_may_raise = self._type_object_value_call_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lambda_defs = self._lambda_defs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        complete_call_args = self._complete_call_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        complete_call_exprs = self._complete_call_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        narrow_or_bind_args_for_params = self._narrow_or_bind_args_for_params  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        specialize_function = self._specialize_function  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        function_may_raise_stop_iteration = self._function_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        callable_signature_members = self._callable_signature_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        prepare_callable_storage_args = self._prepare_callable_storage_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        callable_effects = self._callable_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         current = env or TypeEnv()
         if callable_value.type_set.is_top:
             return True
-        if self._is_type_object_value(callable_value):
-            return self._type_object_value_call_may_raise_stop_iteration(
+        if is_type_object_value(callable_value):
+            return type_object_value_call_may_raise(
                 callable_value,
                 args,
                 arg_exprs,
@@ -356,33 +404,33 @@ class CallableStopIteration:
         saw_applicable = False
         if callable_value.callable_ids:
             for callable_id in sorted(callable_value.callable_ids):
-                lambda_def = self._lambda_defs.get(callable_id)
+                lambda_def = lambda_defs.get(callable_id)
                 if lambda_def is None:
                     return True
                 function, _ = lambda_def
-                ordered = self._complete_call_args(function.params, args, kwargs, current)
-                ordered_exprs = self._complete_call_exprs(
+                ordered = complete_call_args(function.params, args, kwargs, current)
+                ordered_exprs = complete_call_exprs(
                     function.params, tuple(arg_exprs), kwarg_exprs
                 )
                 if ordered is None or ordered_exprs is None:
                     continue
-                narrowed_args = self._narrow_or_bind_args_for_params(
+                narrowed_args = narrow_or_bind_args_for_params(
                     function, ordered, ordered_exprs, current
                 )
                 if narrowed_args is None:
                     continue
                 saw_applicable = True
-                specialized = self._specialize_function(function, narrowed_args)
-                if self._function_may_raise_stop_iteration(specialized):
+                specialized = specialize_function(function, narrowed_args)
+                if function_may_raise_stop_iteration(specialized):
                     return True
-        for typ in self._callable_signature_members(callable_value):
+        for typ in callable_signature_members(callable_value):
             if kwargs:
                 continue
-            prepared = self._prepare_callable_storage_args(typ, args, tuple(arg_exprs), current)
+            prepared = prepare_callable_storage_args(typ, args, tuple(arg_exprs), current)
             if prepared is None:
                 continue
             saw_applicable = True
-            if self._callable_effects(typ).raises_stop_iteration:
+            if callable_effects(typ).raises_stop_iteration:
                 return True
         return original_env is None and not saw_applicable
 
@@ -396,38 +444,49 @@ class CallableStopIteration:
         env: TypeEnv,
         original_env: TypeEnv | None,
     ) -> bool:
+        type_object_constructible_class_names = self._type_object_constructible_class_names  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_object_value_name = self._type_object_value_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_class_by_name = self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_methods = self._lookup_methods  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        canonical_class_value_name = self._canonical_class_value_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        class_type_arg_bindings = self._class_type_arg_bindings  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        substitute_function_annotations = self._substitute_function_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        complete_call_args = self._complete_call_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        complete_call_exprs = self._complete_call_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        prepare_method_call_candidates = self._prepare_method_call_candidates  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        function_may_raise_stop_iteration = self._function_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         try:
-            class_names = self._type_object_constructible_class_names(
-                self._type_object_value_name(callable_value),
+            class_names = type_object_constructible_class_names(
+                type_object_value_name(callable_value),
                 callable_value,
             )
         except TypeFlowError:
             return original_env is None
         saw_applicable = False
         for class_name in class_names:
-            class_def = self._lookup_class_by_name(class_name)
+            class_def = lookup_class_by_name(class_name)
             if class_def is None:
                 continue
-            methods = self._lookup_methods(class_def, "__init__")
+            methods = lookup_methods(class_def, "__init__")
             if not methods:
                 saw_applicable = True
                 continue
-            canonical_name = self._canonical_class_value_name(class_name, class_def)
+            canonical_name = canonical_class_value_name(class_name, class_def)
             receiver = AbstractValue.of_type(canonical_name, origin=f"new {canonical_name}")
-            class_type_bindings = self._class_type_arg_bindings(canonical_name, class_def)
+            class_type_bindings = class_type_arg_bindings(canonical_name, class_def)
             for init in methods:
                 candidate = (
-                    self._substitute_function_annotations(init, class_type_bindings)
+                    substitute_function_annotations(init, class_type_bindings)
                     if class_type_bindings
                     else init
                 )
-                ordered = self._complete_call_args(candidate.params[1:], args, kwargs, env)
-                ordered_exprs = self._complete_call_exprs(
+                ordered = complete_call_args(candidate.params[1:], args, kwargs, env)
+                ordered_exprs = complete_call_exprs(
                     candidate.params[1:], arg_exprs, kwarg_exprs
                 )
                 if ordered is None or ordered_exprs is None:
                     continue
-                prepared_candidates = self._prepare_method_call_candidates(
+                prepared_candidates = prepare_method_call_candidates(
                     candidate,
                     receiver,
                     ordered,
@@ -437,23 +496,25 @@ class CallableStopIteration:
                 )
                 for specialized, _, _ in prepared_candidates:
                     saw_applicable = True
-                    if self._function_may_raise_stop_iteration(specialized):
+                    if function_may_raise_stop_iteration(specialized):
                         return True
         return original_env is None and not saw_applicable
 
     def _function_may_raise_stop_iteration(
         self: _CallableStopIterationHost, function: FunctionDef
     ) -> bool:
+        stop_iteration_effect_stack = self._stop_iteration_effect_stack  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        stmts_contain_stop_iteration_raise = self._stmts_contain_stop_iteration_raise  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if (
             function.declared_effects is not None
             and function.declared_effects.raises_stop_iteration
         ):
             return True
         function_id = id(function)
-        if function_id in self._stop_iteration_effect_stack:
+        if function_id in stop_iteration_effect_stack:
             return False
-        self._stop_iteration_effect_stack.add(function_id)
+        stop_iteration_effect_stack.add(function_id)
         try:
-            return self._stmts_contain_stop_iteration_raise(function.body)
+            return stmts_contain_stop_iteration_raise(function.body)
         finally:
-            self._stop_iteration_effect_stack.remove(function_id)
+            stop_iteration_effect_stack.remove(function_id)
