@@ -15,7 +15,7 @@
 
 - 最近更新：2026-10-04
 - 当前阶段：全仓手写 Python coding-standard strict 已绿；HIR declaration、MIR session、TypeFlow field/summary/tools 边界继续按职责闭包收口；最终 PRE-013 长测仍待执行
-- 最新静态收口快照（2026-10-04）：coding-standard `980 modules / 0 findings`；`basedpyright typeflow` 为 `0 errors / 2,163 warnings`，`cyc` 的生成 parser/registry 边界错误仍排除在人工债务外，warnings 仍有库存，不宣称全仓 0/0。
+- 最新静态收口快照（2026-10-04）：coding-standard `980 modules / 0 findings`；`basedpyright typeflow` 为 `0 errors / 1,545 warnings`，`cyc` 的生成 parser/registry 边界错误仍排除在人工债务外，warnings 仍有库存，不宣称全仓 0/0。
 - 最近行为复核（2026-10-04）：完整 TypeFlow 单元回归 `2,129 passed / 383 subtests`；本轮 string/static-membership/static-container/map-filter/operator/dict-index/lazy-iterator/builtin-call/call-effect/iterable-consumption/iterator-unpack/sequence-assignment/aggregate-builtins/summary-delete/named-call/expected-predicate/pattern-values/method-values/type-object-builtins/method-effects/variant-type-values/assignment-expected/statement-transfer/container-constructors/builtin-call-effects/allocation-calls/method-surface/literals-and-patterns batches 未引入 TypeFlow 行为回归。
 - 依赖/ownership 快照：`599 modules / 2,264 edges / 0 SCC / 0 forbidden stage edges`；feature ownership `0 findings`。MIR EH + exception integration 仍保持既有通过记录。
 - 仍明确 deferred：TypeInferrer/MirLowerer/LLVMCodeGen 完整 session/collaborator 迁移、特殊长函数、大模块实际拆分，以及最终 compiler/ABI/LLJIT/native 全量门禁。
@@ -3073,3 +3073,13 @@ annotation value 和 direct-return path 协作者显式绑定，并收窄 nested
 
 - primitive-method 批次完成后，全量 TypeFlow BasedPyright 最新快照为 `0 errors / 1,619 warnings / 0 notes`；精准回归为 `566 passed / 160 subtests`。
 - 该刷新只证明本轮 primitive-method 职责边界收口未引入已覆盖行为回归；全仓 warnings、composition-root 迁移、特殊长函数和最终 PRE-013 门禁仍未宣称完成。
+
+### 2026-10-04 PRE-002 TypeFlow placement-values collaborator boundary
+
+- `typeflow/engine_placement_values.py` 已将 placement-new/placement-array 构造、目标 lvalue、引用/ownership 和泛型 class value 协作者收敛为显式局部 collaborators，并清理未使用参数与隐式字符串拼接；目标 BasedPyright `0 errors / 0 warnings`，Ruff、compileall 与 placement-new/placement-array 精准回归 `12 passed`，提交 `2fcff811`。
+- 本批次只收口 placement-values 的类型/协作边界，不改变 placement-new/array 的目标解析、引用返回、ownership、构造器 effects、泛型 class value、语法定义、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+
+### 2026-10-04 PRE-002 TypeFlow collaborator batch regression refresh
+
+- placement-values 批次完成后，全量 TypeFlow BasedPyright 最新快照为 `0 errors / 1,545 warnings / 0 notes`；精准回归为 `12 passed`。
+- 该刷新只证明本轮 placement-values 职责边界收口未引入已覆盖行为回归；全仓 warnings、composition-root 迁移、特殊长函数和最终 PRE-013 门禁仍未宣称完成。

@@ -38,6 +38,16 @@
 
 - primitive-method 批次完成后，全量 TypeFlow BasedPyright 最新快照为 `0 errors / 1,619 warnings / 0 notes`；精准回归为 `566 passed / 160 subtests`。
 - 该刷新只证明本轮 primitive-method 职责边界收口未引入已覆盖行为回归；全仓 warnings、composition-root 迁移、特殊长函数和最终 PRE-013 门禁仍未宣称完成。
+
+### 2026-10-04 PRE-002 TypeFlow placement-values collaborator boundary
+
+- `typeflow/engine_placement_values.py` 已将 placement-new/placement-array 构造、目标 lvalue、引用/ownership 和泛型 class value 协作者收敛为显式局部 collaborators，并清理未使用参数与隐式字符串拼接；目标 BasedPyright `0 errors / 0 warnings`，Ruff、compileall 与 placement-new/placement-array 精准回归 `12 passed`，提交 `2fcff811`。
+- 本批次只收口 placement-values 的类型/协作边界，不改变 placement-new/array 的目标解析、引用返回、ownership、构造器 effects、泛型 class value、语法定义、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+
+### 2026-10-04 PRE-002 TypeFlow collaborator batch regression refresh
+
+- placement-values 批次完成后，全量 TypeFlow BasedPyright 最新快照为 `0 errors / 1,545 warnings / 0 notes`；精准回归为 `12 passed`。
+- 该刷新只证明本轮 placement-values 职责边界收口未引入已覆盖行为回归；全仓 warnings、composition-root 迁移、特殊长函数和最终 PRE-013 门禁仍未宣称完成。
 - 该刷新只证明本轮 allocation-calls 职责边界收口未引入已覆盖行为回归；全仓 warnings、composition-root 迁移、特殊长函数和最终 PRE-013 门禁仍未宣称完成。
 
 ### 2026-10-04 PRE-002 TypeFlow builtin-call-effects collaborator typing
