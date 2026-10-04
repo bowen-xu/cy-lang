@@ -494,10 +494,10 @@ def run(state: _CallableStorageVerifyState) -> object:
         state.cref_target.resolved_type = state.callable_int
         state.cref_expr = state.HirCrefExpr(target=state.cref_target)
         state.cref_expr.resolved_type = state.HirCrefType(inner=state.callable_int)
-        state.ref_abi = state.lowerer._literal_callable_storage_abi(  # pyright: ignore[reportPrivateUsage]
+        state.ref_abi = state.lowerer._literal_callable_storage_abi(  # pyright: ignore[reportPrivateUsage]  # gate probe 跨对象静态 contract 访问
             state.ref_expr, state.ref_expr.resolved_type
         )
-        state.cref_abi = state.lowerer._literal_callable_storage_abi(  # pyright: ignore[reportPrivateUsage]
+        state.cref_abi = state.lowerer._literal_callable_storage_abi(  # pyright: ignore[reportPrivateUsage]  # gate probe 跨对象静态 contract 访问
             state.cref_expr, state.cref_expr.resolved_type
         )
         state.ref_literal_storage_abi_matches_recursive_model = (
@@ -513,10 +513,10 @@ def run(state: _CallableStorageVerifyState) -> object:
             state.clean_callable_storage_abi_for_type(state.list_ref_dict_dict_type)
         )
         state.list_elem = state.MirVar(name="%list_elem", type=state.ref_dict_dict_type)
-        state.lowerer._apply_projected_callable_storage_metadata(  # pyright: ignore[reportPrivateUsage]
+        state.lowerer._apply_projected_callable_storage_metadata(  # pyright: ignore[reportPrivateUsage]  # gate probe 跨对象静态 contract 访问
             state.list_elem,
             state.ref_dict_dict_type,
-            state.lowerer._project_list_element_callable_metadata(  # pyright: ignore[reportPrivateUsage]
+            state.lowerer._project_list_element_callable_metadata(  # pyright: ignore[reportPrivateUsage]  # gate probe 跨对象静态 contract 访问
                 state.list_slot
             ),
         )
@@ -529,10 +529,10 @@ def run(state: _CallableStorageVerifyState) -> object:
         state.dict_value = state.MirVar(
             name="%dict_value", type=state.cref_dict_dict_type
         )
-        state.lowerer._apply_projected_callable_storage_metadata(  # pyright: ignore[reportPrivateUsage]
+        state.lowerer._apply_projected_callable_storage_metadata(  # pyright: ignore[reportPrivateUsage]  # gate probe 跨对象静态 contract 访问
             state.dict_value,
             state.cref_dict_dict_type,
-            state.lowerer._project_dict_value_callable_metadata(  # pyright: ignore[reportPrivateUsage]
+            state.lowerer._project_dict_value_callable_metadata(  # pyright: ignore[reportPrivateUsage]  # gate probe 跨对象静态 contract 访问
                 state.dict_slot
             ),
         )
@@ -545,10 +545,10 @@ def run(state: _CallableStorageVerifyState) -> object:
         state.tuple_elem = state.MirVar(
             name="%tuple_elem", type=state.ref_dict_dict_type
         )
-        state.lowerer._apply_projected_callable_storage_metadata(  # pyright: ignore[reportPrivateUsage]
+        state.lowerer._apply_projected_callable_storage_metadata(  # pyright: ignore[reportPrivateUsage]  # gate probe 跨对象静态 contract 访问
             state.tuple_elem,
             state.ref_dict_dict_type,
-            state.lowerer._project_tuple_element_callable_metadata(  # pyright: ignore[reportPrivateUsage]
+            state.lowerer._project_tuple_element_callable_metadata(  # pyright: ignore[reportPrivateUsage]  # gate probe 跨对象静态 contract 访问
                 state.tuple_slot, 0
             ),
         )
@@ -561,7 +561,7 @@ def run(state: _CallableStorageVerifyState) -> object:
         state.array_elem = state.MirVar(
             name="%array_elem", type=state.ref_dict_dict_type
         )
-        state.lowerer._apply_array_element_callable_storage_metadata(  # pyright: ignore[reportPrivateUsage]
+        state.lowerer._apply_array_element_callable_storage_metadata(  # pyright: ignore[reportPrivateUsage]  # gate probe 跨对象静态 contract 访问
             state.array_elem, state.ref_dict_dict_type, state.array_slot
         )
         state.projected_child_ref_inner_storage_metadata_is_applied = (
@@ -625,7 +625,7 @@ def run(state: _CallableStorageVerifyState) -> object:
             state.cleanup_block,
         )
         state.list_iterator_type = state.HirUnresolvedType(name="list.iterator")
-        state.list_iterator_type.inner = state.callable_int  # pyright: ignore[reportAttributeAccessIssue]
+        state.list_iterator_type.inner = state.callable_int  # pyright: ignore[reportAttributeAccessIssue]  # gate probe 跨对象静态 contract 访问
         state.iterator_slot = state.MirVar(
             name="%it_addr", type=state.list_iterator_type
         )
@@ -639,7 +639,7 @@ def run(state: _CallableStorageVerifyState) -> object:
             state.cleanup_block,
             {"it": state.iterator_slot},
         )
-        state.lowerer._emit_iterator_free(  # pyright: ignore[reportPrivateUsage]
+        state.lowerer._emit_iterator_free(  # pyright: ignore[reportPrivateUsage]  # gate probe 跨对象静态 contract 访问
             "it", state.list_iterator_type
         )
         state.iterator_free = next(
@@ -873,13 +873,13 @@ def run(state: _CallableStorageVerifyState) -> object:
     state.layout_codegen = state.RecordingCodeGen("callable_storage_abi_gate_layout")
     state.container_array_value_type_seen_offset = len(seen_array_layout_abis)
     if state.abis["array_tuple"] is not None:
-        state.layout_codegen._llvm_list_elem_type(  # pyright: ignore[reportPrivateUsage, reportUnusedCallResult]
+        state.layout_codegen._llvm_list_elem_type(  # pyright: ignore[reportPrivateUsage, reportUnusedCallResult]  # gate probe 跨对象静态 contract 访问
             state.array_tuple_type, callable_storage_abi=state.abis["array_tuple"]
         )
-        state.layout_codegen._llvm_dict_value_type(  # pyright: ignore[reportPrivateUsage, reportUnusedCallResult]
+        state.layout_codegen._llvm_dict_value_type(  # pyright: ignore[reportPrivateUsage, reportUnusedCallResult]  # gate probe 跨对象静态 contract 访问
             state.array_tuple_type, callable_storage_abi=state.abis["array_tuple"]
         )
-        state.layout_codegen._llvm_set_elem_type(  # pyright: ignore[reportPrivateUsage, reportUnusedCallResult]
+        state.layout_codegen._llvm_set_elem_type(  # pyright: ignore[reportPrivateUsage, reportUnusedCallResult]  # gate probe 跨对象静态 contract 访问
             state.array_tuple_type, callable_storage_abi=state.abis["array_tuple"]
         )
     state.container_array_value_type_abis = seen_array_layout_abis[

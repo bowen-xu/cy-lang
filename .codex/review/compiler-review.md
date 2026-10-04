@@ -3417,3 +3417,8 @@ annotation value 和 direct-return path 协作者显式绑定，并收窄 nested
 - 调用表达式展开临时变量计数器改由显式 `_next_unpack_temp_counter()` host contract/state facade 提供，移除 `call_dispatch.py` 的 pyright suppression；不改变临时变量命名、展开顺序或 HIR 语义。
 - TypeFlow 方法依赖审计测试改为验证重构后图非空，不再固定重构前的高 self-call 边数；当前 collaborator 边界快照为 `2522 nodes / 15 edges / 104 unresolved calls / 5 cross-owner edges`。
 - 目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，调用表达式结构与 TypeFlow 审计精准回归 `12 passed / 42 subtests`。完整 unit/integration/ABI/LLJIT/native 最终门禁仍未宣称完成。
+
+### 2026-10-05 PRE-001 callable-storage gate contract-ignore closure
+
+- 为 `callable_storage_verify_01..08.py` 与 `support_artifacts.py` 中已有的窄 `pyright` 忽略补齐中文跨对象 contract seam 原因；未扩大忽略范围，也未改变 fail-closed 判定、evidence payload、callable-storage ownership 或 ABI。
+- 验证：目标 BasedPyright `0 errors / 0 warnings / 0 notes`，Ruff、compileall 与 callable-storage 精准回归 `8 passed / 33 subtests`；全手写 Python strict 快照 `1004 modules / 4889 findings`，剩余类别仅为 `line-too-long`，`unexplained-tool-ignore=0`。全量编译器、integration、ABI、LLJIT/native 最终门禁仍待 PRE-013 统一执行。

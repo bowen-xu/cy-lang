@@ -4052,3 +4052,8 @@ zero-cost EH 或 LLJIT/native ABI。
 - 调用展开临时变量计数器现在通过显式 host collaborator `_next_unpack_temp_counter()` 更新，删除动态 pyright 忽略；计数值仍由 `TypeInferenceState` 唯一拥有。
 - TypeFlow 依赖审计测试改为锁定“图非空”而非历史 self-call 边数，记录当前解耦快照 `2522 nodes / 15 edges / 104 unresolved calls / 5 cross-owner edges`。
 - 精准回归 `12 passed / 42 subtests`，不改变 HIR/MIR/LLVM、zero-cost EH、payload ownership 或 LLJIT/native ABI。
+
+### 2026-10-05 PRE-001 callable-storage gate contract-ignore closure
+
+- callable-storage verify gate 的 275 条既有窄 `pyright` 忽略已补充中文 contract seam 原因，`support_artifacts` 的兼容 facade 忽略同步标注；这些修改只改善静态审计可读性，不改变 gate evidence、fail-closed 语义、payload ownership 或 native ABI。
+- 目标 BasedPyright、Ruff、compileall 通过，callable-storage 精准回归 `8 passed / 33 subtests`；全手写 Python strict 当前仅剩 `4889` 条 `line-too-long`，未解释工具忽略已归零。该结果不替代尚未执行的全量编译器、integration、ABI 与 LLJIT/native 门禁。
