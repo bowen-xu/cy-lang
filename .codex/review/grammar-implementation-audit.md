@@ -1,5 +1,10 @@
 # Cy 语法设计实现审计
 
+### 2026-10-05 PRE-002 TypeInferrer type-alias feature analyzer
+
+- 新增 `type_alias_analyzer.py`，以 `TypeAliasInferenceHost` Protocol 和 `TypeAliasInferenceAnalyzer` dataclass 承担类型别名解析；`TypeInferenceSemanticSession` 统一拥有该 analyzer，root 只保留兼容入口。
+- 新增结构门禁确认 analyzer 不反向导入 `TypeInferrer`；类型推断声明/引用精准回归 `15 passed`，不改变类型别名解析、generic constructor metadata、HIR/MIR/LLVM 或 ABI。完整 semantic feature analyzer 迁移仍列为未完成。
+
 ### 2026-10-05 PRE-002 backend and snapshot dynamic boundaries
 
 - `target_info.py`、`lljit_loader.py`、`optimization.py` 与 `profile_snapshots.py` 已把 LLJIT 动态模块、regex 结果和外部 snapshot 节点收窄为局部 Protocol、`cast(object, ...)` 或显式字符串序列。
