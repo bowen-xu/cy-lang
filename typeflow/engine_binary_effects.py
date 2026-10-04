@@ -75,6 +75,106 @@ class _BinaryEffectsHost(Protocol):
     _apply_static_iterator_membership_cursor_effects: Callable[..., TypeEnv | None]
 
 
+def _apply_protocol_membership_effects(
+    host: _BinaryEffectsHost,
+    container_expr: Expr,
+    member_container: AbstractValue,
+    container_type: TypeKey,
+    current: TypeEnv,
+    *,
+    stop_iteration_only: bool,
+) -> TypeEnv | None:
+    """应用 sequence/iterator protocol 的 membership effects。"""
+
+    sequence_protocol_element_type_set = host._sequence_protocol_element_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    sequence_len_may_raise_stop_iteration = host._sequence_len_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    apply_sequence_len_effects = host._apply_sequence_len_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    sequence_getitem_may_raise_stop_iteration = host._sequence_getitem_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    apply_sequence_getitem_effects = host._apply_sequence_getitem_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    iterator_protocol_iter_value = host._iterator_protocol_iter_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    iterator_iter_may_raise_stop_iteration = host._iterator_iter_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    apply_iterator_iter_effects = host._apply_iterator_iter_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    iterator_next_may_raise_stop_iteration = host._iterator_next_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    apply_iterator_next_effects = host._apply_iterator_next_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    if sequence_protocol_element_type_set(member_container, container_type) is not None:
+        index = AbstractValue.of_type("int64", origin="membership sequence index")
+        index_expr = Literal(0)
+        if stop_iteration_only:
+            branch = TypeEnv.unreachable()
+            if sequence_len_may_raise_stop_iteration(member_container, current):
+                branch = branch.join(
+                    apply_sequence_len_effects(
+                        container_expr,
+                        member_container,
+                        current,
+                        stop_iteration_only=True,
+                    ),
+                    max_members=host.max_variant_members,
+                )
+            len_current = apply_sequence_len_effects(
+                container_expr, member_container, current
+            )
+            if sequence_getitem_may_raise_stop_iteration(
+                member_container, index, len_current
+            ):
+                branch = branch.join(
+                    apply_sequence_getitem_effects(
+                        container_expr,
+                        member_container,
+                        index_expr,
+                        index,
+                        len_current,
+                        stop_iteration_only=True,
+                    ),
+                    max_members=host.max_variant_members,
+                )
+            return branch if branch.reachable else current
+        current = apply_sequence_len_effects(
+            container_expr, member_container, current
+        )
+        return apply_sequence_getitem_effects(
+            container_expr,
+            member_container,
+            index_expr,
+            index,
+            current,
+        )
+
+    iterator = iterator_protocol_iter_value(member_container, container_type)
+    if iterator is None:
+        return None
+    if stop_iteration_only:
+        branch = TypeEnv.unreachable()
+        if iterator_iter_may_raise_stop_iteration(
+            member_container, container_type, current
+        ):
+            branch = branch.join(
+                apply_iterator_iter_effects(
+                    container_expr,
+                    member_container,
+                    current,
+                    stop_iteration_only=True,
+                ),
+                max_members=host.max_variant_members,
+            )
+        iter_current = apply_iterator_iter_effects(
+            container_expr, member_container, current
+        )
+        if iterator_next_may_raise_stop_iteration(iterator, iter_current):
+            branch = branch.join(
+                apply_iterator_next_effects(
+                    container_expr,
+                    iterator,
+                    iter_current,
+                    stop_iteration_only=True,
+                ),
+                max_members=host.max_variant_members,
+            )
+        return branch if branch.reachable else current
+    current = apply_iterator_iter_effects(container_expr, member_container, current)
+    return apply_iterator_next_effects(container_expr, iterator, current)
+
+
 class BinaryEffects:
     """处理 binary overload、membership 和 iterator cursor effects。"""
 
@@ -283,16 +383,6 @@ class BinaryEffects:
         is_ref_like_type = self._is_ref_like_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         read_ref_like_value = self._read_ref_like_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         apply_membership_effects = self._apply_membership_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        sequence_protocol_element_type_set = self._sequence_protocol_element_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        sequence_len_may_raise_stop_iteration = self._sequence_len_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_sequence_len_effects = self._apply_sequence_len_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        sequence_getitem_may_raise_stop_iteration = self._sequence_getitem_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_sequence_getitem_effects = self._apply_sequence_getitem_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        iterator_protocol_iter_value = self._iterator_protocol_iter_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        iterator_iter_may_raise_stop_iteration = self._iterator_iter_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_iterator_iter_effects = self._apply_iterator_iter_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        iterator_next_may_raise_stop_iteration = self._iterator_next_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_iterator_next_effects = self._apply_iterator_next_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         apply_unknown_external_call_effects = self._apply_unknown_external_call_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if item.type_set.is_top or container.type_set.is_top:
             if stop_iteration_only or self.policy.unknown_external_calls != "allow":
@@ -337,90 +427,17 @@ class BinaryEffects:
                     stop_iteration_only=stop_iteration_only,
                 )
                 continue
-            if (
-                sequence_protocol_element_type_set(member_container, container_type)
-                is not None
-            ):
-                index = AbstractValue.of_type("int64", origin="membership sequence index")
-                index_expr = Literal(0)
-                if stop_iteration_only:
-                    branch = TypeEnv.unreachable()
-                    if sequence_len_may_raise_stop_iteration(member_container, current):
-                        branch = branch.join(
-                            apply_sequence_len_effects(
-                                container_expr,
-                                member_container,
-                                current,
-                                stop_iteration_only=True,
-                            ),
-                            max_members=self.max_variant_members,
-                        )
-                    len_current = apply_sequence_len_effects(
-                        container_expr, member_container, current
-                    )
-                    if sequence_getitem_may_raise_stop_iteration(
-                        member_container, index, len_current
-                    ):
-                        branch = branch.join(
-                            apply_sequence_getitem_effects(
-                                container_expr,
-                                member_container,
-                                index_expr,
-                                index,
-                                len_current,
-                                stop_iteration_only=True,
-                            ),
-                            max_members=self.max_variant_members,
-                        )
-                    if branch.reachable:
-                        current = branch
-                    continue
-                current = apply_sequence_len_effects(
-                    container_expr, member_container, current
-                )
-                current = apply_sequence_getitem_effects(
-                    container_expr,
-                    member_container,
-                    index_expr,
-                    index,
-                    current,
-                )
+            protocol_current = _apply_protocol_membership_effects(
+                self,
+                container_expr,
+                member_container,
+                container_type,
+                current,
+                stop_iteration_only=stop_iteration_only,
+            )
+            if protocol_current is None:
                 continue
-            iterator = iterator_protocol_iter_value(member_container, container_type)
-            if iterator is None:
-                continue
-            if stop_iteration_only:
-                branch = TypeEnv.unreachable()
-                if iterator_iter_may_raise_stop_iteration(
-                    member_container, container_type, current
-                ):
-                    branch = branch.join(
-                        apply_iterator_iter_effects(
-                            container_expr,
-                            member_container,
-                            current,
-                            stop_iteration_only=True,
-                        ),
-                        max_members=self.max_variant_members,
-                    )
-                iter_current = apply_iterator_iter_effects(
-                    container_expr, member_container, current
-                )
-                if iterator_next_may_raise_stop_iteration(iterator, iter_current):
-                    branch = branch.join(
-                        apply_iterator_next_effects(
-                            container_expr,
-                            iterator,
-                            iter_current,
-                            stop_iteration_only=True,
-                        ),
-                        max_members=self.max_variant_members,
-                    )
-                if branch.reachable:
-                    current = branch
-                continue
-            current = apply_iterator_iter_effects(container_expr, member_container, current)
-            current = apply_iterator_next_effects(container_expr, iterator, current)
+            current = protocol_current
         return current
 
     def _apply_static_iterator_membership_cursor_effects(
