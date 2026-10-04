@@ -1,5 +1,10 @@
 # Cy 语法设计实现审计
 
+### 2026-10-05 PRE-002 MIR cleanup active-context typing
+
+- `cyc/mir/cleanup_scope_stack.py`、`function_params.py` 与 `exception_constructor_cleanup.py` 将 `_current_func`、`_current_block` 的静态非空 host contract 与运行时可脱离上下文保护显式对齐；使用局部可空 cast，不改变 cleanup、参数 ABI 或异常构造行为。
+- 三个目标文件均通过 compileall、Ruff、BasedPyright；异常 lowering/analysis 精准回归通过。该批次只清除不必要可空比较，不宣称 MIR lowerer session 或 composition-root facade 已完成。
+
 ### 2026-10-05 PRE-002 tools callable-storage verify contract closure
 
 - `tools/compiler_gate_steps/callable_storage_verify_03.py` 已将 array cleanup、type-object constructor/static return、vref wrapper、callable thunk 和 union signature 的 gate state/codegen/lowering 协作边界收窄为显式 Protocol；`callable_storage_verify_01.py` 已将 recursive literal、projected metadata、iterator cleanup、container layout 和 recording codegen 边界收窄为显式 Protocol。
