@@ -10,6 +10,7 @@ from typing import Final, cast
 
 from cyc.hir.nodes import HirModule
 from cyc.hir.semantic_analysis.cref_analyzer import CrefInferenceAnalyzer
+from cyc.hir.semantic_analysis.exception_analyzer import ExceptionInferenceAnalyzer
 from cyc.hir.semantic_analysis.module_binding_analyzer import ModuleBindingAnalyzer
 from cyc.hir.semantic_analysis.operator_analyzer import OperatorInferenceAnalyzer
 from cyc.hir.semantic_analysis.tuple_type_analyzer import (
@@ -49,6 +50,9 @@ _VARIANT_TARGET_ANALYZER_MODULE: Final[str] = (
     "cyc.hir.semantic_analysis.variant_target_analyzer"
 )
 _CREF_ANALYZER_MODULE: Final[str] = "cyc.hir.semantic_analysis.cref_analyzer"
+_EXCEPTION_ANALYZER_MODULE: Final[str] = (
+    "cyc.hir.semantic_analysis.exception_analyzer"
+)
 
 
 def _tree(module: str) -> ast.Module:
@@ -313,6 +317,28 @@ class TypeInferenceDeclarationStructureTests(unittest.TestCase):
         )
         self.assertIsInstance(semantic.cref_analyzer, CrefInferenceAnalyzer)
         self.assertIs(semantic.cref_analyzer.host, inferrer)
+
+    def test_exception_analyzer_is_session_owned_and_root_independent(self) -> None:
+        """raise 分析由 session 持有，职责模块不反向依赖 root。"""
+
+        tree = _tree(_EXCEPTION_ANALYZER_MODULE)
+        imports = {
+            node.module
+            for node in ast.walk(tree)
+            if isinstance(node, ast.ImportFrom) and node.module is not None
+        }
+        self.assertNotIn(_ROOT_MODULE, imports)
+
+        inferrer = TypeInferrer()
+        semantic = cast(
+            TypeInferenceSemanticSession,
+            object.__getattribute__(inferrer, "_semantic_session"),
+        )
+        self.assertIsInstance(
+            semantic.exception_analyzer,
+            ExceptionInferenceAnalyzer,
+        )
+        self.assertIs(semantic.exception_analyzer.host, inferrer)
 
 
 if __name__ == "__main__":

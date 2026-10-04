@@ -15,10 +15,12 @@ from cyc.hir.nodes import (
     HirFunction,
     HirGenericParam,
     HirModule,
+    HirNewExpr,
     HirNode,
     HirParam,
     HirPrimitiveType,
     HirProtocol,
+    HirRaise,
     HirSubscript,
     HirTupleType,
     HirType,
@@ -34,7 +36,6 @@ from cyc.hir.semantic_analysis.calls import CallInferenceMixin
 from cyc.hir.semantic_analysis.class_assign import ClassAssignInferenceMixin
 from cyc.hir.semantic_analysis.classes import ClassInferenceMixin
 from cyc.hir.semantic_analysis.constructors import ConstructorInferenceMixin
-from cyc.hir.semantic_analysis.exceptions import ExceptionInferenceMixin
 from cyc.hir.semantic_analysis.expression_forms import ExpressionFormInferenceMixin
 from cyc.hir.semantic_analysis.expressions import ExpressionInferenceMixin
 from cyc.hir.semantic_analysis.flow import FlowInferenceMixin
@@ -86,7 +87,6 @@ class TypeInferrer(
     ClassAssignInferenceMixin,
     ClassInferenceMixin,
     ConstructorInferenceMixin,
-    ExceptionInferenceMixin,
     ExpressionFormInferenceMixin,
     ExpressionInferenceMixin,
     FlowInferenceMixin,
@@ -369,6 +369,149 @@ class TypeInferrer(
         return self._semantic_session.cref_analyzer.is_exception_record_field_attr(
             expr
         )
+
+    @property
+    def exception_classes(self) -> dict[str, HirClass]:
+        """为 exception analyzer 提供当前模块的 class 索引。"""
+
+        return self._classes
+
+    @property
+    def current_function(self) -> HirFunction | None:
+        """为 exception analyzer 提供当前函数。"""
+
+        return self._current_function
+
+    @property
+    def except_depth(self) -> int:
+        """为 exception analyzer 提供当前 except 嵌套深度。"""
+
+        return self._except_depth
+
+    @property
+    def allow_builtin_exception_constructor_call(self) -> bool:
+        """返回 raise 推断期间的内建异常构造许可。"""
+
+        return self._allow_builtin_exception_constructor_call
+
+    @allow_builtin_exception_constructor_call.setter
+    def allow_builtin_exception_constructor_call(self, value: bool) -> None:
+        self._state.allow_builtin_exception_constructor_call = value
+
+    @property
+    def allow_destructor_exception_constructor_call(self) -> bool:
+        """返回析构函数异常构造许可。"""
+
+        return self._allow_destructor_exception_constructor_call
+
+    @allow_destructor_exception_constructor_call.setter
+    def allow_destructor_exception_constructor_call(self, value: bool) -> None:
+        self._state.allow_destructor_exception_constructor_call = value
+
+    def infer_exception_expr(self, expr: HirExpression) -> None:
+        """为 exception analyzer 推断表达式。"""
+
+        self._infer_expr(expr)
+
+    def resolve_exception_type(self, typ: HirType | None) -> HirType | None:
+        """为 exception analyzer 解析类型。"""
+
+        return self._resolve_type(typ)
+
+    def resolve_exception_constructor(
+        self, cls: HirClass, class_name: str, expr: HirCall | HirNewExpr
+    ) -> HirFunction | None:
+        """为 exception analyzer 解析异常构造器。"""
+
+        return self._resolve_constructor(cls, class_name, expr)
+
+    def check_exception_assignable(
+        self, declared: HirType, inferred: HirType
+    ) -> None:
+        """为 exception analyzer 检查消息类型赋值性。"""
+
+        self._check_assignable(declared, inferred)
+
+    def mark_deleted_exception_ref(self, target: HirExpression) -> None:
+        """为 exception analyzer 标记已消费的引用。"""
+
+        self._mark_deleted_ref_name(target)
+
+    def destructor_allows_direct_raise(self) -> bool:
+        """为 exception analyzer 保留析构 raise 策略入口。"""
+
+        return self._semantic_session.exception_analyzer.current_function_is_destructor()
+
+    @override
+    def _infer_raise_stmt(self, stmt: HirRaise) -> None:
+        """委托 session-owned exception analyzer 推断 raise。"""
+
+        self._semantic_session.exception_analyzer.infer_raise_stmt(stmt)
+
+    def _is_builtin_exception_constructor(
+        self, expr: HirExpression
+    ) -> bool:
+        """委托 session-owned exception analyzer 判断内建构造器。"""
+
+        return self._semantic_session.exception_analyzer.is_builtin_exception_constructor(
+            expr
+        )
+
+    def _is_user_exception_constructor(self, expr: HirExpression) -> bool:
+        """委托 session-owned exception analyzer 判断用户构造器。"""
+
+        return self._semantic_session.exception_analyzer.is_user_exception_constructor(
+            expr
+        )
+
+    def _is_user_exception_name(self, expr: HirExpression) -> bool:
+        """委托 session-owned exception analyzer 判断异常类名称。"""
+
+        return self._semantic_session.exception_analyzer.is_user_exception_name(expr)
+
+    def _is_except_exception_binding_raise(self, expr: HirExpression) -> bool:
+        """委托 session-owned exception analyzer 判断 except 绑定。"""
+
+        return self._semantic_session.exception_analyzer.is_except_exception_binding_raise(
+            expr
+        )
+
+    def _is_exception_record_raise(self, stmt: HirRaise) -> bool:
+        """委托 session-owned exception analyzer 判断 ExceptionRecord。"""
+
+        return self._semantic_session.exception_analyzer.is_exception_record_raise(stmt)
+
+    def _is_user_exception_object_raise(self, stmt: HirRaise) -> bool:
+        """委托 session-owned exception analyzer 判断异常对象。"""
+
+        return self._semantic_session.exception_analyzer.is_user_exception_object_raise(
+            stmt
+        )
+
+    @override
+    def _is_exception_class(self, cls: HirClass) -> bool:
+        """委托 session-owned exception analyzer 判断异常 class。"""
+
+        return self._semantic_session.exception_analyzer.is_exception_class(cls)
+
+    @override
+    def _is_exception_class_name(self, cls_name: str) -> bool:
+        """委托 session-owned exception analyzer 判断异常 class 名称。"""
+
+        return self._semantic_session.exception_analyzer.is_exception_class_name(cls_name)
+
+    def _check_builtin_exception_constructor(self, expr: HirCall) -> None:
+        """委托 session-owned exception analyzer 校验内建构造器。"""
+
+        self._semantic_session.exception_analyzer.check_builtin_exception_constructor(
+            expr
+        )
+
+    @override
+    def _current_function_is_destructor(self) -> bool:
+        """委托 session-owned exception analyzer 判断析构函数。"""
+
+        return self._semantic_session.exception_analyzer.current_function_is_destructor()
 
     def resolve_tuple_element_type(self, typ: HirType) -> HirType | None:
         """为 tuple analyzer 解析元素类型。"""
