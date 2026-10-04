@@ -3899,3 +3899,9 @@ zero-cost EH 或 LLJIT/native ABI。
 - `CrefInferenceAnalyzer` 现在由 `TypeInferenceSemanticSession` 持有，职责模块只消费显式 `CrefInferenceHost` 能力，不反向导入 `TypeInferrer`；root 私有入口统一委托 analyzer，直接 MRO bases 从 20 降为 19。
 - 覆盖 cref load/bind、可写 lvalue、readonly propagation、slice subscript 与 except binding/exception-record 字段保护；同步统一 `_is_none_type` host 参数命名以保持 BasedPyright override contract 一致。
 - 验证 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，结构/引用回归 `20 passed`，cref integration `5 passed`，feature ownership audit `0 findings`。该批次不改变语法、HIR/MIR/LLVM、zero-cost EH、payload ownership 或 LLJIT/native ABI。
+
+### 2026-10-05 PRE-002 HIR exception inference analyzer
+
+- `ExceptionInferenceAnalyzer` 现在由 `TypeInferenceSemanticSession` 持有，职责模块只消费显式 `ExceptionInferenceHost` 能力，不反向导入 `TypeInferrer`；root 私有 raise/exception 入口统一委托 analyzer，直接 MRO bases 从 19 降为 18。
+- 覆盖 builtin/user exception constructor、bare raise、ExceptionRecord、ref/cref/value object metadata 与 destructor policy；构造器权限仍由 analyzer 保存并在 `finally` 中恢复。
+- 验证 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，异常/层级/ABI 回归 `315 passed / 35 subtests`，MIR EH/exception effects/feature contract `155 passed`，feature ownership audit `0 findings`。该批次不改变语法、HIR/MIR/LLVM、zero-cost EH、payload ownership 或 LLJIT/native ABI。

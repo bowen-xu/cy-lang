@@ -3246,3 +3246,10 @@ annotation value 和 direct-return path 协作者显式绑定，并收窄 nested
 - 为消除多宿主 `_is_none_type` 的静态签名歧义，统一 runtime-shape/type-check/statement host 参数命名；不改变 cref 绑定、只读目标、异常 record 字段、HIR/MIR/LLVM 或 ABI 行为。
 - 验证：compileall、Ruff、目标 BasedPyright `0 errors / 0 warnings / 0 notes`；HIR 结构/引用回归 `20 passed`，cref integration `5 passed`，feature ownership audit `0 findings`；提交 `27d8cfc9`。
 - 完整 TypeInferrer semantic feature analyzer/session 迁移、特殊长函数、全仓 warnings 与 PRE-013 最终门禁仍未宣称完成。
+
+### 2026-10-05 PRE-002 HIR exception inference analyzer
+
+- 新增 session-owned `ExceptionInferenceAnalyzer` 与窄 `ExceptionInferenceHost` Protocol，统一拥有 raise 形态校验、内建/用户异常构造器、ExceptionRecord、异常对象 ref/cref/value metadata 与析构 raise 策略；`TypeInferrer` 移除 `ExceptionInferenceMixin` composition-root inheritance，直接 bases 从 19 降为 18，保留 root 兼容委托入口。
+- 保持 raise 分派顺序、构造器临时许可状态的保存/恢复、异常对象引用消费和 zero-cost EH/payload ownership/ABI 边界；不改变 HIR/MIR/LLVM 语义。
+- 验证：compileall、Ruff、目标 BasedPyright `0 errors / 0 warnings / 0 notes`；异常/层级/ABI 回归 `315 passed / 35 subtests`，MIR EH/exception effects/feature contract `155 passed`，feature ownership audit `0 findings`；提交 `31bbf0e4`。
+- 完整 TypeInferrer semantic feature analyzer/session 迁移、特殊长函数、全仓 warnings 与 PRE-013 最终门禁仍未宣称完成。
