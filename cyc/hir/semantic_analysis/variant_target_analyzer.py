@@ -6,15 +6,23 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from cyc.hir.nodes import (
+    HirArrayConsExpr,
     HirArrayType,
     HirConstType,
+    HirCrefExpr,
     HirCrefType,
+    HirDictLiteral,
     HirDictType,
+    HirExpression,
     HirFuncType,
     HirIListType,
+    HirListLiteral,
     HirListType,
+    HirRefExpr,
     HirRefType,
+    HirSetLiteral,
     HirSetType,
+    HirTupleLiteral,
     HirTupleType,
     HirType,
     HirUnionType,
@@ -40,6 +48,24 @@ class VariantTargetAnalyzerHost(Protocol):
     def check_variant_member_assignable(
         self, declared: HirType, inferred: HirType
     ) -> None: ...
+
+    def coerce_variant_argument_expr(
+        self, expr: HirExpression, expected_type: HirType
+    ) -> HirExpression: ...
+
+    def resolve_variant_array_size(self, size: object) -> int | str | None: ...
+
+    def check_variant_hashable_runtime_type(self, typ: HirType, role: str) -> None: ...
+
+    def infer_variant_expr(self, expr: HirExpression) -> None: ...
+
+    def coerce_variant_type_object_value(
+        self, expr: HirExpression, expected_type: HirType
+    ) -> HirExpression: ...
+
+    def bind_variant_cref_argument(
+        self, expr: HirExpression, expected_type: HirCrefType
+    ) -> HirExpression: ...
 
 
 @dataclass(slots=True)
@@ -137,3 +163,137 @@ class VariantTargetAnalyzer:
             )
             return typ
         return typ
+
+    def coerce_storage_value(
+        self, expr: HirExpression, expected_type: HirType
+    ) -> HirExpression:
+        """按 storage target 递归改写容器、引用与数组表达式。"""
+
+        expected_type = self._normalize_type(expected_type)
+        if isinstance(expr, HirListLiteral) and isinstance(expected_type, HirListType):
+            expr.elements = [
+                self.coerce_storage_value(element, expected_type.inner)
+                for element in expr.elements
+            ]
+            expr.resolved_type = expected_type
+            return expr
+        if isinstance(expr, HirListLiteral) and isinstance(expected_type, HirIListType):
+            list_type = HirListType(inner=expected_type.inner)
+            expr.elements = [
+                self.coerce_storage_value(element, list_type.inner)
+                for element in expr.elements
+            ]
+            expr.resolved_type = list_type
+            return expr
+        if isinstance(expr, HirDictLiteral) and isinstance(expected_type, HirDictType):
+            expr.entries = [
+                (
+                    self.coerce_storage_value(key, expected_type.key),
+                    self.coerce_storage_value(value, expected_type.value),
+                )
+                for key, value in expr.entries
+            ]
+            expr.resolved_type = expected_type
+            return expr
+        if isinstance(expr, HirSetLiteral) and isinstance(expected_type, HirSetType):
+            expr.elements = [
+                self.coerce_storage_value(element, expected_type.inner)
+                for element in expr.elements
+            ]
+            expr.resolved_type = expected_type
+            return expr
+        if isinstance(expr, HirTupleLiteral) and isinstance(expected_type, HirTupleType):
+            if len(expr.elements) == len(expected_type.elements):
+                expr.elements = [
+                    self.coerce_storage_value(element, element_type)
+                    for element, element_type in zip(
+                        expr.elements, expected_type.elements
+                    )
+                ]
+                expr.resolved_type = expected_type
+            return expr
+        if isinstance(expr, HirArrayConsExpr) and isinstance(expected_type, HirArrayType):
+            expr.elements = [
+                self.coerce_storage_value(element, expected_type.inner)
+                for element in expr.elements
+            ]
+            expr.element_type = expected_type.inner
+            actual_type = (
+                self._normalize_type(expr.resolved_type)
+                if expr.resolved_type is not None
+                else None
+            )
+            if (
+                isinstance(actual_type, HirArrayType)
+                and self.host.resolve_variant_array_size(expected_type.size) == "..."
+            ):
+                expected_type.size = actual_type.size
+            expr.resolved_type = expected_type
+            return expr
+        if isinstance(expr, HirRefExpr) and isinstance(expected_type, HirRefType):
+            expr.expected_reference_type = expected_type
+        if isinstance(expr, HirCrefExpr) and isinstance(expected_type, HirCrefType):
+            expr.expected_reference_type = expected_type
+        return self.host.coerce_variant_argument_expr(expr, expected_type)
+
+    def infer_storage_expr(
+        self, expr: HirExpression, expected_type: HirType
+    ) -> HirExpression:
+        """先推断再递归 coercion 一个 storage expression。"""
+
+        expected_type = self._normalize_type(expected_type)
+        if isinstance(expr, HirListLiteral) and isinstance(expected_type, HirListType):
+            expr.elements = [
+                self.infer_and_coerce_storage_child(element, expected_type.inner)
+                for element in expr.elements
+            ]
+            expr.resolved_type = expected_type
+            return expr
+        if isinstance(expr, HirListLiteral) and isinstance(expected_type, HirIListType):
+            list_type = HirListType(inner=expected_type.inner)
+            expr.elements = [
+                self.infer_and_coerce_storage_child(element, list_type.inner)
+                for element in expr.elements
+            ]
+            expr.resolved_type = list_type
+            return expr
+        if isinstance(expr, HirDictLiteral) and isinstance(expected_type, HirDictType):
+            self.host.check_variant_hashable_runtime_type(expected_type.key, "dict key")
+            expr.entries = [
+                (
+                    self.infer_and_coerce_storage_child(key, expected_type.key),
+                    self.infer_and_coerce_storage_child(value, expected_type.value),
+                )
+                for key, value in expr.entries
+            ]
+            expr.resolved_type = expected_type
+            return expr
+        if isinstance(expr, HirSetLiteral) and isinstance(expected_type, HirSetType):
+            self.host.check_variant_hashable_runtime_type(
+                expected_type.inner, "set element"
+            )
+            expr.elements = [
+                self.infer_and_coerce_storage_child(element, expected_type.inner)
+                for element in expr.elements
+            ]
+            expr.resolved_type = expected_type
+            return expr
+        self.host.infer_variant_expr(expr)
+        return self.coerce_storage_value(expr, expected_type)
+
+    def infer_and_coerce_storage_child(
+        self, expr: HirExpression, expected_type: HirType
+    ) -> HirExpression:
+        """推断一个 storage child 并验证其最终 resolved type。"""
+
+        expected_type = self._normalize_type(expected_type)
+        if isinstance(expr, (HirListLiteral, HirDictLiteral, HirSetLiteral)):
+            expr = self.infer_storage_expr(expr, expected_type)
+        else:
+            self.host.infer_variant_expr(expr)
+        expr = self.coerce_storage_value(expr, expected_type)
+        if expr.resolved_type is None:
+            raise self.host.type_error_cls("Variant storage value has no resolved type")
+        resolved_type = self._normalize_type(expr.resolved_type)
+        self.host.check_variant_member_assignable(expected_type, resolved_type)
+        return expr

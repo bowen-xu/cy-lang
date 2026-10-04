@@ -6,6 +6,8 @@ from cyc.grounding.grounding_space import GroundingSpace
 from cyc.hir.candidate_outcomes import CandidateMismatch
 from cyc.hir.nodes import (
     HirClass,
+    HirCrefType,
+    HirExpression,
     HirFunction,
     HirModule,
     HirNode,
@@ -316,6 +318,72 @@ class TypeInferrer(
         """委托 session-owned analyzer 递归转换 storage context。"""
 
         return self._semantic_session.variant_target_analyzer.storage_type_context(typ)
+
+    def coerce_variant_argument_expr(
+        self, expr: HirExpression, expected_type: HirType
+    ) -> HirExpression:
+        """为 variant target analyzer 提供参数 coercion 能力。"""
+
+        return self._coerce_argument_expr(expr, expected_type)
+
+    def resolve_variant_array_size(self, size: object) -> int | str | None:
+        """为 variant target analyzer 解析数组尺寸。"""
+
+        return self._resolve_array_size(size)
+
+    def check_variant_hashable_runtime_type(self, typ: HirType, role: str) -> None:
+        """为 variant target analyzer 检查容器键/元素可哈希性。"""
+
+        self._check_hashable_runtime_type(typ, role)
+
+    def infer_variant_expr(self, expr: HirExpression) -> None:
+        """为 variant target analyzer 提供表达式推断能力。"""
+
+        self._infer_expr(expr)
+
+    def coerce_variant_type_object_value(
+        self, expr: HirExpression, expected_type: HirType
+    ) -> HirExpression:
+        """为后续 variant type-object coercion 保留窄宿主入口。"""
+
+        return self._coerce_type_object_value(expr, expected_type)
+
+    def bind_variant_cref_argument(
+        self, expr: HirExpression, expected_type: HirCrefType
+    ) -> HirExpression:
+        """为后续 variant cref coercion 保留窄宿主入口。"""
+
+        return self._bind_cref_argument(expr, expected_type)
+
+    @override
+    def _coerce_storage_value(
+        self, expr: HirExpression, expected_type: HirType
+    ) -> HirExpression:
+        """委托 session-owned analyzer 递归 coercion storage value。"""
+
+        return self._semantic_session.variant_target_analyzer.coerce_storage_value(
+            expr, expected_type
+        )
+
+    @override
+    def _infer_storage_expr(
+        self, expr: HirExpression, expected_type: HirType
+    ) -> HirExpression:
+        """委托 session-owned analyzer 先推断再 coercion storage expression。"""
+
+        return self._semantic_session.variant_target_analyzer.infer_storage_expr(
+            expr, expected_type
+        )
+
+    @override
+    def _infer_and_coerce_storage_child(
+        self, expr: HirExpression, expected_type: HirType
+    ) -> HirExpression:
+        """委托 session-owned analyzer 处理 storage child。"""
+
+        return self._semantic_session.variant_target_analyzer.infer_and_coerce_storage_child(
+            expr, expected_type
+        )
 
     def check_explicit_protocol_impls(self, cls: HirClass) -> None:
         """检查类声明显式实现的协议。"""
