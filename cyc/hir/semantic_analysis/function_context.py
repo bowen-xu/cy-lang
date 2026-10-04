@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, cast, override
 
 from cyc.grounding.grounding_space import grounding_for_module
 from cyc.hir.decorators import decorators_mark_const_method
@@ -36,6 +36,8 @@ class FunctionInferenceMixin(_FunctionInferenceHostBase):
     """Infer function bodies while preserving enclosing inference state."""
 
     def _infer_function(self, func: HirFunction) -> None:
+        state = self._state
+        module_session = self._module_session
         if id(func) in self._inferred_functions:
             return
         if self._defer_template_function_body(func):
@@ -44,24 +46,24 @@ class FunctionInferenceMixin(_FunctionInferenceHostBase):
             return
         self._inferring_functions.add(id(func))
 
-        prev_return_type = self._current_return_type
-        prev_return_constraint_type = self._current_return_constraint_type
-        prev_return_closed_abi = self._current_return_closed_abi
-        prev_infer_current_return_type = self._infer_current_return_type
-        prev_infer_current_return_none_seen = self._infer_current_return_none_seen
-        prev_assigned = self._assigned
-        prev_deleted_refs = self._deleted_refs
-        prev_grounding = self._grounding
-        prev_generic_params = self._current_generic_params
-        prev_const_method_self = self._const_method_self
-        prev_except_depth = self._except_depth
-        prev_match_narrowing_stack = self._match_narrowing_stack
-        prev_current_function = self._current_function
-        prev_destructor_local_receivers = self._destructor_local_constructor_receivers
-        prev_destructor_self_ref_receivers = self._destructor_self_ref_receivers
-        prev_classes = self._classes
-        prev_protocols = self._protocols
-        prev_type_aliases = self._type_aliases
+        prev_return_type = state.current_return_type
+        prev_return_constraint_type = state.current_return_constraint_type
+        prev_return_closed_abi = state.current_return_closed_abi
+        prev_infer_current_return_type = state.infer_current_return_type
+        prev_infer_current_return_none_seen = state.infer_current_return_none_seen
+        prev_assigned = state.assigned
+        prev_deleted_refs = state.deleted_refs
+        prev_grounding = module_session.grounding
+        prev_generic_params = state.current_generic_params
+        prev_const_method_self = state.const_method_self
+        prev_except_depth = state.except_depth
+        prev_match_narrowing_stack = state.match_narrowing_stack
+        prev_current_function = state.current_function
+        prev_destructor_local_receivers = state.destructor_local_constructor_receivers
+        prev_destructor_self_ref_receivers = state.destructor_self_ref_receivers
+        prev_classes = module_session.classes
+        prev_protocols = module_session.protocols
+        prev_type_aliases = module_session.type_aliases
 
         self._merge_origin_module_type_bindings(func)
 
@@ -72,11 +74,11 @@ class FunctionInferenceMixin(_FunctionInferenceHostBase):
             declared_return_type is not None
             and self._is_protocol_type(declared_return_type)
         )
-        self._current_return_closed_abi = closed_return_abi
-        self._infer_current_return_type = (
+        state.current_return_closed_abi = closed_return_abi
+        state.infer_current_return_type = (
             func.return_type is None or not closed_return_abi
         )
-        self._infer_current_return_none_seen = False
+        state.infer_current_return_none_seen = False
         if declared_return_type is not None:
             func.surface_return_type = declared_return_type
             if closed_return_abi:
@@ -86,34 +88,36 @@ class FunctionInferenceMixin(_FunctionInferenceHostBase):
                     else None
                 )
                 func.return_type = self._protocol_storage_type(declared_return_type)
-                self._current_return_type = (
+                state.current_return_type = (
                     self._resolve_type(func.return_type) if func.return_type else None
                 )
-                self._current_return_constraint_type = None
+                state.current_return_constraint_type = None
             else:
                 func.return_constraint_type = declared_return_type
                 func.return_type = None
-                self._current_return_type = None
-                self._current_return_constraint_type = self._resolve_type(
+                state.current_return_type = None
+                state.current_return_constraint_type = self._resolve_type(
                     declared_return_type
                 )
         else:
-            self._current_return_type = None
-            self._current_return_constraint_type = None
-        self._assigned = set(self._module_assigned)
-        self._deleted_refs = set()
-        self._current_generic_params = func.generic_params
-        self._const_method_self = decorators_mark_const_method(func.decorator_calls)
-        self._except_depth = 0
-        self._match_narrowing_stack = []
-        self._current_function = func
-        self._destructor_local_constructor_receivers = set()
-        self._destructor_self_ref_receivers = set()
+            state.current_return_type = None
+            state.current_return_constraint_type = None
+        state.assigned = set(self._module_assigned)
+        state.deleted_refs = set()
+        state.current_generic_params = func.generic_params
+        state.const_method_self = decorators_mark_const_method(func.decorator_calls)
+        state.except_depth = 0
+        state.match_narrowing_stack = []
+        state.current_function = func
+        state.destructor_local_constructor_receivers = set()
+        state.destructor_self_ref_receivers = set()
 
         if func.provenance.builtin_module:
-            self._grounding = grounding_for_module(func.provenance.builtin_module)
+            module_session.grounding = grounding_for_module(
+                func.provenance.builtin_module
+            )
         elif func.symbol_identity.has(FunctionCapability.VARIADIC_PRINT):
-            self._grounding = grounding_for_module(
+            module_session.grounding = grounding_for_module(
                 func.name,
                 visible_builtin_module=func.symbol_identity.grounding_module,
             )
@@ -129,37 +133,37 @@ class FunctionInferenceMixin(_FunctionInferenceHostBase):
                     break
 
             if (
-                self._infer_current_return_type
-                and self._current_return_type is not None
+                state.infer_current_return_type
+                and state.current_return_type is not None
             ):
-                func.return_type = self._current_return_type
+                func.return_type = state.current_return_type
             elif (
-                self._infer_current_return_type
-                and self._current_return_constraint_type is not None
+                state.infer_current_return_type
+                and state.current_return_constraint_type is not None
             ):
-                func.return_type = self._current_return_constraint_type
+                func.return_type = state.current_return_constraint_type
             success = True
         finally:
-            self._current_return_type = prev_return_type
-            self._current_return_constraint_type = prev_return_constraint_type
-            self._current_return_closed_abi = prev_return_closed_abi
-            self._infer_current_return_type = prev_infer_current_return_type
-            self._infer_current_return_none_seen = prev_infer_current_return_none_seen
-            self._assigned = prev_assigned
-            self._deleted_refs = prev_deleted_refs
-            self._grounding = prev_grounding
-            self._current_generic_params = prev_generic_params
-            self._const_method_self = prev_const_method_self
-            self._except_depth = prev_except_depth
-            self._match_narrowing_stack = prev_match_narrowing_stack
-            self._current_function = prev_current_function
-            self._destructor_local_constructor_receivers = (
+            state.current_return_type = prev_return_type
+            state.current_return_constraint_type = prev_return_constraint_type
+            state.current_return_closed_abi = prev_return_closed_abi
+            state.infer_current_return_type = prev_infer_current_return_type
+            state.infer_current_return_none_seen = prev_infer_current_return_none_seen
+            state.assigned = prev_assigned
+            state.deleted_refs = prev_deleted_refs
+            module_session.grounding = prev_grounding
+            state.current_generic_params = prev_generic_params
+            state.const_method_self = prev_const_method_self
+            state.except_depth = prev_except_depth
+            state.match_narrowing_stack = prev_match_narrowing_stack
+            state.current_function = prev_current_function
+            state.destructor_local_constructor_receivers = (
                 prev_destructor_local_receivers
             )
-            self._destructor_self_ref_receivers = prev_destructor_self_ref_receivers
-            self._classes = prev_classes
-            self._protocols = prev_protocols
-            self._type_aliases = prev_type_aliases
+            state.destructor_self_ref_receivers = prev_destructor_self_ref_receivers
+            module_session.classes = prev_classes
+            module_session.protocols = prev_protocols
+            module_session.type_aliases = prev_type_aliases
             self._inferring_functions.discard(id(func))
             if success:
                 self._inferred_functions.add(id(func))
@@ -282,6 +286,7 @@ class FunctionInferenceMixin(_FunctionInferenceHostBase):
             func.return_type or func.return_constraint_type or func.surface_return_type
         )
 
+    @override
     def _function_uses_closed_return_abi(self, func: HirFunction) -> bool:
         return (
             func.is_interface_abi
@@ -293,16 +298,19 @@ class FunctionInferenceMixin(_FunctionInferenceHostBase):
         origin_module = self._function_origin_module(func)
         if origin_module is None or origin_module is self._module:
             return
-        self._classes = dict(self._classes)
-        self._protocols = dict(self._protocols)
-        self._type_aliases = dict(self._type_aliases)
+        module_session = self._module_session
+        module_session.classes = dict(module_session.classes)
+        module_session.protocols = dict(module_session.protocols)
+        module_session.type_aliases = dict(module_session.type_aliases)
         for decl in origin_module.declarations:
             if isinstance(decl, HirClass):
-                self._classes.setdefault(decl.name, decl)
+                _ = module_session.classes.setdefault(decl.name, decl)
             elif isinstance(decl, HirProtocol):
-                self._protocols.setdefault(decl.name, decl)
+                _ = module_session.protocols.setdefault(decl.name, decl)
             elif isinstance(decl, HirTypeAlias):
-                self._type_aliases.setdefault(decl.name, decl.target_type)
+                _ = module_session.type_aliases.setdefault(
+                    decl.name, decl.target_type
+                )
 
     def _function_origin_module(self, func: HirFunction) -> HirModule | None:
         origin_name = func.provenance.origin_module_name
@@ -332,8 +340,7 @@ class FunctionInferenceMixin(_FunctionInferenceHostBase):
             if not isinstance(decl, HirImport):
                 continue
             for namespace in decl.import_metadata.resolved_modules:
-                if isinstance(namespace, HirModule):
-                    add(namespace)
+                add(namespace)
             for import_info in decl.import_metadata.resolved_imports:
                 add(import_info.imported_module)
         return modules

@@ -11,12 +11,22 @@ from cyc.hir.nodes import (
     HirType,
 )
 from cyc.hir.semantic_analysis.semantic_inference_host import SemanticInferenceHostBase
+from cyc.hir.semantic_analysis.type_inference_session import (
+    TypeInferenceModuleSession,
+    TypeInferenceState,
+)
 
 __all__: list[str] = ["FunctionInferenceHost"]
 
 
 class FunctionInferenceHost(SemanticInferenceHostBase):
     """汇总函数推断上下文对完整 TypeInferrer 的窄能力需求。"""
+
+    @property
+    def _state(self) -> TypeInferenceState: ...
+
+    @property
+    def _module_session(self) -> TypeInferenceModuleSession: ...
 
     @property
     def _assigned(self) -> set[str]: ...
