@@ -1,5 +1,10 @@
 # Cy 语法设计实现审计
 
+### 2026-10-04 PRE-002 TypeFlow ref/iterator values collaborator boundary
+
+- `typeflow/engine_ref_and_iterator_values.py` 的 deref/cref/vref、iterable element、iterator protocol 和 next value 分支已显式绑定 host collaborators，移除 41 个 protected/implicit-concat warnings；BasedPyright、Ruff、compileall 通过，ref/iterator 精准回归 `519 passed / 29 subtests`，提交 `80200a29`。
+- 本批次只收窄 ref/iterator value 读取与 iterator protocol 的跨职责调用边界，不改变引用读取、iterator protocol、payload ownership、语法定义、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+
 ### 2026-10-04 PRE-002 TypeFlow condition-effects collaborator boundary
 
 - `typeflow/engine_condition_effects.py` 的 condition refinement、truthiness、bool/iterable effect、isinstance reflection 和 equality refinement 分支已显式绑定 host collaborators，移除 41 个 protected-use warnings；BasedPyright、Ruff、compileall 通过，condition/isinstance/equality 精准回归 `82 passed / 4 subtests`，提交 `faa6fae4`。
