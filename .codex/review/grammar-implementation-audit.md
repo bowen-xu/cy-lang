@@ -1,5 +1,10 @@
 # Cy 语法设计实现审计
 
+### 2026-10-04 PRE-002 TypeFlow iterable-call collaborator boundary
+
+- `typeflow/engine_iterable_calls.py` 的 iterable-to-list、next、bool reduction、sum 与 marker 解析协作者已显式绑定，并将动态 tuple 常量收窄为显式 object tuple；BasedPyright、Ruff、compileall 通过，iterable/next/sorted/zip/sum/print 精准回归 `413 passed / 94 subtests`，提交 `32ed288b`。
+- 本批次只收口 iterable aggregate builtin 的 host collaborator 与 marker 常量边界，不改变迭代器、StopIteration、ownership、语法定义、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+
 ### 2026-10-04 PRE-002 TypeFlow field-assignment collaborator boundary
 
 - `typeflow/engine_field_assignment.py` 的字段/索引 storage 校验、静态容器事实和 sequence mutation 协作者已显式绑定，并补齐 tuple 常量类型边界；BasedPyright、Ruff、compileall 通过，字段/索引精准回归 `46 passed`，提交 `94c41876`。
