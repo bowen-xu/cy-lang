@@ -41,7 +41,7 @@ else:
     class _TopLevelNameBindingHostBase:
         pass
 
-
+__all__: list[str] = ["TopLevelNameBindingMixin"]
 
 class TopLevelNameBindingMixin(_TopLevelNameBindingHostBase):
     """Prepare module/class scopes and overload entries before body resolution."""
