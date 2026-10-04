@@ -365,7 +365,7 @@ def validate_native_runtime_symbol_table(
         )
         raise RuntimeError(
             "lljit_native exports Tier A inline primitive symbol(s); these must "
-            f"be emitted as internal alwaysinline IR by codegen: {preview}{suffix}"
+            + f"be emitted as internal alwaysinline IR by codegen: {preview}{suffix}"
         )
     if check.forbidden_bitcode_fragments:
         preview = ", ".join(check.forbidden_bitcode_fragments[:8])
@@ -376,7 +376,7 @@ def validate_native_runtime_symbol_table(
         )
         raise RuntimeError(
             "lljit_native exports Tier B bitcode fragment symbol(s); these must "
-            f"be materialized from cached bitcode fragments: {preview}{suffix}"
+            + f"be materialized from cached bitcode fragments: {preview}{suffix}"
         )
 
 
@@ -397,7 +397,7 @@ def validate_native_runtime_symbols(
     )
     if check.unsupported_bitcode_fragments:
         specs_by_symbol = bitcode_fragment_specs_by_symbol()
-        preview_parts = []
+        preview_parts: list[str] = []
         for symbol in check.unsupported_bitcode_fragments[:8]:
             spec = specs_by_symbol.get(symbol)
             if spec is None:
@@ -412,14 +412,14 @@ def validate_native_runtime_symbols(
         )
         raise RuntimeError(
             "linked LLVM IR declares Tier B support helper(s), but cached "
-            f"bitcode materialization is not implemented yet: {preview}{suffix}"
+            + f"bitcode materialization is not implemented yet: {preview}{suffix}"
         )
     if check.missing:
         preview = ", ".join(check.missing[:8])
         suffix = "" if len(check.missing) <= 8 else f", ... ({len(check.missing)} total)"
         raise RuntimeError(
             "linked LLVM IR declares Cy runtime symbol(s) that are not exported "
-            f"by lljit_native: {preview}{suffix}"
+            + f"by lljit_native: {preview}{suffix}"
         )
 
 
@@ -435,7 +435,7 @@ def _validate_bitcode_fragment_artifact(spec: BitcodeFragmentSpec) -> None:
     if path.is_absolute() or ".." in path.parts:
         raise RuntimeError(
             f"Tier B bitcode fragment {spec.symbol} must use a package-relative "
-            f"artifact path: {artifact}"
+            + f"artifact path: {artifact}"
         )
     if artifact == "support/support.ll" or artifact.endswith("/support/support.ll"):
         raise RuntimeError(
@@ -445,13 +445,13 @@ def _validate_bitcode_fragment_artifact(spec: BitcodeFragmentSpec) -> None:
     if suffix in BITCODE_FRAGMENT_FORBIDDEN_SOURCE_SUFFIXES:
         raise RuntimeError(
             f"Tier B bitcode fragment {spec.symbol} must reference a built "
-            f"bitcode/IR artifact, not source file: {artifact}"
+            + f"bitcode/IR artifact, not source file: {artifact}"
         )
     if suffix not in BITCODE_FRAGMENT_ALLOWED_SUFFIXES:
         allowed = ", ".join(sorted(BITCODE_FRAGMENT_ALLOWED_SUFFIXES))
         raise RuntimeError(
             f"Tier B bitcode fragment {spec.symbol} artifact must end with one "
-            f"of {allowed}: {artifact}"
+            + f"of {allowed}: {artifact}"
         )
 
 

@@ -11,7 +11,7 @@ from __future__ import annotations
 import os
 import re
 from contextlib import AbstractContextManager
-from typing import Protocol
+from typing import Protocol, cast
 
 from cyc import legacy_llvm_backend
 from cyc.build_backend import (
@@ -141,6 +141,27 @@ class _LinkerCapability(Protocol):
         ...
 
 
+class _SupportLLJIT(Protocol):
+    """描述 support linking 所需的 LLJIT 最小能力。"""
+
+    def cy_support_runtime_symbols(self) -> object:
+        """返回 native Cy runtime symbol table。"""
+
+        ...
+
+    def link_ir_modules(
+        self,
+        main_ir: str,
+        modules: list[str],
+        *,
+        opt_level: int,
+        module_name: str,
+    ) -> str:
+        """链接主模块与依赖 LLVM IR。"""
+
+        ...
+
+
 def link_support_into_module(
     main_ir: str,
     *,
@@ -241,13 +262,11 @@ def link_support_into_module(
 
     capabilities = check_lljit_backend_capabilities(profiler=profiler)
     if not capabilities.available:
-        raise RuntimeError(
-            "LLJIT backend unavailable during support linking: "
-            f"{capabilities.message}"
-        )
-    lljit = load_lljit()
+        error_prefix = "LLJIT backend unavailable during support linking"
+        raise RuntimeError(f"{error_prefix}: {capabilities.message}")
+    lljit = cast(_SupportLLJIT, cast(object, load_lljit()))
     try:
-        runtime_symbols = lljit.cy_support_runtime_symbols()
+        runtime_symbols = cast(dict[str, int], lljit.cy_support_runtime_symbols())
     except AttributeError:
         runtime_symbols = {}
     if not runtime_symbols:
@@ -257,7 +276,7 @@ def link_support_into_module(
         )
         raise RuntimeError(
             "Cy LLJIT backend requires built-in Cy support runtime symbols; "
-            "refusing support/support.ll fallback"
+            + "refusing support/support.ll fallback"
         )
     profiler.event(
         "support.native_runtime_symbols",
@@ -324,7 +343,7 @@ def _interface_abi_materialization_inputs(
     ):
         raise ValueError(
             "pass only interface_abi_materialization_ir_modules; "
-            "linkable_interface_abi_ir_modules is a deprecated compatibility alias"
+            + "linkable_interface_abi_ir_modules is a deprecated compatibility alias"
         )
     return list(
         interface_abi_materialization_ir_modules
@@ -338,7 +357,7 @@ def init_llvm() -> None:
 
     raise RuntimeError(
         "legacy llvmlite/MCJIT initialization has been removed; "
-        "use the native LLJIT backend"
+        + "use the native LLJIT backend"
     )
 
 
@@ -348,7 +367,7 @@ def reset_jit_state(*, shutdown_llvm: bool = False) -> None:
     if shutdown_llvm:
         raise RuntimeError(
             "legacy llvmlite shutdown has been removed; "
-            "use LLJIT resource teardown"
+            + "use LLJIT resource teardown"
         )
     legacy_llvm_backend.reset_jit_state(shutdown_llvm=shutdown_llvm)
 
