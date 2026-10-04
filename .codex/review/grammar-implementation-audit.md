@@ -48,6 +48,16 @@
 
 - placement-values 批次完成后，全量 TypeFlow BasedPyright 最新快照为 `0 errors / 1,545 warnings / 0 notes`；精准回归为 `12 passed`。
 - 该刷新只证明本轮 placement-values 职责边界收口未引入已覆盖行为回归；全仓 warnings、composition-root 迁移、特殊长函数和最终 PRE-013 门禁仍未宣称完成。
+
+### 2026-10-04 PRE-002 TypeFlow expression-inference collaborator boundary
+
+- `typeflow/engine_expression_inference.py` 已将表达式/调用/方法/容器/引用/pattern 分派、effect 传播和 star-argument 协作者收敛为显式局部 collaborators；目标 BasedPyright `0 errors / 0 warnings`，Ruff、compileall 与完整 TypeFlow 单元回归 `2,129 passed / 383 subtests`，提交 `7ac00706`。
+- 本批次只收口 expression-inference 的类型/协作边界，不改变表达式求值、调用/方法 effect、引用与 ownership、pattern、语法定义、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+
+### 2026-10-04 PRE-002 TypeFlow collaborator batch regression refresh
+
+- expression-inference 批次完成后，全量 TypeFlow BasedPyright 最新快照为 `0 errors / 1,434 warnings / 0 notes`；完整 TypeFlow 单元回归为 `2,129 passed / 383 subtests`。
+- 该刷新只证明本轮 expression-inference 职责边界收口未引入已覆盖行为回归；全仓 warnings、composition-root 迁移、特殊长函数和最终 PRE-013 门禁仍未宣称完成。
 - 该刷新只证明本轮 allocation-calls 职责边界收口未引入已覆盖行为回归；全仓 warnings、composition-root 迁移、特殊长函数和最终 PRE-013 门禁仍未宣称完成。
 
 ### 2026-10-04 PRE-002 TypeFlow builtin-call-effects collaborator typing
