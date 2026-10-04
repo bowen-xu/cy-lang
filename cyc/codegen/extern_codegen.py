@@ -65,9 +65,7 @@ def llvm_type_name(host: ExternDeclCodegenHost, name: str) -> object:
 def declare_externs(host: ExternDeclCodegenHost) -> None:
     """Declare all runtime symbols consumed by generated LLVM IR."""
 
-    host._str_llvm_type = host._struct_type(
-        [host._ptr_to(host._int8), host._int64]
-    )
+    host._set_str_llvm_type(host._struct_type([host._ptr_to(host._int8), host._int64]))
     for grounded in all_grounded_functions():
         if is_supported_inline_primitive(grounded):
             continue
@@ -184,5 +182,7 @@ def _declare_eh_externs(host: ExternDeclCodegenHost) -> None:
     _ = declare_runtime_function(host, EH_END_CATCH_SYMBOL, host._void)
     _ = declare_runtime_function(host, EH_CAUGHT_EXCEPTION_TYPE_ID_SYMBOL, host._int64, [i8_ptr])
     _ = declare_runtime_function(host, EH_CAUGHT_EXCEPTION_MESSAGE_PTR_SYMBOL, i8_ptr, [i8_ptr])
-    _ = declare_runtime_function(host, EH_CAUGHT_EXCEPTION_MESSAGE_LEN_SYMBOL, host._int64, [i8_ptr])
+    _ = declare_runtime_function(
+        host, EH_CAUGHT_EXCEPTION_MESSAGE_LEN_SYMBOL, host._int64, [i8_ptr]
+    )
     _ = declare_runtime_function(host, EH_CAUGHT_EXCEPTION_PAYLOAD_SYMBOL, i8_ptr, [i8_ptr])

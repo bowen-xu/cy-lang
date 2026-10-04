@@ -4083,6 +4083,11 @@ zero-cost EH 或 LLJIT/native ABI。
 - global declaration/cache seed 已迁移到 `global_codegen.py` 的显式 `GlobalCodegenHost` functions，root 移除 `GlobalCodegenMixin` 继承；callable-storage、linkage 和 initializer 语义保持不变。
 - 目标静态检查、feature ownership/dependency audit 全绿，global/callable/EH codegen 回归 `218 passed / 19 subtests`；兼容 `globals.py` 导出保留。
 
+### 2026-10-05 Codegen host write-boundary repair
+
+extern/global codegen fragments 已通过显式 host method 更新 root-owned 状态，消除跨对象私有属性写入与新增长行；
+compiler strict、目标 BasedPyright、Ruff/compileall 和 `218 passed / 19 subtests` codegen 回归均通过。
+
 ### 2026-10-05 PRE-002 variant type-object alias regression repair
 
 - `VariantTargetAnalyzer` 重新对 variant 的各个 `HirTypeObjectType` member 应用 class-alias coercion，修复动态 variant type-object constructor 的 member 选择回归。

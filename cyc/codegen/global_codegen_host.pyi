@@ -15,6 +15,8 @@ class GlobalCodegenHost(Protocol):
     _global_var_cache: dict[str, object]
     _var_cache: dict[str, object]
 
+    def _reset_global_var_cache(self) -> None: ...
+
     def _callable_metadata_uses_clean_abi(
         self,
         *,

@@ -50,9 +50,7 @@ def declare_global_var(host: GlobalCodegenHost, global_var: MirGlobalVar) -> Non
         llvm_type = host._llvm_tuple_type_for_abi(
             global_var.type,
             callable_storage_abi=(
-                storage_abi
-                if storage_abi is not None and storage_abi.kind == "tuple"
-                else None
+                storage_abi if storage_abi is not None and storage_abi.kind == "tuple" else None
             ),
             elem_callable_abis=global_var.tuple_elem_callable_abis,
         )
@@ -69,12 +67,10 @@ def declare_global_var(host: GlobalCodegenHost, global_var: MirGlobalVar) -> Non
     host._var_cache[global_var.symbol] = storage
 
 
-def declare_global_vars(
-    host: GlobalCodegenHost, global_vars: list[MirGlobalVar]
-) -> None:
+def declare_global_vars(host: GlobalCodegenHost, global_vars: list[MirGlobalVar]) -> None:
     """Declare all module globals and establish the function-stage cache."""
 
-    host._global_var_cache = {}
+    host._reset_global_var_cache()
     for global_var in global_vars:
         declare_global_var(host, global_var)
         host._global_var_cache[global_var.symbol] = host._var_cache[global_var.symbol]

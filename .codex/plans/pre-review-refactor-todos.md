@@ -6032,6 +6032,11 @@ annotation value 和 direct-return path 协作者显式绑定，并收窄 nested
 
 2026-10-05 PRE-004 LLVM global-declaration collaborator boundary：module globals 的声明、callable-storage ABI 选择与 function cache seed 移至 `global_codegen.py` 显式 `GlobalCodegenHost` functions，`LLVMCodeGen` 移除 `GlobalCodegenMixin` 继承；保持 linkage、initializer、recursive metadata、legacy callable fail-fast 和 cache 顺序。目标静态检查、feature ownership/dependency audit 全绿，global/callable/EH 回归 `218 passed / 19 subtests`。完整 codegen session/collaborator 迁移仍未关闭。
 
+2026-10-05 PRE-004 codegen host-write contract repair：extern/global collaborators 不再直接写 composition root 的私有属性，改由
+`_set_str_llvm_type` 与 `_reset_global_var_cache` 窄 host contract 完成状态写入；compiler strict 从 3 条新增 finding
+恢复为 `612 modules / 0 findings`。目标 BasedPyright `0 errors / 0 warnings / 0 notes`，codegen/callable/EH 回归
+`218 passed / 19 subtests`。
+
 2026-10-05 PRE-002 variant type-object alias regression repair：`VariantTargetAnalyzer` 恢复逐个 `HirTypeObjectType` member 的 class-alias coercion，修复动态 `variant[type[Dog], type[Cat]]` 构造无法选中 member 的行为回归。目标 BasedPyright/Ruff/compileall、feature ownership audit 全绿；目标 reflection 用例 `1 passed`，相关 integration 分组 `501 passed`；不改变 selected-index、constructor dispatch、payload ownership 或 ABI。
 
 2026-10-05 PRE-010 TypeFlow generic-expected closure：`engine_generic_expected_types.py::_static_expected_binding_value_for_expr`

@@ -107,6 +107,7 @@ class LLVMCodeGen(  # pyright: ignore[reportIncompatibleMethodOverride]  # 组�
     _void: object
     _ptr: object
     _str_type: object
+    _str_llvm_type: object
     _vfn_ptr_type: object
     _vtable_type: object
     _vref_witness_descriptor_type: object
@@ -249,12 +250,8 @@ class LLVMCodeGen(  # pyright: ignore[reportIncompatibleMethodOverride]  # 组�
         self._vtable_type = types.vtable_type
         self._vref_witness_descriptor_type = types.vref_witness_descriptor_type
         self._vref_witness_lookup_entry_type = types.vref_witness_lookup_entry_type
-        self._type_object_static_witness_entry_type = (
-            types.type_object_static_witness_entry_type
-        )
-        self._type_object_constructor_entry_type = (
-            types.type_object_constructor_entry_type
-        )
+        self._type_object_static_witness_entry_type = types.type_object_static_witness_entry_type
+        self._type_object_constructor_entry_type = types.type_object_constructor_entry_type
         self._type_object_dispatch_table_descriptor_type = (
             types.type_object_dispatch_table_descriptor_type
         )
@@ -262,10 +259,18 @@ class LLVMCodeGen(  # pyright: ignore[reportIncompatibleMethodOverride]  # 组�
             types.type_object_result_layout_descriptor_type
         )
         self._type_object_owned_result_type = types.type_object_owned_result_type
-        self._interface_abi_module_manifest_type = (
-            types.interface_abi_module_manifest_type
-        )
+        self._interface_abi_module_manifest_type = types.interface_abi_module_manifest_type
         self._vref_type = types.vref_type
+
+    def _set_str_llvm_type(self, value: object) -> None:
+        """设置字符串聚合类型，保持其写入位于 composition root。"""
+
+        self._str_llvm_type = value
+
+    def _reset_global_var_cache(self) -> None:
+        """重置 module global cache，保持状态写入位于 composition root。"""
+
+        self._module_state.global_var_cache = {}
 
     @property
     def module(self) -> object:
@@ -377,16 +382,12 @@ class LLVMCodeGen(  # pyright: ignore[reportIncompatibleMethodOverride]  # 组�
         # 第一步：先声明类型、全局存储和函数壳，建立 body 与 ABI table 的交叉引用。
         for cls in self._hir_classes:
             cast(ClassCodegenHost, cast(object, self))._declare_class_type(cls)
-        cast(GlobalCodegenHost, cast(object, self))._declare_global_vars(
-            mir.global_vars
-        )
+        cast(GlobalCodegenHost, cast(object, self))._declare_global_vars(mir.global_vars)
         for func in mir.functions:
             cast(FunctionCodegenHost, cast(object, self))._declare_function(func)
         cast(EHCodegenHost, cast(object, self))._declare_eh_personalities(mir.functions)
         # 每个 feature fragment 通过自己的窄 host view 消费 composition root。
-        cast(VrefTableCodegenHost, cast(object, self))._emit_type_object_dispatch_tables(
-            mir
-        )
+        cast(VrefTableCodegenHost, cast(object, self))._emit_type_object_dispatch_tables(mir)
 
     def _emit_module_abi_indexes(self) -> None:
         """发射 module-level vref/type-object ABI 索引与 manifest。"""
@@ -399,9 +400,7 @@ class LLVMCodeGen(  # pyright: ignore[reportIncompatibleMethodOverride]  # 组�
     def generate_ir(self, mir: MirModule) -> str:
         """生成包含 EH metadata 的 LLVM IR 文本。"""
         _ = self.generate(mir)
-        return cast(EHCodegenHost, cast(object, self))._llvm_ir_with_personalities(
-            mir.functions
-        )
+        return cast(EHCodegenHost, cast(object, self))._llvm_ir_with_personalities(mir.functions)
 
     def set_hir_classes(self, classes: list[HirClass]) -> None:
         """设置 type layout 与 class ABI 生成所需的 HIR 类。"""
