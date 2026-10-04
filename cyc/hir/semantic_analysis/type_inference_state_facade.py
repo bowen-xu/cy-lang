@@ -232,3 +232,10 @@ class TypeInferenceStateFacade:
     @_unpack_temp_counter.setter
     def _unpack_temp_counter(self, value: int) -> None:
         self._state.unpack_temp_counter = value
+
+    def _next_unpack_temp_counter(self) -> int:
+        """Allocate the next synthetic call-unpack temporary counter."""
+
+        counter = self._state.unpack_temp_counter
+        self._state.unpack_temp_counter = counter + 1
+        return counter

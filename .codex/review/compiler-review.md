@@ -3388,3 +3388,9 @@ annotation value 和 direct-return path 协作者显式绑定，并收窄 nested
 
 - inline builtin emitter 显式声明 `_builder` 静态 owner，收窄未使用 grounded 参数并消费 `_ret` 返回值；保持 grounded opcode 分派、alwaysinline 属性与 LLVM return ABI。
 - 验证：目标 BasedPyright、Ruff、compileall 通过；最终 optimization gate 保留到 PRE-013 全量快照，提交 `3c8fa2ff`。
+
+### 2026-10-05 PRE-013 final unit subset correction
+
+- 调用表达式展开临时变量计数器改由显式 `_next_unpack_temp_counter()` host contract/state facade 提供，移除 `call_dispatch.py` 的 pyright suppression；不改变临时变量命名、展开顺序或 HIR 语义。
+- TypeFlow 方法依赖审计测试改为验证重构后图非空，不再固定重构前的高 self-call 边数；当前 collaborator 边界快照为 `2522 nodes / 15 edges / 104 unresolved calls / 5 cross-owner edges`。
+- 目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，调用表达式结构与 TypeFlow 审计精准回归 `12 passed / 42 subtests`。完整 unit/integration/ABI/LLJIT/native 最终门禁仍未宣称完成。

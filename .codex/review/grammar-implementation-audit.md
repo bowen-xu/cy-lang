@@ -4026,3 +4026,9 @@ zero-cost EH 或 LLJIT/native ABI。
 
 - inline builtin 的 builder、grounded 参数和 return helper 边界已显式收窄，未改变 primitive opcode 或 LLVM ABI。
 - 目标 BasedPyright、Ruff、compileall 通过；optimization gate 仍记录为最终全量门禁待复核，提交 `3c8fa2ff`。
+
+### 2026-10-05 PRE-013 final unit subset correction
+
+- 调用展开临时变量计数器现在通过显式 host collaborator `_next_unpack_temp_counter()` 更新，删除动态 pyright 忽略；计数值仍由 `TypeInferenceState` 唯一拥有。
+- TypeFlow 依赖审计测试改为锁定“图非空”而非历史 self-call 边数，记录当前解耦快照 `2522 nodes / 15 edges / 104 unresolved calls / 5 cross-owner edges`。
+- 精准回归 `12 passed / 42 subtests`，不改变 HIR/MIR/LLVM、zero-cost EH、payload ownership 或 LLJIT/native ABI。
