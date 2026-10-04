@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, cast, override
 
 from cyc.hir.call_resolution import (
     lookup_method_overloads,
@@ -156,6 +156,7 @@ class ConstructorInferenceMixin(_ConstructorInferenceHostBase):
         expr.target_type = target_type
         expr.resolved_type = HirRefType(inner=target_type)
 
+    @override
     def _infer_placement_new_array_expr(
         self, expr: HirNewExpr, target_type: HirArrayType
     ) -> None:
@@ -184,6 +185,7 @@ class ConstructorInferenceMixin(_ConstructorInferenceHostBase):
         self._infer_new_array_expr(expr, target_type)
         self._check_assignable(target_type, placement_inner)
 
+    @override
     def _resolve_constructor(
         self,
         cls: HirClass,
@@ -244,6 +246,7 @@ class ConstructorInferenceMixin(_ConstructorInferenceHostBase):
             self._infer_function_with_owner_class(ctor, cls)
         return ctor
 
+    @override
     def _infer_new_array_expr(
         self, expr: HirNewExpr, target_type: HirArrayType
     ) -> None:
@@ -310,7 +313,7 @@ class ConstructorInferenceMixin(_ConstructorInferenceHostBase):
                 if required:
                     raise self._type_error_cls(
                         f"new array[{elem_type.name}, N]() requires elements "
-                        "with a default constructor"
+                        + "with a default constructor"
                     )
                 expr.resolved_element_constructor = ctor
         expr.target_type = target_type

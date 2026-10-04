@@ -168,8 +168,6 @@ class InferenceStateResetMixin:
         if isinstance(typ, HirExpression):
             self._clear_inference_state(typ)
             return
-        if not isinstance(typ, HirType):
-            return
         for child in direct_hir_children(typ):
             if isinstance(child, HirType):
                 self._clear_type_inference_state(child)

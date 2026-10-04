@@ -100,12 +100,12 @@ class TopLevelNameBindingMixin(_TopLevelNameBindingHostBase):
         bind_mode = import_info.mode
         scope = self._current_scope
         if binding is not None:
-            apply_binding_to_scope(
+            _ = apply_binding_to_scope(
                 scope, ScopeBinding(local_name, bind_mode, binding)
             )
         elif bind_mode == "replace":
-            scope.overloads.pop(local_name, None)
-            scope.imports.pop(local_name, None)
+            _ = scope.overloads.pop(local_name, None)
+            _ = scope.imports.pop(local_name, None)
         if representative is not None:
             scope.define(local_name, representative)
 
@@ -131,7 +131,7 @@ class TopLevelNameBindingMixin(_TopLevelNameBindingHostBase):
         mode = function_decorator_binding_mode(func.decorator_calls)
         if context == "module function" and mode == "append":
             self._validate_module_interface_overload_binding(scope, func, source_name)
-        apply_binding_to_scope(scope, ScopeBinding(source_name, mode, func))
+        _ = apply_binding_to_scope(scope, ScopeBinding(source_name, mode, func))
         scope.define(source_name, func)
 
     def _validate_module_interface_overload_binding(

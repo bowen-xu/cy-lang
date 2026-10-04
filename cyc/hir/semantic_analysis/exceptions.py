@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Literal, TypeIs
+from typing import TYPE_CHECKING, Literal, TypeIs, override
 
 from cyc.exceptions import BUILTIN_EXCEPTIONS, exception_class_matches
 from cyc.features.exceptions import is_exception_record_type
@@ -33,6 +33,18 @@ else:
 __all__: list[str] = ["ExceptionInferenceMixin"]
 
 
+def _set_exception_constructor_flags(
+    self: ExceptionInferenceHost,
+    *,
+    allow_builtin: bool,
+    allow_destructor: bool,
+) -> None:
+    """通过异常 host contract 更新临时构造器许可状态。"""
+
+    self._allow_builtin_exception_constructor_call = allow_builtin
+    self._allow_destructor_exception_constructor_call = allow_destructor
+
+
 class ExceptionInferenceMixin(_ExceptionInferenceHostBase):
     """校验当前异常 ABI 支持的 raise 表达式形态。"""
 
@@ -54,18 +66,18 @@ class ExceptionInferenceMixin(_ExceptionInferenceHostBase):
         prev_allow_destructor_exception_ctor = (
             self._allow_destructor_exception_constructor_call
         )
-        self._allow_builtin_exception_constructor_call = True
-        self._allow_destructor_exception_constructor_call = (
-            self._current_function_is_destructor()
+        _set_exception_constructor_flags(
+            self,
+            allow_builtin=True,
+            allow_destructor=self._current_function_is_destructor(),
         )
         try:
             self._infer_expr(stmt.expr)
         finally:
-            self._allow_builtin_exception_constructor_call = (
-                prev_allow_builtin_exception_ctor
-            )
-            self._allow_destructor_exception_constructor_call = (
-                prev_allow_destructor_exception_ctor
+            _set_exception_constructor_flags(
+                self,
+                allow_builtin=prev_allow_builtin_exception_ctor,
+                allow_destructor=prev_allow_destructor_exception_ctor,
             )
         if isinstance(stmt.expr, HirNameRef) and stmt.expr.name in BUILTIN_EXCEPTIONS:
             return
@@ -84,8 +96,8 @@ class ExceptionInferenceMixin(_ExceptionInferenceHostBase):
             return
         raise self._type_error_cls(
             "raise currently supports built-in exceptions, exception "
-            "classes/constructors, exception object refs/values, ExceptionRecord "
-            "values, or except bindings"
+            + "classes/constructors, exception object refs/values, ExceptionRecord "
+            + "values, or except bindings"
         )
 
     def _is_builtin_exception_constructor(
@@ -213,5 +225,6 @@ class ExceptionInferenceMixin(_ExceptionInferenceHostBase):
             return False
         return (func.source_name or func.name) == "__del__"
 
+    @override
     def _destructor_allows_direct_raise(self) -> bool:
         return True

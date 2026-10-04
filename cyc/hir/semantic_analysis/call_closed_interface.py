@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TypeIs, cast
+from typing import TypeIs, override
 
 from cyc.hir.nodes import (
     HirArrayType,
@@ -36,6 +36,7 @@ __all__: list[str] = ["ClosedInterfaceCallMixin"]
 class ClosedInterfaceCallMixin(CallExpressionInferenceMixinBase):
     """封装 closed interface 参数的 ABI 检查、匹配和 variant 装箱。"""
 
+    @override
     def _check_interface_call_args_closed_abi(
         self, call: HirCall, func: HirFunction, *, skip_self: bool = False
     ) -> None:
@@ -57,8 +58,8 @@ class ClosedInterfaceCallMixin(CallExpressionInferenceMixinBase):
                 source_name = func.source_name or func.name
                 raise self._type_error_cls(
                     f"{self._interface_callable_label(func)} {source_name} "
-                    f"parameter {param.name} has closed ABI type {expected}; "
-                    f"cannot pass {actual}: {reason}"
+                    + f"parameter {param.name} has closed ABI type {expected}; "
+                    + f"cannot pass {actual}: {reason}"
                 )
             if isinstance(expected, HirVariantType) and (
                 isinstance(arg, HirVariantConsExpr)
@@ -151,7 +152,7 @@ class ClosedInterfaceCallMixin(CallExpressionInferenceMixinBase):
     ) -> None:
         raise self._type_error_cls(
             f"{source_label} {source_name} parameter {param.name} has closed ABI type {expected}; "
-            f"cannot pass {actual}: {reason}"
+            + f"cannot pass {actual}: {reason}"
         )
 
     def _interface_callable_label(self, func: HirFunction | None) -> str:
@@ -162,7 +163,7 @@ class ClosedInterfaceCallMixin(CallExpressionInferenceMixinBase):
     def _box_closed_interface_variant_expr(
         self, expected: HirVariantType, arg: HirExpression
     ) -> HirExpression:
-        boxed = cast(HirVariantConsExpr, self._box_variant_expr(expected, arg))
+        boxed = self._box_variant_expr(expected, arg)
         value_type = boxed.value.resolved_type
         if value_type is None:
             return boxed
