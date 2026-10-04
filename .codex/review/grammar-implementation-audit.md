@@ -4108,3 +4108,6 @@ compiler strict、目标 BasedPyright、Ruff/compileall 和 `218 passed / 19 sub
 目标 Python 3.14 环境下 build CLI、LLJIT status/backend、exception ABI 和 optimization 关键矩阵均通过；
 全量 unit 的初次 3 个失败已归因并修复，compiler strict/dependency/feature ownership 均为 0 findings。
 optimization integration 全集尚未重复跑完，未将其标记为全绿。
+
+补充最终结果：`tests/integration` 全集 `1738 passed / 213 subtests`，optimization CLI 全集
+`119 passed / 135 subtests`；integration 与关键 native/LLJIT/EH 边界均已覆盖。

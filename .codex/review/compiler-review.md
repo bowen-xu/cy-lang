@@ -3475,3 +3475,6 @@ compiler strict 当前 `612 modules / 0 findings`，目标 BasedPyright `0 error
 最终验证增量：全量 unit 的 3 个 gate 假阴性已修复；目标环境 build CLI `5 passed`、LLJIT status `5 passed`、LLJIT
 backend `17 passed / 28 subtests`、optimization 关键矩阵 `32 passed / 71 subtests`、exception ABI audit `6 passed`。
 完整 optimization integration（124 项）仍未作为单次全绿证据运行，保留为最终风险。
+
+随后已补跑最终集成证明：`tests/integration` 全集 `1738 passed / 213 subtests`，optimization CLI 全集
+`119 passed / 135 subtests`；此前“未跑完整 optimization integration”的风险已关闭。

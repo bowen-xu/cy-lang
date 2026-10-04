@@ -6047,6 +6047,9 @@ zero-cost EH 不变。完整 `tests/unit/test_compiler_runtime_optimization_gate
 build CLI `5 passed`、LLJIT status `5 passed`、LLJIT backend `17 passed / 28 subtests`、optimization 关键矩阵
 `32 passed / 71 subtests`、exception ABI audit `6 passed`；当前 compiler strict、dependency、feature ownership 全绿。
 
+同日最终 integration 证明：`tests/integration` 全集 `1738 passed / 213 subtests`，optimization CLI 全集
+`119 passed / 135 subtests`；以上均在目标 Python 3.14 环境运行。
+
 2026-10-05 PRE-002 variant type-object alias regression repair：`VariantTargetAnalyzer` 恢复逐个 `HirTypeObjectType` member 的 class-alias coercion，修复动态 `variant[type[Dog], type[Cat]]` 构造无法选中 member 的行为回归。目标 BasedPyright/Ruff/compileall、feature ownership audit 全绿；目标 reflection 用例 `1 passed`，相关 integration 分组 `501 passed`；不改变 selected-index、constructor dispatch、payload ownership 或 ABI。
 
 2026-10-05 PRE-010 TypeFlow generic-expected closure：`engine_generic_expected_types.py::_static_expected_binding_value_for_expr`
