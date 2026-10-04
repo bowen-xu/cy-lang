@@ -75,13 +75,16 @@ class AccessConditions:
         target: TypeSet,
         env: TypeEnv,
     ) -> tuple[TypeEnv, TypeEnv] | None:
+        field_access_with_value = self._field_access_with_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        isinstance_refined_type_sets = self._isinstance_refined_type_sets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refine_field_access_env = self._refine_field_access_env  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         receiver = self.infer_expr(expr.receiver, env)
-        current = self._field_access_with_value(expr, receiver, env)
-        true_set, false_set = self._isinstance_refined_type_sets(current, target, env)
-        true_env = self._refine_field_access_env(
+        current = field_access_with_value(expr, receiver, env)
+        true_set, false_set = isinstance_refined_type_sets(current, target, env)
+        true_env = refine_field_access_env(
             expr, receiver, current, true_set, env, "isinstance field true"
         )
-        false_env = self._refine_field_access_env(
+        false_env = refine_field_access_env(
             expr, receiver, current, false_set, env, "isinstance field false"
         )
         return true_env, false_env
@@ -92,13 +95,16 @@ class AccessConditions:
         target: TypeSet,
         env: TypeEnv,
     ) -> tuple[TypeEnv, TypeEnv] | None:
+        deref_value = self._deref_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        isinstance_refined_type_sets = self._isinstance_refined_type_sets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refine_deref_access_env = self._refine_deref_access_env  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         ref_value = self.infer_expr(expr.ref, env)
-        current = self._deref_value(ref_value, env)
-        true_set, false_set = self._isinstance_refined_type_sets(current, target, env)
-        true_env = self._refine_deref_access_env(
+        current = deref_value(ref_value, env)
+        true_set, false_set = isinstance_refined_type_sets(current, target, env)
+        true_env = refine_deref_access_env(
             expr, ref_value, current, true_set, env, "isinstance deref true"
         )
-        false_env = self._refine_deref_access_env(
+        false_env = refine_deref_access_env(
             expr, ref_value, current, false_set, env, "isinstance deref false"
         )
         return true_env, false_env
@@ -106,22 +112,29 @@ class AccessConditions:
     def _refine_isinstance_condition(
         self: _AccessConditionsHost, expr: IsInstance, env: TypeEnv
     ) -> tuple[TypeEnv, TypeEnv] | None:
-        target = TypeSet.from_iterable(self._annotation_members(expr.type_name))
-        target = self._expand_target_type_set(target)
+        annotation_members = self._annotation_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        expand_target_type_set = self._expand_target_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refine_deref_isinstance_condition = self._refine_deref_isinstance_condition  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refine_field_access_isinstance_condition = self._refine_field_access_isinstance_condition  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refine_index_access_isinstance_condition = self._refine_index_access_isinstance_condition  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        isinstance_refined_type_sets = self._isinstance_refined_type_sets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refine_binding = self._refine_binding  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        target = TypeSet.from_iterable(annotation_members(expr.type_name))
+        target = expand_target_type_set(target)
         if isinstance(expr.expr, Deref):
-            return self._refine_deref_isinstance_condition(expr.expr, target, env)
+            return refine_deref_isinstance_condition(expr.expr, target, env)
         if isinstance(expr.expr, FieldAccess):
-            return self._refine_field_access_isinstance_condition(expr.expr, target, env)
+            return refine_field_access_isinstance_condition(expr.expr, target, env)
         if isinstance(expr.expr, IndexAccess):
-            return self._refine_index_access_isinstance_condition(expr.expr, target, env)
+            return refine_index_access_isinstance_condition(expr.expr, target, env)
         if not isinstance(expr.expr, Name):
             return None
         binding = env.lookup(expr.expr.name)
         if binding is None or not binding.initialized:
             raise TypeFlowError(f"name '{expr.expr.name}' is not definitely initialized")
-        true_set, false_set = self._isinstance_refined_type_sets(binding.value, target, env)
-        true_env = self._refine_binding(env, binding, true_set, f"isinstance true {expr.type_name}")
-        false_env = self._refine_binding(
+        true_set, false_set = isinstance_refined_type_sets(binding.value, target, env)
+        true_env = refine_binding(env, binding, true_set, f"isinstance true {expr.type_name}")
+        false_env = refine_binding(
             env, binding, false_set, f"isinstance false {expr.type_name}"
         )
         return true_env, false_env
@@ -129,12 +142,19 @@ class AccessConditions:
     def _refine_type_is_condition(
         self: _AccessConditionsHost, expr: TypeIs, env: TypeEnv
     ) -> tuple[TypeEnv, TypeEnv] | None:
-        target = TypeSet.from_iterable(self._annotation_members(expr.type_name))
+        annotation_members = self._annotation_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        deref_value = self._deref_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_is_refined_type_sets = self._type_is_refined_type_sets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refine_deref_access_env = self._refine_deref_access_env  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refine_type_is_field_access_condition = self._refine_type_is_field_access_condition  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refine_type_is_index_access_condition = self._refine_type_is_index_access_condition  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refine_binding = self._refine_binding  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        target = TypeSet.from_iterable(annotation_members(expr.type_name))
         if isinstance(expr.expr, Deref):
             ref_value = self.infer_expr(expr.expr.ref, env)
-            current = self._deref_value(ref_value, env)
-            true_set, false_set = self._type_is_refined_type_sets(current, target, env)
-            true_env = self._refine_deref_access_env(
+            current = deref_value(ref_value, env)
+            true_set, false_set = type_is_refined_type_sets(current, target, env)
+            true_env = refine_deref_access_env(
                 expr.expr,
                 ref_value,
                 current,
@@ -142,7 +162,7 @@ class AccessConditions:
                 env,
                 f"type is deref true {expr.type_name}",
             )
-            false_env = self._refine_deref_access_env(
+            false_env = refine_deref_access_env(
                 expr.expr,
                 ref_value,
                 current,
@@ -152,11 +172,11 @@ class AccessConditions:
             )
             return true_env, false_env
         if isinstance(expr.expr, FieldAccess):
-            return self._refine_type_is_field_access_condition(
+            return refine_type_is_field_access_condition(
                 expr.expr, target, env, expr.type_name
             )
         if isinstance(expr.expr, IndexAccess):
-            return self._refine_type_is_index_access_condition(
+            return refine_type_is_index_access_condition(
                 expr.expr, target, env, expr.type_name
             )
         if not isinstance(expr.expr, Name):
@@ -164,9 +184,9 @@ class AccessConditions:
         binding = env.lookup(expr.expr.name)
         if binding is None or not binding.initialized:
             raise TypeFlowError(f"name '{expr.expr.name}' is not definitely initialized")
-        true_set, false_set = self._type_is_refined_type_sets(binding.value, target, env)
-        true_env = self._refine_binding(env, binding, true_set, f"type is true {expr.type_name}")
-        false_env = self._refine_binding(env, binding, false_set, f"type is false {expr.type_name}")
+        true_set, false_set = type_is_refined_type_sets(binding.value, target, env)
+        true_env = refine_binding(env, binding, true_set, f"type is true {expr.type_name}")
+        false_env = refine_binding(env, binding, false_set, f"type is false {expr.type_name}")
         return true_env, false_env
 
     def _refine_type_is_index_access_condition(
@@ -176,13 +196,17 @@ class AccessConditions:
         env: TypeEnv,
         type_name: str,
     ) -> tuple[TypeEnv, TypeEnv] | None:
-        receiver_expr, receiver = self._index_refinement_receiver(expr.receiver, env)
+        index_refinement_receiver = self._index_refinement_receiver  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        index_access_with_values = self._index_access_with_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_is_refined_type_sets = self._type_is_refined_type_sets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refine_static_index_access_env = self._refine_static_index_access_env  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        receiver_expr, receiver = index_refinement_receiver(expr.receiver, env)
         if receiver_expr is None or receiver is None:
             return None
         index = self.infer_expr(expr.index, env)
-        current = self._index_access_with_values(expr, receiver, index)
-        true_set, false_set = self._type_is_refined_type_sets(current, target, env)
-        true_env = self._refine_static_index_access_env(
+        current = index_access_with_values(expr, receiver, index)
+        true_set, false_set = type_is_refined_type_sets(current, target, env)
+        true_env = refine_static_index_access_env(
             receiver_expr,
             receiver,
             index,
@@ -191,7 +215,7 @@ class AccessConditions:
             env,
             f"type is index true {type_name}",
         )
-        false_env = self._refine_static_index_access_env(
+        false_env = refine_static_index_access_env(
             receiver_expr,
             receiver,
             index,
@@ -209,13 +233,16 @@ class AccessConditions:
         env: TypeEnv,
         type_name: str,
     ) -> tuple[TypeEnv, TypeEnv] | None:
+        field_access_with_value = self._field_access_with_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_is_refined_type_sets = self._type_is_refined_type_sets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refine_field_access_env = self._refine_field_access_env  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         receiver = self.infer_expr(expr.receiver, env)
-        current = self._field_access_with_value(expr, receiver, env)
-        true_set, false_set = self._type_is_refined_type_sets(current, target, env)
-        true_env = self._refine_field_access_env(
+        current = field_access_with_value(expr, receiver, env)
+        true_set, false_set = type_is_refined_type_sets(current, target, env)
+        true_env = refine_field_access_env(
             expr, receiver, current, true_set, env, f"type is field true {type_name}"
         )
-        false_env = self._refine_field_access_env(
+        false_env = refine_field_access_env(
             expr, receiver, current, false_set, env, f"type is field false {type_name}"
         )
         return true_env, false_env
@@ -223,13 +250,16 @@ class AccessConditions:
     def _index_refinement_receiver(
         self: _AccessConditionsHost, receiver_expr: Expr, env: TypeEnv
     ) -> tuple[Expr | None, AbstractValue | None]:
+        has_derefable_ref_type = self._has_derefable_ref_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        read_ref_like_value = self._read_ref_like_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        deref_value = self._deref_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if isinstance(receiver_expr, Name):
             binding = env.lookup(receiver_expr.name)
             if binding is None or not binding.initialized:
                 raise TypeFlowError(f"name '{receiver_expr.name}' is not definitely initialized")
             receiver = binding.value
-            if self._has_derefable_ref_type(receiver):
-                receiver = self._read_ref_like_value(receiver, env)
+            if has_derefable_ref_type(receiver):
+                receiver = read_ref_like_value(receiver, env)
             return receiver_expr, receiver
         if isinstance(receiver_expr, Deref) and isinstance(receiver_expr.ref, Name):
             binding = env.lookup(receiver_expr.ref.name)
@@ -237,7 +267,7 @@ class AccessConditions:
                 raise TypeFlowError(
                     f"name '{receiver_expr.ref.name}' is not definitely initialized"
                 )
-            return receiver_expr.ref, self._deref_value(binding.value, env)
+            return receiver_expr.ref, deref_value(binding.value, env)
         if isinstance(receiver_expr, IndexAccess):
             return receiver_expr, self.infer_expr(receiver_expr, env)
         if isinstance(receiver_expr, FieldAccess):
@@ -256,14 +286,16 @@ class AccessConditions:
         *,
         const_value: object = UNKNOWN_CONST,
     ) -> TypeEnv:
+        static_list_index_value = self._static_list_index_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        update_static_index_fact = self._update_static_index_fact  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if refined_set.is_bottom:
             return TypeEnv.unreachable()
         refined_value = current.with_type_set(refined_set, origin=origin)
         if const_value is not UNKNOWN_CONST:
             refined_value = replace(refined_value, const_value=const_value)
-        if self._static_list_index_value(receiver, index) is None:
+        if static_list_index_value(receiver, index) is None:
             return env
-        return self._update_static_index_fact(receiver_expr, receiver, index, refined_value, env)
+        return update_static_index_fact(receiver_expr, receiver, index, refined_value, env)
 
     def _refine_deref_access_env(
         self: _AccessConditionsHost,
@@ -276,6 +308,7 @@ class AccessConditions:
         *,
         const_value: object = UNKNOWN_CONST,
     ) -> TypeEnv:
+        assign_ref_lvalue_target = self._assign_ref_lvalue_target  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if refined_set.is_bottom:
             return TypeEnv.unreachable()
         refined_value = current.with_type_set(refined_set, origin=origin)
@@ -295,7 +328,7 @@ class AccessConditions:
             )
         if len(ref_value.lvalue_targets) == 1:
             target = next(iter(ref_value.lvalue_targets))
-            return self._assign_ref_lvalue_target(target, refined_value, env)
+            return assign_ref_lvalue_target(target, refined_value, env)
         if isinstance(expr.ref, Name):
             binding = env.lookup(expr.ref.name)
             if binding is not None and binding.initialized and len(binding.value.ref_targets) == 1:
@@ -337,20 +370,25 @@ class AccessConditions:
     def _refine_hasattr_condition(
         self: _AccessConditionsHost, subject: Expr, attr_name: str, env: TypeEnv
     ) -> tuple[TypeEnv, TypeEnv] | None:
+        refine_hasattr_deref_condition = self._refine_hasattr_deref_condition  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refine_hasattr_field_access_condition = self._refine_hasattr_field_access_condition  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refine_hasattr_index_access_condition = self._refine_hasattr_index_access_condition  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        hasattr_refined_type_sets = self._hasattr_refined_type_sets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refine_binding = self._refine_binding  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if isinstance(subject, Deref):
-            return self._refine_hasattr_deref_condition(subject, attr_name, env)
+            return refine_hasattr_deref_condition(subject, attr_name, env)
         if isinstance(subject, FieldAccess):
-            return self._refine_hasattr_field_access_condition(subject, attr_name, env)
+            return refine_hasattr_field_access_condition(subject, attr_name, env)
         if isinstance(subject, IndexAccess):
-            return self._refine_hasattr_index_access_condition(subject, attr_name, env)
+            return refine_hasattr_index_access_condition(subject, attr_name, env)
         if not isinstance(subject, Name):
             return None
         binding = env.lookup(subject.name)
         if binding is None or not binding.initialized:
             raise TypeFlowError(f"name '{subject.name}' is not definitely initialized")
-        true_set, false_set = self._hasattr_refined_type_sets(binding.value, attr_name)
-        true_env = self._refine_binding(env, binding, true_set, f"hasattr true {attr_name}")
-        false_env = self._refine_binding(env, binding, false_set, f"hasattr false {attr_name}")
+        true_set, false_set = hasattr_refined_type_sets(binding.value, attr_name)
+        true_env = refine_binding(env, binding, true_set, f"hasattr true {attr_name}")
+        false_env = refine_binding(env, binding, false_set, f"hasattr false {attr_name}")
         return true_env, false_env
 
     def _refine_hasattr_deref_condition(
@@ -359,13 +397,16 @@ class AccessConditions:
         attr_name: str,
         env: TypeEnv,
     ) -> tuple[TypeEnv, TypeEnv] | None:
+        deref_value = self._deref_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        hasattr_refined_type_sets = self._hasattr_refined_type_sets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refine_deref_access_env = self._refine_deref_access_env  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         ref_value = self.infer_expr(expr.ref, env)
-        current = self._deref_value(ref_value, env)
-        true_set, false_set = self._hasattr_refined_type_sets(current, attr_name)
-        true_env = self._refine_deref_access_env(
+        current = deref_value(ref_value, env)
+        true_set, false_set = hasattr_refined_type_sets(current, attr_name)
+        true_env = refine_deref_access_env(
             expr, ref_value, current, true_set, env, f"hasattr deref true {attr_name}"
         )
-        false_env = self._refine_deref_access_env(
+        false_env = refine_deref_access_env(
             expr, ref_value, current, false_set, env, f"hasattr deref false {attr_name}"
         )
         return true_env, false_env
@@ -376,13 +417,17 @@ class AccessConditions:
         attr_name: str,
         env: TypeEnv,
     ) -> tuple[TypeEnv, TypeEnv] | None:
-        receiver_expr, receiver = self._index_refinement_receiver(expr.receiver, env)
+        index_refinement_receiver = self._index_refinement_receiver  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        index_access_with_values = self._index_access_with_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        hasattr_refined_type_sets = self._hasattr_refined_type_sets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refine_static_index_access_env = self._refine_static_index_access_env  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        receiver_expr, receiver = index_refinement_receiver(expr.receiver, env)
         if receiver_expr is None or receiver is None:
             return None
         index = self.infer_expr(expr.index, env)
-        current = self._index_access_with_values(expr, receiver, index)
-        true_set, false_set = self._hasattr_refined_type_sets(current, attr_name)
-        true_env = self._refine_static_index_access_env(
+        current = index_access_with_values(expr, receiver, index)
+        true_set, false_set = hasattr_refined_type_sets(current, attr_name)
+        true_env = refine_static_index_access_env(
             receiver_expr,
             receiver,
             index,
@@ -391,7 +436,7 @@ class AccessConditions:
             env,
             f"hasattr index true {attr_name}",
         )
-        false_env = self._refine_static_index_access_env(
+        false_env = refine_static_index_access_env(
             receiver_expr,
             receiver,
             index,
@@ -408,13 +453,16 @@ class AccessConditions:
         attr_name: str,
         env: TypeEnv,
     ) -> tuple[TypeEnv, TypeEnv] | None:
+        field_access_with_value = self._field_access_with_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        hasattr_refined_type_sets = self._hasattr_refined_type_sets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refine_field_access_env = self._refine_field_access_env  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         receiver = self.infer_expr(expr.receiver, env)
-        current = self._field_access_with_value(expr, receiver, env)
-        true_set, false_set = self._hasattr_refined_type_sets(current, attr_name)
-        true_env = self._refine_field_access_env(
+        current = field_access_with_value(expr, receiver, env)
+        true_set, false_set = hasattr_refined_type_sets(current, attr_name)
+        true_env = refine_field_access_env(
             expr, receiver, current, true_set, env, f"hasattr field true {attr_name}"
         )
-        false_env = self._refine_field_access_env(
+        false_env = refine_field_access_env(
             expr, receiver, current, false_set, env, f"hasattr field false {attr_name}"
         )
         return true_env, false_env
@@ -422,6 +470,7 @@ class AccessConditions:
     def _refine_hasattr_call_condition(
         self: _AccessConditionsHost, expr: Call, env: TypeEnv
     ) -> tuple[TypeEnv, TypeEnv] | None:
+        refine_hasattr_condition = self._refine_hasattr_condition  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if expr.kwargs or expr.kwarg_unpacks or len(expr.args) != 2:
             return None
         subject, attr_expr = expr.args
@@ -429,44 +478,53 @@ class AccessConditions:
         attr_name = attr_value.const_value
         if not isinstance(attr_name, str):
             raise TypeFlowError("hasattr(...) expects a statically known string attribute name")
-        return self._refine_hasattr_condition(subject, attr_name, env)
+        return refine_hasattr_condition(subject, attr_name, env)
 
     def _refine_callable_call_condition(
         self: _AccessConditionsHost, expr: Call, env: TypeEnv
     ) -> tuple[TypeEnv, TypeEnv] | None:
+        deref_value = self._deref_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        callable_refined_type_sets = self._callable_refined_type_sets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refine_deref_access_env = self._refine_deref_access_env  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        field_access_with_value = self._field_access_with_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refine_field_access_env = self._refine_field_access_env  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        index_refinement_receiver = self._index_refinement_receiver  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        index_access_with_values = self._index_access_with_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refine_static_index_access_env = self._refine_static_index_access_env  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refine_binding = self._refine_binding  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if expr.kwargs or expr.kwarg_unpacks or len(expr.args) != 1:
             return None
         subject = expr.args[0]
         if isinstance(subject, Deref):
             ref_value = self.infer_expr(subject.ref, env)
-            current = self._deref_value(ref_value, env)
-            true_set, false_set = self._callable_refined_type_sets(current)
-            true_env = self._refine_deref_access_env(
+            current = deref_value(ref_value, env)
+            true_set, false_set = callable_refined_type_sets(current)
+            true_env = refine_deref_access_env(
                 subject, ref_value, current, true_set, env, "callable deref true"
             )
-            false_env = self._refine_deref_access_env(
+            false_env = refine_deref_access_env(
                 subject, ref_value, current, false_set, env, "callable deref false"
             )
             return true_env, false_env
         if isinstance(subject, FieldAccess):
             receiver = self.infer_expr(subject.receiver, env)
-            current = self._field_access_with_value(subject, receiver, env)
-            true_set, false_set = self._callable_refined_type_sets(current)
-            true_env = self._refine_field_access_env(
+            current = field_access_with_value(subject, receiver, env)
+            true_set, false_set = callable_refined_type_sets(current)
+            true_env = refine_field_access_env(
                 subject, receiver, current, true_set, env, "callable field true"
             )
-            false_env = self._refine_field_access_env(
+            false_env = refine_field_access_env(
                 subject, receiver, current, false_set, env, "callable field false"
             )
             return true_env, false_env
         if isinstance(subject, IndexAccess):
-            receiver_expr, receiver = self._index_refinement_receiver(subject.receiver, env)
+            receiver_expr, receiver = index_refinement_receiver(subject.receiver, env)
             if receiver_expr is None or receiver is None:
                 return None
             index = self.infer_expr(subject.index, env)
-            current = self._index_access_with_values(subject, receiver, index)
-            true_set, false_set = self._callable_refined_type_sets(current)
-            true_env = self._refine_static_index_access_env(
+            current = index_access_with_values(subject, receiver, index)
+            true_set, false_set = callable_refined_type_sets(current)
+            true_env = refine_static_index_access_env(
                 receiver_expr,
                 receiver,
                 index,
@@ -475,7 +533,7 @@ class AccessConditions:
                 env,
                 "callable index true",
             )
-            false_env = self._refine_static_index_access_env(
+            false_env = refine_static_index_access_env(
                 receiver_expr,
                 receiver,
                 index,
@@ -490,7 +548,7 @@ class AccessConditions:
         binding = env.lookup(subject.name)
         if binding is None or not binding.initialized:
             raise TypeFlowError(f"name '{subject.name}' is not definitely initialized")
-        true_set, false_set = self._callable_refined_type_sets(binding.value)
-        true_env = self._refine_binding(env, binding, true_set, "callable true")
-        false_env = self._refine_binding(env, binding, false_set, "callable false")
+        true_set, false_set = callable_refined_type_sets(binding.value)
+        true_env = refine_binding(env, binding, true_set, "callable true")
+        false_env = refine_binding(env, binding, false_set, "callable false")
         return true_env, false_env
