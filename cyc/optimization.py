@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from typing import Literal, cast
+from typing import Literal, Protocol, cast
 
 from cyc.lljit_loader import load_lljit
 from cyc.support_runtime_policy import inline_primitive_symbols
@@ -18,6 +18,14 @@ __all__: list[str] = [
 ]
 
 OptimizationLevel = Literal[0, 1, 2, 3]
+
+
+class _LLJITOptimizationModule(Protocol):
+    """声明 optimization service 所需的 LLJIT 能力。"""
+
+    def optimize_ir(
+        self, ir: str, *, opt_level: int = 0, module_name: str | None = None
+    ) -> str: ...
 
 _LLVM_GLOBAL_NAME = r'(?:"([^"\\]*(?:\\.[^"\\]*)*)"|([A-Za-z_$.-][A-Za-z0-9_$.-]*))'
 
@@ -48,7 +56,7 @@ def optimize_ir(ir_str: str, opt_level: str | int | None = 0) -> str:
     level = parse_optimization_level(opt_level)
     if level == 0:
         return ir_str
-    lljit = load_lljit()
+    lljit = cast(_LLJITOptimizationModule, cast(object, load_lljit()))
     return lljit.optimize_ir(ir_str, opt_level=level, module_name="<cy-optimize>")
 
 

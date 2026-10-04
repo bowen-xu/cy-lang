@@ -37,7 +37,7 @@ def _optional_attribute(node: object, name: str, default: object = None) -> obje
     """
 
     try:
-        return getattr(node, name)
+        return cast(object, getattr(node, name))
     except AttributeError:
         return default
 
@@ -430,11 +430,17 @@ def _snapshot_llvm_ir(
 ) -> dict[str, object]:
     artifact = profiler.artifact(name, ir, suffix=".ll", meta={"kind": "llvm-ir"})
     data = _base_snapshot(kind="llvm-ir", stage=name)
-    functions = re.findall(
-        r'^\s*define\b[^\n@]*@"?([^"(\s]+)"?\(', ir, flags=re.MULTILINE
+    functions = cast(
+        list[str],
+        re.findall(
+            r'^\s*define\b[^\n@]*@"?([^"(\s]+)"?\(', ir, flags=re.MULTILINE
+        ),
     )
-    declares = re.findall(
-        r'^\s*declare\b[^\n@]*@"?([^"(\s]+)"?\(', ir, flags=re.MULTILINE
+    declares = cast(
+        list[str],
+        re.findall(
+            r'^\s*declare\b[^\n@]*@"?([^"(\s]+)"?\(', ir, flags=re.MULTILINE
+        ),
     )
     data["summary"] = {
         "line_count": ir.count("\n") + 1,

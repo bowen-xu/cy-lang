@@ -2,9 +2,17 @@
 
 from __future__ import annotations
 
+from typing import Protocol, cast
+
 from cyc.lljit_loader import load_lljit
 
 __all__: list[str] = ["default_triple"]
+
+
+class _LLJITTargetModule(Protocol):
+    """声明 target discovery 所需的 LLJIT 模块能力。"""
+
+    def default_triple(self) -> str: ...
 
 
 def default_triple() -> str:
@@ -15,5 +23,5 @@ def default_triple() -> str:
     early if the native backend cannot be loaded.
     """
 
-    lljit = load_lljit()
+    lljit = cast(_LLJITTargetModule, cast(object, load_lljit()))
     return lljit.default_triple()
