@@ -1,5 +1,10 @@
 # Cy 语法设计实现审计
 
+### 2026-10-04 PRE-002 TypeFlow string-method collaborator boundary
+
+- `typeflow/engine_string_methods.py` 的字符串方法分派、静态结果、容器 site、索引/布尔校验与 iterable/assignability 协作者已显式绑定，并对动态字符串方法调用建立精确 callable 类型边界；BasedPyright、Ruff、compileall 通过，字符串精准回归 `113 passed / 5 subtests`，提交 `d8e61879`。
+- 本批次只收口 string-method host collaborator 与动态调用类型边界，不改变字符串方法行为、错误语义、语法定义、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+
 ### 2026-10-04 PRE-002 TypeFlow callable-values collaborator boundary
 
 - `typeflow/engine_callable_values.py` 的 callable invoke、type-object effects、summary materialization 与 callable storage 协作者已显式绑定，并清理诊断文案拼接；BasedPyright、Ruff、compileall 通过，callable/type-object/invoke 精准回归 `236 passed / 229 subtests`，提交 `75396a0d`。
