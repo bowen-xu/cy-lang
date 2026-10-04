@@ -1,5 +1,7 @@
 """声明 for-loop 推导职责消费的静态宿主能力。"""
 
+from typing import override
+
 from cyc.hir.nodes import (
     HirCall,
     HirClass,
@@ -22,6 +24,7 @@ class LoopInferenceHost(FunctionInferenceHost):
     def _coerce_cref_rvalue(
         self, expr: HirExpression, expected_type: HirType | None = None
     ) -> HirExpression: ...
+    @override
     def _infer_stmt(self, stmt: HirStatement) -> None: ...
     def _mark_ref_reassigned(self, name: str) -> None: ...
     def _sequence_protocol_methods(

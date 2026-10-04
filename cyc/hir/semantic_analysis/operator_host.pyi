@@ -1,5 +1,7 @@
 """声明 operator overload inference 的静态宿主能力。"""
 
+from typing import override
+
 from cyc.hir.nodes import (
     HirClass,
     HirExpression,
@@ -16,10 +18,12 @@ class OperatorInferenceHost(TypeCheckMixinBase):
     """汇总 operator inference 对完整 TypeInferrer 的窄能力需求。"""
 
     @property
+    @override
     def _classes(self) -> dict[str, HirClass]: ...
     @_classes.setter
     def _classes(self, value: dict[str, HirClass]) -> None: ...
 
+    @override
     def _callable_params(
         self, func: HirFunction, *, param_offset: int = 0
     ) -> list[HirParam]: ...
@@ -33,6 +37,7 @@ class OperatorInferenceHost(TypeCheckMixinBase):
     def _function_has_class_constraint_params(
         self, func: HirFunction, *, skip_self: bool = False
     ) -> bool: ...
+    @override
     def _infer_expr(self, expr: HirExpression) -> None: ...
     def _infer_function_with_owner_class(
         self, func: HirFunction, owner_class: HirClass | None = None

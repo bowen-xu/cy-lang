@@ -1,5 +1,7 @@
 """声明 constructor inference fragment 消费的静态宿主能力。"""
 
+from typing import override
+
 from cyc.hir.nodes import (
     HirArrayType,
     HirCall,
@@ -76,6 +78,7 @@ class ConstructorInferenceHost(TypeCheckMixinBase):
     def _resolve_constructor(
         self, cls: HirClass, class_name: str, expr: HirCall | HirNewExpr
     ) -> HirFunction | None: ...
+    @override
     def _resolve_array_size(self, size: object) -> int | str | None: ...
     def _single_constructor_candidate(self, target: HirClass) -> HirFunction | None: ...
     def _storage_type_context(self, typ: HirType) -> HirType: ...

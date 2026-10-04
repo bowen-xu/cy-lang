@@ -1,5 +1,7 @@
 """声明 class value assignment inference 的静态宿主能力。"""
 
+from typing import override
+
 from cyc.hir.nodes import HirClass, HirFunction, HirType
 from cyc.hir.semantic_analysis.call_expression_host import (
     CallExpressionInferenceMixinBase,
@@ -12,6 +14,7 @@ class ClassAssignInferenceHost(CallExpressionInferenceMixinBase):
     """汇总 class assignment 对完整 TypeInferrer 的窄能力需求。"""
 
     @property
+    @override
     def _classes(self) -> dict[str, HirClass]: ...
     @_classes.setter
     def _classes(self, value: dict[str, HirClass]) -> None: ...

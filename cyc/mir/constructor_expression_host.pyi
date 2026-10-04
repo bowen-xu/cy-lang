@@ -1,7 +1,7 @@
 """声明 constructor-expression fragments 消费的完整 lowerer 能力。"""
 
 from collections.abc import Mapping, Sequence
-from typing import Protocol
+from typing import Protocol, override
 
 from cyc.hir.nodes import (
     HirArrayConsExpr,
@@ -306,6 +306,7 @@ class ConstructorExpressionHost(ExpressionHelperHost, Protocol):
         self,
         typ: HirType | None,
     ) -> OptionalCallableAbis | None: ...
+    @override
     def _list_elem_dict_value_callable_abi_for_clean_signature(
         self,
         typ: HirType | None,
@@ -338,6 +339,7 @@ class ConstructorExpressionHost(ExpressionHelperHost, Protocol):
         clean_tuple_names: set[str] | None = None,
         clean_list_names: set[str] | None = None,
     ) -> bool: ...
+    @override
     def _list_value_matches_elem_list_callable_abi(
         self,
         value: MirVar,

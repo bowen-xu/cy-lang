@@ -1,5 +1,7 @@
 """声明 variable inference fragment 消费的静态宿主能力。"""
 
+from typing import override
+
 from cyc.hir.nodes import (
     HirCall,
     HirClass,
@@ -80,10 +82,12 @@ class VariableInferenceHost(TypeCheckMixinBase):
     def _destructor_expr_is_safe_local_constructor_field_receiver(
         self, expr: HirExpression | None, local_receivers: set[str]
     ) -> bool: ...
+    @override
     def _ensure_function_inferred(self, func: HirFunction) -> None: ...
     def _infer_storage_expr(
         self, expr: HirExpression, expected_type: HirType
     ) -> HirExpression: ...
+    @override
     def _is_protocol_type(self, typ: HirType) -> bool: ...
     def _is_variant_target(self, typ: HirType) -> bool: ...
     def _protocol_storage_type(self, typ: HirType) -> HirType: ...

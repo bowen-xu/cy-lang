@@ -1,5 +1,7 @@
 """声明 class inference fragment 消费的静态宿主能力。"""
 
+from typing import override
+
 from cyc.hir.nodes import (
     HirAssociatedTypeDecl,
     HirAttr,
@@ -70,6 +72,7 @@ class ClassInferenceHost(TypeCheckMixinBase):
         inherited_fields: dict[str, HirType],
     ) -> None: ...
     def _existing_external_field_types(self, cls: HirClass) -> dict[str, HirType]: ...
+    @override
     def _infer_class(self, cls: HirClass) -> None: ...
     def _inherited_field_types(
         self, base_classes: list[HirClass]
