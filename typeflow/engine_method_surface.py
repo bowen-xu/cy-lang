@@ -299,27 +299,35 @@ class MethodSurface:
     def _method_call_surface_receiver(
         self: _MethodSurfaceHost, receiver: AbstractValue, env: TypeEnv, method_name: str
     ) -> AbstractValue:
-        receiver = self._read_vref_surface_value(receiver)
-        if self._has_cref_receiver(receiver):
-            return self._read_cref_value(receiver, env)
-        if self._ref_like_surface_has_method(receiver, method_name):
-            return self._read_ref_like_value(receiver, env)
-        if self._is_readonly_builtin_method(method_name):
-            return self._read_ref_like_value(receiver, env)
+        read_vref_surface_value = self._read_vref_surface_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        has_cref_receiver = self._has_cref_receiver  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        read_cref_value = self._read_cref_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        ref_like_surface_has_method = self._ref_like_surface_has_method  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        read_ref_like_value = self._read_ref_like_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        is_readonly_builtin_method = self._is_readonly_builtin_method  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        receiver = read_vref_surface_value(receiver)
+        if has_cref_receiver(receiver):
+            return read_cref_value(receiver, env)
+        if ref_like_surface_has_method(receiver, method_name):
+            return read_ref_like_value(receiver, env)
+        if is_readonly_builtin_method(method_name):
+            return read_ref_like_value(receiver, env)
         return receiver
 
     def _ref_like_surface_has_method(
         self: _MethodSurfaceHost, receiver: AbstractValue, method_name: str
     ) -> bool:
+        is_ref_like_type = self._is_ref_like_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_has_attr = self._type_has_attr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if receiver.type_set.is_top or receiver.type_set.is_bottom:
             return False
         saw_ref_like = False
         for member in receiver.type_set.members:
-            if not self._is_ref_like_type(member):
+            if not is_ref_like_type(member):
                 continue
             saw_ref_like = True
             for surface_type in type_members_from_storage_type(member.args[0]):
-                if self._type_has_attr(surface_type, method_name):
+                if type_has_attr(surface_type, method_name):
                     return True
         return saw_ref_like
 
@@ -336,7 +344,8 @@ class MethodSurface:
         method: FunctionDef,
         call_args: list[AbstractValue],
     ) -> None:
-        if self._readonly_receiver_method_mutates(readonly_receiver, class_def, method, call_args):
+        readonly_receiver_method_mutates = self._readonly_receiver_method_mutates  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        if readonly_receiver_method_mutates(readonly_receiver, class_def, method, call_args):
             raise TypeFlowError(
                 f"cannot call mutating method '{method_name}' through cref receiver"
             )
@@ -348,9 +357,11 @@ class MethodSurface:
         method: FunctionDef,
         call_args: list[AbstractValue],
     ) -> bool:
+        summaries = self._summaries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        method_key = self._method_key  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if not readonly_receiver:
             return False
-        summary = self._summaries.get(self._method_key(class_def, method, call_args))
+        summary = summaries.get(method_key(class_def, method, call_args))
         effects = (
             summary.effects
             if summary is not None
@@ -363,52 +374,70 @@ class MethodSurface:
         )
 
     def _is_interface_type(self: _MethodSurfaceHost, typ: TypeKey) -> bool:
-        interface_name, _ = self._interface_constraint(str(typ))
+        interface_constraint = self._interface_constraint  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_interface_by_name = self._lookup_interface_by_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_soft_interface_class_by_name = self._lookup_soft_interface_class_by_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        interface_name, _ = interface_constraint(str(typ))
         return (
-            self._lookup_interface_by_name(interface_name) is not None
-            or self._lookup_soft_interface_class_by_name(interface_name) is not None
+            lookup_interface_by_name(interface_name) is not None
+            or lookup_soft_interface_class_by_name(interface_name) is not None
         )
 
     def _interface_type_has_method(
         self: _MethodSurfaceHost, typ: TypeKey, method_name: str
     ) -> bool:
-        interface_name, _ = self._interface_constraint(str(typ))
-        interface = self._lookup_interface_by_name(interface_name)
+        interface_constraint = self._interface_constraint  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_interface_by_name = self._lookup_interface_by_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_soft_interface_class_by_name = self._lookup_soft_interface_class_by_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        interface_methods = self._interface_methods  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        soft_interface_methods = self._soft_interface_methods  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        interface_name, _ = interface_constraint(str(typ))
+        interface = lookup_interface_by_name(interface_name)
         if interface is not None:
             return any(
-                method.name == method_name for method in self._interface_methods(interface_name)
+                method.name == method_name for method in interface_methods(interface_name)
             )
-        soft_interface = self._lookup_soft_interface_class_by_name(interface_name)
+        soft_interface = lookup_soft_interface_class_by_name(interface_name)
         if soft_interface is not None:
             return any(
                 method.name == method_name
-                for method in self._soft_interface_methods(soft_interface)
+                for method in soft_interface_methods(soft_interface)
             )
         return False
 
     def _type_has_attr(self: _MethodSurfaceHost, typ: TypeKey, attr_name: str) -> bool:
-        class_def = self._lookup_class_by_name(str(typ))
+        lookup_class_by_name = self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_field = self._lookup_field  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_method = self._lookup_method  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        interface_constraint = self._interface_constraint  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_interface_by_name = self._lookup_interface_by_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_soft_interface_class_by_name = self._lookup_soft_interface_class_by_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        interface_methods = self._interface_methods  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        soft_interface_methods = self._soft_interface_methods  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_object_has_attr = self._type_object_has_attr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        primitive_operator_method_exists = self._primitive_operator_method_exists  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        class_def = lookup_class_by_name(str(typ))
         if class_def is not None:
             return (
-                self._lookup_field(class_def, attr_name) is not None
-                or self._lookup_method(class_def, attr_name) is not None
+                lookup_field(class_def, attr_name) is not None
+                or lookup_method(class_def, attr_name) is not None
             )
-        interface_name, _ = self._interface_constraint(str(typ))
-        interface = self._lookup_interface_by_name(interface_name)
+        interface_name, _ = interface_constraint(str(typ))
+        interface = lookup_interface_by_name(interface_name)
         if interface is not None:
             return any(
-                method.name == attr_name for method in self._interface_methods(interface_name)
+                method.name == attr_name for method in interface_methods(interface_name)
             )
-        soft_interface = self._lookup_soft_interface_class_by_name(interface_name)
+        soft_interface = lookup_soft_interface_class_by_name(interface_name)
         if soft_interface is not None:
             return any(
-                method.name == attr_name for method in self._soft_interface_methods(soft_interface)
+                method.name == attr_name for method in soft_interface_methods(soft_interface)
             )
         if typ.kind == TypeKind.TYPE_OBJECT:
-            return self._type_object_has_attr(typ, attr_name)
+            return type_object_has_attr(typ, attr_name)
         if typ.kind == TypeKind.PRIMITIVE and attr_name == "__str__":
             return True
-        if typ.kind == TypeKind.PRIMITIVE and self._primitive_operator_method_exists(
+        if typ.kind == TypeKind.PRIMITIVE and primitive_operator_method_exists(
             typ, attr_name
         ):
             return True
@@ -417,26 +446,32 @@ class MethodSurface:
     def _type_object_has_attr(
         self: _MethodSurfaceHost, typ: TypeKey, attr_name: str
     ) -> bool:
+        dict_type_object_has_builtin_method = self._dict_type_object_has_builtin_method  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_object_dispatch_classes_for_target = self._type_object_dispatch_classes_for_target  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_method_layers = self._lookup_method_layers  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        method_expects_receiver = self._method_expects_receiver  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if typ.kind != TypeKind.TYPE_OBJECT or not typ.args:
             return False
         target = typ.args[0]
-        if self._dict_type_object_has_builtin_method(target, attr_name):
+        if dict_type_object_has_builtin_method(target, attr_name):
             return True
-        for class_def in self._type_object_dispatch_classes_for_target(target):
-            for _, methods in self._lookup_method_layers(class_def, attr_name):
-                if any(not self._method_expects_receiver(method) for method in methods):
+        for class_def in type_object_dispatch_classes_for_target(target):
+            for _, methods in lookup_method_layers(class_def, attr_name):
+                if any(not method_expects_receiver(method) for method in methods):
                     return True
         return False
 
     def _type_has_attr_state(
         self: _MethodSurfaceHost, typ: TypeKey, attr_name: str
     ) -> bool | None:
-        surface = self._has_attr_surface_type_set(typ)
+        has_attr_surface_type_set = self._has_attr_surface_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_has_attr = self._type_has_attr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        surface = has_attr_surface_type_set(typ)
         if surface.is_top:
             return None
         if surface.is_bottom:
             return False
-        results = tuple(self._type_has_attr(member, attr_name) for member in surface.members)
+        results = tuple(type_has_attr(member, attr_name) for member in surface.members)
         if all(results):
             return True
         if not any(results):
@@ -451,19 +486,26 @@ class MethodSurface:
     def _dispatch_classes_for_type(
         self: _MethodSurfaceHost, typ: TypeKey
     ) -> tuple[ClassDef, ...]:
-        class_def = self._lookup_class_by_name(str(typ))
-        if class_def is not None and not self._is_soft_interface_class(class_def):
+        lookup_class_by_name = self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        is_soft_interface_class = self._is_soft_interface_class  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        interface_constraint = self._interface_constraint  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_interface_by_name = self._lookup_interface_by_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_soft_interface_class_by_name = self._lookup_soft_interface_class_by_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        class_defs = self._class_defs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        class_satisfies_interface = self._class_satisfies_interface  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        class_def = lookup_class_by_name(str(typ))
+        if class_def is not None and not is_soft_interface_class(class_def):
             return (class_def,)
-        interface_name, _ = self._interface_constraint(str(typ))
-        interface = self._lookup_interface_by_name(interface_name)
-        soft_interface = self._lookup_soft_interface_class_by_name(interface_name)
+        interface_name, _ = interface_constraint(str(typ))
+        interface = lookup_interface_by_name(interface_name)
+        soft_interface = lookup_soft_interface_class_by_name(interface_name)
         if interface is None and soft_interface is None:
             return ()
         return tuple(
             class_def
-            for class_def in self._class_defs()
-            if soft_interface is None or not self._is_soft_interface_class(class_def)
-            if self._class_satisfies_interface(class_def, str(typ))
+            for class_def in class_defs()
+            if soft_interface is None or not is_soft_interface_class(class_def)
+            if class_satisfies_interface(class_def, str(typ))
         )
 
     def _solve_method_summary(
@@ -476,39 +518,47 @@ class MethodSurface:
         env: TypeEnv | None = None,
         materialization_site: str | None = None,
     ) -> AbstractValue:
-        prepared = self._prepare_method_call(method, receiver, args, class_def=class_def)
+        prepare_method_call = self._prepare_method_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        method_key = self._method_key  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        active_summaries = self._active_summaries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        solve_function_summary = self._solve_function_summary  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        materialize_summary_return_for_call = self._materialize_summary_return_for_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        summaries = self._summaries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        seeded_summary_keys = self._seeded_summary_keys  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        module_init_summary_base_env = self._module_init_summary_base_env  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        prepared = prepare_method_call(method, receiver, args, class_def=class_def)
         if prepared is None:
             raise TypeFlowError(f"method '{method.name}' does not accept argument type(s)")
         method, receiver, args = prepared
         call_args = [receiver, *args]
-        key = self._method_key(class_def, method, call_args)
-        summary = self._summaries.get(key)
+        key = method_key(class_def, method, call_args)
+        summary = summaries.get(key)
         if summary is None:
             summary = FunctionSummary(key=key)
-            self._summaries[key] = summary
-        if key in self._active_summaries:
-            return self._materialize_summary_return_for_call(
+            summaries[key] = summary
+        if key in active_summaries:
+            return materialize_summary_return_for_call(
                 summary,
                 key,
                 call_args,
                 env=env,
                 materialization_site=materialization_site,
             )
-        if key in self._seeded_summary_keys and summary.status == SummaryStatus.SOLVED:
-            return self._materialize_summary_return_for_call(
+        if key in seeded_summary_keys and summary.status == SummaryStatus.SOLVED:
+            return materialize_summary_return_for_call(
                 summary,
                 key,
                 call_args,
                 env=env,
                 materialization_site=materialization_site,
             )
-        value = self._solve_function_summary(
+        value = solve_function_summary(
             method,
             key,
             call_args,
-            base_env=self._module_init_summary_base_env(method, env),
+            base_env=module_init_summary_base_env(method, env),
         )
-        return self._materialize_summary_return_for_call(
+        return materialize_summary_return_for_call(
             summary,
             key,
             call_args,
@@ -526,34 +576,41 @@ class MethodSurface:
         env: TypeEnv | None = None,
         materialization_site: str | None = None,
     ) -> AbstractValue:
-        key = self._method_key(class_def, method, args)
-        summary = self._summaries.get(key)
+        method_key = self._method_key  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        summaries = self._summaries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        active_summaries = self._active_summaries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        solve_function_summary = self._solve_function_summary  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        materialize_summary_return_for_call = self._materialize_summary_return_for_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        seeded_summary_keys = self._seeded_summary_keys  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        module_init_summary_base_env = self._module_init_summary_base_env  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        key = method_key(class_def, method, args)
+        summary = summaries.get(key)
         if summary is None:
             summary = FunctionSummary(key=key)
-            self._summaries[key] = summary
-        if key in self._active_summaries:
-            return self._materialize_summary_return_for_call(
+            summaries[key] = summary
+        if key in active_summaries:
+            return materialize_summary_return_for_call(
                 summary,
                 key,
                 args,
                 env=env,
                 materialization_site=materialization_site,
             )
-        if key in self._seeded_summary_keys and summary.status == SummaryStatus.SOLVED:
-            return self._materialize_summary_return_for_call(
+        if key in seeded_summary_keys and summary.status == SummaryStatus.SOLVED:
+            return materialize_summary_return_for_call(
                 summary,
                 key,
                 args,
                 env=env,
                 materialization_site=materialization_site,
             )
-        value = self._solve_function_summary(
+        value = solve_function_summary(
             method,
             key,
             args,
-            base_env=self._module_init_summary_base_env(method, env),
+            base_env=module_init_summary_base_env(method, env),
         )
-        return self._materialize_summary_return_for_call(
+        return materialize_summary_return_for_call(
             summary,
             key,
             args,
