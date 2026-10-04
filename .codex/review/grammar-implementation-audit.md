@@ -1,5 +1,10 @@
 # Cy 语法设计实现审计
 
+### 2026-10-04 PRE-002 TypeFlow fixture mapping boundary
+
+- `typeflow/fixture_effects.py`、`fixture_nodes.py` 与 `fixture_writes.py` 的动态 fixture mapping 分支统一收窄为 `dict[str, object]`，移除约 183 个未知 mapping 类型传播告警；BasedPyright 目标文件 0 errors，compileall 与 fixture 回归 `14 passed / 204 subtests` 通过，提交 `a1f3dd74`。
+- 本批次只收窄测试 fixture 的输入类型边界，不改变 TypeFlow 运行时、语法定义、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+
 ### 2026-10-04 PRE-002 TypeFlow sequence-method collaborator boundary
 
 - `typeflow/engine_sequence_methods.py` 的 builtin sequence、dict、set、view、mutation、search、sort 和 clear 协作者已显式绑定，移除 130 个跨职责静态告警并消除隐式字符串拼接；BasedPyright、Ruff、compileall 通过，sequence/dict/set 精准回归 `128 passed / 13 subtests`，提交 `dda6cb4f`。
