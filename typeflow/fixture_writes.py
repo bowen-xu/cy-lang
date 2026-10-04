@@ -56,8 +56,9 @@ def _param_field_index_writes(
 ) -> dict[tuple[int, tuple[str, ...], object], str]:
     writes: dict[tuple[int, tuple[str, ...], object], str] = {}
     if isinstance(items, dict):
+        items = cast(dict[str, object], items)
         iterable = [
-            (*_delete_param_field_index_for_effect(param_field_index), annotation)
+            (*_delete_param_field_index_for_effect(str(param_field_index)), annotation)
             for param_field_index, annotation in items.items()
         ]
     else:
@@ -85,14 +86,16 @@ def _param_index_field_writes(
 ) -> dict[tuple[int, object, tuple[str, ...]], str]:
     writes: dict[tuple[int, object, tuple[str, ...]], str] = {}
     if isinstance(items, dict):
+        items = cast(dict[str, object], items)
         iterable = [
-            (*_delete_param_index_field_for_effect(param_index_field), annotation)
+            (*_delete_param_index_field_for_effect(str(param_index_field)), annotation)
             for param_index_field, annotation in items.items()
         ]
     else:
         iterable = cast(Iterable[object], items)
     for item in iterable:
         if isinstance(item, dict):
+            item = cast(dict[str, object], item)
             param = item.get("param", item.get("param_name"))
             index = _effect_index_marker(item["index"])
             path = item.get("path", item.get("fields", item.get("field_path", item.get("field"))))
@@ -113,9 +116,10 @@ def _param_field_index_field_writes(
 ) -> dict[tuple[int, tuple[str, ...], object, tuple[str, ...]], str]:
     writes: dict[tuple[int, tuple[str, ...], object, tuple[str, ...]], str] = {}
     if isinstance(items, dict):
+        items = cast(dict[str, object], items)
         iterable = [
             (
-                *_delete_param_field_index_field_for_effect(param_field_index_field),
+                *_delete_param_field_index_field_for_effect(str(param_field_index_field)),
                 annotation,
             )
             for param_field_index_field, annotation in items.items()
@@ -124,6 +128,7 @@ def _param_field_index_field_writes(
         iterable = cast(Iterable[object], items)
     for item in iterable:
         if isinstance(item, dict):
+            item = cast(dict[str, object], item)
             param = item.get("param", item.get("param_name"))
             container_path = item.get(
                 "path", item.get("fields", item.get("field_path", item.get("field")))
@@ -162,6 +167,7 @@ def _param_field_deletes(
         if isinstance(item, str):
             param, path = _delete_param_field(item)
         elif isinstance(item, dict):
+            item = cast(dict[str, object], item)
             param = item.get("param", item.get("param_name"))
             path = item.get("path", item.get("fields", item.get("field_path", item.get("field"))))
         else:
@@ -178,6 +184,7 @@ def _param_index_deletes(
         if isinstance(item, str):
             param, index = _delete_param_index_for_effect(item)
         elif isinstance(item, dict):
+            item = cast(dict[str, object], item)
             param = item.get("param", item.get("param_name"))
             index = _effect_index_marker(item["index"])
         else:
@@ -196,6 +203,7 @@ def _param_field_index_deletes(
         if isinstance(item, str):
             param, path, index = _delete_param_field_index_for_effect(item)
         elif isinstance(item, dict):
+            item = cast(dict[str, object], item)
             param = item.get("param", item.get("param_name"))
             path = item.get("path", item.get("fields", item.get("field_path", item.get("field"))))
             index = _effect_index_marker(item["index"])
@@ -215,6 +223,7 @@ def _param_index_field_deletes(
         if isinstance(item, str):
             param, index, path = _delete_param_index_field_for_effect(item)
         elif isinstance(item, dict):
+            item = cast(dict[str, object], item)
             param = item.get("param", item.get("param_name"))
             index = _effect_index_marker(item["index"])
             path = item.get("path", item.get("fields", item.get("field_path", item.get("field"))))
@@ -236,6 +245,7 @@ def _param_field_index_field_deletes(
                 item
             )
         elif isinstance(item, dict):
+            item = cast(dict[str, object], item)
             param = item.get("param", item.get("param_name"))
             container_path = item.get(
                 "path", item.get("fields", item.get("field_path", item.get("field")))
@@ -266,6 +276,7 @@ def _param_field_index_field_deletes(
 
 def _delete_items(items: object) -> Iterable[object]:
     if isinstance(items, dict):
+        items = cast(dict[object, object], items)
         return items.keys()
     if isinstance(items, str):
         return (items,)
@@ -296,10 +307,12 @@ def _delete_param_field_index_field_for_effect(
 
 def _return_field_writes(items: object) -> dict[str, object]:
     if isinstance(items, dict):
+        items = cast(dict[str, object], items)
         return {str(field): _return_field_spec(annotation) for field, annotation in items.items()}
     writes: dict[str, object] = {}
     for item in cast(Iterable[object], items):
         if isinstance(item, dict):
+            item = cast(dict[str, object], item)
             field = item["field"]
             annotation = item.get("annotation", item.get("type"))
             nested = (
@@ -321,6 +334,7 @@ def _return_field_writes(items: object) -> dict[str, object]:
 
 def _return_field_spec(item: object) -> object:
     if isinstance(item, dict):
+        item = cast(dict[str, object], item)
         result = dict(item)
         for key in ("fields", "field_writes", "return_field_writes"):
             if key in result:
