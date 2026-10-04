@@ -93,15 +93,25 @@ class CallEffectAnalysis:
         args: list[AbstractValue],
         env: TypeEnv,
     ) -> TypeEnv:
+        record_param_mutation = self._record_param_mutation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_ref_argument_mutation = self._apply_ref_argument_mutation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        invalidate_mutated_argument_value = self._invalidate_mutated_argument_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        record_param_consume = self._record_param_consume  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        consume_argument = self._consume_argument  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        mark_param_child_delete_fact = self._mark_param_child_delete_fact  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        mark_region_deleted = self._mark_region_deleted  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        record_param_escape = self._record_param_escape  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        escape_value = self._escape_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        record_effect_escape_site = self._record_effect_escape_site  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         current = env
         for index in sorted(effects.mutates_params):
             if index >= len(args):
                 continue
             root_name = lvalue_expression_root_name(arg_exprs[index])
             if root_name is not None:
-                self._record_param_mutation(root_name)
-            current = self._apply_ref_argument_mutation(args[index], current)
-            current = self._invalidate_mutated_argument_value(
+                record_param_mutation(root_name)
+            current = apply_ref_argument_mutation(args[index], current)
+            current = invalidate_mutated_argument_value(
                 arg_exprs[index], args[index], current
             )
         for index in sorted(effects.consumes_params):
@@ -109,26 +119,26 @@ class CallEffectAnalysis:
                 continue
             arg_expr = arg_exprs[index]
             if isinstance(arg_expr, Name):
-                self._record_param_consume(arg_expr.name)
-                current = self._consume_argument(arg_expr.name, current)
+                record_param_consume(arg_expr.name)
+                current = consume_argument(arg_expr.name, current)
         for index in sorted(effects.deletes_params):
             if index >= len(args):
                 continue
-            current = self._mark_param_child_delete_fact(arg_exprs[index], current)
-            current = self._mark_region_deleted(args[index], current)
+            current = mark_param_child_delete_fact(arg_exprs[index], current)
+            current = mark_region_deleted(args[index], current)
         for index in sorted(effects.escapes_params):
             if index >= len(args):
                 continue
             arg_expr = arg_exprs[index]
             if isinstance(arg_expr, Name):
-                self._record_param_escape(arg_expr.name)
+                record_param_escape(arg_expr.name)
                 current = current.mark_value_escaped(arg_expr.name)
             else:
                 root_name = lvalue_expression_root_name(arg_exprs[index])
                 if root_name is not None:
-                    self._record_param_escape(root_name)
-            current = self._escape_value(args[index], current)
-            self._record_effect_escape_site(arg_exprs[index], args[index], current)
+                    record_param_escape(root_name)
+            current = escape_value(args[index], current)
+            record_effect_escape_site(arg_exprs[index], args[index], current)
         return current
 
     def _record_effect_escape_site(
@@ -137,16 +147,19 @@ class CallEffectAnalysis:
         value: AbstractValue,
         env: TypeEnv,
     ) -> None:
-        if self._effect_stack:
+        effect_stack = self._effect_stack  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        effect_escape_subject = self._effect_escape_subject  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        effect_escape_site_contexts = self._effect_escape_site_contexts  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        if effect_stack:
             return
         site_id = id(arg_expr)
-        subject = self._effect_escape_subject(arg_expr)
-        existing = self._effect_escape_site_contexts.get(site_id)
+        subject = effect_escape_subject(arg_expr)
+        existing = effect_escape_site_contexts.get(site_id)
         if existing is None:
-            self._effect_escape_site_contexts[site_id] = (subject, value, env)
+            effect_escape_site_contexts[site_id] = (subject, value, env)
             return
         existing_subject, existing_value, existing_env = existing
-        self._effect_escape_site_contexts[site_id] = (
+        effect_escape_site_contexts[site_id] = (
             existing_subject,
             existing_value.join(value, max_members=self.max_variant_members),
             existing_env.join(env, max_members=self.max_variant_members),
@@ -155,16 +168,17 @@ class CallEffectAnalysis:
     def _effect_escape_subject(
         self: _CallEffectAnalysisHost, arg_expr: Expr
     ) -> str:
+        effect_escape_subject = self._effect_escape_subject  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if isinstance(arg_expr, Name):
             return arg_expr.name
         if isinstance(arg_expr, FieldAccess):
-            return f"{self._effect_escape_subject(arg_expr.receiver)}.{arg_expr.field_name}"
+            return f"{effect_escape_subject(arg_expr.receiver)}.{arg_expr.field_name}"
         if isinstance(arg_expr, IndexAccess):
             if isinstance(arg_expr.index, Literal):
-                return f"{self._effect_escape_subject(arg_expr.receiver)}[{arg_expr.index.value!r}]"
-            return f"{self._effect_escape_subject(arg_expr.receiver)}[]"
+                return f"{effect_escape_subject(arg_expr.receiver)}[{arg_expr.index.value!r}]"
+            return f"{effect_escape_subject(arg_expr.receiver)}[]"
         if isinstance(arg_expr, Deref):
-            return f"*{self._effect_escape_subject(arg_expr.ref)}"
+            return f"*{effect_escape_subject(arg_expr.ref)}"
         return "escape"
 
     def _invalidate_mutated_argument_value(
@@ -173,26 +187,33 @@ class CallEffectAnalysis:
         arg: AbstractValue,
         env: TypeEnv,
     ) -> TypeEnv:
+        updated_container_local_ref_targets = self._updated_container_local_ref_targets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        assign_lvalue_expr_value = self._assign_lvalue_expr_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        clear_static_container_facts = self._clear_static_container_facts  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         updated = replace(
             arg,
             const_value=UNKNOWN_CONST,
-            local_ref_targets=self._updated_container_local_ref_targets(arg, UNKNOWN_CONST, env),
+            local_ref_targets=updated_container_local_ref_targets(arg, UNKNOWN_CONST, env),
         )
         current = env
         if isinstance(arg_expr, (Name, FieldAccess, IndexAccess, Deref)):
             try:
-                current = self._assign_lvalue_expr_value(arg_expr, updated, current)
+                current = assign_lvalue_expr_value(arg_expr, updated, current)
             except TypeFlowError:
                 current = env
-        current = self._clear_static_container_facts(arg_expr, arg, current)
+        current = clear_static_container_facts(arg_expr, arg, current)
         return current.invalidate_value_fields(arg, preserve_possible=True)
 
     def _apply_ref_argument_mutation(
         self: _CallEffectAnalysisHost, arg: AbstractValue, env: TypeEnv
     ) -> TypeEnv:
-        if not self._is_writable_typed_ref_value(arg):
+        is_writable_typed_ref_value = self._is_writable_typed_ref_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        writable_ref_value_type_set = self._writable_ref_value_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        check_assignable = self._check_assignable  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        assign_ref_lvalue_target = self._assign_ref_lvalue_target  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        if not is_writable_typed_ref_value(arg):
             return env
-        item_set = self._writable_ref_value_type_set(arg)
+        item_set = writable_ref_value_type_set(arg)
         if item_set is None or item_set.is_bottom:
             return env
         value = AbstractValue.from_type_set(item_set, origin="mutated ref parameter")
@@ -200,7 +221,7 @@ class CallEffectAnalysis:
         for target in sorted(arg.ref_targets):
             existing = current.lookup(target)
             if existing is not None and existing.declared_type is not None:
-                self._check_assignable(existing.declared_type, value)
+                check_assignable(existing.declared_type, value)
             current = current.assign(
                 target,
                 value,
@@ -211,12 +232,13 @@ class CallEffectAnalysis:
                 initialized=True,
             )
         for target in sorted(arg.lvalue_targets, key=repr):
-            current = self._assign_ref_lvalue_target(
+            current = assign_ref_lvalue_target(
                 target, value, current, preserve_existing_possible=True
             )
         return current
 
     def _consume_argument(self: _CallEffectAnalysisHost, name: str, env: TypeEnv) -> TypeEnv:
+        live_callable_capture_borrowers_for = self._live_callable_capture_borrowers_for  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         binding = env.lookup(name)
         if binding is None or not binding.initialized:
             raise TypeFlowError(f"name '{name}' is not definitely initialized")
@@ -231,11 +253,11 @@ class CallEffectAnalysis:
             raise TypeFlowError(
                 f"cannot consume binding '{name}' while borrowed by {', '.join(sorted(borrowers))}"
             )
-        callable_borrowers = self._live_callable_capture_borrowers_for(name, env)
+        callable_borrowers = live_callable_capture_borrowers_for(name, env)
         if callable_borrowers:
             raise TypeFlowError(
                 f"cannot consume binding '{name}' while captured "
-                f"by {', '.join(sorted(callable_borrowers))}"
+                + f"by {', '.join(sorted(callable_borrowers))}"
             )
         unique_ids = env.unique_owned_object_ids(name)
         if binding.value.object_ids - unique_ids:
@@ -245,6 +267,7 @@ class CallEffectAnalysis:
     def _live_callable_capture_borrowers_for(
         self: _CallEffectAnalysisHost, name: str, env: TypeEnv
     ) -> frozenset[str]:
+        callable_captures_binding = self._callable_captures_binding  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         source = env.lookup(name)
         if source is None or not source.initialized or source.deleted or source.moved:
             return frozenset()
@@ -254,7 +277,7 @@ class CallEffectAnalysis:
             if borrower == name or not binding.initialized or binding.deleted or binding.moved:
                 continue
             for callable_id in binding.value.callable_ids:
-                if self._callable_captures_binding(
+                if callable_captures_binding(
                     callable_id, name, source_object_ids, visited=frozenset()
                 ):
                     borrowers.add(borrower)
@@ -269,13 +292,16 @@ class CallEffectAnalysis:
         *,
         visited: frozenset[str],
     ) -> bool:
+        lambda_defs = self._lambda_defs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lambda_captures = self._lambda_captures  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        callable_captures_binding = self._callable_captures_binding  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if callable_id in visited:
             return False
-        lambda_def = self._lambda_defs.get(callable_id)
+        lambda_def = lambda_defs.get(callable_id)
         if lambda_def is None:
             return False
         _, captured_env = lambda_def
-        captures = self._lambda_captures.get(callable_id, frozenset())
+        captures = lambda_captures.get(callable_id, frozenset())
         if name in captures:
             return True
         next_visited = frozenset((*visited, callable_id))
@@ -288,7 +314,7 @@ class CallEffectAnalysis:
             if source_object_ids and captured.value.object_ids & source_object_ids:
                 return True
             for nested_callable_id in captured.value.callable_ids:
-                if self._callable_captures_binding(
+                if callable_captures_binding(
                     nested_callable_id, name, source_object_ids, visited=next_visited
                 ):
                     return True
@@ -302,12 +328,15 @@ class CallEffectAnalysis:
         *,
         call_site: str | None = None,
     ) -> AbstractValue:
-        candidates = []
+        complete_call_args = self._complete_call_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        function_call_narrowed_candidates = self._function_call_narrowed_candidates  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_function_candidate = self._infer_function_candidate  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        candidates: list[tuple[FunctionDef, list[AbstractValue]]] = []
         for function in self.functions[name]:
-            ordered = self._complete_call_args(function.params, args, (), env)
+            ordered = complete_call_args(function.params, args, (), env)
             if ordered is None:
                 continue
-            for narrowed_args in self._function_call_narrowed_candidates(
+            for narrowed_args in function_call_narrowed_candidates(
                 function, ordered, None, None
             ):
                 candidates.append((function, narrowed_args))
@@ -316,12 +345,12 @@ class CallEffectAnalysis:
             arities = sorted({len(function.params) for function in self.functions[name]})
             raise TypeFlowError(
                 f"no overload of function '{name}' accepts argument type(s): {arg_types}; "
-                f"arity candidates: {arities}"
+                + f"arity candidates: {arities}"
             )
         result = AbstractValue.bottom()
         for function, narrowed_args in candidates:
             result = result.join(
-                self._infer_function_candidate(
+                infer_function_candidate(
                     function, narrowed_args, env=env, materialization_site=call_site
                 ),
                 max_members=self.max_variant_members,
@@ -338,17 +367,21 @@ class CallEffectAnalysis:
         kwarg_exprs: tuple[tuple[str, Expr], ...] = (),
         call_site: str | None = None,
     ) -> AbstractValue:
-        candidates = []
+        complete_call_args = self._complete_call_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        complete_call_exprs = self._complete_call_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        function_call_narrowed_candidates = self._function_call_narrowed_candidates  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_function_candidate = self._infer_function_candidate  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        candidates: list[tuple[FunctionDef, list[AbstractValue]]] = []
         for function in self.functions[name]:
-            ordered = self._complete_call_args(function.params, args, kwargs, env)
+            ordered = complete_call_args(function.params, args, kwargs, env)
             ordered_exprs = (
-                self._complete_call_exprs(function.params, positional_exprs, kwarg_exprs)
+                complete_call_exprs(function.params, positional_exprs, kwarg_exprs)
                 if positional_exprs is not None
                 else None
             )
             if ordered is None:
                 continue
-            for narrowed_args in self._function_call_narrowed_candidates(
+            for narrowed_args in function_call_narrowed_candidates(
                 function, ordered, ordered_exprs, env
             ):
                 candidates.append((function, narrowed_args))
@@ -360,12 +393,12 @@ class CallEffectAnalysis:
             arities = sorted({len(function.params) for function in self.functions[name]})
             raise TypeFlowError(
                 f"no overload of function '{name}' accepts argument type(s): {arg_types}; "
-                f"arity candidates: {arities}"
+                + f"arity candidates: {arities}"
             )
         result = AbstractValue.bottom()
         for function, narrowed_args in candidates:
             result = result.join(
-                self._infer_function_candidate(
+                infer_function_candidate(
                     function, narrowed_args, env=env, materialization_site=call_site
                 ),
                 max_members=self.max_variant_members,
@@ -379,17 +412,19 @@ class CallEffectAnalysis:
         ordered_exprs: tuple[Expr | None, ...] | None,
         env: TypeEnv | None,
     ) -> tuple[list[AbstractValue], ...]:
-        branch_arg_lists = self._generic_invariant_variant_branch_args(function, ordered)
+        generic_invariant_variant_branch_args = self._generic_invariant_variant_branch_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        narrow_or_bind_args_for_params = self._narrow_or_bind_args_for_params  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        branch_arg_lists = generic_invariant_variant_branch_args(function, ordered)
         if branch_arg_lists:
             narrowed: list[list[AbstractValue]] = []
             for branch_args in branch_arg_lists:
-                branch_narrowed = self._narrow_or_bind_args_for_params(
+                branch_narrowed = narrow_or_bind_args_for_params(
                     function, branch_args, ordered_exprs, env
                 )
                 if branch_narrowed is not None:
                     narrowed.append(branch_narrowed)
             return tuple(narrowed)
-        single_narrowed = self._narrow_or_bind_args_for_params(
+        single_narrowed = narrow_or_bind_args_for_params(
             function, ordered, ordered_exprs, env
         )
         if single_narrowed is None:
@@ -401,6 +436,8 @@ class CallEffectAnalysis:
         function: FunctionDef,
         ordered: list[AbstractValue],
     ) -> tuple[list[AbstractValue], ...]:
+        effective_param_annotation = self._effective_param_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        generic_invariant_variant_arg_candidates = self._generic_invariant_variant_arg_candidates  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if not function.type_params or len(function.params) != len(ordered):
             return ()
         type_params = set(function.type_params)
@@ -411,8 +448,8 @@ class CallEffectAnalysis:
             candidate_sets: list[tuple[AbstractValue, ...]] = []
             saw_branch = False
             for param, arg in zip(function.params, ordered, strict=True):
-                param_annotation = self._effective_param_annotation(param, arg)
-                candidates = self._generic_invariant_variant_arg_candidates(
+                param_annotation = effective_param_annotation(param, arg)
+                candidates = generic_invariant_variant_arg_candidates(
                     param_annotation,
                     arg,
                     type_params,
@@ -444,11 +481,15 @@ class CallEffectAnalysis:
         arg: AbstractValue,
         type_params: set[str],
     ) -> tuple[AbstractValue, ...] | None:
+        annotation_contains_generic = self._annotation_contains_generic  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        resolve_import_alias_type = self._resolve_import_alias_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        generic_actual_members = self._generic_actual_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        bind_generic_member = self._bind_generic_member  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if param_annotation is None or arg.type_set.is_top or arg.type_set.is_bottom:
             return None
-        if not self._annotation_contains_generic(param_annotation, type_params):
+        if not annotation_contains_generic(param_annotation, type_params):
             return None
-        pattern = self._resolve_import_alias_type(
+        pattern = resolve_import_alias_type(
             self.type_resolver.resolve(param_annotation, module=self.current_module)
         )
         if not type_key_contains_named_generic_in_invariant_position(
@@ -465,12 +506,12 @@ class CallEffectAnalysis:
             },
         ):
             return None
-        actual_members = self._generic_actual_members(arg.type_set)
+        actual_members = generic_actual_members(arg.type_set)
         if len(actual_members) <= 1:
             return None
         candidates: list[AbstractValue] = []
         for member in actual_members:
-            if not self._bind_generic_member(
+            if not bind_generic_member(
                 pattern, member, type_params, {}, invariant_context=False
             ):
                 return None
