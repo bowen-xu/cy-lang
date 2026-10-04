@@ -10,6 +10,7 @@ from typing import Final, cast
 
 from cyc.hir.nodes import HirModule
 from cyc.hir.semantic_analysis.module_binding_analyzer import ModuleBindingAnalyzer
+from cyc.hir.semantic_analysis.operator_analyzer import OperatorInferenceAnalyzer
 from cyc.hir.semantic_analysis.tuple_type_analyzer import (
     TupleTypeInferenceAnalyzer,
 )
@@ -36,6 +37,9 @@ _TYPE_ALIAS_ANALYZER_MODULE: Final[str] = (
 )
 _MODULE_BINDING_ANALYZER_MODULE: Final[str] = (
     "cyc.hir.semantic_analysis.module_binding_analyzer"
+)
+_OPERATOR_ANALYZER_MODULE: Final[str] = (
+    "cyc.hir.semantic_analysis.operator_analyzer"
 )
 _TUPLE_ANALYZER_MODULE: Final[str] = (
     "cyc.hir.semantic_analysis.tuple_type_analyzer"
@@ -266,6 +270,28 @@ class TypeInferenceDeclarationStructureTests(unittest.TestCase):
             VariantTargetAnalyzer,
         )
         self.assertIs(semantic.variant_target_analyzer.host, inferrer)
+
+    def test_operator_analyzer_is_session_owned_and_root_independent(self) -> None:
+        """operator overload 解析由 session 持有，职责模块不反向依赖 root。"""
+
+        tree = _tree(_OPERATOR_ANALYZER_MODULE)
+        imports = {
+            node.module
+            for node in ast.walk(tree)
+            if isinstance(node, ast.ImportFrom) and node.module is not None
+        }
+        self.assertNotIn(_ROOT_MODULE, imports)
+
+        inferrer = TypeInferrer()
+        semantic = cast(
+            TypeInferenceSemanticSession,
+            object.__getattribute__(inferrer, "_semantic_session"),
+        )
+        self.assertIsInstance(
+            semantic.operator_analyzer,
+            OperatorInferenceAnalyzer,
+        )
+        self.assertIs(semantic.operator_analyzer.host, inferrer)
 
 
 if __name__ == "__main__":

@@ -1,17 +1,21 @@
 """HIR type inference and type checking."""
 
+from collections.abc import Sequence
 from typing import ClassVar, override
 
 from cyc.grounding.grounding_space import GroundingSpace
 from cyc.hir.candidate_outcomes import CandidateMismatch
 from cyc.hir.nodes import (
+    HirBinOp,
     HirCall,
     HirClass,
     HirCrefType,
     HirExpression,
     HirFunction,
+    HirGenericParam,
     HirModule,
     HirNode,
+    HirParam,
     HirProtocol,
     HirTupleType,
     HirType,
@@ -37,7 +41,6 @@ from cyc.hir.semantic_analysis.match_flow import MatchFlowInferenceMixin
 from cyc.hir.semantic_analysis.module_inference import (
     ModuleInferenceOrchestrator,
 )
-from cyc.hir.semantic_analysis.operator_calls import OperatorInferenceMixin
 from cyc.hir.semantic_analysis.protocol import ProtocolInferenceMixin
 from cyc.hir.semantic_analysis.refs import CrefTypeSupportMixin
 from cyc.hir.semantic_analysis.statements import StatementInferenceMixin
@@ -89,7 +92,6 @@ class TypeInferrer(
     MatchFlowInferenceMixin,
     FunctionInferenceMixin,
     LoopInferenceMixin,
-    OperatorInferenceMixin,
     ProtocolInferenceMixin,
     StatementInferenceMixin,
     VariableInferenceMixin,
@@ -453,6 +455,122 @@ class TypeInferrer(
         return self._semantic_session.variant_target_analyzer.resolve_method_call(
             expr, obj_type
         )
+
+    @property
+    def operator_classes(self) -> dict[str, HirClass]:
+        """为 operator analyzer 提供当前模块 class 索引。"""
+
+        return self._classes
+
+    def resolve_operator_type(self, typ: HirType | None) -> HirType | None:
+        """为 operator analyzer 解析 operand 类型。"""
+
+        return self._resolve_type(typ)
+
+    def infer_operator_expr(self, expr: HirExpression) -> None:
+        """为 operator analyzer 提供表达式推断能力。"""
+
+        self._infer_expr(expr)
+
+    def check_operator_assignable(
+        self, declared: HirType, inferred: HirType
+    ) -> None:
+        """为 operator analyzer 提供赋值兼容性检查。"""
+
+        self._check_assignable(declared, inferred)
+
+    def callable_params(
+        self, func: HirFunction, *, param_offset: int = 0
+    ) -> list[HirParam]:
+        """为 operator analyzer 提供参数列表视图。"""
+
+        return self._callable_params(func, param_offset=param_offset)
+
+    def coerce_operator_argument_for_param(
+        self,
+        arg: HirExpression,
+        param: HirParam,
+        *,
+        generic_params: Sequence[HirGenericParam] | None = None,
+    ) -> HirExpression:
+        """为 operator analyzer 提供参数 coercion。"""
+
+        return self._coerce_argument_for_param(
+            arg,
+            param,
+            generic_params=list(generic_params) if generic_params is not None else None,
+        )
+
+    def function_has_class_constraint_params(
+        self, func: HirFunction, *, skip_self: bool = False
+    ) -> bool:
+        """为 operator analyzer 查询泛型 class constraint。"""
+
+        return self._function_has_class_constraint_params(func, skip_self=skip_self)
+
+    def infer_operator_function_with_owner(
+        self, func: HirFunction, owner_class: HirClass | None = None
+    ) -> None:
+        """为 operator analyzer 推断已选择的 operator function。"""
+
+        self._infer_function_with_owner_class(func, owner_class)
+
+    def monomorphize_operator_class_constraints(
+        self,
+        func: HirFunction,
+        args: list[HirExpression],
+        kwargs: dict[str, HirExpression] | None = None,
+        *,
+        skip_self: bool = False,
+        owner_class: HirClass | None = None,
+    ) -> HirFunction | None:
+        """为 operator analyzer 提供 class constraint 特化。"""
+
+        return self._monomorphize_class_constraint_params(
+            func,
+            args,
+            kwargs,
+            skip_self=skip_self,
+            owner_class=owner_class,
+        )
+
+    def class_interface_target_has_surface(self, typ: HirType) -> bool:
+        """为 operator analyzer 查询 interface surface。"""
+
+        return self._class_interface_target_has_surface(typ)
+
+    @override
+    def _resolve_operator_overload(self, expr: HirBinOp) -> HirFunction | None:
+        """委托 session-owned analyzer 解析 operator overload。"""
+
+        return self._semantic_session.operator_analyzer.resolve_overload(expr)
+
+    def _complete_operator_args(
+        self, expr: HirBinOp, func: HirFunction
+    ) -> list[HirExpression]:
+        """委托 session-owned analyzer 补全 operator 参数。"""
+
+        return self._semantic_session.operator_analyzer.complete_args(expr, func)
+
+    def _operator_overload_has_closed_class_params(
+        self, func: HirFunction, args: list[HirExpression]
+    ) -> bool:
+        """委托 session-owned analyzer 判断闭合 class 参数。"""
+
+        return self._semantic_session.operator_analyzer.overload_has_closed_class_params(
+            func, args
+        )
+
+    def _class_for_operator_receiver(self, typ: HirType | None) -> HirClass | None:
+        """委托 session-owned analyzer 查找 operator receiver class。"""
+
+        return self._semantic_session.operator_analyzer.class_for_receiver(typ)
+
+    @override
+    def _operator_method_name(self, op: str) -> str | None:
+        """委托 session-owned analyzer 查找 operator method 名称。"""
+
+        return self._semantic_session.operator_analyzer.method_name(op)
 
     def check_explicit_protocol_impls(self, cls: HirClass) -> None:
         """检查类声明显式实现的协议。"""
