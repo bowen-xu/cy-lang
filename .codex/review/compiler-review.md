@@ -3170,3 +3170,8 @@ annotation value 和 direct-return path 协作者显式绑定，并收窄 nested
 - `typeflow/engine_iterable_consumption_effects.py::_apply_iterable_consumption_effects` 已将 sequence/iterator protocol consumption 分支抽为 `_apply_protocol_consumption_effects`；入口仅保留 top/lazy/builtin/ref-like 分派。
 - 验证：compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`；iterable/StopIteration/bool/sort/min/max 精准回归 `304 passed / 49 subtests`，完整 TypeFlow 单元回归 `2,129 passed / 383 subtests`。
 - 本批次保留 sequence length/getitem、iterator `__iter__`/`__next__`、lazy exhaustion 和 `TypeEnv` join 顺序，不改变 TypeFlow 语义、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+
+### 2026-10-04 PRE-010 TypeFlow builtin type-level StopIteration reuse
+
+- `typeflow/engine_method_effects.py::_apply_positional_builtin_type_effects` 复用统一的 builtin StopIteration-only helper，删除 type-level builtin 路径中重复的 consumption/sort callback 分支；普通 mutation 的 static-container fact 清理仍保留原有路径。
+- 验证：compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`；method/sort/mutation 精准回归 `193 passed / 53 subtests`，完整 TypeFlow 单元回归 `2,129 passed / 383 subtests`。
