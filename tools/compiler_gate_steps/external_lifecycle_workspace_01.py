@@ -2,15 +2,84 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
+from typing import Protocol
 
 from tools.compiler_gate_probe_contract import compiler_gate_probe_errors
-from tools.compiler_gate_state import CompilerGateState
 
 __all__: list[str] = []
 
 
-def run(state: CompilerGateState) -> object:
+class _ExternalLifecycleWorkspaceState(Protocol):
+    """声明 external lifecycle workspace-01 阶段消费的 gate state。"""
+
+    tmp: str
+    tmp_path: Path
+    checks: dict[str, bool]
+    errors: list[str]
+    run_executable: Callable[[Path, str], int]
+
+    normal_source: str
+    unwind_source: str
+    normal_dict_list_source: str
+    unwind_dict_list_source: str
+    normal_dict_list_parameter_source: str
+    unwind_dict_list_parameter_source: str
+    normal_list_tuple_parameter_source: str
+    unwind_list_tuple_parameter_source: str
+    normal_list_tuple_source: str
+    unwind_list_tuple_source: str
+    normal_dict_variant_list_source: str
+    unwind_dict_variant_list_source: str
+    normal_dict_variant_list_parameter_source: str
+    unwind_dict_variant_list_parameter_source: str
+    normal_tuple_set_source: str
+    unwind_tuple_set_source: str
+    normal_tuple_set_parameter_source: str
+    unwind_tuple_set_parameter_source: str
+    normal_tuple_dict_list_source: str
+    unwind_tuple_dict_list_source: str
+    normal_tuple_dict_list_parameter_source: str
+    unwind_tuple_dict_list_parameter_source: str
+    normal_array_source: str
+    unwind_array_source: str
+    normal_array_parameter_source: str
+    unwind_array_parameter_source: str
+    normal_variant_parameter_source: str
+    unwind_variant_parameter_source: str
+
+    normal_rc: int
+    unwind_rc: int
+    normal_dict_list_rc: int
+    unwind_dict_list_rc: int
+    normal_dict_list_param_rc: int
+    unwind_dict_list_param_rc: int
+    normal_list_tuple_param_rc: int
+    unwind_list_tuple_param_rc: int
+    normal_list_tuple_rc: int
+    unwind_list_tuple_rc: int
+    normal_dict_variant_list_rc: int
+    unwind_dict_variant_list_rc: int
+    normal_dict_variant_list_param_rc: int
+    unwind_dict_variant_list_param_rc: int
+    normal_tuple_set_rc: int
+    unwind_tuple_set_rc: int
+    normal_tuple_set_param_rc: int
+    unwind_tuple_set_param_rc: int
+    normal_tuple_dict_list_rc: int
+    unwind_tuple_dict_list_rc: int
+    normal_tuple_dict_list_param_rc: int
+    unwind_tuple_dict_list_param_rc: int
+    normal_array_rc: int
+    unwind_array_rc: int
+    normal_array_param_rc: int
+    unwind_array_param_rc: int
+    normal_variant_param_rc: int
+    unwind_variant_param_rc: int
+
+
+def run(state: _ExternalLifecycleWorkspaceState) -> object:
     """执行当前 gate 阶段。
 
     Args:
