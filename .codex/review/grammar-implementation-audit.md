@@ -50,6 +50,16 @@
 - fixture effect payload 批次完成后，全量 TypeFlow BasedPyright 最新快照为 `0 errors / 791 warnings / 0 notes`；精准回归为 `158 passed / 54 subtests`。
 - 该刷新只证明本轮 fixture payload 类型收口未引入已覆盖行为回归；全仓 warnings、composition-root 迁移、特殊长函数和最终 PRE-013 门禁仍未宣称完成。
 
+### 2026-10-04 PRE-002 TypeFlow HIR adapter payload typing
+
+- `typeflow/adapters/cy_hir_adapter_part_04.py`、`part_05.py`、`part_06.py` 已将 HIR metadata/payload mapping 与 sequence 边界收窄为显式 typed mapping/sequence，并补齐 `override` contract；目标三文件 BasedPyright `0 errors / 0 warnings`，Ruff、compileall 与 HIR adapter 回归 `168 passed`，提交 `1c4bb3db`。
+- 本批次只收口 HIR metadata 适配器的类型边界，不改变 declared effects、generic bindings、return/write/delete facts、index marker、HIR→TypeFlow 兼容性、语法定义、MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+
+### 2026-10-04 PRE-002 TypeFlow collaborator batch regression refresh
+
+- HIR adapter payload 批次完成后，全量 TypeFlow BasedPyright 最新快照为 `0 errors / 290 warnings / 0 notes`；精准回归为 `168 passed`。
+- 该刷新只证明本轮 HIR adapter payload 类型收口未引入已覆盖行为回归；全仓 warnings、composition-root 迁移、特殊长函数和最终 PRE-013 门禁仍未宣称完成。
+
 ### 2026-10-04 PRE-002 TypeFlow literals-and-patterns collaborator typing
 
 - `typeflow/engine_literals_and_patterns.py` 已将 match binding、list/array/set/tuple/dict literal、hashability 与 ownership 协作者收敛为显式局部 collaborators，并收窄 tuple runtime constants；目标 BasedPyright `0 errors / 0 warnings`，Ruff、compileall 与 pattern/literal/hashability 精准回归 `84 passed / 3 subtests`，提交 `0bddc573`。
