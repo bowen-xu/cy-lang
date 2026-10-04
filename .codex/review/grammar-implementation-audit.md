@@ -1,5 +1,10 @@
 # Cy 语法设计实现审计
 
+### 2026-10-04 PRE-002 TypeFlow numeric-builtin collaborator boundary
+
+- `typeflow/engine_numeric_builtins.py` 的 round/pow/divmod/alloc/dealloc/abs/hash/len/str expected-annotation 协作者已显式绑定，移除 89 个跨职责静态告警；BasedPyright、Ruff、compileall 通过，numeric/allocation 精准回归 `240 passed / 24 subtests`，提交 `c20cb79b`。
+- 本批次只收窄 numeric/allocation builtin 的跨职责调用边界，不改变数值推导、allocation/deallocation effect、语法定义、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+
 ### 2026-10-04 PRE-002 TypeFlow fixture mapping boundary
 
 - `typeflow/fixture_effects.py`、`fixture_nodes.py` 与 `fixture_writes.py` 的动态 fixture mapping 分支统一收窄为 `dict[str, object]`，移除约 183 个未知 mapping 类型传播告警；BasedPyright 目标文件 0 errors，compileall 与 fixture 回归 `14 passed / 204 subtests` 通过，提交 `a1f3dd74`。
