@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import Protocol
+from typing import Protocol, cast
 
 __all__ = ["FunctionKeyAnalysis"]
 
@@ -142,14 +142,16 @@ class FunctionKeyAnalysis:
     current_module: str | None = None
 
     def _is_heap_annotation(self: _FunctionKeyAnalysisHost, annotation: str) -> bool:
+        resolve_alias = self._resolve_import_alias_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        is_heap = self._is_heap_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         try:
-            typ = self._resolve_import_alias_type(
+            typ = resolve_alias(
                 self.type_resolver.resolve(annotation, module=self.current_module)
             )
         except ValueError:
             return False
         if typ.kind in {TypeKind.VARIANT, TypeKind.UNION_CONSTRAINT}:
-            return any(self._is_heap_annotation(str(member)) for member in typ.args)
+            return any(is_heap(str(member)) for member in typ.args)
         return typ.kind in {
             TypeKind.CLASS,
             TypeKind.LIST,
@@ -176,8 +178,9 @@ class FunctionKeyAnalysis:
         implementation: tuple[FunctionParam, ...],
         requirement: tuple[FunctionParam, ...],
     ) -> bool:
-        impl_min, impl_max = self._accepted_positional_arity_range(implementation)
-        req_min, req_max = self._accepted_positional_arity_range(requirement)
+        arity_range = self._accepted_positional_arity_range  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        impl_min, impl_max = arity_range(implementation)
+        req_min, req_max = arity_range(requirement)
         return impl_min <= req_min and impl_max >= req_max
 
     def _accepted_positional_arity_range(
@@ -201,18 +204,21 @@ class FunctionKeyAnalysis:
     def _function_key(
         self: _FunctionKeyAnalysisHost, function: FunctionDef, args: list[AbstractValue]
     ) -> FunctionKey:
+        storage_signature = self._arg_storage_signature  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        param_signature_item = self._param_signature_item  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_signature = self._arg_static_signature  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         previous_module = self.current_module
         if function.module is not None:
             self.current_module = function.module
         try:
             return FunctionKey(
                 name=function.name,
-                arg_storage_types=self._arg_storage_signature(args),
+                arg_storage_types=storage_signature(args),
                 module=function.module,
                 param_signature=tuple(
-                    self._param_signature_item(param) for param in function.params
+                    param_signature_item(param) for param in function.params
                 ),
-                arg_static_values=self._arg_static_signature(function, args),
+                arg_static_values=static_signature(function, args),
             )
         finally:
             self.current_module = previous_module
@@ -233,9 +239,11 @@ class FunctionKeyAnalysis:
     def _arg_static_signature(
         self: _FunctionKeyAnalysisHost, function: FunctionDef, args: list[AbstractValue]
     ) -> tuple[str, ...]:
+        static_signature = self._static_const_signature  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        preserve_const = self._preserve_param_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         return tuple(
-            self._static_const_signature(arg.const_value)
-            if self._preserve_param_const(param, arg)
+            static_signature(arg.const_value)
+            if preserve_const(param, arg)
             else ""
             for param, arg in zip(function.params, args, strict=False)
         )
@@ -243,22 +251,26 @@ class FunctionKeyAnalysis:
     def _preserve_param_const(
         self: _FunctionKeyAnalysisHost, param: FunctionParam, arg: AbstractValue
     ) -> bool:
+        resolve_alias = self._resolve_import_alias_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        is_static_scalar = self._is_static_scalar_param_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        narrow_annotation = self._narrow_type_set_to_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_callable_depth = self._static_callable_const_depth  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if arg.const_value is UNKNOWN_CONST or param.annotation is None:
             return False
         if param.is_args or param.is_kwargs:
             return isinstance(arg.const_value, tuple)
         try:
-            pattern = self._resolve_import_alias_type(
+            pattern = resolve_alias(
                 self.type_resolver.resolve(param.annotation, module=self.current_module)
             )
         except (TypeFlowError, ValueError):
             return False
         if pattern == parse_type("slice") and isinstance(arg.const_value, SliceExpr):
             return True
-        if self._is_static_scalar_param_const(arg.const_value):
-            narrowed = self._narrow_type_set_to_annotation(arg.type_set, str(pattern))
+        if is_static_scalar(arg.const_value):
+            narrowed = narrow_annotation(arg.type_set, str(pattern))
             if (
-                self._static_callable_const_depth
+                static_callable_depth
                 and pattern.kind == TypeKind.PRIMITIVE
                 and not narrowed.is_bottom
                 and narrowed == arg.type_set
@@ -287,17 +299,20 @@ class FunctionKeyAnalysis:
         param_annotation: str | None,
         arg: AbstractValue,
     ) -> object:
-        if self._preserve_param_const(param, arg):
+        preserve_const = self._preserve_param_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        resolve_alias = self._resolve_import_alias_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        array_slot_const = self._static_array_slot_const_for_param  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        if preserve_const(param, arg):
             return arg.const_value
         if param_annotation is None:
             return UNKNOWN_CONST
         try:
-            pattern = self._resolve_import_alias_type(
+            pattern = resolve_alias(
                 self.type_resolver.resolve(param_annotation, module=self.current_module)
             )
         except (TypeFlowError, ValueError):
             return UNKNOWN_CONST
-        return self._static_array_slot_const_for_param(pattern)
+        return array_slot_const(pattern)
 
     def _static_array_slot_const_for_param(
         self: _FunctionKeyAnalysisHost, pattern: TypeKey
@@ -349,16 +364,18 @@ class FunctionKeyAnalysis:
         )
 
     def _static_const_signature(self: _FunctionKeyAnalysisHost, value: object) -> str:
+        static_signature = self._static_const_signature  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if value is UNKNOWN_CONST:
             return ""
         if isinstance(value, AbstractValue):
             storage_type = value.type_set.to_storage_type()
-            const_signature = self._static_const_signature(value.const_value)
+            const_signature = static_signature(value.const_value)
             return f"{storage_type}:{const_signature}"
         if isinstance(value, tuple):
+            items = cast(tuple[object, ...], value)
             return (
                 "("
-                + ",".join(self._static_const_signature(item) for item in value)
+                + ",".join(static_signature(item) for item in items)
                 + ")"
             )
         return repr(value)
@@ -371,6 +388,8 @@ class FunctionKeyAnalysis:
         *,
         owner_name: str | None = None,
     ) -> None:
+        param_signature_item = self._param_signature_item  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        generic_specializations = self._generic_specializations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if not function.type_params:
             return
         display_name = owner_name or function.name
@@ -378,7 +397,7 @@ class FunctionKeyAnalysis:
             function.module,
             display_name,
             function.type_params,
-            tuple(self._param_signature_item(param) for param in function.params),
+            tuple(param_signature_item(param) for param in function.params),
             function.return_annotation,
         )
         specialization_key = (
@@ -386,13 +405,13 @@ class FunctionKeyAnalysis:
             tuple(param.annotation for param in specialized.params),
             specialized.return_annotation,
         )
-        seen = self._generic_specializations.setdefault(owner_key, set())
+        seen = generic_specializations.setdefault(owner_key, set())
         if specialization_key in seen:
             return
         if len(seen) >= self.max_generic_specializations:
             raise TypeFlowError(
                 f"generic specialization limit exceeded for '{display_name}' "
-                f"(limit {self.max_generic_specializations})"
+                + f"(limit {self.max_generic_specializations})"
             )
         seen.add(specialization_key)
 
@@ -403,21 +422,23 @@ class FunctionKeyAnalysis:
         arg_exprs: tuple[Expr | None, ...] | None,
         env: TypeEnv | None,
     ) -> list[AbstractValue] | None:
+        narrow_args = self._narrow_args_for_params  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        autobind_cref = self._autobind_cref_param_arg  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if arg_exprs is None or env is None:
-            return self._narrow_args_for_params(function, args)
+            return narrow_args(function, args)
         if len(args) != len(arg_exprs):
             return None
         prepared: list[AbstractValue] = []
         for param, arg, arg_expr in zip(function.params, args, arg_exprs, strict=True):
             if arg_expr is not None:
-                bound = self._autobind_cref_param_arg(
+                bound = autobind_cref(
                     function, param, arg, arg_expr, env
                 )
                 if bound is not None:
                     prepared.append(bound)
                     continue
             prepared.append(arg)
-        return self._narrow_args_for_params(function, prepared)
+        return narrow_args(function, prepared)
 
     def _autobind_cref_param_arg(
         self: _FunctionKeyAnalysisHost,
@@ -427,19 +448,22 @@ class FunctionKeyAnalysis:
         arg_expr: Expr,
         env: TypeEnv,
     ) -> AbstractValue | None:
+        narrow_annotation = self._narrow_type_set_to_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        cref_target = self._cref_param_target_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_ref = self._infer_ref_of  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if param.annotation is None or arg.type_set.is_top:
             return None
-        if not self._narrow_type_set_to_annotation(
+        if not narrow_annotation(
             arg.type_set, param.annotation
         ).is_bottom:
             return None
-        target_type = self._cref_param_target_annotation(function, param.annotation)
+        target_type = cref_target(function, param.annotation)
         if target_type is NOT_CREF_PARAM:
             return None
         if not is_potential_lvalue_expression(arg_expr):
             return None
         try:
-            bound = self._infer_ref_of(
+            bound = infer_ref(
                 RefOf(
                     arg_expr,
                     kind="cref",
@@ -461,8 +485,9 @@ class FunctionKeyAnalysis:
     def _cref_param_target_annotation(
         self: _FunctionKeyAnalysisHost, function: FunctionDef, annotation: str
     ) -> object:
+        resolve_alias = self._resolve_import_alias_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         try:
-            pattern = self._resolve_import_alias_type(
+            pattern = resolve_alias(
                 self.type_resolver.resolve(annotation, module=self.current_module)
             )
         except (TypeFlowError, ValueError):
@@ -483,11 +508,12 @@ class FunctionKeyAnalysis:
         *,
         allow_owned_to_ref: bool = False,
     ) -> list[AbstractValue] | None:
+        narrow_current = self._narrow_args_for_params_in_current_module  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         previous_module = self.current_module
         if function.module is not None:
             self.current_module = function.module
         try:
-            return self._narrow_args_for_params_in_current_module(
+            return narrow_current(
                 function,
                 args,
                 allow_owned_to_ref=allow_owned_to_ref,
@@ -502,6 +528,19 @@ class FunctionKeyAnalysis:
         *,
         allow_owned_to_ref: bool = False,
     ) -> list[AbstractValue] | None:
+        effective_annotation = self._effective_param_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        contains_generic = self._annotation_contains_generic  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        resolve_alias = self._resolve_import_alias_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        bind_generic = self._bind_generic_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        narrow_annotation = self._narrow_type_set_to_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        ref_upcast = self._coerce_ref_param_upcast  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        numeric_coercion = self._coerce_numeric_value_to_declared_primitive  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        annotation_members = self._annotation_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        empty_dict_coercion = self._coerce_empty_unknown_dict_to_declared_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        assignable_to_storage = self._value_assignable_to_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        coerce_storage = self._coerce_value_for_declared_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_object_coercion = self._coerce_type_object_to_declared_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_set_assignable = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if len(args) != len(function.params):
             return None
         type_params = set(function.type_params)
@@ -509,19 +548,19 @@ class FunctionKeyAnalysis:
         invariant_generic_bindings: set[str] = set()
         narrowed: list[AbstractValue] = []
         for param, arg in zip(function.params, args, strict=True):
-            param_annotation = self._effective_param_annotation(param, arg)
+            param_annotation = effective_annotation(param, arg)
             if param_annotation is None or arg.type_set.is_top:
                 narrowed.append(arg)
                 continue
-            if type_params and self._annotation_contains_generic(
+            if type_params and contains_generic(
                 param_annotation, type_params
             ):
-                pattern = self._resolve_import_alias_type(
+                pattern = resolve_alias(
                     self.type_resolver.resolve(
                         param_annotation, module=self.current_module
                     )
                 )
-                if not self._bind_generic_annotation(
+                if not bind_generic(
                     pattern,
                     arg.type_set,
                     type_params,
@@ -531,46 +570,46 @@ class FunctionKeyAnalysis:
                     return None
                 narrowed.append(arg)
                 continue
-            narrowed_set = self._narrow_type_set_to_annotation(
+            narrowed_set = narrow_annotation(
                 arg.type_set, param_annotation
             )
             if narrowed_set.is_bottom:
-                ref_upcast = self._coerce_ref_param_upcast(arg, param_annotation)
-                if ref_upcast is not None:
-                    narrowed.append(ref_upcast)
+                ref_value = ref_upcast(arg, param_annotation)
+                if ref_value is not None:
+                    narrowed.append(ref_value)
                     continue
-                numeric = self._coerce_numeric_value_to_declared_primitive(
-                    self._annotation_members(param_annotation),
+                numeric = numeric_coercion(
+                    annotation_members(param_annotation),
                     arg,
                 )
                 if numeric is not None:
                     narrowed.append(numeric)
                     continue
-                empty_dict = self._coerce_empty_unknown_dict_to_declared_storage(
+                empty_dict = empty_dict_coercion(
                     param_annotation, arg
                 )
                 if empty_dict is not None:
                     narrowed.append(empty_dict)
                     continue
-                if allow_owned_to_ref and self._value_assignable_to_storage(
+                if allow_owned_to_ref and assignable_to_storage(
                     arg, param_annotation
                 ):
                     narrowed.append(
-                        self._coerce_value_for_declared_storage(param_annotation, arg)
+                        coerce_storage(param_annotation, arg)
                     )
                     continue
                 return None
-            type_object_coercion = self._coerce_type_object_to_declared_storage(
+            coerced_type_object = type_object_coercion(
                 param_annotation, arg
             )
-            if type_object_coercion is not None:
-                narrowed.append(type_object_coercion)
+            if coerced_type_object is not None:
+                narrowed.append(coerced_type_object)
                 continue
             narrowed.append(
                 arg.with_type_set(narrowed_set, origin=f"overload {function.name}")
             )
         for generic_name, bound in function.type_param_bounds.items():
             binding = generic_bindings.get(generic_name)
-            if binding is not None and not self._type_set_assignable_to(binding, bound):
+            if binding is not None and not type_set_assignable(binding, bound):
                 return None
         return narrowed
