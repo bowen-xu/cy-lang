@@ -3272,6 +3272,12 @@ annotation value 和 direct-return path 协作者显式绑定，并收窄 nested
 - 保持原有函数推断、模板延迟、返回类型推断、模块绑定合并及 `finally` 保存/恢复顺序；不改变 HIR/MIR/LLVM、zero-cost EH、payload ownership 或 ABI。
 - 验证 compiler coding-standard strict `608 modules / 0 findings`、目标 BasedPyright `0 errors / 0 warnings / 0 notes`、compileall/Ruff，结构回归 `24 passed / 23 subtests`；提交 `87497721`。
 
+### 2026-10-05 PRE-004 HIR class-inference state owner closure
+
+- `ClassInferenceMixin._infer_class` 现在直接消费 `TypeInferenceState.current_class`，class host `.pyi` 显式声明 `_state` contract；associated-type binding 收窄为 `dict[str, HirType]`，class diagnostics 改为显式字符串拼接。
+- 保持 class inheritance、associated-type conflict、field collection、initializer inference 和 current-class 恢复顺序；不改变 HIR/MIR/LLVM、zero-cost EH、payload ownership 或 ABI。
+- 验证 compiler coding-standard strict `608 modules / 0 findings`、目标 BasedPyright `0 errors / 0 warnings / 0 notes`、compileall/Ruff，HIR 结构回归 `11 passed / 39 subtests`；提交 `9b5f1b2f`。
+
 ### 2026-10-05 PRE-002 HIR constructor inference analyzer
 
 - 新增 session-owned `ConstructorInferenceAnalyzer` 与窄 `ConstructorInferenceHost` Protocol，统一拥有 `new`、class/array placement-new、构造器 overload、kw-star 展开和数组默认构造器检查；`TypeInferrer` 移除 `ConstructorInferenceMixin` composition-root inheritance，直接 bases 从 17 降为 16，保留 root 兼容委托入口。

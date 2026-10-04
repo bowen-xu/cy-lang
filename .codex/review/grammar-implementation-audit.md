@@ -3942,3 +3942,9 @@ zero-cost EH 或 LLJIT/native ABI。
 - 函数推断的可变状态归属 `TypeInferenceState`，模块 class/protocol/type-alias/grounding 归属 `TypeInferenceModuleSession`；职责 mixin 只通过显式 host contract 消费 owner，不再在自身语义上重新声明这些状态。
 - 保持函数推断、返回类型、模板延迟和模块绑定行为；该批次不改变语法、HIR/MIR/LLVM、异常 ownership 或 LLJIT/native ABI。
 - 验证 compileall、Ruff、目标 BasedPyright `0 errors / 0 warnings / 0 notes`，结构回归 `24 passed / 23 subtests`；提交 `87497721`。
+
+### 2026-10-05 PRE-004 HIR class-inference state owner closure
+
+- class 推断的 current-class 生命周期归属 `TypeInferenceState`，associated-type binding 具有显式 `dict[str, HirType]` 边界；host contract 不再隐式重新声明状态 owner。
+- 该批次保持 class inheritance、associated-type conflict、field/initializer inference 顺序，不改变语法、HIR/MIR/LLVM、异常 ownership 或 LLJIT/native ABI。
+- 验证：compiler coding-standard strict `608 modules / 0 findings`，目标 BasedPyright `0 errors / 0 warnings / 0 notes`，HIR 结构回归 `11 passed / 39 subtests`；提交 `9b5f1b2f`。
