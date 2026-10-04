@@ -6,7 +6,7 @@
 
 > 当前节奏：先处理可批量验证的 `typeflow/`、`tools/` 规范和 facade 边界，再处理高风险 composition root 与长函数；生成代码和 `lljit/` 子模块仍不在范围内。当前优先收口，复杂低收益项保留为明确 deferred。
 
-> 2026-10-04 当前快照：本清单已完成 `223 / 224` 个可独立验证条目（约 `99.6%`）；TypeFlow 全量 BasedPyright 已降为 `0 errors / 2,913 warnings / 0 notes`，完整 TypeFlow 单元回归保持 `2,129 passed / 383 subtests`，warnings 继续按职责闭包批次收口。三大 composition root 完整 feature analyzer/lowerer/collaborator 迁移、特殊长函数/大模块拆分和最终 PRE-013 ABI/LLJIT/native 门禁仍未完成。
+> 2026-10-04 当前快照：本清单已完成 `223 / 224` 个可独立验证条目（约 `99.6%`）；TypeFlow 全量 BasedPyright 已降为 `0 errors / 2,854 warnings / 0 notes`，完整 TypeFlow 单元回归保持 `2,129 passed / 383 subtests`，warnings 继续按职责闭包批次收口。三大 composition root 完整 feature analyzer/lowerer/collaborator 迁移、特殊长函数/大模块拆分和最终 PRE-013 ABI/LLJIT/native 门禁仍未完成。
 
 本次统计明确排除：
 
@@ -228,6 +228,7 @@ coding-standard findings 从 5,590 降至 4,788；Ruff（排除生成源）仍�
 - [x] `typeflow/summary_delete_effects.py` 已将 definite/maybe field/index delete 的 lookup、fact update 和 ownership 协作者收敛为显式局部 collaborators，并将目标文件 BasedPyright 收口至 `0 errors / 0 warnings`；summary/delete 精准回归 `175 passed / 54 subtests`，提交 `fec4aa89`。
 - [x] `typeflow/engine_named_call_effects.py` 已将 named/external/type-object call effects、summary materialization 和 method dispatch 协作者收敛为显式局部 collaborators，并将目标文件 BasedPyright 收口至 `0 errors / 0 warnings`；named/type-object/call-effect 精准回归 `108 passed / 19 subtests`，提交 `a3d5cc60`。
 - [x] `typeflow/engine_expected_predicates.py` 已将 expected predicate、binop、isinstance/type-is/typeof 和 pattern-match 协作者收敛为显式局部 collaborators，并将目标文件 BasedPyright 收口至 `0 errors / 0 warnings`；expected/predicate/pattern/typeof 精准回归 `129 passed / 47 subtests`，提交 `d86a4924`。
+- [x] `typeflow/engine_pattern_values.py` 已将 tuple/class pattern value、field binding 和 known-match 协作者收敛为显式局部 collaborators，并修正 None pattern 的不可达分支诊断；目标 BasedPyright `0 errors / 0 warnings`，pattern/match 精准回归 `104 passed / 3 subtests`，提交 `a78a9953`。
 - [ ] `cyc/` 按 feature family 清除余下的签名冲突和 Unknown。
 
 当前进展：TypeFlow 首个 domain/result-join 批次已完成，数据模型分片改用

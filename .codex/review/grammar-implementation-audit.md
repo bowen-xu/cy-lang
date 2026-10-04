@@ -1,5 +1,10 @@
 # Cy 语法设计实现审计
 
+### 2026-10-04 PRE-002 TypeFlow pattern-values collaborator typing
+
+- `typeflow/engine_pattern_values.py` 已将 tuple/class pattern value、field binding 和 known-match 协作者收敛为显式局部 collaborators，并修正 None pattern 的不可达分支诊断；目标 BasedPyright `0 errors / 0 warnings`，Ruff、compileall 与 pattern/match 精准回归 `104 passed / 3 subtests`，提交 `a78a9953`。
+- 本批次只收口 pattern-values 的类型/协作边界，不改变 tuple/class pattern matching、field binding、语法定义、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+
 ### 2026-10-04 PRE-002 TypeFlow expected-predicate collaborator typing
 
 - `typeflow/engine_expected_predicates.py` 已将 expected predicate、binop、isinstance/type-is/typeof 和 pattern-match 协作者收敛为显式局部 collaborators，并将目标文件 BasedPyright 收口至 `0 errors / 0 warnings`；Ruff、compileall 与 expected/predicate/pattern/typeof 精准回归 `129 passed / 47 subtests`，提交 `d86a4924`。
