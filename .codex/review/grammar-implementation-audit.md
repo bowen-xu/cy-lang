@@ -1,5 +1,10 @@
 # Cy 语法设计实现审计
 
+### 2026-10-04 PRE-002 TypeFlow fixture-effects mapping boundary
+
+- `typeflow/fixture_effects.py` 的 fixture field/index write mapping 已收窄为显式 `dict[str, object]` 与 `Iterable[object]` 边界；BasedPyright、Ruff、compileall 通过，fixture/effect 精准回归 `236 passed / 10 subtests`，提交 `b1b175d4`。
+- 本批次只收口测试 fixture 的 mapping 类型边界，不改变 TypeFlow 运行时、语法定义、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+
 ### 2026-10-04 PRE-002 TypeFlow interface-validation collaborator boundary
 
 - `typeflow/engine_interface_validation.py` 的 interface constraint、associated-type binding、method signature/effect validation 协作者已显式绑定，并清理错误文案拼接；BasedPyright、Ruff、compileall 通过，interface/associated-type 精准回归 `49 passed`，提交 `683d4e5f`。
