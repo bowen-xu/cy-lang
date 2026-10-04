@@ -290,7 +290,7 @@ class DictViewLoweringMixin(DictViewValueLoweringMixin):
         return slot
 
     def _dict_view_owned_slot(
-        self: _DictViewHost, view_var: MirVar, view_type: HirUnresolvedType
+        self: _DictViewHost, view_var: MirVar, _view_type: HirUnresolvedType
     ) -> MirVar:
         slot = self._current_func.new_var("dict_view_owned_slot")
         slot.type = HirPrimitiveType(kind=PrimitiveKind.INT64)
@@ -417,7 +417,7 @@ class DictViewLoweringMixin(DictViewValueLoweringMixin):
         )
         self._lower_dict_view_step(step_block, idx_alloc, cond_block.label)
         self._current_block = merge_block
-        self._loop_stack.pop()
+        _ = self._loop_stack.pop()
         for target_name, old_binding in reversed(old_bindings):
             self._restore_loop_target(target_name, old_binding)
 
