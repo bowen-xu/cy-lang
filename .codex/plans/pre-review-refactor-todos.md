@@ -6,7 +6,7 @@
 
 > 当前节奏：先处理可批量验证的 `typeflow/`、`tools/` 规范和 facade 边界，再处理高风险 composition root 与长函数；生成代码和 `lljit/` 子模块仍不在范围内。当前优先收口，复杂低收益项保留为明确 deferred。
 
-> 2026-10-04 当前快照：本清单已完成 `214 / 224` 个可独立验证条目（约 `95.5%`）；TypeFlow 全量 BasedPyright 为 `5 errors / 5,072 warnings / 0 notes`，warnings 继续按职责闭包批次收口。三大 composition root 完整 feature analyzer/lowerer/collaborator 迁移、特殊长函数/大模块拆分和最终 PRE-013 ABI/LLJIT/native 门禁仍未完成。
+> 2026-10-04 当前快照：本清单已完成 `214 / 224` 个可独立验证条目（约 `95.5%`）；TypeFlow 全量 BasedPyright 为 `5 errors / 5,016 warnings / 0 notes`，warnings 继续按职责闭包批次收口。三大 composition root 完整 feature analyzer/lowerer/collaborator 迁移、特殊长函数/大模块拆分和最终 PRE-013 ABI/LLJIT/native 门禁仍未完成。
 
 本次统计明确排除：
 
