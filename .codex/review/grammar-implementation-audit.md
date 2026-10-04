@@ -3893,3 +3893,9 @@ zero-cost EH 或 LLJIT/native ABI。
 - `tools/compiler_gate_steps/callable_storage_verify_02.py` 将 array lifecycle、iterator/read/membership、constructor assignment gate probe 的 HIR/MIR/lowering/LLVM/codegen/state payload 收窄为显式 Protocol，并通过局部 helper 明确 optional MIR operand 与 storage ABI 边界。
 - 验证 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，callable-storage gate 精准回归 `8 passed / 33 subtests`，全量 `tools` BasedPyright 为 `0 errors / 662 warnings / 0 notes`，实现提交 `3a5f2f7a`。
 - 本批次不改变语法定义、HIR/MIR lowering、callable-storage ABI、array lifecycle/iterator/membership/assignment 行为、ownership/cleanup、zero-cost EH 或 LLJIT/native ABI。
+
+### 2026-10-05 PRE-002 HIR cref inference analyzer
+
+- `CrefInferenceAnalyzer` 现在由 `TypeInferenceSemanticSession` 持有，职责模块只消费显式 `CrefInferenceHost` 能力，不反向导入 `TypeInferrer`；root 私有入口统一委托 analyzer，直接 MRO bases 从 20 降为 19。
+- 覆盖 cref load/bind、可写 lvalue、readonly propagation、slice subscript 与 except binding/exception-record 字段保护；同步统一 `_is_none_type` host 参数命名以保持 BasedPyright override contract 一致。
+- 验证 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，结构/引用回归 `20 passed`，cref integration `5 passed`，feature ownership audit `0 findings`。该批次不改变语法、HIR/MIR/LLVM、zero-cost EH、payload ownership 或 LLJIT/native ABI。

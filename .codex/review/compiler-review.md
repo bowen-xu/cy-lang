@@ -3239,3 +3239,10 @@ annotation value 和 direct-return path 协作者显式绑定，并收窄 nested
 - `tools/compiler_gate_steps/callable_storage_verify_02.py` 将 array lifecycle、iterator/read/membership、constructor assignment probe 消费的 HIR/MIR/lowering/LLVM/codegen/state 字段建模为显式 Protocol，并用局部 payload helper 收窄 optional MIR operands 与 storage ABI 描述。
 - 验证：compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`；callable-storage gate 精准回归 `8 passed / 33 subtests`。全量 `basedpyright tools` 为 `0 errors / 662 warnings / 0 notes`，比上一快照减少 354 条 warning；实现提交 `3a5f2f7a`。
 - 本批次只收口 gate state、lowering payload 与 private codegen probe 的静态职责边界，不改变 callable-storage ABI evidence、array lifecycle/iterator/membership/assignment 行为、ownership/cleanup、异常传播、HIR/MIR/LLVM 或 LLJIT/native ABI。
+
+### 2026-10-05 PRE-002 HIR cref inference analyzer
+
+- 新增 session-owned `CrefInferenceAnalyzer` 与窄 `CrefInferenceHost` Protocol，统一拥有 cref 值加载、参数绑定、lvalue/readonly、slice 和 except 状态字段保护；`TypeInferrer` 移除 `CrefTypeSupportMixin` composition-root inheritance，直接 bases 从 20 降为 19，旧 `refs.py` 保留兼容导出。
+- 为消除多宿主 `_is_none_type` 的静态签名歧义，统一 runtime-shape/type-check/statement host 参数命名；不改变 cref 绑定、只读目标、异常 record 字段、HIR/MIR/LLVM 或 ABI 行为。
+- 验证：compileall、Ruff、目标 BasedPyright `0 errors / 0 warnings / 0 notes`；HIR 结构/引用回归 `20 passed`，cref integration `5 passed`，feature ownership audit `0 findings`；提交 `27d8cfc9`。
+- 完整 TypeInferrer semantic feature analyzer/session 迁移、特殊长函数、全仓 warnings 与 PRE-013 最终门禁仍未宣称完成。
