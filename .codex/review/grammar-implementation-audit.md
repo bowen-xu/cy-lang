@@ -3987,3 +3987,7 @@ zero-cost EH 或 LLJIT/native ABI。
 
 - `cyc/mir/tuple_contract.py` 的 projected callable-storage metadata 与 `_current_block` contract 已显式标注 `@override`，避免静态 host 契约与真实继承关系漂移。
 - 目标 BasedPyright、Ruff、compileall 全部通过；tuple lowering consumer 的 protected-use warnings 尚未作为全目录完成计数，继续归入 MIR composition-root 解耦待办。
+### 2026-10-05 PRE-001/PRE-002 MIR call and payload contract lint closure
+
+- `constructors.py`、`expression_calls.py` 的局部 lowered-argument 容器已显式收窄，payload alias 静态 stub 已显式消费参数；不改变调用 lowering、异常 cleanup 或 payload ownership。
+- 验证：Ruff/compileall 通过，MIR constructor/exception-analysis `22 passed / 56 subtests`，提交 `641f1682`。两个 mixin 的 `_current_block` 属性警告仍保留，避免引入结构测试禁止的无解释 suppression。
