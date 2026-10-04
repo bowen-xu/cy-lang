@@ -1,5 +1,25 @@
 # Cy 语法设计实现审计
 
+### 2026-10-04 PRE-002 TypeFlow lazy iterator effects collaborator boundary
+
+- `typeflow/engine_lazy_iterator_effects.py` 的 current/pending/remaining group、next normal/stop 和 batch effect 协作者已显式绑定，并补齐 next host contract；BasedPyright、Ruff、compileall 通过，lazy iterator 精准回归 `34 passed`，提交 `6117fe55`。
+- 本批次只收窄 lazy iterator effect 的跨职责调用边界，不改变 iterator cursor、StopIteration effect、语法定义、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+
+### 2026-10-04 PRE-002 TypeFlow CFG builder typing boundary
+
+- `typeflow/cfg_builder.py` 的 stop-iteration predicate、exception route 和 builder state 已补齐显式类型，并明确 cleanup/pop/build 结果的消费；BasedPyright、Ruff、compileall 通过，CFG/control/finally 精准回归 `100 passed`，提交 `86de9ff9`。
+- 本批次只收窄 CFG builder 的类型边界与无返回值调用契约，不改变控制流、finally/exception route、语法定义、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+
+### 2026-10-04 PRE-002 TypeFlow unary membership collaborator boundary
+
+- `typeflow/engine_unary_membership.py` 的 unary effect、dunder-backed builtin、class operator method 和 membership/hashability 协作者已显式绑定，移除 42 个 protected/unused warnings；BasedPyright、Ruff、compileall 通过，unary/membership 精准回归 `123 passed / 15 subtests`，提交 `346415e0`。
+- 本批次只收窄 unary/membership effect 的跨职责调用边界，不改变 membership、hashability、StopIteration、语法定义、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+
+### 2026-10-04 PRE-002 TypeFlow static operators collaborator boundary
+
+- `typeflow/engine_static_operators.py` 的 membership、unary overload、tuple/equality ordering 和静态数值常量协作者已显式绑定，移除 42 个 protected/implicit-concat/Any warnings；BasedPyright、Ruff、compileall 通过，operator/unary/membership 精准回归 `121 passed / 3 subtests`，提交 `006bc906`。
+- 本批次只收窄 static operator result 的跨职责调用边界，不改变静态常量结果、operator overload、语法定义、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+
 ### 2026-10-04 PRE-002 TypeFlow ref/iterator values collaborator boundary
 
 - `typeflow/engine_ref_and_iterator_values.py` 的 deref/cref/vref、iterable element、iterator protocol 和 next value 分支已显式绑定 host collaborators，移除 41 个 protected/implicit-concat warnings；BasedPyright、Ruff、compileall 通过，ref/iterator 精准回归 `519 passed / 29 subtests`，提交 `80200a29`。

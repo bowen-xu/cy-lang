@@ -15,7 +15,7 @@
 
 - 最近更新：2026-10-04
 - 当前阶段：全仓手写 Python coding-standard strict 已绿；HIR declaration、MIR session、TypeFlow field/summary/tools 边界继续按职责闭包收口；最终 PRE-013 长测仍待执行
-- 最新静态收口快照（2026-10-04）：coding-standard `980 modules / 0 findings`；`basedpyright typeflow` 为 `7 errors / 5,980 warnings`，`cyc` 的生成 parser/registry 边界错误仍排除在人工债务外，warnings 仍有库存，不宣称全仓 0/0。
+- 最新静态收口快照（2026-10-04）：coding-standard `980 modules / 0 findings`；`basedpyright typeflow` 为 `5 errors / 5,810 warnings`，`cyc` 的生成 parser/registry 边界错误仍排除在人工债务外，warnings 仍有库存，不宣称全仓 0/0。
 - 依赖/ownership 快照：`599 modules / 2,264 edges / 0 SCC / 0 forbidden stage edges`；feature ownership `0 findings`。MIR EH + exception integration 仍保持既有通过记录。
 - 仍明确 deferred：TypeInferrer/MirLowerer/LLVMCodeGen 完整 session/collaborator 迁移、特殊长函数、大模块实际拆分，以及最终 compiler/ABI/LLJIT/native 全量门禁。
 - 总体目标：系统 review 并改进编译器代码，同时用可运行的 Cy 例子固化语言行为和关键边界。
@@ -2963,3 +2963,15 @@ condition/isinstance/equality 精准回归 `82 passed / 4 subtests`，提交 `fa
 protocol 和 next value 分支显式绑定 host collaborators，移除 41 个 protected/implicit-concat warnings；目标 BasedPyright、Ruff、compileall 通过，
 ref/iterator 精准回归 `519 passed / 29 subtests`，提交 `80200a29`；当前 TypeFlow 快照为 `7 errors / 5,980 warnings`。
 不改变引用读取、iterator protocol、payload ownership、zero-cost EH、HIR/MIR/LLVM 或 LLJIT/native ABI。
+2026-10-04 PRE-002 TypeFlow static operators collaborator boundary：为 `engine_static_operators.py` 的 membership、unary overload、tuple/equality ordering
+和静态数值常量协作者显式绑定 host contract，移除 42 个 protected/implicit-concat/Any warnings；验证 BasedPyright、Ruff、compileall 与
+operator/unary/membership 精准回归 `121 passed / 3 subtests`，提交 `006bc906`。不改变 TypeFlow/HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+2026-10-04 PRE-002 TypeFlow unary membership collaborator boundary：为 `engine_unary_membership.py` 的 unary effect、dunder-backed builtin、class
+operator method 和 membership/hashability 协作者显式绑定，移除 42 个 protected/unused warnings；验证 BasedPyright、Ruff、compileall 与
+unary/membership 精准回归 `123 passed / 15 subtests`，提交 `346415e0`。不改变 TypeFlow/HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+2026-10-04 PRE-002 TypeFlow CFG builder typing boundary：为 `cfg_builder.py` 的 stop-iteration predicate、exception route 和 builder state 补齐显式类型，
+并明确 cleanup/pop/build 结果的消费；验证 BasedPyright、Ruff、compileall 与 CFG/control/finally 精准回归 `100 passed`，提交 `86de9ff9`。
+不改变 TypeFlow/HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+2026-10-04 PRE-002 TypeFlow lazy iterator effects collaborator boundary：为 `engine_lazy_iterator_effects.py` 的 current/pending/remaining group、next
+normal/stop 和 batch effect 协作者显式绑定，并补齐 next host contract；验证 BasedPyright、Ruff、compileall 与 lazy iterator 精准回归 `34 passed`，
+提交 `6117fe55`。不改变 TypeFlow/HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。

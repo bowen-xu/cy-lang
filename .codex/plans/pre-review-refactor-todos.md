@@ -6,7 +6,7 @@
 
 > 当前节奏：先处理可批量验证的 `typeflow/`、`tools/` 规范和 facade 边界，再处理高风险 composition root 与长函数；生成代码和 `lljit/` 子模块仍不在范围内。当前优先收口，复杂低收益项保留为明确 deferred。
 
-> 2026-10-04 当前快照：本清单已完成 `214 / 224` 个可独立验证条目（约 `95.5%`）；TypeFlow 全量 BasedPyright 为 `7 errors / 5,980 warnings / 0 notes`，errors 仍是已登记生成/边界项，warnings 继续按职责闭包批次收口。三大 composition root 完整 feature analyzer/lowerer/collaborator 迁移、特殊长函数/大模块拆分和最终 PRE-013 ABI/LLJIT/native 门禁仍未完成。
+> 2026-10-04 当前快照：本清单已完成 `214 / 224` 个可独立验证条目（约 `95.5%`）；TypeFlow 全量 BasedPyright 为 `5 errors / 5,810 warnings / 0 notes`，warnings 继续按职责闭包批次收口。三大 composition root 完整 feature analyzer/lowerer/collaborator 迁移、特殊长函数/大模块拆分和最终 PRE-013 ABI/LLJIT/native 门禁仍未完成。
 
 本次统计明确排除：
 
@@ -5822,3 +5822,15 @@ condition/isinstance/equality 精准回归 `82 passed / 4 subtests`，提交 `fa
 2026-10-04 PRE-002 TypeFlow ref/iterator values collaborator boundary：为 `engine_ref_and_iterator_values.py` 的 deref/cref/vref、iterable element、iterator
 protocol 和 next value 分支显式绑定 host collaborators，移除 41 个 protected/implicit-concat warnings；目标 BasedPyright、Ruff、compileall 通过，
 ref/iterator 精准回归 `519 passed / 29 subtests`，提交 `80200a29`；当前 TypeFlow 快照为 `7 errors / 5,980 warnings`。
+2026-10-04 PRE-002 TypeFlow static operators collaborator boundary：为 `engine_static_operators.py` 的 membership、unary overload、tuple/equality
+ordering 和静态数值常量协作者显式绑定 host contract，移除 42 个 protected/implicit-concat/Any warnings；BasedPyright、Ruff、compileall 通过，
+operator/unary/membership 精准回归 `121 passed / 3 subtests`，提交 `006bc906`；当前 TypeFlow 快照为 `7 errors / 5,938 warnings`。
+2026-10-04 PRE-002 TypeFlow unary membership collaborator boundary：为 `engine_unary_membership.py` 的 unary effect、dunder-backed builtin、class
+operator method 和 membership/hashability 协作者显式绑定，移除 42 个 protected/unused warnings；BasedPyright、Ruff、compileall 通过，
+unary/membership 精准回归 `123 passed / 15 subtests`，提交 `346415e0`；当前 TypeFlow 快照为 `7 errors / 5,896 warnings`。
+2026-10-04 PRE-002 TypeFlow CFG builder typing boundary：为 `cfg_builder.py` 的 stop-iteration predicate、exception route 和 builder state 补齐显式
+类型，并明确 cleanup/pop/build 结果的消费；BasedPyright、Ruff、compileall 通过，CFG/control/finally 精准回归 `100 passed`，提交 `86de9ff9`；
+当前 TypeFlow 快照为 `7 errors / 5,853 warnings`。
+2026-10-04 PRE-002 TypeFlow lazy iterator effects collaborator boundary：为 `engine_lazy_iterator_effects.py` 的 current/pending/remaining group、next
+normal/stop 和 batch effect 协作者显式绑定，并补齐 next host contract；BasedPyright、Ruff、compileall 通过，lazy iterator 精准回归 `34 passed`，
+提交 `6117fe55`；当前 TypeFlow 快照为 `5 errors / 5,810 warnings`。
