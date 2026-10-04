@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from typing import override
 
 from cyc.features.exceptions import exception_record_field, is_exception_record_type
 from cyc.hir.nodes import (
@@ -180,6 +181,7 @@ class CrefTypeSupportMixin(CrefTypeSupportHost):
             return False
         return not self._except_binding_has_object_field(except_decl, expr.name)
 
+    @override
     def _except_binding_has_object_field(
         self,
         except_decl: HirVarDecl,

@@ -353,7 +353,4 @@ class ProtocolDeclarationMixin(ProtocolInferenceMixinBase):
 
     @override
     def _protocol_signature_key(self, typ: HirType | None) -> object:
-        return cast(
-            tuple[object, ...],
-            interface_type_signature_key(typ, resolve_type=self._resolve_type),
-        )
+        return interface_type_signature_key(typ, resolve_type=self._resolve_type)

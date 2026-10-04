@@ -195,7 +195,7 @@ class LoopBreakStateInferenceMixin(_FlowInferenceMixinBase, ABC):
                         exc_type, except_decl
                     )
                 self._assigned.add(as_name)
-            self._except_depth += 1
+            self._except_depth += 1  # pyright: ignore[reportUnannotatedClassAttribute]
             try:
                 except_breaks = self._collect_break_states_in_block(body)
                 except_state = self._flow_snapshot()

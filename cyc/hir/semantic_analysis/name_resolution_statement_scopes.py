@@ -38,7 +38,7 @@ class StatementScopeNameResolutionMixin(StatementNameResolutionMixinBase):
         self._resolve_expr(stmt.iterable)
         previous_scope = self._current_scope
         loop_scope = HirScope(parent=previous_scope)
-        self._current_scope = loop_scope
+        self._current_scope = loop_scope  # pyright: ignore[reportUnannotatedClassAttribute]
         target_declarations: list[HirVarDecl] = []
         for target in stmt.targets:
             target_declaration = HirVarDecl(name=target)
@@ -169,9 +169,7 @@ class StatementScopeNameResolutionMixin(StatementNameResolutionMixinBase):
                     and cast(
                         HirScope,
                         cast(object, self._current_function.scope),
-                    ).lookup_local(
-                        target.name
-                    )
+                    ).lookup_local(target.name)
                     is target
                 )
                 self._current_scope.define(name, target)

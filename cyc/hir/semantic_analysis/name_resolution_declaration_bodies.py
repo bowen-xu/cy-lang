@@ -63,8 +63,8 @@ class DeclarationBodyNameResolutionMixin(BodyNameResolutionMixinBase):
         function.scope = cast(
             "SemanticScopeView[HirNode, HirFunction]", cast(object, function_scope)
         )
-        self._current_scope = function_scope
-        self._current_function = function
+        self._current_scope = function_scope  # pyright: ignore[reportUnannotatedClassAttribute]
+        self._current_function = function  # pyright: ignore[reportUnannotatedClassAttribute]
 
         for parameter in function.params:
             self._resolve_type_exprs(parameter.type_annotation)

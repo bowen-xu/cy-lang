@@ -64,7 +64,7 @@ class ForTryFlowInferenceMixin(_FlowInferenceMixinBase, ABC):
                         exc_type, except_decl
                     )
                 self._assigned.add(as_name)
-            self._except_depth += 1
+            self._except_depth += 1  # pyright: ignore[reportUnannotatedClassAttribute]
             try:
                 except_state = self._infer_flow_body(body)
             finally:

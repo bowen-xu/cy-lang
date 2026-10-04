@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, override
 
 from cyc.hir.call_resolution import (
     lookup_method_overloads,
@@ -30,6 +30,7 @@ else:
 
     class _ClassAssignInferenceHostBase:
         pass
+
 
 __all__: list[str] = ["ClassAssignInferenceMixin"]
 
@@ -116,6 +117,7 @@ class ClassAssignInferenceMixin(_ClassAssignInferenceHostBase):
                 return resolved.resolved_type
         return target.resolved_type
 
+    @override
     def _resolve_class_value_param_assign(self, func: HirFunction) -> None:
         for param in func.params:
             cls = self._class_for_assign_target(param.type_annotation)
@@ -154,6 +156,7 @@ class ClassAssignInferenceMixin(_ClassAssignInferenceHostBase):
             and expr.callee.resolved_def.name == cls.name
         )
 
+    @override
     def _class_for_assign_target(self, typ: HirType | None) -> HirClass | None:
         typ = self._resolve_type(typ)
         if isinstance(typ, HirUnresolvedType):

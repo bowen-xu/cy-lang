@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, override
 
 from cyc.hir.nodes import (
     HirPrimitiveType,
@@ -22,13 +22,14 @@ else:
     class _TupleTypeInferenceHostBase:
         pass
 
+
 __all__: list[str] = ["TupleTypeSupportMixin"]
 
 
 class TupleTypeSupportMixin(_TupleTypeInferenceHostBase):
     """Shared tuple value/lvalue type helpers."""
 
-    _type_error_cls = TypeError
+    _type_error_cls: type[Exception] = TypeError
 
     def _tuple_homogeneous_lvalue_type(self, typ: HirTupleType) -> HirType | None:
         if not typ.elements:
@@ -55,5 +56,6 @@ class TupleTypeSupportMixin(_TupleTypeInferenceHostBase):
         except self._type_error_cls:
             return self._make_tuple_variant_type(typ)
 
+    @override
     def _make_tuple_variant_type(self, typ: HirTupleType) -> HirType:
         return HirVariantType(members=list(typ.elements))

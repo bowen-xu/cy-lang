@@ -88,7 +88,7 @@ class GenericSubstitutionMixin(GenericCallInferenceMixinBase):
             self._infer_function(func)
             return
         prev_class: HirClass | None = self._current_class
-        self._current_class = owner_class
+        self._current_class = owner_class  # pyright: ignore[reportUnannotatedClassAttribute]
         try:
             self._infer_function(func)
         finally:

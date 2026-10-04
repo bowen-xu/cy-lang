@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, cast, override
 
 from cyc.hir.call_resolution import (
     lookup_method_overloads,
@@ -53,6 +53,7 @@ else:
     class _VariantTypeSupportHostBase:
         pass
 
+
 __all__: list[str] = ["VariantTypeSupportMixin"]
 
 
@@ -69,6 +70,7 @@ class VariantTypeSupportMixin(_VariantTypeSupportHostBase):
         typ = self._resolve_type(typ)
         return isinstance(typ, (HirVariantType, HirUnionType))
 
+    @override
     def _variant_target_type(self, typ: HirType) -> HirVariantType:
         typ = self._resolve_type(typ)
         if isinstance(typ, HirVariantType):
@@ -133,6 +135,7 @@ class VariantTypeSupportMixin(_VariantTypeSupportHostBase):
             return typ
         return typ
 
+    @override
     def _select_variant_member(
         self, variant_type: HirVariantType, value_type: HirType
     ) -> int | None:

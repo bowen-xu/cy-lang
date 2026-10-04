@@ -288,7 +288,7 @@ class CallDispatchMixin(CallExpressionInferenceMixinBase):
         self, value: HirExpression, tuple_type: HirTupleType
     ) -> HirVarDecl:
         counter = self._unpack_temp_counter
-        self._unpack_temp_counter = counter + 1
+        self._unpack_temp_counter = counter + 1  # pyright: ignore[reportUnannotatedClassAttribute]
         name = f"__cy_unpack_tmp_{counter}"
         temp = HirVarDecl(
             name=name,
