@@ -6,7 +6,7 @@ __all__ = ["DeclaredEffects"]
 
 from collections.abc import Iterable
 from dataclasses import replace
-from typing import Protocol
+from typing import Protocol, cast
 
 from typeflow.domain import (
     AbstractValue,
@@ -74,7 +74,9 @@ class DeclaredEffects:
     def _external_function_return(
         self: _DeclaredEffectsHost, function: FunctionDef
     ) -> AbstractValue:
-        return_annotation = self._resolve_annotation(function.return_annotation)
+        resolve_annotation = self._resolve_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        annotation_members = self._annotation_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        return_annotation = resolve_annotation(function.return_annotation)
         object_ids = (
             ("return",)
             if function.declared_return_field_writes or function.declared_maybe_return_field_writes
@@ -84,7 +86,7 @@ class DeclaredEffects:
             value = AbstractValue.unknown(origin=f"external summary {function.name}")
             return replace(value, object_ids=frozenset(object_ids)) if object_ids else value
         return AbstractValue.from_type_set(
-            TypeSet.from_iterable(self._annotation_members(return_annotation)),
+            TypeSet.from_iterable(annotation_members(return_annotation)),
             storage_type=return_annotation,
             object_ids=object_ids,
             origin=f"external summary {function.name}",
@@ -94,10 +96,12 @@ class DeclaredEffects:
         self: _DeclaredEffectsHost,
         writes: dict[tuple[int, str], str],
     ) -> dict[tuple[int, str], AbstractValue]:
+        annotation_members = self._annotation_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        resolve_annotation = self._resolve_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         return {
             key: AbstractValue.from_type_set(
-                TypeSet.from_iterable(self._annotation_members(annotation)),
-                storage_type=self._resolve_annotation(annotation) or annotation,
+                TypeSet.from_iterable(annotation_members(annotation)),
+                storage_type=resolve_annotation(annotation) or annotation,
                 origin=f"declared field write {key[0]}.{key[1]}",
             )
             for key, annotation in writes.items()
@@ -107,10 +111,12 @@ class DeclaredEffects:
         self: _DeclaredEffectsHost,
         writes: dict[tuple[int, object], str],
     ) -> dict[tuple[int, object], AbstractValue]:
+        annotation_members = self._annotation_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        resolve_annotation = self._resolve_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         return {
             key: AbstractValue.from_type_set(
-                TypeSet.from_iterable(self._annotation_members(annotation)),
-                storage_type=self._resolve_annotation(annotation) or annotation,
+                TypeSet.from_iterable(annotation_members(annotation)),
+                storage_type=resolve_annotation(annotation) or annotation,
                 origin=f"declared index write {key[0]}[{key[1]!r}]",
             )
             for key, annotation in writes.items()
@@ -120,10 +126,12 @@ class DeclaredEffects:
         self: _DeclaredEffectsHost,
         writes: dict[tuple[int, tuple[str, ...], object], str],
     ) -> dict[tuple[int, tuple[str, ...], object], AbstractValue]:
+        annotation_members = self._annotation_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        resolve_annotation = self._resolve_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         return {
             key: AbstractValue.from_type_set(
-                TypeSet.from_iterable(self._annotation_members(annotation)),
-                storage_type=self._resolve_annotation(annotation) or annotation,
+                TypeSet.from_iterable(annotation_members(annotation)),
+                storage_type=resolve_annotation(annotation) or annotation,
                 origin=f"declared field index write {key[0]}.{'.'.join(key[1])}[{key[2]!r}]",
             )
             for key, annotation in writes.items()
@@ -133,10 +141,12 @@ class DeclaredEffects:
         self: _DeclaredEffectsHost,
         writes: dict[tuple[int, object, tuple[str, ...]], str],
     ) -> dict[tuple[int, object, tuple[str, ...]], AbstractValue]:
+        annotation_members = self._annotation_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        resolve_annotation = self._resolve_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         return {
             key: AbstractValue.from_type_set(
-                TypeSet.from_iterable(self._annotation_members(annotation)),
-                storage_type=self._resolve_annotation(annotation) or annotation,
+                TypeSet.from_iterable(annotation_members(annotation)),
+                storage_type=resolve_annotation(annotation) or annotation,
                 origin=f"declared index field write {key[0]}[{key[1]!r}].{'.'.join(key[2])}",
             )
             for key, annotation in writes.items()
@@ -146,10 +156,12 @@ class DeclaredEffects:
         self: _DeclaredEffectsHost,
         writes: dict[tuple[int, tuple[str, ...], object, tuple[str, ...]], str],
     ) -> dict[tuple[int, tuple[str, ...], object, tuple[str, ...]], AbstractValue]:
+        annotation_members = self._annotation_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        resolve_annotation = self._resolve_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         return {
             key: AbstractValue.from_type_set(
-                TypeSet.from_iterable(self._annotation_members(annotation)),
-                storage_type=self._resolve_annotation(annotation) or annotation,
+                TypeSet.from_iterable(annotation_members(annotation)),
+                storage_type=resolve_annotation(annotation) or annotation,
                 origin=(
                     f"declared field index field write "
                     f"{key[0]}.{'.'.join(key[1])}[{key[2]!r}].{'.'.join(key[3])}"
@@ -164,10 +176,12 @@ class DeclaredEffects:
         *,
         root_annotation: str | None = None,
     ) -> dict[tuple[str, str], AbstractValue]:
+        collect_writes = self._collect_declared_return_field_writes  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        resolve_annotation = self._resolve_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         result: dict[tuple[str, str], AbstractValue] = {}
-        self._collect_declared_return_field_writes(
+        collect_writes(
             "return",
-            self._resolve_annotation(root_annotation) if root_annotation is not None else None,
+            resolve_annotation(root_annotation) if root_annotation is not None else None,
             writes,
             result,
         )
@@ -180,18 +194,22 @@ class DeclaredEffects:
         writes: dict[str, object],
         result: dict[tuple[str, str], AbstractValue],
     ) -> None:
+        field_storage = self._declared_field_storage_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        annotation_value = self._declared_annotation_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        collect_writes = self._collect_declared_return_field_writes  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        field_spec = self._declared_return_field_spec  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         for raw_field_name, spec in writes.items():
             field_name = str(raw_field_name)
             if "." in field_name:
                 head, tail = field_name.split(".", 1)
-                child_annotation = self._declared_field_storage_type(owner_annotation, head)
+                child_annotation = field_storage(owner_annotation, head)
                 child_id = f"{owner_id}.{head}"
-                result[(owner_id, head)] = self._declared_annotation_value(
+                result[(owner_id, head)] = annotation_value(
                     child_annotation,
                     origin=f"declared return field write {owner_id}.{head}",
                     object_ids=(child_id,),
                 )
-                self._collect_declared_return_field_writes(
+                collect_writes(
                     child_id,
                     child_annotation,
                     {tail: spec},
@@ -199,17 +217,17 @@ class DeclaredEffects:
                 )
                 continue
 
-            annotation, nested_writes = self._declared_return_field_spec(spec)
+            annotation, nested_writes = field_spec(spec)
             if annotation is None:
-                annotation = self._declared_field_storage_type(owner_annotation, field_name)
+                annotation = field_storage(owner_annotation, field_name)
             child_id = f"{owner_id}.{field_name}"
-            result[(owner_id, field_name)] = self._declared_annotation_value(
+            result[(owner_id, field_name)] = annotation_value(
                 annotation,
                 origin=f"declared return field write {owner_id}.{field_name}",
                 object_ids=(child_id,) if nested_writes else (),
             )
             if nested_writes:
-                self._collect_declared_return_field_writes(
+                collect_writes(
                     child_id, annotation, nested_writes, result
                 )
 
@@ -217,16 +235,19 @@ class DeclaredEffects:
         self: _DeclaredEffectsHost, spec: object
     ) -> tuple[str | None, dict[str, object]]:
         if isinstance(spec, dict):
-            annotation = spec.get("annotation", spec.get("type"))
-            nested = (
-                spec.get("fields")
-                or spec.get("field_writes")
-                or spec.get("return_field_writes")
+            mapping = cast(dict[str, object], spec)
+            annotation = mapping.get("annotation", mapping.get("type"))
+            nested: object = (
+                mapping.get("fields")
+                or mapping.get("field_writes")
+                or mapping.get("return_field_writes")
                 or {}
             )
             if not isinstance(nested, dict):
                 raise TypeFlowError("declared return field nested writes must be a mapping")
-            return (str(annotation) if annotation is not None else None), dict(nested)
+            return (str(annotation) if annotation is not None else None), cast(
+                dict[str, object], nested
+            )
         return str(spec), {}
 
     def _declared_field_storage_type(
@@ -234,12 +255,14 @@ class DeclaredEffects:
     ) -> str:
         if owner_annotation is None:
             return "unknown"
-        owner_value = self._declared_annotation_value(
+        annotation_value = self._declared_annotation_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        field_storage = self._field_storage_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        owner_value = annotation_value(
             owner_annotation,
             origin=f"declared return field owner {owner_annotation}",
         )
         try:
-            return self._field_storage_type(owner_value, field_name)
+            return field_storage(owner_value, field_name)
         except TypeFlowError:
             return "unknown"
 
@@ -250,12 +273,14 @@ class DeclaredEffects:
         origin: str,
         object_ids: Iterable[str] = (),
     ) -> AbstractValue:
-        resolved = self._resolve_annotation(annotation) if annotation is not None else None
+        resolve_annotation = self._resolve_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        annotation_members = self._annotation_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        resolved = resolve_annotation(annotation) if annotation is not None else None
         if resolved is None or resolved == "unknown":
             value = AbstractValue.unknown(origin=origin)
             return replace(value, object_ids=frozenset(object_ids)) if object_ids else value
         return AbstractValue.from_type_set(
-            TypeSet.from_iterable(self._annotation_members(resolved)),
+            TypeSet.from_iterable(annotation_members(resolved)),
             storage_type=resolved,
             object_ids=object_ids,
             origin=origin,
@@ -264,14 +289,16 @@ class DeclaredEffects:
     def _declared_global_writes(
         self: _DeclaredEffectsHost, writes: dict[str, str]
     ) -> dict[str, BindingFact]:
+        resolve_annotation = self._resolve_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        annotation_members = self._annotation_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         return {
             name: BindingFact(
                 name,
-                self._resolve_annotation(annotation),
-                self._resolve_annotation(annotation) or annotation,
+                resolve_annotation(annotation),
+                resolve_annotation(annotation) or annotation,
                 AbstractValue.from_type_set(
-                    TypeSet.from_iterable(self._annotation_members(annotation)),
-                    storage_type=self._resolve_annotation(annotation) or annotation,
+                    TypeSet.from_iterable(annotation_members(annotation)),
+                    storage_type=resolve_annotation(annotation) or annotation,
                     origin=f"declared global write {name}",
                 ),
                 scope="global",
@@ -305,7 +332,8 @@ class DeclaredEffects:
             return None
         if stmt.value is None:
             return None
-        root, path = self._field_access_path(stmt.value)
+        field_access_path = self._field_access_path  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        root, path = field_access_path(stmt.value)
         if root is None or len(path) < 2:
             return None
         for index, param in enumerate(function.params):
@@ -353,8 +381,9 @@ class DeclaredEffects:
         access = stmt.value
         if not isinstance(access.receiver, Name) or not isinstance(access.index, Name):
             return None
-        receiver_index = self._function_param_index(function, access.receiver.name)
-        index_param = self._function_param_index(function, access.index.name)
+        function_param_index = self._function_param_index  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        receiver_index = function_param_index(function, access.receiver.name)
+        index_param = function_param_index(function, access.index.name)
         if receiver_index is None or index_param is None:
             return None
         return receiver_index, index_param
@@ -371,7 +400,8 @@ class DeclaredEffects:
         access = stmt.value
         if not isinstance(access.index, Literal):
             return None
-        root, path = self._field_access_path(access.receiver)
+        field_access_path = self._field_access_path  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        root, path = field_access_path(access.receiver)
         if root is None or not path:
             return None
         for index, param in enumerate(function.params):
@@ -391,11 +421,13 @@ class DeclaredEffects:
         access = stmt.value
         if not isinstance(access.index, Name):
             return None
-        root, path = self._field_access_path(access.receiver)
+        field_access_path = self._field_access_path  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        function_param_index = self._function_param_index  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        root, path = field_access_path(access.receiver)
         if root is None or not path:
             return None
-        receiver_index = self._function_param_index(function, root.name)
-        index_param = self._function_param_index(function, access.index.name)
+        receiver_index = function_param_index(function, root.name)
+        index_param = function_param_index(function, access.index.name)
         if receiver_index is None or index_param is None:
             return None
         return receiver_index, path, index_param
@@ -409,13 +441,13 @@ class DeclaredEffects:
         stmt = function.body[0]
         if not isinstance(stmt, Return):
             return None
-        root, container_path, index_param_name, field_path = (
-            self._field_index_param_field_access_path(stmt.value)
-        )
+        field_index_param_path = self._field_index_param_field_access_path  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        function_param_index = self._function_param_index  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        root, container_path, index_param_name, field_path = field_index_param_path(stmt.value)
         if root is None or not container_path or index_param_name is None or not field_path:
             return None
-        receiver_index = self._function_param_index(function, root.name)
-        index_param = self._function_param_index(function, index_param_name)
+        receiver_index = function_param_index(function, root.name)
+        index_param = function_param_index(function, index_param_name)
         if receiver_index is None or index_param is None:
             return None
         return receiver_index, container_path, index_param, field_path
@@ -429,9 +461,8 @@ class DeclaredEffects:
         stmt = function.body[0]
         if not isinstance(stmt, Return):
             return None
-        root, container_path, index_value, field_path = self._field_index_field_access_path(
-            stmt.value
-        )
+        field_index_path = self._field_index_field_access_path  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        root, container_path, index_value, field_path = field_index_path(stmt.value)
         if root is None or not container_path or not field_path:
             return None
         for index, param in enumerate(function.params):
