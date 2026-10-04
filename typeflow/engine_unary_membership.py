@@ -92,15 +92,19 @@ class UnaryMembership:
     ) -> TypeEnv:
         if op == "not":
             return env
+        apply_unknown = self._apply_unknown_external_call_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        candidate_types = self._binop_candidate_types  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        primitive_supports = self._primitive_supports_unary_operator  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_class_operator = self._apply_class_operator_method_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if operand.type_set.is_top:
             if stop_iteration_only or self.policy.unknown_external_calls != "allow":
                 return env
-            return self._apply_unknown_external_call_effects((operand_expr,), [operand], env)
+            return apply_unknown((operand_expr,), [operand], env)
         current = TypeEnv.unreachable()
         matched = False
         for member in operand.type_set.members:
-            for operand_type in self._binop_candidate_types(member):
-                if op in {"+", "-"} and self._primitive_supports_unary_operator(operand_type, op):
+            for operand_type in candidate_types(member):
+                if op in {"+", "-"} and primitive_supports(operand_type, op):
                     if not stop_iteration_only:
                         current = current.join(env, max_members=self.max_variant_members)
                         matched = True
@@ -110,7 +114,7 @@ class UnaryMembership:
                         current = current.join(env, max_members=self.max_variant_members)
                         matched = True
                     continue
-                branch = self._apply_class_operator_method_effects(
+                branch = apply_class_operator(
                     (unary_operator_method_name(op),),
                     operand_expr,
                     operand.with_type_set(TypeSet.of(operand_type), origin=f"unary {op} receiver"),
@@ -135,24 +139,30 @@ class UnaryMembership:
         call_site: str | None = None,
         stop_iteration_only: bool = False,
     ) -> TypeEnv:
-        method_name = self._dunder_backed_builtin_method_name(name)
+        method_name_for_builtin = self._dunder_backed_builtin_method_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        read_cref = self._read_cref_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_unknown = self._apply_unknown_external_call_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        candidate_types = self._binop_candidate_types  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        needs_method = self._dunder_backed_builtin_needs_method  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_class_operator = self._apply_class_operator_method_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        method_name = method_name_for_builtin(name)
         if method_name is None or len(args) != 1 or not arg_exprs:
             return env
-        value = self._read_cref_value(args[0], env)
+        value = read_cref(args[0], env)
         if value.type_set.is_top:
             if stop_iteration_only or self.policy.unknown_external_calls != "allow":
                 return env
-            return self._apply_unknown_external_call_effects((arg_exprs[0],), [value], env)
+            return apply_unknown((arg_exprs[0],), [value], env)
         current = TypeEnv.unreachable()
         matched = False
         for member in value.type_set.members:
-            for operand_type in self._binop_candidate_types(member):
-                if not self._dunder_backed_builtin_needs_method(name, operand_type):
+            for operand_type in candidate_types(member):
+                if not needs_method(name, operand_type):
                     if not stop_iteration_only:
                         current = current.join(env, max_members=self.max_variant_members)
                         matched = True
                     continue
-                branch = self._apply_class_operator_method_effects(
+                branch = apply_class_operator(
                     (method_name,),
                     arg_exprs[0],
                     value.with_type_set(TypeSet.of(operand_type), origin=f"{name} receiver"),
@@ -182,10 +192,11 @@ class UnaryMembership:
     def _dunder_backed_builtin_needs_method(
         self: _UnaryMembershipHost, name: str, typ: TypeKey
     ) -> bool:
+        primitive_numeric = self._primitive_is_numeric  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if name == "abs":
-            return not self._primitive_is_numeric(typ)
+            return not primitive_numeric(typ)
         if name == "bool":
-            return not self._primitive_is_numeric(typ)
+            return not primitive_numeric(typ)
         if name == "str":
             return typ.kind != TypeKind.PRIMITIVE
         if name == "hash":
@@ -198,16 +209,20 @@ class UnaryMembership:
         self: _UnaryMembershipHost,
         name: str,
         value: AbstractValue,
-        env: TypeEnv | None,
+        _env: TypeEnv | None,
     ) -> bool:
-        method_name = self._dunder_backed_builtin_method_name(name)
+        method_name_for_builtin = self._dunder_backed_builtin_method_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        candidate_types = self._binop_candidate_types  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        needs_method = self._dunder_backed_builtin_needs_method  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        may_raise_stop = self._operator_methods_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        method_name = method_name_for_builtin(name)
         if method_name is None or value.type_set.is_top:
             return False
         for member in value.type_set.members:
-            for operand_type in self._binop_candidate_types(member):
-                if not self._dunder_backed_builtin_needs_method(name, operand_type):
+            for operand_type in candidate_types(member):
+                if not needs_method(name, operand_type):
                     continue
-                if self._operator_methods_may_raise_stop_iteration(
+                if may_raise_stop(
                     (method_name,),
                     value.with_type_set(TypeSet.of(operand_type), origin=f"{name} receiver"),
                     None,
@@ -239,36 +254,47 @@ class UnaryMembership:
         )
         if receiver_type is None:
             return None
-        for class_def in self._dispatch_classes_for_type(receiver_type):
+        dispatch_classes = self._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_methods = self._lookup_methods  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        narrow_args = self._narrow_args_for_params  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        specialize = self._specialize_function  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        record_specialization = self._record_generic_specialization  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        specialization_owner = self._method_specialization_owner  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        may_raise_stop = self._function_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        method_key = self._method_key  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        solve_summary = self._solve_method_summary  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_summary = self._apply_summary_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        summaries = self._summaries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        for class_def in dispatch_classes(receiver_type):
             for method_name in actual_method_names:
-                methods = self._lookup_methods(class_def, method_name)
+                methods = lookup_methods(class_def, method_name)
                 if not methods:
                     continue
                 for method in methods:
-                    narrowed = self._narrow_args_for_params(method, args, allow_owned_to_ref=True)
+                    narrowed = narrow_args(method, args, allow_owned_to_ref=True)
                     if narrowed is None:
                         continue
-                    specialized = self._specialize_function(method, narrowed)
-                    self._record_generic_specialization(
+                    specialized = specialize(method, narrowed)
+                    record_specialization(
                         method,
                         specialized,
                         narrowed,
-                        owner_name=self._method_specialization_owner(class_def, method),
+                        owner_name=specialization_owner(class_def, method),
                     )
-                    if stop_iteration_only and not self._function_may_raise_stop_iteration(
+                    if stop_iteration_only and not may_raise_stop(
                         specialized
                     ):
                         continue
-                    key = self._method_key(class_def, specialized, narrowed)
-                    summary = self._summaries.get(key)
+                    key = method_key(class_def, specialized, narrowed)
+                    summary = summaries.get(key)
                     if summary is None:
-                        _ = self._solve_method_summary(
+                        _ = solve_summary(
                             class_def, specialized, narrowed[0], narrowed[1:]
                         )
-                        summary = self._summaries.get(key)
+                        summary = summaries.get(key)
                     if summary is None:
                         continue
-                    branch = self._apply_summary_effects(
+                    branch = apply_summary(
                         summary,
                         arg_exprs,
                         list(narrowed),
@@ -284,34 +310,40 @@ class UnaryMembership:
     ) -> AbstractValue:
         if item.type_set.is_top or container.type_set.is_top:
             return AbstractValue.unknown(origin=f"membership {op}")
+        membership_items = self._membership_item_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        membership_hash_context = self._membership_hash_context  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        check_hashable = self._check_hashable_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_membership = self._static_membership_result  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        types_overlap = self._type_sets_may_overlap  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_object_target = self._type_object_target_type_set_if_known  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         invalid: list[str] = []
         const_results: list[bool] = []
         for container_type in sorted(container.type_set.members):
-            expected = self._membership_item_type_set(container, container_type)
+            expected = membership_items(container, container_type)
             if expected is None:
                 invalid.append(f"{container_type} is not a membership container")
                 continue
             if expected.is_bottom:
-                hash_context = self._membership_hash_context(container_type)
+                hash_context = membership_hash_context(container_type)
                 if hash_context is not None:
-                    self._check_hashable_value(item, hash_context)
-                const_result = self._static_membership_result(item, container, container_type)
+                    check_hashable(item, hash_context)
+                const_result = static_membership(item, container, container_type)
                 if const_result is not None:
                     const_results.append(const_result if op == "in" else not const_result)
                     continue
                 invalid.append(f"{container_type} has no comparable membership element")
                 continue
-            if self._type_sets_may_overlap(item.type_set, expected):
-                hash_context = self._membership_hash_context(container_type)
+            if types_overlap(item.type_set, expected):
+                hash_context = membership_hash_context(container_type)
                 if hash_context is not None:
-                    self._check_hashable_value(item, hash_context)
-                const_result = self._static_membership_result(item, container, container_type)
+                    check_hashable(item, hash_context)
+                const_result = static_membership(item, container, container_type)
                 if const_result is not None:
                     const_results.append(const_result if op == "in" else not const_result)
                 continue
             if (
-                self._type_object_target_type_set_if_known(item) is not None
-                and self._type_object_target_type_set_if_known(
+                type_object_target(item) is not None
+                and type_object_target(
                     AbstractValue.from_type_set(expected)
                 )
                 is not None
@@ -319,10 +351,10 @@ class UnaryMembership:
                 const_results.append(op != "in")
                 continue
             if item.const_value is UNKNOWN_CONST:
-                hash_context = self._membership_hash_context(container_type)
+                hash_context = membership_hash_context(container_type)
                 if hash_context is not None:
-                    self._check_hashable_value(item, hash_context)
-                const_result = self._static_membership_result(item, container, container_type)
+                    check_hashable(item, hash_context)
+                const_result = static_membership(item, container, container_type)
                 if const_result is not None:
                     const_results.append(const_result if op == "in" else not const_result)
                     continue
