@@ -6,7 +6,7 @@
 
 > 当前节奏：先处理可批量验证的 `typeflow/`、`tools/` 规范和 facade 边界，再处理高风险 composition root 与长函数；生成代码和 `lljit/` 子模块仍不在范围内。当前优先收口，复杂低收益项保留为明确 deferred。
 
-> 2026-10-04 当前快照：按本文件勾选条目统计已完成 `251 / 261` 项（约 `96.2%`）；TypeFlow 全量 BasedPyright 已降为 `0 errors / 1,772 warnings / 0 notes`，完整 TypeFlow 单元回归保持 `2,129 passed / 383 subtests`，warnings 继续按职责闭包批次收口。三大 composition root 完整 feature analyzer/lowerer/collaborator 迁移、特殊长函数/大模块拆分和最终 PRE-013 ABI/LLJIT/native 门禁仍未完成。
+> 2026-10-04 当前快照：按本文件勾选条目统计已完成 `251 / 261` 项（约 `96.2%`）；TypeFlow 全量 BasedPyright 已降为 `0 errors / 1,695 warnings / 0 notes`，完整 TypeFlow 单元回归保持 `2,129 passed / 383 subtests`，warnings 继续按职责闭包批次收口。三大 composition root 完整 feature analyzer/lowerer/collaborator 迁移、特殊长函数/大模块拆分和最终 PRE-013 ABI/LLJIT/native 门禁仍未完成。
 
 本次统计明确排除：
 
@@ -5901,3 +5901,4 @@ annotation value 和 direct-return path 协作者显式绑定，并收窄 nested
 2026-10-04 PRE-002 TypeFlow membership-conditions collaborator boundary：为 `engine_membership_conditions.py` 的 bool/membership、issubclass、type-object identity/reflection refinement 协作者显式绑定；验证 BasedPyright、Ruff、compileall 通过，membership/issubclass/type-object 精准回归 `229 passed / 14 subtests`，提交 `924122fd`；当前 TypeFlow 快照为 `0 errors / 1,925 warnings`。
 2026-10-04 PRE-002 TypeFlow access-conditions collaborator boundary：为 `engine_access_conditions.py` 的 field/index/deref、isinstance/type-is、hasattr 和 callable refinement 协作者显式绑定；验证 BasedPyright、Ruff、compileall 通过，access/isinstance/type-is/hasattr/callable 精准回归 `224 passed / 229 subtests`，提交 `1df74d12`；当前 TypeFlow 快照为 `0 errors / 1,848 warnings`。
 2026-10-04 PRE-002 TypeFlow condition-flow collaborator boundary：为 `engine_condition_flow.py` 的 method summary、if/while transfer、条件 refinement 和 pattern dispatch 协作者显式绑定；验证 BasedPyright、Ruff、compileall 通过，condition/loop/pattern/method 精准回归 `252 passed / 56 subtests`，提交 `4868da3c`；当前 TypeFlow 快照为 `0 errors / 1,772 warnings`。
+2026-10-04 PRE-002 TypeFlow control-flow collaborator boundary：为 `engine_control_flow.py` 的 block/statement transfer、CFG 求解、异常边和 iterator effects 协作者显式绑定，并移除一处不可达 fallback；验证 BasedPyright、Ruff、compileall 通过，control/cfg/loop/iterator 精准回归 `391 passed / 23 subtests`，提交 `fa520c39`；当前 TypeFlow 快照为 `0 errors / 1,695 warnings`。

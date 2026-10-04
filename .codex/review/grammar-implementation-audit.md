@@ -3521,3 +3521,12 @@ zero-cost EH 或 LLJIT/native ABI。
 
 - condition-flow 批次完成后，全量 TypeFlow BasedPyright 最新快照为 `0 errors / 1,772 warnings / 0 notes`；精准回归为 `252 passed / 56 subtests`。
 - 该刷新只证明本轮 condition-flow 职责边界收口未引入已覆盖行为回归；全仓 warnings、composition-root 迁移、特殊长函数和最终 PRE-013 门禁仍未宣称完成。
+### 2026-10-04 PRE-002 TypeFlow control-flow collaborator typing
+
+- `typeflow/engine_control_flow.py` 已将 block/statement transfer、CFG 求解、异常边和 iterator effects 协作者收敛为显式局部 collaborators，并移除一处不可达 fallback；目标 BasedPyright `0 errors / 0 warnings`，Ruff、compileall 与 control/cfg/loop/iterator 精准回归 `391 passed / 23 subtests`，提交 `fa520c39`。
+- 本批次只收口 control-flow 的类型/协作边界，不改变 block transfer、CFG 求解、异常边、iterator effects、语法定义、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+
+### 2026-10-04 PRE-002 TypeFlow collaborator batch regression refresh
+
+- control-flow 批次完成后，全量 TypeFlow BasedPyright 最新快照为 `0 errors / 1,695 warnings / 0 notes`；精准回归为 `391 passed / 23 subtests`。
+- 该刷新只证明本轮 control-flow 职责边界收口未引入已覆盖行为回归；全仓 warnings、composition-root 迁移、特殊长函数和最终 PRE-013 门禁仍未宣称完成。
