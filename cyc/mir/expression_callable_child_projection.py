@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from abc import ABC
 from collections.abc import Mapping
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, cast, override
 
 from cyc.hir.nodes import HirType
 from cyc.mir.callable_storage_abi import CallableStorageAbi
@@ -94,6 +94,7 @@ class ExpressionCallableChildProjectionMixin(
             set_callable_storage_abi = set_var.callable_storage_abi
         return self._callable_storage_child_abi(set_callable_storage_abi, "set")
 
+    @override
     def _ref_inner_callable_storage_abi(
         self,
         ref_var: MirVar | None,
@@ -402,6 +403,7 @@ class ExpressionCallableChildProjectionMixin(
         metadata["callable_storage_abi"] = storage_abi
         return metadata
 
+    @override
     def _tuple_child_callable_storage_abi(
         self,
         tuple_callable_storage_abi: CallableStorageAbi | None,

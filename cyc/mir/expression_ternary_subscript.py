@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from abc import ABC
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, override
 
 __all__: list[str] = ["ExpressionTernaryAndSubscriptLoweringMixin"]
 
@@ -37,6 +37,7 @@ class ExpressionTernaryAndSubscriptLoweringMixin(
 ):
     """降低控制流三元表达式与 sequence/subscript 读取。"""
 
+    @override
     def _lower_ternary_expr(
         self, expr: HirTernary
     ) -> ExpressionLoweringResult:
@@ -98,6 +99,7 @@ class ExpressionTernaryAndSubscriptLoweringMixin(
         )
         return v, expr.resolved_type
 
+    @override
     def _lower_subscript_expr(
         self, expr: HirSubscript
     ) -> ExpressionLoweringResult:

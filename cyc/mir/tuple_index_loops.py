@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Protocol, cast
+from typing import TYPE_CHECKING, Protocol, cast, override
 
 from cyc.hir.nodes import (
     HirCall,
@@ -38,8 +38,10 @@ if TYPE_CHECKING:
 
         def _restore_loop_target(self, name: str, old_binding: MirVar | None) -> None: ...
 
+        @override
         def _enter_scope(self) -> None: ...
 
+        @override
         def _leave_scope(self) -> None: ...
 
         def _variant_member_index(

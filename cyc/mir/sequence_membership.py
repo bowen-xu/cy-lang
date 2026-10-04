@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Protocol
+from typing import TYPE_CHECKING, Protocol, override
 
 from cyc.hir.nodes import (
     HirBinOp,
@@ -21,6 +21,7 @@ if TYPE_CHECKING:
     class _SequenceMembershipHost(FunctionLoweringHost, Protocol):
         """声明 sequence protocol membership 的循环与访问能力。"""
 
+        @override
         def _zero_value(self, function: object, value_type: HirType | None) -> MirVar: ...
         def _emit_sequence_protocol_len(
             self, _obj: MirVar, _method: HirFunction

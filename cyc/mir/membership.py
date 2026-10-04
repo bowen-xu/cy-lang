@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Protocol
+from typing import TYPE_CHECKING, Protocol, override
 
 from cyc.hir.nodes import (
     HirArrayType,
@@ -25,7 +25,9 @@ if TYPE_CHECKING:
         """声明 membership dispatch 的容器 lowering 能力。"""
 
         def _lower_sequence_protocol_membership(self, _expr: HirBinOp) -> MirVar: ...
+        @override
         def _is_dict_view_type(self, typ: HirType | None) -> bool: ...
+        @override
         def _lower_dict_view_membership(
             self, expr: HirExpression, needle_expr: HirExpression
         ) -> MirVar: ...
