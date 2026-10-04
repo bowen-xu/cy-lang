@@ -25,7 +25,7 @@ from cyc.hir.nodes import (
     PrimitiveKind,
 )
 from cyc.hir.scope_contract import SemanticScopeView
-from cyc.hir.semantic_analysis import NameResolver
+from cyc.hir.semantic_analysis.name_resolution_bindings import prepare_overload_metadata
 
 __all__: list[str] = [
     "inject_builtin_declarations",
@@ -48,7 +48,7 @@ def inject_builtin_declarations(
         hir_module: 待注入 builtin 的 HIR 模块。
         builtins_hir: 由 builtin 编译阶段填充的声明缓存。
     """
-    builtins = []
+    builtins: list[HirNode] = []
     for name, decls in builtins_hir.items():
         if name != "print":
             continue
@@ -103,14 +103,13 @@ def tag_module_origin(hir_module: HirModule) -> None:
 
 def predeclare_signature_scope(hir_module: HirModule) -> None:
     """建立 import 解析所需的签名级作用域和 overload 元数据。"""
-    resolver = NameResolver()
-    resolver.prepare_signature_scope(hir_module)
+    prepare_overload_metadata(hir_module)
     scope = HirScope(parent=None)
     hir_module.scope = scope
     for decl in hir_module.declarations:
         if isinstance(decl, HirFunction):
             source_name = decl.source_name or decl.name
-            scope.add_definition(decl)
+            _ = scope.add_definition(decl)
             scope.define(source_name, decl)
         elif isinstance(decl, HirClass):
             scope.define(decl.name, decl)
@@ -122,7 +121,7 @@ def predeclare_signature_scope(hir_module: HirModule) -> None:
             for member in decl.members:
                 if isinstance(member, HirFunction):
                     source_name = member.source_name or member.name
-                    cls_scope.add_definition(member)
+                    _ = cls_scope.add_definition(member)
                     cls_scope.define(source_name, member)
         elif isinstance(decl, (HirTypeAlias, HirVarDecl)):
             scope.define(decl.name, decl)
