@@ -1,5 +1,10 @@
 # Cy 语法设计实现审计
 
+### 2026-10-04 PRE-002 TypeFlow expected-expression collaborator boundary
+
+- `typeflow/engine_expected_expression.py` 的 expected-expression 分派、collection literal、generic field inference 和 constructor receiver 协作者已显式绑定，并消除局部变量遮蔽；BasedPyright、Ruff、compileall 通过，expected/conditional/generic-field/constructor 精准回归 `162 passed / 49 subtests`，提交 `7b79f0fc`。
+- 本批次只收口 expected-expression 的 host collaborator 和局部类型边界，不改变表达式推导、泛型字段绑定、语法定义、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+
 ### 2026-10-04 PRE-002 TypeFlow iterable-call collaborator boundary
 
 - `typeflow/engine_iterable_calls.py` 的 iterable-to-list、next、bool reduction、sum 与 marker 解析协作者已显式绑定，并将动态 tuple 常量收窄为显式 object tuple；BasedPyright、Ruff、compileall 通过，iterable/next/sorted/zip/sum/print 精准回归 `413 passed / 94 subtests`，提交 `32ed288b`。
