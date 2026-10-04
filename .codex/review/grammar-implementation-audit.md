@@ -3689,3 +3689,9 @@ zero-cost EH 或 LLJIT/native ABI。
 - `typeflow/builtin_method_custom_effects.py::apply_named_custom_type_effects` 已拆为 static-method 与 receiver-method 两个职责 helper，入口由 155 行降至 69 行，提交 `c05362d0`。
 - 验证：compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，相关精准回归 `23 passed / 2106 deselected`，完整 TypeFlow `2,129 passed / 383 subtests`。
 - 本批次不改变 overload narrowing、summary materialization、stop-iteration-only 过滤、method-layer short-circuit、TypeFlow effect 传播或 HIR/MIR/LLVM、zero-cost EH、LLJIT/native ABI 边界。
+
+### 2026-10-04 PRE-010 TypeFlow positional custom-method reuse
+
+- `typeflow/engine_method_effects.py::_apply_positional_custom_method_effects` 已复用 `apply_named_custom_type_effects`，删除重复的 static/receiver summary 分派实现，入口由 155 行降至 27 行，提交 `e19b4c6a`。
+- 验证：compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，完整 TypeFlow 单元回归 `2,129 passed / 383 subtests`。
+- 本批次明确保留无 kwargs 调用的 `arg_exprs[1:]`、空 kwargs、receiver args、StopIteration 过滤和 builtin/custom fallback 顺序。
