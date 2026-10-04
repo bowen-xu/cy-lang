@@ -3700,3 +3700,8 @@ zero-cost EH 或 LLJIT/native ABI。
 
 - `tools/compiler_gate_steps/external_lifecycle_workspace_01.py` 将动态 `CompilerGateState` 使用收窄为 `_ExternalLifecycleWorkspaceState` Protocol，明确源码、执行回调、临时目录、返回码与 fail-closed evidence 容器的职责边界；不改变 gate fixture、执行顺序或异常传播。
 - 验证 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，external-lifecycle 精准回归 `6 passed / 640 subtests`，提交 `72d3b932`。
+
+### 2026-10-04 PRE-010 TypeFlow StopIteration call-carrier split
+
+- `typeflow/engine_stop_iteration_carriers.py::_expr_may_raise_stop_iteration` 将 Call、MethodCall、Invoke、NewObject 与 PlacementNew 的参数/kwstar carrier 和目标风险查询抽为独立 helper，主入口由 183 行降至 103 行；保留函数/type-object fallback、method/invoke 查询和 placement constructor/target 顺序。
+- 验证 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，精准回归 `195 passed / 5 subtests`，完整 TypeFlow `2,129 passed / 383 subtests`，提交 `bb35d5f1`。

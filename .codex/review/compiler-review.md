@@ -3129,6 +3129,12 @@ annotation value 和 direct-return path 协作者显式绑定，并收窄 nested
 - expected-index-call 批次完成后，全量 TypeFlow BasedPyright 最新快照为 `0 errors / 1,225 warnings / 0 notes`；精准回归为 `61 passed / 32 subtests`。
 - 该刷新只证明本轮 expected-index-call 职责边界收口未引入已覆盖行为回归；全仓 warnings、composition-root 迁移、特殊长函数和最终 PRE-013 门禁仍未宣称完成。
 
+### 2026-10-04 PRE-010 TypeFlow StopIteration call-carrier split
+
+- `typeflow/engine_stop_iteration_carriers.py::_expr_may_raise_stop_iteration` 已将 Call、MethodCall、Invoke、NewObject 与 PlacementNew 的共同参数/kwstar carrier 和目标风险查询抽为 `_call_like_expr_may_raise_stop_iteration`，主入口由 183 行降至 103 行。
+- 验证：compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`；StopIteration/placement/invoke/method 精准回归 `195 passed / 5 subtests`，完整 TypeFlow `2,129 passed / 383 subtests`。
+- 本批次保留参数与 kwstar 的短路顺序、函数 lookup、type-object fallback、method/invoke 风险查询和 placement constructor/target 顺序；不改变 HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+
 ### 2026-10-04 PRE-002 tools external-lifecycle workspace state contract
 
 - `tools/compiler_gate_steps/external_lifecycle_workspace_01.py` 不再把空的 `CompilerGateState` 作为动态服务定位器，而是声明局部 `_ExternalLifecycleWorkspaceState` Protocol，覆盖临时路径、执行回调、源码 payload、返回码、checks 与错误列表。
