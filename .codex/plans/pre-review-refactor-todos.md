@@ -6,7 +6,7 @@
 
 > 当前节奏：先处理可批量验证的 `typeflow/`、`tools/` 规范和 facade 边界，再处理高风险 composition root 与长函数；生成代码和 `lljit/` 子模块仍不在范围内。当前优先收口，复杂低收益项保留为明确 deferred。
 
-> 2026-10-04 当前快照：按本文件勾选条目统计已完成 `250 / 260` 项（约 `96.2%`）；TypeFlow 全量 BasedPyright 已降为 `0 errors / 2,228 warnings / 0 notes`，完整 TypeFlow 单元回归保持 `2,129 passed / 383 subtests`，warnings 继续按职责闭包批次收口。三大 composition root 完整 feature analyzer/lowerer/collaborator 迁移、特殊长函数/大模块拆分和最终 PRE-013 ABI/LLJIT/native 门禁仍未完成。
+> 2026-10-04 当前快照：按本文件勾选条目统计已完成 `250 / 260` 项（约 `96.2%`）；TypeFlow 全量 BasedPyright 已降为 `0 errors / 2,163 warnings / 0 notes`，完整 TypeFlow 单元回归保持 `2,129 passed / 383 subtests`，warnings 继续按职责闭包批次收口。三大 composition root 完整 feature analyzer/lowerer/collaborator 迁移、特殊长函数/大模块拆分和最终 PRE-013 ABI/LLJIT/native 门禁仍未完成。
 
 本次统计明确排除：
 
@@ -234,6 +234,7 @@ coding-standard findings 从 5,590 降至 4,788；Ruff（排除生成源）仍�
 - [x] `typeflow/engine_builtin_call_effects.py` 已将 builtin、sorted/min-max、iterable consumption、print 和 user-call effect 协作者收敛为显式局部 collaborators；目标 BasedPyright、Ruff、compileall 通过，builtin/call/iterable/StopIteration 精准回归 `262 passed / 45 subtests`，提交 `077ed0e6`。
 - [x] `typeflow/engine_allocation_calls.py` 已将 alloc/dealloc/slice、iterator protocol、named builtin call 和 keyword normalization 协作者收敛为显式局部 collaborators，并修正静态常量分支和诊断拼接；目标 BasedPyright、Ruff、compileall 通过，alloc/slice/iterator/named-call 精准回归 `278 passed / 42 subtests`，提交 `7d0312fd`。
 - [x] `typeflow/engine_method_surface.py` 已将 receiver surface、interface/class attribute、method summary 与 dispatch 协作者收敛为显式局部 collaborators；目标 BasedPyright、Ruff、compileall 通过，method/interface/readonly/summary 精准回归 `333 passed / 107 subtests`，提交 `f1d81270`。
+- [x] `typeflow/engine_literals_and_patterns.py` 已将 match binding、list/array/set/tuple/dict literal、hashability 与 ownership 协作者收敛为显式局部 collaborators，并收窄 tuple runtime constants；目标 BasedPyright、Ruff、compileall 通过，pattern/literal/hashability 精准回归 `84 passed / 3 subtests`，提交 `0bddc573`。
 - [x] `typeflow/engine_pattern_values.py` 已将 tuple/class pattern value、field binding 和 known-match 协作者收敛为显式局部 collaborators，并修正 None pattern 的不可达分支诊断；目标 BasedPyright `0 errors / 0 warnings`，pattern/match 精准回归 `104 passed / 3 subtests`，提交 `a78a9953`。
 - [x] `typeflow/engine_method_values.py` 已将 positional/named method receiver、type-object、interface slot、generic specialization 与 summary dispatch 协作者收敛为显式局部 collaborators，并清理诊断文案拼接；目标 BasedPyright `0 errors / 0 warnings`，method/type-object 精准回归 `96 passed`，提交 `d547ea04`。
 - [x] `typeflow/engine_type_object_builtins.py` 已将 type-object constructor、dict/len/iterator static metadata 与 class/interface dispatch 协作者收敛为显式局部 collaborators，并收窄 tuple runtime constants；目标 BasedPyright `0 errors / 0 warnings`，type-object/dict/len/iterator 精准回归 `97 passed / 10 subtests`，提交 `f13354ac`。

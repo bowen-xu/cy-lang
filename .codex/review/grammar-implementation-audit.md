@@ -1,5 +1,15 @@
 # Cy 语法设计实现审计
 
+### 2026-10-04 PRE-002 TypeFlow literals-and-patterns collaborator typing
+
+- `typeflow/engine_literals_and_patterns.py` 已将 match binding、list/array/set/tuple/dict literal、hashability 与 ownership 协作者收敛为显式局部 collaborators，并收窄 tuple runtime constants；目标 BasedPyright `0 errors / 0 warnings`，Ruff、compileall 与 pattern/literal/hashability 精准回归 `84 passed / 3 subtests`，提交 `0bddc573`。
+- 本批次只收口 literals-and-patterns 的类型/协作边界，不改变 match binding、容器 literal、hashability、ownership、语法定义、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+
+### 2026-10-04 PRE-002 TypeFlow collaborator batch regression refresh
+
+- literals-and-patterns 批次完成后，完整 TypeFlow 单元回归的最新已验证快照仍为 `2,129 passed / 383 subtests`；全量 BasedPyright 当前为 `0 errors / 2,163 warnings / 0 notes`。
+- 该刷新只证明本轮 literals-and-patterns 职责边界收口未引入已覆盖行为回归；全仓 warnings、composition-root 迁移、特殊长函数和最终 PRE-013 门禁仍未宣称完成。
+
 ### 2026-10-04 PRE-002 TypeFlow method-surface collaborator typing
 
 - `typeflow/engine_method_surface.py` 已将 receiver surface、interface/class attribute、method summary 与 dispatch 协作者收敛为显式局部 collaborators；目标 BasedPyright `0 errors / 0 warnings`，Ruff、compileall 与 method/interface/readonly/summary 精准回归 `333 passed / 107 subtests`，提交 `f1d81270`。
