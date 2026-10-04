@@ -96,25 +96,37 @@ class ReferenceAssignment:
     ) -> None:
         if receiver.type_set.is_top:
             return
+        is_slice_value = self._is_slice_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        single_container_element_storage = self._single_container_element_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        iterable_value_assignable_to_storage = self._iterable_value_assignable_to_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        iter_element_type_set = self._iter_element_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        iter_element_storage_type = self._iter_element_storage_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        check_sequence_index_assignable = self._check_sequence_index_assignable  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        check_int_index = self._check_int_index  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        value_assignable_to_storage = self._value_assignable_to_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        dict_receiver_key_value_types = self._dict_receiver_key_value_types  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_set_assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        check_hashable_value = self._check_hashable_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        tuple_index_assignment_is_valid = self._tuple_index_assignment_is_valid  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         invalid: list[TypeKey] = []
         for typ in receiver.type_set.members:
-            if self._is_slice_value(index):
+            if is_slice_value(index):
                 if typ.kind == TypeKind.LIST and typ.args:
-                    element_type = self._single_container_element_storage(
+                    element_type = single_container_element_storage(
                         receiver, TypeKind.LIST
                     ) or str(typ.args[0])
-                    if not self._iterable_value_assignable_to_storage(
+                    if not iterable_value_assignable_to_storage(
                         value, element_type
                     ):
-                        element_set = self._iter_element_type_set(value)
-                        element_storage = self._iter_element_storage_type(
+                        element_set = iter_element_type_set(value)
+                        element_storage = iter_element_storage_type(
                             value, element_set
                         )
                         raise TypeFlowError(
                             "list slice assignment cannot accept element type "
-                            f"{element_storage} for list element type {element_type}"
+                            + f"{element_storage} for list element type {element_type}"
                         )
-                elif not self._check_sequence_index_assignable(
+                elif not check_sequence_index_assignable(
                     receiver, typ, index, value
                 ):
                     raise TypeFlowError(f"slice assignment is not valid for {typ}")
@@ -133,15 +145,15 @@ class ReferenceAssignment:
                     TypeKind.REF,
                     TypeKind.VREF,
                     TypeKind.UREF,
-                } and self._check_sequence_index_assignable(
+                } and check_sequence_index_assignable(
                     receiver, typ, index, value
                 ):
                     continue
-                self._check_int_index(index, f"{typ} index assignment")
-                element_type = self._single_container_element_storage(
+                check_int_index(index, f"{typ} index assignment")
+                element_type = single_container_element_storage(
                     receiver, typ.kind
                 ) or str(typ.args[0])
-                if not self._value_assignable_to_storage(value, element_type):
+                if not value_assignable_to_storage(value, element_type):
                     raise TypeFlowError(
                         "cannot assign "
                         f"{value.type_set.to_storage_type()} to indexed element "
@@ -150,28 +162,28 @@ class ReferenceAssignment:
             elif typ.kind == TypeKind.CREF:
                 raise TypeFlowError("cannot assign through cref index")
             elif typ.kind == TypeKind.DICT and len(typ.args) == 2:
-                key_type_key, value_type_key = self._dict_receiver_key_value_types(
+                key_type_key, value_type_key = dict_receiver_key_value_types(
                     receiver, typ
                 )
                 key_type = str(key_type_key)
                 value_type = str(value_type_key)
-                if not self._type_set_assignable_to(index.type_set, key_type):
+                if not type_set_assignable_to(index.type_set, key_type):
                     raise TypeFlowError(
                         f"dict index assignment expects key type {key_type_key}, got "
                         f"{index.type_set.to_storage_type()}"
                     )
-                self._check_hashable_value(index, "dict key")
-                if not self._value_assignable_to_storage(value, value_type):
+                check_hashable_value(index, "dict key")
+                if not value_assignable_to_storage(value, value_type):
                     raise TypeFlowError(
                         "cannot assign "
                         f"{value.type_set.to_storage_type()} to dict value type "
                         f"{value_type_key}"
                     )
             elif typ.kind == TypeKind.SET and typ.args:
-                element_type = self._single_container_element_storage(
+                element_type = single_container_element_storage(
                     receiver, TypeKind.SET
                 ) or str(typ.args[0])
-                if not self._value_assignable_to_storage(value, element_type):
+                if not value_assignable_to_storage(value, element_type):
                     raise TypeFlowError(
                         "cannot assign "
                         f"{value.type_set.to_storage_type()} to set element type "
@@ -180,14 +192,14 @@ class ReferenceAssignment:
             elif typ.kind == TypeKind.TUPLE:
                 if (
                     allow_tuple_index_assignment
-                    and self._tuple_index_assignment_is_valid(typ, index, value)
+                    and tuple_index_assignment_is_valid(typ, index, value)
                 ):
                     continue
                 raise TypeFlowError(
                     "tuple index assignment is not supported for immutable tuple values"
                 )
             else:
-                if not self._check_sequence_index_assignable(
+                if not check_sequence_index_assignable(
                     receiver, typ, index, value
                 ):
                     invalid.append(typ)
