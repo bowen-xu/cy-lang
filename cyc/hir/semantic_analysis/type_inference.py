@@ -289,6 +289,34 @@ class TypeInferrer(
 
         return self._semantic_session.variant_target_analyzer.target_type(typ)
 
+    def check_variant_member_assignable(
+        self, declared: HirType, inferred: HirType
+    ) -> None:
+        """为 variant target analyzer 检查成员可赋值性。"""
+
+        self._check_assignable(declared, inferred)
+
+    @override
+    def _select_variant_member(
+        self, variant_type: HirType, value_type: HirType
+    ) -> int | None:
+        """委托 session-owned analyzer 选择 variant 成员。"""
+
+        resolved = self._resolve_type(variant_type)
+        if not isinstance(resolved, HirVariantType):
+            raise self._type_error_cls(
+                f"Expected variant member selection target, got {resolved}"
+            )
+        return self._semantic_session.variant_target_analyzer.select_member(
+            resolved, value_type
+        )
+
+    @override
+    def _storage_type_context(self, typ: HirType) -> HirType:
+        """委托 session-owned analyzer 递归转换 storage context。"""
+
+        return self._semantic_session.variant_target_analyzer.storage_type_context(typ)
+
     def check_explicit_protocol_impls(self, cls: HirClass) -> None:
         """检查类声明显式实现的协议。"""
 
