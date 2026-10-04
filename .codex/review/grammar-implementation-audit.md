@@ -1,5 +1,10 @@
 # Cy 语法设计实现审计
 
+### 2026-10-04 PRE-002 TypeFlow collaborator batches full regression
+
+- string/static-membership/static-container/map-filter/operator/dict-index-value 六个职责批次完成后，完整 TypeFlow 单元回归保持 `2,129 passed / 383 subtests`；该验证覆盖本轮静态类型/显式 collaborator 收口的统一行为边界。
+- 当前 TypeFlow 全量 BasedPyright 快照为 `0 errors / 3,490 warnings / 0 notes`；warnings 仍按职责闭包继续收口，未将全量 0/0 误报为完成。
+
 ### 2026-10-04 PRE-002 TypeFlow static-membership protocol closure
 
 - `typeflow/engine_static_membership.py` 已补齐 tuple/list/set、dict-view 与 iterator membership 的 Protocol 自递归契约，消除 TypeFlow 全量的 3 个真实 BasedPyright errors；Ruff、compileall 与 membership 精准回归 `107 passed`，提交 `51f499ff`。
