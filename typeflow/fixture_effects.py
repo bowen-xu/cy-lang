@@ -300,22 +300,25 @@ def _return_param_index_field(
 
 def _param_field_writes(items: object, param_names: tuple[str, ...]) -> dict[tuple[int, str], str]:
     writes: dict[tuple[int, str], str] = {}
+    iterable: Iterable[object]
     if isinstance(items, dict):
+        mapping = cast(dict[str, object], items)
         iterable = [
             {
                 "param": param_field.split(".", 1)[0],
                 "field": param_field.split(".", 1)[1],
                 "annotation": annotation,
             }
-            for param_field, annotation in items.items()
+            for param_field, annotation in mapping.items()
         ]
     else:
         iterable = cast(Iterable[object], items)
     for item in iterable:
         if isinstance(item, dict):
-            param = item.get("param", item.get("param_name"))
-            annotation = item.get("annotation", item.get("type"))
-            key = (_param_index(param, param_names), str(item["field"]))
+            record = cast(dict[str, object], item)
+            param = record.get("param", record.get("param_name"))
+            annotation = record.get("annotation", record.get("type"))
+            key = (_param_index(param, param_names), str(record["field"]))
             annotation = str(annotation)
         else:
             param, field, annotation = cast(tuple[object, object, object], item)
@@ -329,24 +332,27 @@ def _param_index_writes(
     items: object, param_names: tuple[str, ...]
 ) -> dict[tuple[int, object], str]:
     writes: dict[tuple[int, object], str] = {}
+    iterable: Iterable[object]
     if isinstance(items, dict):
+        mapping = cast(dict[str, object], items)
         iterable = [
             {
                 "param": param_index.split("[", 1)[0],
                 "index": _compact_index_marker(param_index.split("[", 1)[1].removesuffix("]")),
                 "annotation": annotation,
             }
-            for param_index, annotation in items.items()
+            for param_index, annotation in mapping.items()
         ]
     else:
         iterable = cast(Iterable[object], items)
     for item in iterable:
         if isinstance(item, dict):
-            param = item.get("param", item.get("param_name"))
-            annotation = item.get("annotation", item.get("type"))
+            record = cast(dict[str, object], item)
+            param = record.get("param", record.get("param_name"))
+            annotation = record.get("annotation", record.get("type"))
             key = (
                 _param_index(param, param_names),
-                _effect_index_marker(item["index"]),
+                _effect_index_marker(record["index"]),
             )
             annotation = str(annotation)
         else:
