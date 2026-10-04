@@ -94,6 +94,9 @@ class VariantTypeValues:
         storage_bindings: dict[str, str],
         explicit_count: int,
     ) -> None:
+        substitute_annotation = self._substitute_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        annotation_members = self._annotation_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_set_assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         bounds = class_def.type_param_bounds or {}
         for index, generic_name in enumerate(class_def.type_params):
             bound = bounds.get(generic_name)
@@ -101,10 +104,10 @@ class VariantTypeValues:
             if bound is None or binding is None:
                 continue
             resolved_bound = (
-                self._substitute_annotation(bound, storage_bindings) or bound
+                substitute_annotation(bound, storage_bindings) or bound
             )
-            binding_set = TypeSet.from_iterable(self._annotation_members(binding))
-            if self._type_set_assignable_to(binding_set, resolved_bound):
+            binding_set = TypeSet.from_iterable(annotation_members(binding))
+            if type_set_assignable_to(binding_set, resolved_bound):
                 continue
             source = (
                 "class type argument"
@@ -123,34 +126,39 @@ class VariantTypeValues:
         parts = raw_args.split("_")
         if len(parts) < expected_count:
             return ()
-        candidates = self._partition_mangled_type_args(parts, expected_count)
+        partition_mangled_type_args = self._partition_mangled_type_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        candidates = partition_mangled_type_args(parts, expected_count)
         return candidates[0] if candidates else ()
 
     def _partition_mangled_type_args(
         self: _VariantTypeValuesHost, parts: list[str], count: int
     ) -> list[tuple[str, ...]]:
+        mangled_type_arg_is_plausible = self._mangled_type_arg_is_plausible  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        partition_mangled_type_args = self._partition_mangled_type_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if count == 1:
             candidate = "_".join(parts)
             return (
-                [(candidate,)] if self._mangled_type_arg_is_plausible(candidate) else []
+                [(candidate,)] if mangled_type_arg_is_plausible(candidate) else []
             )
         result: list[tuple[str, ...]] = []
         for end in range(1, len(parts) - count + 2):
             head = "_".join(parts[:end])
-            if not self._mangled_type_arg_is_plausible(head):
+            if not mangled_type_arg_is_plausible(head):
                 continue
-            for tail in self._partition_mangled_type_args(parts[end:], count - 1):
+            for tail in partition_mangled_type_args(parts[end:], count - 1):
                 result.append((head, *tail))
         return result
 
     def _mangled_type_arg_is_plausible(
         self: _VariantTypeValuesHost, value: str
     ) -> bool:
+        resolve_annotation = self._resolve_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_class_by_name = self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         try:
-            parse_type(self._resolve_annotation(value) or value)
+            _ = parse_type(resolve_annotation(value) or value)
             return True
         except ValueError:
-            return self._lookup_class_by_name(value) is not None
+            return lookup_class_by_name(value) is not None
 
     def _substitute_function_annotations(
         self: _VariantTypeValuesHost,
@@ -159,88 +167,95 @@ class VariantTypeValues:
     ) -> FunctionDef:
         if not bindings:
             return function
+        substitute_annotation = self._substitute_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        substitute_ir_type_annotations = self._substitute_ir_type_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        substitute_declared_field_write_annotations = self._substitute_declared_field_write_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        substitute_declared_index_write_annotations = self._substitute_declared_index_write_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        substitute_declared_write_annotations = self._substitute_declared_write_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        substitute_declared_return_field_specs = self._substitute_declared_return_field_specs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        substitute_declared_global_write_annotations = self._substitute_declared_global_write_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         return replace(
             function,
             params=tuple(
                 replace(
                     param,
-                    annotation=self._substitute_annotation(param.annotation, bindings),
+                    annotation=substitute_annotation(param.annotation, bindings),
                 )
                 for param in function.params
             ),
             body=tuple(
-                self._substitute_ir_type_annotations(stmt, bindings)
+                substitute_ir_type_annotations(stmt, bindings)
                 for stmt in function.body
             ),
-            return_annotation=self._substitute_annotation(
+            return_annotation=substitute_annotation(
                 function.return_annotation, bindings
             ),
             generic_bindings={**function.generic_bindings, **bindings},
-            declared_param_field_writes=self._substitute_declared_field_write_annotations(
+            declared_param_field_writes=substitute_declared_field_write_annotations(
                 function.declared_param_field_writes,
                 bindings,
             ),
-            declared_maybe_param_field_writes=self._substitute_declared_field_write_annotations(
+            declared_maybe_param_field_writes=substitute_declared_field_write_annotations(
                 function.declared_maybe_param_field_writes,
                 bindings,
             ),
-            declared_param_index_writes=self._substitute_declared_index_write_annotations(
+            declared_param_index_writes=substitute_declared_index_write_annotations(
                 function.declared_param_index_writes,
                 bindings,
             ),
-            declared_maybe_param_index_writes=self._substitute_declared_index_write_annotations(
+            declared_maybe_param_index_writes=substitute_declared_index_write_annotations(
                 function.declared_maybe_param_index_writes,
                 bindings,
             ),
-            declared_param_field_index_writes=self._substitute_declared_write_annotations(
+            declared_param_field_index_writes=substitute_declared_write_annotations(
                 function.declared_param_field_index_writes,
                 bindings,
             ),
-            declared_maybe_param_field_index_writes=self._substitute_declared_write_annotations(
+            declared_maybe_param_field_index_writes=substitute_declared_write_annotations(
                 function.declared_maybe_param_field_index_writes,
                 bindings,
             ),
-            declared_param_index_field_writes=self._substitute_declared_write_annotations(
+            declared_param_index_field_writes=substitute_declared_write_annotations(
                 function.declared_param_index_field_writes,
                 bindings,
             ),
-            declared_maybe_param_index_field_writes=self._substitute_declared_write_annotations(
+            declared_maybe_param_index_field_writes=substitute_declared_write_annotations(
                 function.declared_maybe_param_index_field_writes,
                 bindings,
             ),
-            declared_param_field_index_field_writes=self._substitute_declared_write_annotations(
+            declared_param_field_index_field_writes=substitute_declared_write_annotations(
                 function.declared_param_field_index_field_writes,
                 bindings,
             ),
             declared_maybe_param_field_index_field_writes=(
-                self._substitute_declared_write_annotations(
+                substitute_declared_write_annotations(
                     function.declared_maybe_param_field_index_field_writes,
                     bindings,
                 )
             ),
-            declared_param_contained_field_writes=self._substitute_declared_field_write_annotations(
+            declared_param_contained_field_writes=substitute_declared_field_write_annotations(
                 function.declared_param_contained_field_writes,
                 bindings,
             ),
             declared_maybe_param_contained_field_writes=(
-                self._substitute_declared_field_write_annotations(
+                substitute_declared_field_write_annotations(
                     function.declared_maybe_param_contained_field_writes,
                     bindings,
                 )
             ),
-            declared_return_field_writes=self._substitute_declared_return_field_specs(
+            declared_return_field_writes=substitute_declared_return_field_specs(
                 function.declared_return_field_writes,
                 bindings,
             ),
-            declared_maybe_return_field_writes=self._substitute_declared_return_field_specs(
+            declared_maybe_return_field_writes=substitute_declared_return_field_specs(
                 function.declared_maybe_return_field_writes,
                 bindings,
             ),
-            declared_global_writes=self._substitute_declared_global_write_annotations(
+            declared_global_writes=substitute_declared_global_write_annotations(
                 function.declared_global_writes,
                 bindings,
             ),
-            declared_maybe_global_writes=self._substitute_declared_global_write_annotations(
+            declared_maybe_global_writes=substitute_declared_global_write_annotations(
                 function.declared_maybe_global_writes,
                 bindings,
             ),
@@ -252,13 +267,16 @@ class VariantTypeValues:
         receiver_type: TypeKey,
         class_def: ClassDef,
     ) -> FunctionDef:
+        is_ref_like_type = self._is_ref_like_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        class_type_arg_bindings = self._class_type_arg_bindings  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        substitute_function_annotations = self._substitute_function_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         candidate = receiver_type
-        if self._is_ref_like_type(candidate) and candidate.args:
+        if is_ref_like_type(candidate) and candidate.args:
             candidate = candidate.args[0]
-        bindings = self._class_type_arg_bindings(str(candidate), class_def)
+        bindings = class_type_arg_bindings(str(candidate), class_def)
         if not bindings:
             return method
-        return self._substitute_function_annotations(method, bindings)
+        return substitute_function_annotations(method, bindings)
 
     def _apply_constructor_effects(
         self: _VariantTypeValuesHost,
@@ -272,24 +290,33 @@ class VariantTypeValues:
         *,
         stop_iteration_only: bool = False,
     ) -> TypeEnv:
-        class_def = self._lookup_class_by_name(
-            self._resolve_import_alias_name(expr.class_name)
-        )
+        lookup_class_by_name = self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        resolve_import_alias_name = self._resolve_import_alias_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_methods = self._lookup_methods  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        complete_call_args = self._complete_call_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        complete_call_exprs = self._complete_call_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        prepare_method_call_candidates = self._prepare_method_call_candidates  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        method_key = self._method_key  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        function_may_raise_stop_iteration = self._function_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        solve_method_summary = self._solve_method_summary  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_summary_effects = self._apply_summary_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        summaries = self._summaries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        class_def = lookup_class_by_name(resolve_import_alias_name(expr.class_name))
         if class_def is None:
             return env
-        methods = self._lookup_methods(class_def, "__init__")
+        methods = lookup_methods(class_def, "__init__")
         if not methods:
             return env
         current = TypeEnv.unreachable()
         matched = False
         for init in methods:
-            ordered_tail = self._complete_call_args(init.params[1:], args, kwargs, env)
-            ordered_tail_exprs = self._complete_call_exprs(
+            ordered_tail = complete_call_args(init.params[1:], args, kwargs, env)
+            ordered_tail_exprs = complete_call_exprs(
                 init.params[1:], positional_exprs, kwarg_exprs
             )
             if ordered_tail is None or ordered_tail_exprs is None:
                 continue
-            prepared_candidates = self._prepare_method_call_candidates(
+            prepared_candidates = prepare_method_call_candidates(
                 init,
                 receiver,
                 ordered_tail,
@@ -301,23 +328,23 @@ class VariantTypeValues:
                 continue
             for specialized, narrowed_receiver, narrowed_tail in prepared_candidates:
                 call_args = [narrowed_receiver, *narrowed_tail]
-                key = self._method_key(class_def, specialized, call_args)
-                summary = self._summaries.get(key)
-                if stop_iteration_only and not self._function_may_raise_stop_iteration(
+                key = method_key(class_def, specialized, call_args)
+                summary = summaries.get(key)
+                if stop_iteration_only and not function_may_raise_stop_iteration(
                     specialized
                 ):
                     continue
                 if summary is None:
-                    self._solve_method_summary(
+                    _ = solve_method_summary(
                         class_def,
                         specialized,
                         narrowed_receiver,
                         narrowed_tail,
                         env=env,
                     )
-                    summary = self._summaries.get(key)
+                    summary = summaries.get(key)
                 if summary is not None:
-                    branch = self._apply_summary_effects(
+                    branch = apply_summary_effects(
                         summary, (expr, *ordered_tail_exprs), call_args, env
                     )
                     current = current.join(branch, max_members=self.max_variant_members)
@@ -327,7 +354,12 @@ class VariantTypeValues:
     def _infer_variant_cons(
         self: _VariantTypeValuesHost, expr: VariantCons, value: AbstractValue
     ) -> AbstractValue:
-        variant_type = self._resolve_annotation(expr.variant_type)
+        resolve_annotation = self._resolve_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_set_assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        narrow_type_set_to_annotation = self._narrow_type_set_to_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        variant_selected_ref_storage_upcast_assignable = self._variant_selected_ref_storage_upcast_assignable  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        check_assignable = self._check_assignable  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        variant_type = resolve_annotation(expr.variant_type)
         if variant_type is None:
             raise TypeFlowError("variant constructor requires an explicit variant type")
         storage = parse_type(variant_type)
@@ -344,41 +376,40 @@ class VariantTypeValues:
                 source_order_members
             ):
                 raise TypeFlowError(
-                    f"variant constructor selected index {expr.selected_index} is out of range "
-                    f"for {variant_type}"
+                    f"variant constructor selected index {expr.selected_index} is out of range for {variant_type}"
                 )
             selected_type = (
-                self._resolve_annotation(str(source_order_members[expr.selected_index]))
+                resolve_annotation(str(source_order_members[expr.selected_index]))
                 or source_order_members[expr.selected_index]
             )
             selected_type = parse_type(selected_type)
-            if self._type_set_assignable_to(
+            if type_set_assignable_to(
                 value.type_set,
                 str(selected_type),
                 allow_storage_container_variance=True,
             ):
-                active_set = self._narrow_type_set_to_annotation(
+                active_set = narrow_type_set_to_annotation(
                     value.type_set, str(selected_type)
                 )
-            elif self._variant_selected_ref_storage_upcast_assignable(
+            elif variant_selected_ref_storage_upcast_assignable(
                 value, selected_type
             ):
                 active_set = TypeSet.of(selected_type)
             else:
-                self._check_assignable(str(selected_type), value)
-                active_set = self._narrow_type_set_to_annotation(
+                check_assignable(str(selected_type), value)
+                active_set = narrow_type_set_to_annotation(
                     value.type_set, str(selected_type)
                 )
         else:
-            self._check_assignable(variant_type, value)
-            active_set = self._narrow_type_set_to_annotation(
+            check_assignable(variant_type, value)
+            active_set = narrow_type_set_to_annotation(
                 value.type_set, variant_type
             )
         if active_set.is_bottom:
             target = str(selected_type) if selected_type is not None else variant_type
+            source_type = value.type_set.to_storage_type()
             raise TypeFlowError(
-                f"cannot construct {variant_type} from {value.type_set.to_storage_type()} "
-                f"for {target}"
+                f"cannot construct {variant_type} from {source_type} for {target}"
             )
         constructed = AbstractValue.from_type_set(
             active_set,
@@ -397,6 +428,7 @@ class VariantTypeValues:
     def _variant_selected_ref_storage_upcast_assignable(
         self: _VariantTypeValuesHost, value: AbstractValue, selected_type: TypeKey
     ) -> bool:
+        type_assignable_to = self._type_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if (
             selected_type.kind not in {TypeKind.REF, TypeKind.CREF}
             or not selected_type.args
@@ -407,14 +439,17 @@ class VariantTypeValues:
         for member in value.type_set.members:
             if member.kind != selected_type.kind or not member.args:
                 return False
-            if not self._type_assignable_to(member.args[0], selected_type.args[0]):
+            if not type_assignable_to(member.args[0], selected_type.args[0]):
                 return False
         return True
 
     def _infer_unsafe_cast(
         self: _VariantTypeValuesHost, expr: UnsafeCast, value: AbstractValue
     ) -> AbstractValue:
-        target = self._resolve_annotation(expr.target_type)
+        resolve_annotation = self._resolve_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        unsafe_cast_source_can_be_reference = self._unsafe_cast_source_can_be_reference  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        validate_vref_annotation = self._validate_vref_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        target = resolve_annotation(expr.target_type)
         if target is None:
             raise TypeFlowError("unsafe_cast target type must be explicit")
         target_type = parse_type(target)
@@ -424,7 +459,7 @@ class VariantTypeValues:
         if target_type.kind == TypeKind.UREF and value.type_set.is_top:
             return AbstractValue.of_type(target, origin=f"unsafe_cast {target}")
         if target_type.kind == TypeKind.UREF:
-            if not self._unsafe_cast_source_can_be_reference(value):
+            if not unsafe_cast_source_can_be_reference(value):
                 raise TypeFlowError(
                     f"cannot unsafe_cast {value.type_set.to_storage_type()} to uref"
                 )
@@ -443,12 +478,12 @@ class VariantTypeValues:
             target_type.kind in {TypeKind.REF, TypeKind.CREF, TypeKind.VREF}
             and target_type.args
         ):
-            if not self._unsafe_cast_source_can_be_reference(value):
+            if not unsafe_cast_source_can_be_reference(value):
                 raise TypeFlowError(
                     f"cannot unsafe_cast {value.type_set.to_storage_type()} to {target}"
                 )
             if target_type.kind == TypeKind.VREF:
-                self._validate_vref_annotation(target)
+                validate_vref_annotation(target)
             return AbstractValue.of_type(
                 target,
                 object_ids=value.object_ids,
@@ -484,8 +519,9 @@ class VariantTypeValues:
     def _infer_type_of(
         self: _VariantTypeValuesHost, expr: TypeOf, env: TypeEnv
     ) -> AbstractValue:
+        type_of_value = self._type_of_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         value = self.infer_expr(expr.expr, env)
-        return self._type_of_value(value, env)
+        return type_of_value(value, env)
 
     def _infer_type_is_expr(
         self: _VariantTypeValuesHost,
@@ -493,14 +529,16 @@ class VariantTypeValues:
         value: AbstractValue,
         env: TypeEnv | None = None,
     ) -> AbstractValue:
+        annotation_members = self._annotation_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_is_subject_type_set = self._type_is_subject_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if value.type_set.is_bottom:
             return AbstractValue.bottom()
         if value.type_set.is_top:
             return AbstractValue.of_type("bool", origin=f"type is {expr.type_name}")
-        target = TypeSet.from_iterable(self._annotation_members(expr.type_name))
+        target = TypeSet.from_iterable(annotation_members(expr.type_name))
         if target.is_bottom:
             return AbstractValue.bottom()
-        current = self._type_is_subject_type_set(value, env)
+        current = type_is_subject_type_set(value, env)
         if current.meet(target) == current:
             return AbstractValue.of_type(
                 "bool", const_value=True, origin=f"type is {expr.type_name}"
