@@ -35,7 +35,7 @@ class _OperatorsHost(Protocol):
     """operator inference 与 ownership effect 所需的最小宿主契约。"""
 
     max_variant_members: int
-    _next_container_site = 0
+    _next_container_site: int
     _effect_stack: list[EffectContext]
     _lambda_defs: dict[str, tuple[FunctionDef, TypeEnv]]
     _lambda_captures: dict[str, frozenset[str]]
@@ -112,9 +112,15 @@ class Operators:
     def _param_child_delete_path(
         self: _OperatorsHost, expr: Expr
     ) -> tuple[object, ...] | None:
+        field_index_param_field_access_path = self._field_index_param_field_access_path  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        param_child_delete_index_marker = self._param_child_delete_index_marker  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        field_index_field_access_path = self._field_index_field_access_path  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        index_param_field_access_path = self._index_param_field_access_path  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        index_field_access_path = self._index_field_access_path  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        field_access_path = self._field_access_path  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if isinstance(expr, FieldAccess):
             root, container_path, index_param_name, field_path = (
-                self._field_index_param_field_access_path(expr)
+                field_index_param_field_access_path(expr)
             )
             if (
                 root is not None
@@ -122,7 +128,7 @@ class Operators:
                 and index_param_name is not None
                 and field_path
             ):
-                index_marker = self._param_child_delete_index_marker(index_param_name)
+                index_marker = param_child_delete_index_marker(index_param_name)
                 if index_marker is not None:
                     return (
                         "field_index_field",
@@ -132,7 +138,7 @@ class Operators:
                         field_path,
                     )
             root, container_path, index_value, field_path = (
-                self._field_index_field_access_path(expr)
+                field_index_field_access_path(expr)
             )
             if root is not None and container_path and field_path:
                 return (
@@ -142,57 +148,63 @@ class Operators:
                     index_value,
                     field_path,
                 )
-            root, index_param_name, field_path = self._index_param_field_access_path(
+            root, index_param_name, field_path = index_param_field_access_path(
                 expr
             )
             if root is not None and index_param_name is not None and field_path:
-                index_marker = self._param_child_delete_index_marker(index_param_name)
+                index_marker = param_child_delete_index_marker(index_param_name)
                 if index_marker is not None:
                     return ("index_field", root.name, index_marker, field_path)
-            root, index_value, field_path = self._index_field_access_path(expr)
+            root, index_value, field_path = index_field_access_path(expr)
             if root is not None and field_path:
                 return ("index_field", root.name, index_value, field_path)
-            root, field_path = self._field_access_path(expr)
+            root, field_path = field_access_path(expr)
             if root is not None and field_path:
                 return ("field", root.name, field_path)
             return None
         if isinstance(expr, IndexAccess):
             if isinstance(expr.receiver, Name) and isinstance(expr.index, Name):
-                index_marker = self._param_child_delete_index_marker(expr.index.name)
+                index_marker = param_child_delete_index_marker(expr.index.name)
                 if index_marker is not None:
                     return ("index", expr.receiver.name, index_marker)
             if isinstance(expr.receiver, Name) and isinstance(expr.index, Literal):
                 return ("index", expr.receiver.name, expr.index.value)
             if isinstance(expr.index, Name):
-                root, field_path = self._field_access_path(expr.receiver)
-                index_marker = self._param_child_delete_index_marker(expr.index.name)
+                root, field_path = field_access_path(expr.receiver)
+                index_marker = param_child_delete_index_marker(expr.index.name)
                 if root is not None and field_path and index_marker is not None:
                     return ("field_index", root.name, field_path, index_marker)
             if isinstance(expr.index, Literal):
-                root, field_path = self._field_access_path(expr.receiver)
+                root, field_path = field_access_path(expr.receiver)
                 if root is not None and field_path:
                     return ("field_index", root.name, field_path, expr.index.value)
         return None
 
     def _record_stop_iteration_raise(self: _OperatorsHost) -> None:
-        if self._effect_stack:
-            self._effect_stack[-1].record_stop_iteration()
+        effect_stack = self._effect_stack  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        if effect_stack:
+            effect_stack[-1].record_stop_iteration()
 
     def _escape_value(
         self: _OperatorsHost,
         value: AbstractValue,
         env: TypeEnv,
         *,
-        visited_callables: frozenset[str] = frozenset(),
-        visited_values: frozenset[int] = frozenset(),
+        visited_callables: frozenset[str] | None = None,
+        visited_values: frozenset[int] | None = None,
     ) -> TypeEnv:
+        escape_value = self._escape_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lambda_defs = self._lambda_defs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lambda_captures = self._lambda_captures  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        visited_callables = frozenset() if visited_callables is None else visited_callables
+        visited_values = frozenset() if visited_values is None else visited_values
         value_id = id(value)
         if value_id in visited_values:
             return env
         next_values = frozenset((*visited_values, value_id))
         current = env.escape_value(value)
         for _, child_value in env.static_child_values(value):
-            current = self._escape_value(
+            current = escape_value(
                 child_value,
                 current,
                 visited_callables=visited_callables,
@@ -202,27 +214,27 @@ class Operators:
             binding = current.lookup(target)
             if binding is None or not binding.initialized or binding.deleted:
                 continue
-            current = self._escape_value(
+            current = escape_value(
                 binding.value,
                 current,
                 visited_callables=visited_callables,
                 visited_values=next_values,
             )
         for callable_id in sorted(value.callable_ids - visited_callables):
-            lambda_def = self._lambda_defs.get(callable_id)
+            lambda_def = lambda_defs.get(callable_id)
             if lambda_def is None:
                 continue
             _, captured_env = lambda_def
             next_visited = frozenset((*visited_callables, callable_id))
             for capture_name in sorted(
-                self._lambda_captures.get(callable_id, frozenset())
+                lambda_captures.get(callable_id, frozenset())
             ):
                 binding = captured_env.lookup(capture_name)
                 if binding is None:
                     continue
                 if not binding.initialized or binding.deleted:
                     continue
-                current = self._escape_value(
+                current = escape_value(
                     binding.value,
                     current,
                     visited_callables=next_visited,
@@ -238,15 +250,26 @@ class Operators:
         *,
         site_key: str | None = None,
     ) -> AbstractValue:
+        infer_identity_op = self._infer_identity_op  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_membership_op = self._infer_membership_op  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_tuple_concat_op = self._infer_tuple_concat_op  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_list_concat_op = self._infer_list_concat_op  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        binop_candidate_types = self._binop_candidate_types  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        binop_result_type = self._binop_result_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_binop_const = self._static_binop_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        ref_pointer_arithmetic_value = self._ref_pointer_arithmetic_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_class_binop_overload = self._infer_class_binop_overload  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_class_reflected_binop_overload = self._infer_class_reflected_binop_overload  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_equality_result = self._static_equality_result  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if op in {"is", "is not"}:
-            return self._infer_identity_op(op, left, right)
+            return infer_identity_op(op, left, right)
         if op in {"in", "not in"}:
-            return self._infer_membership_op(op, left, right)
+            return infer_membership_op(op, left, right)
         if op == "+":
-            tuple_concat = self._infer_tuple_concat_op(left, right)
+            tuple_concat = infer_tuple_concat_op(left, right)
             if tuple_concat is not None:
                 return tuple_concat
-            list_concat = self._infer_list_concat_op(left, right, site_key=site_key)
+            list_concat = infer_list_concat_op(left, right, site_key=site_key)
             if list_concat is not None:
                 return list_concat
         if left.type_set.is_top or right.type_set.is_top:
@@ -254,14 +277,14 @@ class Operators:
         result = AbstractValue.bottom()
         invalid: list[tuple[TypeKey, TypeKey]] = []
         for left_type in left.type_set.members:
-            for expanded_left_type in self._binop_candidate_types(left_type):
+            for expanded_left_type in binop_candidate_types(left_type):
                 for right_type in right.type_set.members:
-                    for expanded_right_type in self._binop_candidate_types(right_type):
-                        resolved = self._binop_result_type(
+                    for expanded_right_type in binop_candidate_types(right_type):
+                        resolved = binop_result_type(
                             op, expanded_left_type, expanded_right_type
                         )
                         if resolved is not None:
-                            const_value = self._static_binop_const(
+                            const_value = static_binop_const(
                                 op,
                                 left,
                                 expanded_left_type,
@@ -269,7 +292,7 @@ class Operators:
                                 expanded_right_type,
                                 resolved,
                             )
-                            pointer_arithmetic = self._ref_pointer_arithmetic_value(
+                            pointer_arithmetic = ref_pointer_arithmetic_value(
                                 op,
                                 left,
                                 expanded_left_type,
@@ -292,11 +315,11 @@ class Operators:
                                 max_members=self.max_variant_members,
                             )
                             continue
-                        overloaded = self._infer_class_binop_overload(
+                        overloaded = infer_class_binop_overload(
                             op, left, expanded_left_type, right, expanded_right_type
                         )
                         if overloaded is None:
-                            overloaded = self._infer_class_reflected_binop_overload(
+                            overloaded = infer_class_reflected_binop_overload(
                                 op,
                                 left,
                                 expanded_left_type,
@@ -315,7 +338,7 @@ class Operators:
                 f"operator '{op}' is not valid for possible type pair(s): {pairs}"
             )
         if op in {"==", "!="}:
-            compared = self._static_equality_result(left, None, right, None)
+            compared = static_equality_result(left, None, right, None)
             if compared is not UNKNOWN_CONST:
                 return AbstractValue.of_type(
                     "bool",
@@ -329,7 +352,7 @@ class Operators:
         op: str,
         left: AbstractValue,
         left_type: TypeKey,
-        right: AbstractValue,
+        _right: AbstractValue,
         right_type: TypeKey,
         resolved: str,
     ) -> AbstractValue | None:
@@ -354,7 +377,8 @@ class Operators:
     def _infer_identity_op(
         self: _OperatorsHost, op: str, left: AbstractValue, right: AbstractValue
     ) -> AbstractValue:
-        const_value = self._static_identity_result(left, right)
+        static_identity_result = self._static_identity_result  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        const_value = static_identity_result(left, right)
         if const_value is not UNKNOWN_CONST and op == "is not":
             const_value = not const_value
         return AbstractValue.of_type(
@@ -364,6 +388,7 @@ class Operators:
     def _static_identity_result(
         self: _OperatorsHost, left: AbstractValue, right: AbstractValue
     ) -> object:
+        static_reference_identity = self._static_reference_identity  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if left.type_set.is_top or right.type_set.is_top:
             return UNKNOWN_CONST
         if left.type_set.is_bottom or right.type_set.is_bottom:
@@ -381,8 +406,8 @@ class Operators:
                 and right_type.kind == TypeKind.TYPE_OBJECT
             ):
                 return left_type == right_type
-        left_identity = self._static_reference_identity(left)
-        right_identity = self._static_reference_identity(right)
+        left_identity = static_reference_identity(left)
+        right_identity = static_reference_identity(right)
         if left_identity is not None and right_identity is not None:
             return left_identity == right_identity
         if (
@@ -396,9 +421,10 @@ class Operators:
     def _static_reference_identity(
         self: _OperatorsHost, value: AbstractValue
     ) -> tuple[str, object] | None:
+        is_ref_like_type = self._is_ref_like_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if value.type_set.is_top or value.type_set.is_bottom:
             return None
-        if not all(self._is_ref_like_type(member) for member in value.type_set.members):
+        if not all(is_ref_like_type(member) for member in value.type_set.members):
             return None
         identities: set[tuple[str, object]] = set()
         identities.update(("ref", target) for target in value.ref_targets)
@@ -413,6 +439,10 @@ class Operators:
         *,
         site_key: str | None = None,
     ) -> AbstractValue | None:
+        binop_candidate_types = self._binop_candidate_types  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_list_entries = self._static_list_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        values_local_ref_targets = self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        values_contained_object_ids = self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if left.type_set.is_top or right.type_set.is_top:
             return None
         if left.type_set.is_bottom or right.type_set.is_bottom:
@@ -420,9 +450,9 @@ class Operators:
         element_set = TypeSet.bottom()
         saw_pair = False
         for left_type in left.type_set.members:
-            for expanded_left_type in self._binop_candidate_types(left_type):
+            for expanded_left_type in binop_candidate_types(left_type):
                 for right_type in right.type_set.members:
-                    for expanded_right_type in self._binop_candidate_types(right_type):
+                    for expanded_right_type in binop_candidate_types(right_type):
                         if (
                             expanded_left_type.kind != TypeKind.LIST
                             or expanded_right_type.kind != TypeKind.LIST
@@ -446,25 +476,26 @@ class Operators:
             if element_set.is_bottom or element_set.is_top
             else element_set.to_storage_type()
         )
-        left_entries = self._static_list_entries(left)
-        right_entries = self._static_list_entries(right)
+        left_entries = static_list_entries(left)
+        right_entries = static_list_entries(right)
         entries = (
             None
             if left_entries is None or right_entries is None
             else (*left_entries, *right_entries)
         )
         if site_key is None:
-            object_id = f"list_concat{self._next_container_site}"
-            self._next_container_site += 1
+            next_container_site = self._next_container_site  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            object_id = f"list_concat{next_container_site}"
+            self._next_container_site = next_container_site + 1  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         else:
             object_id = f"list_concat:{site_key}"
         return AbstractValue.of_type(
             f"list[{element_storage}]",
             object_ids=(object_id,),
-            local_ref_targets=self._values_local_ref_targets(
+            local_ref_targets=values_local_ref_targets(
                 entries if entries is not None else (left, right)
             ),
-            contained_object_ids=self._values_contained_object_ids(
+            contained_object_ids=values_contained_object_ids(
                 entries if entries is not None else (left, right)
             ),
             const_value=entries if entries is not None else UNKNOWN_CONST,
@@ -474,6 +505,11 @@ class Operators:
     def _infer_tuple_concat_op(
         self: _OperatorsHost, left: AbstractValue, right: AbstractValue
     ) -> AbstractValue | None:
+        binop_candidate_types = self._binop_candidate_types  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_tuple_search_entries_for_value = self._static_tuple_search_entries_for_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        values_local_ref_targets = self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        values_contained_object_ids = self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        tuple_const_from_values = self._tuple_const_from_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if left.type_set.is_top or right.type_set.is_top:
             return None
         if left.type_set.is_bottom or right.type_set.is_bottom:
@@ -481,9 +517,9 @@ class Operators:
         result_set = TypeSet.bottom()
         saw_pair = False
         for left_type in left.type_set.members:
-            for expanded_left_type in self._binop_candidate_types(left_type):
+            for expanded_left_type in binop_candidate_types(left_type):
                 for right_type in right.type_set.members:
-                    for expanded_right_type in self._binop_candidate_types(right_type):
+                    for expanded_right_type in binop_candidate_types(right_type):
                         if (
                             expanded_left_type.kind != TypeKind.TUPLE
                             or expanded_right_type.kind != TypeKind.TUPLE
@@ -504,8 +540,8 @@ class Operators:
                         )
         if not saw_pair:
             return None
-        left_entries = self._static_tuple_search_entries_for_value(left)
-        right_entries = self._static_tuple_search_entries_for_value(right)
+        left_entries = static_tuple_search_entries_for_value(left)
+        right_entries = static_tuple_search_entries_for_value(right)
         entries = (
             None
             if left_entries is None or right_entries is None
@@ -513,17 +549,17 @@ class Operators:
         )
         value = AbstractValue.from_type_set(
             result_set,
-            local_ref_targets=self._values_local_ref_targets(
+            local_ref_targets=values_local_ref_targets(
                 entries if entries is not None else (left, right)
             ),
-            contained_object_ids=self._values_contained_object_ids(
+            contained_object_ids=values_contained_object_ids(
                 entries if entries is not None else (left, right)
             ),
             origin="tuple concat",
         )
         return replace(
             value,
-            const_value=self._tuple_const_from_values(entries)
+            const_value=tuple_const_from_values(entries)
             if entries is not None
             else UNKNOWN_CONST,
         )
@@ -531,12 +567,13 @@ class Operators:
     def _static_tuple_search_entries_for_value(
         self: _OperatorsHost, value: AbstractValue
     ) -> tuple[AbstractValue, ...] | None:
+        static_tuple_search_entries = self._static_tuple_search_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if not value.type_set.is_singleton:
             return None
         typ = value.type_set.singleton
         if typ is None or typ.kind != TypeKind.TUPLE:
             return None
-        return self._static_tuple_search_entries(value, typ)
+        return static_tuple_search_entries(value, typ)
 
     def _binop_candidate_types(
         self: _OperatorsHost, typ: TypeKey
