@@ -3365,3 +3365,7 @@ annotation value 和 direct-return path 协作者显式绑定，并收窄 nested
 
 - EH catch field/object emission 对 `_bind_mir_var` 与 `_store` 的返回结果改为显式消费，保持 caught object 字段顺序、cleanup state 与 zero-cost EH ABI。
 - 验证：目标 BasedPyright、Ruff、compileall 通过，EH codegen/ABI 回归 `901 passed / 50 subtests`，提交 `ad304292`。
+### 2026-10-05 PRE-001 codegen value trap result contract
+
+- value codegen 的 null/false trap 分支显式消费 `_cbranch` 与 `_unreachable` 返回结果，保持 trap/ok block 结构和 runtime panic ABI。
+- 验证：目标 BasedPyright、Ruff、compileall 通过，values 回归 `12 passed / 16 subtests`，提交 `374a2314`。

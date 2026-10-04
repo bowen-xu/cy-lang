@@ -4015,3 +4015,7 @@ zero-cost EH 或 LLJIT/native ABI。
 
 - EH catch field/object emission 的 bind/store helper 结果已显式消费，未改变 zero-cost EH、caught payload 或 ABI 布局。
 - 目标 BasedPyright、Ruff、compileall 与 EH codegen/ABI `901 passed / 50 subtests` 通过，提交 `ad304292`。
+### 2026-10-05 PRE-001 codegen value trap result contract
+
+- null/false trap lowering 的 branch/unreachable helper 结果已显式消费，未改变 panic 路径或 native IR 控制流。
+- 目标 BasedPyright、Ruff、compileall 与 values `12 passed / 16 subtests` 通过，提交 `374a2314`。

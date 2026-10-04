@@ -7,6 +7,8 @@
 > 追加快照（2026-10-05）：callable closure/thunk emission 结果消费批次完成后，当前为 `299 / 307` 项（约 `97.4%`），提交 `daa63236`。
 >
 > 追加快照（2026-10-05）：EH catch codegen 结果消费批次完成后，当前为 `300 / 308` 项（约 `97.4%`），提交 `ad304292`；EH codegen/ABI 回归 `901 passed / 50 subtests`。
+>
+> 追加快照（2026-10-05）：value codegen trap 结果消费批次完成后，当前为 `301 / 309` 项（约 `97.4%`），提交 `374a2314`。
 
 > 审计日期：2026-10-03
 > 状态：核心 `cyc/`、`typeflow/`、`tools/` 的 coding-standard 与主要行为门禁已收口；本轮继续完成 HIR 声明分派和 TypeFlow summary binding 职责拆分。composition root 完整迁移、特殊长函数、全仓 BasedPyright 0/0 与最终架构收口仍保留为明确待办
@@ -452,6 +454,7 @@ composition-root 收口重新纳入待办；先以窄类型边界和结构门禁
 - [x] vref wrapper codegen 的 `_ret_void`、`_ret` 与 `_store` 结果已显式消费；目标 BasedPyright、Ruff、compileall 通过，vref wrapper/table structure 回归 `16 passed / 38 subtests`，提交 `07564aa3`。
 - [x] codegen closure capture 与 callable thunk 的 `_store`/`_ret` 返回结果已显式消费；目标 BasedPyright、Ruff、compileall 通过，call-codegen/callable-storage 回归 `210 passed / 36 subtests`，提交 `daa63236`。
 - [x] EH catch codegen 的 `_bind_mir_var` 与 `_store` 返回结果已显式消费；目标 BasedPyright、Ruff、compileall 通过，EH codegen/ABI 回归 `901 passed / 50 subtests`，提交 `ad304292`。
+- [x] value codegen 的 null/false trap `_cbranch` 与 `_unreachable` 结果已显式消费；目标 BasedPyright、Ruff、compileall 通过，values 回归 `12 passed / 16 subtests`，提交 `374a2314`。
 - [x] 真实递归算法闭包可以保留在同一个 analyzer 内；各批次只拆分外围编排，不为减少 MRO 机械拆散递归环。
 - [ ] facade 只创建 collaborators、传递显式上下文并做 dispatch；不得继续作为所有 feature 的隐式 `self` 服务定位器。
 
