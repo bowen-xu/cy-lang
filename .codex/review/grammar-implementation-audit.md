@@ -1,5 +1,10 @@
 # Cy 语法设计实现审计
 
+### 2026-10-04 PRE-002 TypeFlow callable-values collaborator boundary
+
+- `typeflow/engine_callable_values.py` 的 callable invoke、type-object effects、summary materialization 与 callable storage 协作者已显式绑定，并清理诊断文案拼接；BasedPyright、Ruff、compileall 通过，callable/type-object/invoke 精准回归 `236 passed / 229 subtests`，提交 `75396a0d`。
+- 本批次只收口 callable/type-object value 的 host collaborator 和诊断文案边界，不改变 callable ABI、summary effects、ownership、语法定义、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+
 ### 2026-10-04 PRE-002 TypeFlow fixture-effects mapping boundary
 
 - `typeflow/fixture_effects.py` 的 fixture field/index write mapping 已收窄为显式 `dict[str, object]` 与 `Iterable[object]` 边界；BasedPyright、Ruff、compileall 通过，fixture/effect 精准回归 `236 passed / 10 subtests`，提交 `b1b175d4`。
