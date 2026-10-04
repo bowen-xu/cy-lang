@@ -187,6 +187,47 @@ class ExpressionDispatch:
         self: _ExpressionDispatchHost, expr: Expr, env: TypeEnv
     ) -> AbstractValue:
         """提供 TypeFlow 的 infer_expr 操作。"""
+        infer_list_literal = self._infer_list_literal  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_array_literal = self._infer_array_literal  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_set_literal = self._infer_set_literal  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_tuple_literal = self._infer_tuple_literal  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_dict_literal = self._infer_dict_literal  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_tuple_pattern = self._infer_tuple_pattern_match  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_class_pattern = self._infer_class_pattern_match  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_literal_pattern = self._infer_literal_pattern_match  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_lambda = self._infer_lambda  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_local_function = self._infer_local_function  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_call_args = self._infer_call_args_and_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_kwarg_unpacks = self._infer_kwarg_unpacks  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        kwarg_unpack_exprs = self._kwarg_unpack_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_new_object = self._infer_new_object_with_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_placement_new = self._infer_placement_new  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_placement_array = self._infer_placement_array  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_field_access = self._infer_field_access  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_method_call = self._infer_method_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_index_access = self._infer_index_access  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_slice = self._infer_slice_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_invoke = self._infer_invoke  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_ref_of = self._infer_ref_of  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_deref = self._infer_deref  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_function_value = self._static_function_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        reject_deallocated = self._reject_deallocated_region_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_type_of = self._infer_type_of  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        resolve_annotation = self._resolve_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        check_type_visible = self._check_type_visible  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        closed_type_name = self._closed_type_literal_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_variant = self._infer_variant_cons  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_unsafe_cast = self._infer_unsafe_cast  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_type_is = self._infer_type_is_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_has_attr = self._infer_has_attr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_isinstance = self._infer_isinstance_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_short_circuit = self._infer_short_circuit_boolop  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        read_cref = self._read_cref_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        read_ref_like = self._read_ref_like_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_binop = self._infer_binop  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_unary = self._infer_unaryop  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_conditional = self._infer_conditional_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_call_named = self._infer_call_named  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if not env.reachable:
             return AbstractValue.bottom()
         if isinstance(expr, BoolLiteral):
@@ -194,65 +235,65 @@ class ExpressionDispatch:
                 "bool", const_value=expr.value, origin=str(expr)
             )
         if isinstance(expr, ListLiteral):
-            return self._infer_list_literal(expr, env)
+            return infer_list_literal(expr, env)
         if isinstance(expr, ArrayLiteral):
-            return self._infer_array_literal(expr, env)
+            return infer_array_literal(expr, env)
         if isinstance(expr, SetLiteral):
-            return self._infer_set_literal(expr, env)
+            return infer_set_literal(expr, env)
         if isinstance(expr, TupleLiteral):
-            return self._infer_tuple_literal(expr, env)
+            return infer_tuple_literal(expr, env)
         if isinstance(expr, DictLiteral):
-            return self._infer_dict_literal(expr, env)
+            return infer_dict_literal(expr, env)
         if isinstance(expr, TuplePatternMatch):
-            return self._infer_tuple_pattern_match(expr, env)
+            return infer_tuple_pattern(expr, env)
         if isinstance(expr, ClassPatternMatch):
-            return self._infer_class_pattern_match(expr, env)
+            return infer_class_pattern(expr, env)
         if isinstance(expr, LiteralPatternMatch):
-            return self._infer_literal_pattern_match(expr, env)
+            return infer_literal_pattern(expr, env)
         if isinstance(expr, LambdaExpr):
-            return self._infer_lambda(expr, env)
+            return infer_lambda(expr, env)
         if isinstance(expr, LocalFunctionExpr):
-            return self._infer_local_function(expr, env)
+            return infer_local_function(expr, env)
         if isinstance(expr, Literal):
             return AbstractValue.of_type(
                 literal_type(expr.value), const_value=expr.value, origin=str(expr)
             )
         if isinstance(expr, NewObject):
-            args, arg_exprs = self._infer_call_args_and_exprs(expr.args, env)
+            args, arg_exprs = infer_call_args(expr.args, env)
             kwargs = tuple(
                 (name, self.infer_expr(value, env)) for name, value in expr.kwargs
             )
             kwarg_exprs = tuple(expr.kwargs)
-            kwargs = (*kwargs, *self._infer_kwarg_unpacks(expr.kwarg_unpacks, env))
+            kwargs = (*kwargs, *infer_kwarg_unpacks(expr.kwarg_unpacks, env))
             kwarg_exprs = (
                 *kwarg_exprs,
-                *self._kwarg_unpack_exprs(expr.kwarg_unpacks, env),
+                *kwarg_unpack_exprs(expr.kwarg_unpacks, env),
             )
-            return self._infer_new_object_with_values(
+            return infer_new_object(
                 expr, args, kwargs, env, tuple(arg_exprs), kwarg_exprs
             )
         if isinstance(expr, PlacementNew):
-            return self._infer_placement_new(expr, env)
+            return infer_placement_new(expr, env)
         if isinstance(expr, PlacementArray):
-            return self._infer_placement_array(expr, env)
+            return infer_placement_array(expr, env)
         if isinstance(expr, FieldAccess):
-            return self._infer_field_access(expr, env)
+            return infer_field_access(expr, env)
         if isinstance(expr, MethodCall):
-            return self._infer_method_call(expr, env)
+            return infer_method_call(expr, env)
         if isinstance(expr, IndexAccess):
-            return self._infer_index_access(expr, env)
+            return infer_index_access(expr, env)
         if isinstance(expr, SliceExpr):
-            return self._infer_slice_expr(expr, env)
+            return infer_slice(expr, env)
         if isinstance(expr, Invoke):
-            return self._infer_invoke(expr, env)
+            return infer_invoke(expr, env)
         if isinstance(expr, RefOf):
-            return self._infer_ref_of(expr, env)
+            return infer_ref_of(expr, env)
         if isinstance(expr, Deref):
-            return self._infer_deref(expr, env)
+            return infer_deref(expr, env)
         if isinstance(expr, Name):
             binding = env.lookup(expr.name)
             if binding is None or not binding.initialized:
-                function_value = self._static_function_value(expr.name)
+                function_value = static_function_value(expr.name)
                 if function_value is not None:
                     return function_value
                 raise TypeFlowError(f"name '{expr.name}' is not definitely initialized")
@@ -262,64 +303,64 @@ class ExpressionDispatch:
                 )
             if binding.moved:
                 raise TypeFlowError(f"binding '{expr.name}' has been moved")
-            return self._reject_deallocated_region_value(
+            return reject_deallocated(
                 binding.value, env, f"name '{expr.name}'"
             )
         if isinstance(expr, Move):
             raise TypeFlowError("move expression requires statement context")
         if isinstance(expr, TypeOf):
-            return self._infer_type_of(expr, env)
+            return infer_type_of(expr, env)
         if isinstance(expr, TypeLiteral):
-            resolved = self._resolve_annotation(expr.type_name)
+            resolved = resolve_annotation(expr.type_name)
             if resolved is None:
                 raise TypeFlowError(f"unknown type annotation '{expr.type_name}'")
-            self._check_type_visible(parse_type(resolved))
-            resolved = self._closed_type_literal_name(resolved)
+            check_type_visible(parse_type(resolved))
+            resolved = closed_type_name(resolved)
             return AbstractValue.of_type(
                 f"type[{resolved}]",
                 const_value=resolved,
                 origin=f"type literal {resolved}",
             )
         if isinstance(expr, VariantCons):
-            return self._infer_variant_cons(expr, self.infer_expr(expr.value, env))
+            return infer_variant(expr, self.infer_expr(expr.value, env))
         if isinstance(expr, UnsafeCast):
-            return self._infer_unsafe_cast(expr, self.infer_expr(expr.value, env))
+            return infer_unsafe_cast(expr, self.infer_expr(expr.value, env))
         if isinstance(expr, TypeIs):
-            return self._infer_type_is_expr(expr, self.infer_expr(expr.expr, env), env)
+            return infer_type_is(expr, self.infer_expr(expr.expr, env), env)
         if isinstance(expr, HasAttr):
-            return self._infer_has_attr(expr, env)
+            return infer_has_attr(expr, env)
         if isinstance(expr, IsInstance):
-            return self._infer_isinstance_expr(
+            return infer_isinstance(
                 expr, self.infer_expr(expr.expr, env), env
             )
         if isinstance(expr, BinOp):
             if expr.op in {"and", "or"}:
-                return self._infer_short_circuit_boolop(expr, env)
+                return infer_short_circuit(expr, env)
             left = self.infer_expr(expr.left, env)
             right = self.infer_expr(expr.right, env)
-            left = self._read_cref_value(left, env)
-            right = self._read_cref_value(right, env)
+            left = read_cref(left, env)
+            right = read_cref(right, env)
             if expr.op in {"in", "not in"}:
-                right = self._read_ref_like_value(right, env)
-            return self._infer_binop(expr.op, left, right, site_key=f"binop:{id(expr)}")
+                right = read_ref_like(right, env)
+            return infer_binop(expr.op, left, right, site_key=f"binop:{id(expr)}")
         if isinstance(expr, UnaryOp):
             operand = self.infer_expr(expr.operand, env)
-            operand = self._read_cref_value(operand, env)
-            return self._infer_unaryop(expr.op, operand)
+            operand = read_cref(operand, env)
+            return infer_unary(expr.op, operand)
         if isinstance(expr, ConditionalExpr):
-            return self._infer_conditional_expr(expr, env)
+            return infer_conditional(expr, env)
         if isinstance(expr, Call):
-            args, arg_exprs = self._infer_call_args_and_exprs(expr.args, env)
+            args, arg_exprs = infer_call_args(expr.args, env)
             kwargs = tuple(
                 (name, self.infer_expr(value, env)) for name, value in expr.kwargs
             )
             kwarg_exprs = tuple(expr.kwargs)
-            kwargs = (*kwargs, *self._infer_kwarg_unpacks(expr.kwarg_unpacks, env))
+            kwargs = (*kwargs, *infer_kwarg_unpacks(expr.kwarg_unpacks, env))
             kwarg_exprs = (
                 *kwarg_exprs,
-                *self._kwarg_unpack_exprs(expr.kwarg_unpacks, env),
+                *kwarg_unpack_exprs(expr.kwarg_unpacks, env),
             )
-            return self._infer_call_named(
+            return infer_call_named(
                 expr.name,
                 args,
                 kwargs,
