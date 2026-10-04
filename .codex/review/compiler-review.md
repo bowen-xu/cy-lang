@@ -3452,3 +3452,10 @@ annotation value 和 direct-return path 协作者显式绑定，并收窄 nested
 
 - variant boxing 恢复按每个 `type[Class]` member 逐一执行 class-alias coercion；此前 analyzer 只把整个 variant 作为 expected type 传入，导致 `DogAlias`/`CatAlias` 动态构造无法选中 member。
 - 目标 BasedPyright/Ruff/compileall、feature ownership audit 全绿；reflection 回归目标用例 `1 passed`，相关 integration 分组 `501 passed`。不改变 variant member selection、selected-index、constructor dispatch 或 ownership。
+
+### 2026-10-05 PRE-010 TypeFlow generic-expected dispatch closure
+
+`typeflow/engine_generic_expected_types.py::_static_expected_binding_value_for_expr` 已按字面量/名称、谓词、字段/索引访问、
+运算和特殊形态五个职责抽出 helper；总入口只负责保持原顺序的 resolver dispatch。该改动不改变静态 generic binding
+的短路、递归环境或 `TypeFlowError` fail-closed 语义。目标 compileall/Ruff/BasedPyright 通过，TypeFlow unit
+`2129 passed / 383 subtests`；目标文件仍仅有既有 4 条 protected-contract warning。

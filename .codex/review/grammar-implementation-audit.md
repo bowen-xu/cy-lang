@@ -4087,3 +4087,9 @@ zero-cost EH 或 LLJIT/native ABI。
 
 - `VariantTargetAnalyzer` 重新对 variant 的各个 `HirTypeObjectType` member 应用 class-alias coercion，修复动态 variant type-object constructor 的 member 选择回归。
 - 目标静态检查与 feature ownership 全绿，reflection 用例通过，sequence/reflection/string/heap/ref-model integration 分组 `501 passed`；variant ABI、selected-index 和 ownership 保持不变。
+
+### 2026-10-05 TypeFlow generic expected-value dispatch
+
+完成 `engine_generic_expected_types.py` 的静态 expected binding 分派收口：入口由长流程改为五类职责 helper，
+显式保留语法形态优先级和 fail-closed 行为。生成代码、语法树和 ABI 边界未触及；compileall/Ruff/BasedPyright
+目标检查通过，`tests/unit/test_typeflow.py` 为 `2129 passed / 383 subtests`。

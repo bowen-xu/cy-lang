@@ -148,6 +148,26 @@ class _GenericExpectedTypesHost(Protocol):
 
     def _static_expected_binding_is_bool_value(self, value: AbstractValue | None) -> bool: ...
 
+    def _static_expected_binding_value_for_atom(
+        self, *args: object, **kwargs: object
+    ) -> AbstractValue | None: ...
+
+    def _static_expected_binding_value_for_predicate(
+        self, *args: object, **kwargs: object
+    ) -> AbstractValue | None: ...
+
+    def _static_expected_binding_value_for_access(
+        self, *args: object, **kwargs: object
+    ) -> AbstractValue | None: ...
+
+    def _static_expected_binding_value_for_operator(
+        self, *args: object, **kwargs: object
+    ) -> AbstractValue | None: ...
+
+    def _static_expected_binding_value_for_special(
+        self, *args: object, **kwargs: object
+    ) -> AbstractValue | None: ...
+
 
 class GenericExpectedTypes:
     """从返回值和静态参数绑定 generic expected annotations。"""
@@ -302,29 +322,22 @@ class GenericExpectedTypes:
     def _static_expected_binding_value_for_expr(
         self: _GenericExpectedTypesHost, expr: Expr, env: TypeEnv
     ) -> AbstractValue | None:
-        resolve_annotation = self._resolve_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        check_type_visible = self._check_type_visible  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        closed_type_literal_name = self._closed_type_literal_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_expected_binding_value_for_expr = self._static_expected_binding_value_for_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        type_of_value = self._type_of_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_isinstance_expr = self._infer_isinstance_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_type_is_expr = self._infer_type_is_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        has_attr_value = self._has_attr_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        field_access_with_value = self._field_access_with_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        index_access_with_values = self._index_access_with_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_expected_binding_value_for_boolop = self._static_expected_binding_value_for_boolop  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        operator_overload_risk = self._static_expected_binding_value_has_operator_overload_risk  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_binop = self._infer_binop  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_unaryop = self._infer_unaryop  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_expected_binding_value_for_conditional = (
-            self._static_expected_binding_value_for_conditional
-        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_expected_binding_value_for_collection_literal = (
-            self._static_expected_binding_value_for_collection_literal
-        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        check_int_index = self._check_int_index  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_variant_cons = self._infer_variant_cons  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_unsafe_cast = self._infer_unsafe_cast  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        for resolver in (
+            self._static_expected_binding_value_for_atom,  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            self._static_expected_binding_value_for_predicate,  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            self._static_expected_binding_value_for_access,  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            self._static_expected_binding_value_for_operator,  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            self._static_expected_binding_value_for_special,  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        ):
+            value = resolver(expr, env)
+            if value is not None:
+                return value
+        return None
+
+    def _static_expected_binding_value_for_atom(
+        self: _GenericExpectedTypesHost, expr: Expr, env: TypeEnv
+    ) -> AbstractValue | None:
+        """解析字面量、类型字面量和已初始化名称。"""
         if isinstance(expr, BoolLiteral):
             return AbstractValue.of_type("bool", const_value=expr.value, origin=str(expr))
         if isinstance(expr, Literal):
@@ -332,96 +345,126 @@ class GenericExpectedTypes:
                 literal_type(expr.value), const_value=expr.value, origin=str(expr)
             )
         if isinstance(expr, TypeLiteral):
-            resolved = resolve_annotation(expr.type_name)
+            resolved = self._resolve_annotation(expr.type_name)  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
             if resolved is None:
                 return None
-            check_type_visible(parse_type(resolved))
-            resolved = closed_type_literal_name(resolved)
+            self._check_type_visible(parse_type(resolved))  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            resolved = self._closed_type_literal_name(resolved)  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
             return AbstractValue.of_type(
-                f"type[{resolved}]",
-                const_value=resolved,
-                origin=f"type literal {resolved}",
+                f"type[{resolved}]", const_value=resolved, origin=f"type literal {resolved}"
             )
+        if not isinstance(expr, Name):
+            return None
+        binding = env.lookup(expr.name)
+        if binding is None or not binding.initialized or binding.deleted or binding.moved:
+            return None
+        return binding.value
+
+    def _static_expected_binding_value_for_predicate(
+        self: _GenericExpectedTypesHost, expr: Expr, env: TypeEnv
+    ) -> AbstractValue | None:
+        """解析 type-of、类型谓词和属性存在性谓词。"""
+        value_for_expr = self._static_expected_binding_value_for_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if isinstance(expr, TypeOf):
-            value = static_expected_binding_value_for_expr(expr.expr, env)
+            value = value_for_expr(expr.expr, env)
             if value is None:
                 return None
             try:
-                return type_of_value(value, env)
+                return self._type_of_value(value, env)  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
             except TypeFlowError:
                 return None
         if isinstance(expr, IsInstance):
-            value = static_expected_binding_value_for_expr(expr.expr, env)
+            value = value_for_expr(expr.expr, env)
             if value is None:
                 return None
             try:
-                return infer_isinstance_expr(expr, value, env)
+                return self._infer_isinstance_expr(expr, value, env)  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
             except TypeFlowError:
                 return None
         if isinstance(expr, TypeIs):
-            value = static_expected_binding_value_for_expr(expr.expr, env)
+            value = value_for_expr(expr.expr, env)
             if value is None:
                 return None
             try:
-                return infer_type_is_expr(expr, value, env)
+                return self._infer_type_is_expr(expr, value, env)  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
             except TypeFlowError:
                 return None
         if isinstance(expr, HasAttr):
-            value = static_expected_binding_value_for_expr(expr.expr, env)
+            value = value_for_expr(expr.expr, env)
             if value is None:
                 return None
             try:
-                return has_attr_value(value, expr.attr_name)
+                return self._has_attr_value(value, expr.attr_name)  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
             except TypeFlowError:
                 return None
-        if isinstance(expr, Name):
-            binding = env.lookup(expr.name)
-            if binding is None or not binding.initialized or binding.deleted or binding.moved:
-                return None
-            return binding.value
+        return None
+
+    def _static_expected_binding_value_for_access(
+        self: _GenericExpectedTypesHost, expr: Expr, env: TypeEnv
+    ) -> AbstractValue | None:
+        """解析字段访问和索引访问。"""
+        value_for_expr = self._static_expected_binding_value_for_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if isinstance(expr, FieldAccess):
-            receiver = static_expected_binding_value_for_expr(expr.receiver, env)
+            receiver = value_for_expr(expr.receiver, env)
             if receiver is None:
                 return None
             try:
-                return field_access_with_value(expr, receiver, env)
+                return self._field_access_with_value(expr, receiver, env)  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
             except TypeFlowError:
                 return None
         if isinstance(expr, IndexAccess):
-            receiver = static_expected_binding_value_for_expr(expr.receiver, env)
-            index = static_expected_binding_value_for_expr(expr.index, env)
+            receiver = value_for_expr(expr.receiver, env)
+            index = value_for_expr(expr.index, env)
             if receiver is None or index is None:
                 return None
             try:
-                return index_access_with_values(expr, receiver, index, env)
+                return self._index_access_with_values(expr, receiver, index, env)  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
             except TypeFlowError:
                 return None
+        return None
+
+    def _static_expected_binding_value_for_operator(
+        self: _GenericExpectedTypesHost, expr: Expr, env: TypeEnv
+    ) -> AbstractValue | None:
+        """解析布尔、二元和一元运算的静态值。"""
+        value_for_expr = self._static_expected_binding_value_for_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if isinstance(expr, BinOp):
             if expr.op in {"and", "or"}:
-                return static_expected_binding_value_for_boolop(expr, env)
-            left = static_expected_binding_value_for_expr(expr.left, env)
-            right = static_expected_binding_value_for_expr(expr.right, env)
+                return self._static_expected_binding_value_for_boolop(expr, env)  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            left = value_for_expr(expr.left, env)
+            right = value_for_expr(expr.right, env)
             if left is None or right is None:
                 return None
-            if operator_overload_risk(left) or operator_overload_risk(right):
+            if self._static_expected_binding_value_has_operator_overload_risk(  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+                left
+            ) or self._static_expected_binding_value_has_operator_overload_risk(right):  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
                 return None
             try:
-                return infer_binop(
+                return self._infer_binop(  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
                     expr.op, left, right, site_key=f"static-expected-binop:{id(expr)}"
                 )
             except TypeFlowError:
                 return None
-        if isinstance(expr, UnaryOp):
-            operand = static_expected_binding_value_for_expr(expr.operand, env)
-            if operand is None or operator_overload_risk(operand):
-                return None
-            try:
-                return infer_unaryop(expr.op, operand)
-            except TypeFlowError:
-                return None
+        if not isinstance(expr, UnaryOp):
+            return None
+        operand = value_for_expr(expr.operand, env)
+        if operand is None or self._static_expected_binding_value_has_operator_overload_risk(  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            operand
+        ):
+            return None
+        try:
+            return self._infer_unaryop(expr.op, operand)  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        except TypeFlowError:
+            return None
+
+    def _static_expected_binding_value_for_special(
+        self: _GenericExpectedTypesHost, expr: Expr, env: TypeEnv
+    ) -> AbstractValue | None:
+        """解析条件、集合、切片、variant 构造和 unsafe cast。"""
+        value_for_expr = self._static_expected_binding_value_for_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if isinstance(expr, ConditionalExpr):
-            return static_expected_binding_value_for_conditional(expr, env)
-        value = static_expected_binding_value_for_collection_literal(expr, env)
+            return self._static_expected_binding_value_for_conditional(expr, env)  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        value = self._static_expected_binding_value_for_collection_literal(expr, env)  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if value is not None:
             return value
         if isinstance(expr, SliceExpr):
@@ -432,11 +475,11 @@ class GenericExpectedTypes:
             ):
                 if part is None:
                     continue
-                value = static_expected_binding_value_for_expr(part, env)
-                if value is None:
+                part_value = value_for_expr(part, env)
+                if part_value is None:
                     return None
                 try:
-                    check_int_index(value, f"slice {part_name}")
+                    self._check_int_index(part_value, f"slice {part_name}")  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
                 except TypeFlowError:
                     return None
             return AbstractValue.of_type(
@@ -445,19 +488,19 @@ class GenericExpectedTypes:
                 origin="slice",
             )
         if isinstance(expr, VariantCons):
-            value = static_expected_binding_value_for_expr(expr.value, env)
+            value = value_for_expr(expr.value, env)
             if value is None:
                 return None
             try:
-                return infer_variant_cons(expr, value)
+                return self._infer_variant_cons(expr, value)  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
             except TypeFlowError:
                 return None
         if isinstance(expr, UnsafeCast):
-            value = static_expected_binding_value_for_expr(expr.value, env)
+            value = value_for_expr(expr.value, env)
             if value is None:
                 return None
             try:
-                return infer_unsafe_cast(expr, value)
+                return self._infer_unsafe_cast(expr, value)  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
             except TypeFlowError:
                 return None
         return None
