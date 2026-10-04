@@ -3487,3 +3487,7 @@ unit 单次全绿证据已闭合。
 清理 `cyc.support_artifacts` 与 `tools.compiler_runtime_optimization_gate` 的 3 条超长行，仅调整 compatibility
 comment/error-text 排版；compiler strict 仍为 `612 modules / 0 findings`，gate 精准回归 `2 passed`，全仓 strict
 由 `4755` 降至 `4753`。
+
+### 2026-10-05 PRE-001 callable-storage gate comment cleanup
+
+批量收短 `callable_storage_verify_01..08.py` 中 275 处重复跨对象 contract 注释，仅改变注释排版；gate evidence、fail-closed 判定、payload ownership、zero-cost EH 与 native ABI 均未改变。Ruff/compileall 通过，callable-storage/gate 精准回归 `211 passed / 86 deselected / 36 subtests`；全手写 strict 由 `4753` 降至 `4693`，剩余发现仍全部为 `line-too-long`。

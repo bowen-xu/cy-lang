@@ -6065,3 +6065,5 @@ build CLI `5 passed`、LLJIT status `5 passed`、LLJIT backend `17 passed / 28 s
 error text，并收短 `tools.compiler_runtime_optimization_gate` 的 compatibility comments；不改变 gate schema、fail-closed
 行为或 ABI。Ruff/compileall、compiler strict `612 modules / 0 findings` 与 gate 精准 `2 passed` 通过；全仓 strict
 从 `4755` 降至 `4753`，剩余仍为 line-too-long。
+
+2026-10-05 PRE-001 callable-storage gate comment cleanup：批量收短 `callable_storage_verify_01..08.py` 中 275 处重复跨对象 contract 注释，仅调整注释排版，不改变 gate evidence、fail-closed 判定、payload ownership、zero-cost EH 或 native ABI。验证 Ruff、compileall 通过；callable-storage/gate 精准回归 `211 passed / 86 deselected / 36 subtests`；全手写 strict 由 `4753` 降至 `4693`，剩余发现仍全部为 `line-too-long`。

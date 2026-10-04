@@ -4116,3 +4116,7 @@ optimization integration 全集尚未重复跑完，未将其标记为全绿。
 
 补充规范收尾：`cyc.support_artifacts` 和 optimization gate 的超长 contract/comment/error 文本已拆行；Ruff、
 compileall、compiler strict 与 gate 精准回归通过，全仓 strict 当前 `4753` 条，剩余类别仍只有 line-too-long。
+
+### 2026-10-05 Callable-storage gate comment cleanup
+
+`callable_storage_verify_01..08.py` 的 275 处重复跨对象 contract 注释已批量收短；该批次只影响注释排版，未改变 gate evidence、fail-closed 判定、payload ownership、zero-cost EH 或 native ABI。Ruff/compileall 通过，精准回归 `211 passed / 86 deselected / 36 subtests`；全手写 strict 由 `4753` 降至 `4693`，剩余均为 `line-too-long`。
