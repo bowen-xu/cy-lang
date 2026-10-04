@@ -3720,3 +3720,8 @@ zero-cost EH 或 LLJIT/native ABI。
 
 - `typeflow/engine_binary_effects.py::_apply_membership_effects` 将 sequence/iterator protocol effects 抽为 `_apply_protocol_membership_effects`，并保留 lazy/builtin/ref-like 分派和 `stop_iteration_only` 环境 join 语义。
 - 验证 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，membership/iterator/sequence 精准回归 `206 passed / 19 subtests`，提交 `613ced7f`。
+
+### 2026-10-04 PRE-010 TypeFlow builtin mutation effects split
+
+- `typeflow/engine_method_effects.py::_apply_positional_builtin_effects` 将 builtin mutation 的 StopIteration-only 与普通 mutation effects 抽为独立 helper，保留 readonly fallback、sort key/reverse、iterable consumption 和 static fact 更新顺序。
+- 验证 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，method/sort/mutation 精准回归 `193 passed / 53 subtests`，完整 TypeFlow 单元回归 `2,129 passed / 383 subtests`。
