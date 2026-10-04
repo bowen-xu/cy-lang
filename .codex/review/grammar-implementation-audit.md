@@ -3705,3 +3705,8 @@ zero-cost EH 或 LLJIT/native ABI。
 
 - `typeflow/engine_stop_iteration_carriers.py::_expr_may_raise_stop_iteration` 将 Call、MethodCall、Invoke、NewObject 与 PlacementNew 的参数/kwstar carrier 和目标风险查询抽为独立 helper，主入口由 183 行降至 103 行；保留函数/type-object fallback、method/invoke 查询和 placement constructor/target 顺序。
 - 验证 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，精准回归 `195 passed / 5 subtests`，完整 TypeFlow `2,129 passed / 383 subtests`，提交 `bb35d5f1`。
+
+### 2026-10-04 PRE-010 TypeFlow expected-expression special-form split
+
+- `typeflow/engine_expected_expression.py::_infer_expr_for_statement_with_expected` 将 lambda/local function、引用/deref、typeof 与带期望类型构造抽为 `_infer_expected_special_form`，保持 expected annotation、递归环境、allocation-site key 与 fallback 顺序；主入口由 175 行降至 115 行。
+- 验证 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，精准回归 `94 passed / 31 subtests`，完整 TypeFlow `2,129 passed / 383 subtests`，提交 `375aff9b`。

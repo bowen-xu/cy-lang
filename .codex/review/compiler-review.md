@@ -3135,6 +3135,12 @@ annotation value 和 direct-return path 协作者显式绑定，并收窄 nested
 - 验证：compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`；StopIteration/placement/invoke/method 精准回归 `195 passed / 5 subtests`，完整 TypeFlow `2,129 passed / 383 subtests`。
 - 本批次保留参数与 kwstar 的短路顺序、函数 lookup、type-object fallback、method/invoke 风险查询和 placement constructor/target 顺序；不改变 HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
 
+### 2026-10-04 PRE-010 TypeFlow expected-expression special-form split
+
+- `typeflow/engine_expected_expression.py::_infer_expr_for_statement_with_expected` 已将 lambda/local function、引用/deref、typeof 和带期望类型的构造特殊形态抽为 `_infer_expected_special_form`，主入口由 175 行降至 115 行。
+- 验证：compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`；expected/conditional/typeof/deref/ref/unsafe-cast 精准回归 `94 passed / 31 subtests`，完整 TypeFlow `2,129 passed / 383 subtests`。
+- 本批次保留 expected annotation、递归环境、allocation-site key、typeof subject 推导与 fallback 顺序，不改变 HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+
 ### 2026-10-04 PRE-002 tools external-lifecycle workspace state contract
 
 - `tools/compiler_gate_steps/external_lifecycle_workspace_01.py` 不再把空的 `CompilerGateState` 作为动态服务定位器，而是声明局部 `_ExternalLifecycleWorkspaceState` Protocol，覆盖临时路径、执行回调、源码 payload、返回码、checks 与错误列表。
