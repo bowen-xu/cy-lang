@@ -303,14 +303,14 @@ class ExceptionRecordIdentityFlowMixin:
             visiting: set[RecordIdentityVisitKey] | None = None,
         ) -> str | None:
             """解析 identity call 的来源名称。"""
-            ...
-
+            _ = (expr, visiting)
+            raise NotImplementedError
         def except_binding_alias_pair(
             self, stmt: HirStatement
         ) -> tuple[str | None, str | None]:
             """提取 except binding 的别名与来源名称。"""
-            ...
-
+            _ = stmt
+            raise NotImplementedError
         def expr_exception_record_param_use_kind(
             self,
             record_names: set[str],
@@ -318,8 +318,8 @@ class ExceptionRecordIdentityFlowMixin:
             visiting: set[tuple[int, str]] | None = None,
         ) -> ExceptBindingUseKind:
             """分析表达式中的 exception record 参数用途。"""
-            ...
-
+            _ = (record_names, expr, visiting)
+            raise NotImplementedError
         def expr_except_binding_use_kind(
             self,
             name: str,
@@ -327,4 +327,5 @@ class ExceptionRecordIdentityFlowMixin:
             record_view_aliases: set[str] | None = None,
         ) -> ExceptBindingUseKind:
             """分析表达式中的 except binding 用途。"""
-            ...
+            _ = (name, expr, record_view_aliases)
+            raise NotImplementedError

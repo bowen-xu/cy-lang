@@ -281,8 +281,6 @@ class ExceptionRecordUseKindMixin:
         return use_kind
 
     if TYPE_CHECKING:
-        from cyc.hir.nodes import HirAssign, HirVarDecl
-
         def expr_is_exception_record_view_expr(
             self,
             expr: HirExpression | None,
@@ -290,14 +288,14 @@ class ExceptionRecordUseKindMixin:
             container_names: set[str] | None = None,
         ) -> bool:
             """判断表达式是否保持 exception record view 身份。"""
-            ...
-
+            _ = (expr, record_names, container_names)
+            raise NotImplementedError
         def except_binding_alias_pair(
             self, stmt: HirStatement
         ) -> tuple[str | None, str | None]:
             """提取 except binding 的别名和来源名称。"""
-            ...
-
+            _ = stmt
+            raise NotImplementedError
         def stmt_is_exception_record_view_reraise(
             self,
             stmt: HirStatement,
@@ -305,8 +303,8 @@ class ExceptionRecordUseKindMixin:
             container_names: set[str] | None = None,
         ) -> bool:
             """判断语句是否重新抛出 exception record view。"""
-            ...
-
+            _ = (stmt, record_names, container_names)
+            raise NotImplementedError
         def stmt_is_safe_exception_record_container_view_literal(
             self,
             stmt: HirStatement,
@@ -314,4 +312,5 @@ class ExceptionRecordUseKindMixin:
             remaining_statements: list[HirStatement],
         ) -> bool:
             """判断容器 literal 是否只安全地携带 exception record view。"""
-            ...
+            _ = (stmt, record_names, remaining_statements)
+            raise NotImplementedError

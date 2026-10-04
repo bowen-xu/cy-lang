@@ -38,8 +38,16 @@ class PayloadBorrowReturnAnalysisMixin:
             allow_direct_borrowed_container_return: bool = False,
         ) -> bool:
             """判断 payload 参数的函数体是否保持只读。"""
-            ...
-
+            _ = (
+                func,
+                param_name,
+                caught_name,
+                visiting,
+                require_param_ref_type,
+                allow_direct_borrowed_return,
+                allow_direct_borrowed_container_return,
+            )
+            raise NotImplementedError
     def _expr_is_direct_borrowed_payload_ref_return(
         self,
         expr: HirExpression | None,
