@@ -6,7 +6,7 @@
 
 > 当前节奏：先处理可批量验证的 `typeflow/`、`tools/` 规范和 facade 边界，再处理高风险 composition root 与长函数；生成代码和 `lljit/` 子模块仍不在范围内。当前优先收口，复杂低收益项保留为明确 deferred。
 
-> 2026-10-04 当前快照：本清单已完成 `223 / 224` 个可独立验证条目（约 `99.6%`）；TypeFlow 全量 BasedPyright 已降为 `0 errors / 3,320 warnings / 0 notes`，完整 TypeFlow 单元回归保持 `2,129 passed / 383 subtests`，warnings 继续按职责闭包批次收口。三大 composition root 完整 feature analyzer/lowerer/collaborator 迁移、特殊长函数/大模块拆分和最终 PRE-013 ABI/LLJIT/native 门禁仍未完成。
+> 2026-10-04 当前快照：本清单已完成 `223 / 224` 个可独立验证条目（约 `99.6%`）；TypeFlow 全量 BasedPyright 已降为 `0 errors / 3,263 warnings / 0 notes`，完整 TypeFlow 单元回归保持 `2,129 passed / 383 subtests`，warnings 继续按职责闭包批次收口。三大 composition root 完整 feature analyzer/lowerer/collaborator 迁移、特殊长函数/大模块拆分和最终 PRE-013 ABI/LLJIT/native 门禁仍未完成。
 
 本次统计明确排除：
 
@@ -221,6 +221,7 @@ coding-standard findings 从 5,590 降至 4,788；Ruff（排除生成源）仍�
 - [x] `typeflow/engine_lazy_iterator_callbacks.py` 已将 lazy iterator batch/source/callback、StopIteration detection、constructor/function dispatch 协作者收敛为显式局部 collaborators，并将目标文件 BasedPyright 收口至 `0 errors / 0 warnings`；lazy-iterator/map/filter/StopIteration 精准回归 `240 passed / 14 subtests`，提交 `f96e6536`。
 - [x] `typeflow/engine_builtin_calls.py` 已将 primitive/type/print/dict/container constructor expected-type 协作者收敛为显式局部 collaborators，并将目标文件 BasedPyright 收口至 `0 errors / 0 warnings`；builtin/constructor/expected 精准回归 `311 passed / 149 subtests`，提交 `8ba13c4a`。
 - [x] `typeflow/engine_call_effects.py` 已将 call effect、参数消费/逃逸、user-call candidate 与 generic variant 协作者收敛为显式局部 collaborators，并将目标文件 BasedPyright 收口至 `0 errors / 0 warnings`；call/effect/generic 精准回归 `595 passed / 242 subtests`，提交 `d5093f83`。
+- [x] `typeflow/engine_iterable_consumption_effects.py` 已将 iterable consumption、sequence/iterator effect、bool reduction 与 StopIteration 协作者收敛为显式局部 collaborators，并将目标文件 BasedPyright 收口至 `0 errors / 0 warnings`；iterable/StopIteration/bool/sort/min/max 精准回归 `304 passed / 49 subtests`，提交 `6a78fcf3`。
 - [ ] `cyc/` 按 feature family 清除余下的签名冲突和 Unknown。
 
 当前进展：TypeFlow 首个 domain/result-join 批次已完成，数据模型分片改用
