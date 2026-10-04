@@ -3666,3 +3666,8 @@ zero-cost EH 或 LLJIT/native ABI。
 - `typeflow/fixture_nodes.py` 已将表达式、模式、字典、关键字参数、数组尺寸、函数参数与 assignment-target fixture payload 收窄为显式 mapping/sequence/string/int 边界，消除隐式 `dict[Unknown, Unknown]` 传播。
 - 验证：compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，完整 TypeFlow 单元回归 `2,129 passed / 383 subtests`，提交 `02c1c2e7`。
 - 本批次只收口 fixture AST 构造的类型边界，不改变 fixture 输入兼容性、TypeFlow 语义、HIR/MIR/LLVM、zero-cost EH、payload ownership 或 LLJIT/native ABI。
+
+### 2026-10-04 PRE-002 tools Unicode generator typing
+
+- `tools/generate_unicode_grapheme_data.py` 已将 argparse Namespace、Unicode range accumulator 与文件写入结果收窄为显式类型边界；验证 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes` 与 Unicode generator/source-inventory 回归 `13 passed`，提交 `89e6aa8f`。
+- 本批次只修改离线生成器自身的类型契约，未修改 `cyc/codegen/unicode_grapheme_data.py` 生成产物，也不改变 Unicode 表生成、`--check` 或 grapheme segmentation 行为。

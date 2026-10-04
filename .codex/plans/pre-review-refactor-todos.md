@@ -5917,3 +5917,5 @@ annotation value 和 direct-return path 协作者显式绑定，并收窄 nested
 2026-10-04 PRE-002 TypeFlow summary-solver collaborator boundary：为 `engine_summary_solver.py` 的 summary orchestration、write/delete join、return metadata、parameter callbacks 和 convergence state 协作者显式绑定；验证 BasedPyright、Ruff、compileall 通过，summary/external-summary/parameter-write 精准回归 `169 passed / 54 subtests`，提交 `2f04ad9e`；当前 TypeFlow 快照为 `0 errors / 1,088 warnings / 0 notes`。
 
 2026-10-04 PRE-002 TypeFlow fixture-node payload boundary：为 `typeflow/fixture_nodes.py` 的表达式、模式、字典、关键字参数、数组尺寸、函数参数与 assignment-target payload 建立显式 mapping/sequence/string/int 边界，消除隐式 `dict[Unknown, Unknown]` 传播；不改变 fixture AST 构造、错误类型或 TypeFlow 语义。验证 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，完整 TypeFlow 单元回归 `2,129 passed / 383 subtests`，提交 `02c1c2e7`。
+
+2026-10-04 PRE-002 tools Unicode generator typing：为 `tools/generate_unicode_grapheme_data.py` 的 argparse Namespace、Unicode range accumulator 与文件写入结果建立显式类型边界，保留离线生成器输入、输出和 `--check` 行为。验证 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes` 与 Unicode generator/source-inventory 回归 `13 passed`，提交 `89e6aa8f`；生成的 Unicode 数据文件未修改。
