@@ -21,6 +21,7 @@ __all__: list[str] = [
     "with_existing_cy_support_runtime_link_artifacts",
 ]
 
+
 def _native_backend_failures() -> tuple[type[Exception], ...]:
     """返回 runtime artifact capability 允许转换为诊断的错误类型。"""
 
@@ -181,7 +182,7 @@ def _support_runtime_archive_status(
 
 
 def _cy_support_runtime_link_artifacts(lljit: object) -> tuple[str, ...]:
-    provider = cast(_RuntimeArtifactProvider, cast(object, lljit))
+    provider = cast(_RuntimeArtifactProvider, lljit)
     try:
         return tuple(str(path) for path in provider.cy_support_runtime_link_artifacts())
     except AttributeError:
@@ -219,13 +220,13 @@ def _with_existing_cy_support_runtime_link_artifacts(
             missing=missing,
             message=(
                 f"in-process {artifact_kind} linker planning requires a "
-                "package-built Cy support runtime archive"
+                + "package-built Cy support runtime archive"
             ),
             details=details,
         )
         raise RuntimeError(
             f"in-process {artifact_kind} linker planning requires a package-built "
-            "Cy support runtime archive"
+            + "Cy support runtime archive"
         )
     return _with_cy_support_runtime_link_artifacts(lljit, extra_objects)
 
@@ -257,7 +258,7 @@ def _emit_link_plan_event(
 
 def _format_unavailable_linker_message(report: CyBuildLinkCapabilityReport) -> str:
     detail_summary = _format_linker_details(report.details)
-    suffix_parts = []
+    suffix_parts: list[str] = []
     if detail_summary:
         suffix_parts.append(f"details: {detail_summary}")
     if report.diagnostic_hint:
@@ -279,7 +280,7 @@ def _format_linker_details(details: dict[str, object]) -> str:
         "lld_common_library",
         "lld_macho_library",
     )
-    parts = []
+    parts: list[str] = []
     for key in ordered_keys:
         if key not in details:
             continue

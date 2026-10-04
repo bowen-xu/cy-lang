@@ -38,6 +38,7 @@ __all__: list[str] = [
     "require_in_process_shared_library_linker",
 ]
 
+
 def _native_backend_failures() -> tuple[type[Exception], ...]:
     """返回 capability 探测边界允许转换为报告的错误类型。"""
 
@@ -51,6 +52,7 @@ def _native_backend_failures() -> tuple[type[Exception], ...]:
         ValueError,
         *lljit_backend_error_types(),
     )
+
 
 # 保持历史反射路径，实际模型定义独立于 backend 编排。
 CyBuildLinkCapabilityReport.__module__ = __name__
@@ -111,6 +113,24 @@ class _LLJITBackend(Protocol):
 
     def create_static_archive(self, archive_path: str, object_paths: list[str]) -> int:
         """创建静态 archive。"""
+
+        ...
+
+    def link_executable(
+        self, obj_path: str, exe_path: str, *, extra_objects: Sequence[str]
+    ) -> object:
+        """链接 executable artifact。"""
+
+        ...
+
+    def link_shared_library(
+        self,
+        obj_path: str,
+        shared_library_path: str,
+        *,
+        extra_objects: Sequence[str],
+    ) -> object:
+        """链接 shared-library artifact。"""
 
         ...
 
@@ -346,7 +366,7 @@ def link_executable_in_process(
         )
         raise RuntimeError(
             "in-process executable linking cannot compile C++ source inputs; "
-            "pass prebuilt object files instead"
+            + "pass prebuilt object files instead"
         )
     reject_source_like_link_inputs(
         artifact_kind="executable",
@@ -354,11 +374,13 @@ def link_executable_in_process(
         profiler=profiler,
     )
 
-    require_in_process_linker(profiler=profiler, context="cy build executable linking")
-    lljit = load_lljit()
+    _ = require_in_process_linker(
+        profiler=profiler, context="cy build executable linking"
+    )
+    lljit = cast(_LLJITBackend, cast(object, load_lljit()))
     link_objects = with_cy_support_runtime_link_artifacts(lljit, extra_objects or ())
 
-    lljit.link_executable(
+    _ = lljit.link_executable(
         obj_path,
         exe_path,
         extra_objects=link_objects,
@@ -446,7 +468,7 @@ def link_shared_library_in_process(
         )
         raise RuntimeError(
             "in-process shared-library linking cannot compile C++ source inputs; "
-            "pass prebuilt object files instead"
+            + "pass prebuilt object files instead"
         )
     reject_source_like_link_inputs(
         artifact_kind="shared-library",
@@ -454,13 +476,13 @@ def link_shared_library_in_process(
         profiler=profiler,
     )
 
-    require_in_process_shared_library_linker(
+    _ = require_in_process_shared_library_linker(
         profiler=profiler, context="cy build shared-library linking"
     )
-    lljit = load_lljit()
+    lljit = cast(_LLJITBackend, cast(object, load_lljit()))
     link_objects = with_cy_support_runtime_link_artifacts(lljit, extra_objects or ())
 
-    lljit.link_shared_library(
+    _ = lljit.link_shared_library(
         obj_path,
         shared_library_path,
         extra_objects=link_objects,
