@@ -3175,3 +3175,7 @@ annotation、positional/keyword projection 与 statement inference 协作者显�
 generic class binding、builtin method receiver 推导与 method effect 协作者显式绑定，移除 51 处跨职责私有访问告警。验证 BasedPyright、Ruff、
 compileall 与 method/builtin expected 精准回归 `164 passed / 109 subtests`，提交 `b7ff86bc`。该变更不改变语法实现、HIR/MIR/LLVM、zero-cost EH
 或 LLJIT/native ABI。
+2026-10-04 PRE-002 TypeFlow call-expected collaborator boundary：将 `engine_call_expected_types.py` 的容器/tuple source expected annotation、
+constructor/type-object call layout、method dispatch expected annotation 与 builtin method signature 协作者显式绑定，移除 55 处跨职责私有访问告警。
+验证 BasedPyright、Ruff、compileall 与 call-expected 精准回归 `250 passed / 82 subtests`，提交 `908fd4dd`。该变更不改变语法实现、HIR/MIR/LLVM、
+zero-cost EH 或 LLJIT/native ABI。
