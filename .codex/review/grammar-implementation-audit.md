@@ -25,6 +25,11 @@
 - `typeflow/engine_operators.py` 已将 operator dispatch、identity/reference、list/tuple concat、ownership effect 和 static metadata 协作者收敛为显式局部 collaborators，并将目标文件 BasedPyright 收口至 `0 errors / 0 warnings`；Ruff、compileall 与 identity/binop/concat/membership 精准回归 `85 passed`，提交 `ba86e4bd`。
 - 本批次只收口 operator 的类型/协作边界，不改变 operator dispatch、identity/reference、concat、ownership effects 或 HIR/MIR/LLVM、zero-cost EH、LLJIT/native ABI 语义。
 
+### 2026-10-04 PRE-002 TypeFlow dict-index-value collaborator typing
+
+- `typeflow/engine_dict_index_values.py` 已将 index/slice、sequence/ref、dict key/value、dynamic remove marker 与 popitem 协作者收敛为显式局部 collaborators，并将目标文件 BasedPyright 收口至 `0 errors / 0 warnings`；Ruff、compileall 与 index/dict/slice 精准回归 `409 passed / 41 subtests`，提交 `b26874a8`。
+- 本批次只收口 dict/index value 的类型/协作边界，不改变索引、slice、dict key/value、dynamic remove marker、popitem 或 HIR/MIR/LLVM、zero-cost EH、LLJIT/native ABI 语义。
+
 ### 2026-10-04 PRE-002 TypeFlow string-method collaborator boundary
 
 - `typeflow/engine_string_methods.py` 的字符串方法分派、静态结果、容器 site、索引/布尔校验与 iterable/assignability 协作者已显式绑定，并对动态字符串方法调用建立精确 callable 类型边界；BasedPyright、Ruff、compileall 通过，字符串精准回归 `113 passed / 5 subtests`，提交 `d8e61879`。

@@ -6,7 +6,7 @@
 
 > 当前节奏：先处理可批量验证的 `typeflow/`、`tools/` 规范和 facade 边界，再处理高风险 composition root 与长函数；生成代码和 `lljit/` 子模块仍不在范围内。当前优先收口，复杂低收益项保留为明确 deferred。
 
-> 2026-10-04 当前快照：本清单已完成 `223 / 224` 个可独立验证条目（约 `99.6%`）；TypeFlow 全量 BasedPyright 已降为 `0 errors / 3,545 warnings / 0 notes`，warnings 继续按职责闭包批次收口。三大 composition root 完整 feature analyzer/lowerer/collaborator 迁移、特殊长函数/大模块拆分和最终 PRE-013 ABI/LLJIT/native 门禁仍未完成。
+> 2026-10-04 当前快照：本清单已完成 `223 / 224` 个可独立验证条目（约 `99.6%`）；TypeFlow 全量 BasedPyright 已降为 `0 errors / 3,490 warnings / 0 notes`，warnings 继续按职责闭包批次收口。三大 composition root 完整 feature analyzer/lowerer/collaborator 迁移、特殊长函数/大模块拆分和最终 PRE-013 ABI/LLJIT/native 门禁仍未完成。
 
 本次统计明确排除：
 
@@ -217,6 +217,7 @@ coding-standard findings 从 5,590 降至 4,788；Ruff（排除生成源）仍�
 - [x] `typeflow/engine_static_container_facts.py` 已将静态 iterable、dict-view、range 和 sequence-length 协作者收敛为显式局部 collaborators，并将目标文件 BasedPyright 收口至 `0 errors / 0 warnings`；静态 membership/range/iterable 精准回归 `22 passed`，提交 `c778b68f`。
 - [x] `typeflow/engine_map_filter.py` 已将 map/filter lazy iterator、静态 entries、callback、child-facts 和 effect 协作者收敛为显式局部 collaborators，并将目标文件 BasedPyright 收口至 `0 errors / 0 warnings`；map/filter/lazy-iterator 精准回归 `127 passed / 9 subtests`，提交 `074d7d6e`。
 - [x] `typeflow/engine_operators.py` 已将 operator dispatch、identity/reference、list/tuple concat、ownership effect 和 static metadata 协作者收敛为显式局部 collaborators，并将目标文件 BasedPyright 收口至 `0 errors / 0 warnings`；identity/binop/concat/membership 精准回归 `85 passed`，提交 `ba86e4bd`。
+- [x] `typeflow/engine_dict_index_values.py` 已将 index/slice、sequence/ref、dict key/value、dynamic remove marker 与 popitem 协作者收敛为显式局部 collaborators，并将目标文件 BasedPyright 收口至 `0 errors / 0 warnings`；index/dict/slice 精准回归 `409 passed / 41 subtests`，提交 `b26874a8`。
 - [ ] `cyc/` 按 feature family 清除余下的签名冲突和 Unknown。
 
 当前进展：TypeFlow 首个 domain/result-join 批次已完成，数据模型分片改用
