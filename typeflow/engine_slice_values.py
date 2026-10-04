@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import Protocol
+from typing import Protocol, cast
 
 __all__ = ["SliceValues"]
 
@@ -106,25 +106,35 @@ class SliceValues:
         value: AbstractValue,
         env: TypeEnv,
     ) -> TypeEnv:
+        apply_unknown_external_call_effects = self._apply_unknown_external_call_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        is_builtin_indexable_type = self._is_builtin_indexable_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        is_ref_like_type = self._is_ref_like_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        read_ref_like_value = self._read_ref_like_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_setitem_effects = self._apply_sequence_setitem_stop_iteration_prefix_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        dispatch_classes_for_type = self._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_methods = self._lookup_methods  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        prepare_method_call = self._prepare_method_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        function_may_raise_stop_iteration = self._function_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_protocol_effects = self._apply_prepared_protocol_method_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if receiver.type_set.is_top:
             current = env.invalidate_value_fields(receiver, preserve_possible=True)
             if self.policy.unknown_external_calls == "allow":
-                current = self._apply_unknown_external_call_effects(
+                current = apply_unknown_external_call_effects(
                     (index_expr, value_expr), [index, value], current
                 )
             return current
         current = env
         for receiver_type in receiver.type_set.members:
-            if self._is_builtin_indexable_type(receiver_type):
+            if is_builtin_indexable_type(receiver_type):
                 continue
-            if self._is_ref_like_type(receiver_type):
-                inner = self._read_ref_like_value(
+            if is_ref_like_type(receiver_type):
+                inner = read_ref_like_value(
                     receiver.with_type_set(
                         TypeSet.of(receiver_type),
                         origin="sequence __setitem__ ref receiver",
                     )
                 )
-                current = self._apply_sequence_setitem_stop_iteration_prefix_effects(
+                current = apply_setitem_effects(
                     receiver_expr,
                     inner,
                     index_expr,
@@ -137,10 +147,10 @@ class SliceValues:
             receiver_value = receiver.with_type_set(
                 TypeSet.of(receiver_type), origin="sequence __setitem__ receiver"
             )
-            for class_def in self._dispatch_classes_for_type(receiver_type):
+            for class_def in dispatch_classes_for_type(receiver_type):
                 matched_setitem = False
-                for method in self._lookup_methods(class_def, "__setitem__"):
-                    prepared = self._prepare_method_call(
+                for method in lookup_methods(class_def, "__setitem__"):
+                    prepared = prepare_method_call(
                         method,
                         receiver_value,
                         [index, value],
@@ -152,9 +162,9 @@ class SliceValues:
                         continue
                     matched_setitem = True
                     specialized, narrowed_receiver, narrowed_tail = prepared
-                    if not self._function_may_raise_stop_iteration(specialized):
+                    if not function_may_raise_stop_iteration(specialized):
                         continue
-                    current = self._apply_prepared_protocol_method_effects(
+                    current = apply_protocol_effects(
                         class_def,
                         specialized,
                         [narrowed_receiver, *narrowed_tail],
@@ -167,8 +177,8 @@ class SliceValues:
                     )
                 if matched_setitem:
                     continue
-                for method in self._lookup_methods(class_def, "__getitem__"):
-                    prepared = self._prepare_method_call(
+                for method in lookup_methods(class_def, "__getitem__"):
+                    prepared = prepare_method_call(
                         method,
                         receiver_value,
                         [index],
@@ -179,9 +189,9 @@ class SliceValues:
                     if prepared is None:
                         continue
                     specialized, narrowed_receiver, narrowed_tail = prepared
-                    if not self._function_may_raise_stop_iteration(specialized):
+                    if not function_may_raise_stop_iteration(specialized):
                         continue
-                    current = self._apply_prepared_protocol_method_effects(
+                    current = apply_protocol_effects(
                         class_def,
                         specialized,
                         [narrowed_receiver, *narrowed_tail],
@@ -203,19 +213,23 @@ class SliceValues:
         *,
         materialization_site: str,
     ) -> TypeEnv:
+        arg_storage_signature = self._arg_storage_signature  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        summaries = self._summaries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        solve_prepared_method_summary = self._solve_prepared_method_summary  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_summary_effects = self._apply_summary_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         key = FunctionKey(
             name=f"{class_def.name}.{method.name}",
-            arg_storage_types=self._arg_storage_signature(call_args),
+            arg_storage_types=arg_storage_signature(call_args),
             module=method.module,
             param_signature=tuple(param.annotation for param in method.params),
         )
-        summary = self._summaries.get(key)
+        summary = summaries.get(key)
         if summary is None:
-            self._solve_prepared_method_summary(class_def, method, call_args)
-            summary = self._summaries.get(key)
+            _ = solve_prepared_method_summary(class_def, method, call_args)
+            summary = summaries.get(key)
         if summary is None:
             return env
-        return self._apply_summary_effects(
+        return apply_summary_effects(
             summary,
             arg_exprs,
             call_args,
@@ -262,12 +276,14 @@ class SliceValues:
         typ: TypeKey,
         expr: SliceExpr,
     ) -> str | None:
+        list_like_result_storage = self._list_like_result_storage_from_receiver  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        slice_has_constant_bounds = self._slice_has_constant_bounds  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if typ.kind in {TypeKind.LIST, TypeKind.ILIST} and typ.args:
-            return self._list_like_result_storage_from_receiver(receiver, typ)
+            return list_like_result_storage(receiver, typ)
         if typ.kind == TypeKind.ARRAY and typ.args:
-            return self._list_like_result_storage_from_receiver(receiver, typ)
+            return list_like_result_storage(receiver, typ)
         if typ.kind == TypeKind.TUPLE:
-            if self._slice_has_constant_bounds(expr):
+            if slice_has_constant_bounds(expr):
                 return str(
                     TypeKey(
                         TypeKind.TUPLE,
@@ -286,10 +302,11 @@ class SliceValues:
     def _dynamic_slice_result_type(
         self: _SliceValuesHost, receiver: AbstractValue, typ: TypeKey
     ) -> str | None:
+        list_like_result_storage = self._list_like_result_storage_from_receiver  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if typ.kind in {TypeKind.LIST, TypeKind.ILIST} and typ.args:
-            return self._list_like_result_storage_from_receiver(receiver, typ)
+            return list_like_result_storage(receiver, typ)
         if typ.kind == TypeKind.ARRAY and typ.args:
-            return self._list_like_result_storage_from_receiver(receiver, typ)
+            return list_like_result_storage(receiver, typ)
         if typ.kind == TypeKind.TUPLE:
             return str(TypeKey(TypeKind.TUPLE, args=typ.args))
         return None
@@ -312,9 +329,10 @@ class SliceValues:
         receiver: AbstractValue,
         storage_type: str,
     ) -> AbstractValue:
+        container_site_id = self._container_site_id  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         object_ids: tuple[str, ...] = ()
         if typ.kind in {TypeKind.LIST, TypeKind.ILIST, TypeKind.ARRAY}:
-            object_ids = (self._container_site_id(access_expr, "list"),)
+            object_ids = (container_site_id(access_expr, "list"),)
         return AbstractValue.from_type_set(
             TypeSet.from_iterable(type_members_from_storage_type(storage_type)),
             storage_type=storage_type,
@@ -332,15 +350,27 @@ class SliceValues:
         slice_expr: SliceExpr,
         storage_type: str,
     ) -> AbstractValue:
+        slice_has_constant_bounds = self._slice_has_constant_bounds  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_list_entries = self._static_list_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_list_prefix_entries = self._static_list_prefix_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        list_prefix_static_slice_entries = self._list_prefix_static_slice_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        list_prefix_static_slice_prefix_entries = self._list_prefix_static_slice_prefix_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        list_prefix_const_preserving_tail = self._list_prefix_const_preserving_tail  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_tuple_entries = self._static_tuple_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        tuple_const_from_values = self._tuple_const_from_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        tuple_runtime_const = self._tuple_runtime_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        values_local_ref_targets = self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        values_contained_object_ids = self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        container_site_id = self._container_site_id  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         type_set = TypeSet.from_iterable(type_members_from_storage_type(storage_type))
-        if self._slice_has_constant_bounds(slice_expr):
+        if slice_has_constant_bounds(slice_expr):
             selection = slice(
                 slice_const(slice_expr.start),
                 slice_const(slice_expr.stop),
                 slice_const(slice_expr.step),
             )
             if typ.kind in {TypeKind.LIST, TypeKind.ILIST, TypeKind.ARRAY}:
-                entries = self._static_list_entries(receiver)
+                entries = static_list_entries(receiver)
                 if entries is not None:
                     sliced_entries = tuple(entries[selection])
                     sliced_storage_type = storage_type
@@ -358,15 +388,15 @@ class SliceValues:
                         sliced_storage_type = f"list[{sliced_element_storage}]"
                     return AbstractValue.of_type(
                         sliced_storage_type,
-                        object_ids=(self._container_site_id(access_expr, "list"),),
-                        local_ref_targets=self._values_local_ref_targets(sliced_entries),
-                        contained_object_ids=self._values_contained_object_ids(sliced_entries),
+                        object_ids=(container_site_id(access_expr, "list"),),
+                        local_ref_targets=values_local_ref_targets(sliced_entries),
+                        contained_object_ids=values_contained_object_ids(sliced_entries),
                         const_value=sliced_entries,
                         origin="index",
                     )
-                prefix = self._static_list_prefix_entries(receiver)
+                prefix = static_list_prefix_entries(receiver)
                 if prefix is not None:
-                    selected = self._list_prefix_static_slice_entries(prefix, slice_expr)
+                    selected = list_prefix_static_slice_entries(prefix, slice_expr)
                     if selected is not None:
                         sliced_storage_type = storage_type
                         if receiver.storage_type is None:
@@ -383,49 +413,49 @@ class SliceValues:
                             sliced_storage_type = f"list[{sliced_element_storage}]"
                         return AbstractValue.of_type(
                             sliced_storage_type,
-                            object_ids=(self._container_site_id(access_expr, "list"),),
-                            local_ref_targets=self._values_local_ref_targets(selected),
-                            contained_object_ids=self._values_contained_object_ids(selected),
+                            object_ids=(container_site_id(access_expr, "list"),),
+                            local_ref_targets=values_local_ref_targets(selected),
+                            contained_object_ids=values_contained_object_ids(selected),
                             const_value=selected,
                             origin="index",
                         )
-                    selected_prefix = self._list_prefix_static_slice_prefix_entries(
+                    selected_prefix = list_prefix_static_slice_prefix_entries(
                         prefix, slice_expr
                     )
                     if selected_prefix is not None:
                         return AbstractValue.of_type(
                             storage_type,
-                            object_ids=(self._container_site_id(access_expr, "list"),),
+                            object_ids=(container_site_id(access_expr, "list"),),
                             local_ref_targets=receiver.local_ref_targets
-                            | self._values_local_ref_targets(selected_prefix),
+                            | values_local_ref_targets(selected_prefix),
                             contained_object_ids=receiver.contained_object_ids
-                            | self._values_contained_object_ids(selected_prefix),
-                            const_value=self._list_prefix_const_preserving_tail(
+                            | values_contained_object_ids(selected_prefix),
+                            const_value=list_prefix_const_preserving_tail(
                                 receiver, selected_prefix
                             ),
                             origin="index",
                         )
             if typ.kind == TypeKind.TUPLE:
-                entries = self._static_tuple_entries(receiver)
+                entries = static_tuple_entries(receiver)
                 if entries is not None:
                     sliced_entries = tuple(entries[selection])
                     return AbstractValue.of_type(
                         storage_type,
-                        local_ref_targets=self._values_local_ref_targets(sliced_entries),
-                        contained_object_ids=self._values_contained_object_ids(sliced_entries),
-                        const_value=self._tuple_const_from_values(sliced_entries),
+                        local_ref_targets=values_local_ref_targets(sliced_entries),
+                        contained_object_ids=values_contained_object_ids(sliced_entries),
+                        const_value=tuple_const_from_values(sliced_entries),
                         origin="index",
                     )
-                const_tuple = self._tuple_runtime_const(receiver)
+                const_tuple = tuple_runtime_const(receiver)
                 if isinstance(const_tuple, tuple):
                     return AbstractValue.of_type(
                         storage_type,
-                        const_value=const_tuple[selection],
+                        const_value=tuple(cast(tuple[object, ...], const_tuple)[selection]),
                         origin="index",
                     )
         object_ids: tuple[str, ...] = ()
         if typ.kind in {TypeKind.LIST, TypeKind.ILIST, TypeKind.ARRAY}:
-            object_ids = (self._container_site_id(access_expr, "list"),)
+            object_ids = (container_site_id(access_expr, "list"),)
         return AbstractValue.from_type_set(
             type_set,
             storage_type=storage_type,
@@ -446,7 +476,8 @@ class SliceValues:
         prefix: tuple[AbstractValue, ...],
         slice_expr: SliceExpr,
     ) -> tuple[AbstractValue, ...] | None:
-        if not self._slice_has_constant_bounds(slice_expr):
+        slice_has_constant_bounds = self._slice_has_constant_bounds  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        if not slice_has_constant_bounds(slice_expr):
             return None
         start = slice_const(slice_expr.start)
         stop = slice_const(slice_expr.stop)
@@ -469,7 +500,8 @@ class SliceValues:
         prefix: tuple[AbstractValue, ...],
         slice_expr: SliceExpr,
     ) -> tuple[AbstractValue, ...] | None:
-        if not self._slice_has_constant_bounds(slice_expr):
+        slice_has_constant_bounds = self._slice_has_constant_bounds  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        if not slice_has_constant_bounds(slice_expr):
             return None
         start = slice_const(slice_expr.start)
         stop = slice_const(slice_expr.stop)
