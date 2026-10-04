@@ -133,12 +133,14 @@ class Assignability:
             return True
         if actual.is_top:
             return True
+        generic_actual_members = self._generic_actual_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        bind_generic_member = self._bind_generic_member  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         merged = dict(bindings)
         merged_invariant_bindings: set[str] = set(invariant_bindings or ())
-        for actual_member in self._generic_actual_members(actual):
+        for actual_member in generic_actual_members(actual):
             trial = dict(bindings)
             trial_invariant_bindings = set(invariant_bindings or ())
-            if not self._bind_generic_member(
+            if not bind_generic_member(
                 pattern,
                 actual_member,
                 type_params,
@@ -180,9 +182,13 @@ class Assignability:
         invariant_context: bool,
         invariant_bindings: set[str] | None = None,
     ) -> bool:
-        generic_name = self._generic_name_for_type(pattern, type_params)
+        generic_name_for_type = self._generic_name_for_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        callable_generic_name = self._callable_generic_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        bind_generic_member = self._bind_generic_member  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_assignable_to = self._type_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        generic_name = generic_name_for_type(pattern, type_params)
         if generic_name is not None:
-            if self._callable_generic_name(actual) is not None:
+            if callable_generic_name(actual) is not None:
                 return True
             value = TypeSet.of(actual)
             if (
@@ -206,7 +212,7 @@ class Assignability:
             for option in pattern.args:
                 trial = dict(bindings)
                 trial_invariant_bindings = set(invariant_bindings or ())
-                if self._bind_generic_member(
+                if bind_generic_member(
                     option,
                     actual,
                     type_params,
@@ -232,7 +238,7 @@ class Assignability:
                 TypeKind.UREF,
             }
             for pattern_arg, actual_arg in zip(pattern.args, actual.args, strict=True):
-                if not self._bind_generic_member(
+                if not bind_generic_member(
                     pattern_arg,
                     actual_arg,
                     type_params,
@@ -242,7 +248,7 @@ class Assignability:
                 ):
                     return False
             return True
-        return self._type_assignable_to(actual, pattern)
+        return type_assignable_to(actual, pattern)
 
     def _generic_name_for_type(
         self: _AssignabilityHost, typ: TypeKey, type_params: set[str] | None = None
@@ -251,16 +257,19 @@ class Assignability:
             return None
         if type_params is not None:
             return typ.name if typ.name in type_params else None
-        return self._callable_generic_name(typ)
+        callable_generic_name = self._callable_generic_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        return callable_generic_name(typ)
 
     def _substitute_annotation(
         self: _AssignabilityHost, annotation: str | None, bindings: dict[str, str]
     ) -> str | None:
         if annotation is None:
             return None
+        substitute_type_key = self._substitute_type_key  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        resolve_import_alias_type = self._resolve_import_alias_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         return str(
-            self._substitute_type_key(
-                self._resolve_import_alias_type(
+            substitute_type_key(
+                resolve_import_alias_type(
                     self.type_resolver.resolve(annotation, module=self.current_module)
                 ),
                 bindings,
@@ -270,53 +279,68 @@ class Assignability:
     def _substitute_type_key(
         self: _AssignabilityHost, typ: TypeKey, bindings: dict[str, str]
     ) -> TypeKey:
-        generic_name = self._generic_name_for_type(typ, set(bindings))
+        generic_name_for_type = self._generic_name_for_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_class_by_name = self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        canonical_class_value_name = self._canonical_class_value_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        class_type_arg_bindings = self._class_type_arg_bindings  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        substitute_annotation = self._substitute_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        closed_class_value_name = self._closed_class_value_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        substitute_type_key = self._substitute_type_key  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        generic_name = generic_name_for_type(typ, set(bindings))
         if generic_name is not None:
             return parse_type(bindings[generic_name])
         if typ.kind == TypeKind.CLASS and typ.name:
-            class_def = self._lookup_class_by_name(typ.name)
+            class_def = lookup_class_by_name(typ.name)
             if class_def is not None and class_def.type_params:
-                class_name = self._canonical_class_value_name(typ.name, class_def)
-                class_bindings = self._class_type_arg_bindings(class_name, class_def)
+                class_name = canonical_class_value_name(typ.name, class_def)
+                class_bindings = class_type_arg_bindings(class_name, class_def)
                 if class_bindings:
                     substituted = {
-                        name: self._substitute_annotation(annotation, bindings) or annotation
+                        name: substitute_annotation(annotation, bindings) or annotation
                         for name, annotation in class_bindings.items()
                     }
                     return parse_type(
-                        self._closed_class_value_name(class_name, class_def, substituted)
+                        closed_class_value_name(class_name, class_def, substituted)
                     )
         if not typ.args:
             return typ
         return TypeKey(
             typ.kind,
             name=typ.name,
-            args=tuple(self._substitute_type_key(arg, bindings) for arg in typ.args),
+            args=tuple(substitute_type_key(arg, bindings) for arg in typ.args),
             module=typ.module,
         )
 
     def _check_assignable(
         self: _AssignabilityHost, expected: str, actual: AbstractValue
     ) -> None:
-        self._check_storage_hashability(expected)
+        check_storage_hashability = self._check_storage_hashability  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        empty_container_assignable_to = self._empty_container_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        coerce_numeric_value = self._coerce_numeric_value_to_declared_primitive  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        annotation_members = self._annotation_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        owned_value_assignable_to_ref = self._owned_value_assignable_to_ref  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        coerce_ref_like_storage_upcast = self._coerce_ref_like_storage_upcast  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        callable_value_assignable_to_expected = self._callable_value_assignable_to_expected  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_set_assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        check_storage_hashability(expected)
         if actual.type_set.is_top:
             return
-        if self._empty_container_assignable_to(actual, expected):
+        if empty_container_assignable_to(actual, expected):
             return
         if (
-            self._coerce_numeric_value_to_declared_primitive(
-                self._annotation_members(expected), actual
+            coerce_numeric_value(
+                annotation_members(expected), actual
             )
             is not None
         ):
             return
-        if self._owned_value_assignable_to_ref(expected, actual):
+        if owned_value_assignable_to_ref(expected, actual):
             return
-        if self._coerce_ref_like_storage_upcast(actual, expected) is not None:
+        if coerce_ref_like_storage_upcast(actual, expected) is not None:
             return
-        if self._callable_value_assignable_to_expected(actual, expected):
+        if callable_value_assignable_to_expected(actual, expected):
             return
-        if not self._type_set_assignable_to(
+        if not type_set_assignable_to(
             actual.type_set, expected, allow_storage_container_variance=True
         ):
             raise TypeFlowError(f"cannot assign {actual.type_set.to_storage_type()} to {expected}")
@@ -324,44 +348,66 @@ class Assignability:
     def _value_assignable_to_storage(
         self: _AssignabilityHost, actual: AbstractValue, expected: str
     ) -> bool:
+        empty_container_assignable_to = self._empty_container_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        coerce_numeric_value = self._coerce_numeric_value_to_declared_primitive  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        annotation_members = self._annotation_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        owned_value_assignable_to_ref = self._owned_value_assignable_to_ref  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        coerce_ref_like_storage_upcast = self._coerce_ref_like_storage_upcast  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        callable_value_assignable_to_expected = self._callable_value_assignable_to_expected  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_set_assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if actual.type_set.is_top:
             return True
-        if self._empty_container_assignable_to(actual, expected):
+        if empty_container_assignable_to(actual, expected):
             return True
         if (
-            self._coerce_numeric_value_to_declared_primitive(
-                self._annotation_members(expected), actual
+            coerce_numeric_value(
+                annotation_members(expected), actual
             )
             is not None
         ):
             return True
-        if self._owned_value_assignable_to_ref(expected, actual):
+        if owned_value_assignable_to_ref(expected, actual):
             return True
-        if self._coerce_ref_like_storage_upcast(actual, expected) is not None:
+        if coerce_ref_like_storage_upcast(actual, expected) is not None:
             return True
-        if self._callable_value_assignable_to_expected(actual, expected):
+        if callable_value_assignable_to_expected(actual, expected):
             return True
-        return self._type_set_assignable_to(actual.type_set, expected)
+        return type_set_assignable_to(actual.type_set, expected)
 
     def _iterable_value_assignable_to_storage(
         self: _AssignabilityHost, actual: AbstractValue, expected_element: str
     ) -> bool:
-        entries = self._static_iterable_entries(actual)
+        static_iterable_entries = self._static_iterable_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        value_assignable_to_storage = self._value_assignable_to_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        empty_container_assignable_to = self._empty_container_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        iter_element_value_from_storage = self._iter_element_value_from_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        entries = static_iterable_entries(actual)
         if entries is not None:
             return all(
-                self._value_assignable_to_storage(entry, expected_element) for entry in entries
+                value_assignable_to_storage(entry, expected_element) for entry in entries
             )
-        if self._empty_container_assignable_to(actual, f"list[{expected_element}]"):
+        if empty_container_assignable_to(actual, f"list[{expected_element}]"):
             return True
-        element_value = self._iter_element_value_from_storage(actual, "iterable item")
-        return self._value_assignable_to_storage(element_value, expected_element)
+        element_value = iter_element_value_from_storage(actual, "iterable item")
+        return value_assignable_to_storage(element_value, expected_element)
 
     def _coerce_value_for_declared_storage(
         self: _AssignabilityHost, expected: str, actual: AbstractValue
     ) -> AbstractValue:
-        if self._empty_container_assignable_to(actual, expected):
+        empty_container_assignable_to = self._empty_container_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        annotation_members = self._annotation_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        coerce_numeric_value = self._coerce_numeric_value_to_declared_primitive  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        coerce_type_object = self._coerce_type_object_to_declared_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        coerce_ilist_list_storage = self._coerce_ilist_list_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        coerce_ref_like_storage_upcast = self._coerce_ref_like_storage_upcast  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        owned_value_assignable_to_ref = self._owned_value_assignable_to_ref  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        callable_value_assignable_to_expected = self._callable_value_assignable_to_expected  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        callable_generic_name = self._callable_generic_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        callable_signature_members = self._callable_signature_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_set_assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        if empty_container_assignable_to(actual, expected):
             coerced = AbstractValue.from_type_set(
-                TypeSet.from_iterable(self._annotation_members(expected)),
+                TypeSet.from_iterable(annotation_members(expected)),
                 storage_type=expected,
                 object_ids=actual.object_ids,
                 contained_object_ids=actual.contained_object_ids,
@@ -374,20 +420,20 @@ class Assignability:
                 origin=f"declared storage {expected}",
             )
             return replace(coerced, const_value=actual.const_value)
-        expected_members = self._annotation_members(expected)
-        primitive = self._coerce_numeric_value_to_declared_primitive(expected_members, actual)
+        expected_members = annotation_members(expected)
+        primitive = coerce_numeric_value(expected_members, actual)
         if primitive is not None:
             return primitive
-        type_object = self._coerce_type_object_to_declared_storage(expected, actual)
+        type_object = coerce_type_object(expected, actual)
         if type_object is not None:
             return type_object
-        ilist = self._coerce_ilist_list_storage(expected, actual)
+        ilist = coerce_ilist_list_storage(expected, actual)
         if ilist is not None:
             return ilist
-        ref_upcast = self._coerce_ref_like_storage_upcast(actual, expected)
+        ref_upcast = coerce_ref_like_storage_upcast(actual, expected)
         if ref_upcast is not None:
             return ref_upcast
-        if self._owned_value_assignable_to_ref(expected, actual):
+        if owned_value_assignable_to_ref(expected, actual):
             coerced = AbstractValue.from_type_set(
                 TypeSet.from_iterable(expected_members),
                 storage_type=expected,
@@ -402,7 +448,7 @@ class Assignability:
                 origin=f"declared storage {expected}",
             )
             return replace(coerced, const_value=actual.const_value)
-        if self._callable_value_assignable_to_expected(actual, expected):
+        if callable_value_assignable_to_expected(actual, expected):
             coerced = AbstractValue.from_type_set(
                 TypeSet.from_iterable(expected_members),
                 storage_type=expected,
@@ -423,11 +469,11 @@ class Assignability:
             and any(
                 member.kind == TypeKind.CALLABLE
                 and type_key_contains(
-                    member, lambda item: self._callable_generic_name(item) is not None
+                    member, lambda item: callable_generic_name(item) is not None
                 )
-                for member in self._callable_signature_members(actual)
+                for member in callable_signature_members(actual)
             )
-            and self._type_set_assignable_to(actual.type_set, expected)
+            and type_set_assignable_to(actual.type_set, expected)
         ):
             coerced = AbstractValue.from_type_set(
                 TypeSet.from_iterable(expected_members),
@@ -481,7 +527,9 @@ class Assignability:
     def _coerce_ref_like_storage_upcast(
         self: _AssignabilityHost, actual: AbstractValue, expected: str
     ) -> AbstractValue | None:
-        expected_members = self._annotation_members(expected)
+        annotation_members = self._annotation_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        ref_type_storage_upcastable = self._ref_type_storage_upcastable  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        expected_members = annotation_members(expected)
         if len(expected_members) != 1:
             return None
         expected_type = expected_members[0]
@@ -493,7 +541,7 @@ class Assignability:
         if actual.type_set.is_top or actual.type_set.is_bottom:
             return None
         if not all(
-            self._ref_type_storage_upcastable(member, expected_type)
+            ref_type_storage_upcastable(member, expected_type)
             for member in actual.type_set.members
         ):
             return None
