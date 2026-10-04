@@ -5,7 +5,7 @@ from __future__ import annotations
 __all__ = ["ReferenceAssignment"]
 
 from collections.abc import Callable
-from typing import Protocol
+from typing import Protocol, cast
 
 from typeflow.classes import ClassDef
 from typeflow.domain import (
@@ -156,8 +156,8 @@ class ReferenceAssignment:
                 if not value_assignable_to_storage(value, element_type):
                     raise TypeFlowError(
                         "cannot assign "
-                        f"{value.type_set.to_storage_type()} to indexed element "
-                        f"type {element_type}"
+                        + f"{value.type_set.to_storage_type()} to indexed element "
+                        + f"type {element_type}"
                     )
             elif typ.kind == TypeKind.CREF:
                 raise TypeFlowError("cannot assign through cref index")
@@ -170,14 +170,14 @@ class ReferenceAssignment:
                 if not type_set_assignable_to(index.type_set, key_type):
                     raise TypeFlowError(
                         f"dict index assignment expects key type {key_type_key}, got "
-                        f"{index.type_set.to_storage_type()}"
+                        + f"{index.type_set.to_storage_type()}"
                     )
                 check_hashable_value(index, "dict key")
                 if not value_assignable_to_storage(value, value_type):
                     raise TypeFlowError(
                         "cannot assign "
-                        f"{value.type_set.to_storage_type()} to dict value type "
-                        f"{value_type_key}"
+                        + f"{value.type_set.to_storage_type()} to dict value type "
+                        + f"{value_type_key}"
                     )
             elif typ.kind == TypeKind.SET and typ.args:
                 element_type = single_container_element_storage(
@@ -186,8 +186,8 @@ class ReferenceAssignment:
                 if not value_assignable_to_storage(value, element_type):
                     raise TypeFlowError(
                         "cannot assign "
-                        f"{value.type_set.to_storage_type()} to set element type "
-                        f"{element_type}"
+                        + f"{value.type_set.to_storage_type()} to set element type "
+                        + f"{element_type}"
                     )
             elif typ.kind == TypeKind.TUPLE:
                 if (
@@ -206,7 +206,7 @@ class ReferenceAssignment:
         if invalid:
             raise TypeFlowError(
                 "index assignment is not valid for possible type(s): "
-                f"{', '.join(str(item) for item in sorted(invalid))}"
+                + f"{', '.join(str(item) for item in sorted(invalid))}"
             )
 
     def _tuple_index_assignment_is_valid(
@@ -215,6 +215,8 @@ class ReferenceAssignment:
         index: AbstractValue,
         value: AbstractValue,
     ) -> bool:
+        value_assignable_to_storage = self._value_assignable_to_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        check_int_index = self._check_int_index  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if not typ.args:
             return False
         if isinstance(index.const_value, int):
@@ -223,10 +225,10 @@ class ReferenceAssignment:
                 position += len(typ.args)
             if position < 0 or position >= len(typ.args):
                 return False
-            return self._value_assignable_to_storage(value, str(typ.args[position]))
-        self._check_int_index(index, f"{typ} index assignment")
+            return value_assignable_to_storage(value, str(typ.args[position]))
+        check_int_index(index, f"{typ} index assignment")
         if all(arg == typ.args[0] for arg in typ.args):
-            return self._value_assignable_to_storage(value, str(typ.args[0]))
+            return value_assignable_to_storage(value, str(typ.args[0]))
         return False
 
     def _check_sequence_index_assignable(
@@ -290,8 +292,8 @@ class ReferenceAssignment:
             if not value_assignable_to_storage(value, item_set.to_storage_type()):
                 raise TypeFlowError(
                     "cannot assign "
-                    f"{value.type_set.to_storage_type()} to sequence item type "
-                    f"{item_set.to_storage_type()}"
+                    + f"{value.type_set.to_storage_type()} to sequence item type "
+                    + f"{item_set.to_storage_type()}"
                 )
             return True
         return False
@@ -378,8 +380,8 @@ class ReferenceAssignment:
             ):
                 raise TypeFlowError(
                     "cannot assign "
-                    f"{value.type_set.to_storage_type()} through "
-                    f"{ref_value.type_set.to_storage_type()}"
+                    + f"{value.type_set.to_storage_type()} through "
+                    + f"{ref_value.type_set.to_storage_type()}"
                 )
             stored_value = read_value
         if not ref_value.ref_targets and not ref_value.lvalue_targets:
@@ -411,11 +413,13 @@ class ReferenceAssignment:
                 initialized=True,
             )
         for target in sorted(ref_value.lvalue_targets, key=repr):
-            current = self._assign_ref_lvalue_target(target, stored_value, current)
+            assign_ref_lvalue_target = self._assign_ref_lvalue_target  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            current = assign_ref_lvalue_target(target, stored_value, current)
         return current
 
     def _is_current_effect_param(self: _ReferenceAssignmentHost, name: str) -> bool:
-        return bool(self._effect_stack and name in self._effect_stack[-1].param_indices)
+        effect_stack = self._effect_stack  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        return bool(effect_stack and name in effect_stack[-1].param_indices)
 
     def _assign_ref_lvalue_target(
         self: _ReferenceAssignmentHost,
@@ -425,6 +429,16 @@ class ReferenceAssignment:
         *,
         preserve_existing_possible: bool = False,
     ) -> TypeEnv:
+        possible_value_field = self._possible_value_field  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        assign_field_value_with_receiver = self._assign_field_value_with_receiver  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lvalue_owner_value_from_target = self._lvalue_owner_value_from_target  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        assign_value_field = self._assign_value_field  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        clear_static_container_facts = self._clear_static_container_facts  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        assign_index_value = self._assign_index_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        clear_value_index_lvalue_target = self._clear_value_index_lvalue_target  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        assign_value_index_lvalue_target = self._assign_value_index_lvalue_target  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        field_assignment_root_name = self._field_assignment_root_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        record_param_mutation = self._record_param_mutation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if not target:
             raise TypeFlowError("reference target is not statically known")
         kind = target[0]
@@ -432,8 +446,8 @@ class ReferenceAssignment:
             owner_expr = lvalue_owner_expression_from_target(target[1])
             if owner_expr is not None:
                 owner_value = self.infer_expr(owner_expr, env)
-                previous = self._possible_value_field(owner_value, target[2], env)
-                current = self._assign_field_value_with_receiver(
+                previous = possible_value_field(owner_value, target[2], env)
+                current = assign_field_value_with_receiver(
                     owner_expr, owner_value, target[2], value, env
                 )
                 if preserve_existing_possible and previous is not None:
@@ -441,10 +455,10 @@ class ReferenceAssignment:
                         owner_value, target[2], previous
                     )
                 return current
-            owner_value = self._lvalue_owner_value_from_target(target[1], env)
+            owner_value = lvalue_owner_value_from_target(target[1], env)
             if owner_value is not None:
-                previous = self._possible_value_field(owner_value, target[2], env)
-                current = self._assign_value_field(owner_value, target[2], value, env)
+                previous = possible_value_field(owner_value, target[2], env)
+                current = assign_value_field(owner_value, target[2], value, env)
                 if preserve_existing_possible and previous is not None:
                     current = current.with_maybe_value_field(
                         owner_value, target[2], previous
@@ -464,10 +478,10 @@ class ReferenceAssignment:
                     current = env.invalidate_value_fields(
                         receiver, preserve_possible=True
                     )
-                    return self._clear_static_container_facts(
+                    return clear_static_container_facts(
                         owner_expr, receiver, current, extra_values=(value,)
                     )
-                return self._assign_index_value(
+                return assign_index_value(
                     owner_expr,
                     Literal(target[2]),
                     value,
@@ -475,25 +489,30 @@ class ReferenceAssignment:
                     allow_tuple_index_assignment=True,
                 )
             if preserve_existing_possible:
-                return self._clear_value_index_lvalue_target(target[1], value, env)
-            return self._assign_value_index_lvalue_target(
+                return clear_value_index_lvalue_target(target[1], value, env)
+            return assign_value_index_lvalue_target(
                 target[1], index_value, value, env
             )
         if kind == "index_dynamic" and len(target) in {2, 3}:
             owner_expr = lvalue_owner_expression_from_target(target[1])
             if owner_expr is None:
-                return self._clear_value_index_lvalue_target(target[1], value, env)
-            root_name = self._field_assignment_root_name(owner_expr)
+                return clear_value_index_lvalue_target(target[1], value, env)
+            root_name = field_assignment_root_name(owner_expr)
             if root_name is not None:
-                self._record_param_mutation(root_name)
+                record_param_mutation(root_name)
             receiver = self.infer_expr(owner_expr, env)
             current = env.invalidate_value_fields(receiver)
-            return self._clear_static_container_facts(owner_expr, receiver, current)
+            return clear_static_container_facts(owner_expr, receiver, current)
         raise TypeFlowError("reference target is not statically known")
 
     def _read_ref_lvalue_target(
         self: _ReferenceAssignmentHost, target: tuple[object, ...], env: TypeEnv
     ) -> AbstractValue | None:
+        field_access_with_value = self._field_access_with_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lvalue_owner_value_from_target = self._lvalue_owner_value_from_target  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        field_storage_type = self._field_storage_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_value_field = self._lookup_value_field  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        index_access_with_values = self._index_access_with_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if not target:
             return None
         kind = target[0]
@@ -501,14 +520,14 @@ class ReferenceAssignment:
             owner_expr = lvalue_owner_expression_from_target(target[1])
             if owner_expr is not None:
                 receiver = self.infer_expr(owner_expr, env)
-                return self._field_access_with_value(
+                return field_access_with_value(
                     FieldAccess(owner_expr, target[2]), receiver, env
                 )
-            owner_value = self._lvalue_owner_value_from_target(target[1], env)
+            owner_value = lvalue_owner_value_from_target(target[1], env)
             if owner_value is None:
                 return None
-            storage_type = self._field_storage_type(owner_value, target[2])
-            return self._lookup_value_field(owner_value, target[2], env, storage_type)
+            storage_type = field_storage_type(owner_value, target[2])
+            return lookup_value_field(owner_value, target[2], env, storage_type)
         if kind == "index" and len(target) == 3:
             owner_expr = lvalue_owner_expression_from_target(target[1])
             index_value = AbstractValue.of_type(
@@ -518,13 +537,13 @@ class ReferenceAssignment:
             )
             if owner_expr is not None:
                 receiver = self.infer_expr(owner_expr, env)
-                return self._index_access_with_values(
+                return index_access_with_values(
                     IndexAccess(owner_expr, Literal(target[2])), receiver, index_value
                 )
-            owner_value = self._lvalue_owner_value_from_target(target[1], env)
+            owner_value = lvalue_owner_value_from_target(target[1], env)
             if owner_value is None:
                 return None
-            return self._index_access_with_values(
+            return index_access_with_values(
                 IndexAccess(Literal(None), Literal(target[2])), owner_value, index_value
             )
         return None
@@ -532,12 +551,18 @@ class ReferenceAssignment:
     def _lvalue_owner_value_from_target(
         self: _ReferenceAssignmentHost, owner: object, env: TypeEnv
     ) -> AbstractValue | None:
+        lvalue_owner_value_from_target = self._lvalue_owner_value_from_target  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        field_storage_type = self._field_storage_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_value_field = self._lookup_value_field  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        index_access_with_values = self._index_access_with_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if not isinstance(owner, tuple) or not owner:
             return None
-        kind = owner[0]
-        if kind == "object" and len(owner) == 3 and isinstance(owner[1], tuple):
-            storage_type = owner[2] if isinstance(owner[2], str) else None
-            object_ids = frozenset(str(item) for item in owner[1])
+        owner_items = cast(tuple[object, ...], owner)
+        kind = owner_items[0]
+        if kind == "object" and len(owner_items) == 3 and isinstance(owner_items[1], tuple):
+            storage_type = owner_items[2] if isinstance(owner_items[2], str) else None
+            object_items = cast(tuple[object, ...], owner_items[1])
+            object_ids = frozenset(str(item) for item in object_items)
             recovered = AbstractValue.bottom()
             for binding in env.bindings.values():
                 if binding.value.object_ids & object_ids:
@@ -557,22 +582,22 @@ class ReferenceAssignment:
                 object_ids=object_ids,
                 origin="summary lvalue object",
             )
-        if kind == "field" and len(owner) == 3 and isinstance(owner[2], str):
-            base = self._lvalue_owner_value_from_target(owner[1], env)
+        if kind == "field" and len(owner_items) == 3 and isinstance(owner_items[2], str):
+            base = lvalue_owner_value_from_target(owner_items[1], env)
             if base is None:
                 return None
-            storage_type = self._field_storage_type(base, owner[2])
-            return self._lookup_value_field(base, owner[2], env, storage_type)
-        if kind == "index" and len(owner) == 3:
-            base = self._lvalue_owner_value_from_target(owner[1], env)
+            storage_type = field_storage_type(base, owner_items[2])
+            return lookup_value_field(base, owner_items[2], env, storage_type)
+        if kind == "index" and len(owner_items) == 3:
+            base = lvalue_owner_value_from_target(owner_items[1], env)
             if base is None:
                 return None
             index = AbstractValue.of_type(
-                literal_type(owner[2]),
-                const_value=owner[2],
+                literal_type(owner_items[2]),
+                const_value=owner_items[2],
                 origin="summary lvalue owner index",
             )
-            return self._index_access_with_values(
-                IndexAccess(Literal(None), Literal(owner[2])), base, index
+            return index_access_with_values(
+                IndexAccess(Literal(None), Literal(owner_items[2])), base, index
             )
         return None
