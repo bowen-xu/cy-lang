@@ -1,5 +1,10 @@
 # Cy 语法设计实现审计
 
+### 2026-10-04 PRE-002 TypeFlow aggregate-builtin collaborator typing
+
+- `typeflow/engine_aggregate_builtins.py` 已将 filter/abs/round/min-max、静态 iterable 和 callable effect 协作者收敛为显式局部 collaborators，并将目标文件 BasedPyright 收口至 `0 errors / 0 warnings`；Ruff、compileall 与 aggregate/filter/round/min/max/abs 精准回归 `117 passed / 26 subtests`，提交 `5008deab`。
+- 本批次只收口 aggregate-builtin 的类型/协作边界，不改变 filter/abs/round/min-max、静态 iterable/callable effect、语法定义、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+
 ### 2026-10-04 PRE-002 TypeFlow sequence-assignment collaborator typing
 
 - `typeflow/engine_sequence_assignment.py` 已将 sequence get/setitem、mapped summary 写回和 lvalue 协作者收敛为显式局部 collaborators，并将目标文件 BasedPyright 收口至 `0 errors / 0 warnings`；Ruff、compileall 与 sequence/assignment/lvalue/setitem 精准回归 `168 passed`，提交 `b083783b`。
