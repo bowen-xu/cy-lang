@@ -6,7 +6,7 @@
 
 > 当前节奏：先处理可批量验证的 `typeflow/`、`tools/` 规范和 facade 边界，再处理高风险 composition root 与长函数；生成代码和 `lljit/` 子模块仍不在范围内。当前优先收口，复杂低收益项保留为明确 deferred。
 
-> 2026-10-04 当前快照：本清单已完成 `223 / 224` 个可独立验证条目（约 `99.6%`）；TypeFlow 全量 BasedPyright 已降为 `0 errors / 2,660 warnings / 0 notes`，完整 TypeFlow 单元回归保持 `2,129 passed / 383 subtests`，warnings 继续按职责闭包批次收口。三大 composition root 完整 feature analyzer/lowerer/collaborator 迁移、特殊长函数/大模块拆分和最终 PRE-013 ABI/LLJIT/native 门禁仍未完成。
+> 2026-10-04 当前快照：本清单已完成 `223 / 224` 个可独立验证条目（约 `99.6%`）；TypeFlow 全量 BasedPyright 已降为 `0 errors / 2,596 warnings / 0 notes`，完整 TypeFlow 单元回归保持 `2,129 passed / 383 subtests`，warnings 继续按职责闭包批次收口。三大 composition root 完整 feature analyzer/lowerer/collaborator 迁移、特殊长函数/大模块拆分和最终 PRE-013 ABI/LLJIT/native 门禁仍未完成。
 
 本次统计明确排除：
 
@@ -232,6 +232,7 @@ coding-standard findings 从 5,590 降至 4,788；Ruff（排除生成源）仍�
 - [x] `typeflow/engine_method_values.py` 已将 positional/named method receiver、type-object、interface slot、generic specialization 与 summary dispatch 协作者收敛为显式局部 collaborators，并清理诊断文案拼接；目标 BasedPyright `0 errors / 0 warnings`，method/type-object 精准回归 `96 passed`，提交 `d547ea04`。
 - [x] `typeflow/engine_type_object_builtins.py` 已将 type-object constructor、dict/len/iterator static metadata 与 class/interface dispatch 协作者收敛为显式局部 collaborators，并收窄 tuple runtime constants；目标 BasedPyright `0 errors / 0 warnings`，type-object/dict/len/iterator 精准回归 `97 passed / 10 subtests`，提交 `f13354ac`。
 - [x] `typeflow/engine_method_effects.py` 已将 builtin/custom method 的 receiver、readonly、mutation、summary 与 StopIteration effect 协作者收敛为显式局部 collaborators，并显式消费 summary solver 返回值；目标 BasedPyright `0 errors / 0 warnings`，method effect/readonly/StopIteration 精准回归 `10 passed`，提交 `87adfba8`。
+- [x] `typeflow/engine_variant_type_values.py` 已将 variant construction、unsafe-cast、type-of/type-is 与 generic annotation substitution 协作者收敛为显式局部 collaborators，并显式消费 summary solver/parse 返回值；目标 BasedPyright `0 errors / 0 warnings`，variant/unsafe-cast/type-of/type-is 精准回归 `28 passed`，提交 `4eef2cc4`。
 - [ ] `cyc/` 按 feature family 清除余下的签名冲突和 Unknown。
 
 当前进展：TypeFlow 首个 domain/result-join 批次已完成，数据模型分片改用
