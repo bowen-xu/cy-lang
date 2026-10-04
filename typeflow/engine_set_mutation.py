@@ -145,11 +145,14 @@ class SetMutation:
         base_entries: tuple[AbstractValue, ...],
         update_value: AbstractValue,
     ) -> tuple[AbstractValue, ...] | None:
-        updates = self._static_or_dynamic_sized_iterable_entries(update_value, "set.update")
+        sized_entries = self._static_or_dynamic_sized_iterable_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        prefix_update = self._static_set_prefix_update_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        maybe_present = self._static_set_maybe_present_entry  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        updates = sized_entries(update_value, "set.update")
         if updates is None:
-            return self._static_set_prefix_update_entries(base_entries, update_value)
+            return prefix_update(base_entries, update_value)
         updates = tuple(
-            self._static_set_maybe_present_entry(item)
+            maybe_present(item)
             if item.const_value is UNKNOWN_CONST
             else item
             for item in updates
@@ -161,17 +164,20 @@ class SetMutation:
         base_entries: tuple[AbstractValue, ...],
         update_value: AbstractValue,
     ) -> tuple[AbstractValue, ...] | None:
-        prefix = self._static_iterable_prefix_entries(update_value)
+        iterable_prefix = self._static_iterable_prefix_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        maybe_present = self._static_set_maybe_present_entry  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        iter_element = self._iter_element_value_from_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        prefix = iterable_prefix(update_value)
         if prefix is None:
             return None
         updates: list[AbstractValue] = [
-            self._static_set_maybe_present_entry(item)
+            maybe_present(item)
             if item.const_value is UNKNOWN_CONST
             else item
             for item in prefix
         ]
-        tail = self._iter_element_value_from_storage(update_value, "set prefix tail")
-        updates.append(self._static_set_maybe_present_entry(tail))
+        tail = iter_element(update_value, "set prefix tail")
+        updates.append(maybe_present(tail))
         return join_static_set_entries(base_entries, tuple(updates))
 
     def _static_set_binary_entries(
@@ -180,21 +186,26 @@ class SetMutation:
         left: AbstractValue,
         right: AbstractValue,
     ) -> tuple[AbstractValue, ...] | None:
-        left_entries = self._static_list_entries(left)
+        list_entries = self._static_list_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        update_entries = self._static_set_update_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        sized_entries = self._static_or_dynamic_sized_iterable_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        filter_entries = self._static_set_filter_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        symmetric_dynamic = self._static_set_symmetric_difference_dynamic_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        left_entries = list_entries(left)
         if left_entries is None:
             return None
         if name == "union":
-            return self._static_set_update_entries(left_entries, right) or None
-        right_entries = self._static_or_dynamic_sized_iterable_entries(right, f"set.{name}")
+            return update_entries(left_entries, right) or None
+        right_entries = sized_entries(right, f"set.{name}")
         if right_entries is None:
             return None
         left_values = [entry.const_value for entry in left_entries]
         right_values = [entry.const_value for entry in right_entries]
         if name in {"intersection", "difference"}:
-            return self._static_set_filter_entries(name, left_entries, right_entries)
+            return filter_entries(name, left_entries, right_entries)
         if any(value is UNKNOWN_CONST for value in (*left_values, *right_values)):
             if name == "symmetric_difference":
-                return self._static_set_symmetric_difference_dynamic_entries(
+                return symmetric_dynamic(
                     left_entries, right_entries
                 )
             return None
@@ -214,6 +225,8 @@ class SetMutation:
         left_entries: tuple[AbstractValue, ...],
         right_entries: tuple[AbstractValue, ...],
     ) -> tuple[AbstractValue, ...] | None:
+        types_overlap = self._type_sets_may_overlap  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        maybe_present = self._static_set_maybe_present_entry  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         result = list(left_entries)
         for right_entry in right_entries:
             if right_entry.const_value is not UNKNOWN_CONST:
@@ -224,11 +237,11 @@ class SetMutation:
                 result.append(right_entry)
                 continue
             if any(
-                self._type_sets_may_overlap(left_entry.type_set, right_entry.type_set)
+                types_overlap(left_entry.type_set, right_entry.type_set)
                 for left_entry in left_entries
             ):
                 return None
-            result.append(self._static_set_maybe_present_entry(right_entry))
+            result.append(maybe_present(right_entry))
         return join_static_set_entries((), tuple(result))
 
     def _static_set_filter_entries(
@@ -237,6 +250,9 @@ class SetMutation:
         left_entries: tuple[AbstractValue, ...],
         right_entries: tuple[AbstractValue, ...],
     ) -> tuple[AbstractValue, ...] | None:
+        entry_maybe_present = self._static_set_entry_maybe_present  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        types_overlap = self._type_sets_may_overlap  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        maybe_present = self._static_set_maybe_present_entry  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         result: list[AbstractValue] = []
         for left_entry in left_entries:
             if left_entry.const_value is UNKNOWN_CONST:
@@ -247,24 +263,24 @@ class SetMutation:
                 if right_entry.const_value is not UNKNOWN_CONST:
                     if right_entry.const_value != left_entry.const_value:
                         continue
-                    if self._static_set_entry_maybe_present(right_entry):
+                    if entry_maybe_present(right_entry):
                         possible_match = True
                     else:
                         definite_match = True
                     continue
-                if self._type_sets_may_overlap(left_entry.type_set, right_entry.type_set):
+                if types_overlap(left_entry.type_set, right_entry.type_set):
                     possible_match = True
             if name == "intersection":
                 if definite_match:
                     result.append(left_entry)
                 elif possible_match:
-                    result.append(self._static_set_maybe_present_entry(left_entry))
+                    result.append(maybe_present(left_entry))
                 continue
             if name == "difference":
                 if definite_match:
                     continue
                 result.append(
-                    self._static_set_maybe_present_entry(left_entry)
+                    maybe_present(left_entry)
                     if possible_match
                     else left_entry
                 )
@@ -278,7 +294,9 @@ class SetMutation:
         receiver: AbstractValue,
         args: Sequence[AbstractValue],
     ) -> tuple[AbstractValue, ...] | None:
-        current_entries = self._static_list_entries(receiver)
+        list_entries = self._static_list_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        binary_entries = self._static_set_binary_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        current_entries = list_entries(receiver)
         if current_entries is None:
             return None
         if not args:
@@ -286,7 +304,7 @@ class SetMutation:
         current_value = receiver
         for arg in args:
             current_value = replace(current_value, const_value=current_entries)
-            next_entries = self._static_set_binary_entries(name, current_value, arg)
+            next_entries = binary_entries(name, current_value, arg)
             if next_entries is None:
                 return None
             current_entries = next_entries
@@ -298,8 +316,12 @@ class SetMutation:
         left: AbstractValue,
         right: AbstractValue,
     ) -> bool | None:
-        left_entries = self._static_list_entries(left)
-        right_entries = self._static_or_dynamic_sized_iterable_entries(right, f"set.{name}")
+        list_entries = self._static_list_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        sized_entries = self._static_or_dynamic_sized_iterable_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        disjoint_result = self._static_set_disjoint_result  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        subset_result = self._static_set_subset_result  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        left_entries = list_entries(left)
+        right_entries = sized_entries(right, f"set.{name}")
         if left_entries is not None:
             left_values = [entry.const_value for entry in left_entries]
             if not left_values and name in {"issubset", "isdisjoint"}:
@@ -311,11 +333,11 @@ class SetMutation:
         if left_entries is None or right_entries is None:
             return None
         if name == "isdisjoint":
-            return self._static_set_disjoint_result(left_entries, right_entries)
+            return disjoint_result(left_entries, right_entries)
         if name == "issubset":
-            return self._static_set_subset_result(left_entries, right_entries)
+            return subset_result(left_entries, right_entries)
         if name == "issuperset":
-            return self._static_set_subset_result(right_entries, left_entries)
+            return subset_result(right_entries, left_entries)
         return None
 
     def _static_set_subset_result(
@@ -323,12 +345,14 @@ class SetMutation:
         left_entries: tuple[AbstractValue, ...],
         right_entries: tuple[AbstractValue, ...],
     ) -> bool | None:
+        entry_maybe_present = self._static_set_entry_maybe_present  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        value_present = self._static_set_entries_value_present  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         unknown = False
         for left_entry in left_entries:
-            if self._static_set_entry_maybe_present(left_entry):
+            if entry_maybe_present(left_entry):
                 unknown = True
                 continue
-            present = self._static_set_entries_value_present(right_entries, left_entry)
+            present = value_present(right_entries, left_entry)
             if present is False:
                 return False
             if present is None:
@@ -340,6 +364,8 @@ class SetMutation:
         left_entries: tuple[AbstractValue, ...],
         right_entries: tuple[AbstractValue, ...],
     ) -> bool | None:
+        entry_maybe_present = self._static_set_entry_maybe_present  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        types_overlap = self._type_sets_may_overlap  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         possible_overlap = False
         for left_entry in left_entries:
             for right_entry in right_entries:
@@ -349,39 +375,43 @@ class SetMutation:
                 ):
                     if left_entry.const_value != right_entry.const_value:
                         continue
-                    if self._static_set_entry_maybe_present(
+                    if entry_maybe_present(
                         left_entry
-                    ) or self._static_set_entry_maybe_present(right_entry):
+                    ) or entry_maybe_present(right_entry):
                         possible_overlap = True
                         continue
                     return False
-                if self._type_sets_may_overlap(left_entry.type_set, right_entry.type_set):
+                if types_overlap(left_entry.type_set, right_entry.type_set):
                     possible_overlap = True
         return None if possible_overlap else True
 
     def _static_set_value_present(
         self: _SetMutationHost, receiver: AbstractValue, item: AbstractValue
     ) -> bool | None:
-        entries = self._static_list_entries(receiver)
+        list_entries = self._static_list_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        entries_value_present = self._static_set_entries_value_present  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        entries = list_entries(receiver)
         if entries is None:
             return None
-        return self._static_set_entries_value_present(entries, item)
+        return entries_value_present(entries, item)
 
     def _static_set_entries_value_present(
         self: _SetMutationHost,
         entries: tuple[AbstractValue, ...],
         item: AbstractValue,
     ) -> bool | None:
+        entry_maybe_present = self._static_set_entry_maybe_present  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        types_overlap = self._type_sets_may_overlap  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         possible_match = False
         for entry in entries:
             if item.const_value is not UNKNOWN_CONST and entry.const_value is not UNKNOWN_CONST:
                 if entry.const_value != item.const_value:
                     continue
-                if self._static_set_entry_maybe_present(entry):
+                if entry_maybe_present(entry):
                     possible_match = True
                     continue
                 return True
-            if self._type_sets_may_overlap(entry.type_set, item.type_set):
+            if types_overlap(entry.type_set, item.type_set):
                 possible_match = True
         return None if possible_match else False
 
@@ -390,12 +420,14 @@ class SetMutation:
         entries: tuple[AbstractValue, ...],
         item: AbstractValue,
     ) -> tuple[AbstractValue, ...]:
+        types_overlap = self._type_sets_may_overlap  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        maybe_present = self._static_set_maybe_present_entry  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if item.const_value is not UNKNOWN_CONST:
             return tuple(entry for entry in entries if entry.const_value != item.const_value)
         updated: list[AbstractValue] = []
         for entry in entries:
-            if self._type_sets_may_overlap(entry.type_set, item.type_set):
-                updated.append(self._static_set_maybe_present_entry(entry))
+            if types_overlap(entry.type_set, item.type_set):
+                updated.append(maybe_present(entry))
             else:
                 updated.append(entry)
         return tuple(updated)
@@ -416,6 +448,10 @@ class SetMutation:
     ) -> TypeEnv:
         if not env.reachable:
             return env
+        updated_local_refs = self._updated_container_local_ref_targets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        updated_object_ids = self._updated_container_contained_object_ids  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_expression = self.infer_expr
+        assign_lvalue = self._assign_lvalue_expr_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         ids = receiver.object_ids
         target_names = {
             name for name, binding in env.bindings.items() if ids and binding.value.object_ids & ids
@@ -430,10 +466,10 @@ class SetMutation:
             updated_value = replace(
                 binding.value,
                 const_value=const_value,
-                local_ref_targets=self._updated_container_local_ref_targets(
+                local_ref_targets=updated_local_refs(
                     binding.value, const_value, current, extra_values
                 ),
-                contained_object_ids=self._updated_container_contained_object_ids(
+                contained_object_ids=updated_object_ids(
                     binding.value, const_value, current, extra_values
                 ),
             )
@@ -445,14 +481,14 @@ class SetMutation:
                 )
             )
         if isinstance(receiver_expr, FieldAccess):
-            owner_value = self.infer_expr(receiver_expr.receiver, current)
+            owner_value = infer_expression(receiver_expr.receiver, current)
             updated_value = replace(
                 receiver,
                 const_value=const_value,
-                local_ref_targets=self._updated_container_local_ref_targets(
+                local_ref_targets=updated_local_refs(
                     receiver, const_value, current, extra_values
                 ),
-                contained_object_ids=self._updated_container_contained_object_ids(
+                contained_object_ids=updated_object_ids(
                     receiver, const_value, current, extra_values
                 ),
             )
@@ -461,15 +497,15 @@ class SetMutation:
             updated_value = replace(
                 receiver,
                 const_value=const_value,
-                local_ref_targets=self._updated_container_local_ref_targets(
+                local_ref_targets=updated_local_refs(
                     receiver, const_value, current, extra_values
                 ),
-                contained_object_ids=self._updated_container_contained_object_ids(
+                contained_object_ids=updated_object_ids(
                     receiver, const_value, current, extra_values
                 ),
             )
             try:
-                current = self._assign_lvalue_expr_value(receiver_expr, updated_value, current)
+                current = assign_lvalue(receiver_expr, updated_value, current)
             except TypeFlowError:
                 return current
         return current
@@ -481,8 +517,9 @@ class SetMutation:
         env: TypeEnv,
         extra_values: Iterable[AbstractValue] = (),
     ) -> frozenset[str]:
+        local_refs = self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if const_value is UNKNOWN_CONST:
-            extra_targets = self._values_local_ref_targets(extra_values, env)
+            extra_targets = local_refs(extra_values, env)
             return old_value.local_ref_targets | extra_targets
         updated_value = replace(
             old_value,
@@ -490,9 +527,7 @@ class SetMutation:
             local_ref_targets=frozenset(),
             object_ids=frozenset(),
         )
-        return env.value_local_ref_targets(updated_value) | self._values_local_ref_targets(
-            extra_values, env
-        )
+        return env.value_local_ref_targets(updated_value) | local_refs(extra_values, env)
 
     def _updated_container_contained_object_ids(
         self: _SetMutationHost,
@@ -501,8 +536,9 @@ class SetMutation:
         env: TypeEnv,
         extra_values: Iterable[AbstractValue] = (),
     ) -> frozenset[str]:
+        contained_ids = self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if const_value is UNKNOWN_CONST:
-            extra_ids = self._values_contained_object_ids(extra_values, env)
+            extra_ids = contained_ids(extra_values, env)
             return old_value.contained_object_ids | extra_ids
         updated_value = replace(
             old_value,
@@ -510,9 +546,7 @@ class SetMutation:
             contained_object_ids=frozenset(),
             object_ids=frozenset(),
         )
-        return env.value_contained_object_ids(updated_value) | self._values_contained_object_ids(
-            extra_values, env
-        )
+        return env.value_contained_object_ids(updated_value) | contained_ids(extra_values, env)
 
     def _value_has_type_kind(self, value: AbstractValue, kind: TypeKind) -> bool:
         return not value.type_set.is_top and any(
