@@ -3936,3 +3936,9 @@ zero-cost EH 或 LLJIT/native ABI。
 - return-none inference state 现在通过窄 setter 更新，析构 local/self receiver proof 复用 host property 的唯一 state owner；没有新增 facade locator 或跨语法单元依赖。
 - 该批次只调整状态写入表达方式，保持 return inference、析构异常边界、cleanup 和 HIR/MIR/LLVM/ABI 行为。
 - 验证：compiler coding-standard strict `608 modules / 0 findings`，目标 BasedPyright `0 errors / 0 warnings / 0 notes`，结构回归 `21 passed / 39 subtests`；提交 `ab4693d6`。
+
+### 2026-10-05 PRE-004 HIR function-context state owner closure
+
+- 函数推断的可变状态归属 `TypeInferenceState`，模块 class/protocol/type-alias/grounding 归属 `TypeInferenceModuleSession`；职责 mixin 只通过显式 host contract 消费 owner，不再在自身语义上重新声明这些状态。
+- 保持函数推断、返回类型、模板延迟和模块绑定行为；该批次不改变语法、HIR/MIR/LLVM、异常 ownership 或 LLJIT/native ABI。
+- 验证 compileall、Ruff、目标 BasedPyright `0 errors / 0 warnings / 0 notes`，结构回归 `24 passed / 23 subtests`；提交 `87497721`。
