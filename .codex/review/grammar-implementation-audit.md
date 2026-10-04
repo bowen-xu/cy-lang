@@ -40,6 +40,16 @@
 - binding-facts 批次完成后，全量 TypeFlow BasedPyright 最新快照为 `0 errors / 952 warnings / 0 notes`；精准回归为 `107 passed / 8 subtests`。
 - 该刷新只证明本轮 binding-facts 职责边界收口未引入已覆盖行为回归；全仓 warnings、composition-root 迁移、特殊长函数和最终 PRE-013 门禁仍未宣称完成。
 
+### 2026-10-04 PRE-002 TypeFlow fixture effect payload typing
+
+- `typeflow/fixture_writes.py` 已将 effect/delete/return-field payload 的动态字典边界收窄为显式 `dict[str, object]`，保留 compact index marker 和兼容 payload 形状；目标 BasedPyright `0 errors / 0 warnings`，Ruff、compileall 与 fixture summary/effect 精准回归 `158 passed / 54 subtests`，提交 `b6a513d6`。
+- 本批次只收口 fixture payload 的类型边界，不改变测试 fixture 的输入兼容性、summary effect/delete facts、语法定义、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+
+### 2026-10-04 PRE-002 TypeFlow collaborator batch regression refresh
+
+- fixture effect payload 批次完成后，全量 TypeFlow BasedPyright 最新快照为 `0 errors / 791 warnings / 0 notes`；精准回归为 `158 passed / 54 subtests`。
+- 该刷新只证明本轮 fixture payload 类型收口未引入已覆盖行为回归；全仓 warnings、composition-root 迁移、特殊长函数和最终 PRE-013 门禁仍未宣称完成。
+
 ### 2026-10-04 PRE-002 TypeFlow literals-and-patterns collaborator typing
 
 - `typeflow/engine_literals_and_patterns.py` 已将 match binding、list/array/set/tuple/dict literal、hashability 与 ownership 协作者收敛为显式局部 collaborators，并收窄 tuple runtime constants；目标 BasedPyright `0 errors / 0 warnings`，Ruff、compileall 与 pattern/literal/hashability 精准回归 `84 passed / 3 subtests`，提交 `0bddc573`。
