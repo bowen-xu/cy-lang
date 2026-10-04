@@ -4077,3 +4077,8 @@ zero-cost EH 或 LLJIT/native ABI。
 
 - runtime extern 声明改由 `extern_codegen.py` 通过显式 host functions 负责，`LLVMCodeGen` 不再承载 `ExternDeclCodegenMixin`；声明 symbol、参数类型、EH ABI 和顺序保持不变。
 - 目标静态检查、feature ownership/dependency audit 全绿，相关 codegen/callable-storage/type-identity 回归 `213 passed / 15 subtests`；旧 `externs.py` 仅保留兼容 API。
+
+### 2026-10-05 PRE-004 LLVM global-declaration collaborator boundary
+
+- global declaration/cache seed 已迁移到 `global_codegen.py` 的显式 `GlobalCodegenHost` functions，root 移除 `GlobalCodegenMixin` 继承；callable-storage、linkage 和 initializer 语义保持不变。
+- 目标静态检查、feature ownership/dependency audit 全绿，global/callable/EH codegen 回归 `218 passed / 19 subtests`；兼容 `globals.py` 导出保留。

@@ -32,8 +32,12 @@ from cyc.codegen.extern_codegen import declare_externs, llvm_type_name
 from cyc.codegen.externs_host import ExternDeclCodegenHost
 from cyc.codegen.function_codegen_host import FunctionCodegenHost
 from cyc.codegen.functions import FunctionCodegenMixin
+from cyc.codegen.global_codegen import (
+    declare_global_var,
+    declare_global_vars,
+    seed_function_globals,
+)
 from cyc.codegen.global_codegen_host import GlobalCodegenHost
-from cyc.codegen.globals import GlobalCodegenMixin
 from cyc.codegen.inline_builtins import InlineBuiltinCodegenMixin
 from cyc.codegen.ir_backend_provider import IRBackendProvider
 from cyc.codegen.llvm_instruction_dispatch import LLVMInstructionDispatchMixin
@@ -55,6 +59,7 @@ from cyc.grounding.grounding_space import GroundingSpace
 from cyc.hir.nodes import HirClass, HirProtocol, HirType
 from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.ir import (
+    MirGlobalVar,
     MirModule,
 )
 from cyc.mir.module_abi import ClassCallableFieldStorageMetadata
@@ -72,7 +77,6 @@ class LLVMCodeGen(  # pyright: ignore[reportIncompatibleMethodOverride]  # 组�
     ContainerCleanupCodegenMixin,
     EHCodegenMixin,
     FunctionCodegenMixin,
-    GlobalCodegenMixin,
     InlineBuiltinCodegenMixin,
     MemoryCodegenMixin,
     NumericCodegenMixin,
@@ -329,6 +333,21 @@ class LLVMCodeGen(  # pyright: ignore[reportIncompatibleMethodOverride]  # 组�
         return ordered_class_field_names_for_codegen(
             cast(ClassCodegenHost, cast(object, self)), cls
         )
+
+    def _declare_global_var(self, global_var: MirGlobalVar) -> None:
+        """通过 global collaborator 声明单个 module global。"""
+
+        declare_global_var(cast(GlobalCodegenHost, cast(object, self)), global_var)
+
+    def _declare_global_vars(self, global_vars: list[MirGlobalVar]) -> None:
+        """通过 global collaborator 声明全部 module globals。"""
+
+        declare_global_vars(cast(GlobalCodegenHost, cast(object, self)), global_vars)
+
+    def _seed_function_globals(self) -> None:
+        """将 module globals 注入当前 function lookup cache。"""
+
+        seed_function_globals(cast(GlobalCodegenHost, cast(object, self)))
 
     def prepare_module_declarations(self, mir: MirModule) -> None:
         """为 module orchestrator 准备类型、全局变量和函数声明。"""

@@ -3442,3 +3442,8 @@ annotation value 和 direct-return path 协作者显式绑定，并收窄 nested
 
 - runtime symbol declaration 已从 `LLVMCodeGen` 继承链移至 `extern_codegen.py` 的显式 `ExternDeclCodegenHost` functions；root 只保留 `_declare_externs` 与 grounded type-name dispatch，兼容 `externs.py` 导出不删除。
 - 保持 grounded primitive 过滤、memory/list/dict/set/EH symbol 名称、函数签名和 declaration 顺序；目标 BasedPyright/Ruff/compileall、feature ownership/dependency audit 与 codegen/callable ABI 回归 `213 passed / 15 subtests` 通过。
+
+### 2026-10-05 PRE-004 LLVM global-declaration collaborator boundary
+
+- module-global declaration、callable-storage ABI 选择和 function global cache seed 已移至 `global_codegen.py` 显式 host functions；`LLVMCodeGen` 不再继承 `GlobalCodegenMixin`，只保留窄 dispatch wrappers。
+- 保持 legacy callable fail-fast、external/internal linkage、null initializer、tuple/variant recursive storage metadata 和 global cache 顺序；目标 BasedPyright/Ruff/compileall、feature ownership/dependency audit 全绿，global/callable/EH codegen 回归 `218 passed / 19 subtests`。
