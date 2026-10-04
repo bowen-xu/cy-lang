@@ -92,14 +92,18 @@ class LazyIteratorCallbacks:
         *,
         stop_iteration_only: bool = False,
     ) -> TypeEnv:
-        batches = self._lazy_iterator_all_arg_group_batches(effect)
+        lazy_iterator_all_arg_group_batches = self._lazy_iterator_all_arg_group_batches  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_lazy_iterator_effect_batch = self._apply_lazy_iterator_effect_batch  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_lazy_iterator_effect = self._apply_lazy_iterator_effect  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lazy_iterator_effect_after_pending_groups = self._lazy_iterator_effect_after_pending_groups  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        batches = lazy_iterator_all_arg_group_batches(effect)
         if not batches and not effect.pending_arg_groups and not effect.stop_arg_groups:
             return TypeEnv.unreachable()
         if stop_iteration_only:
             branch = TypeEnv.unreachable()
             prefix = env
             for batch in batches:
-                stopped = self._apply_lazy_iterator_effect_batch(
+                stopped = apply_lazy_iterator_effect_batch(
                     iterator_expr,
                     effect,
                     prefix,
@@ -109,7 +113,7 @@ class LazyIteratorCallbacks:
                 )
                 if stopped.reachable:
                     branch = branch.join(stopped, max_members=self.max_variant_members)
-                prefix = self._apply_lazy_iterator_effect_batch(
+                prefix = apply_lazy_iterator_effect_batch(
                     iterator_expr,
                     effect,
                     prefix,
@@ -117,7 +121,7 @@ class LazyIteratorCallbacks:
                     next_source=True,
                 )
             if effect.pending_arg_groups:
-                stopped = self._apply_lazy_iterator_effect_batch(
+                stopped = apply_lazy_iterator_effect_batch(
                     iterator_expr,
                     effect,
                     prefix,
@@ -127,23 +131,23 @@ class LazyIteratorCallbacks:
                 )
                 if stopped.reachable:
                     branch = branch.join(stopped, max_members=self.max_variant_members)
-                prefix = self._apply_lazy_iterator_effect_batch(
+                prefix = apply_lazy_iterator_effect_batch(
                     iterator_expr,
                     effect,
                     prefix,
                     effect.pending_arg_groups,
                     next_source=True,
                 )
-                tail_stopped = self._apply_lazy_iterator_effect(
+                tail_stopped = apply_lazy_iterator_effect(
                     iterator_expr,
-                    self._lazy_iterator_effect_after_pending_groups(effect),
+                    lazy_iterator_effect_after_pending_groups(effect),
                     prefix,
                     stop_iteration_only=True,
                 )
                 if tail_stopped.reachable:
                     branch = branch.join(tail_stopped, max_members=self.max_variant_members)
             if effect.stop_arg_groups:
-                stopped = self._apply_lazy_iterator_effect_batch(
+                stopped = apply_lazy_iterator_effect_batch(
                     iterator_expr,
                     effect,
                     prefix,
@@ -156,7 +160,7 @@ class LazyIteratorCallbacks:
             return branch
         current = env
         for batch in batches:
-            current = self._apply_lazy_iterator_effect_batch(
+            current = apply_lazy_iterator_effect_batch(
                 iterator_expr,
                 effect,
                 current,
@@ -164,20 +168,20 @@ class LazyIteratorCallbacks:
                 next_source=True,
             )
         if effect.pending_arg_groups:
-            current = self._apply_lazy_iterator_effect_batch(
+            current = apply_lazy_iterator_effect_batch(
                 iterator_expr,
                 effect,
                 current,
                 effect.pending_arg_groups,
                 next_source=True,
             )
-            current = self._apply_lazy_iterator_effect(
+            current = apply_lazy_iterator_effect(
                 iterator_expr,
-                self._lazy_iterator_effect_after_pending_groups(effect),
+                lazy_iterator_effect_after_pending_groups(effect),
                 current,
             )
         if effect.stop_arg_groups:
-            current = self._apply_lazy_iterator_effect_batch(
+            current = apply_lazy_iterator_effect_batch(
                 iterator_expr,
                 effect,
                 current,
@@ -215,16 +219,21 @@ class LazyIteratorCallbacks:
         next_source: bool = False,
         stop_iteration_only: bool = False,
     ) -> TypeEnv:
-        source_exprs = self._lazy_iterator_source_exprs(effect)
+        lazy_iterator_source_exprs = self._lazy_iterator_source_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lazy_iterator_source_may_stop = self._lazy_iterator_source_may_stop  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_lazy_iterator_source_effects = self._apply_lazy_iterator_source_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lazy_iterator_callback_may_raise_stop_iteration = self._lazy_iterator_callback_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_lazy_iterator_callback_effect = self._apply_lazy_iterator_callback_effect  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        source_exprs = lazy_iterator_source_exprs(effect)
         if stop_iteration_only:
             branch = TypeEnv.unreachable()
             prefix = env
             for source_expr, source_value in zip(source_exprs, effect.source_values, strict=True):
-                if self._lazy_iterator_source_may_stop(
+                if lazy_iterator_source_may_stop(
                     source_value, prefix, next_source=next_source
                 ):
                     branch = branch.join(
-                        self._apply_lazy_iterator_source_effects(
+                        apply_lazy_iterator_source_effects(
                             source_expr,
                             source_value,
                             prefix,
@@ -233,17 +242,17 @@ class LazyIteratorCallbacks:
                         ),
                         max_members=self.max_variant_members,
                     )
-                prefix = self._apply_lazy_iterator_source_effects(
+                prefix = apply_lazy_iterator_source_effects(
                     source_expr,
                     source_value,
                     prefix,
                     next_source=next_source,
                 )
-            if self._lazy_iterator_callback_may_raise_stop_iteration(
+            if lazy_iterator_callback_may_raise_stop_iteration(
                 effect, prefix, callback_args=callback_args
             ):
                 branch = branch.join(
-                    self._apply_lazy_iterator_callback_effect(
+                    apply_lazy_iterator_callback_effect(
                         iterator_expr,
                         effect,
                         prefix,
@@ -255,13 +264,13 @@ class LazyIteratorCallbacks:
             return branch
         current = env
         for source_expr, source_value in zip(source_exprs, effect.source_values, strict=True):
-            current = self._apply_lazy_iterator_source_effects(
+            current = apply_lazy_iterator_source_effects(
                 source_expr,
                 source_value,
                 current,
                 next_source=next_source,
             )
-        return self._apply_lazy_iterator_callback_effect(
+        return apply_lazy_iterator_callback_effect(
             iterator_expr,
             effect,
             current,
@@ -275,9 +284,11 @@ class LazyIteratorCallbacks:
         *,
         next_source: bool,
     ) -> bool:
+        lazy_iterator_next_may_raise_stop_iteration = self._lazy_iterator_next_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        iterable_consumption_may_raise_stop_iteration = self._iterable_consumption_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if next_source and source_value.lazy_iterator_effects:
-            return self._lazy_iterator_next_may_raise_stop_iteration(source_value, env)
-        return self._iterable_consumption_may_raise_stop_iteration(source_value, env)
+            return lazy_iterator_next_may_raise_stop_iteration(source_value, env)
+        return iterable_consumption_may_raise_stop_iteration(source_value, env)
 
     def _apply_lazy_iterator_source_effects(
         self: _LazyIteratorCallbacksHost,
@@ -288,14 +299,16 @@ class LazyIteratorCallbacks:
         next_source: bool,
         stop_iteration_only: bool = False,
     ) -> TypeEnv:
+        apply_lazy_iterator_next_effects = self._apply_lazy_iterator_next_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_iterable_consumption_effects = self._apply_iterable_consumption_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if next_source and source_value.lazy_iterator_effects:
-            return self._apply_lazy_iterator_next_effects(
+            return apply_lazy_iterator_next_effects(
                 source_expr,
                 source_value,
                 env,
                 stop_iteration_only=stop_iteration_only,
             )
-        return self._apply_iterable_consumption_effects(
+        return apply_iterable_consumption_effects(
             source_expr,
             source_value,
             env,
@@ -308,10 +321,7 @@ class LazyIteratorCallbacks:
         exprs = list(effect.source_exprs)
         while len(exprs) < len(effect.source_values):
             exprs.append(Literal(0))
-        return tuple(
-            expr if isinstance(expr, Expr) else Literal(0)
-            for expr in exprs[: len(effect.source_values)]
-        )
+        return tuple(exprs[: len(effect.source_values)])
 
     def _apply_lazy_iterator_callback_effect(
         self: _LazyIteratorCallbacksHost,
@@ -322,14 +332,18 @@ class LazyIteratorCallbacks:
         callback_args: tuple[AbstractValue, ...] | None = None,
         stop_iteration_only: bool = False,
     ) -> TypeEnv:
+        apply_bool_like_value_prefix_stop_effects = self._apply_bool_like_value_prefix_stop_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_bool_like_value_sequence_effects = self._apply_bool_like_value_sequence_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_invoke_effects = self._apply_invoke_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lazy_iterator_callback_arg_exprs = self._lazy_iterator_callback_arg_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if effect.kind == "filter_none":
             args = callback_args or effect.args
             if stop_iteration_only:
-                return self._apply_bool_like_value_prefix_stop_effects(tuple(args), env)
-            return self._apply_bool_like_value_sequence_effects(tuple(args), env)
-        return self._apply_invoke_effects(
+                return apply_bool_like_value_prefix_stop_effects(tuple(args), env)
+            return apply_bool_like_value_sequence_effects(tuple(args), env)
+        return apply_invoke_effects(
             effect.callback,
-            self._lazy_iterator_callback_arg_exprs(effect),
+            lazy_iterator_callback_arg_exprs(effect),
             list(callback_args or effect.args),
             env,
             call_site=f"lazy:{effect.kind}:{id(iterator_expr)}",
@@ -342,24 +356,25 @@ class LazyIteratorCallbacks:
         exprs = list(effect.arg_exprs)
         while len(exprs) < len(effect.args):
             exprs.append(Literal(len(exprs)))
-        return tuple(
-            expr if isinstance(expr, Expr) else Literal(index)
-            for index, expr in enumerate(exprs[: len(effect.args)])
-        )
+        return tuple(exprs[: len(effect.args)])
 
     def _lazy_iterator_effect_may_raise_stop_iteration(
         self: _LazyIteratorCallbacksHost,
         effect: LazyIteratorEffect,
         env: TypeEnv | None,
     ) -> bool:
+        lazy_iterator_source_exprs = self._lazy_iterator_source_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        iterable_consumption_may_raise_stop_iteration = self._iterable_consumption_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_iterable_consumption_effects = self._apply_iterable_consumption_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lazy_iterator_callback_may_raise_stop_iteration = self._lazy_iterator_callback_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         current = env or TypeEnv()
         for source_expr, source_value in zip(
-            self._lazy_iterator_source_exprs(effect), effect.source_values, strict=True
+            lazy_iterator_source_exprs(effect), effect.source_values, strict=True
         ):
-            if self._iterable_consumption_may_raise_stop_iteration(source_value, current):
+            if iterable_consumption_may_raise_stop_iteration(source_value, current):
                 return True
-            current = self._apply_iterable_consumption_effects(source_expr, source_value, current)
-        return self._lazy_iterator_callback_may_raise_stop_iteration(effect, current)
+            current = apply_iterable_consumption_effects(source_expr, source_value, current)
+        return lazy_iterator_callback_may_raise_stop_iteration(effect, current)
 
     def _lazy_iterator_callback_may_raise_stop_iteration(
         self: _LazyIteratorCallbacksHost,
@@ -368,37 +383,52 @@ class LazyIteratorCallbacks:
         *,
         callback_args: tuple[AbstractValue, ...] | None = None,
     ) -> bool:
+        dunder_backed_builtin_value_may_raise_stop_iteration = self._dunder_backed_builtin_value_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_bool_like_value_effects = self._apply_bool_like_value_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        callable_value_may_raise_stop_iteration = self._callable_value_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lazy_iterator_callback_arg_exprs = self._lazy_iterator_callback_arg_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if effect.kind == "filter_none":
             current = env or TypeEnv()
             for value in callback_args or effect.args:
-                if self._dunder_backed_builtin_value_may_raise_stop_iteration(
+                if dunder_backed_builtin_value_may_raise_stop_iteration(
                     "bool", value, current
                 ):
                     return True
-                current = self._apply_bool_like_value_effects(Literal(0), value, current)
+                current = apply_bool_like_value_effects(Literal(0), value, current)
             return False
-        return self._callable_value_may_raise_stop_iteration(
+        return callable_value_may_raise_stop_iteration(
             effect.callback,
             list(callback_args or effect.args),
-            self._lazy_iterator_callback_arg_exprs(effect),
+            lazy_iterator_callback_arg_exprs(effect),
             env,
         )
 
     def _new_object_constructor_may_raise_stop_iteration(
         self: _LazyIteratorCallbacksHost, expr: NewObject, env: TypeEnv | None
     ) -> bool:
-        class_name = self._resolve_import_alias_name(expr.class_name)
-        class_def = self._lookup_class_by_name(class_name)
+        resolve_import_alias_name = self._resolve_import_alias_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_class_by_name = self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_methods = self._lookup_methods  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        canonical_class_value_name = self._canonical_class_value_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        class_type_arg_bindings = self._class_type_arg_bindings  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_call_parts_for_statement = self._infer_call_parts_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        substitute_function_annotations = self._substitute_function_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        complete_call_args = self._complete_call_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        complete_call_exprs = self._complete_call_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        prepare_method_call_candidates = self._prepare_method_call_candidates  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        function_may_raise_stop_iteration = self._function_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        class_name = resolve_import_alias_name(expr.class_name)
+        class_def = lookup_class_by_name(class_name)
         if class_def is None:
             return False
-        methods = self._lookup_methods(class_def, "__init__")
+        methods = lookup_methods(class_def, "__init__")
         if not methods:
             return False
-        class_name = self._canonical_class_value_name(class_name, class_def)
-        class_type_bindings = self._class_type_arg_bindings(class_name, class_def)
+        class_name = canonical_class_value_name(class_name, class_def)
+        class_type_bindings = class_type_arg_bindings(class_name, class_def)
         current = env or TypeEnv()
         try:
-            args, arg_exprs, kwargs, kwarg_exprs, current = self._infer_call_parts_for_statement(
+            args, arg_exprs, kwargs, kwarg_exprs, current = infer_call_parts_for_statement(
                 expr.args,
                 expr.kwargs,
                 expr.kwarg_unpacks,
@@ -410,17 +440,17 @@ class LazyIteratorCallbacks:
         saw_applicable = False
         for init in methods:
             candidate = (
-                self._substitute_function_annotations(init, class_type_bindings)
+                substitute_function_annotations(init, class_type_bindings)
                 if class_type_bindings
                 else init
             )
-            ordered = self._complete_call_args(candidate.params[1:], args, kwargs, current)
-            ordered_exprs = self._complete_call_exprs(
+            ordered = complete_call_args(candidate.params[1:], args, kwargs, current)
+            ordered_exprs = complete_call_exprs(
                 candidate.params[1:], tuple(arg_exprs), kwarg_exprs
             )
             if ordered is None or ordered_exprs is None:
                 continue
-            prepared_candidates = self._prepare_method_call_candidates(
+            prepared_candidates = prepare_method_call_candidates(
                 candidate,
                 receiver,
                 ordered,
@@ -430,7 +460,7 @@ class LazyIteratorCallbacks:
             )
             for specialized, _, _ in prepared_candidates:
                 saw_applicable = True
-                if self._function_may_raise_stop_iteration(specialized):
+                if function_may_raise_stop_iteration(specialized):
                     return True
         return env is None and not saw_applicable
 
@@ -440,9 +470,15 @@ class LazyIteratorCallbacks:
         expr: Call,
         env: TypeEnv | None,
     ) -> bool:
+        infer_call_parts_for_statement = self._infer_call_parts_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        complete_call_args = self._complete_call_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        complete_call_exprs = self._complete_call_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        function_call_narrowed_candidates = self._function_call_narrowed_candidates  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        specialize_function = self._specialize_function  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        function_may_raise_stop_iteration = self._function_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         current = env or TypeEnv()
         try:
-            args, arg_exprs, kwargs, kwarg_exprs, current = self._infer_call_parts_for_statement(
+            args, arg_exprs, kwargs, kwarg_exprs, current = infer_call_parts_for_statement(
                 expr.args,
                 expr.kwargs,
                 expr.kwarg_unpacks,
@@ -452,17 +488,17 @@ class LazyIteratorCallbacks:
             return env is None
         saw_applicable = False
         for function in self.functions.get(lookup_name, ()):
-            ordered = self._complete_call_args(function.params, args, kwargs, current)
-            ordered_exprs = self._complete_call_exprs(
+            ordered = complete_call_args(function.params, args, kwargs, current)
+            ordered_exprs = complete_call_exprs(
                 function.params, tuple(arg_exprs), kwarg_exprs
             )
             if ordered is None or ordered_exprs is None:
                 continue
-            for narrowed_args in self._function_call_narrowed_candidates(
+            for narrowed_args in function_call_narrowed_candidates(
                 function, ordered, ordered_exprs, current
             ):
                 saw_applicable = True
-                specialized = self._specialize_function(function, narrowed_args)
-                if self._function_may_raise_stop_iteration(specialized):
+                specialized = specialize_function(function, narrowed_args)
+                if function_may_raise_stop_iteration(specialized):
                     return True
         return env is None and not saw_applicable
