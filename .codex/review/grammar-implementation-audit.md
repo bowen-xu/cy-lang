@@ -56,7 +56,7 @@
 ### 2026-10-05 PRE-002 Variant storage/selection analyzer extension
 
 - `VariantTargetAnalyzer` 进一步拥有 variant member 首个可赋值选择和递归 storage-context 转换；`TypeInferrer` 只提供 `check_variant_member_assignable` 这一窄 host 能力并保留兼容入口。
-- 目标 compileall、Ruff、BasedPyright 均为 `0 errors / 0 warnings / 0 notes`，HIR 结构/引用回归 `18 passed`，feature ownership audit `0 findings`，提交 `1d6fc9ee`。
+- 目标 compileall、Ruff、BasedPyright 均为 `0 errors / 0 warnings / 0 notes`，HIR 结构/引用回归 `18 passed`，variant integration 精准回归 `54 passed / 185 deselected`，feature ownership audit `0 findings`，提交 `1d6fc9ee`。
 - 本批次保留 `ilist` fail-fast、容器/引用/函数返回类型递归顺序、首个可赋值 member 规则和现有诊断，不改变 variant coercion、HIR/MIR/LLVM、zero-cost EH、payload ownership 或 LLJIT/native ABI。
 
 ### 2026-10-05 PRE-002 backend and snapshot dynamic boundaries
