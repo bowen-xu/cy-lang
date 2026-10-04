@@ -3725,3 +3725,8 @@ zero-cost EH 或 LLJIT/native ABI。
 
 - `typeflow/engine_method_effects.py::_apply_positional_builtin_effects` 将 builtin mutation 的 StopIteration-only 与普通 mutation effects 抽为独立 helper，保留 readonly fallback、sort key/reverse、iterable consumption 和 static fact 更新顺序。
 - 验证 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，method/sort/mutation 精准回归 `193 passed / 53 subtests`，完整 TypeFlow 单元回归 `2,129 passed / 383 subtests`。
+
+### 2026-10-04 PRE-010 TypeFlow iterable consumption protocol split
+
+- `typeflow/engine_iterable_consumption_effects.py::_apply_iterable_consumption_effects` 将 sequence/iterator protocol consumption 分支抽为 `_apply_protocol_consumption_effects`，保留 lazy/builtin/ref-like 分派和 `stop_iteration_only` 环境 join 语义。
+- 验证 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，iterable/StopIteration/bool/sort/min/max 精准回归 `304 passed / 49 subtests`，完整 TypeFlow 单元回归 `2,129 passed / 383 subtests`。
