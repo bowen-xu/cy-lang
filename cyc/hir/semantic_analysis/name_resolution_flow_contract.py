@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Protocol
+
 from cyc.hir.nodes import (
     HirClass,
     HirExpression,
@@ -22,7 +24,7 @@ from cyc.hir.nodes import (
 __all__: list[str] = ["FlowNameResolutionContext"]
 
 
-class FlowNameResolutionContext:
+class FlowNameResolutionContext(Protocol):
     """声明控制流名称解析职责从组合宿主消费的能力。"""
 
     @property

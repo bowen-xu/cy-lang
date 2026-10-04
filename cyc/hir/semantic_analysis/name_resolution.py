@@ -1,5 +1,6 @@
 """Name resolution entry point."""
 
+from abc import ABC
 from typing import override
 
 from cyc.hir.nodes import HirClass, HirFunction, HirModule, HirProtocol, HirScope
@@ -33,6 +34,7 @@ class NameResolver(
     FlowNameResolutionMixin,
     StatementNameResolutionMixin,
     TopLevelNameBindingMixin,
+    ABC,
 ):
     """Resolves name references to their definitions.
 

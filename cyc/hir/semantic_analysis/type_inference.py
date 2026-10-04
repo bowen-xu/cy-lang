@@ -1,5 +1,6 @@
 """HIR type inference and type checking."""
 
+from abc import ABC
 from collections.abc import Sequence
 from typing import ClassVar, cast, override
 
@@ -96,6 +97,7 @@ class TypeInferrer(
     StatementInferenceMixin,
     VariableInferenceMixin,
     TypeCheckSupportMixin,
+    ABC,
 ):
     """Infers types for all expressions and validates type constraints.
 

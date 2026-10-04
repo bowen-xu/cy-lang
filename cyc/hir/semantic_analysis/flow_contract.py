@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from typing import overload
+from typing import Protocol, overload
 
 from cyc.hir.declaration_nodes import HirClass
 from cyc.hir.expression_nodes import HirBinOp, HirExpression
@@ -74,7 +74,7 @@ class FlowState:
         return result
 
 
-class FlowInferenceContext:
+class FlowInferenceContext(Protocol):
     """声明 flow fragments 从语义推断宿主消费的强类型能力。"""
 
     @property
