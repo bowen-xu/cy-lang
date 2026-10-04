@@ -4032,6 +4032,11 @@ zero-cost EH 或 LLJIT/native ABI。
 - `MirLowerer` 已将 statement/finally、return、container return、aggregate return 四组职责从继承链移为稳定 orchestrator 协作者；root 只负责装配和窄 dispatch，旧 mixin 仅保留兼容导出。
 - MIR 全族回归 `281 passed / 247 subtests`，目标静态检查全绿；保持 cleanup 顺序、zero-cost EH、payload ownership 和 MIR/LLVM ABI。
 
+### 2026-10-05 PRE-004 MIR function-parameter orchestrator boundary
+
+- `MirLowerer` 已将函数参数 ABI/局部槽职责提升为稳定 `FunctionParamLoweringOrchestrator`，root 不再继承该 facade mixin；旧导出仍保留给独立 probe 与兼容调用方。
+- 参数 ABI、capture/ref/cref/class-value ownership 与 MIR/LLVM 边界保持不变；目标静态检查全绿，精准回归 `153 passed / 11 subtests`。
+
 ### 2026-10-05 PRE-013 final unit subset correction
 
 - 调用展开临时变量计数器现在通过显式 host collaborator `_next_unpack_temp_counter()` 更新，删除动态 pyright 忽略；计数值仍由 `TypeInferenceState` 唯一拥有。

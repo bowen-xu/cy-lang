@@ -21,6 +21,7 @@ from cyc.grounding.grounding_space import GroundingSpace
 from cyc.hir.nodes import (
     HirExpression,
     HirFunction,
+    HirParam,
     HirReturn,
     HirStatement,
     HirType,
@@ -48,7 +49,8 @@ from cyc.mir.function_contract import (
     MirLoopState,
     MirLoweringAnalysisState,
 )
-from cyc.mir.function_params import FunctionParamLoweringMixin
+from cyc.mir.function_host import FunctionLoweringHost
+from cyc.mir.function_params import FunctionParamLoweringOrchestrator
 from cyc.mir.functions import FunctionLoweringMixin
 from cyc.mir.globals import GlobalVariableLoweringMixin
 from cyc.mir.ir import (
@@ -102,7 +104,6 @@ class MirLowerer(
     ConstructorExpressionLoweringMixin,
     ExpressionHelperMixin,
     ExpressionLoweringMixin,
-    FunctionParamLoweringMixin,
     FunctionLoweringMixin,
     GlobalVariableLoweringMixin,
     ListMembershipLoweringMixin,
@@ -132,6 +133,7 @@ class MirLowerer(
     _return_dispatch_orchestrator: ReturnDispatchLoweringOrchestrator
     _container_return_orchestrator: ContainerReturnLoweringOrchestrator
     _aggregate_return_orchestrator: AggregateReturnLoweringOrchestrator
+    _function_param_orchestrator: FunctionParamLoweringOrchestrator
 
     @property
     @override
@@ -231,6 +233,9 @@ class MirLowerer(
         )
         self._aggregate_return_orchestrator = AggregateReturnLoweringOrchestrator(
             host
+        )
+        self._function_param_orchestrator = FunctionParamLoweringOrchestrator(
+            cast(FunctionLoweringHost, cast(object, self))
         )
         # HIR 已完成语义解析后 effect 不再变化；按 function identity 缓存根查询，
         # 避免 eligibility 与各 lowering consumer 重复遍历同一调用图。
@@ -385,6 +390,67 @@ class MirLowerer(
         """发射 return 路径的退出 cleanup。"""
 
         return self._aggregate_return_orchestrator.emit_return_exit_cleanups()
+
+    @override
+    def _append_method_self_param(self, func: HirFunction, cls_name: str) -> None:
+        """登记 method receiver 参数。"""
+
+        self._function_param_orchestrator.append_method_self_param(func, cls_name)
+
+    @override
+    def _append_user_param_vars(
+        self,
+        params: list[HirParam],
+    ) -> list[tuple[HirParam, MirVar, str | None]]:
+        """创建用户参数的 MIR 入口变量。"""
+
+        return self._function_param_orchestrator.append_user_param_vars(params)
+
+    @override
+    def _materialize_param_slots(
+        self,
+        pending: list[tuple[HirParam, MirVar, str | None]],
+    ) -> None:
+        """物化参数局部槽。"""
+
+        self._function_param_orchestrator.materialize_param_slots(pending)
+
+    @override
+    def _materialize_plain_param(
+        self,
+        param: HirParam,
+        param_var: MirVar,
+    ) -> None:
+        """物化普通参数局部槽。"""
+
+        self._function_param_orchestrator.materialize_plain_param(param, param_var)
+
+    @override
+    def _materialize_class_param(
+        self,
+        param: HirParam,
+        param_var: MirVar,
+        cls_name: str,
+    ) -> None:
+        """物化 class 参数局部槽。"""
+
+        self._function_param_orchestrator.materialize_class_param(
+            param,
+            param_var,
+            cls_name,
+        )
+
+    @override
+    def _class_param_name(self, param: HirParam) -> str | None:
+        """返回参数的 class 提示名称。"""
+
+        return self._function_param_orchestrator.class_param_name(param)
+
+    @override
+    def _param_declared_type(self, param: HirParam) -> HirType | None:
+        """返回参数的声明类型。"""
+
+        return self._function_param_orchestrator.param_declared_type(param)
 
     @property
     @override

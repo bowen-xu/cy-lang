@@ -3395,6 +3395,12 @@ annotation value 和 direct-return path 协作者显式绑定，并收窄 nested
 - 旧 mixin 继续保留为兼容导出，职责模块仍以 `LoweringHost` 为窄静态边界；不改变 statement 分派、finally 顺序、返回值 copy/move、cleanup、payload ownership 或 MIR/LLVM ABI。
 - 目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，feature ownership `0 findings`；MIR 全族回归 `281 passed / 247 subtests`。
 
+### 2026-10-05 PRE-004 MIR function-parameter orchestrator boundary
+
+- `MirLowerer` 不再继承 `FunctionParamLoweringMixin`，改为持有稳定的 `FunctionParamLoweringOrchestrator`，并通过显式 override dispatch 参数 ABI 登记、参数槽物化和声明类型查询。
+- 兼容 mixin 与 `FunctionLoweringHost` contract 保留，函数参数进入 MIR 的顺序、capture/ref/cref/class-value ABI、cleanup ownership 和 native ABI 不变。
+- 目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`；MIR lowering dependencies/EH 精准回归 `153 passed / 11 subtests`。
+
 ### 2026-10-05 PRE-013 final unit subset correction
 
 - 调用表达式展开临时变量计数器改由显式 `_next_unpack_temp_counter()` host contract/state facade 提供，移除 `call_dispatch.py` 的 pyright suppression；不改变临时变量命名、展开顺序或 HIR 语义。
