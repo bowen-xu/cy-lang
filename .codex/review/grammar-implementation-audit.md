@@ -71,6 +71,12 @@
 - 目标 compileall、Ruff、BasedPyright 均为 `0 errors / 0 warnings / 0 notes`，结构/ref + variant integration 回归 `57 passed / 200 deselected`，feature ownership audit `0 findings`，提交 `f4015085`。
 - 本批次保留 selected-index、variant constructor re-inference、expected reference type 设置和 cref binding 顺序，不改变 variant ownership、HIR/MIR/LLVM、zero-cost EH、payload ownership 或 LLJIT/native ABI。
 
+### 2026-10-05 PRE-002 Variant feature root removal
+
+- `TypeInferrer` 的 variant 实际调用路径已全部委托到 `VariantTargetAnalyzer`，移除 `VariantTypeSupportMixin` composition-root inheritance；旧 `variant.py` 仅作为兼容导出保留，不再参与 root MRO。
+- 目标 compileall、Ruff、BasedPyright 均为 `0 errors / 0 warnings / 0 notes`，结构/ref + variant integration 回归 `57 passed / 200 deselected`，feature ownership audit `0 findings`，提交 `a068ad9f`。
+- 本批次保持 variant target/storage/boxing/member dispatch 的既有顺序和诊断，不改变 HIR/MIR/LLVM、zero-cost EH、payload ownership、LLJIT/native ABI。TypeInferrer 其余 feature family 的 session/collaborator 迁移仍未完成。
+
 ### 2026-10-05 PRE-002 backend and snapshot dynamic boundaries
 
 - `target_info.py`、`lljit_loader.py`、`optimization.py` 与 `profile_snapshots.py` 已把 LLJIT 动态模块、regex 结果和外部 snapshot 节点收窄为局部 Protocol、`cast(object, ...)` 或显式字符串序列。
