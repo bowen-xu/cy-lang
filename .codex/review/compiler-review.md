@@ -3152,3 +3152,9 @@ annotation value 和 direct-return path 协作者显式绑定，并收窄 nested
 - `tools/compiler_gate_steps/external_lifecycle_workspace_01.py` 不再把空的 `CompilerGateState` 作为动态服务定位器，而是声明局部 `_ExternalLifecycleWorkspaceState` Protocol，覆盖临时路径、执行回调、源码 payload、返回码、checks 与错误列表。
 - 验证：compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`；`test_compiler_runtime_optimization_gate.py -k external_lifecycle` 为 `6 passed / 640 subtests`。全量 `basedpyright tools` warning 从 `2,914` 降至 `2,744`。
 - 本批次只收口 gate state 的类型边界，不改变 external lifecycle fixture、执行顺序、fail-closed 证据、异常传播、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+
+### 2026-10-04 PRE-010 TypeFlow membership protocol split
+
+- `typeflow/engine_binary_effects.py::_apply_membership_effects` 已将 sequence protocol 与 iterator protocol 的 effects 分支抽为 `_apply_protocol_membership_effects`；facade 仅保留 lazy iterator、builtin iterable、ref-like 解包和 protocol helper 分派。
+- 验证：compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`；membership/iterator/sequence 精准回归 `206 passed / 19 subtests`，提交 `613ced7f`。
+- 本批次保留 sequence length/getitem、iterator `__iter__`/`__next__` 的 stop-iteration-only 分支、`TypeEnv` join 顺序和递归 ref-like 行为，不改变 TypeFlow 语义、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。

@@ -3715,3 +3715,8 @@ zero-cost EH 或 LLJIT/native ABI。
 
 - `typeflow/engine_callable_stop_iteration.py::_method_call_may_raise_stop_iteration` 将 builtin method 归一化、只读判定和 iterable-consumption 风险抽为独立 helper，保留 builtin fallback、fail-closed 和用户方法分派顺序；主入口由 174 行降至 156 行。
 - 验证 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，精准回归 `303 passed / 234 subtests`，完整 TypeFlow `2,129 passed / 383 subtests`，提交 `f4105ec7`。
+
+### 2026-10-04 PRE-010 TypeFlow membership protocol split
+
+- `typeflow/engine_binary_effects.py::_apply_membership_effects` 将 sequence/iterator protocol effects 抽为 `_apply_protocol_membership_effects`，并保留 lazy/builtin/ref-like 分派和 `stop_iteration_only` 环境 join 语义。
+- 验证 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，membership/iterator/sequence 精准回归 `206 passed / 19 subtests`，提交 `613ced7f`。
