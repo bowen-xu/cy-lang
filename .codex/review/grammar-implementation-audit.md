@@ -1,5 +1,10 @@
 # Cy 语法设计实现审计
 
+### 2026-10-04 PRE-002 TypeFlow interface-validation collaborator boundary
+
+- `typeflow/engine_interface_validation.py` 的 interface constraint、associated-type binding、method signature/effect validation 协作者已显式绑定，并清理错误文案拼接；BasedPyright、Ruff、compileall 通过，interface/associated-type 精准回归 `49 passed`，提交 `683d4e5f`。
+- 本批次只收口 interface implementation validation 的 host collaborator 与诊断文案边界，不改变接口兼容性、associated types、effects、语法定义、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+
 ### 2026-10-04 PRE-002 TypeFlow expected-expression collaborator boundary
 
 - `typeflow/engine_expected_expression.py` 的 expected-expression 分派、collection literal、generic field inference 和 constructor receiver 协作者已显式绑定，并消除局部变量遮蔽；BasedPyright、Ruff、compileall 通过，expected/conditional/generic-field/constructor 精准回归 `162 passed / 49 subtests`，提交 `7b79f0fc`。

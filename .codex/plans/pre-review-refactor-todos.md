@@ -6,7 +6,7 @@
 
 > 当前节奏：先处理可批量验证的 `typeflow/`、`tools/` 规范和 facade 边界，再处理高风险 composition root 与长函数；生成代码和 `lljit/` 子模块仍不在范围内。当前优先收口，复杂低收益项保留为明确 deferred。
 
-> 2026-10-04 当前快照：本清单已完成 `219 / 224` 个可独立验证条目（约 `97.8%`）；TypeFlow 全量 BasedPyright 为 `3 errors / 4,026 warnings / 0 notes`，warnings 继续按职责闭包批次收口。三大 composition root 完整 feature analyzer/lowerer/collaborator 迁移、特殊长函数/大模块拆分和最终 PRE-013 ABI/LLJIT/native 门禁仍未完成。
+> 2026-10-04 当前快照：本清单已完成 `220 / 224` 个可独立验证条目（约 `98.2%`）；TypeFlow 全量 BasedPyright 为 `3 errors / 3,943 warnings / 0 notes`，warnings 继续按职责闭包批次收口。三大 composition root 完整 feature analyzer/lowerer/collaborator 迁移、特殊长函数/大模块拆分和最终 PRE-013 ABI/LLJIT/native 门禁仍未完成。
 
 本次统计明确排除：
 
@@ -208,6 +208,7 @@ coding-standard findings 从 5,590 降至 4,788；Ruff（排除生成源）仍�
 - [x] `typeflow/engine_field_assignment.py` 已将字段/索引 storage 校验、静态容器事实和 sequence mutation 协作者显式绑定，并补齐 tuple 常量类型边界；目标 BasedPyright、Ruff、compileall 通过，字段/索引精准回归 `46 passed`，提交 `94c41876`。
 - [x] `typeflow/engine_iterable_calls.py` 已将 iterable-to-list、next、bool reduction、sum 与 marker 解析协作者显式绑定，并收窄动态 tuple 常量边界；目标 BasedPyright、Ruff、compileall 通过，iterable/next/sorted/zip/sum/print 精准回归 `413 passed / 94 subtests`，提交 `32ed288b`。
 - [x] `typeflow/engine_expected_expression.py` 已将 expected-expression 分派、collection literal、generic field inference 和 constructor receiver 协作者显式绑定，并消除局部变量遮蔽；目标 BasedPyright、Ruff、compileall 通过，expected/conditional/generic-field/constructor 精准回归 `162 passed / 49 subtests`，提交 `7b79f0fc`。
+- [x] `typeflow/engine_interface_validation.py` 已将 interface constraint、associated-type binding、method signature/effect validation 协作者显式绑定，并清理错误文案拼接；目标 BasedPyright、Ruff、compileall 通过，interface/associated-type 精准回归 `49 passed`，提交 `683d4e5f`。
 - [ ] `cyc/` 按 feature family 清除余下的签名冲突和 Unknown。
 
 当前进展：TypeFlow 首个 domain/result-join 批次已完成，数据模型分片改用
