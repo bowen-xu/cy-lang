@@ -3660,3 +3660,9 @@ zero-cost EH 或 LLJIT/native ABI。
 
 - control-flow 批次完成后，全量 TypeFlow BasedPyright 最新快照为 `0 errors / 1,695 warnings / 0 notes`；精准回归为 `391 passed / 23 subtests`。
 - 该刷新只证明本轮 control-flow 职责边界收口未引入已覆盖行为回归；全仓 warnings、composition-root 迁移、特殊长函数和最终 PRE-013 门禁仍未宣称完成。
+
+### 2026-10-04 PRE-002 TypeFlow fixture-node payload boundary
+
+- `typeflow/fixture_nodes.py` 已将表达式、模式、字典、关键字参数、数组尺寸、函数参数与 assignment-target fixture payload 收窄为显式 mapping/sequence/string/int 边界，消除隐式 `dict[Unknown, Unknown]` 传播。
+- 验证：compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，完整 TypeFlow 单元回归 `2,129 passed / 383 subtests`，提交 `02c1c2e7`。
+- 本批次只收口 fixture AST 构造的类型边界，不改变 fixture 输入兼容性、TypeFlow 语义、HIR/MIR/LLVM、zero-cost EH、payload ownership 或 LLJIT/native ABI。

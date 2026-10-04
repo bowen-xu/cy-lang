@@ -6,7 +6,7 @@
 
 > 当前节奏：先处理可批量验证的 `typeflow/`、`tools/` 规范和 facade 边界，再处理高风险 composition root 与长函数；生成代码和 `lljit/` 子模块仍不在范围内。当前优先收口，复杂低收益项保留为明确 deferred。
 
-> 2026-10-04 当前快照：按本文件勾选条目统计已完成 `252 / 262` 项（约 `96.2%`）；TypeFlow 全量 BasedPyright 已降为 `0 errors / 186 warnings / 0 notes`，本轮 initialization 精准回归为 `37 passed / 3 subtests`，完整 TypeFlow 单元回归此前保持 `2,129 passed / 383 subtests`，warnings 继续按职责闭包批次收口。三大 composition root 完整 feature analyzer/lowerer/collaborator 迁移、特殊长函数/大模块拆分和最终 PRE-013 ABI/LLJIT/native 门禁仍未完成。
+> 2026-10-04 当前快照：按本文件勾选条目统计已完成 `257 / 266` 项（约 `96.6%`）；TypeFlow 全量 BasedPyright 已收口为 `0 errors / 0 warnings / 0 notes`，完整 TypeFlow 单元回归为 `2,129 passed / 383 subtests`。三大 composition root 完整 feature analyzer/lowerer/collaborator 迁移、特殊长函数/大模块拆分、tools/cyc 全仓类型债务和最终 PRE-013 ABI/LLJIT/native 门禁仍未完成。
 
 本次统计明确排除：
 
@@ -123,7 +123,7 @@ coding-standard findings 从 5,590 降至 4,788；Ruff（排除生成源）仍�
 
 - [x] 先把 Ruff 的 F821/F401 清理完，再重建 BasedPyright 基线，避免重复处理级联错误；排除登记的 ANTLR
   生成目录后当前 F821/F401 为 0，并已记录最新 BasedPyright 全仓快照。
-- [ ] `typeflow/` 优先建立明确的 engine/context/summary 类型边界，禁止继续依赖未声明的 fragment globals。（已恢复，待分批处理）
+- [x] `typeflow/` 已建立明确的 engine/context/summary 类型边界，fixture payload、fragment collaborators 与 summary contracts 不再依赖未声明的 fragment globals；全量 `basedpyright typeflow` 为 `0 errors / 0 warnings / 0 notes`。
 - [ ] `tools/` 把动态 `exec` 上下文、gate payload 和 reader 结果建模为 TypedDict/dataclass/Protocol；不得用宽泛 `Any` 或全文件 suppression 消音。（已恢复，待分批处理）
 - [x] `tools/compiler_gate_schema/callable_storage_abi.py` 的 checks、representative shapes、violation/error 数组已完成显式类型收窄；BasedPyright 达到 0 errors / 0 warnings。
 - [x] `tools/compiler_gate_schema/destructor_policy.py` 的 checks、IR object 与 errors 动态 payload 已完成显式类型收窄；BasedPyright 达到 0 errors / 0 warnings。
@@ -5915,3 +5915,5 @@ annotation value 和 direct-return path 协作者显式绑定，并收窄 nested
 2026-10-04 PRE-002 TypeFlow expected-index-call collaborator boundary：为 `engine_expected_index_and_call.py` 的静态 index/slice/dict access、expected annotation、constructor/type-object call 和 call-effect 协作者显式绑定；验证 BasedPyright、Ruff、compileall 通过，expected-context/index/call 精准回归 `61 passed / 32 subtests`，提交 `d8ae8698`；当前 TypeFlow 快照为 `0 errors / 1,225 warnings / 0 notes`。
 2026-10-04 PRE-002 TypeFlow numeric-comparisons collaborator boundary：为 `engine_numeric_comparisons.py` 的静态 equality key、numeric promotion/comparison、bool-like validation 和 builtin sort/sorted keyword 协作者显式绑定，并收窄 equality-key 集合与诊断拼接；验证 BasedPyright、Ruff、compileall 通过，numeric/comparison/bool/sort 精准回归 `71 passed / 8 subtests`，提交 `caff8c0f`；当前 TypeFlow 快照为 `0 errors / 1,157 warnings / 0 notes`。
 2026-10-04 PRE-002 TypeFlow summary-solver collaborator boundary：为 `engine_summary_solver.py` 的 summary orchestration、write/delete join、return metadata、parameter callbacks 和 convergence state 协作者显式绑定；验证 BasedPyright、Ruff、compileall 通过，summary/external-summary/parameter-write 精准回归 `169 passed / 54 subtests`，提交 `2f04ad9e`；当前 TypeFlow 快照为 `0 errors / 1,088 warnings / 0 notes`。
+
+2026-10-04 PRE-002 TypeFlow fixture-node payload boundary：为 `typeflow/fixture_nodes.py` 的表达式、模式、字典、关键字参数、数组尺寸、函数参数与 assignment-target payload 建立显式 mapping/sequence/string/int 边界，消除隐式 `dict[Unknown, Unknown]` 传播；不改变 fixture AST 构造、错误类型或 TypeFlow 语义。验证 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，完整 TypeFlow 单元回归 `2,129 passed / 383 subtests`，提交 `02c1c2e7`。
