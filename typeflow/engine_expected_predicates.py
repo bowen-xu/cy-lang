@@ -161,7 +161,8 @@ class ExpectedPredicateAnalysis:
             or keyword_names
             or (len(projected_args) == 1 and "default" in keyword_names)
         ):
-            key_expected = self._pop_dict_key_expected_annotation(
+            pop_dict_key_expected_annotation = self._pop_dict_key_expected_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            key_expected = pop_dict_key_expected_annotation(
                 projected_args, projected_kwargs, env
             )
             if key_expected is None:
@@ -183,7 +184,8 @@ class ExpectedPredicateAnalysis:
                 key_expr = value
         if key_expr is None:
             return None
-        key_value = self._static_expected_binding_value_for_expr(key_expr, env)
+        static_expected_binding_value_for_expr = self._static_expected_binding_value_for_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        key_value = static_expected_binding_value_for_expr(key_expr, env)
         if key_value is None or key_value.type_set.is_top or key_value.type_set.is_bottom:
             return None
         return key_value.type_set.to_storage_type()
@@ -209,7 +211,8 @@ class ExpectedPredicateAnalysis:
         )
         if not supplied_default:
             return None
-        key_expected = self._pop_dict_key_expected_annotation(projected_args, projected_kwargs, env)
+        pop_dict_key_expected_annotation = self._pop_dict_key_expected_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        key_expected = pop_dict_key_expected_annotation(projected_args, projected_kwargs, env)
         if key_expected is None:
             return None
         return str(TypeKey(TypeKind.DICT, args=(parse_type(key_expected), expected_type)))
@@ -217,12 +220,16 @@ class ExpectedPredicateAnalysis:
     def _str_method_receiver_expected_annotation(
         self: _ExpectedPredicateHost, method_name: str, expected: str
     ) -> str | None:
+        expected_accepts_bool = self._expected_accepts_bool  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        expected_accepts_type = self._expected_accepts_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        expected_container_element_annotation = self._expected_container_element_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        expected_tuple_element_annotations = self._expected_tuple_element_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if method_name in {
             "startswith",
             "endswith",
             *STR_PREDICATE_METHODS,
         }:
-            return "str" if self._expected_accepts_bool(expected) else None
+            return "str" if expected_accepts_bool(expected) else None
         if method_name in {
             "lower",
             "upper",
@@ -243,15 +250,15 @@ class ExpectedPredicateAnalysis:
             "removesuffix",
             "byte_slice",
         }:
-            return "str" if self._expected_accepts_type(expected, "str") else None
+            return "str" if expected_accepts_type(expected, "str") else None
         if method_name in {"split", "rsplit", "splitlines"}:
-            element = self._expected_container_element_annotation(expected, {TypeKind.LIST})
+            element = expected_container_element_annotation(expected, {TypeKind.LIST})
             return "str" if element == "str" else None
         if method_name in {"partition", "rpartition"}:
-            elements = self._expected_tuple_element_annotations(expected, 3)
+            elements = expected_tuple_element_annotations(expected, 3)
             return "str" if elements == ("str", "str", "str") else None
         if method_name == "byte_at":
-            return "str" if self._expected_accepts_type(expected, "uint8") else None
+            return "str" if expected_accepts_type(expected, "uint8") else None
         if method_name in {
             "find",
             "rfind",
@@ -260,7 +267,7 @@ class ExpectedPredicateAnalysis:
             "codepoint_len",
             "grapheme_len",
         }:
-            return "str" if self._expected_accepts_type(expected, "int64") else None
+            return "str" if expected_accepts_type(expected, "int64") else None
         return None
 
     def _has_any_call_expected_annotation(
@@ -280,33 +287,41 @@ class ExpectedPredicateAnalysis:
     ) -> tuple[AbstractValue, TypeEnv] | None:
         if expr.op in {"and", "or"}:
             return None
+        static_expected_binding_value_for_expr = self._static_expected_binding_value_for_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        binop_operand_expected_annotation = self._binop_operand_expected_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_expr_for_statement_with_expected = self._infer_expr_for_statement_with_expected  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_expr_for_statement = self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        read_cref_value = self._read_cref_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        read_ref_like_value = self._read_ref_like_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_binop = self._infer_binop  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_binop_effects = self._apply_binop_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         left_expected: str | None = None
-        right_static = self._static_expected_binding_value_for_expr(expr.right, env)
+        right_static = static_expected_binding_value_for_expr(expr.right, env)
         if right_static is not None:
-            left_expected = self._binop_operand_expected_annotation(
+            left_expected = binop_operand_expected_annotation(
                 expr.op, expected, right_static, known_side="right"
             )
         if left_expected is not None:
-            left, current = self._infer_expr_for_statement_with_expected(
+            left, current = infer_expr_for_statement_with_expected(
                 expr.left, env, left_expected
             )
         else:
-            left, current = self._infer_expr_for_statement(expr.left, env)
-        left = self._read_cref_value(left, current)
-        right_expected = self._binop_operand_expected_annotation(
+            left, current = infer_expr_for_statement(expr.left, env)
+        left = read_cref_value(left, current)
+        right_expected = binop_operand_expected_annotation(
             expr.op, expected, left, known_side="left"
         )
         if right_expected is not None:
-            right, current = self._infer_expr_for_statement_with_expected(
+            right, current = infer_expr_for_statement_with_expected(
                 expr.right, current, right_expected
             )
         else:
-            right, current = self._infer_expr_for_statement(expr.right, current)
-        right = self._read_cref_value(right, current)
+            right, current = infer_expr_for_statement(expr.right, current)
+        right = read_cref_value(right, current)
         if expr.op in {"in", "not in"}:
-            right = self._read_ref_like_value(right, current)
-        value = self._infer_binop(expr.op, left, right, site_key=f"binop:{id(expr)}")
-        current = self._apply_binop_effects(
+            right = read_ref_like_value(right, current)
+        value = infer_binop(expr.op, left, right, site_key=f"binop:{id(expr)}")
+        current = apply_binop_effects(
             expr.op,
             expr.left,
             left,
@@ -323,16 +338,21 @@ class ExpectedPredicateAnalysis:
         env: TypeEnv,
         expected: str,
     ) -> tuple[AbstractValue, TypeEnv] | None:
-        if not self._expected_accepts_bool(expected):
+        expected_accepts_bool = self._expected_accepts_bool  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        literal_pattern_subject_expected_annotation = self._literal_pattern_subject_expected_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_expr_for_statement_with_expected = self._infer_expr_for_statement_with_expected  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_expr_for_statement = self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        literal_pattern_match_value = self._literal_pattern_match_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        if not expected_accepts_bool(expected):
             return None
-        subject_expected = self._literal_pattern_subject_expected_annotation(expr.literal, env)
+        subject_expected = literal_pattern_subject_expected_annotation(expr.literal, env)
         if subject_expected is None:
             return None
-        subject, current = self._infer_expr_for_statement_with_expected(
+        subject, current = infer_expr_for_statement_with_expected(
             expr.subject, env, subject_expected
         )
-        literal, current = self._infer_expr_for_statement(expr.literal, current)
-        return self._literal_pattern_match_value(subject, literal), current
+        literal, current = infer_expr_for_statement(expr.literal, current)
+        return literal_pattern_match_value(subject, literal), current
 
     def _infer_isinstance_for_statement_with_expected(
         self: _ExpectedPredicateHost,
@@ -340,15 +360,19 @@ class ExpectedPredicateAnalysis:
         env: TypeEnv,
         expected: str,
     ) -> tuple[AbstractValue, TypeEnv] | None:
-        if not self._expected_accepts_bool(expected):
+        expected_accepts_bool = self._expected_accepts_bool  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        isinstance_subject_expected_annotation = self._isinstance_subject_expected_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_expr_for_statement_with_expected = self._infer_expr_for_statement_with_expected  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_isinstance_expr = self._infer_isinstance_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        if not expected_accepts_bool(expected):
             return None
-        subject_expected = self._isinstance_subject_expected_annotation(expr)
+        subject_expected = isinstance_subject_expected_annotation(expr)
         if subject_expected is None:
             return None
-        subject, current = self._infer_expr_for_statement_with_expected(
+        subject, current = infer_expr_for_statement_with_expected(
             expr.expr, env, subject_expected
         )
-        return self._infer_isinstance_expr(expr, subject, current), current
+        return infer_isinstance_expr(expr, subject, current), current
 
     def _infer_type_is_for_statement_with_expected(
         self: _ExpectedPredicateHost,
@@ -356,15 +380,19 @@ class ExpectedPredicateAnalysis:
         env: TypeEnv,
         expected: str,
     ) -> tuple[AbstractValue, TypeEnv] | None:
-        if not self._expected_accepts_bool(expected):
+        expected_accepts_bool = self._expected_accepts_bool  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_is_subject_expected_annotation = self._type_is_subject_expected_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_expr_for_statement_with_expected = self._infer_expr_for_statement_with_expected  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_type_is_expr = self._infer_type_is_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        if not expected_accepts_bool(expected):
             return None
-        subject_expected = self._type_is_subject_expected_annotation(expr)
+        subject_expected = type_is_subject_expected_annotation(expr)
         if subject_expected is None:
             return None
-        subject, current = self._infer_expr_for_statement_with_expected(
+        subject, current = infer_expr_for_statement_with_expected(
             expr.expr, env, subject_expected
         )
-        return self._infer_type_is_expr(expr, subject, current), current
+        return infer_type_is_expr(expr, subject, current), current
 
     def _infer_typeof_comparison_for_statement_with_expected(
         self: _ExpectedPredicateHost,
@@ -372,35 +400,43 @@ class ExpectedPredicateAnalysis:
         env: TypeEnv,
         expected: str,
     ) -> tuple[AbstractValue, TypeEnv] | None:
-        if not self._expected_accepts_bool(expected):
+        expected_accepts_bool = self._expected_accepts_bool  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        typeof_subject_expr = self._typeof_subject_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        typeof_comparison_subject_expected_annotation = self._typeof_comparison_subject_expected_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_expr_for_statement_with_expected = self._infer_expr_for_statement_with_expected  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_of_value = self._type_of_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_expr_for_statement = self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_binop = self._infer_binop  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_binop_effects = self._apply_binop_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        if not expected_accepts_bool(expected):
             return None
         if expr.op not in {"==", "!=", "is", "is not", "in", "not in"}:
             return None
         if expr.op in {"in", "not in"}:
-            subject = self._typeof_subject_expr(expr.left)
+            subject = typeof_subject_expr(expr.left)
             target_expr = expr.right
             reverse = False
         else:
-            subject = self._typeof_subject_expr(expr.left)
+            subject = typeof_subject_expr(expr.left)
             target_expr = expr.right
             reverse = False
             if subject is None:
-                subject = self._typeof_subject_expr(expr.right)
+                subject = typeof_subject_expr(expr.right)
                 target_expr = expr.left
                 reverse = True
         if subject is None:
             return None
-        subject_expected = self._typeof_comparison_subject_expected_annotation(target_expr, env)
+        subject_expected = typeof_comparison_subject_expected_annotation(target_expr, env)
         if subject_expected is None:
             return None
-        subject_value, current = self._infer_expr_for_statement_with_expected(
+        subject_value, current = infer_expr_for_statement_with_expected(
             subject, env, subject_expected
         )
-        type_value = self._type_of_value(subject_value, current)
-        other_value, current = self._infer_expr_for_statement(target_expr, current)
+        type_value = type_of_value(subject_value, current)
+        other_value, current = infer_expr_for_statement(target_expr, current)
         left, right = (other_value, type_value) if reverse else (type_value, other_value)
-        value = self._infer_binop(expr.op, left, right, site_key=f"binop:{id(expr)}")
-        current = self._apply_binop_effects(
+        value = infer_binop(expr.op, left, right, site_key=f"binop:{id(expr)}")
+        current = apply_binop_effects(
             expr.op,
             expr.left,
             left,
@@ -429,11 +465,13 @@ class ExpectedPredicateAnalysis:
     def _typeof_comparison_subject_expected_annotation(
         self: _ExpectedPredicateHost, type_expr: Expr, env: TypeEnv
     ) -> str | None:
-        type_value = self._static_expected_binding_value_for_expr(type_expr, env)
+        static_expected_binding_value_for_expr = self._static_expected_binding_value_for_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_object_target_type_set = self._type_object_target_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_value = static_expected_binding_value_for_expr(type_expr, env)
         if type_value is None:
             return None
         try:
-            target = self._type_object_target_type_set(
+            target = type_object_target_type_set(
                 type_value, "type comparison", allow_container=True
             )
         except TypeFlowError:
@@ -448,16 +486,21 @@ class ExpectedPredicateAnalysis:
         env: TypeEnv,
         expected: str,
     ) -> tuple[AbstractValue, TypeEnv] | None:
-        if not self._expected_accepts_bool(expected):
+        expected_accepts_bool = self._expected_accepts_bool  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        tuple_pattern_subject_expected_annotation = self._tuple_pattern_subject_expected_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_expr_for_statement_with_expected = self._infer_expr_for_statement_with_expected  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_match_pattern_literals_for_statement = self._infer_match_pattern_literals_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        tuple_pattern_match_value = self._tuple_pattern_match_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        if not expected_accepts_bool(expected):
             return None
-        subject_expected = self._tuple_pattern_subject_expected_annotation(expr.elements, env)
+        subject_expected = tuple_pattern_subject_expected_annotation(expr.elements, env)
         if subject_expected is None:
             return None
-        subject, current = self._infer_expr_for_statement_with_expected(
+        subject, current = infer_expr_for_statement_with_expected(
             expr.subject, env, subject_expected
         )
-        current = self._infer_match_pattern_literals_for_statement(expr.elements, current)
-        return self._tuple_pattern_match_value(subject, expr.elements), current
+        current = infer_match_pattern_literals_for_statement(expr.elements, current)
+        return tuple_pattern_match_value(subject, expr.elements), current
 
     def _infer_class_pattern_match_for_statement_with_expected(
         self: _ExpectedPredicateHost,
@@ -465,37 +508,45 @@ class ExpectedPredicateAnalysis:
         env: TypeEnv,
         expected: str,
     ) -> tuple[AbstractValue, TypeEnv] | None:
-        if not self._expected_accepts_bool(expected):
+        expected_accepts_bool = self._expected_accepts_bool  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        class_pattern_subject_expected_annotation = self._class_pattern_subject_expected_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_expr_for_statement_with_expected = self._infer_expr_for_statement_with_expected  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_match_pattern_literals_for_statement = self._infer_match_pattern_literals_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        class_pattern_match_value = self._class_pattern_match_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        if not expected_accepts_bool(expected):
             return None
-        subject_expected = self._class_pattern_subject_expected_annotation(expr.pattern)
+        subject_expected = class_pattern_subject_expected_annotation(expr.pattern)
         if subject_expected is None:
             return None
-        subject, current = self._infer_expr_for_statement_with_expected(
+        subject, current = infer_expr_for_statement_with_expected(
             expr.subject, env, subject_expected
         )
-        current = self._infer_match_pattern_literals_for_statement((expr.pattern,), current)
-        return self._class_pattern_match_value(
+        current = infer_match_pattern_literals_for_statement((expr.pattern,), current)
+        return class_pattern_match_value(
             expr.subject, subject, expr.pattern, current
         ), current
 
     def _expected_accepts_bool(self: _ExpectedPredicateHost, expected: str) -> bool:
+        type_set_assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         try:
-            return self._type_set_assignable_to(TypeSet.of("bool"), expected)
+            return type_set_assignable_to(TypeSet.of("bool"), expected)
         except (TypeFlowError, ValueError):
             return False
 
     def _expected_accepts_type(
         self: _ExpectedPredicateHost, expected: str, typ: str
     ) -> bool:
+        type_set_assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         try:
-            return self._type_set_assignable_to(TypeSet.of(typ), expected)
+            return type_set_assignable_to(TypeSet.of(typ), expected)
         except (TypeFlowError, ValueError):
             return False
 
     def _literal_pattern_subject_expected_annotation(
         self: _ExpectedPredicateHost, literal_expr: Expr, env: TypeEnv
     ) -> str | None:
-        literal = self._static_expected_binding_value_for_expr(literal_expr, env)
+        static_expected_binding_value_for_expr = self._static_expected_binding_value_for_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        literal = static_expected_binding_value_for_expr(literal_expr, env)
         if literal is None or literal.type_set.is_top or literal.type_set.is_bottom:
             return None
         return literal.type_set.to_storage_type()
@@ -507,9 +558,10 @@ class ExpectedPredicateAnalysis:
     ) -> str | None:
         if any(element.kind == "rest" for element in elements):
             return None
+        match_pattern_subject_expected_annotation = self._match_pattern_subject_expected_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         element_annotations: list[str] = []
         for element in elements:
-            annotation = self._match_pattern_subject_expected_annotation(element, env)
+            annotation = match_pattern_subject_expected_annotation(element, env)
             if annotation is None:
                 return None
             element_annotations.append(annotation)
