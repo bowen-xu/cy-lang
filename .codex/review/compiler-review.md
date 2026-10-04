@@ -3481,3 +3481,9 @@ backend `17 passed / 28 subtests`、optimization 关键矩阵 `32 passed / 71 su
 
 随后补跑修复后的完整 unit：`4577 passed / 2151 subtests`，仅 `TestFactory` 的既有 pytest collection warning；
 unit 单次全绿证据已闭合。
+
+### 2026-10-05 PRE-001 simple line-length cleanup
+
+清理 `cyc.support_artifacts` 与 `tools.compiler_runtime_optimization_gate` 的 3 条超长行，仅调整 compatibility
+comment/error-text 排版；compiler strict 仍为 `612 modules / 0 findings`，gate 精准回归 `2 passed`，全仓 strict
+由 `4755` 降至 `4753`。

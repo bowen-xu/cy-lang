@@ -221,7 +221,7 @@ def _materialization_inputs(
     linkable_interface_abi_ir_modules: list[str] | tuple[str, ...] | None,
 ) -> list[str]:
     """读取 support facade 的兼容 ABI 输入转口。"""
-    return support._interface_abi_materialization_inputs(  # pyright: ignore[reportPrivateUsage]  # compatibility facade seam；跨模块 contract 边界
+    return support._interface_abi_materialization_inputs(  # pyright: ignore[reportPrivateUsage] 跨模块契约
         interface_abi_materialization_ir_modules=interface_abi_materialization_ir_modules,
         linkable_interface_abi_ir_modules=linkable_interface_abi_ir_modules,
     )
@@ -324,7 +324,10 @@ def _compile_to_shared_library(
             context="cy build shared-library generation",
         )
     elif not linker_capability.available:
-        error_prefix = "cy build shared-library generation requires in-process shared-library linking"
+        error_prefix = (
+            "cy build shared-library generation requires in-process "
+            "shared-library linking"
+        )
         raise RuntimeError(f"{error_prefix}: {linker_capability.message}")
     dependency_objects = tuple(
         os.path.abspath(path) for path in (dependency_object_paths or ())

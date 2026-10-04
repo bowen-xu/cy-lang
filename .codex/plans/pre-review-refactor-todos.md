@@ -6060,3 +6060,8 @@ build CLI `5 passed`、LLJIT status `5 passed`、LLJIT backend `17 passed / 28 s
 由 162 行降至 15 行；保留静态值求解顺序、短路和 TypeFlowError fail-closed 行为。目标 compileall/Ruff/BasedPyright
 通过（目标文件 0 errors，保留该文件既有 4 条 protected-contract warning），`tests/unit/test_typeflow.py`
 为 `2129 passed / 383 subtests`。
+
+2026-10-05 PRE-001 simple line-length cleanup：收短 `cyc.support_artifacts` 的跨模块 contract/comment 与 shared-library
+error text，并收短 `tools.compiler_runtime_optimization_gate` 的 compatibility comments；不改变 gate schema、fail-closed
+行为或 ABI。Ruff/compileall、compiler strict `612 modules / 0 findings` 与 gate 精准 `2 passed` 通过；全仓 strict
+从 `4755` 降至 `4753`，剩余仍为 line-too-long。

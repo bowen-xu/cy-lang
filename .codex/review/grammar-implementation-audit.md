@@ -4113,3 +4113,6 @@ optimization integration 全集尚未重复跑完，未将其标记为全绿。
 `119 passed / 135 subtests`；integration 与关键 native/LLJIT/EH 边界均已覆盖。
 
 修复后完整 unit 已单次通过：`4577 passed / 2151 subtests`，仅 `TestFactory` 的既有 collection warning。
+
+补充规范收尾：`cyc.support_artifacts` 和 optimization gate 的超长 contract/comment/error 文本已拆行；Ruff、
+compileall、compiler strict 与 gate 精准回归通过，全仓 strict 当前 `4753` 条，剩余类别仍只有 line-too-long。

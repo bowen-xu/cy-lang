@@ -85,7 +85,7 @@ REQUIRED_REMOVED_LEGACY_EXCEPTION_ABI_INTERNAL_SYMBOLS = (
 )
 
 GateCommandResult = _schema_runtime.GateCommandResult
-_run_command = _schema_runtime._run_command  # pyright: ignore[reportPrivateUsage]  # 保留历史测试 seam
+_run_command = _schema_runtime._run_command  # pyright: ignore[reportPrivateUsage] 保留历史 seam
 build_exception_audit_command = _schema_runtime.build_exception_audit_command
 build_fibonacci_command = _schema_runtime.build_fibonacci_command
 combine_gate_summary = _combine.combine_gate_summary
@@ -147,7 +147,9 @@ def _run_compiler_gate_summary(state: CompilerGateState, name: str) -> dict[str,
     return cast(dict[str, object], _run_compiler_gate_step(state, name))
 
 
-def _read_gate_source(root: Path, relative_path: str) -> str:  # pyright: ignore[reportUnusedFunction] 兼容结构测试 seam
+def _read_gate_source(
+    root: Path, relative_path: str
+) -> str:  # pyright: ignore[reportUnusedFunction] 兼容结构测试 seam
     """读取 gate 权威源码，并聚合已模块化的 MIR lowering 家族。"""
 
     return read_gate_source(root, relative_path)
