@@ -3171,3 +3171,7 @@ static iterator cursor 与 unknown-call effect 协作者显式绑定，并清理
 2026-10-04 PRE-002 TypeFlow call-projection collaborator boundary：将 `engine_call_argument_projection.py` 的 star 参数展开、静态 builtin call expected
 annotation、positional/keyword projection 与 statement inference 协作者显式绑定，移除 51 处跨职责私有访问告警。验证 BasedPyright、Ruff、compileall
 与 call/builtin 精准回归 `563 passed / 268 subtests`，提交 `0bf383ad`。该变更不改变语法实现、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+2026-10-04 PRE-002 TypeFlow expected-method collaborator boundary：将 `engine_expected_method_call.py` 的 method receiver expected annotation、
+generic class binding、builtin method receiver 推导与 method effect 协作者显式绑定，移除 51 处跨职责私有访问告警。验证 BasedPyright、Ruff、
+compileall 与 method/builtin expected 精准回归 `164 passed / 109 subtests`，提交 `b7ff86bc`。该变更不改变语法实现、HIR/MIR/LLVM、zero-cost EH
+或 LLJIT/native ABI。
