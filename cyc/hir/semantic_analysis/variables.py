@@ -246,7 +246,6 @@ class VariableInferenceMixin(_VariableInferenceHostBase):
     def _mark_destructor_local_constructor_receiver(self, decl: HirVarDecl) -> None:
         receivers = self._destructor_local_constructor_receivers
         receivers.discard(decl.name)
-        self._destructor_local_constructor_receivers = receivers
         if not self._current_function_is_destructor():
             return
         initializer = decl.initializer
@@ -276,7 +275,6 @@ class VariableInferenceMixin(_VariableInferenceHostBase):
     def _mark_destructor_self_ref_receiver(self, decl: HirVarDecl) -> None:
         receivers = self._destructor_self_ref_receivers
         receivers.discard(decl.name)
-        self._destructor_self_ref_receivers = receivers
         if not self._current_function_is_destructor():
             return
         initializer = decl.initializer

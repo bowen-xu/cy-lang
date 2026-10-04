@@ -119,13 +119,14 @@ class StatementInferenceMixin(_StatementInferenceHostBase):
                     self._is_none_type(cast(HirType, stmt.value.resolved_type))
                     and return_constraint is None
                 ):
-                    self._infer_current_return_none_seen = True
+                    self._set_inferred_return_none_seen(True)
                     return
                 if self._infer_current_return_none_seen:
                     raise self._type_error_cls(
                         "Cannot mix bare return and value return in an inferred-return function"
                     )
-                self._current_return_type = (
+                # 通过 statement host property 更新返回类型。
+                self._current_return_type = (  # pyright: ignore[reportUnannotatedClassAttribute]
                     numeric_return_target
                     or storage_return_target
                     or stmt.value.resolved_type
@@ -136,6 +137,7 @@ class StatementInferenceMixin(_StatementInferenceHostBase):
                 raise self._type_error_cls(
                     "Cannot mix bare return and value return in an inferred-return function"
                 )
+
             effective_return_type = (
                 numeric_return_target
                 or storage_return_target
@@ -155,13 +157,22 @@ class StatementInferenceMixin(_StatementInferenceHostBase):
                 f"Cannot return None from function returning {return_constraint}"
             )
         if self._infer_current_return_type and self._current_return_type is None:
-            self._infer_current_return_none_seen = True
+            self._set_inferred_return_none_seen(True)
         elif self._current_return_type and not self._is_none_type(
             self._current_return_type
         ):
             raise self._type_error_cls(
                 f"Cannot return None from function returning {self._current_return_type}"
             )
+
+    def _set_inferred_return_none_seen(self, value: bool) -> None:
+        """通过 statement host contract 更新 bare-return 状态。"""
+
+        # 该属性由 state facade 提供，保持唯一 owner。
+        (
+            # 通过 state facade 的属性 setter 写入返回状态。
+            self._infer_current_return_none_seen  # pyright: ignore[reportUnannotatedClassAttribute]
+        ) = value
 
     def _validate_return_value(
         self,
@@ -357,7 +368,7 @@ class StatementInferenceMixin(_StatementInferenceHostBase):
         if not isinstance(target, HirVarDecl) or target.resolved_type is None:
             return
         self._match_narrowing_stack.append(
-            {key: cast(HirType, self._resolve_type(target.resolved_type))}
+            {key: self._resolve_type(target.resolved_type)}
         )
 
     def _invalidate_match_narrowing_for_assignment_target(
