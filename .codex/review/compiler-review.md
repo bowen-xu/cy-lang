@@ -3009,3 +3009,12 @@ annotation value 和 direct-return path 协作者显式绑定，并收窄 nested
 
 - function-specialization 批次完成后，全量 TypeFlow BasedPyright 最新快照为 `0 errors / 2,098 warnings / 0 notes`；本批次精准回归为 `153 passed / 225 subtests`。
 - 该刷新只证明本轮 function-specialization 职责边界收口未引入已覆盖行为回归；全仓 warnings、composition-root 迁移、特殊长函数和最终 PRE-013 门禁仍未宣称完成。
+### 2026-10-04 PRE-002 TypeFlow initialization collaborator boundary
+
+- `typeflow/engine_initialization.py` 已将声明索引构造、类型别名初始化、函数注册和 inheritance/storage validation 装配流程收敛为显式局部 collaborators，并补齐初始化策略属性类型；目标 BasedPyright `0 errors`，Ruff、compileall 与 module-initialization/class/interface 精准回归 `292 passed / 12 subtests`，提交 `9a7e6bf2`。
+- 本批次只收口 initialization 的装配/类型边界，不改变模块、类、接口、函数注册顺序、storage validation、语法定义、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+
+### 2026-10-04 PRE-002 TypeFlow collaborator batch regression refresh
+
+- initialization 批次完成后，全量 TypeFlow BasedPyright 最新快照为 `0 errors / 2,087 warnings / 0 notes`；精准回归为 `292 passed / 12 subtests`。
+- 该刷新只证明本轮 initialization 职责边界收口未引入已覆盖行为回归；全仓 warnings、composition-root 迁移、特殊长函数和最终 PRE-013 门禁仍未宣称完成。

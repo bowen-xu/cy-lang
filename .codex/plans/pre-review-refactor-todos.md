@@ -6,7 +6,7 @@
 
 > 当前节奏：先处理可批量验证的 `typeflow/`、`tools/` 规范和 facade 边界，再处理高风险 composition root 与长函数；生成代码和 `lljit/` 子模块仍不在范围内。当前优先收口，复杂低收益项保留为明确 deferred。
 
-> 2026-10-04 当前快照：按本文件勾选条目统计已完成 `251 / 261` 项（约 `96.2%`）；TypeFlow 全量 BasedPyright 已降为 `0 errors / 2,098 warnings / 0 notes`，完整 TypeFlow 单元回归保持 `2,129 passed / 383 subtests`，warnings 继续按职责闭包批次收口。三大 composition root 完整 feature analyzer/lowerer/collaborator 迁移、特殊长函数/大模块拆分和最终 PRE-013 ABI/LLJIT/native 门禁仍未完成。
+> 2026-10-04 当前快照：按本文件勾选条目统计已完成 `251 / 261` 项（约 `96.2%`）；TypeFlow 全量 BasedPyright 已降为 `0 errors / 2,087 warnings / 0 notes`，完整 TypeFlow 单元回归保持 `2,129 passed / 383 subtests`，warnings 继续按职责闭包批次收口。三大 composition root 完整 feature analyzer/lowerer/collaborator 迁移、特殊长函数/大模块拆分和最终 PRE-013 ABI/LLJIT/native 门禁仍未完成。
 
 本次统计明确排除：
 
@@ -5896,3 +5896,4 @@ constructor 协作者显式绑定，移除 49 个 protected/implicit-concat warn
 annotation value 和 direct-return path 协作者显式绑定，并收窄 nested mapping 为 `dict[str, object]`；BasedPyright、Ruff、compileall 通过，声明 effect
 精准回归 `124 passed`，提交 `40307f77`；当前 TypeFlow 快照为 `5 errors / 5,431 warnings`。
 2026-10-04 PRE-002 TypeFlow function-specialization collaborator boundary：为 `engine_function_specialization.py` 的泛型参数绑定、ref upcast、默认 bounds、声明 metadata 替换和 IR annotation substitution 协作者显式绑定，并收窄 dataclass replacement 与 nested mapping；验证目标 BasedPyright、Ruff、compileall 通过，generic/specialization 精准回归 `153 passed / 225 subtests`，提交 `d5025a63`；当前 TypeFlow 快照为 `0 errors / 2,098 warnings`。
+2026-10-04 PRE-002 TypeFlow initialization collaborator boundary：为 `engine_initialization.py` 的声明索引构造、类型别名初始化、函数注册和 inheritance/storage validation 装配流程显式绑定局部 collaborators，并补齐初始化策略属性类型；验证 BasedPyright、Ruff、compileall 通过，module-initialization/class/interface 精准回归 `292 passed / 12 subtests`，提交 `9a7e6bf2`；当前 TypeFlow 快照为 `0 errors / 2,087 warnings`。
