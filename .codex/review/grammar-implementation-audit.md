@@ -1,5 +1,10 @@
 # Cy 语法设计实现审计
 
+### 2026-10-05 PRE-002 HIR nullable resolution guards
+
+- `classes.py`、`function_context.py`、`loops.py`、`match_flow.py` 与 `variables.py` 已将 `_resolve_type`、resolved initializer 和 narrowing payload 的可空返回显式建模，保留 unresolved 时的既有诊断和分支行为。
+- 目标 compileall、Ruff、BasedPyright 通过，声明/引用精准回归通过；全量手写 `cyc` warnings 从 `7,965` 降至 `7,957`。本批次不改变 HIR 解析顺序、类型诊断、MIR/LLVM 或 ABI。
+
 ### 2026-10-05 PRE-002 MIR lifecycle nullable guard alignment
 
 - `cleanup_ownership_registration.py`、`expression_calls.py`、`function_declaration_lowering.py`、`function_module_lifecycle.py` 与 `lifetimes.py` 已用显式局部可空类型对齐 host contract，同时保留脱离函数/block 上下文时的运行时异常与 cleanup guard。
