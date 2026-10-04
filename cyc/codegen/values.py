@@ -321,12 +321,12 @@ class LLVMValueCodegenMixin(_ValueCodegenHostBase):
         )
         ok_block = self._append_basic_block(self._current_function(), f"{label}_ok")
         trap_block = self._append_basic_block(self._current_function(), f"{label}_trap")
-        self._cbranch(is_null, trap_block, ok_block)
+        _ = self._cbranch(is_null, trap_block, ok_block)
 
         self._position_at_end(trap_block)
         panic = self._get_global("cy_panic_null_ref")
         _ = self._call(panic, [])
-        self._unreachable()
+        _ = self._unreachable()
 
         self._position_at_end(ok_block)
 
@@ -346,12 +346,12 @@ class LLVMValueCodegenMixin(_ValueCodegenHostBase):
             )
         ok_block = self._append_basic_block(self._current_function(), f"{label}_ok")
         trap_block = self._append_basic_block(self._current_function(), f"{label}_trap")
-        self._cbranch(condition, ok_block, trap_block)
+        _ = self._cbranch(condition, ok_block, trap_block)
 
         self._position_at_end(trap_block)
         panic = self._get_global("cy_panic_null_ref")
         _ = self._call(panic, [])
-        self._unreachable()
+        _ = self._unreachable()
 
         self._position_at_end(ok_block)
 
