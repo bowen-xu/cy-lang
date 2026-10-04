@@ -15,7 +15,7 @@
 
 - 最近更新：2026-10-04
 - 当前阶段：全仓手写 Python coding-standard strict 已绿；HIR declaration、MIR session、TypeFlow field/summary/tools 边界继续按职责闭包收口；最终 PRE-013 长测仍待执行
-- 最新静态收口快照（2026-10-04）：coding-standard `980 modules / 0 findings`；`basedpyright typeflow` 为 `5 errors / 5,481 warnings`，`cyc` 的生成 parser/registry 边界错误仍排除在人工债务外，warnings 仍有库存，不宣称全仓 0/0。
+- 最新静态收口快照（2026-10-04）：coding-standard `980 modules / 0 findings`；`basedpyright typeflow` 为 `5 errors / 5,431 warnings`，`cyc` 的生成 parser/registry 边界错误仍排除在人工债务外，warnings 仍有库存，不宣称全仓 0/0。
 - 依赖/ownership 快照：`599 modules / 2,264 edges / 0 SCC / 0 forbidden stage edges`；feature ownership `0 findings`。MIR EH + exception integration 仍保持既有通过记录。
 - 仍明确 deferred：TypeInferrer/MirLowerer/LLVMCodeGen 完整 session/collaborator 迁移、特殊长函数、大模块实际拆分，以及最终 compiler/ABI/LLJIT/native 全量门禁。
 - 总体目标：系统 review 并改进编译器代码，同时用可运行的 Cy 例子固化语言行为和关键边界。
@@ -2996,3 +2996,6 @@ container fact 和 ownership 协作者显式绑定，移除 48 个 protected-use
 2026-10-04 PRE-002 TypeFlow scalar builtin collaborator boundary：为 `engine_scalar_builtins.py` 的 orderability、pow/divmod、Unicode、print 和 primitive
 constructor 协作者显式绑定，移除 49 个 protected/implicit-concat warnings；验证 BasedPyright、Ruff、compileall 与 scalar builtin 精准回归
 `239 passed / 59 subtests`，提交 `e85a6d0a`。不改变 TypeFlow/HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+2026-10-04 PRE-002 TypeFlow declared-effects collaborator boundary：为 `engine_declared_effects.py` 的 declared field/index/return/global metadata、
+annotation value 和 direct-return path 协作者显式绑定，并收窄 nested mapping 为 `dict[str, object]`；验证 BasedPyright、Ruff、compileall 与声明 effect
+精准回归 `124 passed`，提交 `40307f77`。不改变 TypeFlow/HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
