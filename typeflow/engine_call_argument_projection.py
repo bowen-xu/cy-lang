@@ -100,6 +100,10 @@ class CallArgumentProjection:
         env: TypeEnv,
         expected: str | tuple[str | None, ...] | None = None,
     ) -> tuple[list[AbstractValue], list[Expr], TypeEnv]:
+        expected_tuple_element_annotations = self._expected_tuple_element_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_lvalue_expr = self._infer_lvalue_expr_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_expr_with_expected = self._infer_expr_for_statement_with_expected  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_expr = self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         current = env
         values: list[AbstractValue] = []
         exprs: list[Expr] = []
@@ -107,13 +111,13 @@ class CallArgumentProjection:
             expected_elements = expected if len(expected) == len(elements) else None
         else:
             expected_elements = (
-                self._expected_tuple_element_annotations(expected, len(elements))
+                expected_tuple_element_annotations(expected, len(elements))
                 if expected is not None
                 else None
             )
         for index, element in enumerate(elements):
             if is_potential_lvalue_expression(element):
-                value, current, _, lvalue_target = self._infer_lvalue_expr_for_statement(
+                value, current, _, lvalue_target = infer_lvalue_expr(
                     element, current
                 )
                 stable_expr = lvalue_owner_expression_from_target(lvalue_target)
@@ -122,9 +126,9 @@ class CallArgumentProjection:
                 continue
             element_expected = expected_elements[index] if expected_elements is not None else None
             value, current = (
-                self._infer_expr_for_statement_with_expected(element, current, element_expected)
+                infer_expr_with_expected(element, current, element_expected)
                 if element_expected is not None
-                else self._infer_expr_for_statement(element, current)
+                else infer_expr(element, current)
             )
             values.append(value)
             exprs.append(element)
@@ -146,15 +150,19 @@ class CallArgumentProjection:
         tuple[tuple[str, Expr], ...],
         TypeEnv,
     ]:
+        positional_expected_for_arg_expr = self._positional_expected_for_arg_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_call_arg_with_expected = self._infer_call_arg_for_statement_with_expected  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_call_kwarg = self._infer_call_kwarg_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_kwarg_unpack = self._infer_kwarg_unpack_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         current = env
         positional_values: list[AbstractValue] = []
         positional_exprs: list[Expr] = []
         expanded_position = 0
         for arg_expr in args:
-            expected = self._positional_expected_for_arg_expr(
+            expected = positional_expected_for_arg_expr(
                 arg_expr, positional_expected, expanded_position
             )
-            expanded, expanded_exprs, current = self._infer_call_arg_for_statement_with_expected(
+            expanded, expanded_exprs, current = infer_call_arg_with_expected(
                 arg_expr,
                 current,
                 expected,
@@ -166,7 +174,7 @@ class CallArgumentProjection:
         keyword_exprs: list[tuple[str, Expr]] = []
         for name, value_expr in kwargs:
             expected = keyword_expected.get(name) if keyword_expected is not None else None
-            name, value, stable_expr, current = self._infer_call_kwarg_for_statement(
+            name, value, stable_expr, current = infer_call_kwarg(
                 name,
                 value_expr,
                 current,
@@ -175,7 +183,7 @@ class CallArgumentProjection:
             keyword_values.append((name, value))
             keyword_exprs.append((name, stable_expr))
         for kwarg_unpack in kwarg_unpacks:
-            expanded, expanded_exprs, current = self._infer_kwarg_unpack_for_statement(
+            expanded, expanded_exprs, current = infer_kwarg_unpack(
                 kwarg_unpack,
                 current,
                 keyword_expected,
@@ -200,7 +208,8 @@ class CallArgumentProjection:
             return None
         if not isinstance(arg_expr, StarArg):
             return positional_expected[expanded_position]
-        literal_elements = self._star_arg_literal_elements(arg_expr.value)
+        star_arg_literal_elements = self._star_arg_literal_elements  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        literal_elements = star_arg_literal_elements(arg_expr.value)
         if literal_elements is None:
             return None
         expected_slice = positional_expected[
@@ -224,7 +233,8 @@ class CallArgumentProjection:
             if not isinstance(arg, StarArg):
                 count += 1
                 continue
-            literal_elements = self._star_arg_literal_elements(arg.value)
+            star_arg_literal_elements = self._star_arg_literal_elements  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            literal_elements = star_arg_literal_elements(arg.value)
             if literal_elements is None:
                 return None
             count += len(literal_elements)
@@ -258,7 +268,8 @@ class CallArgumentProjection:
             if not isinstance(arg, StarArg):
                 projected.append(arg)
                 continue
-            literal_elements = self._star_arg_literal_elements(arg.value)
+            star_arg_literal_elements = self._star_arg_literal_elements  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            literal_elements = star_arg_literal_elements(arg.value)
             if literal_elements is None:
                 return None
             projected.extend(literal_elements)
@@ -270,76 +281,110 @@ class CallArgumentProjection:
         env: TypeEnv,
         expected_return: str,
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
-        if self._direct_primitive_constructor_type(expr.name) is not None:
-            return self._direct_primitive_constructor_call_expected_annotations(
+        direct_primitive_constructor_type = self._direct_primitive_constructor_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        direct_primitive_constructor_expected = self._direct_primitive_constructor_call_expected_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        next_expected = self._next_call_expected_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        sum_expected = self._sum_call_expected_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        min_max_expected = self._min_max_call_expected_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        map_expected = self._map_call_expected_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        filter_expected = self._filter_call_expected_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        zip_expected = self._zip_call_expected_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        iter_expected = self._iter_call_expected_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        enumerate_expected = self._enumerate_call_expected_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        iterable_bool_expected = self._iterable_bool_reduction_call_expected_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        hasattr_expected = self._hasattr_call_expected_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        print_expected = self._print_call_expected_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        str_expected = self._str_call_expected_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        expected_accepts_type = self._expected_accepts_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        fixed_builtin_param_expected = self._fixed_builtin_param_expected_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        round_expected = self._round_call_expected_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        pow_expected = self._pow_call_expected_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        divmod_expected = self._divmod_call_expected_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        alloc_expected = self._alloc_call_expected_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        dealloc_expected = self._dealloc_call_expected_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        abs_expected = self._abs_call_expected_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        hash_expected = self._hash_call_expected_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        len_expected = self._len_call_expected_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_expected = self._type_call_expected_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        fixed_builtin_expected = self._fixed_builtin_call_expected_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        container_constructor_expected = self._container_constructor_call_expected_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        iterable_to_list_expected = self._iterable_to_list_call_expected_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        dict_expected = self._dict_call_expected_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        expected_accepts_bool = self._expected_accepts_bool  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        projected_positional_arg_exprs = self._projected_positional_arg_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        projected_call_kwargs = self._projected_call_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        isinstance_expected = self._isinstance_subject_expected_annotation_from_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        issubclass_expected = self._issubclass_subject_expected_annotation_from_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        if direct_primitive_constructor_type(expr.name) is not None:
+            return direct_primitive_constructor_expected(
                 expr, expected_return
             )
         if expr.name == "next":
-            return self._next_call_expected_annotations(expr, expected_return)
+            return next_expected(expr, expected_return)
         if expr.name == "sum":
-            return self._sum_call_expected_annotations(expr, expected_return)
+            return sum_expected(expr, expected_return)
         if expr.name in {"min", "max"}:
-            return self._min_max_call_expected_annotations(expr, expected_return)
+            return min_max_expected(expr, expected_return)
         if expr.name == "map":
-            return self._map_call_expected_annotations(expr, env, expected_return)
+            return map_expected(expr, env, expected_return)
         if expr.name == "filter":
-            return self._filter_call_expected_annotations(expr, expected_return)
+            return filter_expected(expr, expected_return)
         if expr.name == "zip":
-            return self._zip_call_expected_annotations(expr, expected_return)
+            return zip_expected(expr, expected_return)
         if expr.name == "iter":
-            return self._iter_call_expected_annotations(expr, expected_return)
+            return iter_expected(expr, expected_return)
         if expr.name == "enumerate":
-            return self._enumerate_call_expected_annotations(expr, expected_return)
+            return enumerate_expected(expr, expected_return)
         if expr.name in {"all", "any"}:
-            return self._iterable_bool_reduction_call_expected_annotations(expr, expected_return)
+            return iterable_bool_expected(expr, expected_return)
         if expr.name == "hasattr":
-            return self._hasattr_call_expected_annotations(expr, expected_return)
+            return hasattr_expected(expr, expected_return)
         if expr.name == "print":
-            return self._print_call_expected_annotations(expr, expected_return)
+            return print_expected(expr, expected_return)
         if expr.name == "str":
-            return self._str_call_expected_annotations(expr, expected_return)
+            return str_expected(expr, expected_return)
         if expr.name in {"repr", "ascii"}:
-            if not self._expected_accepts_type(expected_return, "str"):
+            if not expected_accepts_type(expected_return, "str"):
                 return None
-            return self._fixed_builtin_param_expected_annotations(
+            return fixed_builtin_param_expected(
                 expr,
                 ("obj",),
                 {"obj": None},
                 required_count=1,
             )
         if expr.name == "round":
-            return self._round_call_expected_annotations(expr, expected_return)
+            return round_expected(expr, expected_return)
         if expr.name == "pow":
-            return self._pow_call_expected_annotations(expr, expected_return)
+            return pow_expected(expr, expected_return)
         if expr.name == "divmod":
-            return self._divmod_call_expected_annotations(expr, expected_return)
+            return divmod_expected(expr, expected_return)
         if expr.name == "alloc":
-            return self._alloc_call_expected_annotations(expr, expected_return)
+            return alloc_expected(expr, expected_return)
         if expr.name == "dealloc":
-            return self._dealloc_call_expected_annotations(expr, expected_return)
+            return dealloc_expected(expr, expected_return)
         if expr.name == "abs":
-            return self._abs_call_expected_annotations(expr, expected_return)
+            return abs_expected(expr, expected_return)
         if expr.name == "hash":
-            return self._hash_call_expected_annotations(expr, expected_return)
+            return hash_expected(expr, expected_return)
         if expr.name == "len":
-            return self._len_call_expected_annotations(expr, expected_return)
+            return len_expected(expr, expected_return)
         if expr.name == "type":
-            return self._type_call_expected_annotations(expr, expected_return)
+            return type_expected(expr, expected_return)
         if expr.name in {"range", "slice", "ord", "chr"}:
-            return self._fixed_builtin_call_expected_annotations(expr, expected_return)
+            return fixed_builtin_expected(expr, expected_return)
         if expr.name in {"list", "set", "tuple"}:
-            return self._container_constructor_call_expected_annotations(expr, expected_return)
+            return container_constructor_expected(expr, expected_return)
         if expr.name in {"sorted", "reversed"}:
-            return self._iterable_to_list_call_expected_annotations(expr, expected_return)
+            return iterable_to_list_expected(expr, expected_return)
         if expr.name == "dict":
-            return self._dict_call_expected_annotations(expr, env, expected_return)
+            return dict_expected(expr, env, expected_return)
         if expr.name not in {
             "isinstance",
             "issubclass",
-        } or not self._expected_accepts_bool(expected_return):
+        } or not expected_accepts_bool(expected_return):
             return None
-        projected_args = self._projected_positional_arg_exprs(expr.args)
-        projected_kwargs = self._projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
+        projected_args = projected_positional_arg_exprs(expr.args)
+        projected_kwargs = projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
         if projected_args is None or projected_kwargs is None:
             return None
         if len(projected_args) > 2:
@@ -365,11 +410,11 @@ class CallArgumentProjection:
         if subject_expr is None or type_expr is None:
             return None
         if expr.name == "isinstance":
-            subject_expected = self._isinstance_subject_expected_annotation_from_expr(
+            subject_expected = isinstance_expected(
                 type_expr, env
             )
         else:
-            subject_expected = self._issubclass_subject_expected_annotation_from_expr(
+            subject_expected = issubclass_expected(
                 type_expr, env
             )
         if subject_expected is None:
@@ -387,11 +432,14 @@ class CallArgumentProjection:
         expr: Call,
         expected_return: str,
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
-        projected_args = self._projected_positional_arg_exprs(expr.args)
-        projected_kwargs = self._projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
+        projected_positional_arg_exprs = self._projected_positional_arg_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        projected_call_kwargs = self._projected_call_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        call_layout_expected_annotations = self._call_layout_expected_annotations_from_param_map  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        projected_args = projected_positional_arg_exprs(expr.args)
+        projected_kwargs = projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
         if projected_args is None or projected_kwargs is None:
             return None
-        return self._call_layout_expected_annotations_from_param_map(
+        return call_layout_expected_annotations(
             ("iterator", "default"),
             projected_args,
             projected_kwargs,
@@ -403,8 +451,11 @@ class CallArgumentProjection:
         expr: Call,
         expected_return: str,
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
-        projected_args = self._projected_positional_arg_exprs(expr.args)
-        projected_kwargs = self._projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
+        projected_positional_arg_exprs = self._projected_positional_arg_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        projected_call_kwargs = self._projected_call_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        iterable_source_expected_annotation = self._iterable_source_expected_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        projected_args = projected_positional_arg_exprs(expr.args)
+        projected_kwargs = projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
         if projected_args is None or projected_kwargs is None:
             return None
         keyword_map = {name: value for name, value in projected_kwargs}
@@ -421,7 +472,7 @@ class CallArgumentProjection:
         )
         if source_expr is None:
             return None
-        source_expected = self._iterable_source_expected_annotation(source_expr, expected_return)
+        source_expected = iterable_source_expected_annotation(source_expr, expected_return)
         positional_expected: list[str | None] = []
         for index, _ in enumerate(projected_args):
             positional_expected.append(source_expected if index == 0 else expected_return)
