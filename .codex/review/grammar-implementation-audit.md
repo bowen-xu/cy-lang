@@ -3695,3 +3695,8 @@ zero-cost EH 或 LLJIT/native ABI。
 - `typeflow/engine_method_effects.py::_apply_positional_custom_method_effects` 已复用 `apply_named_custom_type_effects`，删除重复的 static/receiver summary 分派实现，入口由 155 行降至 27 行，提交 `e19b4c6a`。
 - 验证：compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，完整 TypeFlow 单元回归 `2,129 passed / 383 subtests`。
 - 本批次明确保留无 kwargs 调用的 `arg_exprs[1:]`、空 kwargs、receiver args、StopIteration 过滤和 builtin/custom fallback 顺序。
+
+### 2026-10-04 PRE-002 tools external-lifecycle workspace state contract
+
+- `tools/compiler_gate_steps/external_lifecycle_workspace_01.py` 将动态 `CompilerGateState` 使用收窄为 `_ExternalLifecycleWorkspaceState` Protocol，明确源码、执行回调、临时目录、返回码与 fail-closed evidence 容器的职责边界；不改变 gate fixture、执行顺序或异常传播。
+- 验证 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，external-lifecycle 精准回归 `6 passed / 640 subtests`，提交 `72d3b932`。

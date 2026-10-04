@@ -6,7 +6,7 @@
 
 > 当前节奏：先处理可批量验证的 `typeflow/`、`tools/` 规范和 facade 边界，再处理高风险 composition root 与长函数；生成代码和 `lljit/` 子模块仍不在范围内。当前优先收口，复杂低收益项保留为明确 deferred。
 
-> 2026-10-04 当前快照：按本文件勾选条目统计已完成 `260 / 269` 项（约 `96.7%`）；TypeFlow 全量 BasedPyright 已收口为 `0 errors / 0 warnings / 0 notes`，完整 TypeFlow 单元回归为 `2,129 passed / 383 subtests`。三大 composition root 完整 feature analyzer/lowerer/collaborator 迁移、特殊长函数/大模块拆分、tools/cyc 全仓类型债务和最终 PRE-013 ABI/LLJIT/native 门禁仍未完成。
+> 2026-10-04 当前快照：按本文件勾选条目统计已完成 `261 / 270` 项（约 `96.7%`）；TypeFlow 全量 BasedPyright 已收口为 `0 errors / 0 warnings / 0 notes`，完整 TypeFlow 单元回归为 `2,129 passed / 383 subtests`。本轮又将 `external_lifecycle_workspace_01` 的动态 gate state 收窄为 Protocol，`tools` BasedPyright warning 从 `2,914` 降至 `2,744`。三大 composition root 完整 feature analyzer/lowerer/collaborator 迁移、特殊长函数/大模块拆分、tools/cyc 全仓类型债务和最终 PRE-013 ABI/LLJIT/native 门禁仍未完成。
 
 本次统计明确排除：
 
@@ -125,6 +125,7 @@ coding-standard findings 从 5,590 降至 4,788；Ruff（排除生成源）仍�
   生成目录后当前 F821/F401 为 0，并已记录最新 BasedPyright 全仓快照。
 - [x] `typeflow/` 已建立明确的 engine/context/summary 类型边界，fixture payload、fragment collaborators 与 summary contracts 不再依赖未声明的 fragment globals；全量 `basedpyright typeflow` 为 `0 errors / 0 warnings / 0 notes`。
 - [ ] `tools/` 把动态 `exec` 上下文、gate payload 和 reader 结果建模为 TypedDict/dataclass/Protocol；不得用宽泛 `Any` 或全文件 suppression 消音。（已恢复，待分批处理）
+- [x] `tools/compiler_gate_steps/external_lifecycle_workspace_01.py` 已以局部 Protocol 声明临时目录、可执行回调、源码 payload、返回码、checks 与错误列表；BasedPyright 从 170 条 `reportAny` warning 收口为 `0 errors / 0 warnings / 0 notes`，不改变 gate fixture 或 fail-closed 语义。
 - [x] `tools/compiler_gate_schema/callable_storage_abi.py` 的 checks、representative shapes、violation/error 数组已完成显式类型收窄；BasedPyright 达到 0 errors / 0 warnings。
 - [x] `tools/compiler_gate_schema/destructor_policy.py` 的 checks、IR object 与 errors 动态 payload 已完成显式类型收窄；BasedPyright 达到 0 errors / 0 warnings。
 - [x] `tools/compiler_gate_schema/fibonacci.py` 的 timing、ratio、IR guard 与 native guard payload 已完成显式类型收窄；BasedPyright 达到 0 errors / 0 warnings。

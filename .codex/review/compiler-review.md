@@ -3128,3 +3128,9 @@ annotation value 和 direct-return path 协作者显式绑定，并收窄 nested
 
 - expected-index-call 批次完成后，全量 TypeFlow BasedPyright 最新快照为 `0 errors / 1,225 warnings / 0 notes`；精准回归为 `61 passed / 32 subtests`。
 - 该刷新只证明本轮 expected-index-call 职责边界收口未引入已覆盖行为回归；全仓 warnings、composition-root 迁移、特殊长函数和最终 PRE-013 门禁仍未宣称完成。
+
+### 2026-10-04 PRE-002 tools external-lifecycle workspace state contract
+
+- `tools/compiler_gate_steps/external_lifecycle_workspace_01.py` 不再把空的 `CompilerGateState` 作为动态服务定位器，而是声明局部 `_ExternalLifecycleWorkspaceState` Protocol，覆盖临时路径、执行回调、源码 payload、返回码、checks 与错误列表。
+- 验证：compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`；`test_compiler_runtime_optimization_gate.py -k external_lifecycle` 为 `6 passed / 640 subtests`。全量 `basedpyright tools` warning 从 `2,914` 降至 `2,744`。
+- 本批次只收口 gate state 的类型边界，不改变 external lifecycle fixture、执行顺序、fail-closed 证据、异常传播、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
