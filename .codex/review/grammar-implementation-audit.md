@@ -3155,3 +3155,7 @@ BasedPyright、Ruff、compileall 通过，TypeFlow/fixture 回归 `2143 passed /
 container-fact 替换、类型重叠、排序 callback 和 search result 协作者收敛为显式局部 host contract；移除已知为真的 `isinstance` 判断并明确消费
 list `pop` 返回值。验证 BasedPyright、Ruff、compileall 通过，序列/切片/搜索精准回归 `242 passed / 26 subtests`，提交 `4caecd7a`。
 该变更不改变语法实现、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+2026-10-04 PRE-002 TypeFlow literal-pattern collaborator boundary：将 `engine_literal_patterns.py` 的 equality/literal/tuple pattern refinement、
+dereference、field/index access 与 refined-type-set 协作者显式绑定，收窄 pattern host 的隐式 `self` 服务定位。验证 BasedPyright、Ruff、
+compileall 与 literal/tuple pattern 精准回归 `75 passed / 3 subtests`，提交 `4a70048b`。该变更不改变语法实现、HIR/MIR/LLVM、zero-cost EH
+或 LLJIT/native ABI。
