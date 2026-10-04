@@ -1,5 +1,10 @@
 # Cy 语法设计实现审计
 
+### 2026-10-05 PRE-002 support runtime policy boundary
+
+- `cyc/support.py` 新增 `_SupportLLJIT` 并显式建模 runtime symbol table、IR linking 与 linker capability；`cyc/support_runtime_policy.py` 将 preview payload 收窄为 `list[str]`，同时清理 policy 诊断字符串的隐式拼接。
+- 目标 compileall、Ruff、BasedPyright 均为 `0 errors / 0 warnings / 0 notes`，support policy `24 passed / 8 subtests`、build emit `12 passed`；全量 `cyc` warnings 从 `7,917` 降至 `7,889`。本批次不改变 Tier A/B/C 分类、native runtime symbol ownership、LLJIT linking 或 ABI。
+
 ### 2026-10-05 PRE-002 support artifact facade boundary
 
 - `cyc/support_artifacts.py` 新增 `_SupportFacade`、`_LinkerCapability` 与 `_LLJITArtifactModule`，将动态 support facade、in-process linker capability、ABI materialization 输入和 LLJIT object emission 收窄为显式 Protocol；兼容 monkeypatch 与公开 artifact 编排入口保持不变。
