@@ -1,5 +1,10 @@
 # Cy 语法设计实现审计
 
+### 2026-10-04 PRE-002 TypeFlow sequence-assignment collaborator typing
+
+- `typeflow/engine_sequence_assignment.py` 已将 sequence get/setitem、mapped summary 写回和 lvalue 协作者收敛为显式局部 collaborators，并将目标文件 BasedPyright 收口至 `0 errors / 0 warnings`；Ruff、compileall 与 sequence/assignment/lvalue/setitem 精准回归 `168 passed`，提交 `b083783b`。
+- 本批次只收口 sequence-assignment 的类型/协作边界，不改变 get/setitem、mapped summary、lvalue/ownership、语法定义、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+
 ### 2026-10-04 PRE-002 TypeFlow iterator/unpack collaborator typing
 
 - `typeflow/engine_iterator_and_unpack.py` 已将 iterator cursor、star/kwstar 展开、静态 next 和 lazy-effect 协作者收敛为显式局部 collaborators，并将目标文件 BasedPyright 收口至 `0 errors / 0 warnings`；Ruff、compileall 与 iterator/unpack/kwarg/star/next 精准回归 `186 passed / 29 subtests`，提交 `7cf3e09e`。
