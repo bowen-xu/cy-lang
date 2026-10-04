@@ -6,7 +6,7 @@
 
 > 当前节奏：先处理可批量验证的 `typeflow/`、`tools/` 规范和 facade 边界，再处理高风险 composition root 与长函数；生成代码和 `lljit/` 子模块仍不在范围内。当前优先收口，复杂低收益项保留为明确 deferred。
 
-> 2026-10-04 当前快照：本清单已完成 `215 / 224` 个可独立验证条目（约 `96.0%`）；TypeFlow 全量 BasedPyright 为 `5 errors / 4,372 warnings / 0 notes`，warnings 继续按职责闭包批次收口。三大 composition root 完整 feature analyzer/lowerer/collaborator 迁移、特殊长函数/大模块拆分和最终 PRE-013 ABI/LLJIT/native 门禁仍未完成。
+> 2026-10-04 当前快照：本清单已完成 `216 / 224` 个可独立验证条目（约 `96.4%`）；TypeFlow 全量 BasedPyright 为 `5 errors / 4,283 warnings / 0 notes`，warnings 继续按职责闭包批次收口。三大 composition root 完整 feature analyzer/lowerer/collaborator 迁移、特殊长函数/大模块拆分和最终 PRE-013 ABI/LLJIT/native 门禁仍未完成。
 
 本次统计明确排除：
 
@@ -204,6 +204,7 @@ coding-standard findings 从 5,590 降至 4,788；Ruff（排除生成源）仍�
 - [x] `typeflow/engine_reference_values.py` 已将 ref/vref/deref、lvalue/addressability 和 field/index value 协作者显式绑定；目标 BasedPyright、Ruff、compileall 通过，ref/vref/deref 精准回归 `421 passed / 10 subtests`，提交 `f338b85a`。
 - [x] `typeflow/engine_type_assignability.py` 已将 class/interface identity、callable variance、generic binding 和 target expansion 协作者显式绑定；目标 BasedPyright、Ruff、compileall 通过，assignability/callable 精准回归 `163 passed / 229 subtests`，提交 `a584ec1e`。
 - [x] `typeflow/engine_reference_assignment.py` 已将 index/slice、sequence protocol、ref storage 与 field/index lvalue orchestration 协作者显式绑定，并收窄递归 owner tuple；目标 BasedPyright、Ruff、compileall 通过，ref/lvalue 精准回归 `71 passed`，提交 `c05b1e17`。
+- [x] `typeflow/engine_class_interface_relations.py` 已将 class/interface MRO、associated type、soft-interface 与 signature validation 协作者显式绑定；目标 BasedPyright、Ruff、compileall 通过，完整 TypeFlow 回归 `2129 passed / 383 subtests`，提交 `a32ab5e3`。
 - [ ] `cyc/` 按 feature family 清除余下的签名冲突和 Unknown。
 
 当前进展：TypeFlow 首个 domain/result-join 批次已完成，数据模型分片改用

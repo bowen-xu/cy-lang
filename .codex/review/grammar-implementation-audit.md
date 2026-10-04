@@ -1,5 +1,10 @@
 # Cy 语法设计实现审计
 
+### 2026-10-04 PRE-002 TypeFlow class-interface relations collaborator boundary
+
+- `typeflow/engine_class_interface_relations.py` 的 class/interface MRO、associated type、soft-interface 与 signature validation 协作者已显式绑定，移除 89 个跨职责静态告警；BasedPyright、Ruff、compileall 通过，完整 TypeFlow 回归 `2129 passed / 383 subtests`，提交 `a32ab5e3`。
+- 本批次只收口 class/interface relation 的 host collaborator 边界，不改变类型关系、语法定义、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+
 ### 2026-10-04 PRE-002 TypeFlow reference-assignment lvalue closure
 
 - `typeflow/engine_reference_assignment.py` 的 index/slice、sequence protocol、ref storage 与 field/index lvalue orchestration 协作者已显式绑定，并将递归 owner tuple 收窄为 `tuple[object, ...]`；BasedPyright、Ruff、compileall 通过，ref/lvalue 精准回归 `71 passed`，提交 `c05b1e17`。
