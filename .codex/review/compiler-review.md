@@ -3289,6 +3289,12 @@ annotation value 和 direct-return path 协作者显式绑定，并收窄 nested
 - 曾尝试将 runtime-empty host contract 的未使用参数统一改为 `_` 前缀，但 BasedPyright 证明这些参数名属于 override/keyword 静态契约；该尝试由 `01e98794` 回退，未计入完成项。
 - 当前保留原始参数名，目录级 BasedPyright 恢复为 `0 errors / 132 warnings`；后续需采用不改变签名的窄 warning 处理方式。
 
+### 2026-10-05 PRE-004 HIR flow/name-resolution Protocol contract closure
+
+- `FlowInferenceContext` 与 `FlowNameResolutionContext` 现在明确声明为静态 `Protocol`；真实 `TypeInferrer` 与 `NameResolver` 显式保留 `ABC`，避免 composition root 被误判为隐式 Protocol，同时不把 runtime-empty contract 放入运行时 MRO。
+- 验证：compileall、Ruff、compiler coding-standard strict `608 modules / 0 findings`，四个 root/contract 文件 BasedPyright `0 errors / 0 warnings / 0 notes`；HIR flow/name-resolution 结构回归 `37 passed / 44 subtests`，feature ownership audit `0 findings`；提交 `2b54d369`。
+- HIR semantic 目录 warning 从 `150` 降至 `18`；剩余 warning 位于其他职责文件，未将其误报为全目录 0/0。该批次不改变 flow/name-resolution 语义、异常 payload ownership、MIR/LLVM 或 LLJIT/native ABI。
+
 ### 2026-10-05 PRE-002 HIR constructor inference analyzer
 
 - 新增 session-owned `ConstructorInferenceAnalyzer` 与窄 `ConstructorInferenceHost` Protocol，统一拥有 `new`、class/array placement-new、构造器 overload、kw-star 展开和数组默认构造器检查；`TypeInferrer` 移除 `ConstructorInferenceMixin` composition-root inheritance，直接 bases 从 17 降为 16，保留 root 兼容委托入口。

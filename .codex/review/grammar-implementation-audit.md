@@ -3959,3 +3959,9 @@ zero-cost EH 或 LLJIT/native ABI。
 
 - 曾尝试将 runtime-empty host contract 的未使用参数改为 `_` 前缀，但这会破坏 override/keyword 参数名兼容性；代码已由 `01e98794` 回退，不计入完成项。
 - 当前原始 contract 签名保持不变；目录级 BasedPyright 仍为 `0 errors / 132 warnings`，后续需在不改变公开静态契约的前提下处理 warning。
+
+### 2026-10-05 PRE-004 HIR flow/name-resolution Protocol contract closure
+
+- `FlowInferenceContext` 与 `FlowNameResolutionContext` 明确改为静态 `Protocol`；真实 `TypeInferrer` 与 `NameResolver` 显式保留 `ABC`，避免 contract stub 进入运行时 MRO，同时保持 override/keyword 参数名不变。
+- 验证 compileall、Ruff、compiler coding-standard strict `608 modules / 0 findings`，四个 root/contract 文件 BasedPyright `0 errors / 0 warnings / 0 notes`；flow/name-resolution 结构回归 `37 passed / 44 subtests`，feature ownership `0 findings`，提交 `2b54d369`。
+- HIR semantic 目录由 `0 errors / 150 warnings` 降为 `0 errors / 18 warnings`；剩余 warning 已明确归属其他职责文件，不将局部门禁误报为全目录完成。
