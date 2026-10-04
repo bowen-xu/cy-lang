@@ -16,6 +16,10 @@ from cyc.hir.nodes import (
     HirType,
 )
 from cyc.hir.semantic_analysis.call_contract import GenericClassInstanceKey
+from cyc.hir.semantic_analysis.cref_analyzer import (
+    CrefInferenceAnalyzer,
+    CrefInferenceHost,
+)
 from cyc.hir.semantic_analysis.module_binding_analyzer import (
     ModuleBindingAnalyzer,
 )
@@ -59,6 +63,7 @@ class TypeInferenceSemanticHost(
     TupleTypeInferenceHost,
     VariantTargetAnalyzerHost,
     OperatorInferenceHost,
+    CrefInferenceHost,
     Protocol,
 ):
     """semantic session 所需的模块与声明编排能力。"""
@@ -199,6 +204,7 @@ class TypeInferenceSemanticSession:
     tuple_type_analyzer: TupleTypeInferenceAnalyzer
     variant_target_analyzer: VariantTargetAnalyzer
     operator_analyzer: OperatorInferenceAnalyzer
+    cref_analyzer: CrefInferenceAnalyzer
 
     def __init__(self, host: TypeInferenceSemanticHost) -> None:
         self.inference = TypeInferenceSession()
@@ -212,6 +218,7 @@ class TypeInferenceSemanticSession:
         self.tuple_type_analyzer = TupleTypeInferenceAnalyzer(host)
         self.variant_target_analyzer = VariantTargetAnalyzer(host)
         self.operator_analyzer = OperatorInferenceAnalyzer(host)
+        self.cref_analyzer = CrefInferenceAnalyzer(host)
 
     def reset(self, module: HirModule) -> None:
         """重置当前模块，同时保留 session 与编排器身份。"""

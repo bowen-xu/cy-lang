@@ -49,9 +49,9 @@ class RuntimeShapeTypeCheckMixin(TypeCheckMixinBase):
     """验证容器元素、数组长度与 nominal subclass 的运行时形状。"""
 
     @override
-    def _is_none_type(self, t: HirType) -> bool:
-        t = self._resolve_type(t)
-        return isinstance(t, HirPrimitiveType) and t.kind == PrimitiveKind.NONETYPE
+    def _is_none_type(self, typ: HirType) -> bool:
+        typ = self._resolve_type(typ)
+        return isinstance(typ, HirPrimitiveType) and typ.kind == PrimitiveKind.NONETYPE
 
     @override
     def _check_hashable_runtime_type(self, t: HirType, role: str) -> None:

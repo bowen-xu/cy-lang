@@ -1,11 +1,12 @@
 """HIR type inference and type checking."""
 
 from collections.abc import Sequence
-from typing import ClassVar, override
+from typing import ClassVar, cast, override
 
 from cyc.grounding.grounding_space import GroundingSpace
 from cyc.hir.candidate_outcomes import CandidateMismatch
 from cyc.hir.nodes import (
+    HirAttr,
     HirBinOp,
     HirCall,
     HirClass,
@@ -16,7 +17,9 @@ from cyc.hir.nodes import (
     HirModule,
     HirNode,
     HirParam,
+    HirPrimitiveType,
     HirProtocol,
+    HirSubscript,
     HirTupleType,
     HirType,
     HirTypeAlias,
@@ -42,7 +45,6 @@ from cyc.hir.semantic_analysis.module_inference import (
     ModuleInferenceOrchestrator,
 )
 from cyc.hir.semantic_analysis.protocol import ProtocolInferenceMixin
-from cyc.hir.semantic_analysis.refs import CrefTypeSupportMixin
 from cyc.hir.semantic_analysis.statements import StatementInferenceMixin
 from cyc.hir.semantic_analysis.type_alias_inference import (
     attach_type_alias_constructor_metadata,
@@ -84,7 +86,6 @@ class TypeInferrer(
     ClassAssignInferenceMixin,
     ClassInferenceMixin,
     ConstructorInferenceMixin,
-    CrefTypeSupportMixin,
     ExceptionInferenceMixin,
     ExpressionFormInferenceMixin,
     ExpressionInferenceMixin,
@@ -241,6 +242,133 @@ class TypeInferrer(
         """返回 tuple analyzer 使用的类型错误类。"""
 
         return self._type_error_cls
+
+    @override
+    def _is_none_type(self, typ: HirType) -> bool:
+        """保留统一的 None 类型判断入口，消除多宿主签名歧义。"""
+
+        resolved = cast(HirType | None, self._resolve_type(typ))
+        return isinstance(resolved, HirPrimitiveType) and (
+            resolved.kind == PrimitiveKind.NONETYPE
+        )
+
+    @property
+    def cref_classes(self) -> dict[str, HirClass]:
+        """为 cref analyzer 提供当前模块的 class 索引。"""
+
+        return self._classes
+
+    @property
+    def const_method_self(self) -> bool:
+        """为 cref analyzer 提供当前方法的 const self 状态。"""
+
+        return self._const_method_self
+
+    def resolve_cref_type(self, typ: HirType | None) -> HirType | None:
+        """为 cref analyzer 解析类型别名和包装。"""
+
+        return self._resolve_type(typ)
+
+    def infer_cref_expr(self, expr: HirExpression) -> None:
+        """为 cref analyzer 推断表达式类型。"""
+
+        self._infer_expr(expr)
+
+    def is_none_cref_type(self, typ: HirType) -> bool:
+        """为 cref analyzer 判断 None 类型。"""
+
+        return self._is_none_type(typ)
+
+    def tuple_homogeneous_lvalue_type(
+        self, typ: HirTupleType
+    ) -> HirType | None:
+        """为 cref analyzer 查询 tuple lvalue 同质性。"""
+
+        return self._tuple_homogeneous_lvalue_type(typ)
+
+    def is_cref_slice_type(self, typ: HirType | None) -> bool:
+        """为 cref analyzer 判断 slice 类型。"""
+
+        return self._is_slice_type(typ)
+
+    def _value_type(self, typ: HirType | None) -> HirType | None:
+        """委托 session-owned cref analyzer 解析值类型。"""
+
+        return self._semantic_session.cref_analyzer.value_type(typ)
+
+    @override
+    def _coerce_cref_rvalue(
+        self, expr: HirExpression, expected_type: HirType | None = None
+    ) -> HirExpression:
+        """委托 session-owned cref analyzer 加载右值。"""
+
+        return self._semantic_session.cref_analyzer.coerce_rvalue(
+            expr, expected_type
+        )
+
+    @override
+    def _bind_cref_argument(
+        self, expr: HirExpression, expected_type: HirType
+    ) -> HirExpression:
+        """委托 session-owned cref analyzer 绑定参数。"""
+
+        if not isinstance(expected_type, HirCrefType):
+            raise self._type_error_cls("cref parameter requires a cref type")
+        return self._semantic_session.cref_analyzer.bind_argument(expr, expected_type)
+
+    @override
+    def _check_writable_target(self, target: HirExpression) -> None:
+        """委托 session-owned cref analyzer 校验可写目标。"""
+
+        self._semantic_session.cref_analyzer.check_writable_target(target)
+
+    @override
+    def _is_readonly_expr(self, expr: HirExpression) -> bool:
+        """委托 session-owned cref analyzer 判断只读路径。"""
+
+        return self._semantic_session.cref_analyzer.is_readonly_expr(expr)
+
+    @override
+    def _is_lvalue_expr(self, expr: HirExpression) -> bool:
+        """委托 session-owned cref analyzer 判断 lvalue。"""
+
+        return self._semantic_session.cref_analyzer.is_lvalue_expr(expr)
+
+    @override
+    def _normalize_lvalue_candidate(self, expr: HirExpression) -> HirExpression:
+        """委托 session-owned cref analyzer 规范化 lvalue。"""
+
+        return self._semantic_session.cref_analyzer.normalize_lvalue_candidate(expr)
+
+    @override
+    def _is_slice_subscript(self, expr: HirSubscript) -> bool:
+        """委托 session-owned cref analyzer 判断切片下标。"""
+
+        return self._semantic_session.cref_analyzer.is_slice_subscript(expr)
+
+    @override
+    def _is_except_binding_state_view_attr(self, expr: HirAttr) -> bool:
+        """委托 session-owned cref analyzer 判断 except 状态视图。"""
+
+        return self._semantic_session.cref_analyzer.is_except_binding_state_view_attr(
+            expr
+        )
+
+    def _except_binding_has_object_field(
+        self, except_decl: HirVarDecl, field_name: str
+    ) -> bool:
+        """委托 session-owned cref analyzer 查询异常对象字段。"""
+
+        return self._semantic_session.cref_analyzer.except_binding_has_object_field(
+            except_decl, field_name
+        )
+
+    def _is_exception_record_field_attr(self, expr: HirAttr) -> bool:
+        """委托 session-owned cref analyzer 判断异常 record 字段。"""
+
+        return self._semantic_session.cref_analyzer.is_exception_record_field_attr(
+            expr
+        )
 
     def resolve_tuple_element_type(self, typ: HirType) -> HirType | None:
         """为 tuple analyzer 解析元素类型。"""
@@ -607,7 +735,7 @@ class TypeInferrer(
     def _resolve_required_type(self, typ: HirType) -> HirType:
         """解析语义阶段已经确认非空的类型节点。"""
 
-        resolved = self._resolve_type(typ)
+        resolved = cast(HirType | None, self._resolve_type(typ))
         if resolved is None:
             raise TypeError("required HIR type resolved to None")
         return resolved
