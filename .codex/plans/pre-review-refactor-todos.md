@@ -13,6 +13,8 @@
 > 追加快照（2026-10-05）：inline builtin codegen contract 批次完成后，当前为 `302 / 310` 项（约 `97.4%`），提交 `3c8fa2ff`；其关联优化门禁仍待最终全量快照复核。
 >
 > ownership 修正（2026-10-05）：overload metadata helper 已移至共享 `cyc/hir/overload_metadata.py`，feature ownership audit 恢复 `0 findings`，修正提交 `b807458a`。
+>
+> 门禁修正（2026-10-05）：恢复 `name_resolution_bindings.__all__` 后，compiler coding-standard 为 `609 modules / 0 findings`，依赖审计 `2291 edges / 0 SCC`，提交 `fabece51`。
 
 > 审计日期：2026-10-03
 > 状态：核心 `cyc/`、`typeflow/`、`tools/` 的 coding-standard 与主要行为门禁已收口；本轮继续完成 HIR 声明分派和 TypeFlow summary binding 职责拆分。composition root 完整迁移、特殊长函数、全仓 BasedPyright 0/0 与最终架构收口仍保留为明确待办

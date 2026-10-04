@@ -3350,6 +3350,11 @@ annotation value 和 direct-return path 协作者显式绑定，并收窄 nested
 
 - feature ownership audit 发现 module feature 直接导入 declaration implementation；已将 helper 移到 `cyc/hir/overload_metadata.py`，module/declaration 两侧只依赖共享中性模块。
 - 重新验证 feature ownership `0 findings`、目标 BasedPyright/Ruff/compileall 与 HIR `17 passed / 31 subtests`，修正提交 `b807458a`。
+
+### 2026-10-05 PRE-013 HIR binding export gate correction
+
+- 共享 helper 迁移后恢复 `name_resolution_bindings.__all__`，避免模块公共 API 审计回归。
+- compiler coding-standard `609 modules / 0 findings`、dependency `2291 edges / 0 SCC / 0 forbidden`、feature ownership `0 findings`，修正提交 `fabece51`。
 ### 2026-10-05 PRE-001 HIR exception-effect analyzer type closure
 
 - `HirExceptionEffectAnalyzer` 显式声明 resolver owner，并将 match 分支 summary 收窄为 `list[ExceptionEffectSummary]`，不改变 exception-effect 的 sequence/join/try-region 组合规则。
