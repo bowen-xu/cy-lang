@@ -1,5 +1,10 @@
 # Cy 语法设计实现审计
 
+### 2026-10-05 PRE-002 MIR lowering fragment override contracts
+
+- `expression_callable_child_projection.py`、`expression_ternary_subscript.py`、`membership.py`、`sequence_membership.py` 与 `tuple_index_loops.py` 已为 9 个跨 host 继承方法补齐显式 `@override`。
+- 目标 compileall、Ruff、BasedPyright 通过，相关结构回归 `34 passed / 79 subtests`；全量手写 `cyc` warnings 从 `7,988` 降至 `7,979`。本批次不改变 expression dispatch、callable-storage、tuple loop、cleanup 或 zero-cost EH 语义。
+
 ### 2026-10-05 PRE-002 cross-stage host override contracts
 
 - codegen/HIR/MIR 十个静态 host `.pyi` 已为继承自 container runtime、semantic/type-check、function inference 与 expression helper 的 18 个能力补齐显式 `@override`；目标 BasedPyright `0 errors / 0 warnings`。
