@@ -6,7 +6,7 @@
 
 > 当前节奏：先处理可批量验证的 `typeflow/`、`tools/` 规范和 facade 边界，再处理高风险 composition root 与长函数；生成代码和 `lljit/` 子模块仍不在范围内。当前优先收口，复杂低收益项保留为明确 deferred。
 
-> 2026-10-04 当前快照：按本文件勾选条目统计已完成 `252 / 262` 项（约 `96.2%`）；TypeFlow 全量 BasedPyright 已降为 `0 errors / 1,019 warnings / 0 notes`，本轮 lvalue-cleanup 精准回归为 `197 passed`，完整 TypeFlow 单元回归此前保持 `2,129 passed / 383 subtests`，warnings 继续按职责闭包批次收口。三大 composition root 完整 feature analyzer/lowerer/collaborator 迁移、特殊长函数/大模块拆分和最终 PRE-013 ABI/LLJIT/native 门禁仍未完成。
+> 2026-10-04 当前快照：按本文件勾选条目统计已完成 `252 / 262` 项（约 `96.2%`）；TypeFlow 全量 BasedPyright 已降为 `0 errors / 952 warnings / 0 notes`，本轮 binding-facts 精准回归为 `107 passed / 8 subtests`，完整 TypeFlow 单元回归此前保持 `2,129 passed / 383 subtests`，warnings 继续按职责闭包批次收口。三大 composition root 完整 feature analyzer/lowerer/collaborator 迁移、特殊长函数/大模块拆分和最终 PRE-013 ABI/LLJIT/native 门禁仍未完成。
 
 本次统计明确排除：
 
@@ -627,6 +627,7 @@ AST 审计发现 254 个函数/方法超过 100 行。先处理同时具有多�
 - [x] `typeflow/engine_builtin_method_facts.py::_update_static_builtin_method_fact`（456 行）：按已知 list、list prefix、set、dict 与 clear 事实更新拆分，根入口降至 29 行。
 - [ ] TypeFlow summary/builtin 其余大方法。
 - [x] `engine_summary_solver.py` 的 summary orchestration 与 `engine_lvalue_cleanup.py` 的 assignment/delete/escape/for-binding 协作者已改为显式局部 contract；对应单文件 BasedPyright `0/0`，精准回归分别为 `169 passed / 54 subtests` 与 `197 passed`。
+- [x] `engine_binding_facts.py` 的 type/object/hasattr refinement、parameter write/delete/escape effect 协作者已改为显式局部 contract；单文件 BasedPyright `0/0`，精准回归 `107 passed / 8 subtests`。
 - [x] `engine_summary_solver.py` 的 parameter delete join（definite/maybe 与 field/index child delete 合并）已迁入
   `summary_delete_join.py`；solver 仅保留显式 callback 装配与 summary iteration 顺序，递归求解入口不变。
 - [x] `engine_summary_solver.py` 的 return-field write join（definite/maybe roots 与 summary union）已迁入
