@@ -6,7 +6,7 @@ __all__ = ["SequenceValues"]
 
 from collections.abc import Callable, Iterable
 from dataclasses import replace
-from typing import Protocol
+from typing import Protocol, cast
 
 from typeflow.classes import ClassDef
 from typeflow.domain import (
@@ -100,7 +100,8 @@ class SequenceValues:
         origin: str,
         key_value: AbstractValue | None = None,
     ) -> AbstractValue:
-        possible = self._static_dict_possible_values(receiver, key_value)
+        static_dict_possible_values = self._static_dict_possible_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        possible = static_dict_possible_values(receiver, key_value)
         if possible is None:
             return AbstractValue.from_type_set(
                 TypeSet.from_iterable(type_members_from_storage_type(value_storage_type)),
@@ -123,16 +124,22 @@ class SequenceValues:
     def _static_tuple_index_value(
         self: _SequenceValuesHost, receiver: AbstractValue, position: int
     ) -> AbstractValue | None:
-        entries = self._static_tuple_entries(receiver)
+        static_tuple_entries = self._static_tuple_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        tuple_runtime_const = self._tuple_runtime_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        entries = static_tuple_entries(receiver)
         if entries is not None:
             if position < 0 or position >= len(entries):
                 return None
             return entries[position]
-        const_tuple = self._tuple_runtime_const(receiver)
-        if isinstance(const_tuple, tuple) and 0 <= position < len(const_tuple):
+        const_tuple = tuple_runtime_const(receiver)
+        if isinstance(const_tuple, tuple):
+            tuple_items = cast(tuple[object, ...], const_tuple)
+        else:
+            tuple_items = ()
+        if 0 <= position < len(tuple_items):
             return AbstractValue.of_type(
-                literal_type(const_tuple[position]),
-                const_value=const_tuple[position],
+                literal_type(tuple_items[position]),
+                const_value=tuple_items[position],
                 origin="tuple index",
             )
         if position < 0:
@@ -142,40 +149,53 @@ class SequenceValues:
     def _static_tuple_entries(
         self: _SequenceValuesHost, receiver: AbstractValue
     ) -> tuple[AbstractValue, ...] | None:
-        if not isinstance(receiver.const_value, tuple) or len(receiver.const_value) != 3:
+        if not isinstance(receiver.const_value, tuple):
             return None
-        marker, _, entries = receiver.const_value
+        raw_const = cast(tuple[object, ...], receiver.const_value)
+        if len(raw_const) != 3:
+            return None
+        marker, _, raw_entries = raw_const
+        entries = raw_entries
         if marker != "tuple_static" or not isinstance(entries, tuple):
             return None
-        if not all(isinstance(entry, AbstractValue) for entry in entries):
+        entry_items = cast(tuple[object, ...], entries)
+        if not all(isinstance(entry, AbstractValue) for entry in entry_items):
             return None
-        return entries
+        return cast(tuple[AbstractValue, ...], entry_items)
 
     def _static_tuple_search_entries(
         self: _SequenceValuesHost, receiver: AbstractValue, typ: TypeKey
     ) -> tuple[AbstractValue, ...] | None:
-        entries = self._static_tuple_entries(receiver)
+        static_tuple_entries = self._static_tuple_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        tuple_runtime_const = self._tuple_runtime_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        entries = static_tuple_entries(receiver)
         if entries is not None:
             return entries
-        const_tuple = self._tuple_runtime_const(receiver)
-        if not isinstance(const_tuple, tuple) or len(const_tuple) != len(typ.args):
+        const_tuple = tuple_runtime_const(receiver)
+        if not isinstance(const_tuple, tuple):
+            return None
+        tuple_items = cast(tuple[object, ...], const_tuple)
+        if len(tuple_items) != len(typ.args):
             return None
         return tuple(
             AbstractValue.of_type(str(element_type), const_value=item, origin="tuple search item")
-            for element_type, item in zip(typ.args, const_tuple, strict=True)
+            for element_type, item in zip(typ.args, tuple_items, strict=True)
         )
 
     def _tuple_runtime_const(self: _SequenceValuesHost, receiver: AbstractValue) -> object:
         if not isinstance(receiver.const_value, tuple):
             return receiver.const_value
-        if len(receiver.const_value) == 3 and receiver.const_value[0] == "tuple_static":
-            return receiver.const_value[1]
-        return receiver.const_value
+        raw_const = cast(tuple[object, ...], receiver.const_value)
+        if len(raw_const) == 3 and raw_const[0] == "tuple_static":
+            return raw_const[1]
+        return raw_const
 
     def _static_list_index_value(
         self: _SequenceValuesHost, receiver: AbstractValue, index: AbstractValue
     ) -> AbstractValue | None:
-        entries = self._static_list_entries(receiver)
+        static_list_entries = self._static_list_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_list_prefix_entries = self._static_list_prefix_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        entries = static_list_entries(receiver)
         if not isinstance(index.const_value, int):
             return None
         if entries is not None:
@@ -185,7 +205,7 @@ class SequenceValues:
             if position < 0 or position >= len(entries):
                 raise TypeFlowError(f"list index {index.const_value} is out of range")
             return entries[position]
-        prefix = self._static_list_prefix_entries(receiver)
+        prefix = static_list_prefix_entries(receiver)
         if prefix is not None and index.const_value >= 0 and index.const_value < len(prefix):
             return prefix[index.const_value]
         return None
@@ -196,7 +216,10 @@ class SequenceValues:
         args: list[AbstractValue],
         element_type: str,
     ) -> AbstractValue:
-        entries = self._static_list_entries(receiver)
+        static_list_entries = self._static_list_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_list_prefix_entries = self._static_list_prefix_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_set_assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        entries = static_list_entries(receiver)
         if entries:
             if not args:
                 return entries[-1].with_type_set(entries[-1].type_set, origin="list.pop")
@@ -209,14 +232,14 @@ class SequenceValues:
                 return entries[position].with_type_set(
                     entries[position].type_set, origin="list.pop"
                 )
-            if len(args) == 1 and self._type_set_assignable_to(args[0].type_set, "int64"):
+            if len(args) == 1 and type_set_assignable_to(args[0].type_set, "int64"):
                 value = AbstractValue.bottom()
                 for entry in entries:
                     value = value.join(entry, max_members=self.max_variant_members)
                 return value.with_type_set(value.type_set, origin="list.pop")
         if entries == ():
             raise TypeFlowError("list.pop on statically empty list")
-        prefix = self._static_list_prefix_entries(receiver)
+        prefix = static_list_prefix_entries(receiver)
         if prefix is not None and len(args) == 1 and isinstance(args[0].const_value, int):
             position = args[0].const_value
             if position >= 0 and position < len(prefix):
@@ -231,7 +254,8 @@ class SequenceValues:
     def _static_set_pop_value(
         self: _SequenceValuesHost, receiver: AbstractValue, element_type: str
     ) -> AbstractValue:
-        entries = self._static_list_entries(receiver)
+        static_list_entries = self._static_list_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        entries = static_list_entries(receiver)
         if entries:
             value = AbstractValue.bottom()
             for entry in entries:
@@ -251,8 +275,9 @@ class SequenceValues:
     ) -> tuple[AbstractValue, ...] | None:
         if receiver.const_value is UNKNOWN_CONST or not isinstance(receiver.const_value, tuple):
             return None
+        raw_entries = cast(tuple[object, ...], receiver.const_value)
         entries: list[AbstractValue] = []
-        for item in receiver.const_value:
+        for item in raw_entries:
             if not isinstance(item, AbstractValue):
                 return None
             entries.append(item)
@@ -262,14 +287,16 @@ class SequenceValues:
         self: _SequenceValuesHost,
         entries: Iterable[AbstractValue],
         *,
-        tail_local_ref_targets: frozenset[str] = frozenset(),
-        tail_contained_object_ids: frozenset[str] = frozenset(),
+        tail_local_ref_targets: frozenset[str] | None = None,
+        tail_contained_object_ids: frozenset[str] | None = None,
         tail_child_facts_known: bool = False,
     ) -> (
         tuple[str, tuple[AbstractValue, ...]]
         | tuple[str, tuple[AbstractValue, ...], frozenset[str], frozenset[str]]
     ):
         prefix = tuple(entries)
+        tail_local_ref_targets = tail_local_ref_targets or frozenset()
+        tail_contained_object_ids = tail_contained_object_ids or frozenset()
         if tail_child_facts_known or tail_local_ref_targets or tail_contained_object_ids:
             return (
                 "list_prefix",
@@ -282,23 +309,30 @@ class SequenceValues:
     def _static_list_prefix_entries(
         self: _SequenceValuesHost, receiver: AbstractValue
     ) -> tuple[AbstractValue, ...] | None:
-        if not isinstance(receiver.const_value, tuple) or len(receiver.const_value) not in {2, 4}:
+        if not isinstance(receiver.const_value, tuple):
             return None
-        marker, entries = receiver.const_value[:2]
+        raw_const = cast(tuple[object, ...], receiver.const_value)
+        if len(raw_const) not in {2, 4}:
+            return None
+        marker, raw_entries = raw_const[:2]
+        entries = raw_entries
         if marker != "list_prefix" or not isinstance(entries, tuple):
             return None
-        for item in entries:
+        for item in cast(tuple[object, ...], entries):
             if not isinstance(item, AbstractValue):
                 return None
-        return entries
+        return cast(tuple[AbstractValue, ...], entries)
 
     def _static_list_prefix_tail_child_facts(
         self: _SequenceValuesHost,
         receiver: AbstractValue,
     ) -> tuple[frozenset[str], frozenset[str]] | None:
-        if not isinstance(receiver.const_value, tuple) or len(receiver.const_value) != 4:
+        if not isinstance(receiver.const_value, tuple):
             return None
-        marker, entries, local_ref_targets, contained_object_ids = receiver.const_value
+        raw_const = cast(tuple[object, ...], receiver.const_value)
+        if len(raw_const) != 4:
+            return None
+        marker, entries, local_ref_targets, contained_object_ids = raw_const
         if marker != "list_prefix" or not isinstance(entries, tuple):
             return None
         if not isinstance(local_ref_targets, frozenset) or not isinstance(
@@ -323,11 +357,13 @@ class SequenceValues:
         tuple[str, tuple[AbstractValue, ...]]
         | tuple[str, tuple[AbstractValue, ...], frozenset[str], frozenset[str]]
     ):
-        tail_facts = self._static_list_prefix_tail_child_facts(receiver)
+        static_list_prefix_tail_child_facts = self._static_list_prefix_tail_child_facts  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        list_prefix_const = self._list_prefix_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        tail_facts = static_list_prefix_tail_child_facts(receiver)
         if tail_facts is None:
-            return self._list_prefix_const(entries)
+            return list_prefix_const(entries)
         tail_local_ref_targets, tail_contained_object_ids = tail_facts
-        return self._list_prefix_const(
+        return list_prefix_const(
             entries,
             tail_local_ref_targets=tail_local_ref_targets,
             tail_contained_object_ids=tail_contained_object_ids,
@@ -344,11 +380,15 @@ class SequenceValues:
     ) -> tuple[tuple[object, AbstractValue], ...] | None:
         if receiver.const_value is UNKNOWN_CONST or not isinstance(receiver.const_value, tuple):
             return None
+        raw_entries = cast(tuple[object, ...], receiver.const_value)
         entries: list[tuple[object, AbstractValue]] = []
-        for item in receiver.const_value:
-            if not isinstance(item, tuple) or len(item) != 2:
+        for item in raw_entries:
+            if not isinstance(item, tuple):
                 return None
-            key, value = item
+            item_tuple = cast(tuple[object, ...], item)
+            if len(item_tuple) != 2:
+                return None
+            key, value = item_tuple
             if not (is_static_dict_key(key) or is_dynamic_dict_key_marker(key)) or not isinstance(
                 value, AbstractValue
             ):
@@ -363,8 +403,10 @@ class SequenceValues:
         index: AbstractValue,
         env: TypeEnv | None = None,
     ) -> AbstractValue | None:
-        raw = self._infer_sequence_getitem_raw(receiver, receiver_type, index, env)
-        return self._read_sequence_item_value(raw) if raw is not None else None
+        infer_sequence_getitem_raw = self._infer_sequence_getitem_raw  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        read_sequence_item_value = self._read_sequence_item_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        raw = infer_sequence_getitem_raw(receiver, receiver_type, index, env)
+        return read_sequence_item_value(raw) if raw is not None else None
 
     def _infer_sequence_getitem_raw(
         self: _SequenceValuesHost,
@@ -373,8 +415,15 @@ class SequenceValues:
         index: AbstractValue,
         env: TypeEnv | None = None,
     ) -> AbstractValue | None:
-        if self._is_ref_like_type(receiver_type):
-            inner = self._read_ref_like_value(
+        is_ref_like_type = self._is_ref_like_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        read_ref_like_value = self._read_ref_like_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_sequence_getitem_raw = self._infer_sequence_getitem_raw  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        dispatch_classes_for_type = self._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_method = self._lookup_method  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        narrow_args_for_params = self._narrow_args_for_params  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        solve_method_summary = self._solve_method_summary  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        if is_ref_like_type(receiver_type):
+            inner = read_ref_like_value(
                 receiver.with_type_set(
                     TypeSet.of(receiver_type),
                     origin="sequence __getitem__ ref receiver",
@@ -383,7 +432,7 @@ class SequenceValues:
             result = AbstractValue.bottom()
             matched = False
             for inner_type in inner.type_set.members:
-                item = self._infer_sequence_getitem_raw(inner, inner_type, index, env)
+                item = infer_sequence_getitem_raw(inner, inner_type, index, env)
                 if item is None:
                     continue
                 matched = True
@@ -394,15 +443,15 @@ class SequenceValues:
         narrowed_receiver = receiver.with_type_set(
             TypeSet.of(receiver_type), origin="sequence __getitem__ receiver"
         )
-        for class_def in self._dispatch_classes_for_type(receiver_type):
-            method = self._lookup_method(class_def, "__getitem__")
+        for class_def in dispatch_classes_for_type(receiver_type):
+            method = lookup_method(class_def, "__getitem__")
             if method is None:
                 continue
-            narrowed = self._narrow_args_for_params(method, [narrowed_receiver, index])
+            narrowed = narrow_args_for_params(method, [narrowed_receiver, index])
             if narrowed is None:
                 continue
             matched = True
-            item = self._solve_method_summary(class_def, method, narrowed[0], narrowed[1:], env=env)
+            item = solve_method_summary(class_def, method, narrowed[0], narrowed[1:], env=env)
             result = result.join(item, max_members=self.max_variant_members)
         return result if matched else None
 
@@ -412,24 +461,33 @@ class SequenceValues:
         index: AbstractValue,
         env: TypeEnv | None,
     ) -> bool:
+        is_builtin_indexable_type = self._is_builtin_indexable_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        is_ref_like_type = self._is_ref_like_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        read_ref_like_value = self._read_ref_like_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        sequence_getitem_may_raise_stop_iteration = self._sequence_getitem_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        value_may_support_index_access = self._value_may_support_index_access  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        dispatch_classes_for_type = self._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_methods = self._lookup_methods  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        prepare_method_call = self._prepare_method_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        function_may_raise_stop_iteration = self._function_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if receiver.type_set.is_top:
             return True
         current = env or TypeEnv()
         saw_applicable = False
         for receiver_type in receiver.type_set.members:
-            if self._is_builtin_indexable_type(receiver_type):
+            if is_builtin_indexable_type(receiver_type):
                 saw_applicable = True
                 continue
-            if self._is_ref_like_type(receiver_type):
-                inner = self._read_ref_like_value(
+            if is_ref_like_type(receiver_type):
+                inner = read_ref_like_value(
                     receiver.with_type_set(
                         TypeSet.of(receiver_type),
                         origin="sequence __getitem__ ref receiver",
                     )
                 )
-                inner_result = self._sequence_getitem_may_raise_stop_iteration(inner, index, env)
+                inner_result = sequence_getitem_may_raise_stop_iteration(inner, index, env)
                 saw_applicable = (
-                    saw_applicable or inner_result or self._value_may_support_index_access(inner)
+                    saw_applicable or inner_result or value_may_support_index_access(inner)
                 )
                 if inner_result:
                     return True
@@ -437,9 +495,9 @@ class SequenceValues:
             receiver_value = receiver.with_type_set(
                 TypeSet.of(receiver_type), origin="sequence __getitem__ receiver"
             )
-            for class_def in self._dispatch_classes_for_type(receiver_type):
-                for method in self._lookup_methods(class_def, "__getitem__"):
-                    prepared = self._prepare_method_call(
+            for class_def in dispatch_classes_for_type(receiver_type):
+                for method in lookup_methods(class_def, "__getitem__"):
+                    prepared = prepare_method_call(
                         method,
                         receiver_value,
                         [index],
@@ -451,7 +509,7 @@ class SequenceValues:
                         continue
                     specialized, _, _ = prepared
                     saw_applicable = True
-                    if self._function_may_raise_stop_iteration(specialized):
+                    if function_may_raise_stop_iteration(specialized):
                         return True
         return env is None and not saw_applicable
 
@@ -465,23 +523,36 @@ class SequenceValues:
         *,
         stop_iteration_only: bool = False,
     ) -> TypeEnv:
+        apply_unknown_external_call_effects = self._apply_unknown_external_call_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        is_builtin_indexable_type = self._is_builtin_indexable_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        is_ref_like_type = self._is_ref_like_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        read_ref_like_value = self._read_ref_like_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_sequence_getitem_effects = self._apply_sequence_getitem_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        dispatch_classes_for_type = self._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_methods = self._lookup_methods  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        prepare_method_call = self._prepare_method_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        function_may_raise_stop_iteration = self._function_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        arg_storage_signature = self._arg_storage_signature  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        summaries = self._summaries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        solve_method_summary = self._solve_method_summary  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_summary_effects = self._apply_summary_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if receiver.type_set.is_top:
             current = env.invalidate_value_fields(receiver, preserve_possible=True)
             if self.policy.unknown_external_calls == "allow":
-                current = self._apply_unknown_external_call_effects((index_expr,), [index], current)
+                current = apply_unknown_external_call_effects((index_expr,), [index], current)
             return current
         current = env
         for receiver_type in receiver.type_set.members:
-            if self._is_builtin_indexable_type(receiver_type):
+            if is_builtin_indexable_type(receiver_type):
                 continue
-            if self._is_ref_like_type(receiver_type):
-                inner = self._read_ref_like_value(
+            if is_ref_like_type(receiver_type):
+                inner = read_ref_like_value(
                     receiver.with_type_set(
                         TypeSet.of(receiver_type),
                         origin="sequence __getitem__ ref receiver",
                     )
                 )
-                current = self._apply_sequence_getitem_effects(
+                current = apply_sequence_getitem_effects(
                     receiver_expr,
                     inner,
                     index_expr,
@@ -493,9 +564,9 @@ class SequenceValues:
             receiver_value = receiver.with_type_set(
                 TypeSet.of(receiver_type), origin="sequence __getitem__ receiver"
             )
-            for class_def in self._dispatch_classes_for_type(receiver_type):
-                for method in self._lookup_methods(class_def, "__getitem__"):
-                    prepared = self._prepare_method_call(
+            for class_def in dispatch_classes_for_type(receiver_type):
+                for method in lookup_methods(class_def, "__getitem__"):
+                    prepared = prepare_method_call(
                         method,
                         receiver_value,
                         [index],
@@ -506,25 +577,25 @@ class SequenceValues:
                     if prepared is None:
                         continue
                     specialized, narrowed_receiver, narrowed_tail = prepared
-                    if stop_iteration_only and not self._function_may_raise_stop_iteration(
+                    if stop_iteration_only and not function_may_raise_stop_iteration(
                         specialized
                     ):
                         continue
                     call_args = [narrowed_receiver, *narrowed_tail]
                     key = FunctionKey(
                         name=f"{class_def.name}.{specialized.name}",
-                        arg_storage_types=self._arg_storage_signature(call_args),
+                        arg_storage_types=arg_storage_signature(call_args),
                         module=specialized.module,
                         param_signature=tuple(param.annotation for param in specialized.params),
                     )
-                    summary = self._summaries.get(key)
+                    summary = summaries.get(key)
                     if summary is None:
-                        self._solve_method_summary(
+                        _ = solve_method_summary(
                             class_def, specialized, narrowed_receiver, narrowed_tail
                         )
-                        summary = self._summaries.get(key)
+                        summary = summaries.get(key)
                     if summary is not None:
-                        current = self._apply_summary_effects(
+                        current = apply_summary_effects(
                             summary,
                             (receiver_expr, index_expr),
                             call_args,
