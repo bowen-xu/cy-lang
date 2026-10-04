@@ -272,6 +272,23 @@ class TypeInferrer(
 
         return HirVariantType(members=list(typ.elements))
 
+    def resolve_variant_target_type(self, typ: HirType) -> HirType | None:
+        """为 variant target analyzer 解析目标类型。"""
+
+        return self._resolve_type(typ)
+
+    @override
+    def _is_variant_target(self, typ: HirType) -> bool:
+        """委托 session-owned analyzer 判断 variant target。"""
+
+        return self._semantic_session.variant_target_analyzer.is_variant_target(typ)
+
+    @override
+    def _variant_target_type(self, typ: HirType) -> HirVariantType:
+        """委托 session-owned analyzer 规范化 variant target。"""
+
+        return self._semantic_session.variant_target_analyzer.target_type(typ)
+
     def check_explicit_protocol_impls(self, cls: HirClass) -> None:
         """检查类声明显式实现的协议。"""
 
