@@ -1,5 +1,15 @@
 # Cy 语法设计实现审计
 
+### 2026-10-04 PRE-002 TypeFlow container-constructors collaborator typing
+
+- `typeflow/engine_container_constructors.py` 已将 tuple/list/set/dict constructor、静态 iterable、动态长度和 ownership 协作者收敛为显式局部 collaborators；目标 BasedPyright `0 errors / 0 warnings`，Ruff、compileall 与 container/constructor 精准回归 `199 passed / 25 subtests`，提交 `f72cabfb`。
+- 本批次只收口 container-constructor 的类型/协作边界，不改变 tuple/list/set/dict 构造、静态常量、动态长度、ownership、语法定义、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+
+### 2026-10-04 PRE-002 TypeFlow collaborator batch regression refresh
+
+- container-constructors 批次完成后，完整 TypeFlow 单元回归的最新已验证快照仍为 `2,129 passed / 383 subtests`；全量 BasedPyright 当前为 `0 errors / 2,414 warnings / 0 notes`。
+- 该刷新只证明本轮 container-constructor 职责边界收口未引入已覆盖行为回归；全仓 warnings、composition-root 迁移、特殊长函数和最终 PRE-013 门禁仍未宣称完成。
+
 ### 2026-10-04 PRE-002 TypeFlow statement-transfer collaborator typing
 
 - `typeflow/engine_statement_transfer.py` 已将异常边、声明、调用和 return transfer 协作者收敛为显式局部 collaborators；目标 BasedPyright `0 errors / 0 warnings`，Ruff、compileall 与 statement/exception/declare/return 精准回归 `470 passed / 247 subtests`，提交 `66cbecf2`。
