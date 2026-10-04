@@ -244,6 +244,73 @@ def _catch_statement_supports(
     return True
 
 
+def _catch_nested_statement_supports(
+    host: ExceptionFinallyHost,
+    nested: HirStatement,
+    *,
+    body: list[HirStatement],
+    caught_name: str | None,
+    as_name: str | None,
+    thrown_names: set[str] | None,
+    record_view_aliases: set[str],
+    current_func: HirFunction | None,
+    visiting: set[int],
+    context: TryCallableContext,
+) -> bool:
+    """按语法单元分派 catch body 中的一条嵌套语句。"""
+
+    if isinstance(nested, (HirFor, HirWhile)):
+        return _catch_loop_supports(
+            host,
+            nested,
+            caught_name=caught_name,
+            as_name=as_name,
+            thrown_names=thrown_names,
+            record_view_aliases=record_view_aliases,
+            current_func=current_func,
+            visiting=visiting,
+            context=context.copy(),
+        )
+    if isinstance(nested, HirIf):
+        return _catch_conditional_supports(
+            host,
+            nested,
+            body=body,
+            caught_name=caught_name,
+            as_name=as_name,
+            thrown_names=thrown_names,
+            record_view_aliases=record_view_aliases,
+            current_func=current_func,
+            visiting=visiting,
+            context=context,
+        )
+    if isinstance(nested, HirMatch):
+        return _catch_match_supports(
+            host,
+            nested,
+            body=body,
+            caught_name=caught_name,
+            as_name=as_name,
+            thrown_names=thrown_names,
+            record_view_aliases=record_view_aliases,
+            current_func=current_func,
+            visiting=visiting,
+            context=context,
+        )
+    return _catch_statement_supports(
+        host,
+        nested,
+        body=body,
+        caught_name=caught_name,
+        as_name=as_name,
+        thrown_names=thrown_names,
+        record_view_aliases=record_view_aliases,
+        current_func=current_func,
+        visiting=visiting,
+        context=context,
+    )
+
+
 class ExceptionCatchBodyAnalysisMixin:
     """封装 try_fast_path 相关的 zero-cost EH 行为。"""
 
@@ -322,51 +389,7 @@ class ExceptionCatchBodyAnalysisMixin:
             legacy_callable_boundary_names=legacy_callable_boundary_names,
         )
         for nested in body:
-            if isinstance(nested, (HirFor, HirWhile)):
-                if not _catch_loop_supports(
-                    self,
-                    nested,
-                    caught_name=caught_name,
-                    as_name=as_name,
-                    thrown_names=thrown_names,
-                    record_view_aliases=record_view_aliases,
-                    current_func=current_func,
-                    visiting=visiting,
-                    context=context.copy(),
-                ):
-                    return False
-                continue
-            if isinstance(nested, HirIf) and not _catch_conditional_supports(
-                self,
-                nested,
-                body=body,
-                caught_name=caught_name,
-                as_name=as_name,
-                thrown_names=thrown_names,
-                record_view_aliases=record_view_aliases,
-                current_func=current_func,
-                visiting=visiting,
-                context=context,
-            ):
-                return False
-            elif isinstance(nested, HirIf):
-                continue
-            if isinstance(nested, HirMatch) and not _catch_match_supports(
-                self,
-                nested,
-                body=body,
-                caught_name=caught_name,
-                as_name=as_name,
-                thrown_names=thrown_names,
-                record_view_aliases=record_view_aliases,
-                current_func=current_func,
-                visiting=visiting,
-                context=context,
-            ):
-                return False
-            elif isinstance(nested, HirMatch):
-                continue
-            if not _catch_statement_supports(
+            if not _catch_nested_statement_supports(
                 self,
                 nested,
                 body=body,
