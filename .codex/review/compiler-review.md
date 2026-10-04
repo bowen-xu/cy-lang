@@ -3341,3 +3341,7 @@ annotation value 和 direct-return path 协作者显式绑定，并收窄 nested
 
 - `constructors.py` 与 `expression_calls.py` 为 lowered argument 列表补齐明确的 `list[MirVar]` 边界并显式消费无返回值调用；`exception_payload_borrow_aliases.py` 的静态 contract stub 显式消费所有参数。
 - 验证：目标 Ruff/compileall 通过，MIR constructor/exception-analysis 精准回归 `22 passed / 56 subtests`，提交 `641f1682`；未修改运行时调用顺序、zero-cost EH、payload ownership 或 ABI。
+### 2026-10-05 PRE-004 HIR overload metadata preparation boundary
+
+- `module_load_setup.predeclare_signature_scope` 不再实例化完整 `NameResolver`，而是调用 `name_resolution_bindings.prepare_overload_metadata()` 纯 helper；重复的函数名 mangling 算法由模块级职责统一拥有。
+- 验证：目标 BasedPyright、Ruff、compileall 均通过，HIR 结构/metadata 回归 `17 passed / 31 subtests`，提交 `4535b8d0`；保持 overload 命名、scope 建立顺序和名称解析行为不变。

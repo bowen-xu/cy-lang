@@ -3991,3 +3991,7 @@ zero-cost EH 或 LLJIT/native ABI。
 
 - `constructors.py`、`expression_calls.py` 的局部 lowered-argument 容器已显式收窄，payload alias 静态 stub 已显式消费参数；不改变调用 lowering、异常 cleanup 或 payload ownership。
 - 验证：Ruff/compileall 通过，MIR constructor/exception-analysis `22 passed / 56 subtests`，提交 `641f1682`。两个 mixin 的 `_current_block` 属性警告仍保留，避免引入结构测试禁止的无解释 suppression。
+### 2026-10-05 PRE-004 HIR overload metadata preparation boundary
+
+- 模块加载准备阶段改用独立 `prepare_overload_metadata()`，不再依赖完整名称解析 composition root；函数/类成员 overload ABI 命名规则与 scope 顺序保持不变。
+- 目标 BasedPyright、Ruff、compileall 和 HIR 结构/metadata `17 passed / 31 subtests` 通过，提交 `4535b8d0`。
