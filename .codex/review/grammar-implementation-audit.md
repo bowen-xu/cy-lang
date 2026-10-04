@@ -3168,3 +3168,6 @@ coercion 协作者显式绑定，移除 51 处跨职责私有访问告警。验�
 2026-10-04 PRE-002 TypeFlow binary-effect collaborator boundary：将 `engine_binary_effects.py` 的 operator overload、membership sequence/iterator effect、
 static iterator cursor 与 unknown-call effect 协作者显式绑定，并清理隐式字符串拼接。验证 BasedPyright、Ruff、compileall 与 binary/membership 精准回归
 `216 passed / 23 subtests`，提交 `bbf056b3`。该变更不改变语法实现、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+2026-10-04 PRE-002 TypeFlow call-projection collaborator boundary：将 `engine_call_argument_projection.py` 的 star 参数展开、静态 builtin call expected
+annotation、positional/keyword projection 与 statement inference 协作者显式绑定，移除 51 处跨职责私有访问告警。验证 BasedPyright、Ruff、compileall
+与 call/builtin 精准回归 `563 passed / 268 subtests`，提交 `0bf383ad`。该变更不改变语法实现、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
