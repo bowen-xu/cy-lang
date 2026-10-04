@@ -15,7 +15,7 @@
 
 - 最近更新：2026-10-04
 - 当前阶段：全仓手写 Python coding-standard strict 已绿；HIR declaration、MIR session、TypeFlow field/summary/tools 边界继续按职责闭包收口；最终 PRE-013 长测仍待执行
-- 最新静态收口快照（2026-10-04）：coding-standard `980 modules / 0 findings`；`basedpyright typeflow` 为 `5 errors / 5,579 warnings`，`cyc` 的生成 parser/registry 边界错误仍排除在人工债务外，warnings 仍有库存，不宣称全仓 0/0。
+- 最新静态收口快照（2026-10-04）：coding-standard `980 modules / 0 findings`；`basedpyright typeflow` 为 `5 errors / 5,530 warnings`，`cyc` 的生成 parser/registry 边界错误仍排除在人工债务外，warnings 仍有库存，不宣称全仓 0/0。
 - 依赖/ownership 快照：`599 modules / 2,264 edges / 0 SCC / 0 forbidden stage edges`；feature ownership `0 findings`。MIR EH + exception integration 仍保持既有通过记录。
 - 仍明确 deferred：TypeInferrer/MirLowerer/LLVMCodeGen 完整 session/collaborator 迁移、特殊长函数、大模块实际拆分，以及最终 compiler/ABI/LLJIT/native 全量门禁。
 - 总体目标：系统 review 并改进编译器代码，同时用可运行的 Cy 例子固化语言行为和关键边界。
@@ -2990,3 +2990,6 @@ fact replacement 和 ownership 协作者显式绑定，移除 47 个 protected-u
 2026-10-04 PRE-002 TypeFlow summary materialization collaborator boundary：为 `engine_summary_materialization.py` 的 summary return/index/field、static
 container fact 和 ownership 协作者显式绑定，移除 48 个 protected-use warnings；验证 BasedPyright、Ruff、compileall 与 summary 精准回归 `158 passed / 54 subtests`，
 提交 `77f6c386`。不改变 TypeFlow/HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+2026-10-04 PRE-002 TypeFlow method-dispatch collaborator boundary：为 `engine_refine_method_dispatch.py` 的 interface slot、field storage、class dispatch
+和 method lookup 协作者显式绑定，移除 49 个 protected/implicit-concat warnings；验证 BasedPyright、Ruff、compileall 与 interface/field/method 精准回归
+`49 passed`，提交 `348773a5`。不改变 TypeFlow/HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。

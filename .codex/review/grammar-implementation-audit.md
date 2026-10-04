@@ -1,5 +1,10 @@
 # Cy 语法设计实现审计
 
+### 2026-10-04 PRE-002 TypeFlow method-dispatch collaborator boundary
+
+- `typeflow/engine_refine_method_dispatch.py` 的 interface slot、field storage、class dispatch 和 method lookup 协作者已显式绑定，移除 49 个 protected/implicit-concat warnings；BasedPyright、Ruff、compileall 通过，interface/field/method 精准回归 `49 passed`，提交 `348773a5`。
+- 本批次只收窄 method dispatch 的跨职责调用边界，不改变 interface slot、field storage、method lookup、语法定义、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+
 ### 2026-10-04 PRE-002 TypeFlow summary materialization collaborator boundary
 
 - `typeflow/engine_summary_materialization.py` 的 summary return/index/field、static container fact 和 ownership 协作者已显式绑定，移除 48 个 protected-use warnings；BasedPyright、Ruff、compileall 通过，summary 精准回归 `158 passed / 54 subtests`，提交 `77f6c386`。
