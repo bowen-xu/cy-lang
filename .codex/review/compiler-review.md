@@ -3063,3 +3063,13 @@ annotation value 和 direct-return path 协作者显式绑定，并收窄 nested
 
 - control-flow 批次完成后，全量 TypeFlow BasedPyright 最新快照为 `0 errors / 1,695 warnings / 0 notes`；精准回归为 `391 passed / 23 subtests`。
 - 该刷新只证明本轮 control-flow 职责边界收口未引入已覆盖行为回归；全仓 warnings、composition-root 迁移、特殊长函数和最终 PRE-013 门禁仍未宣称完成。
+
+### 2026-10-04 PRE-002 TypeFlow primitive-method collaborator boundary
+
+- `typeflow/engine_primitive_methods.py` 已将 primitive operator、dict type-object、constructor、iterator/enumerate/zip 协作者收敛为显式局部 collaborators，并清理一处隐式字符串拼接；目标 BasedPyright `0 errors / 0 warnings`，Ruff、compileall 与 primitive/builtin/dict/iterator 精准回归 `566 passed / 160 subtests`，提交 `c1ef753f`。
+- 本批次只收口 primitive-method 的类型/协作边界，不改变 builtin 推导、静态容器事实、iterator payload/ownership、语法定义、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+
+### 2026-10-04 PRE-002 TypeFlow collaborator batch regression refresh
+
+- primitive-method 批次完成后，全量 TypeFlow BasedPyright 最新快照为 `0 errors / 1,619 warnings / 0 notes`；精准回归为 `566 passed / 160 subtests`。
+- 该刷新只证明本轮 primitive-method 职责边界收口未引入已覆盖行为回归；全仓 warnings、composition-root 迁移、特殊长函数和最终 PRE-013 门禁仍未宣称完成。
