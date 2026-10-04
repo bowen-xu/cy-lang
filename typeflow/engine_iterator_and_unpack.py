@@ -6,7 +6,7 @@ __all__ = ["IteratorAndUnpack"]
 
 from collections.abc import Callable
 from dataclasses import replace
-from typing import Protocol
+from typing import Protocol, cast
 
 from typeflow.domain import (
     AbstractValue,
@@ -112,6 +112,8 @@ class IteratorAndUnpack:
         param: FunctionParam,
         generic_bindings: dict[str, TypeSet] | None = None,
     ) -> str | None:
+        substitute_annotation = self._substitute_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        resolve_annotation = self._resolve_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if param.annotation is None:
             return None
         previous_module = self.current_module
@@ -123,8 +125,8 @@ class IteratorAndUnpack:
                 storage_bindings = {
                     name: binding.to_storage_type() for name, binding in generic_bindings.items()
                 }
-                annotation = self._substitute_annotation(annotation, storage_bindings) or annotation
-            return self._resolve_annotation(annotation)
+                annotation = substitute_annotation(annotation, storage_bindings) or annotation
+            return resolve_annotation(annotation)
         finally:
             object.__setattr__(self, "current_module", previous_module)
 
@@ -135,26 +137,32 @@ class IteratorAndUnpack:
         env: TypeEnv,
         expected: str | None = None,
     ) -> tuple[str, AbstractValue, Expr, TypeEnv]:
+        infer_lvalue_expr_for_statement = self._infer_lvalue_expr_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_expr_for_statement_with_expected = self._infer_expr_for_statement_with_expected  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_expr_for_statement = self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if is_potential_lvalue_expression(value_expr):
-            value, env, _, lvalue_target = self._infer_lvalue_expr_for_statement(value_expr, env)
+            value, env, _, lvalue_target = infer_lvalue_expr_for_statement(value_expr, env)
             stable_expr = lvalue_owner_expression_from_target(lvalue_target)
             return name, value, stable_expr or value_expr, env
         value, env = (
-            self._infer_expr_for_statement_with_expected(value_expr, env, expected)
+            infer_expr_for_statement_with_expected(value_expr, env, expected)
             if expected is not None
-            else self._infer_expr_for_statement(value_expr, env)
+            else infer_expr_for_statement(value_expr, env)
         )
         return name, value, value_expr, env
 
     def _expand_star_arg(
         self: _IteratorAndUnpackHost, value: AbstractValue
     ) -> list[AbstractValue]:
+        static_star_arg_entries = self._static_star_arg_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        declared_star_arg_tuple_members = self._declared_star_arg_tuple_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        dynamic_tuple_entries_from_sized_iterable = self._dynamic_tuple_entries_from_sized_iterable  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if value.type_set.is_top:
             raise TypeFlowError("dynamic *args requires a statically known tuple/list value")
-        static_entries = self._static_star_arg_entries(value)
+        static_entries = static_star_arg_entries(value)
         if static_entries is not None:
             return [entry.with_type_set(entry.type_set, origin="*args") for entry in static_entries]
-        declared_tuple_members = self._declared_star_arg_tuple_members(value)
+        declared_tuple_members = declared_star_arg_tuple_members(value)
         if declared_tuple_members is not None:
             tuple_members = declared_tuple_members
         else:
@@ -162,7 +170,7 @@ class IteratorAndUnpack:
                 member for member in value.type_set.members if member.kind == TypeKind.TUPLE
             )
             if len(tuple_members) != len(value.type_set.members):
-                dynamic_entries = self._dynamic_tuple_entries_from_sized_iterable(value)
+                dynamic_entries = dynamic_tuple_entries_from_sized_iterable(value)
                 if dynamic_entries is not None:
                     return [
                         entry.with_type_set(entry.type_set, origin="*args")
@@ -210,25 +218,32 @@ class IteratorAndUnpack:
     def _static_star_arg_entries(
         self: _IteratorAndUnpackHost, value: AbstractValue
     ) -> tuple[AbstractValue, ...] | None:
+        static_tuple_entries = self._static_tuple_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_entries_within_limit = self._static_entries_within_limit  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        tuple_runtime_const = self._tuple_runtime_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_list_entries = self._static_list_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if value.type_set.is_bottom or len(value.type_set.members) != 1:
             return None
         typ = next(iter(value.type_set.members))
         if typ.kind == TypeKind.TUPLE:
-            entries = self._static_tuple_entries(value)
-            if entries is not None and self._static_entries_within_limit(entries):
+            entries = static_tuple_entries(value)
+            if entries is not None and static_entries_within_limit(entries):
                 return entries
-            runtime_const = self._tuple_runtime_const(value)
-            if isinstance(runtime_const, tuple) and len(runtime_const) == len(typ.args):
-                if len(runtime_const) > self.max_static_iter_entries:
+            runtime_const = tuple_runtime_const(value)
+            if isinstance(runtime_const, tuple):
+                runtime_items = cast(tuple[object, ...], runtime_const)
+                if len(runtime_items) != len(typ.args):
+                    return None
+                if len(runtime_items) > self.max_static_iter_entries:
                     return None
                 return tuple(
                     AbstractValue.of_type(str(arg_type), const_value=item, origin="*args")
-                    for arg_type, item in zip(typ.args, runtime_const, strict=True)
+                    for arg_type, item in zip(typ.args, runtime_items, strict=True)
                 )
             return None
         if typ.kind in {TypeKind.LIST, TypeKind.ILIST, TypeKind.ARRAY}:
-            entries = self._static_list_entries(value)
-            if entries is not None and self._static_entries_within_limit(entries):
+            entries = static_list_entries(value)
+            if entries is not None and static_entries_within_limit(entries):
                 return entries
         return None
 
@@ -239,9 +254,11 @@ class IteratorAndUnpack:
         positional_exprs: tuple[Expr, ...],
         kwarg_exprs: tuple[tuple[str, Expr], ...],
     ) -> TypeEnv:
+        normalize_builtin_call_expr_kwargs = self._normalize_builtin_call_expr_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        advance_static_iterator_expr_by_one = self._advance_static_iterator_expr_by_one  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if expr.name != "next":
             return env
-        ordered_exprs = self._normalize_builtin_call_expr_kwargs(
+        ordered_exprs = normalize_builtin_call_expr_kwargs(
             "next", positional_exprs, kwarg_exprs
         )
         if ordered_exprs is None or len(ordered_exprs) not in {1, 2}:
@@ -256,7 +273,7 @@ class IteratorAndUnpack:
             iterator_value = self.infer_expr(iterator_expr, env)
         else:
             return env
-        return self._advance_static_iterator_expr_by_one(iterator_expr, iterator_value, env)
+        return advance_static_iterator_expr_by_one(iterator_expr, iterator_value, env)
 
     def _exhaust_static_iterator_expr(
         self: _IteratorAndUnpackHost,
@@ -264,7 +281,9 @@ class IteratorAndUnpack:
         iterator_value: AbstractValue,
         env: TypeEnv,
     ) -> TypeEnv:
-        if not self._is_saved_iterator_value(iterator_value):
+        is_saved_iterator_value = self._is_saved_iterator_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        assign_static_iterator_expr = self._assign_static_iterator_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        if not is_saved_iterator_value(iterator_value):
             return env
         exhausted = replace(
             iterator_value,
@@ -273,7 +292,7 @@ class IteratorAndUnpack:
             contained_object_ids=frozenset(),
             lazy_iterator_effects=(),
         )
-        return self._assign_static_iterator_expr(iterator_expr, exhausted, env)
+        return assign_static_iterator_expr(iterator_expr, exhausted, env)
 
     def _is_saved_iterator_value(
         self: _IteratorAndUnpackHost, iterator_value: AbstractValue
@@ -288,9 +307,18 @@ class IteratorAndUnpack:
         iterator_value: AbstractValue,
         env: TypeEnv,
     ) -> TypeEnv:
-        if not self._can_rewrite_static_iterator_cursor(iterator_value):
+        can_rewrite_static_iterator_cursor = self._can_rewrite_static_iterator_cursor  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_iter_entries = self._static_iter_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        values_local_ref_targets = self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        values_contained_object_ids = self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        advance_lazy_iterator_effects = self._advance_lazy_iterator_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        assign_static_iterator_expr = self._assign_static_iterator_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_iter_prefix_entries = self._static_iter_prefix_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        replace_iter_prefix_value = self._replace_iter_prefix_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_iter_len_value = self._static_iter_len_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        if not can_rewrite_static_iterator_cursor(iterator_value):
             return env
-        entries = self._static_iter_entries(iterator_value)
+        entries = static_iter_entries(iterator_value)
         if entries is not None:
             if not entries:
                 return env
@@ -298,27 +326,27 @@ class IteratorAndUnpack:
             advanced = replace(
                 iterator_value,
                 const_value=("iter_static", remaining),
-                local_ref_targets=self._values_local_ref_targets(remaining),
-                contained_object_ids=self._values_contained_object_ids(remaining),
-                lazy_iterator_effects=self._advance_lazy_iterator_effects(
+                local_ref_targets=values_local_ref_targets(remaining),
+                contained_object_ids=values_contained_object_ids(remaining),
+                lazy_iterator_effects=advance_lazy_iterator_effects(
                     iterator_value.lazy_iterator_effects
                 ),
             )
-            return self._assign_static_iterator_expr(iterator_expr, advanced, env)
-        prefix_entries = self._static_iter_prefix_entries(iterator_value)
+            return assign_static_iterator_expr(iterator_expr, advanced, env)
+        prefix_entries = static_iter_prefix_entries(iterator_value)
         if prefix_entries is not None:
             if not prefix_entries:
                 return env
             remaining_prefix = prefix_entries[1:]
-            advanced = self._replace_iter_prefix_value(
+            advanced = replace_iter_prefix_value(
                 iterator_value,
                 remaining_prefix,
-                lazy_iterator_effects=self._advance_lazy_iterator_effects(
+                lazy_iterator_effects=advance_lazy_iterator_effects(
                     iterator_value.lazy_iterator_effects
                 ),
             )
-            return self._assign_static_iterator_expr(iterator_expr, advanced, env)
-        length = self._static_iter_len_value(iterator_value)
+            return assign_static_iterator_expr(iterator_expr, advanced, env)
+        length = static_iter_len_value(iterator_value)
         if length is None or length <= 0:
             return env
         remaining_len = length - 1
@@ -327,23 +355,26 @@ class IteratorAndUnpack:
             const_value=("iter_len", remaining_len),
             local_ref_targets=frozenset(),
             contained_object_ids=frozenset(),
-            lazy_iterator_effects=self._advance_lazy_iterator_effects(
+            lazy_iterator_effects=advance_lazy_iterator_effects(
                 iterator_value.lazy_iterator_effects
             ),
         )
-        return self._assign_static_iterator_expr(iterator_expr, advanced, env)
+        return assign_static_iterator_expr(iterator_expr, advanced, env)
 
     def _can_rewrite_static_iterator_cursor(
         self: _IteratorAndUnpackHost, iterator_value: AbstractValue
     ) -> bool:
+        static_iter_entries = self._static_iter_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_iter_prefix_entries = self._static_iter_prefix_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_iter_len_value = self._static_iter_len_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if iterator_value.type_set.is_top or iterator_value.type_set.is_bottom:
             return False
         if any(member.kind != TypeKind.ITER for member in iterator_value.type_set.members):
             return False
         return (
-            self._static_iter_entries(iterator_value) is not None
-            or self._static_iter_prefix_entries(iterator_value) is not None
-            or self._static_iter_len_value(iterator_value) is not None
+            static_iter_entries(iterator_value) is not None
+            or static_iter_prefix_entries(iterator_value) is not None
+            or static_iter_len_value(iterator_value) is not None
             or bool(iterator_value.lazy_iterator_effects)
         )
 
@@ -353,6 +384,9 @@ class IteratorAndUnpack:
         value: AbstractValue,
         env: TypeEnv,
     ) -> TypeEnv:
+        assign_field_value = self._assign_field_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        assign_ref_value = self._assign_ref_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        assign_index_value = self._assign_index_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if isinstance(iterator_expr, Name):
             binding = env.lookup(iterator_expr.name)
             if binding is None or not binding.initialized or binding.deleted or binding.moved:
@@ -365,13 +399,13 @@ class IteratorAndUnpack:
                 scope=binding.scope,
             )
         if isinstance(iterator_expr, FieldAccess):
-            return self._assign_field_value(
+            return assign_field_value(
                 iterator_expr.receiver, iterator_expr.field_name, value, env
             )
         if isinstance(iterator_expr, Deref):
-            return self._assign_ref_value(iterator_expr.ref, value, env)
+            return assign_ref_value(iterator_expr.ref, value, env)
         if isinstance(iterator_expr, IndexAccess):
-            return self._assign_index_value(iterator_expr.receiver, iterator_expr.index, value, env)
+            return assign_index_value(iterator_expr.receiver, iterator_expr.index, value, env)
         return env
 
     def _can_assign_static_iterator_expr(
@@ -385,14 +419,17 @@ class IteratorAndUnpack:
         args: list[AbstractValue],
         kwargs: tuple[tuple[str, AbstractValue], ...],
     ) -> bool:
+        normalize_builtin_call_kwargs = self._normalize_builtin_call_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_iter_entries = self._static_iter_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_iter_len_value = self._static_iter_len_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if expr.name != "next":
             return False
-        ordered_args = self._normalize_builtin_call_kwargs("next", args, kwargs) if kwargs else args
+        ordered_args = normalize_builtin_call_kwargs("next", args, kwargs) if kwargs else args
         if ordered_args is None or len(ordered_args) != 1:
             return False
         return (
-            self._static_iter_entries(ordered_args[0]) == ()
-            or self._static_iter_len_value(ordered_args[0]) == 0
+            static_iter_entries(ordered_args[0]) == ()
+            or static_iter_len_value(ordered_args[0]) == 0
         )
 
     def _advance_lazy_iterator_effects(
@@ -419,9 +456,10 @@ class IteratorAndUnpack:
         kwarg_unpacks: tuple[Expr, ...],
         env: TypeEnv,
     ) -> tuple[tuple[str, AbstractValue], ...]:
+        expand_kwstar_arg = self._expand_kwstar_arg  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         kwargs: list[tuple[str, AbstractValue]] = []
         for kwarg_unpack in kwarg_unpacks:
-            kwargs.extend(self._expand_kwstar_arg(self.infer_expr(kwstar_value(kwarg_unpack), env)))
+            kwargs.extend(expand_kwstar_arg(self.infer_expr(kwstar_value(kwarg_unpack), env)))
         return tuple(kwargs)
 
     def _kwarg_unpack_exprs(
@@ -429,11 +467,13 @@ class IteratorAndUnpack:
         kwarg_unpacks: tuple[Expr, ...],
         env: TypeEnv,
     ) -> tuple[tuple[str, Expr], ...]:
+        expand_kwstar_arg = self._expand_kwstar_arg  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        kwstar_literal_value_exprs = self._kwstar_literal_value_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         exprs: list[tuple[str, Expr]] = []
         for kwarg_unpack in kwarg_unpacks:
             source_expr = kwstar_value(kwarg_unpack)
-            expanded = self._expand_kwstar_arg(self.infer_expr(source_expr, env))
-            literal_exprs = self._kwstar_literal_value_exprs(source_expr)
+            expanded = expand_kwstar_arg(self.infer_expr(source_expr, env))
+            literal_exprs = kwstar_literal_value_exprs(source_expr)
             for name, _ in expanded:
                 exprs.append((name, literal_exprs.get(name, source_expr)))
         return tuple(exprs)
@@ -444,14 +484,18 @@ class IteratorAndUnpack:
         env: TypeEnv,
         keyword_expected: dict[str, str | None] | None = None,
     ) -> tuple[list[tuple[str, AbstractValue]], list[tuple[str, Expr]], TypeEnv]:
+        infer_static_kwarg_unpack_literal_for_statement = self._infer_static_kwarg_unpack_literal_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_expr_for_statement = self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        expand_kwstar_arg = self._expand_kwstar_arg  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        kwstar_literal_value_exprs = self._kwstar_literal_value_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         source_expr = kwstar_value(kwarg_unpack)
         if isinstance(source_expr, DictLiteral):
-            return self._infer_static_kwarg_unpack_literal_for_statement(
+            return infer_static_kwarg_unpack_literal_for_statement(
                 source_expr, env, keyword_expected
             )
-        value, env = self._infer_expr_for_statement(source_expr, env)
-        expanded = self._expand_kwstar_arg(value)
-        literal_exprs = self._kwstar_literal_value_exprs(source_expr)
+        value, env = infer_expr_for_statement(source_expr, env)
+        expanded = expand_kwstar_arg(value)
+        literal_exprs = kwstar_literal_value_exprs(source_expr)
         return (
             list(expanded),
             [(name, literal_exprs.get(name, source_expr)) for name, _ in expanded],
@@ -464,13 +508,18 @@ class IteratorAndUnpack:
         env: TypeEnv,
         keyword_expected: dict[str, str | None] | None = None,
     ) -> tuple[list[tuple[str, AbstractValue]], list[tuple[str, Expr]], TypeEnv]:
+        infer_expr_for_statement = self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_lvalue_expr_for_statement = self._infer_lvalue_expr_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_expr_for_statement_with_expected = self._infer_expr_for_statement_with_expected  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        dict_literal_from_values = self._dict_literal_from_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        expand_kwstar_arg = self._expand_kwstar_arg  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         current = env
         entries: list[tuple[AbstractValue, AbstractValue]] = []
         literal_exprs: dict[str, Expr] = {}
         for key_expr, value_expr in source_expr.entries:
-            key_value, current = self._infer_expr_for_statement(key_expr, current)
+            key_value, current = infer_expr_for_statement(key_expr, current)
             if is_potential_lvalue_expression(value_expr):
-                value, current, _, lvalue_target = self._infer_lvalue_expr_for_statement(
+                value, current, _, lvalue_target = infer_lvalue_expr_for_statement(
                     value_expr, current
                 )
                 stable_expr = lvalue_owner_expression_from_target(lvalue_target)
@@ -481,16 +530,16 @@ class IteratorAndUnpack:
                     else None
                 )
                 value, current = (
-                    self._infer_expr_for_statement_with_expected(value_expr, current, expected)
+                    infer_expr_for_statement_with_expected(value_expr, current, expected)
                     if expected is not None
-                    else self._infer_expr_for_statement(value_expr, current)
+                    else infer_expr_for_statement(value_expr, current)
                 )
                 stable_expr = value_expr
             entries.append((key_value, value))
             if isinstance(key_value.const_value, str):
                 literal_exprs[key_value.const_value] = stable_expr or value_expr
-        value = self._dict_literal_from_values(source_expr, entries, env=current)
-        expanded = self._expand_kwstar_arg(value)
+        value = dict_literal_from_values(source_expr, entries, env=current)
+        expanded = expand_kwstar_arg(value)
         return (
             list(expanded),
             [(name, literal_exprs.get(name, source_expr)) for name, _ in expanded],
