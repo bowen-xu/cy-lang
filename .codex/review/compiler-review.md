@@ -3407,6 +3407,11 @@ annotation value 和 direct-return path 协作者显式绑定，并收窄 nested
 - 全仓 coding-standard strict 从 `5,095` 降至 `5,076` findings：`missing-public-docstring` 与 `dynamic-dunder-dict` 均清零，剩余仅 `4,787 line-too-long` 与 `289 unexplained-tool-ignore`。
 - 目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，backend/target/artifact/schema 精准回归 `114 passed / 659 subtests`；不改变 LLJIT/native ABI 或 artifact 行为。
 
+### 2026-10-05 PRE-001 TypeFlow ignore-reason closure
+
+- 为 TypeFlow builtin-method orchestration/type-effects 与 iterator-values 中 13 条已有窄 `pyright` 忽略补齐中文跨职责/不可变默认值原因；不扩展忽略范围，也不改变 effect、StopIteration 或 iterator ownership 语义。
+- 全仓 strict 的 `unexplained-tool-ignore` 从 `289` 降至 `276`；TypeFlow 单元回归 `2388 passed / 587 subtests`，目标 Ruff、BasedPyright、compileall 全绿。
+
 ### 2026-10-05 PRE-013 final unit subset correction
 
 - 调用表达式展开临时变量计数器改由显式 `_next_unpack_temp_counter()` host contract/state facade 提供，移除 `call_dispatch.py` 的 pyright suppression；不改变临时变量命名、展开顺序或 HIR 语义。

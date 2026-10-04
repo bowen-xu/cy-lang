@@ -4042,6 +4042,11 @@ zero-cost EH 或 LLJIT/native ABI。
 - optimization、artifact/support、target 与 compiler-gate Protocol 的 18 个公开方法已补齐中文 Docstring，LLJIT package 版本探测不再直接访问 `__dict__`。
 - 全仓 strict 的 Docstring 与 dynamic-dunder-dict 类别均归零，当前剩余 `4,787` 条超长行和 `289` 条未解释工具忽略；精准回归 `114 passed / 659 subtests`。
 
+### 2026-10-05 PRE-001 TypeFlow ignore-reason closure
+
+- TypeFlow builtin method 与 iterator values 的 13 条窄 pyright 忽略已补齐中文原因，保持原 host contract 边界与推断行为；TypeFlow 回归 `2388 passed / 587 subtests`。
+- `unexplained-tool-ignore` 下降至 `276`，剩余主要集中在 callable-storage gate probe 的跨对象静态 contract 访问。
+
 ### 2026-10-05 PRE-013 final unit subset correction
 
 - 调用展开临时变量计数器现在通过显式 host collaborator `_next_unpack_temp_counter()` 更新，删除动态 pyright 忽略；计数值仍由 `TypeInferenceState` 唯一拥有。

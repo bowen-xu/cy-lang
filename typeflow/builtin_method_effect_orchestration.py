@@ -48,13 +48,13 @@ def _apply_receiver_dispatch_effects(
     """按 receiver 的具体 type 合并 builtin/custom effect 分支。"""
     current = TypeEnv.unreachable()
     matched = False
-    for typ in host._method_receiver_dispatch_types(  # pyright: ignore[reportPrivateUsage]
+    for typ in host._method_receiver_dispatch_types(  # pyright: ignore[reportPrivateUsage] 跨职责 receiver dispatch contract
         receiver
     ):
         member_receiver = receiver.with_type_set(
             TypeSet.of(typ), origin=f"builtin method effects {typ}"
         )
-        branch, branch_matched = host._apply_named_builtin_type_effects(  # pyright: ignore[reportPrivateUsage]
+        branch, branch_matched = host._apply_named_builtin_type_effects(  # pyright: ignore[reportPrivateUsage] 跨职责 builtin effect contract
             expr,
             positional_exprs,
             kwarg_exprs,
@@ -69,7 +69,7 @@ def _apply_receiver_dispatch_effects(
             current = current.join(branch, max_members=host.max_variant_members)
             matched = True
             continue
-        custom_branch, custom_matched = host._apply_named_custom_type_effects(  # pyright: ignore[reportPrivateUsage]
+        custom_branch, custom_matched = host._apply_named_custom_type_effects(  # pyright: ignore[reportPrivateUsage] 跨职责 custom effect contract
             typ,
             expr,
             positional_exprs,

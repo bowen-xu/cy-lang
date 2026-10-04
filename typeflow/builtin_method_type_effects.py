@@ -44,16 +44,16 @@ def _apply_stop_iteration_only_builtin_effects(
 ) -> TypeEnv:
     """应用 builtin method 的 StopIteration-only effect 分支。"""
     if expr.method_name == "sort":
-        key, reverse = host._list_sort_key_reverse_args(  # pyright: ignore[reportPrivateUsage]
+        key, reverse = host._list_sort_key_reverse_args(  # pyright: ignore[reportPrivateUsage] 跨职责 sort argument contract
             member_builtin_args
         )
         branch = TypeEnv.unreachable()
         prefix = env
         if reverse is not None:
-            reverse_expr = host._arg_expr_for_value_slot(  # pyright: ignore[reportPrivateUsage]
+            reverse_expr = host._arg_expr_for_value_slot(  # pyright: ignore[reportPrivateUsage] 跨职责 value-slot contract
                 member_builtin_args, member_arg_exprs, reverse
             )
-            reverse_branch, prefix = host._apply_bool_like_stop_prefix_and_normal_effects(  # pyright: ignore[reportPrivateUsage]
+            reverse_branch, prefix = host._apply_bool_like_stop_prefix_and_normal_effects(  # pyright: ignore[reportPrivateUsage] 跨职责 stop-prefix contract
                 reverse_expr,
                 reverse,
                 prefix,
@@ -62,11 +62,11 @@ def _apply_stop_iteration_only_builtin_effects(
             branch = branch.join(
                 reverse_branch, max_members=host.max_variant_members
             )
-        if host._sort_key_callback_may_raise_stop_iteration(  # pyright: ignore[reportPrivateUsage]
+        if host._sort_key_callback_may_raise_stop_iteration(  # pyright: ignore[reportPrivateUsage] 跨职责 callback effect contract
             "list.sort", key, member_receiver, prefix
         ):
             branch = branch.join(
-                host._apply_sort_key_callback_effects(  # pyright: ignore[reportPrivateUsage]
+                host._apply_sort_key_callback_effects(  # pyright: ignore[reportPrivateUsage] 跨职责 callback effect contract
                     "list.sort",
                     key,
                     member_receiver,
@@ -77,7 +77,7 @@ def _apply_stop_iteration_only_builtin_effects(
                 max_members=host.max_variant_members,
             )
         return branch
-    return host._apply_builtin_method_iterable_consumption_effects(  # pyright: ignore[reportPrivateUsage]
+    return host._apply_builtin_method_iterable_consumption_effects(  # pyright: ignore[reportPrivateUsage] 跨职责 iterable effect contract
         expr.method_name,
         member_arg_exprs,
         member_receiver,
