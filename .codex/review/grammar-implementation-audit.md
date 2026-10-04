@@ -7,7 +7,7 @@
 
 ### 2026-10-04 PRE-002 TypeFlow collaborator batch regression refresh
 
-- literals-and-patterns 批次完成后，完整 TypeFlow 单元回归的最新已验证快照仍为 `2,129 passed / 383 subtests`；全量 BasedPyright 当前为 `0 errors / 2,163 warnings / 0 notes`。
+- literals-and-patterns 批次完成后复跑完整 TypeFlow 单元回归，结果保持 `2,129 passed / 383 subtests`；全量 BasedPyright 当前为 `0 errors / 2,163 warnings / 0 notes`。
 - 该刷新只证明本轮 literals-and-patterns 职责边界收口未引入已覆盖行为回归；全仓 warnings、composition-root 迁移、特殊长函数和最终 PRE-013 门禁仍未宣称完成。
 
 ### 2026-10-04 PRE-002 TypeFlow method-surface collaborator typing
