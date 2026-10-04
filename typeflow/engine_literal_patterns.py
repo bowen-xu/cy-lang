@@ -72,6 +72,10 @@ class LiteralPatterns:
         env: TypeEnv,
         op: str,
     ) -> tuple[TypeEnv, TypeEnv] | None:
+        deref_value = self._deref_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        bool_equality = self._bool_literal_equality_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refine_deref = self._refine_deref_access_env  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        singleton = self._is_singleton_literal_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         literal_value = self.infer_expr(literal_expr, env)
         if (
             literal_value.const_value is UNKNOWN_CONST
@@ -80,11 +84,11 @@ class LiteralPatterns:
         ):
             return None
         ref_value = self.infer_expr(expr.ref, env)
-        current = self._deref_value(ref_value, env)
+        current = deref_value(ref_value, env)
         literal_type_set = literal_value.type_set
         equal_set = current.type_set.meet(literal_type_set)
-        bool_const = self._bool_literal_equality_const(current, literal_value)
-        equal_env = self._refine_deref_access_env(
+        bool_const = bool_equality(current, literal_value)
+        equal_env = refine_deref(
             expr,
             ref_value,
             current,
@@ -93,9 +97,9 @@ class LiteralPatterns:
             "equality deref true",
             const_value=bool_const if bool_const is not None else UNKNOWN_CONST,
         )
-        if self._is_singleton_literal_type_set(literal_type_set):
+        if singleton(literal_type_set):
             not_equal_set = current.type_set.subtract(literal_type_set)
-            not_equal_env = self._refine_deref_access_env(
+            not_equal_env = refine_deref(
                 expr,
                 ref_value,
                 current,
@@ -104,7 +108,7 @@ class LiteralPatterns:
                 "equality deref false",
             )
         elif bool_const is not None:
-            not_equal_env = self._refine_deref_access_env(
+            not_equal_env = refine_deref(
                 expr,
                 ref_value,
                 current,
@@ -124,6 +128,10 @@ class LiteralPatterns:
         env: TypeEnv,
         op: str,
     ) -> tuple[TypeEnv, TypeEnv] | None:
+        field_access = self._field_access_with_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        bool_equality = self._bool_literal_equality_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refine_field = self._refine_field_access_env  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        singleton = self._is_singleton_literal_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         literal_value = self.infer_expr(literal_expr, env)
         if (
             literal_value.const_value is UNKNOWN_CONST
@@ -132,11 +140,11 @@ class LiteralPatterns:
         ):
             return None
         receiver = self.infer_expr(expr.receiver, env)
-        current = self._field_access_with_value(expr, receiver, env)
+        current = field_access(expr, receiver, env)
         literal_type_set = literal_value.type_set
         equal_set = current.type_set.meet(literal_type_set)
-        bool_const = self._bool_literal_equality_const(current, literal_value)
-        equal_env = self._refine_field_access_env(
+        bool_const = bool_equality(current, literal_value)
+        equal_env = refine_field(
             expr,
             receiver,
             current,
@@ -145,9 +153,9 @@ class LiteralPatterns:
             "equality field true",
             const_value=bool_const if bool_const is not None else UNKNOWN_CONST,
         )
-        if self._is_singleton_literal_type_set(literal_type_set):
+        if singleton(literal_type_set):
             not_equal_set = current.type_set.subtract(literal_type_set)
-            not_equal_env = self._refine_field_access_env(
+            not_equal_env = refine_field(
                 expr,
                 receiver,
                 current,
@@ -156,7 +164,7 @@ class LiteralPatterns:
                 "equality field false",
             )
         elif bool_const is not None:
-            not_equal_env = self._refine_field_access_env(
+            not_equal_env = refine_field(
                 expr,
                 receiver,
                 current,
@@ -176,7 +184,12 @@ class LiteralPatterns:
         env: TypeEnv,
         op: str,
     ) -> tuple[TypeEnv, TypeEnv] | None:
-        receiver_expr, receiver = self._index_refinement_receiver(expr.receiver, env)
+        index_receiver = self._index_refinement_receiver  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        index_access = self._index_access_with_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        bool_equality = self._bool_literal_equality_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refine_index = self._refine_static_index_access_env  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        singleton = self._is_singleton_literal_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        receiver_expr, receiver = index_receiver(expr.receiver, env)
         if receiver_expr is None or receiver is None:
             return None
         literal_value = self.infer_expr(literal_expr, env)
@@ -187,11 +200,11 @@ class LiteralPatterns:
         ):
             return None
         index = self.infer_expr(expr.index, env)
-        current = self._index_access_with_values(expr, receiver, index)
+        current = index_access(expr, receiver, index)
         literal_type_set = literal_value.type_set
         equal_set = current.type_set.meet(literal_type_set)
-        bool_const = self._bool_literal_equality_const(current, literal_value)
-        equal_env = self._refine_static_index_access_env(
+        bool_const = bool_equality(current, literal_value)
+        equal_env = refine_index(
             receiver_expr,
             receiver,
             index,
@@ -201,9 +214,9 @@ class LiteralPatterns:
             "equality index true",
             const_value=bool_const if bool_const is not None else UNKNOWN_CONST,
         )
-        if self._is_singleton_literal_type_set(literal_type_set):
+        if singleton(literal_type_set):
             not_equal_set = current.type_set.subtract(literal_type_set)
-            not_equal_env = self._refine_static_index_access_env(
+            not_equal_env = refine_index(
                 receiver_expr,
                 receiver,
                 index,
@@ -213,7 +226,7 @@ class LiteralPatterns:
                 "equality index false",
             )
         elif bool_const is not None:
-            not_equal_env = self._refine_static_index_access_env(
+            not_equal_env = refine_index(
                 receiver_expr,
                 receiver,
                 index,
@@ -232,27 +245,32 @@ class LiteralPatterns:
         expr: LiteralPatternMatch,
         env: TypeEnv,
     ) -> tuple[TypeEnv, TypeEnv] | None:
+        refine_deref_condition = self._refine_literal_pattern_deref_condition  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refine_field_condition = self._refine_literal_pattern_field_access_condition  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refine_index_condition = self._refine_literal_pattern_index_access_condition  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refined_sets = self._literal_pattern_refined_type_sets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refine_binding = self._refine_binding  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         literal = self.infer_expr(expr.literal, env)
         if isinstance(expr.subject, Deref):
-            return self._refine_literal_pattern_deref_condition(expr.subject, literal, env)
+            return refine_deref_condition(expr.subject, literal, env)
         if isinstance(expr.subject, FieldAccess):
-            return self._refine_literal_pattern_field_access_condition(expr.subject, literal, env)
+            return refine_field_condition(expr.subject, literal, env)
         if isinstance(expr.subject, IndexAccess):
-            return self._refine_literal_pattern_index_access_condition(expr.subject, literal, env)
+            return refine_index_condition(expr.subject, literal, env)
         if not isinstance(expr.subject, Name):
             return None
         binding = env.lookup(expr.subject.name)
         if binding is None or not binding.initialized:
             raise TypeFlowError(f"name '{expr.subject.name}' is not definitely initialized")
-        true_set, false_set, true_const, false_const = self._literal_pattern_refined_type_sets(
+        true_set, false_set, true_const, false_const = refined_sets(
             binding.value.type_set, literal
         )
-        true_env = self._refine_binding(
+        true_env = refine_binding(
             env, binding, true_set, "literal match true", const_value=true_const
         )
         false_env = env
         if false_set is not None:
-            false_env = self._refine_binding(
+            false_env = refine_binding(
                 env, binding, false_set, "literal match false", const_value=false_const
             )
         return true_env, false_env
@@ -263,12 +281,15 @@ class LiteralPatterns:
         literal: AbstractValue,
         env: TypeEnv,
     ) -> tuple[TypeEnv, TypeEnv] | None:
+        deref_value = self._deref_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refined_sets = self._literal_pattern_refined_type_sets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refine_deref = self._refine_deref_access_env  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         ref_value = self.infer_expr(expr.ref, env)
-        current = self._deref_value(ref_value, env)
-        true_set, false_set, true_const, false_const = self._literal_pattern_refined_type_sets(
+        current = deref_value(ref_value, env)
+        true_set, false_set, true_const, false_const = refined_sets(
             current.type_set, literal
         )
-        true_env = self._refine_deref_access_env(
+        true_env = refine_deref(
             expr,
             ref_value,
             current,
@@ -279,7 +300,7 @@ class LiteralPatterns:
         )
         false_env = env
         if false_set is not None:
-            false_env = self._refine_deref_access_env(
+            false_env = refine_deref(
                 expr,
                 ref_value,
                 current,
@@ -296,12 +317,15 @@ class LiteralPatterns:
         literal: AbstractValue,
         env: TypeEnv,
     ) -> tuple[TypeEnv, TypeEnv] | None:
+        field_access = self._field_access_with_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refined_sets = self._literal_pattern_refined_type_sets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refine_field = self._refine_field_access_env  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         receiver = self.infer_expr(expr.receiver, env)
-        current = self._field_access_with_value(expr, receiver, env)
-        true_set, false_set, true_const, false_const = self._literal_pattern_refined_type_sets(
+        current = field_access(expr, receiver, env)
+        true_set, false_set, true_const, false_const = refined_sets(
             current.type_set, literal
         )
-        true_env = self._refine_field_access_env(
+        true_env = refine_field(
             expr,
             receiver,
             current,
@@ -312,7 +336,7 @@ class LiteralPatterns:
         )
         false_env = env
         if false_set is not None:
-            false_env = self._refine_field_access_env(
+            false_env = refine_field(
                 expr,
                 receiver,
                 current,
@@ -329,15 +353,19 @@ class LiteralPatterns:
         literal: AbstractValue,
         env: TypeEnv,
     ) -> tuple[TypeEnv, TypeEnv] | None:
-        receiver_expr, receiver = self._index_refinement_receiver(expr.receiver, env)
+        index_receiver = self._index_refinement_receiver  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        index_access = self._index_access_with_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refined_sets = self._literal_pattern_refined_type_sets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refine_index = self._refine_static_index_access_env  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        receiver_expr, receiver = index_receiver(expr.receiver, env)
         if receiver_expr is None or receiver is None:
             return None
         index = self.infer_expr(expr.index, env)
-        current = self._index_access_with_values(expr, receiver, index)
-        true_set, false_set, true_const, false_const = self._literal_pattern_refined_type_sets(
+        current = index_access(expr, receiver, index)
+        true_set, false_set, true_const, false_const = refined_sets(
             current.type_set, literal
         )
-        true_env = self._refine_static_index_access_env(
+        true_env = refine_index(
             receiver_expr,
             receiver,
             index,
@@ -349,7 +377,7 @@ class LiteralPatterns:
         )
         false_env = env
         if false_set is not None:
-            false_env = self._refine_static_index_access_env(
+            false_env = refine_index(
                 receiver_expr,
                 receiver,
                 index,
@@ -366,11 +394,13 @@ class LiteralPatterns:
         subject: TypeSet,
         literal: AbstractValue,
     ) -> tuple[TypeSet, TypeSet | None, object, object]:
-        matching = self._literal_pattern_matching_type_set(subject, literal)
+        matching_type_set = self._literal_pattern_matching_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        excludes_whole_type = self._literal_pattern_excludes_whole_type_on_false  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        matching = matching_type_set(subject, literal)
         true_const = literal.const_value if isinstance(literal.const_value, bool) else UNKNOWN_CONST
         false_set: TypeSet | None = None
         false_const = UNKNOWN_CONST
-        if self._literal_pattern_excludes_whole_type_on_false(literal, matching):
+        if excludes_whole_type(literal, matching):
             false_set = subject.subtract(matching)
         bool_set = TypeSet.of("bool")
         if isinstance(literal.const_value, bool) and subject.meet(bool_set) == subject:
@@ -383,14 +413,19 @@ class LiteralPatterns:
         expr: TuplePatternMatch,
         env: TypeEnv,
     ) -> tuple[TypeEnv, TypeEnv] | None:
+        refine_deref_condition = self._refine_tuple_pattern_deref_condition  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refine_field_condition = self._refine_tuple_pattern_field_access_condition  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refine_index_condition = self._refine_tuple_pattern_index_access_condition  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refined_sets = self._tuple_pattern_refined_type_sets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refine_binding = self._refine_binding  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if isinstance(expr.subject, Deref):
-            return self._refine_tuple_pattern_deref_condition(expr.subject, expr.elements, env)
+            return refine_deref_condition(expr.subject, expr.elements, env)
         if isinstance(expr.subject, FieldAccess):
-            return self._refine_tuple_pattern_field_access_condition(
+            return refine_field_condition(
                 expr.subject, expr.elements, env
             )
         if isinstance(expr.subject, IndexAccess):
-            return self._refine_tuple_pattern_index_access_condition(
+            return refine_index_condition(
                 expr.subject, expr.elements, env
             )
         if not isinstance(expr.subject, Name):
@@ -398,11 +433,11 @@ class LiteralPatterns:
         binding = env.lookup(expr.subject.name)
         if binding is None or not binding.initialized:
             raise TypeFlowError(f"name '{expr.subject.name}' is not definitely initialized")
-        true_set, false_set = self._tuple_pattern_refined_type_sets(
+        true_set, false_set = refined_sets(
             binding.value.type_set, expr.elements
         )
-        true_env = self._refine_binding(env, binding, true_set, "tuple match true")
-        false_env = self._refine_binding(env, binding, false_set, "tuple match false")
+        true_env = refine_binding(env, binding, true_set, "tuple match true")
+        false_env = refine_binding(env, binding, false_set, "tuple match false")
         return true_env, false_env
 
     def _refine_tuple_pattern_deref_condition(
@@ -411,10 +446,13 @@ class LiteralPatterns:
         elements: tuple[MatchPattern, ...],
         env: TypeEnv,
     ) -> tuple[TypeEnv, TypeEnv] | None:
+        deref_value = self._deref_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refined_sets = self._tuple_pattern_refined_type_sets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refine_deref = self._refine_deref_access_env  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         ref_value = self.infer_expr(expr.ref, env)
-        current = self._deref_value(ref_value, env)
-        true_set, false_set = self._tuple_pattern_refined_type_sets(current.type_set, elements)
-        true_env = self._refine_deref_access_env(
+        current = deref_value(ref_value, env)
+        true_set, false_set = refined_sets(current.type_set, elements)
+        true_env = refine_deref(
             expr,
             ref_value,
             current,
@@ -422,7 +460,7 @@ class LiteralPatterns:
             env,
             "tuple match deref true",
         )
-        false_env = self._refine_deref_access_env(
+        false_env = refine_deref(
             expr,
             ref_value,
             current,
