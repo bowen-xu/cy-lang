@@ -53,6 +53,12 @@
 - 目标 compileall、Ruff、BasedPyright 均为 `0 errors / 0 warnings / 0 notes`，HIR 结构/引用回归 `18 passed`，feature ownership audit `0 findings`，提交 `88c6f3b3`。
 - 本批次保留 `normalize_variant_type` 的成员顺序、未解析类型的 fail-fast 诊断与现有 target dispatch，不改变 variant storage/coercion、HIR/MIR/LLVM、zero-cost EH、payload ownership、LLJIT/native ABI。完整 Variant feature analyzer 和 TypeInferrer session 迁移仍未完成。
 
+### 2026-10-05 PRE-002 Variant storage/selection analyzer extension
+
+- `VariantTargetAnalyzer` 进一步拥有 variant member 首个可赋值选择和递归 storage-context 转换；`TypeInferrer` 只提供 `check_variant_member_assignable` 这一窄 host 能力并保留兼容入口。
+- 目标 compileall、Ruff、BasedPyright 均为 `0 errors / 0 warnings / 0 notes`，HIR 结构/引用回归 `18 passed`，feature ownership audit `0 findings`，提交 `1d6fc9ee`。
+- 本批次保留 `ilist` fail-fast、容器/引用/函数返回类型递归顺序、首个可赋值 member 规则和现有诊断，不改变 variant coercion、HIR/MIR/LLVM、zero-cost EH、payload ownership 或 LLJIT/native ABI。
+
 ### 2026-10-05 PRE-002 backend and snapshot dynamic boundaries
 
 - `target_info.py`、`lljit_loader.py`、`optimization.py` 与 `profile_snapshots.py` 已把 LLJIT 动态模块、regex 结果和外部 snapshot 节点收窄为局部 Protocol、`cast(object, ...)` 或显式字符串序列。
