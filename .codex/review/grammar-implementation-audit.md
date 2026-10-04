@@ -1,5 +1,10 @@
 # Cy 语法设计实现审计
 
+### 2026-10-05 PRE-004 dict-view cleanup seam
+
+- `cyc/mir/dict_views.py` 将循环栈 cleanup 返回值显式消费，并用命名区分不参与 lowering 的 view type 参数；保留 dict view 借用、ownership、callable metadata 与 loop merge 顺序。
+- 目标 compileall、Ruff 通过，callable-storage/MIR EH 精准回归 `345 passed / 3 subtests`；本批次不改变 dict view/MIR ABI，文件剩余的 private host contract 警告仍登记为 composition-root 边界库存。
+
 ### 2026-10-05 PRE-002 profiler state boundary
 
 - `cyc/profiler.py` 为 NullCompilerProfiler 的兼容空操作参数、CompilerProfiler 的状态字段和文件写入返回值补齐显式类型；保留 stage/event/snapshot/artifact/finish 的原有副作用与 JSON 输出顺序。
