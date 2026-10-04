@@ -616,7 +616,7 @@ AST 审计发现 254 个函数/方法超过 100 行。先处理同时具有多�
 
 - [x] `cyc/codegen/list_container_instruction_dispatch.py::_emit_list_container_instr`（480 行）：已按八个 opcode family 拆为 module-level emitter，入口仅保留 dispatch。
 - [x] `cyc/codegen/container_cleanup_container_destructors.py::_container_dtor_for_type`（457 行）：已拆为 ABI projection 与 wrapper emission，入口降至 49 行。
-- [x] `cyc/mir/exception_catch_body_analysis.py::_zero_cost_catch_body_supports_fast_path`（317 行）：已抽出 context 构造、loop registration 与分支 helper，入口降至 94 行。
+- [x] `cyc/mir/exception_catch_body_analysis.py::_zero_cost_catch_body_supports_fast_path`（317 行）：已抽出 context 构造、loop registration、嵌套语句语法分派与分支 helper，入口降至 52 行。
 - [x] `cyc/mir/exception_try_except_unwind_analysis.py::_try_except_may_unwind_in_zero_cost_context`（313 行）：已拆为 try/catch body 扫描、单语句判定和调用 unwind helper。
 - [x] `cyc/mir/list_index_loops.py::_lower_list_index_loop`（306 行）：已拆为状态准备、prologue、condition、body、step 和 metadata helper；保持 list callable metadata、target binding restore 与 loop cleanup 语义。
 - [x] `cyc/mir/exception_try_shape_analysis.py::_try_supports_zero_cost_fast_path`（约 300 行）：已抽出 special-form/context 初始化、body thrown-summary、nested-statement 扫描与 catch clause；总控降至 77 行。
@@ -5919,3 +5919,5 @@ annotation value 和 direct-return path 协作者显式绑定，并收窄 nested
 2026-10-04 PRE-002 TypeFlow fixture-node payload boundary：为 `typeflow/fixture_nodes.py` 的表达式、模式、字典、关键字参数、数组尺寸、函数参数与 assignment-target payload 建立显式 mapping/sequence/string/int 边界，消除隐式 `dict[Unknown, Unknown]` 传播；不改变 fixture AST 构造、错误类型或 TypeFlow 语义。验证 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，完整 TypeFlow 单元回归 `2,129 passed / 383 subtests`，提交 `02c1c2e7`。
 
 2026-10-04 PRE-002 tools Unicode generator typing：为 `tools/generate_unicode_grapheme_data.py` 的 argparse Namespace、Unicode range accumulator 与文件写入结果建立显式类型边界，保留离线生成器输入、输出和 `--check` 行为。验证 compileall、Ruff、该文件 BasedPyright `0 errors / 0 warnings / 0 notes` 与 Unicode generator/source-inventory 回归 `13 passed`，提交 `89e6aa8f`；生成的 Unicode 数据文件未修改。全量 `basedpyright tools` 快照降为 `0 errors / 2,914 warnings / 0 notes`。
+
+2026-10-04 PRE-010 catch-body statement dispatch：将 `exception_catch_body_analysis.py` 的 loop、if、match 与普通 statement 分派抽为公开职责名 `_catch_nested_statement_supports`，主入口由 94 行降至 52 行；loop 继续使用隔离 context，if 继续合并公共证明，match 继续禁止 case 内证明外泄。验证 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`、compiler coding-standard `599 modules / 0 findings` 与 MIR/catch zero-cost EH 精准回归 `93 passed / 912 deselected`，提交 `5466f3a0`。

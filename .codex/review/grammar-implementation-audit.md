@@ -3671,3 +3671,9 @@ zero-cost EH 或 LLJIT/native ABI。
 
 - `tools/generate_unicode_grapheme_data.py` 已将 argparse Namespace、Unicode range accumulator 与文件写入结果收窄为显式类型边界；验证 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes` 与 Unicode generator/source-inventory 回归 `13 passed`，提交 `89e6aa8f`。
 - 本批次只修改离线生成器自身的类型契约，未修改 `cyc/codegen/unicode_grapheme_data.py` 生成产物，也不改变 Unicode 表生成、`--check` 或 grapheme segmentation 行为。
+
+### 2026-10-04 PRE-010 catch-body statement dispatch
+
+- `cyc/mir/exception_catch_body_analysis.py` 已将 loop、if、match 与普通 statement 分派抽为 `_catch_nested_statement_supports`，`_zero_cost_catch_body_supports_fast_path` 入口由 94 行降至 52 行；提交 `5466f3a0`。
+- 验证：compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`、compiler coding-standard `599 modules / 0 findings`，MIR/catch zero-cost EH 精准回归 `93 passed / 912 deselected`。
+- 本批次不改变 loop context 隔离、if 公共证明合并、match case 证明作用域、catch payload ownership、zero-cost EH、MIR/LLVM ABI 或 LLJIT/native 边界。
