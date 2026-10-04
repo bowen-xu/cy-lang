@@ -15,6 +15,7 @@
 
 - 最近更新：2026-10-05
 - 当前阶段：全仓手写 Python coding-standard strict 已绿；TypeFlow engine/context/summary/fixture payload 边界已收口；HIR declaration、MIR session 继续按职责闭包收口；最终 PRE-013 长测仍待执行
+- `support_artifacts.py` 已以 `_SupportFacade`、`_LinkerCapability` 和 `_LLJITArtifactModule` 明确 support/native artifact 边界，并将 ABI materialization 转口集中到单一 helper；目标 compileall、Ruff、BasedPyright 均为 0，build/backend/native artifact 窄回归 `57 passed`，提交 `3c0b7c62`。未改变 in-process linker、静态 archive、object emission 或 LLJIT/native ABI 行为。
 - 最新静态收口快照（2026-10-04）：coding-standard `980 modules / 0 findings`；`basedpyright typeflow` 为 `0 errors / 0 warnings / 0 notes`，`cyc` 的生成 parser/registry 边界错误仍排除在人工债务外；全仓 warnings、三大 composition root 和最终 PRE-013 仍不宣称完成。
 - 本轮完成 `callable_storage_verify_03.py` 与 `callable_storage_verify_01.py` 的显式 HIR/MIR/LLVM/state Protocol：分别覆盖 array cleanup、type-object constructor/static return、vref wrapper、callable thunk/union signature，以及 recursive literal、projected metadata、iterator cleanup、container layout 和 recording codegen。两批单文件 compileall、Ruff、BasedPyright 均为 0；callable-storage 精准门禁均为 `8 passed / 33 subtests`，提交分别为 `e63410db`、`f9ba5381`。
 - 最近 MIR 低风险类型批次补齐 `cleanup_scope_stack.py`、`function_params.py` 与 `exception_constructor_cleanup.py` 的 active function/block 可空边界；保留运行时脱离上下文保护，目标 compileall、Ruff、BasedPyright 与异常 lowering/analysis 精准回归通过。全仓 `cyc` 快照仍为 `1,075 errors / 8,006 warnings`，其中生成 primitive/ANTLR 边界不计入人工债务，手写 warnings 仍未收口。

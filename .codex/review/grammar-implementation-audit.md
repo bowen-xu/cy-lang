@@ -1,5 +1,11 @@
 # Cy 语法设计实现审计
 
+### 2026-10-05 PRE-002 support artifact facade boundary
+
+- `cyc/support_artifacts.py` 新增 `_SupportFacade`、`_LinkerCapability` 与 `_LLJITArtifactModule`，将动态 support facade、in-process linker capability、ABI materialization 输入和 LLJIT object emission 收窄为显式 Protocol；兼容 monkeypatch 与公开 artifact 编排入口保持不变。
+- 目标 compileall、Ruff、BasedPyright 均为 `0 errors / 0 warnings / 0 notes`，build/backend/native artifact 窄回归 `57 passed`；feature ownership audit `0 findings`。本批次不改变静态 archive、object、shared-library/executable linking、LLJIT/native C ABI 或生成文件边界。
+- 后续仍需完成三大 composition root 的完整 session/collaborator 迁移、剩余大函数/大模块拆分、全仓 `cyc/` 类型债务和 PRE-013 最终全量门禁。
+
 ### 2026-10-05 PRE-002 TypeInferrer module binding analyzer
 
 - 新增 `module_binding_analyzer.py` 与 `ModuleBindingSnapshot`，集中拥有 class/protocol/type-alias/grounding/assigned 收集；`TypeInferenceSemanticSession` 创建唯一 analyzer，`ModuleInferenceOrchestrator` 只消费该 snapshot。
