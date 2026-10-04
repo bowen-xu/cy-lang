@@ -236,48 +236,58 @@ class ReferenceAssignment:
         index: AbstractValue,
         value: AbstractValue,
     ) -> bool:
-        if self._is_ref_like_type(receiver_type):
-            inner = self._read_ref_like_value(
+        is_ref_like_type = self._is_ref_like_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        read_ref_like_value = self._read_ref_like_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        check_sequence_index_assignable = self._check_sequence_index_assignable  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        dispatch_classes_for_type = self._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_method = self._lookup_method  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        narrow_args_for_params = self._narrow_args_for_params  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        solve_prepared_method_summary = self._solve_prepared_method_summary  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        solve_method_summary = self._solve_method_summary  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        writable_ref_value_type_set = self._writable_ref_value_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        value_assignable_to_storage = self._value_assignable_to_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        if is_ref_like_type(receiver_type):
+            inner = read_ref_like_value(
                 receiver.with_type_set(
                     TypeSet.of(receiver_type),
                     origin="sequence __setitem__ ref receiver",
                 )
             )
             return any(
-                self._check_sequence_index_assignable(inner, inner_type, index, value)
+                check_sequence_index_assignable(inner, inner_type, index, value)
                 for inner_type in inner.type_set.members
             )
         narrowed_receiver = receiver.with_type_set(
             TypeSet.of(receiver_type), origin="sequence __setitem__ receiver"
         )
-        for class_def in self._dispatch_classes_for_type(receiver_type):
-            setitem = self._lookup_method(class_def, "__setitem__")
+        for class_def in dispatch_classes_for_type(receiver_type):
+            setitem = lookup_method(class_def, "__setitem__")
             if setitem is not None:
-                narrowed = self._narrow_args_for_params(
+                narrowed = narrow_args_for_params(
                     setitem,
                     [narrowed_receiver, index, value],
                     allow_owned_to_ref=True,
                 )
                 if narrowed is not None:
-                    _ = self._solve_prepared_method_summary(
+                    _ = solve_prepared_method_summary(
                         class_def, setitem, narrowed
                     )
                     return True
-            getitem = self._lookup_method(class_def, "__getitem__")
+            getitem = lookup_method(class_def, "__getitem__")
             if getitem is None:
                 continue
-            narrowed = self._narrow_args_for_params(getitem, [narrowed_receiver, index])
+            narrowed = narrow_args_for_params(getitem, [narrowed_receiver, index])
             if narrowed is None:
                 continue
-            item_ref = self._solve_method_summary(
+            item_ref = solve_method_summary(
                 class_def, getitem, narrowed[0], narrowed[1:]
             )
-            item_set = self._writable_ref_value_type_set(item_ref)
+            item_set = writable_ref_value_type_set(item_ref)
             if item_set is None:
                 raise TypeFlowError(
                     "sequence protocol item assignment requires __getitem__ returning ref[T]"
                 )
-            if not self._value_assignable_to_storage(value, item_set.to_storage_type()):
+            if not value_assignable_to_storage(value, item_set.to_storage_type()):
                 raise TypeFlowError(
                     "cannot assign "
                     f"{value.type_set.to_storage_type()} to sequence item type "
@@ -314,7 +324,8 @@ class ReferenceAssignment:
     ) -> None:
         if index.type_set.is_top:
             return
-        if not self._type_set_assignable_to(index.type_set, "int64"):
+        type_set_assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        if not type_set_assignable_to(index.type_set, "int64"):
             raise TypeFlowError(
                 f"{context} expects int64 index, got {index.type_set.to_storage_type()}"
             )
@@ -322,15 +333,19 @@ class ReferenceAssignment:
     def _assign_ref(
         self: _ReferenceAssignmentHost, stmt: RefAssign, env: TypeEnv
     ) -> TypeEnv:
-        ref_value, env = self._infer_expr_for_statement(stmt.ref, env)
-        value, env = self._infer_expr_for_statement(stmt.value, env)
-        return self._assign_known_ref_value(ref_value, stmt.ref, value, env)
+        infer_expr_for_statement = self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        assign_known_ref_value = self._assign_known_ref_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        ref_value, env = infer_expr_for_statement(stmt.ref, env)
+        value, env = infer_expr_for_statement(stmt.value, env)
+        return assign_known_ref_value(ref_value, stmt.ref, value, env)
 
     def _assign_ref_value(
         self: _ReferenceAssignmentHost, ref: Expr, value: AbstractValue, env: TypeEnv
     ) -> TypeEnv:
-        ref_value, env = self._infer_expr_for_statement(ref, env)
-        return self._assign_known_ref_value(ref_value, ref, value, env)
+        infer_expr_for_statement = self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        assign_known_ref_value = self._assign_known_ref_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        ref_value, env = infer_expr_for_statement(ref, env)
+        return assign_known_ref_value(ref_value, ref, value, env)
 
     def _assign_known_ref_value(
         self: _ReferenceAssignmentHost,
@@ -339,19 +354,26 @@ class ReferenceAssignment:
         value: AbstractValue,
         env: TypeEnv,
     ) -> TypeEnv:
+        is_writable_typed_ref_value = self._is_writable_typed_ref_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        writable_ref_value_type_set = self._writable_ref_value_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_set_assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        read_ref_like_value = self._read_ref_like_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        record_param_mutation = self._record_param_mutation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        is_current_effect_param = self._is_current_effect_param  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        check_assignable = self._check_assignable  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if any(member.kind == TypeKind.CREF for member in ref_value.type_set.members):
             raise TypeFlowError("cannot assign through cref")
-        if not self._is_writable_typed_ref_value(ref_value):
+        if not is_writable_typed_ref_value(ref_value):
             raise TypeFlowError(
                 f"cannot assign through {ref_value.type_set.to_storage_type()}"
             )
-        item_set = self._writable_ref_value_type_set(ref_value)
+        item_set = writable_ref_value_type_set(ref_value)
         stored_value = value
-        if item_set is not None and not self._type_set_assignable_to(
+        if item_set is not None and not type_set_assignable_to(
             value.type_set, item_set.to_storage_type()
         ):
-            read_value = self._read_ref_like_value(value, env)
-            if not self._type_set_assignable_to(
+            read_value = read_ref_like_value(value, env)
+            if not type_set_assignable_to(
                 read_value.type_set, item_set.to_storage_type()
             ):
                 raise TypeFlowError(
@@ -367,18 +389,18 @@ class ReferenceAssignment:
                     return env
             if ref_value.param_ref_targets:
                 for target in sorted(ref_value.param_ref_targets):
-                    self._record_param_mutation(target)
+                    record_param_mutation(target)
                 return env
-            if isinstance(ref, Name) and self._is_current_effect_param(ref.name):
-                self._record_param_mutation(ref.name)
+            if isinstance(ref, Name) and is_current_effect_param(ref.name):
+                record_param_mutation(ref.name)
                 return env
             raise TypeFlowError("reference target is not statically known")
         current = env
         for target in sorted(ref_value.ref_targets):
-            self._record_param_mutation(target)
+            record_param_mutation(target)
             existing = current.lookup(target)
             if existing is not None and existing.declared_type is not None:
-                self._check_assignable(existing.declared_type, stored_value)
+                check_assignable(existing.declared_type, stored_value)
             current = current.assign(
                 target,
                 stored_value,
