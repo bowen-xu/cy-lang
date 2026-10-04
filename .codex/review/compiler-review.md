@@ -3343,8 +3343,13 @@ annotation value 和 direct-return path 协作者显式绑定，并收窄 nested
 - 验证：目标 Ruff/compileall 通过，MIR constructor/exception-analysis 精准回归 `22 passed / 56 subtests`，提交 `641f1682`；未修改运行时调用顺序、zero-cost EH、payload ownership 或 ABI。
 ### 2026-10-05 PRE-004 HIR overload metadata preparation boundary
 
-- `module_load_setup.predeclare_signature_scope` 不再实例化完整 `NameResolver`，而是调用 `name_resolution_bindings.prepare_overload_metadata()` 纯 helper；重复的函数名 mangling 算法由模块级职责统一拥有。
+- `module_load_setup.predeclare_signature_scope` 不再实例化完整 `NameResolver`，而是调用共享 HIR `overload_metadata.prepare_overload_metadata()` 纯 helper；重复的函数名 mangling 算法由中性模块统一拥有，避免 module→declaration 具体实现导入。
 - 验证：目标 BasedPyright、Ruff、compileall 均通过，HIR 结构/metadata 回归 `17 passed / 31 subtests`，提交 `4535b8d0`；保持 overload 命名、scope 建立顺序和名称解析行为不变。
+
+### 2026-10-05 PRE-004 HIR overload ownership correction
+
+- feature ownership audit 发现 module feature 直接导入 declaration implementation；已将 helper 移到 `cyc/hir/overload_metadata.py`，module/declaration 两侧只依赖共享中性模块。
+- 重新验证 feature ownership `0 findings`、目标 BasedPyright/Ruff/compileall 与 HIR `17 passed / 31 subtests`，修正提交 `b807458a`。
 ### 2026-10-05 PRE-001 HIR exception-effect analyzer type closure
 
 - `HirExceptionEffectAnalyzer` 显式声明 resolver owner，并将 match 分支 summary 收窄为 `list[ExceptionEffectSummary]`，不改变 exception-effect 的 sequence/join/try-region 组合规则。
