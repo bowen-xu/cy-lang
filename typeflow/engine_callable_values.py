@@ -92,10 +92,27 @@ class CallableValues:
         call_site: str | None = None,
         stop_iteration_only: bool = False,
     ) -> TypeEnv:
+        is_type_object_value = self._is_type_object_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_type_object_call_effects_named = self._apply_type_object_call_effects_named  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_object_value_name = self._type_object_value_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_unknown_external_call_effects = self._apply_unknown_external_call_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_mixed_type_object_invoke_effects = self._apply_mixed_type_object_invoke_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lambda_defs = self._lambda_defs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        complete_call_args = self._complete_call_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        complete_call_exprs = self._complete_call_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        narrow_or_bind_args_for_params = self._narrow_or_bind_args_for_params  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        specialize_function = self._specialize_function  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        record_generic_specialization = self._record_generic_specialization  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        function_may_raise_stop_iteration = self._function_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        function_key = self._function_key  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        summaries = self._summaries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_callable_candidate = self._infer_callable_candidate  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_summary_effects = self._apply_summary_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_callable_storage_effects = self._apply_callable_storage_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         current = env
-        if self._is_type_object_value(callable_value):
-            return self._apply_type_object_call_effects_named(
-                self._type_object_value_name(callable_value),
+        if is_type_object_value(callable_value):
+            return apply_type_object_call_effects_named(
+                type_object_value_name(callable_value),
                 callable_value,
                 arg_exprs,
                 kwarg_exprs,
@@ -108,12 +125,12 @@ class CallableValues:
         if callable_value.type_set.is_top and self.policy.unknown_external_calls == "allow":
             keyword_values = tuple(value for _, value in kwargs)
             keyword_expr_values = tuple(expr for _, expr in kwarg_exprs)
-            return self._apply_unknown_external_call_effects(
+            return apply_unknown_external_call_effects(
                 (*arg_exprs, *keyword_expr_values),
                 [*args, *keyword_values],
                 current,
             )
-        type_object_effect_env = self._apply_mixed_type_object_invoke_effects(
+        type_object_effect_env = apply_mixed_type_object_invoke_effects(
             callable_value,
             arg_exprs,
             kwarg_exprs,
@@ -125,31 +142,31 @@ class CallableValues:
         )
         missing_definition = False
         for callable_id in sorted(callable_value.callable_ids):
-            lambda_def = self._lambda_defs.get(callable_id)
+            lambda_def = lambda_defs.get(callable_id)
             if lambda_def is None:
                 missing_definition = True
                 continue
             function, captured_env = lambda_def
-            ordered = self._complete_call_args(function.params, args, kwargs, env)
-            ordered_exprs = self._complete_call_exprs(function.params, arg_exprs, kwarg_exprs)
+            ordered = complete_call_args(function.params, args, kwargs, env)
+            ordered_exprs = complete_call_exprs(function.params, arg_exprs, kwarg_exprs)
             if ordered is None or ordered_exprs is None:
                 continue
-            narrowed_args = self._narrow_or_bind_args_for_params(
+            narrowed_args = narrow_or_bind_args_for_params(
                 function, ordered, ordered_exprs, env
             )
             if narrowed_args is None:
                 continue
-            specialized = self._specialize_function(function, narrowed_args)
-            self._record_generic_specialization(function, specialized, narrowed_args)
-            if stop_iteration_only and not self._function_may_raise_stop_iteration(specialized):
+            specialized = specialize_function(function, narrowed_args)
+            record_generic_specialization(function, specialized, narrowed_args)
+            if stop_iteration_only and not function_may_raise_stop_iteration(specialized):
                 continue
-            key = self._function_key(specialized, narrowed_args)
-            summary = self._summaries.get(key)
+            key = function_key(specialized, narrowed_args)
+            summary = summaries.get(key)
             if summary is None:
-                self._infer_callable_candidate(function, captured_env, ordered, ordered_exprs, env)
-                summary = self._summaries.get(key)
+                _ = infer_callable_candidate(function, captured_env, ordered, ordered_exprs, env)
+                summary = summaries.get(key)
             if summary is not None:
-                current = self._apply_summary_effects(
+                current = apply_summary_effects(
                     summary,
                     ordered_exprs,
                     narrowed_args,
@@ -157,7 +174,7 @@ class CallableValues:
                     materialization_site=call_site,
                 )
         if missing_definition and not kwargs:
-            current = self._apply_callable_storage_effects(
+            current = apply_callable_storage_effects(
                 callable_value,
                 arg_exprs,
                 args,
@@ -167,7 +184,7 @@ class CallableValues:
         if not callable_value.callable_ids:
             if kwargs:
                 return current.join(type_object_effect_env, max_members=self.max_variant_members)
-            current = self._apply_callable_storage_effects(
+            current = apply_callable_storage_effects(
                 callable_value,
                 arg_exprs,
                 args,
@@ -189,14 +206,16 @@ class CallableValues:
         call_site: str | None = None,
         stop_iteration_only: bool = False,
     ) -> TypeEnv:
+        callable_signature_members = self._callable_signature_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_type_object_call_effects_named = self._apply_type_object_call_effects_named  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         current = TypeEnv.unreachable()
-        for typ in self._callable_signature_members(callable_value):
+        for typ in callable_signature_members(callable_value):
             if typ.kind != TypeKind.TYPE_OBJECT:
                 continue
             narrowed = callable_value.with_type_set(
                 TypeSet.of(typ), origin=f"invoke type object effects {typ}"
             )
-            branch = self._apply_type_object_call_effects_named(
+            branch = apply_type_object_call_effects_named(
                 str(typ),
                 narrowed,
                 arg_exprs,
@@ -213,9 +232,10 @@ class CallableValues:
     def _is_type_object_value(
         self: _CallableValuesHost, value: AbstractValue
     ) -> bool:
+        type_object_value_members = self._type_object_value_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if value.type_set.is_top or value.type_set.is_bottom:
             return False
-        return bool(self._type_object_value_members(value))
+        return bool(type_object_value_members(value))
 
     def _type_object_value_members(
         self: _CallableValuesHost, value: AbstractValue
@@ -252,38 +272,47 @@ class CallableValues:
         *,
         materialization_site: str | None = None,
     ) -> AbstractValue:
-        narrowed_args = self._narrow_or_bind_args_for_params(function, args, arg_exprs, call_env)
+        narrow_or_bind_args_for_params = self._narrow_or_bind_args_for_params  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        specialize_function = self._specialize_function  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        record_generic_specialization = self._record_generic_specialization  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        function_key = self._function_key  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        summaries = self._summaries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        active_summaries = self._active_summaries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        materialize_summary_return_for_call = self._materialize_summary_return_for_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        seeded_summary_keys = self._seeded_summary_keys  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        solve_function_summary = self._solve_function_summary  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        narrowed_args = narrow_or_bind_args_for_params(function, args, arg_exprs, call_env)
         if narrowed_args is None:
             raise TypeFlowError(
                 f"callable '{function.name}' does not accept argument "
-                f"type(s): {', '.join(arg.type_set.to_storage_type() for arg in args)}"
+                + f"type(s): {', '.join(arg.type_set.to_storage_type() for arg in args)}"
             )
         original = function
-        function = self._specialize_function(function, narrowed_args)
-        self._record_generic_specialization(original, function, narrowed_args)
-        key = self._function_key(function, narrowed_args)
-        summary = self._summaries.get(key)
+        function = specialize_function(function, narrowed_args)
+        record_generic_specialization(original, function, narrowed_args)
+        key = function_key(function, narrowed_args)
+        summary = summaries.get(key)
         if summary is None:
             summary = FunctionSummary(key=key)
-            self._summaries[key] = summary
-        if key in self._active_summaries:
-            return self._materialize_summary_return_for_call(
+            summaries[key] = summary
+        if key in active_summaries:
+            return materialize_summary_return_for_call(
                 summary,
                 key,
                 narrowed_args,
                 env=call_env,
                 materialization_site=materialization_site,
             )
-        if key in self._seeded_summary_keys and summary.status == SummaryStatus.SOLVED:
-            return self._materialize_summary_return_for_call(
+        if key in seeded_summary_keys and summary.status == SummaryStatus.SOLVED:
+            return materialize_summary_return_for_call(
                 summary,
                 key,
                 narrowed_args,
                 env=call_env,
                 materialization_site=materialization_site,
             )
-        value = self._solve_function_summary(function, key, narrowed_args, base_env=captured_env)
-        return self._materialize_summary_return_for_call(
+        value = solve_function_summary(function, key, narrowed_args, base_env=captured_env)
+        return materialize_summary_return_for_call(
             summary,
             key,
             narrowed_args,
@@ -301,11 +330,17 @@ class CallableValues:
         *,
         expected_return: str | None = None,
     ) -> AbstractValue:
+        callable_signature_members = self._callable_signature_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        prepare_callable_storage_args = self._prepare_callable_storage_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        callable_generic_name = self._callable_generic_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        annotation_members = self._annotation_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        bind_callable_generic_annotation = self._bind_callable_generic_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        substitute_callable_type_key = self._substitute_callable_type_key  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if callable_value.type_set.is_top:
             return AbstractValue.unknown(origin="invoke")
         result = TypeSet.bottom()
         invalid: list[TypeKey] = []
-        for typ in self._callable_signature_members(callable_value):
+        for typ in callable_signature_members(callable_value):
             if typ.kind != TypeKind.CALLABLE or not typ.args:
                 invalid.append(typ)
                 continue
@@ -314,22 +349,22 @@ class CallableValues:
             if len(params) != len(args):
                 invalid.append(typ)
                 continue
-            prepared = self._prepare_callable_storage_args(typ, args, arg_exprs, env)
+            prepared = prepare_callable_storage_args(typ, args, arg_exprs, env)
             if prepared is None:
                 invalid.append(typ)
                 continue
             _, generic_bindings = prepared
             if expected_return is not None and type_key_contains(
                 return_type,
-                lambda item: self._callable_generic_name(item) is not None,
+                lambda item: callable_generic_name(item) is not None,
             ):
-                expected_members = TypeSet.from_iterable(self._annotation_members(expected_return))
-                if not self._bind_callable_generic_annotation(
+                expected_members = TypeSet.from_iterable(annotation_members(expected_return))
+                if not bind_callable_generic_annotation(
                     return_type, expected_members, generic_bindings
                 ):
                     invalid.append(typ)
                     continue
-            substituted = self._substitute_callable_type_key(
+            substituted = substitute_callable_type_key(
                 return_type,
                 {name: value.to_storage_type() for name, value in generic_bindings.items()},
             )
@@ -339,8 +374,8 @@ class CallableValues:
             )
         if result.is_bottom and invalid:
             raise TypeFlowError(
-                f"callable invoke is not valid for possible type(s): "
-                f"{', '.join(str(item) for item in sorted(invalid))}"
+                "callable invoke is not valid for possible type(s): "
+                + f"{', '.join(str(item) for item in sorted(invalid))}"
             )
         return AbstractValue.from_type_set(result, origin="invoke")
 
@@ -353,24 +388,29 @@ class CallableValues:
         *,
         stop_iteration_only: bool = False,
     ) -> TypeEnv:
+        callable_signature_members = self._callable_signature_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        prepare_callable_storage_args = self._prepare_callable_storage_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        callable_effects = self._callable_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_effect_set = self._apply_effect_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if callable_value.type_set.is_top:
             return env
         current = env
-        for typ in self._callable_signature_members(callable_value):
-            prepared = self._prepare_callable_storage_args(typ, args, arg_exprs, env)
+        for typ in callable_signature_members(callable_value):
+            prepared = prepare_callable_storage_args(typ, args, arg_exprs, env)
             if prepared is None:
                 continue
             prepared_args, _ = prepared
-            effects = self._callable_effects(typ)
+            effects = callable_effects(typ)
             if stop_iteration_only and not effects.raises_stop_iteration:
                 continue
-            current = self._apply_effect_set(effects, arg_exprs, prepared_args, current)
+            current = apply_effect_set(effects, arg_exprs, prepared_args, current)
         return current
 
     def _callable_signature_accepts(
         self: _CallableValuesHost, typ: TypeKey, args: list[AbstractValue]
     ) -> bool:
-        return self._prepare_callable_storage_args(typ, args, None, None) is not None
+        prepare_callable_storage_args = self._prepare_callable_storage_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        return prepare_callable_storage_args(typ, args, None, None) is not None
 
     def _prepare_callable_storage_args(
         self: _CallableValuesHost,
@@ -379,6 +419,11 @@ class CallableValues:
         arg_exprs: tuple[Expr, ...] | None,
         env: TypeEnv | None,
     ) -> tuple[list[AbstractValue], dict[str, TypeSet]] | None:
+        callable_generic_name = self._callable_generic_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        bind_callable_generic_annotation = self._bind_callable_generic_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        autobind_cref_type_arg = self._autobind_cref_type_arg  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        narrow_type_set_to_annotation = self._narrow_type_set_to_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        coerce_numeric_value_to_declared_primitive = self._coerce_numeric_value_to_declared_primitive  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if typ.kind != TypeKind.CALLABLE or not typ.args:
             return None
         params = typ.args[:-1]
@@ -390,15 +435,15 @@ class CallableValues:
         for index, (param_type, arg) in enumerate(zip(params, args, strict=True)):
             candidate = arg
             if type_key_contains(
-                param_type, lambda item: self._callable_generic_name(item) is not None
+                param_type, lambda item: callable_generic_name(item) is not None
             ):
-                if not self._bind_callable_generic_annotation(
+                if not bind_callable_generic_annotation(
                     param_type,
                     candidate.type_set,
                     generic_bindings,
                     invariant_generic_bindings,
                 ):
-                    bound = self._autobind_cref_type_arg(
+                    bound = autobind_cref_type_arg(
                         param_type,
                         candidate,
                         arg_exprs[index] if arg_exprs is not None else None,
@@ -408,7 +453,7 @@ class CallableValues:
                         return None
                     trial_bindings = dict(generic_bindings)
                     trial_invariant_bindings = set(invariant_generic_bindings)
-                    if not self._bind_callable_generic_annotation(
+                    if not bind_callable_generic_annotation(
                         param_type,
                         bound.type_set,
                         trial_bindings,
@@ -420,13 +465,13 @@ class CallableValues:
                     candidate = bound
                 prepared_args.append(candidate)
                 continue
-            narrowed = self._narrow_type_set_to_annotation(candidate.type_set, str(param_type))
+            narrowed = narrow_type_set_to_annotation(candidate.type_set, str(param_type))
             if narrowed.is_bottom:
-                numeric = self._coerce_numeric_value_to_declared_primitive((param_type,), candidate)
+                numeric = coerce_numeric_value_to_declared_primitive((param_type,), candidate)
                 if numeric is not None:
                     prepared_args.append(numeric)
                     continue
-                bound = self._autobind_cref_type_arg(
+                bound = autobind_cref_type_arg(
                     param_type,
                     candidate,
                     arg_exprs[index] if arg_exprs is not None else None,
@@ -434,7 +479,7 @@ class CallableValues:
                 )
                 if bound is None:
                     return None
-                narrowed = self._narrow_type_set_to_annotation(bound.type_set, str(param_type))
+                narrowed = narrow_type_set_to_annotation(bound.type_set, str(param_type))
                 if narrowed.is_bottom:
                     return None
                 candidate = bound
