@@ -1,5 +1,15 @@
 # Cy 语法设计实现审计
 
+### 2026-10-04 PRE-002 TypeFlow builtin-call-effects collaborator typing
+
+- `typeflow/engine_builtin_call_effects.py` 已将 builtin、sorted/min-max、iterable consumption、print 和 user-call effect 协作者收敛为显式局部 collaborators；目标 BasedPyright `0 errors / 0 warnings`，Ruff、compileall 与 builtin/call/iterable/StopIteration 精准回归 `262 passed / 45 subtests`，提交 `077ed0e6`。
+- 本批次只收口 builtin-call-effects 的类型/协作边界，不改变 builtin/user call effects、sorted/min-max、iterable consumption、print、StopIteration、语法定义、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+
+### 2026-10-04 PRE-002 TypeFlow collaborator batch regression refresh
+
+- builtin-call-effects 批次完成后，完整 TypeFlow 单元回归的最新已验证快照仍为 `2,129 passed / 383 subtests`；全量 BasedPyright 当前为 `0 errors / 2,353 warnings / 0 notes`。
+- 该刷新只证明本轮 builtin-call-effects 职责边界收口未引入已覆盖行为回归；全仓 warnings、composition-root 迁移、特殊长函数和最终 PRE-013 门禁仍未宣称完成。
+
 ### 2026-10-04 PRE-002 TypeFlow container-constructors collaborator typing
 
 - `typeflow/engine_container_constructors.py` 已将 tuple/list/set/dict constructor、静态 iterable、动态长度和 ownership 协作者收敛为显式局部 collaborators；目标 BasedPyright `0 errors / 0 warnings`，Ruff、compileall 与 container/constructor 精准回归 `199 passed / 25 subtests`，提交 `f72cabfb`。
