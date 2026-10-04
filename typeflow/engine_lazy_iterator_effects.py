@@ -28,6 +28,14 @@ class _LazyIteratorEffectsHost(Protocol):
         self, *args: object, **kwargs: object
     ) -> TypeEnv: ...
 
+    def _apply_lazy_iterator_next_stop_effect(
+        self, *args: object, **kwargs: object
+    ) -> TypeEnv: ...
+
+    def _apply_lazy_iterator_next_normal_effect(
+        self, *args: object, **kwargs: object
+    ) -> TypeEnv: ...
+
     def _apply_lazy_iterator_next_effects(
         self, *args: object, **kwargs: object
     ) -> TypeEnv: ...
@@ -63,11 +71,16 @@ class LazyIteratorEffects:
         env: TypeEnv,
     ) -> TypeEnv:
         """应用一次普通 next 的 pending/current 参数组 effect。"""
-        batch = self._lazy_iterator_current_arg_group_batch(effect)
+        current_batch = self._lazy_iterator_current_arg_group_batch  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_batch = self._apply_lazy_iterator_effect_batch  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_effect = self._apply_lazy_iterator_effect  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        after_pending = self._lazy_iterator_effect_after_pending_groups  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        current_groups = self._lazy_iterator_current_arg_groups  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        batch = current_batch(effect)
         if effect.arg_group_batches:
             if not batch:
                 return env
-            return self._apply_lazy_iterator_effect_batch(
+            return apply_batch(
                 iterator_expr,
                 effect,
                 env,
@@ -75,23 +88,23 @@ class LazyIteratorEffects:
                 next_source=True,
             )
         if effect.pending_arg_groups:
-            prefix = self._apply_lazy_iterator_effect_batch(
+            prefix = apply_batch(
                 iterator_expr,
                 effect,
                 env,
                 effect.pending_arg_groups,
                 next_source=True,
             )
-            return self._apply_lazy_iterator_effect(
+            return apply_effect(
                 iterator_expr,
-                self._lazy_iterator_effect_after_pending_groups(effect),
+                after_pending(effect),
                 prefix,
                 next_source=True,
             )
-        entries = self._lazy_iterator_current_arg_groups(effect)
+        entries = current_groups(effect)
         if effect.arg_groups and not entries:
             return env
-        return self._apply_lazy_iterator_effect(
+        return apply_effect(
             iterator_expr,
             effect,
             env,
@@ -106,11 +119,16 @@ class LazyIteratorEffects:
         env: TypeEnv,
     ) -> TypeEnv:
         """应用一次 next 的 StopIteration-only 分支并合并可达状态。"""
-        batch = self._lazy_iterator_current_arg_group_batch(effect)
+        current_batch = self._lazy_iterator_current_arg_group_batch  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_batch = self._apply_lazy_iterator_effect_batch  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_effect = self._apply_lazy_iterator_effect  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        after_pending = self._lazy_iterator_effect_after_pending_groups  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        current_groups = self._lazy_iterator_current_arg_groups  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        batch = current_batch(effect)
         if effect.arg_group_batches:
             if not batch:
                 return env
-            branch = self._apply_lazy_iterator_effect_batch(
+            branch = apply_batch(
                 iterator_expr,
                 effect,
                 env,
@@ -120,7 +138,7 @@ class LazyIteratorEffects:
             )
             return branch if branch.reachable else env
         if effect.pending_arg_groups:
-            branch = self._apply_lazy_iterator_effect_batch(
+            branch = apply_batch(
                 iterator_expr,
                 effect,
                 env,
@@ -128,16 +146,16 @@ class LazyIteratorEffects:
                 next_source=True,
                 stop_iteration_only=True,
             )
-            prefix = self._apply_lazy_iterator_effect_batch(
+            prefix = apply_batch(
                 iterator_expr,
                 effect,
                 env,
                 effect.pending_arg_groups,
                 next_source=True,
             )
-            tail_branch = self._apply_lazy_iterator_effect(
+            tail_branch = apply_effect(
                 iterator_expr,
-                self._lazy_iterator_effect_after_pending_groups(effect),
+                after_pending(effect),
                 prefix,
                 next_source=True,
                 stop_iteration_only=True,
@@ -145,7 +163,7 @@ class LazyIteratorEffects:
             branch = branch.join(tail_branch, max_members=self.max_variant_members)
             return branch if branch.reachable else env
         if effect.stop_arg_groups:
-            branch = self._apply_lazy_iterator_effect_batch(
+            branch = apply_batch(
                 iterator_expr,
                 effect,
                 env,
@@ -153,7 +171,7 @@ class LazyIteratorEffects:
                 next_source=True,
                 stop_iteration_only=True,
             )
-            exhausted_prefix = self._apply_lazy_iterator_effect_batch(
+            exhausted_prefix = apply_batch(
                 iterator_expr,
                 effect,
                 env,
@@ -164,12 +182,12 @@ class LazyIteratorEffects:
                 exhausted_prefix, max_members=self.max_variant_members
             )
             return branch if branch.reachable else env
-        entries = self._lazy_iterator_current_arg_groups(effect)
+        entries = current_groups(effect)
         branch = TypeEnv.unreachable()
         if effect.arg_groups and not entries:
             branch = branch.join(env, max_members=self.max_variant_members)
         else:
-            effect_branch = self._apply_lazy_iterator_effect(
+            effect_branch = apply_effect(
                 iterator_expr,
                 effect,
                 env,
@@ -191,13 +209,11 @@ class LazyIteratorEffects:
         *,
         stop_iteration_only: bool = False,
     ) -> TypeEnv:
+        stop_effect = self._apply_lazy_iterator_next_stop_effect  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        normal_effect = self._apply_lazy_iterator_next_normal_effect  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if stop_iteration_only:
-            return self._apply_lazy_iterator_next_stop_effect(
-                iterator_expr, effect, env
-            )
-        return self._apply_lazy_iterator_next_normal_effect(
-            iterator_expr, effect, env
-        )
+            return stop_effect(iterator_expr, effect, env)
+        return normal_effect(iterator_expr, effect, env)
 
     def _lazy_iterator_effect_after_pending_groups(
         self: _LazyIteratorEffectsHost, effect: LazyIteratorEffect
@@ -247,14 +263,19 @@ class LazyIteratorEffects:
         iterator: AbstractValue,
         env: TypeEnv,
     ) -> TypeEnv:
+        remaining_batches = self._lazy_iterator_remaining_arg_group_batches  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_batch = self._apply_lazy_iterator_effect_batch  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_effect = self._apply_lazy_iterator_effect  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        after_pending = self._lazy_iterator_effect_after_pending_groups  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        next_effects = self._apply_lazy_iterator_next_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         branch = TypeEnv.unreachable()
         saw_static_cursor = False
         for effect in iterator.lazy_iterator_effects:
             if effect.arg_group_batches or effect.arg_groups or effect.pending_arg_groups:
                 saw_static_cursor = True
             prefix = env
-            for batch in self._lazy_iterator_remaining_arg_group_batches(effect):
-                prefix = self._apply_lazy_iterator_effect_batch(
+            for batch in remaining_batches(effect):
+                prefix = apply_batch(
                     iterator_expr,
                     effect,
                     prefix,
@@ -263,22 +284,22 @@ class LazyIteratorEffects:
                 )
                 branch = branch.join(prefix, max_members=self.max_variant_members)
             if effect.pending_arg_groups:
-                prefix = self._apply_lazy_iterator_effect_batch(
+                prefix = apply_batch(
                     iterator_expr,
                     effect,
                     prefix,
                     effect.pending_arg_groups,
                     next_source=True,
                 )
-                tail = self._apply_lazy_iterator_effect(
+                tail = apply_effect(
                     iterator_expr,
-                    self._lazy_iterator_effect_after_pending_groups(effect),
+                    after_pending(effect),
                     prefix,
                     next_source=True,
                 )
                 branch = branch.join(tail, max_members=self.max_variant_members)
         if not saw_static_cursor:
-            return self._apply_lazy_iterator_next_effects(iterator_expr, iterator, env)
+            return next_effects(iterator_expr, iterator, env)
         return branch
 
     def _apply_lazy_iterator_current_success_effects(
@@ -287,15 +308,20 @@ class LazyIteratorEffects:
         iterator: AbstractValue,
         env: TypeEnv,
     ) -> TypeEnv:
+        all_batches = self._lazy_iterator_all_arg_group_batches  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_batch = self._apply_lazy_iterator_effect_batch  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_effect = self._apply_lazy_iterator_effect  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        after_pending = self._lazy_iterator_effect_after_pending_groups  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        next_effects = self._apply_lazy_iterator_next_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         branch = TypeEnv.unreachable()
         saw_static_cursor = False
         for effect in iterator.lazy_iterator_effects:
-            batches = self._lazy_iterator_all_arg_group_batches(effect)
+            batches = all_batches(effect)
             if batches or effect.pending_arg_groups:
                 saw_static_cursor = True
             prefix = env
             for batch in batches:
-                prefix = self._apply_lazy_iterator_effect_batch(
+                prefix = apply_batch(
                     iterator_expr,
                     effect,
                     prefix,
@@ -304,22 +330,22 @@ class LazyIteratorEffects:
                 )
                 branch = branch.join(prefix, max_members=self.max_variant_members)
             if effect.pending_arg_groups:
-                prefix = self._apply_lazy_iterator_effect_batch(
+                prefix = apply_batch(
                     iterator_expr,
                     effect,
                     prefix,
                     effect.pending_arg_groups,
                     next_source=True,
                 )
-                tail = self._apply_lazy_iterator_effect(
+                tail = apply_effect(
                     iterator_expr,
-                    self._lazy_iterator_effect_after_pending_groups(effect),
+                    after_pending(effect),
                     prefix,
                     next_source=True,
                 )
                 branch = branch.join(tail, max_members=self.max_variant_members)
         if not saw_static_cursor:
-            return self._apply_lazy_iterator_next_effects(iterator_expr, iterator, env)
+            return next_effects(iterator_expr, iterator, env)
         return branch
 
     def _apply_lazy_iterator_after_first_stop_effects(
@@ -328,6 +354,11 @@ class LazyIteratorEffects:
         iterator: AbstractValue,
         env: TypeEnv,
     ) -> TypeEnv:
+        remaining_batches = self._lazy_iterator_remaining_arg_group_batches  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_batch = self._apply_lazy_iterator_effect_batch  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_effect = self._apply_lazy_iterator_effect  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        after_pending = self._lazy_iterator_effect_after_pending_groups  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        next_effects = self._apply_lazy_iterator_next_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         branch = TypeEnv.unreachable()
         saw_static_cursor = False
         for effect in iterator.lazy_iterator_effects:
@@ -339,8 +370,8 @@ class LazyIteratorEffects:
             ):
                 saw_static_cursor = True
             prefix = env
-            for batch in self._lazy_iterator_remaining_arg_group_batches(effect):
-                stopped = self._apply_lazy_iterator_effect_batch(
+            for batch in remaining_batches(effect):
+                stopped = apply_batch(
                     iterator_expr,
                     effect,
                     prefix,
@@ -350,7 +381,7 @@ class LazyIteratorEffects:
                 )
                 if stopped.reachable:
                     branch = branch.join(stopped, max_members=self.max_variant_members)
-                prefix = self._apply_lazy_iterator_effect_batch(
+                prefix = apply_batch(
                     iterator_expr,
                     effect,
                     prefix,
@@ -358,7 +389,7 @@ class LazyIteratorEffects:
                     next_source=True,
                 )
             if effect.pending_arg_groups:
-                stopped = self._apply_lazy_iterator_effect_batch(
+                stopped = apply_batch(
                     iterator_expr,
                     effect,
                     prefix,
@@ -368,16 +399,16 @@ class LazyIteratorEffects:
                 )
                 if stopped.reachable:
                     branch = branch.join(stopped, max_members=self.max_variant_members)
-                prefix = self._apply_lazy_iterator_effect_batch(
+                prefix = apply_batch(
                     iterator_expr,
                     effect,
                     prefix,
                     effect.pending_arg_groups,
                     next_source=True,
                 )
-                tail_stopped = self._apply_lazy_iterator_effect(
+                tail_stopped = apply_effect(
                     iterator_expr,
-                    self._lazy_iterator_effect_after_pending_groups(effect),
+                    after_pending(effect),
                     prefix,
                     next_source=True,
                     stop_iteration_only=True,
@@ -385,7 +416,7 @@ class LazyIteratorEffects:
                 if tail_stopped.reachable:
                     branch = branch.join(tail_stopped, max_members=self.max_variant_members)
             if effect.stop_arg_groups:
-                stopped = self._apply_lazy_iterator_effect_batch(
+                stopped = apply_batch(
                     iterator_expr,
                     effect,
                     prefix,
@@ -395,7 +426,7 @@ class LazyIteratorEffects:
                 )
                 if stopped.reachable:
                     branch = branch.join(stopped, max_members=self.max_variant_members)
-                prefix = self._apply_lazy_iterator_effect_batch(
+                prefix = apply_batch(
                     iterator_expr,
                     effect,
                     prefix,
@@ -404,7 +435,7 @@ class LazyIteratorEffects:
                 )
             branch = branch.join(prefix, max_members=self.max_variant_members)
         if not saw_static_cursor:
-            return self._apply_lazy_iterator_next_effects(
+            return next_effects(
                 iterator_expr,
                 iterator,
                 env,
