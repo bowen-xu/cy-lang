@@ -1,5 +1,10 @@
 # Cy 语法设计实现审计
 
+### 2026-10-04 PRE-002 TypeFlow reference-assignment lvalue closure
+
+- `typeflow/engine_reference_assignment.py` 的 index/slice、sequence protocol、ref storage 与 field/index lvalue orchestration 协作者已显式绑定，并将递归 owner tuple 收窄为 `tuple[object, ...]`；BasedPyright、Ruff、compileall 通过，ref/lvalue 精准回归 `71 passed`，提交 `c05b1e17`。
+- 本批次只收口 reference assignment 的 lvalue 协作边界，不改变 ownership、cleanup、语法定义、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+
 ### 2026-10-04 PRE-002 TypeFlow reference-assignment collaborator boundary
 
 - `typeflow/engine_reference_assignment.py` 的 sequence protocol index assignment、writable ref validation、ref assignment 与 known-ref storage 协作者已显式绑定，额外移除 28 个跨职责静态告警；BasedPyright、Ruff、compileall 通过，ref/lvalue 精准回归 `71 passed`，提交 `1c513630`。
