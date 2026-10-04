@@ -1,5 +1,10 @@
 # Cy 语法设计实现审计
 
+### 2026-10-05 PRE-002 TypeInferrer module binding analyzer
+
+- 新增 `module_binding_analyzer.py` 与 `ModuleBindingSnapshot`，集中拥有 class/protocol/type-alias/grounding/assigned 收集；`TypeInferenceSemanticSession` 创建唯一 analyzer，`ModuleInferenceOrchestrator` 只消费该 snapshot。
+- 结构/引用回归 `16 passed`，不改变模块 binding 顺序、类型别名解析、HIR/MIR/LLVM 或 ABI；完整 TypeInferrer semantic analyzer 迁移仍列为未完成。
+
 ### 2026-10-05 PRE-002 TypeInferrer type-alias feature analyzer
 
 - 新增 `type_alias_analyzer.py`，以 `TypeAliasInferenceHost` Protocol 和 `TypeAliasInferenceAnalyzer` dataclass 承担类型别名解析；`TypeInferenceSemanticSession` 统一拥有该 analyzer，root 只保留兼容入口。

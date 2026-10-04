@@ -6,7 +6,7 @@
 
 > 当前节奏：先处理可批量验证的 `typeflow/`、`tools/` 规范和 facade 边界，再处理高风险 composition root 与长函数；生成代码和 `lljit/` 子模块仍不在范围内。当前优先收口，复杂低收益项保留为明确 deferred。
 
-> 2026-10-05 当前快照：按本文件勾选条目统计已完成 `287 / 295` 项（约 `97.3%`）；TypeFlow 全量 BasedPyright 已收口为 `0 errors / 0 warnings / 0 notes`，完整 TypeFlow 单元回归为 `2,129 passed / 383 subtests`。本轮完成 `callable_storage_verify_01` 与 `callable_storage_verify_03` 的显式 HIR/MIR/LLVM/state Protocol，callable-storage 精准门禁均为 `8 passed / 33 subtests`，`tools` 全量 BasedPyright 收口为 `128 modules / 0 errors / 0 warnings / 0 notes`；并收口 build-backend、codegen、HIR semantic、MIR dispatch/exception 的低风险类型与 override contract，补齐 MIR cleanup/function parameter active-context 的显式可空边界、十个跨阶段 host `.pyi` 的 override contract、五个 MIR lowering fragment 的 override contract、MIR lifecycle/cleanup 的可空 guard 对齐、五个 HIR semantic fragment 的 nullable resolution guard、LLJIT/target/optimization/profile snapshot 的动态边界，以及 TypeInferrer 类型别名 feature analyzer 的 session ownership。三大 composition root 完整 feature analyzer/lowerer/collaborator 迁移、特殊长函数/大模块拆分、`cyc/` 全仓类型债务和最终 PRE-013 ABI/LLJIT/native 门禁仍未完成。
+> 2026-10-05 当前快照：按本文件勾选条目统计已完成 `288 / 296` 项（约 `97.3%`）；TypeFlow 全量 BasedPyright 已收口为 `0 errors / 0 warnings / 0 notes`，完整 TypeFlow 单元回归为 `2,129 passed / 383 subtests`。本轮完成 `callable_storage_verify_01` 与 `callable_storage_verify_03` 的显式 HIR/MIR/LLVM/state Protocol，callable-storage 精准门禁均为 `8 passed / 33 subtests`，`tools` 全量 BasedPyright 收口为 `128 modules / 0 errors / 0 warnings / 0 notes`；并收口 build-backend、codegen、HIR semantic、MIR dispatch/exception 的低风险类型与 override contract，补齐 MIR cleanup/function parameter active-context 的显式可空边界、十个跨阶段 host `.pyi` 的 override contract、五个 MIR lowering fragment 的 override contract、MIR lifecycle/cleanup 的可空 guard 对齐、五个 HIR semantic fragment 的 nullable resolution guard、LLJIT/target/optimization/profile snapshot 的动态边界、TypeInferrer 类型别名 feature analyzer 的 session ownership，以及 module binding analyzer 的 session ownership。三大 composition root 完整 feature analyzer/lowerer/collaborator 迁移、特殊长函数/大模块拆分、`cyc/` 全仓类型债务和最终 PRE-013 ABI/LLJIT/native 门禁仍未完成。
 
 本次统计明确排除：
 
@@ -424,6 +424,7 @@ composition-root 收口重新纳入待办；先以窄类型边界和结构门禁
 - [x] HIR class/function/loop/match/variable semantic fragments 已将 `_resolve_type` 与 resolved initializer 的可空返回边界显式化；目标 compileall、Ruff、BasedPyright 通过，声明/引用精准回归通过。
 - [x] `target_info.py`、`lljit_loader.py`、`optimization.py` 与 `profile_snapshots.py` 已将动态 LLJIT、regex 和外部节点边界收窄为 Protocol/cast/object；目标 compileall、Ruff、BasedPyright 通过，相关 backend/profile 单测 `21 passed`。
 - [x] TypeInferrer 类型别名解析已迁入 `TypeAliasInferenceAnalyzer`，由 `TypeInferenceSemanticSession` 持有；feature 模块不反向导入 composition root，结构/引用回归 `15 passed`，完整 TypeInferrer analyzer 迁移仍未完成。
+- [x] 模块 class/protocol/type-alias/grounding/assigned 收集已迁入 `ModuleBindingAnalyzer`，由 `TypeInferenceSemanticSession` 和 `ModuleInferenceOrchestrator` 共享持有；结构/引用回归 `16 passed`，不改变 binding 顺序。
 - [x] `LLVMCodeGen` composition root 已通过显式 feature host view 收口 dispatcher；IR factory、type mapper、EH、container 和 call ABI 的静态消费边界已按窄 contract 对齐。完整 codegen session/collaborator 迁移仍作为后续架构优化保留。
 - [x] `LLVMCodeGen` 首个声明上下文闭包：HIR class/protocol 列表与名称索引迁入 `CodegenDeclarationContext`，compiler 通过构造参数注入；旧 setter 仅作为兼容层保留。
 - [x] `LLVMCodeGen` module orchestration 增量：将 MIR metadata/声明准备与 module-level ABI index/manifest 发射拆为
