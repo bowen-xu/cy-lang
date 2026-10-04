@@ -12,7 +12,7 @@
 
 ### 2026-10-04 PRE-002 TypeFlow collaborator batch regression refresh
 
-- builtin-call、call-effect、iterable-consumption、iterator/unpack、sequence-assignment、aggregate-builtin、summary-delete 与 named-call 八个职责批次完成后，完整 TypeFlow 单元回归保持 `2,129 passed / 383 subtests`；全量 BasedPyright 当前为 `0 errors / 2,973 warnings / 0 notes`。
+- builtin-call、call-effect、iterable-consumption、iterator/unpack、sequence-assignment、aggregate-builtin、summary-delete、named-call 与 expected-predicate 十个职责批次完成后，完整 TypeFlow 单元回归保持 `2,129 passed / 383 subtests`；全量 BasedPyright 当前为 `0 errors / 2,913 warnings / 0 notes`。
 - 该刷新只证明本轮 TypeFlow 职责边界收口未引入行为回归；全仓 warnings、composition-root 迁移、特殊长函数和最终 PRE-013 门禁仍未宣称完成。
 
 ### 2026-10-04 PRE-002 TypeFlow summary-delete collaborator typing
