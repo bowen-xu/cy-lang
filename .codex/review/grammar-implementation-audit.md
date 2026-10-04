@@ -47,6 +47,12 @@
 - 结构/引用回归 `17 passed`，目标 compileall、Ruff、BasedPyright 均为 `0 errors / 0 warnings / 0 notes`，feature ownership audit `0 findings`，提交 `0cc6b2b9`。
 - 本批次保留空 tuple 的 `NoneType`、首元素赋值兼容检查、异质 iterator 的 variant fallback 与原有分派顺序，不改变 HIR/MIR/LLVM、zero-cost EH、payload ownership、LLJIT/native ABI。完整 TypeInferrer semantic feature analyzer/session 迁移仍未完成。
 
+### 2026-10-05 PRE-002 TypeInferrer variant target analyzer
+
+- 新增 `variant_target_analyzer.py`，以 `VariantTargetAnalyzerHost` Protocol 和 session-owned `VariantTargetAnalyzer` 承担 variant/union target 识别与 union→variant 规范化；`TypeInferrer` 仅保留兼容委托入口，职责模块不反向依赖 composition root。
+- 目标 compileall、Ruff、BasedPyright 均为 `0 errors / 0 warnings / 0 notes`，HIR 结构/引用回归 `18 passed`，feature ownership audit `0 findings`，提交 `88c6f3b3`。
+- 本批次保留 `normalize_variant_type` 的成员顺序、未解析类型的 fail-fast 诊断与现有 target dispatch，不改变 variant storage/coercion、HIR/MIR/LLVM、zero-cost EH、payload ownership、LLJIT/native ABI。完整 Variant feature analyzer 和 TypeInferrer session 迁移仍未完成。
+
 ### 2026-10-05 PRE-002 backend and snapshot dynamic boundaries
 
 - `target_info.py`、`lljit_loader.py`、`optimization.py` 与 `profile_snapshots.py` 已把 LLJIT 动态模块、regex 结果和外部 snapshot 节点收窄为局部 Protocol、`cast(object, ...)` 或显式字符串序列。
