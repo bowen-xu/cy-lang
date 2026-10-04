@@ -16,6 +16,7 @@ from cyc.hir.nodes import (
     HirType,
     HirTypeAlias,
     HirVarDecl,
+    HirVariantConsExpr,
     HirVariantType,
     PrimitiveKind,
 )
@@ -355,6 +356,13 @@ class TypeInferrer(
 
         return self._bind_cref_argument(expr, expected_type)
 
+    def check_variant_assignable(
+        self, declared: HirType, inferred: HirType
+    ) -> None:
+        """为 variant box analyzer 检查完整目标赋值性。"""
+
+        self._check_assignable(declared, inferred)
+
     @override
     def _coerce_storage_value(
         self, expr: HirExpression, expected_type: HirType
@@ -383,6 +391,26 @@ class TypeInferrer(
 
         return self._semantic_session.variant_target_analyzer.infer_and_coerce_storage_child(
             expr, expected_type
+        )
+
+    @override
+    def _box_variant_expr(
+        self, target_type: HirType, value: HirExpression
+    ) -> HirVariantConsExpr:
+        """委托 session-owned analyzer 包装 variant expression。"""
+
+        return self._semantic_session.variant_target_analyzer.box_expr(
+            target_type, value
+        )
+
+    @override
+    def _coerce_selected_ref_like_variant_member(
+        self, expr: HirVariantConsExpr
+    ) -> None:
+        """委托 session-owned analyzer 修正 ref-like variant member。"""
+
+        self._semantic_session.variant_target_analyzer.coerce_selected_ref_like_variant_member(
+            expr
         )
 
     def check_explicit_protocol_impls(self, cls: HirClass) -> None:

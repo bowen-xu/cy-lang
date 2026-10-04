@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Protocol, cast
 
 from cyc.hir.nodes import (
     HirArrayConsExpr,
@@ -26,6 +26,7 @@ from cyc.hir.nodes import (
     HirTupleType,
     HirType,
     HirUnionType,
+    HirVariantConsExpr,
     HirVariantType,
     HirVrefType,
 )
@@ -66,6 +67,10 @@ class VariantTargetAnalyzerHost(Protocol):
     def bind_variant_cref_argument(
         self, expr: HirExpression, expected_type: HirCrefType
     ) -> HirExpression: ...
+
+    def check_variant_assignable(
+        self, declared: HirType, inferred: HirType
+    ) -> None: ...
 
 
 @dataclass(slots=True)
@@ -297,3 +302,53 @@ class VariantTargetAnalyzer:
         resolved_type = self._normalize_type(expr.resolved_type)
         self.host.check_variant_member_assignable(expected_type, resolved_type)
         return expr
+
+    def box_expr(
+        self, target_type: HirType, value: HirExpression
+    ) -> HirVariantConsExpr:
+        """将表达式包装为目标 variant，并修正 ref-like member。"""
+
+        value = self.host.coerce_variant_type_object_value(value, target_type)
+        resolved_type = value.resolved_type
+        if resolved_type is None:
+            raise self.host.type_error_cls("Variant value has no resolved type")
+        value_type = self._normalize_type(resolved_type)
+        if isinstance(value_type, HirVariantType):
+            self.host.check_variant_assignable(self.target_type(target_type), value_type)
+            return cast(HirVariantConsExpr, value)
+
+        boxed = HirVariantConsExpr(
+            variant_type=self.target_type(target_type),
+            value=value,
+        )
+        self.host.infer_variant_expr(boxed)
+        self.coerce_selected_ref_like_variant_member(boxed)
+        return boxed
+
+    def coerce_selected_ref_like_variant_member(
+        self, expr: HirVariantConsExpr
+    ) -> None:
+        """为选中的 ref/cref member 设置 expected type 并重新推断。"""
+
+        selected_index = expr.selected_index
+        if selected_index is None:
+            raise self.host.type_error_cls("Variant constructor has no selected member")
+        selected_member_type = self._normalize_type(
+            expr.variant_type.members[selected_index]
+        )
+        if isinstance(expr.value, HirRefExpr) and isinstance(
+            selected_member_type, HirRefType
+        ):
+            expr.value.expected_reference_type = selected_member_type
+        if not isinstance(selected_member_type, HirCrefType):
+            return
+        if isinstance(expr.value, HirCrefExpr):
+            expr.value.expected_reference_type = selected_member_type
+            return
+        expr.value = self.host.bind_variant_cref_argument(
+            expr.value, selected_member_type
+        )
+        if isinstance(expr.value, (HirRefExpr, HirCrefExpr)):
+            expr.value.expected_reference_type = selected_member_type
+        expr.resolved_type = None
+        self.host.infer_variant_expr(expr)
