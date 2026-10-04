@@ -119,6 +119,8 @@ class DefaultExceptionEffectResolver:
 class HirExceptionEffectAnalyzer:
     """按显式节点规则组合 HIR exception effects。"""
 
+    _resolver: ExceptionEffectResolver
+
     def __init__(self, resolver: ExceptionEffectResolver | None = None) -> None:
         self._resolver = resolver or DefaultExceptionEffectResolver()
 
@@ -190,7 +192,7 @@ class HirExceptionEffectAnalyzer:
                 ).within_loop(),
             )
         if isinstance(statement, HirMatch):
-            branches = []
+            branches: list[ExceptionEffectSummary] = []
             for case in statement.cases:
                 branches.append(
                     ExceptionEffectSummary.sequence(
