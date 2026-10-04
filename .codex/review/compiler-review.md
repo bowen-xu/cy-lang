@@ -3205,3 +3205,9 @@ annotation value 和 direct-return path 协作者显式绑定，并收窄 nested
 - `tools/compiler_gate_steps/callable_storage_verify_05.py` 将 vref extraction、raw memory、global/class field、closure capture 与 retain probe 消费的 HIR/MIR/LLVM/codegen/state 字段建模为显式 Protocol；`ClassCallableFieldStorageMetadata` 与 closure/retain payload 不再从动态 `CompilerGateState` 推断。
 - 验证：compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`；callable-storage gate 精准回归 `8 passed / 33 subtests`。全量 `basedpyright tools` 为 `0 errors / 1,467 warnings / 0 notes`，比上一快照减少 458 条 warning；实现提交 `e3bbe6bd`。
 - 本批次只收口 gate state 与 private codegen probe 的静态职责边界，不改变 callable-storage ABI evidence、closure ownership、global/class layout、retain 顺序、异常传播、HIR/MIR/LLVM 或 LLJIT/native ABI。
+
+### 2026-10-04 PRE-002 tools callable-storage verify-07 state contract
+
+- `tools/compiler_gate_steps/callable_storage_verify_07.py` 将 array initializer、variant construction、selected-member 以及 source/target store fallback probe 的 HIR/MIR/LLVM/codegen/state 字段建模为显式 Protocol，并对 MIR 变量的 HIR 类型读取使用显式 cast 收窄。
+- 验证：compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`；callable-storage gate 精准回归 `8 passed / 33 subtests`。全量 `basedpyright tools` 为 `0 errors / 1,016 warnings / 0 notes`，比上一快照减少 451 条 warning；实现提交 `05a5a8db`。
+- 本批次只收口 gate state 与 private codegen probe 的静态职责边界，不改变 callable-storage ABI evidence、array/variant construction、store fallback、ownership/cleanup、异常传播、HIR/MIR/LLVM 或 LLJIT/native ABI。

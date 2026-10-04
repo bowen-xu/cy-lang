@@ -3762,3 +3762,9 @@ zero-cost EH 或 LLJIT/native ABI。
 - `tools/compiler_gate_steps/callable_storage_verify_05.py` 将 vref extraction、raw memory、global/class field、closure capture 与 retain gate probe 的 HIR/MIR/LLVM/codegen/state payload 收窄为显式 Protocol，并保留行级 private capability seam 说明。
 - 验证 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，callable-storage gate 精准回归 `8 passed / 33 subtests`，全量 `tools` BasedPyright 为 `0 errors / 1,467 warnings / 0 notes`，实现提交 `e3bbe6bd`。
 - 本批次不改变语法定义、HIR/MIR lowering、callable-storage ABI、closure ownership、global/class layout、retain 顺序、zero-cost EH 或 LLJIT/native ABI。
+
+### 2026-10-04 PRE-002 tools callable-storage verify-07 state contract
+
+- `tools/compiler_gate_steps/callable_storage_verify_07.py` 将 array initializer、variant construction、selected-member 与 source/target store fallback gate probe 的 HIR/MIR/LLVM/codegen/state payload 收窄为显式 Protocol，并显式标注 MIR 变量到 HIR 类型的边界 cast。
+- 验证 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，callable-storage gate 精准回归 `8 passed / 33 subtests`，全量 `tools` BasedPyright 为 `0 errors / 1,016 warnings / 0 notes`，实现提交 `05a5a8db`。
+- 本批次不改变语法定义、HIR/MIR lowering、callable-storage ABI、array/variant construction、store fallback、ownership/cleanup、zero-cost EH 或 LLJIT/native ABI。
