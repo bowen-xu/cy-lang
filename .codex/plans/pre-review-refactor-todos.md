@@ -6,7 +6,7 @@
 
 > 当前节奏：先处理可批量验证的 `typeflow/`、`tools/` 规范和 facade 边界，再处理高风险 composition root 与长函数；生成代码和 `lljit/` 子模块仍不在范围内。当前优先收口，复杂低收益项保留为明确 deferred。
 
-> 2026-10-05 当前快照：按本文件勾选条目统计已完成 `283 / 291` 项（约 `97.3%`）；TypeFlow 全量 BasedPyright 已收口为 `0 errors / 0 warnings / 0 notes`，完整 TypeFlow 单元回归为 `2,129 passed / 383 subtests`。本轮完成 `callable_storage_verify_01` 与 `callable_storage_verify_03` 的显式 HIR/MIR/LLVM/state Protocol，callable-storage 精准门禁均为 `8 passed / 33 subtests`，`tools` 全量 BasedPyright 收口为 `128 modules / 0 errors / 0 warnings / 0 notes`；并收口 build-backend、codegen、HIR semantic、MIR dispatch/exception 的低风险类型与 override contract，补齐 MIR cleanup/function parameter active-context 的显式可空边界、十个跨阶段 host `.pyi` 的 override contract 和五个 MIR lowering fragment 的 override contract。三大 composition root 完整 feature analyzer/lowerer/collaborator 迁移、特殊长函数/大模块拆分、`cyc/` 全仓类型债务和最终 PRE-013 ABI/LLJIT/native 门禁仍未完成。
+> 2026-10-05 当前快照：按本文件勾选条目统计已完成 `284 / 292` 项（约 `97.3%`）；TypeFlow 全量 BasedPyright 已收口为 `0 errors / 0 warnings / 0 notes`，完整 TypeFlow 单元回归为 `2,129 passed / 383 subtests`。本轮完成 `callable_storage_verify_01` 与 `callable_storage_verify_03` 的显式 HIR/MIR/LLVM/state Protocol，callable-storage 精准门禁均为 `8 passed / 33 subtests`，`tools` 全量 BasedPyright 收口为 `128 modules / 0 errors / 0 warnings / 0 notes`；并收口 build-backend、codegen、HIR semantic、MIR dispatch/exception 的低风险类型与 override contract，补齐 MIR cleanup/function parameter active-context 的显式可空边界、十个跨阶段 host `.pyi` 的 override contract、五个 MIR lowering fragment 的 override contract，以及 MIR lifecycle/cleanup 的可空 guard 对齐。三大 composition root 完整 feature analyzer/lowerer/collaborator 迁移、特殊长函数/大模块拆分、`cyc/` 全仓类型债务和最终 PRE-013 ABI/LLJIT/native 门禁仍未完成。
 
 本次统计明确排除：
 
@@ -420,6 +420,7 @@ composition-root 收口重新纳入待办；先以窄类型边界和结构门禁
 - [x] MIR cleanup/function-parameter active-context guard 已通过显式可空 cast 保留运行时脱离上下文保护，并清除对应 `reportUnnecessaryComparison`；目标文件 compileall、Ruff、BasedPyright 与异常 lowering/analysis 精准回归通过。
 - [x] codegen/HIR/MIR 十个静态 host `.pyi` 已显式声明 18 个真实 override，目标 BasedPyright `0 errors / 0 warnings`；结构回归 `39 passed / 79 subtests`，不改变运行时 MRO 或分派。
 - [x] MIR expression/membership/tuple lowering fragments 已显式声明 9 个继承 override；目标 Ruff、compileall、BasedPyright 通过，MIR/codegen 结构回归 `34 passed / 79 subtests`。
+- [x] MIR cleanup ownership、invoke、function declaration/module lifecycle 与 lifetime helpers 已将静态非空 host contract 和运行时 guard 对齐；目标 compileall、Ruff、BasedPyright 通过，异常/cleanup/function dependency 精准回归 `62 passed / 171 subtests`。
 - [x] `LLVMCodeGen` composition root 已通过显式 feature host view 收口 dispatcher；IR factory、type mapper、EH、container 和 call ABI 的静态消费边界已按窄 contract 对齐。完整 codegen session/collaborator 迁移仍作为后续架构优化保留。
 - [x] `LLVMCodeGen` 首个声明上下文闭包：HIR class/protocol 列表与名称索引迁入 `CodegenDeclarationContext`，compiler 通过构造参数注入；旧 setter 仅作为兼容层保留。
 - [x] `LLVMCodeGen` module orchestration 增量：将 MIR metadata/声明准备与 module-level ABI index/manifest 发射拆为

@@ -1,5 +1,10 @@
 # Cy 语法设计实现审计
 
+### 2026-10-05 PRE-002 MIR lifecycle nullable guard alignment
+
+- `cleanup_ownership_registration.py`、`expression_calls.py`、`function_declaration_lowering.py`、`function_module_lifecycle.py` 与 `lifetimes.py` 已用显式局部可空类型对齐 host contract，同时保留脱离函数/block 上下文时的运行时异常与 cleanup guard。
+- 目标 compileall、Ruff、BasedPyright 通过，异常/cleanup/function dependency 精准回归 `62 passed / 171 subtests`；全量手写 `cyc` warnings 从 `7,979` 降至 `7,965`。本批次不改变 invoke、module lifecycle、ownership 或 lifetime ABI。
+
 ### 2026-10-05 PRE-002 MIR lowering fragment override contracts
 
 - `expression_callable_child_projection.py`、`expression_ternary_subscript.py`、`membership.py`、`sequence_membership.py` 与 `tuple_index_loops.py` 已为 9 个跨 host 继承方法补齐显式 `@override`。

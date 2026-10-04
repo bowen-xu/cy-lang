@@ -20,6 +20,7 @@
 - 最近 MIR 低风险类型批次补齐 `cleanup_scope_stack.py`、`function_params.py` 与 `exception_constructor_cleanup.py` 的 active function/block 可空边界；保留运行时脱离上下文保护，目标 compileall、Ruff、BasedPyright 与异常 lowering/analysis 精准回归通过。全仓 `cyc` 快照仍为 `1,075 errors / 8,006 warnings`，其中生成 primitive/ANTLR 边界不计入人工债务，手写 warnings 仍未收口。
 - codegen/HIR/MIR 的十个静态 host `.pyi` 已为 18 个继承能力补齐显式 `@override`；目标 BasedPyright `0 errors / 0 warnings`，结构回归 `39 passed / 79 subtests`。最新全量 `cyc` 快照为 `1,075 errors / 7,988 warnings`；该批次只收紧静态 contract，不改变运行时 MRO、分派或 ABI。
 - MIR expression/membership/tuple lowering fragments 再补齐 9 个继承 override；目标 compileall、Ruff、BasedPyright 通过，相关结构回归 `34 passed / 79 subtests`。最新全量 `cyc` 快照为 `1,075 errors / 7,979 warnings`；该批次不改变 ownership、cleanup、zero-cost EH 或 ABI。
+- MIR cleanup ownership、invoke、function declaration/module lifecycle 与 lifetime helpers 已将静态非空 host contract 和运行时 guard 对齐；目标 compileall、Ruff、BasedPyright 通过，异常/cleanup/function dependency 精准回归 `62 passed / 171 subtests`。最新全量 `cyc` 快照为 `1,075 errors / 7,965 warnings`。
 - tools 类型批次最新快照（2026-10-05）：`basedpyright tools` `128 modules / 0 errors / 0 warnings / 0 notes`；该结果覆盖动态 gate state、payload、reader 和 callable-storage verify fragments，不使用整文件 suppression。
 - MIR catch-body fast-path 入口已将 loop/if/match/普通 statement 分派迁入 `_catch_nested_statement_supports`，入口由 94 行降至 52 行；隔离 context、分支证明合并、case 证明不外泄和 zero-cost EH 判定顺序保持不变。
 - TypeFlow `engine_expression_dispatch.py::infer_expr` 已将 name/type-literal、构造调用、命名调用与 operator family 迁入显式 helper，入口由 187 行降至 156 行；callback contract、分派顺序和 ref/cref/effect 传播保持不变。
