@@ -26,9 +26,7 @@ from cyc.hir.nodes import (
     HirSetType,
     HirTupleType,
     HirType,
-    HirUnionType,
     HirUrefType,
-    HirVariantType,
 )
 from cyc.hir.type_normalization import is_variant_family_type
 from cyc.mir.callable_storage_abi import CallableStorageAbi
@@ -57,7 +55,7 @@ def _callable_storage_abi(variable: MirVar | None) -> CallableStorageAbi | None:
 
     if variable is None:
         return None
-    return cast(CallableStorageAbi | None, variable.callable_storage_abi)
+    return variable.callable_storage_abi
 
 
 def _preferred_storage_abi(
@@ -224,7 +222,7 @@ class MemoryCodegenStoreAndRetainMixin:
         if is_variant_family_type(source_hir_type):
             return self._retain_variant_for_value_boundary(
                 source,
-                cast(HirVariantType | HirUnionType, source_hir_type),
+                source_hir_type,
                 source_variable,
                 callable_storage_abi=_preferred_storage_abi(
                     source_variable,

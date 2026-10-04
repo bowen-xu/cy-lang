@@ -46,8 +46,8 @@ class ContainerCodegenMixin(
         if instr.opcode not in self._CONTAINER_OPS:
             return False
 
-        meta = (
-            instr.rhs.value
+        meta: dict[str, object] = (
+            cast(dict[str, object], instr.rhs.value)
             if instr.rhs is not None and isinstance(instr.rhs.value, dict)
             else {}
         )

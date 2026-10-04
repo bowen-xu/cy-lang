@@ -32,7 +32,6 @@ __all__: list[str] = ["CallCodegenClosureEnvironmentMixin"]
 class CallCodegenClosureEnvironmentMixin:
     """封装 closure_metadata 相关的 LLVM 调用生成。"""
 
-
     def _closure_env_type(self: CallCodegenHost, capture_types: list[object]) -> object:
         """构造 copy/release header 加 capture fields 的 environment layout。"""
 
@@ -65,7 +64,7 @@ class CallCodegenClosureEnvironmentMixin:
         copy_value = self._bitcast(
             copy_fn, self._ptr_to(self._int8), name="closure_copy_fn_ptr"
         )
-        self._store(copy_value, copy_slot)
+        _ = self._store(copy_value, copy_slot)
         release_slot = self._gep(
             env, [zero, self._const_i32(1)], name="closure_release_fn"
         )
@@ -76,7 +75,7 @@ class CallCodegenClosureEnvironmentMixin:
             release_value = self._bitcast(
                 release_fn, self._ptr_to(self._int8), name="closure_release_fn_ptr"
             )
-        self._store(release_value, release_slot)
+        _ = self._store(release_value, release_slot)
         by_ref_ids = {id(captured) for captured in hir_func.captured_by_ref}
         for idx, value in enumerate(captured_values):
             slot = self._gep(
@@ -121,7 +120,7 @@ class CallCodegenClosureEnvironmentMixin:
                     tuple_elem_tuple_elem_callable_abis=tuple_tuple_abis,
                     tuple_elem_dict_value_callable_abis=tuple_dict_abis,
                 )
-            self._store(self._coerce_value_to_type(value, capture_types[idx]), slot)
+            _ = self._store(self._coerce_value_to_type(value, capture_types[idx]), slot)
         return raw
 
     def _closure_capture_store_value(

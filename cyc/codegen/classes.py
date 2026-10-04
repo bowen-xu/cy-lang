@@ -22,7 +22,7 @@ class ClassTypeCodegenMixin:
         """Declare LLVM struct type for a class. Also handles inheritance."""
         field_names = self._ordered_class_field_names(cls)
         field_types_by_name = ordered_class_field_types(cls, self._hir_class_map)
-        field_types = []
+        field_types: list[object] = []
         for field_name in field_names:
             field_type = field_types_by_name.get(field_name)
             field_types.append(self._llvm_class_field_type(cls, field_name, field_type))

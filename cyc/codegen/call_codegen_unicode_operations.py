@@ -29,7 +29,6 @@ __all__: list[str] = ["CallCodegenUnicodeOperationsMixin"]
 class CallCodegenUnicodeOperationsMixin:
     """封装 dispatch_and_strings 相关的 LLVM 调用生成。"""
 
-
     def _is_grapheme_extend_codepoint(
         self: CallCodegenHost,
         codepoint: ContainerIRValueLike,
@@ -331,9 +330,9 @@ class CallCodegenUnicodeOperationsMixin:
         current_func = self._current_function()
         trap_block = self._append_basic_block(current_func, f"{name}_trap")
         ok_block = self._append_basic_block(current_func, f"{name}_ok")
-        self._cbranch(cond, trap_block, ok_block)
+        _ = self._cbranch(cond, trap_block, ok_block)
         self._position_at_end(trap_block)
         panic = self._get_global("cy_panic_null_ref")
         _ = self._call(panic, [])
-        self._unreachable()
+        _ = self._unreachable()
         self._position_at_end(ok_block)
