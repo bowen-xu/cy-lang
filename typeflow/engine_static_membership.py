@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import Protocol
+from typing import Protocol, cast
 
 __all__ = ["StaticMembership"]
 
@@ -129,12 +129,20 @@ class StaticMembership:
         container_type: TypeKey,
     ) -> bool | None:
         """计算 tuple/list/array/set 的静态 membership。"""
+        static_tuple_search_entries = self._static_tuple_search_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        tuple_runtime_const = self._tuple_runtime_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_entries_contain_type_objects = self._static_entries_contain_type_objects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_entries_membership_result = self._static_entries_membership_result  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_list_entries = self._static_list_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_set_entries_value_present = self._static_set_entries_value_present  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_list_prefix_entries = self._static_list_prefix_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if container_type.kind == TypeKind.TUPLE:
-            entries = self._static_tuple_search_entries(container, container_type)
+            entries = static_tuple_search_entries(container, container_type)
             if entries is None:
-                runtime_const = self._tuple_runtime_const(container)
+                runtime_const = tuple_runtime_const(container)
                 if not isinstance(runtime_const, tuple):
                     return None
+                runtime_tuple = cast(tuple[object, ...], runtime_const)
                 entries = tuple(
                     AbstractValue.of_type(
                         str(element_type),
@@ -142,41 +150,41 @@ class StaticMembership:
                         origin="tuple membership item",
                     )
                     for element_type, value in zip(
-                        container_type.args, runtime_const, strict=True
+                        container_type.args, runtime_tuple, strict=True
                     )
                 )
-            if item.const_value is UNKNOWN_CONST and self._static_entries_contain_type_objects(
+            if item.const_value is UNKNOWN_CONST and static_entries_contain_type_objects(
                 entries
             ):
                 return None
-            return self._static_entries_membership_result(item, entries)
-        entries = self._static_list_entries(container)
+            return static_entries_membership_result(item, entries)
+        entries = static_list_entries(container)
         if container_type.kind == TypeKind.SET:
             if entries is None:
                 return None
-            if item.const_value is UNKNOWN_CONST and self._static_entries_contain_type_objects(
+            if item.const_value is UNKNOWN_CONST and static_entries_contain_type_objects(
                 entries
             ):
                 return None
-            return self._static_set_entries_value_present(entries, item)
+            return static_set_entries_value_present(entries, item)
         if entries is None:
-            prefix = self._static_list_prefix_entries(container)
+            prefix = static_list_prefix_entries(container)
             if prefix is None:
                 return None
-            if item.const_value is UNKNOWN_CONST and self._static_entries_contain_type_objects(
+            if item.const_value is UNKNOWN_CONST and static_entries_contain_type_objects(
                 prefix
             ):
                 return None
             return (
                 True
-                if self._static_entries_membership_result(item, prefix) is True
+                if static_entries_membership_result(item, prefix) is True
                 else None
             )
-        if item.const_value is UNKNOWN_CONST and self._static_entries_contain_type_objects(
+        if item.const_value is UNKNOWN_CONST and static_entries_contain_type_objects(
             entries
         ):
             return None
-        return self._static_entries_membership_result(item, entries)
+        return static_entries_membership_result(item, entries)
 
     def _static_dict_membership_result(
         self: _StaticMembershipHost,
@@ -185,30 +193,37 @@ class StaticMembership:
         container_type: TypeKey,
     ) -> bool | None:
         """计算 dict 及其 keys/values/items view 的静态 membership。"""
-        entries = self._static_dict_entries(container)
+        static_dict_entries = self._static_dict_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_dict_view_entries = self._static_dict_view_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_dict_dynamic_key_cannot_match = self._static_dict_dynamic_key_cannot_match  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_dict_key_present = self._static_dict_key_present  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_dict_dynamic_value_cannot_match = self._static_dict_dynamic_value_cannot_match  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_dict_values_membership_result = self._static_dict_values_membership_result  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_dict_items_membership_result = self._static_dict_items_membership_result  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        entries = static_dict_entries(container)
         if container_type.kind != TypeKind.DICT:
-            entries = self._static_dict_view_entries(container)
+            entries = static_dict_view_entries(container)
         if entries is None:
             return None
         if container_type.kind in {TypeKind.DICT, TypeKind.DICT_KEYS}:
             if item.const_value is UNKNOWN_CONST:
                 return (
                     False
-                    if self._static_dict_dynamic_key_cannot_match(entries, item)
+                    if static_dict_dynamic_key_cannot_match(entries, item)
                     else None
                 )
             if container_type.kind == TypeKind.DICT_KEYS:
                 container = replace(container, const_value=entries)
-            return self._static_dict_key_present(container, item)
+            return static_dict_key_present(container, item)
         if container_type.kind == TypeKind.DICT_VALUES:
             if item.const_value is UNKNOWN_CONST:
                 return (
                     False
-                    if self._static_dict_dynamic_value_cannot_match(entries, item)
+                    if static_dict_dynamic_value_cannot_match(entries, item)
                     else None
                 )
-            return self._static_dict_values_membership_result(item, entries)
-        return self._static_dict_items_membership_result(item, entries)
+            return static_dict_values_membership_result(item, entries)
+        return static_dict_items_membership_result(item, entries)
 
     def _static_iter_membership_result(
         self: _StaticMembershipHost,
@@ -216,18 +231,22 @@ class StaticMembership:
         container: AbstractValue,
     ) -> bool | None:
         """计算静态或 prefix/dynamic iterator 的 membership。"""
-        entries = self._static_iter_entries(container)
+        static_iter_entries = self._static_iter_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_entries_membership_result = self._static_entries_membership_result  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_iter_prefix_entries = self._static_iter_prefix_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        dynamic_entries_from_sized_iterable = self._dynamic_entries_from_sized_iterable  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        entries = static_iter_entries(container)
         if entries is not None:
-            return self._static_entries_membership_result(item, entries)
-        prefix_entries = self._static_iter_prefix_entries(container)
+            return static_entries_membership_result(item, entries)
+        prefix_entries = static_iter_prefix_entries(container)
         if prefix_entries is None:
-            dynamic_entries = self._dynamic_entries_from_sized_iterable(
+            dynamic_entries = dynamic_entries_from_sized_iterable(
                 container, "membership iterator"
             )
             if dynamic_entries is None:
                 return None
-            return self._static_entries_membership_result(item, dynamic_entries)
-        prefix_result = self._static_entries_membership_result(item, prefix_entries)
+            return static_entries_membership_result(item, dynamic_entries)
+        prefix_result = static_entries_membership_result(item, prefix_entries)
         return True if prefix_result is True else None
 
     def _static_membership_result(
@@ -236,6 +255,10 @@ class StaticMembership:
         container: AbstractValue,
         container_type: TypeKey,
     ) -> bool | None:
+        static_sequence_membership_result = self._static_sequence_membership_result  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_dict_membership_result = self._static_dict_membership_result  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_range_bounds = self._static_range_bounds  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_iter_membership_result = self._static_iter_membership_result  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if item.const_value is UNKNOWN_CONST and container_type.kind not in {
             TypeKind.LIST,
             TypeKind.ILIST,
@@ -261,18 +284,18 @@ class StaticMembership:
             TypeKind.ARRAY,
             TypeKind.SET,
         }:
-            return self._static_sequence_membership_result(item, container, container_type)
+            return static_sequence_membership_result(item, container, container_type)
         if container_type.kind in {
             TypeKind.DICT,
             TypeKind.DICT_KEYS,
             TypeKind.DICT_VALUES,
             TypeKind.DICT_ITEMS,
         }:
-            return self._static_dict_membership_result(item, container, container_type)
+            return static_dict_membership_result(item, container, container_type)
         if container_type == parse_type("range"):
             if item.const_value is UNKNOWN_CONST:
                 return None
-            bounds = self._static_range_bounds(container)
+            bounds = static_range_bounds(container)
             if (
                 bounds is None
                 or not isinstance(item.const_value, int)
@@ -281,7 +304,7 @@ class StaticMembership:
                 return None
             return item.const_value in range(*bounds)
         if container_type.kind == TypeKind.ITER:
-            return self._static_iter_membership_result(item, container)
+            return static_iter_membership_result(item, container)
         return None
 
     def _static_entries_membership_result(
@@ -289,13 +312,14 @@ class StaticMembership:
         item: AbstractValue,
         entries: tuple[AbstractValue, ...],
     ) -> bool | None:
+        type_sets_may_overlap = self._type_sets_may_overlap  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         possible_unknown_match = False
         for entry in entries:
             if entry.const_value is not UNKNOWN_CONST:
                 if entry.const_value == item.const_value:
                     return True
                 continue
-            if self._type_sets_may_overlap(entry.type_set, item.type_set):
+            if type_sets_may_overlap(entry.type_set, item.type_set):
                 possible_unknown_match = True
         if possible_unknown_match:
             return None
@@ -315,29 +339,39 @@ class StaticMembership:
         item: AbstractValue,
         entries: tuple[tuple[object, AbstractValue], ...],
     ) -> bool | None:
-        item_entries = self._static_tuple_entries(item)
+        static_tuple_entries = self._static_tuple_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        tuple_runtime_const = self._tuple_runtime_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        dynamic_tuple_pair_membership_parts = self._dynamic_tuple_pair_membership_parts  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_dict_static_key_item_membership_result = self._static_dict_static_key_item_membership_result  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_sets_may_overlap = self._type_sets_may_overlap  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        item_entries = static_tuple_entries(item)
         if item_entries is not None and len(item_entries) == 2:
             key_value, value_value = item_entries
         else:
-            pair = self._tuple_runtime_const(item)
-            if isinstance(pair, tuple) and len(pair) == 2:
+            pair = tuple_runtime_const(item)
+            if isinstance(pair, tuple):
+                pair_values = cast(tuple[object, ...], pair)
+            else:
+                pair_values = ()
+            if len(pair_values) == 2:
+                exact_pair = pair_values
                 key_value = AbstractValue.of_type(
-                    literal_type(pair[0]),
-                    const_value=pair[0],
+                    literal_type(exact_pair[0]),
+                    const_value=exact_pair[0],
                     origin="dict items membership key",
                 )
                 value_value = AbstractValue.of_type(
-                    literal_type(pair[1]),
-                    const_value=pair[1],
+                    literal_type(exact_pair[1]),
+                    const_value=exact_pair[1],
                     origin="dict items membership value",
                 )
             else:
-                dynamic_parts = self._dynamic_tuple_pair_membership_parts(item)
+                dynamic_parts = dynamic_tuple_pair_membership_parts(item)
                 if dynamic_parts is None:
                     return None
                 key_value, value_value = dynamic_parts
         if key_value.const_value is not UNKNOWN_CONST:
-            return self._static_dict_static_key_item_membership_result(
+            return static_dict_static_key_item_membership_result(
                 entries, key_value, value_value
             )
         possible_unknown_match = False
@@ -351,11 +385,11 @@ class StaticMembership:
                 )
                 key_possible = (
                     key_value.const_value is UNKNOWN_CONST
-                    and self._type_sets_may_overlap(entry_key_type, key_value.type_set)
+                    and type_sets_may_overlap(entry_key_type, key_value.type_set)
                 ) or (
                     is_dynamic_dict_key_marker(key)
                     and key_value.const_value is not UNKNOWN_CONST
-                    and self._type_sets_may_overlap(
+                    and type_sets_may_overlap(
                         entry_key_type, TypeSet.of(literal_type(key_value.const_value))
                     )
                 )
@@ -374,10 +408,10 @@ class StaticMembership:
             if (
                 value_value.const_value is not UNKNOWN_CONST
                 and value.const_value is UNKNOWN_CONST
-                and not self._type_sets_may_overlap(value.type_set, value_value.type_set)
+                and not type_sets_may_overlap(value.type_set, value_value.type_set)
             ):
                 continue
-            if value_value.const_value is UNKNOWN_CONST and not self._type_sets_may_overlap(
+            if value_value.const_value is UNKNOWN_CONST and not type_sets_may_overlap(
                 value.type_set, value_value.type_set
             ):
                 continue
@@ -387,7 +421,7 @@ class StaticMembership:
                 and value.const_value == value_value.const_value
             ):
                 return True
-            if self._type_sets_may_overlap(value.type_set, value_value.type_set):
+            if type_sets_may_overlap(value.type_set, value_value.type_set):
                 possible_unknown_match = True
         if possible_unknown_match:
             return None
@@ -398,18 +432,21 @@ class StaticMembership:
         item: AbstractValue,
         entries: tuple[tuple[object, AbstractValue], ...],
     ) -> bool | None:
+        dict_item_value_may_match = self._dict_item_value_may_match  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        dict_item_value_definitely_matches = self._dict_item_value_definitely_matches  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_sets_may_overlap = self._type_sets_may_overlap  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         static_key_states: dict[object, bool | None] = {}
         possible_dynamic_match = False
         for key, value in entries:
             if is_dynamic_dict_key_marker(key):
                 key_set = dynamic_dict_key_type_set(key)
-                marker_may_match = self._dict_item_value_may_match(value, item)
-                marker_definitely_matches = self._dict_item_value_definitely_matches(value, item)
+                marker_may_match = dict_item_value_may_match(value, item)
+                marker_definitely_matches = dict_item_value_definitely_matches(value, item)
                 for static_key, state in tuple(static_key_states.items()):
                     marker_static_key = dynamic_dict_marker_static_key(key)
                     if marker_static_key is not UNKNOWN_CONST and marker_static_key != static_key:
                         continue
-                    if not self._type_sets_may_overlap(
+                    if not type_sets_may_overlap(
                         TypeSet.of(literal_type(static_key)), key_set
                     ):
                         continue
@@ -427,9 +464,9 @@ class StaticMembership:
                 if not is_dynamic_dict_remove_key_marker(key) and marker_may_match:
                     possible_dynamic_match = True
                 continue
-            if self._dict_item_value_definitely_matches(value, item):
+            if dict_item_value_definitely_matches(value, item):
                 static_key_states[key] = True
-            elif self._dict_item_value_may_match(value, item):
+            elif dict_item_value_may_match(value, item):
                 static_key_states[key] = None
             else:
                 static_key_states[key] = False
@@ -445,6 +482,9 @@ class StaticMembership:
         key_value: AbstractValue,
         value_value: AbstractValue,
     ) -> bool | None:
+        type_sets_may_overlap = self._type_sets_may_overlap  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        dict_item_value_may_match = self._dict_item_value_may_match  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        dict_item_value_definitely_matches = self._dict_item_value_definitely_matches  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if not is_static_dict_key(key_value.const_value):
             return None
         state: bool | None = False
@@ -457,7 +497,7 @@ class StaticMembership:
                     and marker_static_key != key_value.const_value
                 ):
                     continue
-                if not self._type_sets_may_overlap(dynamic_dict_key_type_set(key), key_type):
+                if not type_sets_may_overlap(dynamic_dict_key_type_set(key), key_type):
                     continue
                 if is_dynamic_dict_remove_key_marker(key):
                     if state is True or state is None:
@@ -466,15 +506,15 @@ class StaticMembership:
                 if (
                     state is True
                     or state is False
-                    and self._dict_item_value_may_match(value, value_value)
+                    and dict_item_value_may_match(value, value_value)
                 ):
                     state = None
                 continue
             if key != key_value.const_value:
                 continue
-            if self._dict_item_value_definitely_matches(value, value_value):
+            if dict_item_value_definitely_matches(value, value_value):
                 state = True
-            elif self._dict_item_value_may_match(value, value_value):
+            elif dict_item_value_may_match(value, value_value):
                 state = None
             else:
                 state = False
@@ -492,12 +532,13 @@ class StaticMembership:
     def _dict_item_value_may_match(
         self: _StaticMembershipHost, value: AbstractValue, value_value: AbstractValue
     ) -> bool:
+        type_sets_may_overlap = self._type_sets_may_overlap  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if value.const_value is not UNKNOWN_CONST and value_value.const_value is not UNKNOWN_CONST:
             return value.const_value == value_value.const_value
         if value_value.const_value is not UNKNOWN_CONST and value.const_value is UNKNOWN_CONST:
-            return self._type_sets_may_overlap(value.type_set, value_value.type_set)
+            return type_sets_may_overlap(value.type_set, value_value.type_set)
         if value_value.const_value is UNKNOWN_CONST:
-            return self._type_sets_may_overlap(value.type_set, value_value.type_set)
+            return type_sets_may_overlap(value.type_set, value_value.type_set)
         return False
 
     def _dynamic_tuple_pair_membership_parts(
