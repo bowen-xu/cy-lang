@@ -12,7 +12,14 @@ from typing import cast, override
 
 from cyc.codegen.calls import CallCodegenMixin
 from cyc.codegen.class_codegen_host import ClassCodegenHost
-from cyc.codegen.classes import ClassTypeCodegenMixin
+from cyc.codegen.class_layout_codegen import (
+    class_field_callable_storage_metadata,
+    class_field_clean_storage_abi,
+    declare_class_type,
+    llvm_class_field_type,
+    ordered_class_field_names_for_codegen,
+    ordered_class_field_types_for_codegen,
+)
 from cyc.codegen.codegen_session import CodegenSession
 from cyc.codegen.codegen_session_facade import CodegenSessionFacade
 from cyc.codegen.codegen_state import CodegenModuleState
@@ -46,9 +53,11 @@ from cyc.codegen.vref import VrefCodegenMixin
 from cyc.codegen.vref_table_codegen_host import VrefTableCodegenHost
 from cyc.grounding.grounding_space import GroundingSpace
 from cyc.hir.nodes import HirClass, HirProtocol, HirType
+from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.ir import (
     MirModule,
 )
+from cyc.mir.module_abi import ClassCallableFieldStorageMetadata
 from cyc.target_info import default_triple
 
 __all__: list[str] = ["LLVMCodeGen"]
@@ -59,7 +68,6 @@ class LLVMCodeGen(  # pyright: ignore[reportIncompatibleMethodOverride]  # 组�
     ABC,
     LLVMInstructionDispatchMixin,
     CallCodegenMixin,
-    ClassTypeCodegenMixin,
     ContainerCodegenMixin,
     ContainerCleanupCodegenMixin,
     EHCodegenMixin,
@@ -256,6 +264,62 @@ class LLVMCodeGen(  # pyright: ignore[reportIncompatibleMethodOverride]  # 组�
         """生成完整 MIR module 对应的 backend module。"""
 
         return self._module_orchestrator.run(mir)
+
+    def _declare_class_type(self, cls: HirClass) -> None:
+        """通过 class-layout collaborator 声明一个 LLVM class struct。"""
+
+        declare_class_type(cast(ClassCodegenHost, cast(object, self)), cls)
+
+    def _llvm_class_field_type(
+        self,
+        cls: HirClass,
+        field_name: str,
+        field_type: HirType | None,
+    ) -> object:
+        """通过 class-layout collaborator 解析字段 LLVM 类型。"""
+
+        return llvm_class_field_type(
+            cast(ClassCodegenHost, cast(object, self)),
+            cls,
+            field_name,
+            field_type,
+        )
+
+    def _class_field_clean_storage_abi(
+        self,
+        cls: HirClass,
+        field_name: str,
+    ) -> CallableStorageAbi | None:
+        """返回字段的 callable-storage ABI metadata。"""
+
+        return class_field_clean_storage_abi(
+            cast(ClassCodegenHost, cast(object, self)), cls, field_name
+        )
+
+    def _class_field_callable_storage_metadata(
+        self,
+        cls: HirClass,
+        field_name: str,
+    ) -> ClassCallableFieldStorageMetadata | None:
+        """返回字段沿继承链解析出的 callable-storage metadata。"""
+
+        return class_field_callable_storage_metadata(
+            cast(ClassCodegenHost, cast(object, self)), cls, field_name
+        )
+
+    def _ordered_class_field_types(self, cls: HirClass) -> list[HirType | None]:
+        """返回 class layout 的有序字段类型。"""
+
+        return ordered_class_field_types_for_codegen(
+            cast(ClassCodegenHost, cast(object, self)), cls
+        )
+
+    def _ordered_class_field_names(self, cls: HirClass) -> list[str]:
+        """返回 class layout 的有序字段名称。"""
+
+        return ordered_class_field_names_for_codegen(
+            cast(ClassCodegenHost, cast(object, self)), cls
+        )
 
     def prepare_module_declarations(self, mir: MirModule) -> None:
         """为 module orchestrator 准备类型、全局变量和函数声明。"""

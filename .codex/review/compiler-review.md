@@ -3432,3 +3432,8 @@ annotation value 和 direct-return path 协作者显式绑定，并收窄 nested
 
 - 对 `tools/` 中 63 个手写脚本执行 Ruff `--line-length 100` 格式化；未触及生成 registry、Unicode 数据或 `lljit/`，不改变 gate schema、fail-closed evidence、ABI probe 或报告 JSON 契约。
 - 验证：compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`；compiler feature/dependency/callable-storage/gate 精准回归 `225 passed / 688 subtests`。全手写 strict 从 `4745` 降至 `4741`，剩余仍仅为 `line-too-long`；包含实际优化运行的宽筛选未作为本批次的绿灯证据。
+
+### 2026-10-05 PRE-004 LLVM class-layout collaborator boundary
+
+- `LLVMCodeGen` 不再继承 `ClassTypeCodegenMixin`；新增 `class_layout_codegen.py`，以显式 `ClassCodegenHost` 传递 class field layout、callable-storage metadata 和 LLVM type 能力，root 只保留窄 dispatch wrappers。
+- 保持 class inheritance field 顺序、empty-class fallback、recursive callable-storage ABI 和 LLVM struct layout；目标 BasedPyright/Ruff/compileall、feature ownership/dependency audit 全绿，callable-storage/type-identity/LLVM type 结构回归 `213 passed / 15 subtests`。

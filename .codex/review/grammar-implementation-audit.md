@@ -4067,3 +4067,8 @@ zero-cost EH 或 LLJIT/native ABI。
 
 - `tools/` 的 63 个手写脚本完成统一 Ruff 格式化；生成 registry/Unicode 产物和 `lljit/` 均未修改，gate 的 evidence、schema 和 native probe 边界保持不变。
 - compileall、Ruff、BasedPyright 0/0 与相关精准回归 `225 passed / 688 subtests` 通过；全手写 strict 当前为 `4741` 条且全部是 `line-too-long`。实际优化运行的宽筛选因无进度输出被中止，未纳入通过证据。
+
+### 2026-10-05 PRE-004 LLVM class-layout collaborator boundary
+
+- class layout/callable-storage metadata 已从 `LLVMCodeGen` 继承链移至 `class_layout_codegen.py` 的显式 host functions；兼容 `classes.py` 导出保留，root 的 dispatch 只传递窄 `ClassCodegenHost` contract。
+- 结构、feature ownership 和 dependency audit 均为 0 findings；callable-storage/type-identity/LLVM type 相关回归 `213 passed / 15 subtests`，未改变 class ABI、字段顺序或 native IR。
