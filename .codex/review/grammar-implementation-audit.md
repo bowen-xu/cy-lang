@@ -1,5 +1,11 @@
 # Cy 语法设计实现审计
 
+### 2026-10-05 PRE-002 tools callable-storage verify contract closure
+
+- `tools/compiler_gate_steps/callable_storage_verify_03.py` 已将 array cleanup、type-object constructor/static return、vref wrapper、callable thunk 和 union signature 的 gate state/codegen/lowering 协作边界收窄为显式 Protocol；`callable_storage_verify_01.py` 已将 recursive literal、projected metadata、iterator cleanup、container layout 和 recording codegen 边界收窄为显式 Protocol。
+- 两个目标文件均通过 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`；callable-storage 精准回归均为 `8 passed / 33 subtests`，提交 `e63410db`、`f9ba5381`。
+- tools 全量 BasedPyright 当前为 `128 modules / 0 errors / 0 warnings / 0 notes`。本批次只建模 gate probe 的局部能力接口，不改变 callable-storage ABI、payload ownership、cleanup、MIR/LLVM 边界或 LLJIT/native ABI。
+
 ### 2026-10-04 PRE-002 TypeFlow numeric-comparisons collaborator typing
 
 - `typeflow/engine_numeric_comparisons.py` 已将静态 equality key、numeric promotion/comparison、bool-like validation 和 builtin sort/sorted keyword 协作者收敛为显式局部 collaborators，并收窄 equality-key 集合与诊断拼接；目标 BasedPyright `0 errors / 0 warnings`，Ruff、compileall 与 numeric/comparison/bool/sort 精准回归 `71 passed / 8 subtests`，提交 `caff8c0f`。

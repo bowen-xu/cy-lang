@@ -13,17 +13,18 @@
 
 ## 1. 当前状态
 
-- 最近更新：2026-10-04
+- 最近更新：2026-10-05
 - 当前阶段：全仓手写 Python coding-standard strict 已绿；TypeFlow engine/context/summary/fixture payload 边界已收口；HIR declaration、MIR session 继续按职责闭包收口；最终 PRE-013 长测仍待执行
 - 最新静态收口快照（2026-10-04）：coding-standard `980 modules / 0 findings`；`basedpyright typeflow` 为 `0 errors / 0 warnings / 0 notes`，`cyc` 的生成 parser/registry 边界错误仍排除在人工债务外；全仓 warnings、三大 composition root 和最终 PRE-013 仍不宣称完成。
-- 本轮额外收口 `tools/generate_unicode_grapheme_data.py`：该生成器自身 BasedPyright 为 `0 errors / 0 warnings / 0 notes`；`basedpyright tools` 最新快照为 `0 errors / 2,914 warnings / 0 notes`，工具 gate fragments 的其余动态/外部 ABI warning 库存仍单独记录，不以本批次结果代替全仓类型证明。
+- 本轮完成 `callable_storage_verify_03.py` 与 `callable_storage_verify_01.py` 的显式 HIR/MIR/LLVM/state Protocol：分别覆盖 array cleanup、type-object constructor/static return、vref wrapper、callable thunk/union signature，以及 recursive literal、projected metadata、iterator cleanup、container layout 和 recording codegen。两批单文件 compileall、Ruff、BasedPyright 均为 0；callable-storage 精准门禁均为 `8 passed / 33 subtests`，提交分别为 `e63410db`、`f9ba5381`。
+- tools 类型批次最新快照（2026-10-05）：`basedpyright tools` `128 modules / 0 errors / 0 warnings / 0 notes`；该结果覆盖动态 gate state、payload、reader 和 callable-storage verify fragments，不使用整文件 suppression。
 - MIR catch-body fast-path 入口已将 loop/if/match/普通 statement 分派迁入 `_catch_nested_statement_supports`，入口由 94 行降至 52 行；隔离 context、分支证明合并、case 证明不外泄和 zero-cost EH 判定顺序保持不变。
 - TypeFlow `engine_expression_dispatch.py::infer_expr` 已将 name/type-literal、构造调用、命名调用与 operator family 迁入显式 helper，入口由 187 行降至 156 行；callback contract、分派顺序和 ref/cref/effect 传播保持不变。
 - TypeFlow `builtin_method_custom_effects.py::apply_named_custom_type_effects` 已按 static-method 与 receiver-method 拆分，入口降至 69 行；overload narrowing、summary materialization、stop-iteration 过滤和 method-layer short-circuit 保持不变。
 - TypeFlow `engine_method_effects.py::_apply_positional_custom_method_effects` 已复用统一 custom-method effect dispatcher，入口由 155 行降至 27 行；无 kwargs 调用的参数/表达式切片、receiver args 和 fallback 顺序保持不变。
 - 最近行为复核（2026-10-04）：完整 TypeFlow 单元回归 `2,129 passed / 383 subtests`；initialization 精准回归 `37 passed / 3 subtests`，HIR adapter 回归 `168 passed`，fixture effect payload 精准回归 `158 passed / 54 subtests`，binding-facts 精准回归 `107 passed / 8 subtests`，lvalue-cleanup 精准回归 `197 passed`，summary-solver 精准回归 `169 passed / 54 subtests`，numeric-comparisons 精准回归 `71 passed / 8 subtests`，本轮 string/static-membership/static-container/map-filter/operator/dict-index/lazy-iterator/builtin-call/call-effect/iterable-consumption/iterator-unpack/sequence-assignment/aggregate-builtins/summary-delete/named-call/expected-predicate/pattern-values/method-values/type-object-builtins/method-effects/variant-type-values/assignment-expected/statement-transfer/container-constructors/builtin-call-effects/allocation-calls/method-surface/literals-and-patterns batches 未引入 TypeFlow 行为回归。
 - 依赖/ownership 快照：`599 modules / 2,264 edges / 0 SCC / 0 forbidden stage edges`；feature ownership `0 findings`。MIR EH + exception integration 仍保持既有通过记录。
-- 仍明确 deferred：TypeInferrer/MirLowerer/LLVMCodeGen 完整 session/collaborator 迁移、tools/cyc 全仓 BasedPyright warnings、特殊长函数、大模块实际拆分，以及最终 compiler/ABI/LLJIT/native 全量门禁。
+- 仍明确 deferred：TypeInferrer/MirLowerer/LLVMCodeGen 完整 session/collaborator 迁移、`cyc/` 全仓 BasedPyright warnings、特殊长函数、大模块实际拆分，以及最终 compiler/ABI/LLJIT/native 全量门禁；tools 本身已收口为 0/0。
 - 总体目标：系统 review 并改进编译器代码，同时用可运行的 Cy 例子固化语言行为和关键边界。
 - 工作原则：从宏观到微观、从整体到局部、从核心到周围；先确认行为契约，再判断实现问题；
   先做窄而完整的纵向追踪，再扩展 review 范围。
