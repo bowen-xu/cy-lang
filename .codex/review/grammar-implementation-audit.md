@@ -3735,3 +3735,8 @@ zero-cost EH 或 LLJIT/native ABI。
 
 - `typeflow/engine_method_effects.py::_apply_positional_builtin_type_effects` 复用统一 builtin StopIteration-only helper，保留普通 mutation 的 static-container fact 清理路径。
 - 验证 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，method/sort/mutation 精准回归 `193 passed / 53 subtests`，完整 TypeFlow 单元回归 `2,129 passed / 383 subtests`。
+
+### 2026-10-04 PRE-010 TypeFlow positional method-layer dispatch split
+
+- `typeflow/engine_method_values.py::_infer_method_call_for_type` 将 positional class-layer method dispatch 抽为 `_infer_positional_method_layers`，保留 overload narrowing、generic specialization、interface receiver 修正和 readonly/layer fallback 语义。
+- 验证 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，method/call/overload 精准回归 `475 passed / 249 subtests`，完整 TypeFlow 单元回归 `2,129 passed / 383 subtests`。
