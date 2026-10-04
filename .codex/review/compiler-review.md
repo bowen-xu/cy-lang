@@ -3422,3 +3422,8 @@ annotation value 和 direct-return path 协作者显式绑定，并收窄 nested
 
 - 为 `callable_storage_verify_01..08.py` 与 `support_artifacts.py` 中已有的窄 `pyright` 忽略补齐中文跨对象 contract seam 原因；未扩大忽略范围，也未改变 fail-closed 判定、evidence payload、callable-storage ownership 或 ABI。
 - 验证：目标 BasedPyright `0 errors / 0 warnings / 0 notes`，Ruff、compileall 与 callable-storage 精准回归 `8 passed / 33 subtests`；全手写 Python strict 快照 `1004 modules / 4889 findings`，剩余类别仅为 `line-too-long`，`unexplained-tool-ignore=0`。全量编译器、integration、ABI、LLJIT/native 最终门禁仍待 PRE-013 统一执行。
+
+### 2026-10-05 PRE-001 TypeFlow format batch
+
+- 对 `typeflow/` 155 个手写模块执行 Ruff `--line-length 100` 格式化，只调整括号、换行和导入排版，不改变 TypeFlow 算法、状态 owner、exception effect 或 HIR/MIR/LLVM 边界。
+- 验证：compileall、Ruff 与 TypeFlow 全量单元回归 `2388 passed / 587 subtests`；全手写 strict 从 `4889` 降至 `4745`，剩余类别仍仅为 `line-too-long`。BasedPyright 保持 `0 errors`，既有 protected-use/不必要 ignore 警告仍作为后续类型契约库存记录，不在本格式批次扩大范围。

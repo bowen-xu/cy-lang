@@ -33,9 +33,7 @@ class _NumericComparisonsHost(Protocol):
 
     max_variant_members: int
 
-    def _static_list_entries(
-        self, receiver: AbstractValue
-    ) -> tuple[AbstractValue, ...] | None: ...
+    def _static_list_entries(self, receiver: AbstractValue) -> tuple[AbstractValue, ...] | None: ...
 
     def _static_dict_entries(
         self, receiver: AbstractValue
@@ -63,9 +61,7 @@ class _NumericComparisonsHost(Protocol):
 
     def _dispatch_classes_for_type(self, typ: TypeKey) -> tuple[ClassDef, ...]: ...
 
-    def _lookup_methods(
-        self, class_def: ClassDef, method_name: str
-    ) -> tuple[FunctionDef, ...]: ...
+    def _lookup_methods(self, class_def: ClassDef, method_name: str) -> tuple[FunctionDef, ...]: ...
 
     def _narrow_args_for_params(
         self,
@@ -92,9 +88,7 @@ class _NumericComparisonsHost(Protocol):
 
     def _static_equality_key(self, value: AbstractValue, typ: TypeKey | None) -> object: ...
 
-    def _static_abstract_value_equality_keys(
-        self, values: tuple[AbstractValue, ...]
-    ) -> object: ...
+    def _static_abstract_value_equality_keys(self, values: tuple[AbstractValue, ...]) -> object: ...
 
     def _raw_const_equality_key(self, value: object) -> object: ...
 
@@ -110,17 +104,11 @@ class _NumericComparisonsHost(Protocol):
 
     def _primitive_is_numeric(self, typ: TypeKey) -> bool: ...
 
-    def _promote_integer_primitive(
-        self, left_type: TypeKey, right_type: TypeKey
-    ) -> str: ...
+    def _promote_integer_primitive(self, left_type: TypeKey, right_type: TypeKey) -> str: ...
 
-    def _promote_float_primitive(
-        self, left_type: TypeKey, right_type: TypeKey
-    ) -> str: ...
+    def _promote_float_primitive(self, left_type: TypeKey, right_type: TypeKey) -> str: ...
 
-    def _modulo_result_type(
-        self, left_type: TypeKey, right_type: TypeKey
-    ) -> str | None: ...
+    def _modulo_result_type(self, left_type: TypeKey, right_type: TypeKey) -> str | None: ...
 
     def _integer_primitive_shape(self, typ: TypeKey) -> tuple[bool, int]: ...
 
@@ -224,9 +212,7 @@ class NumericComparisons:
             return UNKNOWN_CONST
         return keys
 
-    def _raw_const_equality_key(
-        self: _NumericComparisonsHost, value: object
-    ) -> object:
+    def _raw_const_equality_key(self: _NumericComparisonsHost, value: object) -> object:
         raw_const_equality_key = self._raw_const_equality_key  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if value is UNKNOWN_CONST:
             return UNKNOWN_CONST
@@ -243,14 +229,10 @@ class NumericComparisons:
     def _is_static_int_const(self, value: object) -> bool:
         return isinstance(value, int) and not isinstance(value, bool)
 
-    def _is_static_numeric_const(
-        self: _NumericComparisonsHost, value: object
-    ) -> bool:
+    def _is_static_numeric_const(self: _NumericComparisonsHost, value: object) -> bool:
         return isinstance(value, (int, float)) and not isinstance(value, bool)
 
-    def _const_value_fits_type(
-        self: _NumericComparisonsHost, value: object, typ: TypeKey
-    ) -> bool:
+    def _const_value_fits_type(self: _NumericComparisonsHost, value: object, typ: TypeKey) -> bool:
         integer_literal_fits_primitive = self._integer_literal_fits_primitive  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         is_static_numeric_const = self._is_static_numeric_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if typ in INTEGER_PRIMITIVES:
@@ -368,9 +350,7 @@ class NumericComparisons:
         if left_type in FLOAT_PRIMITIVES or right_type in FLOAT_PRIMITIVES:
             if op not in {"+", "-", "*", "/", "//", "**"}:
                 return None
-            if not primitive_is_numeric(left_type) or not primitive_is_numeric(
-                right_type
-            ):
+            if not primitive_is_numeric(left_type) or not primitive_is_numeric(right_type):
                 return None
             return promote_float_primitive(left_type, right_type)
         if left_type in INTEGER_LIKE_PRIMITIVES and right_type in INTEGER_LIKE_PRIMITIVES:
@@ -416,9 +396,7 @@ class NumericComparisons:
             return f"{prefix}{max(left_bits, right_bits)}"
         return f"int{max(left_bits, right_bits)}"
 
-    def _integer_primitive_shape(
-        self: _NumericComparisonsHost, typ: TypeKey
-    ) -> tuple[bool, int]:
+    def _integer_primitive_shape(self: _NumericComparisonsHost, typ: TypeKey) -> tuple[bool, int]:
         if typ.name is None:
             raise TypeFlowError(f"invalid integer primitive {typ}")
         signed = typ.name.startswith("int")
@@ -450,9 +428,7 @@ class NumericComparisons:
             return lower_bound <= value <= upper_bound
         return 0 <= value <= (1 << bit_width) - 1
 
-    def _check_bool_like(
-        self: _NumericComparisonsHost, value: AbstractValue, context: str
-    ) -> None:
+    def _check_bool_like(self: _NumericComparisonsHost, value: AbstractValue, context: str) -> None:
         infer_class_bool_overload = self._infer_class_bool_overload  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         type_set_assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if value.type_set.is_top:
@@ -467,7 +443,9 @@ class NumericComparisons:
                 continue
             if not type_set_assignable_to(bool_result.type_set, "bool"):
                 actual_type = bool_result.type_set.to_storage_type()
-                raise TypeFlowError(f"{context} method '__bool__' must return bool, got {actual_type}")
+                raise TypeFlowError(
+                    f"{context} method '__bool__' must return bool, got {actual_type}"
+                )
         if invalid:
             invalid_types = ", ".join(str(item) for item in sorted(invalid))
             raise TypeFlowError(f"{context} expects bool, got possible type(s): {invalid_types}")
@@ -490,14 +468,10 @@ class NumericComparisons:
             truths.add(bool_result.const_value)
         return next(iter(truths)) if len(truths) == 1 else None
 
-    def _value_is_none(
-        self: _NumericComparisonsHost, value: AbstractValue
-    ) -> bool:
+    def _value_is_none(self: _NumericComparisonsHost, value: AbstractValue) -> bool:
         return value.type_set == TypeSet.of("NoneType") and value.const_value is None
 
-    def _value_is_bool_storage(
-        self: _NumericComparisonsHost, value: AbstractValue
-    ) -> bool:
+    def _value_is_bool_storage(self: _NumericComparisonsHost, value: AbstractValue) -> bool:
         type_set_assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         return not value.type_set.is_top and type_set_assignable_to(value.type_set, "bool")
 
@@ -548,9 +522,7 @@ class NumericComparisons:
         primitive_is_numeric = self._primitive_is_numeric  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if value.type_set.is_top:
             return
-        invalid = [
-            member for member in value.type_set.members if not primitive_is_numeric(member)
-        ]
+        invalid = [member for member in value.type_set.members if not primitive_is_numeric(member)]
         if invalid:
             invalid_types = ", ".join(str(item) for item in sorted(invalid))
             raise TypeFlowError(f"{context} expects numeric, got possible type(s): {invalid_types}")

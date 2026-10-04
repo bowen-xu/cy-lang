@@ -40,9 +40,7 @@ class _FieldAssignmentHost(Protocol):
     """字段与索引写入分析所需的最小宿主协作契约。"""
 
     infer_expr: Callable[[Expr, TypeEnv], AbstractValue]
-    _infer_expr_for_statement: Callable[
-        [Expr, TypeEnv], tuple[AbstractValue, TypeEnv]
-    ]
+    _infer_expr_for_statement: Callable[[Expr, TypeEnv], tuple[AbstractValue, TypeEnv]]
     _infer_expr_for_statement_with_expected: Callable[
         [Expr, TypeEnv, str | None], tuple[AbstractValue, TypeEnv]
     ]
@@ -66,9 +64,7 @@ class _FieldAssignmentHost(Protocol):
     _replace_static_container_facts: Callable[..., TypeEnv]
     _clear_static_container_facts: Callable[..., TypeEnv]
     _static_list_slice_assignment: Callable[..., tuple[AbstractValue, ...] | None]
-    _static_list_prefix_entries: Callable[
-        [AbstractValue], tuple[AbstractValue, ...] | None
-    ]
+    _static_list_prefix_entries: Callable[[AbstractValue], tuple[AbstractValue, ...] | None]
     _static_list_prefix_slice_assignment: Callable[..., tuple[AbstractValue, ...] | None]
     _list_prefix_const_preserving_tail: Callable[..., object | None]
     _list_prefix_tail_slice_assignment_preserves_prefix: Callable[..., bool]
@@ -110,17 +106,17 @@ class FieldAssignment:
         static_list_prefix_entries = self._static_list_prefix_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         static_list_prefix_slice_assignment = self._static_list_prefix_slice_assignment  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         list_prefix_const_preserving_tail = self._list_prefix_const_preserving_tail  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        list_prefix_tail_slice_assignment_preserves_prefix = self._list_prefix_tail_slice_assignment_preserves_prefix  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        list_prefix_slice_assignment_safe_prefix_entries = self._list_prefix_slice_assignment_safe_prefix_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        list_prefix_tail_slice_assignment_preserves_prefix = (
+            self._list_prefix_tail_slice_assignment_preserves_prefix
+        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        list_prefix_slice_assignment_safe_prefix_entries = (
+            self._list_prefix_slice_assignment_safe_prefix_entries
+        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         clear_static_container_facts = self._clear_static_container_facts  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if isinstance(index.const_value, SliceExpr):
-            updated = static_list_slice_assignment(
-                receiver, index.const_value, value
-            )
+            updated = static_list_slice_assignment(receiver, index.const_value, value)
             if updated is not None:
-                return replace_static_container_facts(
-                    receiver_expr, receiver, updated, env
-                )
+                return replace_static_container_facts(receiver_expr, receiver, updated, env)
             prefix = static_list_prefix_entries(receiver)
             if prefix is not None:
                 updated_prefix = static_list_prefix_slice_assignment(
@@ -133,9 +129,7 @@ class FieldAssignment:
                         list_prefix_const_preserving_tail(receiver, updated_prefix),
                         env,
                     )
-                if list_prefix_tail_slice_assignment_preserves_prefix(
-                    prefix, index.const_value
-                ):
+                if list_prefix_tail_slice_assignment_preserves_prefix(prefix, index.const_value):
                     return replace_static_container_facts(
                         receiver_expr,
                         receiver,
@@ -154,9 +148,7 @@ class FieldAssignment:
                         env,
                         extra_values=(value,),
                     )
-        return clear_static_container_facts(
-            receiver_expr, receiver, env, extra_values=(value,)
-        )
+        return clear_static_container_facts(receiver_expr, receiver, env, extra_values=(value,))
 
     def _update_static_tuple_index_fact(
         self: _FieldAssignmentHost,
@@ -269,9 +261,7 @@ class FieldAssignment:
                 return value.type_set.to_storage_type()
             raise
 
-    def _field_assignment_root_name(
-        self: _FieldAssignmentHost, receiver: Expr
-    ) -> str | None:
+    def _field_assignment_root_name(self: _FieldAssignmentHost, receiver: Expr) -> str | None:
         return lvalue_expression_root_name(receiver)
 
     def _field_path_expr(
@@ -300,12 +290,12 @@ class FieldAssignment:
             return index_lvalue_target(receiver, index, expr.index)
         return None
 
-    def _assign_index(
-        self: _FieldAssignmentHost, stmt: IndexAssign, env: TypeEnv
-    ) -> TypeEnv:
+    def _assign_index(self: _FieldAssignmentHost, stmt: IndexAssign, env: TypeEnv) -> TypeEnv:
         infer_expr_for_statement = self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         infer_expr_for_statement_with_expected = self._infer_expr_for_statement_with_expected  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        index_assignment_expected_value_annotation = self._index_assignment_expected_value_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        index_assignment_expected_value_annotation = (
+            self._index_assignment_expected_value_annotation
+        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         index_assignment_check_receiver = self._index_assignment_check_receiver  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         assign_index_value_with_values = self._assign_index_value_with_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         receiver_value, env = infer_expr_for_statement(stmt.receiver, env)
@@ -436,16 +426,12 @@ class FieldAssignment:
                 value,
                 current,
             )
-            if is_slice_value(index_value) and receiver_has_kind(
-                receiver_value, TypeKind.LIST
-            ):
+            if is_slice_value(index_value) and receiver_has_kind(receiver_value, TypeKind.LIST):
                 current = apply_iterable_consumption_effects(value_expr, value, current)
         current = record_param_index_write_fact(
             receiver_expr, index_expr, index_value, value, current
         )
-        return update_static_index_fact(
-            receiver_expr, receiver_value, index_value, value, current
-        )
+        return update_static_index_fact(receiver_expr, receiver_value, index_value, value, current)
 
     def _index_assignment_check_receiver(
         self: _FieldAssignmentHost,
@@ -491,12 +477,8 @@ class FieldAssignment:
         static_dict_dynamic_key_cannot_match = self._static_dict_dynamic_key_cannot_match  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         clear_static_container_facts = self._clear_static_container_facts  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if is_slice_value(index):
-            return update_static_slice_index_fact(
-                receiver_expr, receiver, index, value, env
-            )
-        tuple_env = update_static_tuple_index_fact(
-            receiver_expr, receiver, index, value, env
-        )
+            return update_static_slice_index_fact(receiver_expr, receiver, index, value, env)
+        tuple_env = update_static_tuple_index_fact(receiver_expr, receiver, index, value, env)
         if tuple_env is not None:
             return tuple_env
         list_entries = static_list_entries(receiver)
@@ -508,9 +490,7 @@ class FieldAssignment:
                 raise TypeFlowError(f"list index {index.const_value} is out of range")
             updated = list(list_entries)
             updated[position] = value
-            return replace_static_container_facts(
-                receiver_expr, receiver, tuple(updated), env
-            )
+            return replace_static_container_facts(receiver_expr, receiver, tuple(updated), env)
         list_prefix = static_list_prefix_entries(receiver)
         if (
             list_prefix is not None
@@ -547,9 +527,7 @@ class FieldAssignment:
         if dict_entries is not None and is_static_dict_key(index.const_value):
             updated_dict = [(key, item) for key, item in dict_entries if key != index.const_value]
             updated_dict.append((index.const_value, value))
-            return replace_static_container_facts(
-                receiver_expr, receiver, tuple(updated_dict), env
-            )
+            return replace_static_container_facts(receiver_expr, receiver, tuple(updated_dict), env)
         if (
             dict_entries is not None
             and index.const_value is UNKNOWN_CONST
@@ -559,13 +537,9 @@ class FieldAssignment:
                 (*dict_entries, (dynamic_dict_key_marker(index), value))
             )
             return replace_static_container_facts(receiver_expr, receiver, updated_dict, env)
-        if dict_entries is not None and static_dict_dynamic_key_cannot_match(
-            dict_entries, index
-        ):
+        if dict_entries is not None and static_dict_dynamic_key_cannot_match(dict_entries, index):
             updated_dict = normalize_static_dict_entries(
                 (*dict_entries, (dynamic_dict_key_marker(index), value))
             )
             return replace_static_container_facts(receiver_expr, receiver, updated_dict, env)
-        return clear_static_container_facts(
-            receiver_expr, receiver, env, extra_values=(value,)
-        )
+        return clear_static_container_facts(receiver_expr, receiver, env, extra_values=(value,))

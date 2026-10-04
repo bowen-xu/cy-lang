@@ -90,9 +90,7 @@ class CyHIRAdapterPart02(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
             declared_return_param_contained=self._adapt_return_param_contained(node),
             declared_return_param_field=self._adapt_return_param_field(node),
             declared_return_param_field_path=self._adapt_return_param_field_path(node),
-            declared_return_param_field_index=self._adapt_return_param_field_index(
-                node
-            ),
+            declared_return_param_field_index=self._adapt_return_param_field_index(node),
             declared_return_param_field_index_param=self._adapt_return_param_field_index_param(
                 node
             ),
@@ -102,19 +100,13 @@ class CyHIRAdapterPart02(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
             declared_return_param_field_index_field=self._adapt_return_param_field_index_field(
                 node
             ),
-            declared_return_param_contained_field=self._adapt_return_param_contained_field(
-                node
-            ),
+            declared_return_param_contained_field=self._adapt_return_param_contained_field(node),
             declared_return_param_index=self._adapt_return_param_index(node),
-            declared_return_param_index_param=self._adapt_return_param_index_param(
-                node
-            ),
+            declared_return_param_index_param=self._adapt_return_param_index_param(node),
             declared_return_param_index_param_field=self._adapt_return_param_index_param_field(
                 node
             ),
-            declared_return_param_index_field=self._adapt_return_param_index_field(
-                node
-            ),
+            declared_return_param_index_field=self._adapt_return_param_index_field(node),
             declared_return_deref_param=self._adapt_return_deref_param(node),
         )
 
@@ -208,22 +200,14 @@ class CyHIRAdapterPart02(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
             function,
             declared_param_field_deletes=self._adapt_param_field_deletes(node),
             declared_param_index_deletes=self._adapt_param_index_deletes(node),
-            declared_param_field_index_deletes=self._adapt_param_field_index_deletes(
-                node
-            ),
-            declared_param_index_field_deletes=self._adapt_param_index_field_deletes(
-                node
-            ),
+            declared_param_field_index_deletes=self._adapt_param_field_index_deletes(node),
+            declared_param_index_field_deletes=self._adapt_param_index_field_deletes(node),
             declared_param_field_index_field_deletes=self._adapt_param_field_index_field_deletes(
                 node
             ),
             declared_maybe_param_deletes=self._adapt_param_deletes(node),
-            declared_maybe_param_field_deletes=self._adapt_param_field_deletes(
-                node, maybe=True
-            ),
-            declared_maybe_param_index_deletes=self._adapt_param_index_deletes(
-                node, maybe=True
-            ),
+            declared_maybe_param_field_deletes=self._adapt_param_field_deletes(node, maybe=True),
+            declared_maybe_param_index_deletes=self._adapt_param_index_deletes(node, maybe=True),
             declared_maybe_param_field_index_deletes=self._adapt_param_field_index_deletes(
                 node, maybe=True
             ),
@@ -299,9 +283,7 @@ class CyHIRAdapterPart02(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
         fields.extend(self._constructor_field_defs(node, known_fields))
         bases = tuple(
             base_name
-            for base in (
-                node.base_types or ([node.base_type] if node.base_type else [])
-            )
+            for base in (node.base_types or ([node.base_type] if node.base_type else []))
             if (base_name := self.adapt_type(base)) is not None
         )
         implements = tuple(
@@ -346,9 +328,7 @@ class CyHIRAdapterPart02(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
                 if param.type_annotation is not None
             }
             for stmt in member.body:
-                field = self._constructor_field_def_from_stmt(
-                    stmt, param_types, known_fields
-                )
+                field = self._constructor_field_def_from_stmt(stmt, param_types, known_fields)
                 if field is None:
                     continue
                 fields.append(field)

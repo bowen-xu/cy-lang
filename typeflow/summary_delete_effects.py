@@ -113,9 +113,7 @@ def _apply_definite_param_field_index_deletes(
     mark_region_deleted = host._mark_region_deleted  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
     summary_effect_index_is_unknown = host._summary_effect_index_is_unknown  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
     mark_possible_index_values_maybe_deleted = host._mark_possible_index_values_maybe_deleted  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    for index, field_path, index_value in sorted(
-        summary.param_field_index_deletes, key=repr
-    ):
+    for index, field_path, index_value in sorted(summary.param_field_index_deletes, key=repr):
         if index >= len(args):
             continue
         container_value = lookup_value_field_path(args[index], field_path, lookup_env)
@@ -130,9 +128,7 @@ def _apply_definite_param_field_index_deletes(
                 deleted_slot_value(deleted_value),
                 current,
             )
-            current = assign_value_field_path(
-                args[index], field_path, updated_container, current
-            )
+            current = assign_value_field_path(args[index], field_path, updated_container, current)
             current = mark_region_deleted(deleted_value, current)
         elif summary_effect_index_is_unknown(index_fact):
             current = mark_possible_index_values_maybe_deleted(container_value, current)
@@ -152,14 +148,14 @@ def _apply_definite_param_index_field_deletes(
     summary_effect_index_value = host._summary_effect_index_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
     existing_static_index_fact = host._existing_static_index_fact  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
     summary_effect_index_is_unknown = host._summary_effect_index_is_unknown  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    mark_possible_index_field_values_maybe_deleted = host._mark_possible_index_field_values_maybe_deleted  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    mark_possible_index_field_values_maybe_deleted = (
+        host._mark_possible_index_field_values_maybe_deleted
+    )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
     lookup_value_field_path = host._lookup_value_field_path  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
     assign_value_field_path = host._assign_value_field_path  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
     deleted_slot_value = host._deleted_slot_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
     mark_region_deleted = host._mark_region_deleted  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    for index, index_value, field_path in sorted(
-        summary.param_index_field_deletes, key=repr
-    ):
+    for index, index_value, field_path in sorted(summary.param_index_field_deletes, key=repr):
         if index >= len(args):
             continue
         index_fact = summary_effect_index_value(summary, index_value, args)
@@ -196,7 +192,9 @@ def _apply_definite_param_field_index_field_deletes(
     summary_effect_index_value = host._summary_effect_index_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
     existing_static_index_fact = host._existing_static_index_fact  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
     summary_effect_index_is_unknown = host._summary_effect_index_is_unknown  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    mark_possible_index_field_values_maybe_deleted = host._mark_possible_index_field_values_maybe_deleted  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    mark_possible_index_field_values_maybe_deleted = (
+        host._mark_possible_index_field_values_maybe_deleted
+    )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
     deleted_slot_value = host._deleted_slot_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
     assign_value_field_path = host._assign_value_field_path  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
     mark_region_deleted = host._mark_region_deleted  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
@@ -276,7 +274,6 @@ def apply_summary_definite_deletes(
     return current
 
 
-
 def apply_summary_maybe_deletes(
     host: SummaryDeleteEffectsHost,
     summary: FunctionSummary,
@@ -291,7 +288,9 @@ def apply_summary_maybe_deletes(
     existing_static_index_fact = host._existing_static_index_fact  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
     summary_effect_index_is_unknown = host._summary_effect_index_is_unknown  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
     mark_possible_index_values_maybe_deleted = host._mark_possible_index_values_maybe_deleted  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    mark_possible_index_field_values_maybe_deleted = host._mark_possible_index_field_values_maybe_deleted  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    mark_possible_index_field_values_maybe_deleted = (
+        host._mark_possible_index_field_values_maybe_deleted
+    )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
     current = env
     for index, field_path in sorted(summary.maybe_param_field_deletes):
         if index >= len(args):
@@ -308,9 +307,7 @@ def apply_summary_maybe_deletes(
             current = current.mark_object_ids_maybe_deleted(deleted_value.object_ids)
         elif summary_effect_index_is_unknown(index_fact):
             current = mark_possible_index_values_maybe_deleted(args[index], current)
-    for index, field_path, index_value in sorted(
-        summary.maybe_param_field_index_deletes, key=repr
-    ):
+    for index, field_path, index_value in sorted(summary.maybe_param_field_index_deletes, key=repr):
         if index >= len(args):
             continue
         container_value = lookup_value_field_path(args[index], field_path, current)
@@ -322,9 +319,7 @@ def apply_summary_maybe_deletes(
             current = current.mark_object_ids_maybe_deleted(deleted_value.object_ids)
         elif summary_effect_index_is_unknown(index_fact):
             current = mark_possible_index_values_maybe_deleted(container_value, current)
-    for index, index_value, field_path in sorted(
-        summary.maybe_param_index_field_deletes, key=repr
-    ):
+    for index, index_value, field_path in sorted(summary.maybe_param_index_field_deletes, key=repr):
         if index >= len(args):
             continue
         index_fact = summary_effect_index_value(summary, index_value, args)

@@ -35,9 +35,7 @@ class _DeclaredEffectsHost(Protocol):
 
     def _field_storage_type(self, value: AbstractValue, field_name: str) -> str: ...
 
-    def _function_param_index(
-        self, function: FunctionDef, name: str
-    ) -> int | None: ...
+    def _function_param_index(self, function: FunctionDef, name: str) -> int | None: ...
 
     def _field_index_param_field_access_path(
         self, expr: Expr | None
@@ -47,21 +45,13 @@ class _DeclaredEffectsHost(Protocol):
         self, expr: Expr | None
     ) -> tuple[Name | None, tuple[str, ...], object, tuple[str, ...]]: ...
 
-    def _field_access_path(
-        self, expr: Expr
-    ) -> tuple[Name | None, tuple[str, ...]]: ...
+    def _field_access_path(self, expr: Expr) -> tuple[Name | None, tuple[str, ...]]: ...
 
-    def _collect_declared_return_field_writes(
-        self, *args: object, **kwargs: object
-    ) -> None: ...
+    def _collect_declared_return_field_writes(self, *args: object, **kwargs: object) -> None: ...
 
-    def _declared_field_storage_type(
-        self, *args: object, **kwargs: object
-    ) -> str: ...
+    def _declared_field_storage_type(self, *args: object, **kwargs: object) -> str: ...
 
-    def _declared_annotation_value(
-        self, *args: object, **kwargs: object
-    ) -> AbstractValue: ...
+    def _declared_annotation_value(self, *args: object, **kwargs: object) -> AbstractValue: ...
 
     def _declared_return_field_spec(
         self, *args: object, **kwargs: object
@@ -227,9 +217,7 @@ class DeclaredEffects:
                 object_ids=(child_id,) if nested_writes else (),
             )
             if nested_writes:
-                collect_writes(
-                    child_id, annotation, nested_writes, result
-                )
+                collect_writes(child_id, annotation, nested_writes, result)
 
     def _declared_return_field_spec(
         self: _DeclaredEffectsHost, spec: object

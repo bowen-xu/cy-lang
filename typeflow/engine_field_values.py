@@ -98,6 +98,8 @@ class _FieldValuesHost(Protocol):
     ) -> AbstractValue | None: ...
 
     def _infer_method_call(self, expr: MethodCall, env: TypeEnv) -> AbstractValue: ...
+
+
 from typeflow.types import (
     TypeKey,
     TypeKind,
@@ -141,9 +143,7 @@ class FieldValues:
             existing = env.lookup_field(expr.receiver.name, expr.field_name)
             if existing is not None:
                 reject_deleted_slot_value(existing, f"field {expr.field_name}")
-                return reject_deallocated_region_value(
-                    existing, env, f"field {expr.field_name}"
-                )
+                return reject_deallocated_region_value(existing, env, f"field {expr.field_name}")
         receiver_value = self.infer_expr(expr.receiver, env)
         return field_access_with_value(expr, receiver_value, env)
 
@@ -163,9 +163,7 @@ class FieldValues:
             existing = env.lookup_field(expr.receiver.name, expr.field_name)
             if existing is not None:
                 reject_deleted_slot_value(existing, f"field {expr.field_name}")
-                return reject_deallocated_region_value(
-                    existing, env, f"field {expr.field_name}"
-                )
+                return reject_deallocated_region_value(existing, env, f"field {expr.field_name}")
         storage_type = field_storage_type(receiver_value, expr.field_name)
         slice_value = slice_field_value(receiver_value, expr.field_name, storage_type)
         if slice_value is not None:
@@ -205,9 +203,7 @@ class FieldValues:
             origin=f"module type {qualified}",
         )
 
-    def _module_namespace_import_name(
-        self: _FieldValuesHost, receiver_name: str
-    ) -> str | None:
+    def _module_namespace_import_name(self: _FieldValuesHost, receiver_name: str) -> str | None:
         if self.current_module is None:
             return None
         current = self.modules.get(self.current_module)
@@ -379,9 +375,7 @@ class FieldValues:
             return None
         return result
 
-    def _infer_method_call(
-        self: _FieldValuesHost, expr: MethodCall, env: TypeEnv
-    ) -> AbstractValue:
+    def _infer_method_call(self: _FieldValuesHost, expr: MethodCall, env: TypeEnv) -> AbstractValue:
         infer_call_args_and_exprs = self._infer_call_args_and_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         infer_kwarg_unpacks = self._infer_kwarg_unpacks  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         kwarg_unpack_exprs = self._kwarg_unpack_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract

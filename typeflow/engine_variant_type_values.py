@@ -37,12 +37,8 @@ class _VariantTypeValuesHost(Protocol):
     _resolve_annotation: Callable[..., str | None]
     _lookup_class_by_name: Callable[..., ClassDef | None]
     _substitute_ir_type_annotations: Callable[..., object]
-    _substitute_declared_field_write_annotations: Callable[
-        ..., dict[tuple[int, str], str]
-    ]
-    _substitute_declared_index_write_annotations: Callable[
-        ..., dict[tuple[int, object], str]
-    ]
+    _substitute_declared_field_write_annotations: Callable[..., dict[tuple[int, str], str]]
+    _substitute_declared_index_write_annotations: Callable[..., dict[tuple[int, object], str]]
     _substitute_declared_write_annotations: Callable[..., dict[object, str]]
     _substitute_declared_return_field_specs: Callable[..., dict[str, object]]
     _substitute_declared_global_write_annotations: Callable[..., dict[str, str]]
@@ -76,6 +72,8 @@ class _VariantTypeValuesHost(Protocol):
     _partition_mangled_type_args: Callable[..., list[tuple[str, ...]]]
     _mangled_type_arg_is_plausible: Callable[..., bool]
     _substitute_function_annotations: Callable[..., FunctionDef]
+
+
 from typeflow.types import (
     TypeKey,
     TypeKind,
@@ -103,17 +101,11 @@ class VariantTypeValues:
             binding = storage_bindings.get(generic_name)
             if bound is None or binding is None:
                 continue
-            resolved_bound = (
-                substitute_annotation(bound, storage_bindings) or bound
-            )
+            resolved_bound = substitute_annotation(bound, storage_bindings) or bound
             binding_set = TypeSet.from_iterable(annotation_members(binding))
             if type_set_assignable_to(binding_set, resolved_bound):
                 continue
-            source = (
-                "class type argument"
-                if index < explicit_count
-                else "class generic default"
-            )
+            source = "class type argument" if index < explicit_count else "class generic default"
             raise TypeFlowError(
                 f"{source} {generic_name}={binding} does not satisfy bound {resolved_bound}"
             )
@@ -137,9 +129,7 @@ class VariantTypeValues:
         partition_mangled_type_args = self._partition_mangled_type_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if count == 1:
             candidate = "_".join(parts)
-            return (
-                [(candidate,)] if mangled_type_arg_is_plausible(candidate) else []
-            )
+            return [(candidate,)] if mangled_type_arg_is_plausible(candidate) else []
         result: list[tuple[str, ...]] = []
         for end in range(1, len(parts) - count + 2):
             head = "_".join(parts[:end])
@@ -149,9 +139,7 @@ class VariantTypeValues:
                 result.append((head, *tail))
         return result
 
-    def _mangled_type_arg_is_plausible(
-        self: _VariantTypeValuesHost, value: str
-    ) -> bool:
+    def _mangled_type_arg_is_plausible(self: _VariantTypeValuesHost, value: str) -> bool:
         resolve_annotation = self._resolve_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         lookup_class_by_name = self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         try:
@@ -169,11 +157,17 @@ class VariantTypeValues:
             return function
         substitute_annotation = self._substitute_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         substitute_ir_type_annotations = self._substitute_ir_type_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        substitute_declared_field_write_annotations = self._substitute_declared_field_write_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        substitute_declared_index_write_annotations = self._substitute_declared_index_write_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        substitute_declared_field_write_annotations = (
+            self._substitute_declared_field_write_annotations
+        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        substitute_declared_index_write_annotations = (
+            self._substitute_declared_index_write_annotations
+        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         substitute_declared_write_annotations = self._substitute_declared_write_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         substitute_declared_return_field_specs = self._substitute_declared_return_field_specs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        substitute_declared_global_write_annotations = self._substitute_declared_global_write_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        substitute_declared_global_write_annotations = (
+            self._substitute_declared_global_write_annotations
+        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         return replace(
             function,
             params=tuple(
@@ -183,13 +177,8 @@ class VariantTypeValues:
                 )
                 for param in function.params
             ),
-            body=tuple(
-                substitute_ir_type_annotations(stmt, bindings)
-                for stmt in function.body
-            ),
-            return_annotation=substitute_annotation(
-                function.return_annotation, bindings
-            ),
+            body=tuple(substitute_ir_type_annotations(stmt, bindings) for stmt in function.body),
+            return_annotation=substitute_annotation(function.return_annotation, bindings),
             generic_bindings={**function.generic_bindings, **bindings},
             declared_param_field_writes=substitute_declared_field_write_annotations(
                 function.declared_param_field_writes,
@@ -311,9 +300,7 @@ class VariantTypeValues:
         matched = False
         for init in methods:
             ordered_tail = complete_call_args(init.params[1:], args, kwargs, env)
-            ordered_tail_exprs = complete_call_exprs(
-                init.params[1:], positional_exprs, kwarg_exprs
-            )
+            ordered_tail_exprs = complete_call_exprs(init.params[1:], positional_exprs, kwarg_exprs)
             if ordered_tail is None or ordered_tail_exprs is None:
                 continue
             prepared_candidates = prepare_method_call_candidates(
@@ -330,9 +317,7 @@ class VariantTypeValues:
                 call_args = [narrowed_receiver, *narrowed_tail]
                 key = method_key(class_def, specialized, call_args)
                 summary = summaries.get(key)
-                if stop_iteration_only and not function_may_raise_stop_iteration(
-                    specialized
-                ):
+                if stop_iteration_only and not function_may_raise_stop_iteration(specialized):
                     continue
                 if summary is None:
                     _ = solve_method_summary(
@@ -357,7 +342,9 @@ class VariantTypeValues:
         resolve_annotation = self._resolve_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         type_set_assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         narrow_type_set_to_annotation = self._narrow_type_set_to_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        variant_selected_ref_storage_upcast_assignable = self._variant_selected_ref_storage_upcast_assignable  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        variant_selected_ref_storage_upcast_assignable = (
+            self._variant_selected_ref_storage_upcast_assignable
+        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         check_assignable = self._check_assignable  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         variant_type = resolve_annotation(expr.variant_type)
         if variant_type is None:
@@ -372,9 +359,7 @@ class VariantTypeValues:
             source_order_members = (
                 variant_members_in_source_order(expr.variant_type) or storage.args
             )
-            if expr.selected_index < 0 or expr.selected_index >= len(
-                source_order_members
-            ):
+            if expr.selected_index < 0 or expr.selected_index >= len(source_order_members):
                 raise TypeFlowError(
                     f"variant constructor selected index {expr.selected_index} is out of range for {variant_type}"
                 )
@@ -388,29 +373,19 @@ class VariantTypeValues:
                 str(selected_type),
                 allow_storage_container_variance=True,
             ):
-                active_set = narrow_type_set_to_annotation(
-                    value.type_set, str(selected_type)
-                )
-            elif variant_selected_ref_storage_upcast_assignable(
-                value, selected_type
-            ):
+                active_set = narrow_type_set_to_annotation(value.type_set, str(selected_type))
+            elif variant_selected_ref_storage_upcast_assignable(value, selected_type):
                 active_set = TypeSet.of(selected_type)
             else:
                 check_assignable(str(selected_type), value)
-                active_set = narrow_type_set_to_annotation(
-                    value.type_set, str(selected_type)
-                )
+                active_set = narrow_type_set_to_annotation(value.type_set, str(selected_type))
         else:
             check_assignable(variant_type, value)
-            active_set = narrow_type_set_to_annotation(
-                value.type_set, variant_type
-            )
+            active_set = narrow_type_set_to_annotation(value.type_set, variant_type)
         if active_set.is_bottom:
             target = str(selected_type) if selected_type is not None else variant_type
             source_type = value.type_set.to_storage_type()
-            raise TypeFlowError(
-                f"cannot construct {variant_type} from {source_type} for {target}"
-            )
+            raise TypeFlowError(f"cannot construct {variant_type} from {source_type} for {target}")
         constructed = AbstractValue.from_type_set(
             active_set,
             storage_type=variant_type,
@@ -429,10 +404,7 @@ class VariantTypeValues:
         self: _VariantTypeValuesHost, value: AbstractValue, selected_type: TypeKey
     ) -> bool:
         type_assignable_to = self._type_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        if (
-            selected_type.kind not in {TypeKind.REF, TypeKind.CREF}
-            or not selected_type.args
-        ):
+        if selected_type.kind not in {TypeKind.REF, TypeKind.CREF} or not selected_type.args:
             return False
         if value.type_set.is_top or value.type_set.is_bottom:
             return False
@@ -474,10 +446,7 @@ class VariantTypeValues:
                 param_ref_targets=value.param_ref_targets,
                 origin=f"unsafe_cast {target}",
             )
-        if (
-            target_type.kind in {TypeKind.REF, TypeKind.CREF, TypeKind.VREF}
-            and target_type.args
-        ):
+        if target_type.kind in {TypeKind.REF, TypeKind.CREF, TypeKind.VREF} and target_type.args:
             if not unsafe_cast_source_can_be_reference(value):
                 raise TypeFlowError(
                     f"cannot unsafe_cast {value.type_set.to_storage_type()} to {target}"
@@ -516,9 +485,7 @@ class VariantTypeValues:
             for member in value.type_set.members
         )
 
-    def _infer_type_of(
-        self: _VariantTypeValuesHost, expr: TypeOf, env: TypeEnv
-    ) -> AbstractValue:
+    def _infer_type_of(self: _VariantTypeValuesHost, expr: TypeOf, env: TypeEnv) -> AbstractValue:
         type_of_value = self._type_of_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         value = self.infer_expr(expr.expr, env)
         return type_of_value(value, env)

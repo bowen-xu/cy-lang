@@ -35,10 +35,7 @@ def apply_summary_direct_field_writes(
     # 这里通过内部 host contract 兼容既有 summary materializer。
     materialize_return = host._materialize_summary_return  # pyright: ignore[reportPrivateUsage]
     for (index, field_name), value in summary.param_field_writes.items():
-        if (
-            index >= len(args)
-            or (index, field_name) in deleted_param_field_write_slots
-        ):
+        if index >= len(args) or (index, field_name) in deleted_param_field_write_slots:
             continue
         materialized = materialize_return(
             value,
@@ -59,7 +56,5 @@ def apply_summary_direct_field_writes(
             env=current,
             materialization_site=materialization_site,
         )
-        current = current.with_maybe_value_field(
-            args[index], field_name, materialized
-        )
+        current = current.with_maybe_value_field(args[index], field_name, materialized)
     return current

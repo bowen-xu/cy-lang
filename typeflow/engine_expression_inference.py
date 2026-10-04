@@ -244,9 +244,7 @@ class ExpressionInference:
         if isinstance(expr, ClassPatternMatch):
             value, current = infer_expr_for_statement(expr.subject, env)
             current = infer_match_pattern_literals((expr.pattern,), current)
-            return class_pattern_match_value(
-                expr.subject, value, expr.pattern, current
-            ), current
+            return class_pattern_match_value(expr.subject, value, expr.pattern, current), current
         value = self.infer_expr(expr, env)
         return value, env
 
@@ -267,9 +265,7 @@ class ExpressionInference:
             entries: list[tuple[AbstractValue, AbstractValue]] = []
             for key_expr, value_expr in expr.entries:
                 key_value, current = infer_expr_for_statement(key_expr, current)
-                item_value, current = infer_expr_for_statement(
-                    value_expr, current
-                )
+                item_value, current = infer_expr_for_statement(value_expr, current)
                 entries.append((key_value, item_value))
             return dict_literal_from_values(expr, entries, env=current), current
 
@@ -279,13 +275,9 @@ class ExpressionInference:
                 element_value, current = infer_expr_for_statement(element, current)
                 element_values.append(element_value)
             if isinstance(expr, ListLiteral):
-                return list_literal_from_values(
-                    expr, element_values, env=current
-                ), current
+                return list_literal_from_values(expr, element_values, env=current), current
             if isinstance(expr, ArrayLiteral):
-                return array_literal_from_values(
-                    expr, tuple(element_values), env=current
-                ), current
+                return array_literal_from_values(expr, tuple(element_values), env=current), current
             if isinstance(expr, SetLiteral):
                 return set_literal_from_values(expr, element_values, env=current), current
             return tuple_literal_from_values(element_values, env=current), current
@@ -354,9 +346,7 @@ class ExpressionInference:
             if isinstance(expr.receiver, Name):
                 binding = env.lookup(expr.receiver.name)
                 if binding is None or not binding.initialized:
-                    module_attr = module_namespace_attr_value(
-                        expr.receiver.name, expr.field_name
-                    )
+                    module_attr = module_namespace_attr_value(expr.receiver.name, expr.field_name)
                     if module_attr is not None:
                         return module_attr, env
             receiver, current = infer_expr_for_statement(expr.receiver, env)
@@ -408,8 +398,8 @@ class ExpressionInference:
 
         if isinstance(expr.target, IndexAccess):
             current = env
-            receiver, current, receiver_name, lvalue_owner = (
-                infer_lvalue_expr_for_statement(expr.target.receiver, current)
+            receiver, current, receiver_name, lvalue_owner = infer_lvalue_expr_for_statement(
+                expr.target.receiver, current
             )
             index, current = infer_expr_for_statement(expr.target.index, current)
             value = infer_index_ref_of_with_lvalue(
@@ -420,8 +410,8 @@ class ExpressionInference:
             )
             return value, current
         if isinstance(expr.target, FieldAccess):
-            receiver, current, receiver_name, lvalue_owner = (
-                infer_lvalue_expr_for_statement(expr.target.receiver, env)
+            receiver, current, receiver_name, lvalue_owner = infer_lvalue_expr_for_statement(
+                expr.target.receiver, env
             )
             return infer_field_ref_of_with_lvalue(
                 expr, receiver, receiver_name, lvalue_owner, current
@@ -448,15 +438,13 @@ class ExpressionInference:
             expr.name, expr.args, expr.kwargs, expr.kwarg_unpacks, env
         )
         positional_expected, keyword_expected = call_expected_annotations_result
-        args, arg_exprs, kwargs, kwarg_exprs, current = (
-            infer_call_parts_for_statement(
-                expr.args,
-                expr.kwargs,
-                expr.kwarg_unpacks,
-                env,
-                positional_expected=positional_expected,
-                keyword_expected=keyword_expected,
-            )
+        args, arg_exprs, kwargs, kwarg_exprs, current = infer_call_parts_for_statement(
+            expr.args,
+            expr.kwargs,
+            expr.kwarg_unpacks,
+            env,
+            positional_expected=positional_expected,
+            keyword_expected=keyword_expected,
         )
         value = infer_call_named(
             expr.name,
@@ -469,9 +457,7 @@ class ExpressionInference:
         )
         if next_call_is_definitely_exhausted(expr, args, kwargs):
             return value, TypeEnv.unreachable()
-        current = advance_static_next_iterator(
-            expr, current, arg_exprs, kwarg_exprs
-        )
+        current = advance_static_next_iterator(expr, current, arg_exprs, kwarg_exprs)
         current = advance_alloc_generations_for_call(
             expr.name, args, current, call_site=f"call:{id(expr)}"
         )
@@ -499,21 +485,17 @@ class ExpressionInference:
         apply_method_call_effects_named = self._apply_method_call_effects_named  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         current = env
         receiver, current = infer_expr_for_statement(expr.receiver, current)
-        call_receiver = method_call_surface_receiver(
-            receiver, current, expr.method_name
-        )
+        call_receiver = method_call_surface_receiver(receiver, current, expr.method_name)
         positional_expected, keyword_expected = method_expected_annotations(
             expr, call_receiver, current
         )
-        args, arg_exprs, kwargs, kwarg_exprs, current = (
-            infer_call_parts_for_statement(
-                expr.args,
-                expr.kwargs,
-                expr.kwarg_unpacks,
-                current,
-                positional_expected=positional_expected,
-                keyword_expected=keyword_expected,
-            )
+        args, arg_exprs, kwargs, kwarg_exprs, current = infer_call_parts_for_statement(
+            expr.args,
+            expr.kwargs,
+            expr.kwarg_unpacks,
+            current,
+            positional_expected=positional_expected,
+            keyword_expected=keyword_expected,
         )
         if receiver.type_set.is_top:
             value = AbstractValue.unknown(origin=f"method {expr.method_name}")
@@ -622,9 +604,7 @@ class ExpressionInference:
         if isinstance(arg_expr, StarArg):
             literal_elements = star_arg_literal_elements(arg_expr.value)
             if literal_elements is not None:
-                return infer_static_star_arg_literal(
-                    literal_elements, env, expected
-                )
+                return infer_static_star_arg_literal(literal_elements, env, expected)
             value, env = infer_expr_for_statement(arg_expr.value, env)
             expanded = expand_star_arg(value)
             env = apply_iterable_consumption_effects(arg_expr.value, value, env)

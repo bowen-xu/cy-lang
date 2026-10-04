@@ -80,9 +80,7 @@ def _items(value: object) -> tuple[object, ...]:
     """Return a fixture sequence as a typed tuple."""
 
     if isinstance(value, (str, bytes)) or not isinstance(value, Iterable):
-        raise TypeError(
-            f"fixture field expects an iterable, got {type(value).__name__}"
-        )
+        raise TypeError(f"fixture field expects an iterable, got {type(value).__name__}")
     return tuple(value)
 
 
@@ -144,10 +142,7 @@ def _optional_string_dict(value: object) -> dict[str, str | None]:
     if not isinstance(value, dict):
         raise TypeError("fixture mapping expects an object")
     mapping = cast(dict[str, object], value)
-    return {
-        str(key): None if item is None else str(item)
-        for key, item in mapping.items()
-    }
+    return {str(key): None if item is None else str(item) for key, item in mapping.items()}
 
 
 def _object_dict(value: object) -> dict[str, object]:
@@ -197,17 +192,11 @@ def run_fixture(spec: dict[str, object]) -> FixtureOutcome:
     """运行一个声明式 TypeFlow fixture 并返回分析结果。"""
     engine_factory = cast(TypeFlowEngineFactory, cast(object, TypeFlowEngine))
     engine: TypeFlowEngineAPI = engine_factory(
-        functions=tuple(
-            _function(item) for item in _records(spec.get("functions", ()))
-        ),
+        functions=tuple(_function(item) for item in _records(spec.get("functions", ()))),
         modules=tuple(_module(item) for item in _records(spec.get("modules", ()))),
         classes=tuple(_class(item) for item in _records(spec.get("classes", ()))),
-        interfaces=tuple(
-            _interface(item) for item in _records(spec.get("interfaces", ()))
-        ),
-        type_aliases=_string_dict(spec["type_aliases"])
-        if "type_aliases" in spec
-        else None,
+        interfaces=tuple(_interface(item) for item in _records(spec.get("interfaces", ()))),
+        type_aliases=_string_dict(spec["type_aliases"]) if "type_aliases" in spec else None,
         policy=_policy(_object_dict(spec["policy"]) if "policy" in spec else None),
     )
     initial_env = _initial_env(_string_dict(spec.get("initial_env", {})))
@@ -219,9 +208,7 @@ def run_fixture(spec: dict[str, object]) -> FixtureOutcome:
                 initial_env=initial_env,
             )
         else:
-            result = engine.analyze_cfg(
-                _stmts(spec.get("statements", ())), initial_env=initial_env
-            )
+            result = engine.analyze_cfg(_stmts(spec.get("statements", ())), initial_env=initial_env)
     except TypeFlowError as exc:
         if "error_contains" in spec:
             message = str(exc)
@@ -233,18 +220,12 @@ def run_fixture(spec: dict[str, object]) -> FixtureOutcome:
             return FixtureOutcome(_string(spec, "name"), None, {}, (message,))
         raise
     if "error_contains" in spec:
-        raise AssertionError(
-            f"expected error containing {_string(spec, 'error_contains')!r}"
-        )
+        raise AssertionError(f"expected error containing {_string(spec, 'error_contains')!r}")
     expected_return = spec.get("expect_return")
     if expected_return is not None and result.return_type != expected_return:
-        raise AssertionError(
-            f"expected return {expected_return!r}, got {result.return_type!r}"
-        )
+        raise AssertionError(f"expected return {expected_return!r}, got {result.return_type!r}")
     if "expect_return_const" in spec:
-        _assert_fixture_const(
-            "return", result.return_value, spec["expect_return_const"]
-        )
+        _assert_fixture_const("return", result.return_value, spec["expect_return_const"])
     bindings = {
         name: binding.storage_type or binding.value.type_set.to_storage_type()
         for name, binding in result.env.bindings.items()
@@ -252,9 +233,7 @@ def run_fixture(spec: dict[str, object]) -> FixtureOutcome:
     for name, expected in _string_dict(spec.get("expect_bindings", {})).items():
         actual = bindings.get(name)
         if actual != expected:
-            raise AssertionError(
-                f"expected binding {name} storage {expected!r}, got {actual!r}"
-            )
+            raise AssertionError(f"expected binding {name} storage {expected!r}, got {actual!r}")
     for name, expected in _object_dict(spec.get("expect_unique_owned", {})).items():
         actual = bool(result.env.unique_owned_object_ids(name))
         if actual != bool(expected):
@@ -265,9 +244,7 @@ def run_fixture(spec: dict[str, object]) -> FixtureOutcome:
         binding = result.env.lookup(name)
         actual = binding.moved if binding is not None else None
         if actual != bool(expected):
-            raise AssertionError(
-                f"expected binding {name} moved {expected!r}, got {actual!r}"
-            )
+            raise AssertionError(f"expected binding {name} moved {expected!r}, got {actual!r}")
     for expected in _strings(spec.get("expect_diagnostics_contains", ())):
         if not any(expected in diagnostic for diagnostic in result.diagnostics):
             raise AssertionError(
@@ -300,17 +277,11 @@ def _function(item: dict[str, object]) -> FunctionDef:
         type_param_defaults=_string_dict(item.get("type_param_defaults", {})),
         generic_bindings={
             str(name): str(annotation)
-            for name, annotation in _string_dict(
-                item.get("generic_bindings", {})
-            ).items()
+            for name, annotation in _string_dict(item.get("generic_bindings", {})).items()
         },
-        declared_effects=_effects(
-            _optional_object_dict(item.get("effects")), param_names
-        ),
+        declared_effects=_effects(_optional_object_dict(item.get("effects")), param_names),
         external=bool(item.get("external", False)),
-        declared_return_param=_optional_param_index(
-            item.get("return_param"), param_names
-        ),
+        declared_return_param=_optional_param_index(item.get("return_param"), param_names),
         declared_return_param_contained=_optional_param_index(
             item.get("return_param_contained"), param_names
         ),
@@ -434,9 +405,7 @@ def _function(item: dict[str, object]) -> FunctionDef:
 def _module(item: dict[str, object]) -> ModuleDef:
     return ModuleDef(
         name=_string(item, "name"),
-        functions=tuple(
-            _function(function) for function in _records(item.get("functions", ()))
-        ),
+        functions=tuple(_function(function) for function in _records(item.get("functions", ()))),
         imports=_strings(item.get("imports", ())),
         globals=tuple(_stmts(item.get("globals", ()))),
         type_aliases=_string_dict(item.get("type_aliases", {})),
@@ -453,9 +422,7 @@ def _class(item: dict[str, object]) -> ClassDef:
             FieldDef(_string(field, "name"), _string(field, "annotation"))
             for field in _records(item.get("fields", ()))
         ),
-        methods=tuple(
-            _function(method) for method in _records(item.get("methods", ()))
-        ),
+        methods=tuple(_function(method) for method in _records(item.get("methods", ()))),
         bases=_strings(item.get("bases", ())),
         implements=_strings(item.get("implements", ())),
         associated_types=_optional_string_dict(item.get("associated_types", {})),
@@ -469,9 +436,7 @@ def _class(item: dict[str, object]) -> ClassDef:
 def _interface(item: dict[str, object]) -> InterfaceDef:
     return InterfaceDef(
         name=_string(item, "name"),
-        methods=tuple(
-            _function(method) for method in _records(item.get("methods", ()))
-        ),
+        methods=tuple(_function(method) for method in _records(item.get("methods", ()))),
         associated_types=_optional_string_dict(item.get("associated_types", {})),
         bases=_strings(item.get("bases", ())),
         module=_optional_string(item, "module"),

@@ -23,9 +23,7 @@ class BuiltinMethodCustomEffectsHost(Protocol):
     max_variant_members: int
     _summaries: dict[FunctionKey, FunctionSummary]
     _dispatch_classes_for_type: Callable[..., tuple[ClassDef, ...]]
-    _lookup_method_layers: Callable[
-        ..., tuple[tuple[ClassDef, tuple[FunctionDef, ...]], ...]
-    ]
+    _lookup_method_layers: Callable[..., tuple[tuple[ClassDef, tuple[FunctionDef, ...]], ...]]
     _substitute_method_for_receiver_type: Callable[..., FunctionDef]
     _method_expects_receiver: Callable[..., bool]
     _complete_call_args: Callable[..., list[AbstractValue] | None]
@@ -137,14 +135,10 @@ def _apply_instance_method_effects(
     solve_summary = host._solve_method_summary  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
     apply_summary_effects = host._apply_summary_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
     ordered_tail = complete_call_args(method.params[1:], args, kwargs, env)
-    ordered_tail_exprs = complete_call_exprs(
-        method.params[1:], positional_exprs, kwarg_exprs
-    )
+    ordered_tail_exprs = complete_call_exprs(method.params[1:], positional_exprs, kwarg_exprs)
     if ordered_tail is None or ordered_tail_exprs is None:
         return current, False
-    dispatch_receiver = receiver.with_type_set(
-        TypeSet.of(typ), origin=f"method effects {typ}"
-    )
+    dispatch_receiver = receiver.with_type_set(TypeSet.of(typ), origin=f"method effects {typ}")
     if is_interface_type(typ):
         dispatch_receiver = receiver.with_type_set(
             TypeSet.of(class_def.name),
@@ -216,14 +210,10 @@ def apply_named_custom_type_effects(
     current = TypeEnv.unreachable()
     matched = False
     for class_def in dispatch_classes_for_type(typ):
-        for method_owner, methods in lookup_method_layers(
-            class_def, expr.method_name
-        ):
+        for method_owner, methods in lookup_method_layers(class_def, expr.method_name):
             layer_matched = False
             for method in methods:
-                method = substitute_method_for_receiver_type(
-                    method, typ, method_owner
-                )
+                method = substitute_method_for_receiver_type(method, typ, method_owner)
                 if not method_expects_receiver(method):
                     current, method_matched = _apply_static_method_effects(
                         host,

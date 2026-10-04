@@ -126,9 +126,7 @@ def _infer_list_or_set_constructor(
             origin=f"{name} constructor",
         )
     element_set = iter_element_type_set(args[0])
-    element_storage_type = container_constructor_element_storage(
-        name, args[0], element_set
-    )
+    element_storage_type = container_constructor_element_storage(name, args[0], element_set)
     if name == "set":
         check_hashable_type_set(
             TypeSet.from_iterable(type_members_from_storage_type(element_storage_type)),
@@ -144,9 +142,7 @@ def _infer_list_or_set_constructor(
     entries = static_iterable_entries(args[0])
     if entries is None:
         if name == "list":
-            dynamic_entries = dynamic_entries_from_sized_iterable(
-                args[0], "list constructor"
-            )
+            dynamic_entries = dynamic_entries_from_sized_iterable(args[0], "list constructor")
             if dynamic_entries is not None:
                 return replace(
                     result,
@@ -158,16 +154,13 @@ def _infer_list_or_set_constructor(
             if prefix is not None:
                 return replace(
                     result,
-                    local_ref_targets=args[0].local_ref_targets
-                    | values_local_ref_targets(prefix),
+                    local_ref_targets=args[0].local_ref_targets | values_local_ref_targets(prefix),
                     contained_object_ids=args[0].contained_object_ids
                     | values_contained_object_ids(prefix),
                     const_value=list_prefix_const_preserving_tail(args[0], prefix),
                 )
         if name == "set":
-            dynamic_entries = dynamic_entries_from_sized_iterable(
-                args[0], "set constructor"
-            )
+            dynamic_entries = dynamic_entries_from_sized_iterable(args[0], "set constructor")
             if dynamic_entries is not None:
                 set_entries = join_static_set_entries(
                     (),
@@ -385,9 +378,7 @@ class ContainerConstructors:
                 continue
             handled = True
             key_type, value_type = pair_type
-            key_type, value_type = dict_constructor_storage_types(
-                source, key_type, value_type
-            )
+            key_type, value_type = dict_constructor_storage_types(source, key_type, value_type)
             check_hashable_type(key_type, "dict key")
             value = AbstractValue.of_type(
                 f"dict[{key_type}, {value_type}]",

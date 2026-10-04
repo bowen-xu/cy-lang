@@ -33,9 +33,7 @@ class _LiteralPatternsHost(Protocol):
     _deref_value: Callable[..., AbstractValue]
     _field_access_with_value: Callable[..., AbstractValue]
     _index_access_with_values: Callable[..., AbstractValue]
-    _index_refinement_receiver: Callable[
-        ..., tuple[Expr | None, AbstractValue | None]
-    ]
+    _index_refinement_receiver: Callable[..., tuple[Expr | None, AbstractValue | None]]
     _bool_literal_equality_const: Callable[..., bool | None]
     _is_singleton_literal_type_set: Callable[..., bool]
     _refine_deref_access_env: Callable[..., TypeEnv]
@@ -262,9 +260,7 @@ class LiteralPatterns:
         binding = env.lookup(expr.subject.name)
         if binding is None or not binding.initialized:
             raise TypeFlowError(f"name '{expr.subject.name}' is not definitely initialized")
-        true_set, false_set, true_const, false_const = refined_sets(
-            binding.value.type_set, literal
-        )
+        true_set, false_set, true_const, false_const = refined_sets(binding.value.type_set, literal)
         true_env = refine_binding(
             env, binding, true_set, "literal match true", const_value=true_const
         )
@@ -286,9 +282,7 @@ class LiteralPatterns:
         refine_deref = self._refine_deref_access_env  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         ref_value = self.infer_expr(expr.ref, env)
         current = deref_value(ref_value, env)
-        true_set, false_set, true_const, false_const = refined_sets(
-            current.type_set, literal
-        )
+        true_set, false_set, true_const, false_const = refined_sets(current.type_set, literal)
         true_env = refine_deref(
             expr,
             ref_value,
@@ -322,9 +316,7 @@ class LiteralPatterns:
         refine_field = self._refine_field_access_env  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         receiver = self.infer_expr(expr.receiver, env)
         current = field_access(expr, receiver, env)
-        true_set, false_set, true_const, false_const = refined_sets(
-            current.type_set, literal
-        )
+        true_set, false_set, true_const, false_const = refined_sets(current.type_set, literal)
         true_env = refine_field(
             expr,
             receiver,
@@ -362,9 +354,7 @@ class LiteralPatterns:
             return None
         index = self.infer_expr(expr.index, env)
         current = index_access(expr, receiver, index)
-        true_set, false_set, true_const, false_const = refined_sets(
-            current.type_set, literal
-        )
+        true_set, false_set, true_const, false_const = refined_sets(current.type_set, literal)
         true_env = refine_index(
             receiver_expr,
             receiver,
@@ -421,21 +411,15 @@ class LiteralPatterns:
         if isinstance(expr.subject, Deref):
             return refine_deref_condition(expr.subject, expr.elements, env)
         if isinstance(expr.subject, FieldAccess):
-            return refine_field_condition(
-                expr.subject, expr.elements, env
-            )
+            return refine_field_condition(expr.subject, expr.elements, env)
         if isinstance(expr.subject, IndexAccess):
-            return refine_index_condition(
-                expr.subject, expr.elements, env
-            )
+            return refine_index_condition(expr.subject, expr.elements, env)
         if not isinstance(expr.subject, Name):
             return None
         binding = env.lookup(expr.subject.name)
         if binding is None or not binding.initialized:
             raise TypeFlowError(f"name '{expr.subject.name}' is not definitely initialized")
-        true_set, false_set = refined_sets(
-            binding.value.type_set, expr.elements
-        )
+        true_set, false_set = refined_sets(binding.value.type_set, expr.elements)
         true_env = refine_binding(env, binding, true_set, "tuple match true")
         false_env = refine_binding(env, binding, false_set, "tuple match false")
         return true_env, false_env

@@ -232,9 +232,7 @@ class CyHIRAdapterPart07:
             return Pass()
         raise UnsupportedHIRNode(node)
 
-    def _adapt_match_case(
-        self: _CyHIRAdapterPart07Host, case: HirMatchCase
-    ) -> MatchCase:
+    def _adapt_match_case(self: _CyHIRAdapterPart07Host, case: HirMatchCase) -> MatchCase:
         adapt_match_pattern = self._adapt_match_pattern  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         guard = self.adapt_expr(case.guard) if case.guard is not None else None
         if case.kind == "type":
@@ -286,9 +284,7 @@ class CyHIRAdapterPart07:
         annotation = decl.type_annotation or decl.resolved_type
         return self.adapt_type(annotation)
 
-    def _adapt_match_pattern(
-        self: _CyHIRAdapterPart07Host, case: HirMatchCase
-    ) -> MatchPattern:
+    def _adapt_match_pattern(self: _CyHIRAdapterPart07Host, case: HirMatchCase) -> MatchPattern:
         adapt_match_pattern = self._adapt_match_pattern  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if optional_attribute(case, "guard", None) is not None:
             raise UnsupportedHIRNode(case)
@@ -315,9 +311,7 @@ class CyHIRAdapterPart07:
         if case.kind == "tuple":
             return MatchPattern(
                 "tuple",
-                elements=tuple(
-                    adapt_match_pattern(element) for element in case.pattern_elements
-                ),
+                elements=tuple(adapt_match_pattern(element) for element in case.pattern_elements),
                 bind_name=case.bind_name,
             )
         if case.kind == "class":
@@ -328,9 +322,7 @@ class CyHIRAdapterPart07:
             return MatchPattern(
                 "class",
                 type_name=self.adapt_type(case.pattern_type),
-                elements=tuple(
-                    adapt_match_pattern(element) for element in case.pattern_elements
-                ),
+                elements=tuple(adapt_match_pattern(element) for element in case.pattern_elements),
                 fields=tuple(
                     (field.field_name, adapt_match_pattern(field))
                     for field in case.pattern_fields

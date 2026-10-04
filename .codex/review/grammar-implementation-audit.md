@@ -4057,3 +4057,8 @@ zero-cost EH 或 LLJIT/native ABI。
 
 - callable-storage verify gate 的 275 条既有窄 `pyright` 忽略已补充中文 contract seam 原因，`support_artifacts` 的兼容 facade 忽略同步标注；这些修改只改善静态审计可读性，不改变 gate evidence、fail-closed 语义、payload ownership 或 native ABI。
 - 目标 BasedPyright、Ruff、compileall 通过，callable-storage 精准回归 `8 passed / 33 subtests`；全手写 Python strict 当前仅剩 `4889` 条 `line-too-long`，未解释工具忽略已归零。该结果不替代尚未执行的全量编译器、integration、ABI 与 LLJIT/native 门禁。
+
+### 2026-10-05 PRE-001 TypeFlow format batch
+
+- `typeflow/` 的 155 个手写模块完成统一 Ruff 格式化；生成代码未触及，TypeFlow 的 collaborator 边界、推断顺序和 fixture payload 未变。
+- compileall、Ruff 和完整 TypeFlow 单测 `2388 passed / 587 subtests` 通过；全手写 strict 当前 `4745` 条发现且全部为 `line-too-long`。BasedPyright 无 error，但原有 protected-use/ignore warning 仍未作为本批次的结构性修复目标。

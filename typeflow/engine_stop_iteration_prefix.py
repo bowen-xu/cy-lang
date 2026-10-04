@@ -61,9 +61,7 @@ class _StopIterationPrefixHost(Protocol):
     _infer_call_arg_for_statement: Callable[
         [Expr, TypeEnv], tuple[list[AbstractValue], list[Expr], TypeEnv]
     ]
-    _infer_call_kwarg_for_statement: Callable[
-        ..., tuple[str, AbstractValue, Expr, TypeEnv]
-    ]
+    _infer_call_kwarg_for_statement: Callable[..., tuple[str, AbstractValue, Expr, TypeEnv]]
     _infer_kwarg_unpack_for_statement: Callable[
         ..., tuple[list[tuple[str, AbstractValue]], list[tuple[str, Expr]], TypeEnv]
     ]
@@ -166,9 +164,7 @@ class StopIterationPrefix:
             for arg_expr in expr.args:
                 if expr_may_raise(arg_expr, current):
                     return apply_inner(arg_expr, current)
-                expanded, expanded_exprs, current = infer_arg(
-                    arg_expr, current
-                )
+                expanded, expanded_exprs, current = infer_arg(arg_expr, current)
                 args.extend(expanded)
                 arg_exprs.extend(expanded_exprs)
             kwargs: list[tuple[str, AbstractValue]] = []
@@ -176,18 +172,14 @@ class StopIterationPrefix:
             for name, kwarg_expr in expr.kwargs:
                 if expr_may_raise(kwarg_expr, current):
                     return apply_inner(kwarg_expr, current)
-                name, arg, stable_expr, current = infer_kwarg(
-                    name, kwarg_expr, current
-                )
+                name, arg, stable_expr, current = infer_kwarg(name, kwarg_expr, current)
                 kwargs.append((name, arg))
                 kwarg_exprs.append((name, stable_expr))
             for kwarg_unpack in expr.kwarg_unpacks:
                 unpack_value = kwstar_value(kwarg_unpack)
                 if expr_may_raise(unpack_value, current):
                     return apply_inner(unpack_value, current)
-                expanded, expanded_exprs, current = (
-                    infer_unpack(kwarg_unpack, current)
-                )
+                expanded, expanded_exprs, current = infer_unpack(kwarg_unpack, current)
                 kwargs.extend(expanded)
                 kwarg_exprs.extend(expanded_exprs)
             return apply_call_effects(
@@ -223,9 +215,7 @@ class StopIterationPrefix:
             for arg_expr in expr.args:
                 if expr_may_raise(arg_expr, current):
                     return apply_inner(arg_expr, current)
-                expanded, expanded_exprs, current = infer_arg(
-                    arg_expr, current
-                )
+                expanded, expanded_exprs, current = infer_arg(arg_expr, current)
                 args.extend(expanded)
                 arg_exprs.extend(expanded_exprs)
             kwargs: list[tuple[str, AbstractValue]] = []
@@ -233,23 +223,17 @@ class StopIterationPrefix:
             for name, kwarg_expr in expr.kwargs:
                 if expr_may_raise(kwarg_expr, current):
                     return apply_inner(kwarg_expr, current)
-                name, arg, stable_expr, current = infer_kwarg(
-                    name, kwarg_expr, current
-                )
+                name, arg, stable_expr, current = infer_kwarg(name, kwarg_expr, current)
                 kwargs.append((name, arg))
                 kwarg_exprs.append((name, stable_expr))
             for kwarg_unpack in expr.kwarg_unpacks:
                 unpack_value = kwstar_value(kwarg_unpack)
                 if expr_may_raise(unpack_value, current):
                     return apply_inner(unpack_value, current)
-                expanded, expanded_exprs, current = (
-                    infer_unpack(kwarg_unpack, current)
-                )
+                expanded, expanded_exprs, current = infer_unpack(kwarg_unpack, current)
                 kwargs.extend(expanded)
                 kwarg_exprs.extend(expanded_exprs)
-            call_receiver = surface_receiver(
-                receiver, current, expr.method_name
-            )
+            call_receiver = surface_receiver(receiver, current, expr.method_name)
             return apply_method_effects(
                 expr,
                 tuple(arg_exprs),
@@ -276,17 +260,13 @@ class StopIterationPrefix:
             current = env
             if expr_may_raise(expr.callable_expr, current):
                 return apply_inner(expr.callable_expr, current)
-            callable_value, current = infer_expr(
-                expr.callable_expr, current
-            )
+            callable_value, current = infer_expr(expr.callable_expr, current)
             args: list[AbstractValue] = []
             arg_exprs: list[Expr] = []
             for arg_expr in expr.args:
                 if expr_may_raise(arg_expr, current):
                     return apply_inner(arg_expr, current)
-                expanded, expanded_exprs, current = infer_arg(
-                    arg_expr, current
-                )
+                expanded, expanded_exprs, current = infer_arg(arg_expr, current)
                 args.extend(expanded)
                 arg_exprs.extend(expanded_exprs)
             kwargs: list[tuple[str, AbstractValue]] = []
@@ -294,18 +274,14 @@ class StopIterationPrefix:
             for name, kwarg_expr in expr.kwargs:
                 if expr_may_raise(kwarg_expr, current):
                     return apply_inner(kwarg_expr, current)
-                name, arg, stable_expr, current = infer_kwarg(
-                    name, kwarg_expr, current
-                )
+                name, arg, stable_expr, current = infer_kwarg(name, kwarg_expr, current)
                 kwargs.append((name, arg))
                 kwarg_exprs.append((name, stable_expr))
             for kwarg_unpack in expr.kwarg_unpacks:
                 unpack_value = kwstar_value(kwarg_unpack)
                 if expr_may_raise(unpack_value, current):
                     return apply_inner(unpack_value, current)
-                expanded, expanded_exprs, current = (
-                    infer_unpack(kwarg_unpack, current)
-                )
+                expanded, expanded_exprs, current = infer_unpack(kwarg_unpack, current)
                 kwargs.extend(expanded)
                 kwarg_exprs.extend(expanded_exprs)
             return apply_invoke(
@@ -337,9 +313,7 @@ class StopIterationPrefix:
             for arg_expr in expr.args:
                 if expr_may_raise(arg_expr, current):
                     return apply_inner(arg_expr, current)
-                expanded, expanded_exprs, current = infer_arg(
-                    arg_expr, current
-                )
+                expanded, expanded_exprs, current = infer_arg(arg_expr, current)
                 args.extend(expanded)
                 arg_exprs.extend(expanded_exprs)
             kwargs: list[tuple[str, AbstractValue]] = []
@@ -347,18 +321,14 @@ class StopIterationPrefix:
             for name, kwarg_expr in expr.kwargs:
                 if expr_may_raise(kwarg_expr, current):
                     return apply_inner(kwarg_expr, current)
-                name, arg, stable_expr, current = infer_kwarg(
-                    name, kwarg_expr, current
-                )
+                name, arg, stable_expr, current = infer_kwarg(name, kwarg_expr, current)
                 kwargs.append((name, arg))
                 kwarg_exprs.append((name, stable_expr))
             for kwarg_unpack in expr.kwarg_unpacks:
                 unpack_value = kwstar_value(kwarg_unpack)
                 if expr_may_raise(unpack_value, current):
                     return apply_inner(unpack_value, current)
-                expanded, expanded_exprs, current = (
-                    infer_unpack(kwarg_unpack, current)
-                )
+                expanded, expanded_exprs, current = infer_unpack(kwarg_unpack, current)
                 kwargs.extend(expanded)
                 kwarg_exprs.extend(expanded_exprs)
             value = infer_object(
@@ -394,9 +364,7 @@ class StopIterationPrefix:
             for arg_expr in expr.args:
                 if expr_may_raise(arg_expr, current):
                     return apply_inner(arg_expr, current)
-                expanded, expanded_exprs, current = infer_arg(
-                    arg_expr, current
-                )
+                expanded, expanded_exprs, current = infer_arg(arg_expr, current)
                 args.extend(expanded)
                 arg_exprs.extend(expanded_exprs)
             kwargs: list[tuple[str, AbstractValue]] = []
@@ -404,23 +372,17 @@ class StopIterationPrefix:
             for name, kwarg_expr in expr.kwargs:
                 if expr_may_raise(kwarg_expr, current):
                     return apply_inner(kwarg_expr, current)
-                name, arg, stable_expr, current = infer_kwarg(
-                    name, kwarg_expr, current
-                )
+                name, arg, stable_expr, current = infer_kwarg(name, kwarg_expr, current)
                 kwargs.append((name, arg))
                 kwarg_exprs.append((name, stable_expr))
             for kwarg_unpack in expr.kwarg_unpacks:
                 unpack_value = kwstar_value(kwarg_unpack)
                 if expr_may_raise(unpack_value, current):
                     return apply_inner(unpack_value, current)
-                expanded, expanded_exprs, current = (
-                    infer_unpack(kwarg_unpack, current)
-                )
+                expanded, expanded_exprs, current = infer_unpack(kwarg_unpack, current)
                 kwargs.extend(expanded)
                 kwarg_exprs.extend(expanded_exprs)
-            new_expr = NewObject(
-                expr.class_name, expr.args, expr.kwargs, expr.kwarg_unpacks
-            )
+            new_expr = NewObject(expr.class_name, expr.args, expr.kwargs, expr.kwarg_unpacks)
             value = infer_object(
                 new_expr,
                 args,
@@ -442,9 +404,7 @@ class StopIterationPrefix:
             )
             if expr_may_raise(expr.placement, current):
                 return apply_inner(expr.placement, current)
-            _, current, _, _ = infer_placement(
-                expr.placement, current
-            )
+            _, current, _, _ = infer_placement(expr.placement, current)
             return current
 
     def _apply_conditional_stop_iteration_prefix(
@@ -460,23 +420,15 @@ class StopIterationPrefix:
             apply_inner = self._apply_stop_iteration_prefix_effects_inner  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
             if condition_may_raise(expr.condition, env):
                 return apply_condition(expr.condition, env)
-            condition_value, condition_env = infer_expr(
-                expr.condition, env
-            )
-            true_env, false_env = refine_condition(
-                expr.condition, condition_value, condition_env
-            )
+            condition_value, condition_env = infer_expr(expr.condition, env)
+            true_env, false_env = refine_condition(expr.condition, condition_value, condition_env)
             result = TypeEnv.unreachable()
-            if true_env.reachable and expr_may_raise(
-                expr.true_expr, true_env
-            ):
+            if true_env.reachable and expr_may_raise(expr.true_expr, true_env):
                 result = result.join(
                     apply_inner(expr.true_expr, true_env),
                     max_members=self.max_variant_members,
                 )
-            if false_env.reachable and expr_may_raise(
-                expr.false_expr, false_env
-            ):
+            if false_env.reachable and expr_may_raise(expr.false_expr, false_env):
                 result = result.join(
                     apply_inner(expr.false_expr, false_env),
                     max_members=self.max_variant_members,
@@ -498,16 +450,10 @@ class StopIterationPrefix:
                 return apply_condition(expr.left, env)
             left_value, left_out = infer_expr(expr.left, env)
             if expr.op == "and":
-                right_env, _ = refine_condition(
-                    expr.left, left_value, left_out
-                )
+                right_env, _ = refine_condition(expr.left, left_value, left_out)
             else:
-                _, right_env = refine_condition(
-                    expr.left, left_value, left_out
-                )
-            if right_env.reachable and expr_may_raise(
-                expr.right, right_env
-            ):
+                _, right_env = refine_condition(expr.left, left_value, left_out)
+            if right_env.reachable and expr_may_raise(expr.right, right_env):
                 return apply_inner(expr.right, right_env)
             return env
 

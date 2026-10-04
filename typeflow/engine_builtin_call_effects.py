@@ -33,9 +33,7 @@ class _BuiltinCallEffectsHost(Protocol):
     _apply_unknown_external_call_effects: Callable[..., TypeEnv]
     _complete_call_args: Callable[..., list[AbstractValue] | None]
     _complete_call_exprs: Callable[..., tuple[Expr | None, ...] | None]
-    _function_call_narrowed_candidates: Callable[
-        ..., tuple[list[AbstractValue], ...]
-    ]
+    _function_call_narrowed_candidates: Callable[..., tuple[list[AbstractValue], ...]]
     _specialize_function: Callable[[FunctionDef, list[AbstractValue]], FunctionDef]
     _record_generic_specialization: Callable[..., None]
     _function_may_raise_stop_iteration: Callable[[FunctionDef], bool]
@@ -295,12 +293,18 @@ class BuiltinCallEffects:
         """应用 sorted 的 iterable、reverse 与 key callback effects。"""
         sorted_key_reverse_args = self._sorted_key_reverse_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         arg_expr_for_value_slot = self._arg_expr_for_value_slot  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_bool_like_stop_prefix_and_normal_effects = self._apply_bool_like_stop_prefix_and_normal_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_bool_like_stop_prefix_and_normal_effects = (
+            self._apply_bool_like_stop_prefix_and_normal_effects
+        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         apply_bool_like_value_effects = self._apply_bool_like_value_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         read_ref_like_value = self._read_ref_like_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        iterable_consumption_may_raise_stop_iteration = self._iterable_consumption_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        iterable_consumption_may_raise_stop_iteration = (
+            self._iterable_consumption_may_raise_stop_iteration
+        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         apply_iterable_consumption_effects = self._apply_iterable_consumption_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        sort_key_callback_may_raise_stop_iteration = self._sort_key_callback_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        sort_key_callback_may_raise_stop_iteration = (
+            self._sort_key_callback_may_raise_stop_iteration
+        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         apply_sort_key_callback_effects = self._apply_sort_key_callback_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         try:
             iterable, key, reverse = sorted_key_reverse_args(args)
@@ -328,11 +332,8 @@ class BuiltinCallEffects:
             branch = TypeEnv.unreachable()
         if arg_exprs:
             iterable_value = read_ref_like_value(iterable, current)
-            if (
-                stop_iteration_only
-                and iterable_consumption_may_raise_stop_iteration(
-                    iterable_value, current
-                )
+            if stop_iteration_only and iterable_consumption_may_raise_stop_iteration(
+                iterable_value, current
             ):
                 branch = branch.join(
                     apply_iterable_consumption_effects(
@@ -343,14 +344,10 @@ class BuiltinCallEffects:
                     ),
                     max_members=self.max_variant_members,
                 )
-            current = apply_iterable_consumption_effects(
-                arg_exprs[0], iterable_value, current
-            )
+            current = apply_iterable_consumption_effects(arg_exprs[0], iterable_value, current)
         if stop_iteration_only:
             iterable_value = read_ref_like_value(iterable, current)
-            if sort_key_callback_may_raise_stop_iteration(
-                "sorted", key, iterable_value, current
-            ):
+            if sort_key_callback_may_raise_stop_iteration("sorted", key, iterable_value, current):
                 branch = branch.join(
                     apply_sort_key_callback_effects(
                         "sorted",
@@ -386,9 +383,7 @@ class BuiltinCallEffects:
         read_ref_like_value = self._read_ref_like_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         apply_min_max_key_callback_effects = self._apply_min_max_key_callback_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         try:
-            candidates, key, _, is_single_iterable = min_max_call_parts(
-                name, args
-            )
+            candidates, key, _, is_single_iterable = min_max_call_parts(name, args)
         except TypeFlowError:
             return env
         current = env
@@ -428,7 +423,9 @@ class BuiltinCallEffects:
         stop_iteration_only: bool,
     ) -> TypeEnv:
         """应用按参数索引声明的 builtin iterable consumption effects。"""
-        apply_iterable_consumption_stop_prefix_and_normal_effects = self._apply_iterable_consumption_stop_prefix_and_normal_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_iterable_consumption_stop_prefix_and_normal_effects = (
+            self._apply_iterable_consumption_stop_prefix_and_normal_effects
+        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         read_ref_like_value = self._read_ref_like_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         apply_iterable_consumption_effects = self._apply_iterable_consumption_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         current = env
@@ -437,26 +434,18 @@ class BuiltinCallEffects:
             for index in consumed_indices:
                 if index >= len(args):
                     continue
-                iterable_expr = (
-                    arg_exprs[index] if index < len(arg_exprs) else Literal(index)
+                iterable_expr = arg_exprs[index] if index < len(arg_exprs) else Literal(index)
+                stopped, current = apply_iterable_consumption_stop_prefix_and_normal_effects(
+                    iterable_expr,
+                    read_ref_like_value(args[index], current),
+                    current,
                 )
-                stopped, current = (
-                    apply_iterable_consumption_stop_prefix_and_normal_effects(
-                        iterable_expr,
-                        read_ref_like_value(args[index], current),
-                        current,
-                    )
-                )
-                branch = branch.join(
-                    stopped, max_members=self.max_variant_members
-                )
+                branch = branch.join(stopped, max_members=self.max_variant_members)
             return branch if branch.reachable else env
         for index in consumed_indices:
             if index >= len(args):
                 continue
-            iterable_expr = (
-                arg_exprs[index] if index < len(arg_exprs) else Literal(index)
-            )
+            iterable_expr = arg_exprs[index] if index < len(arg_exprs) else Literal(index)
             current = apply_iterable_consumption_effects(
                 iterable_expr,
                 read_ref_like_value(args[index], current),
@@ -474,7 +463,9 @@ class BuiltinCallEffects:
         stop_iteration_only: bool = False,
     ) -> TypeEnv:
         print_call_parts = self._print_call_parts  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        dunder_backed_builtin_value_may_raise_stop_iteration = self._dunder_backed_builtin_value_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        dunder_backed_builtin_value_may_raise_stop_iteration = (
+            self._dunder_backed_builtin_value_may_raise_stop_iteration
+        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         apply_dunder_backed_builtin_call_effects = self._apply_dunder_backed_builtin_call_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         ordinary_args, _, _ = print_call_parts(args)
         ordinary_exprs = arg_exprs[: len(ordinary_args)]

@@ -139,7 +139,9 @@ class CallableStopIteration:
         infer_builtin_method = self._infer_builtin_method  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         normalize_builtin_method_expr_kwargs = self._normalize_builtin_method_expr_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         builtin_readonly_may_raise = self._builtin_readonly_method_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        builtin_iterable_consumption_may_raise = self._builtin_method_iterable_consumption_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        builtin_iterable_consumption_may_raise = (
+            self._builtin_method_iterable_consumption_may_raise_stop_iteration
+        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         dispatch_classes_for_type = self._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         lookup_method_layers = self._lookup_method_layers  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         substitute_method_for_receiver_type = self._substitute_method_for_receiver_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
@@ -233,13 +235,9 @@ class CallableStopIteration:
                 # builtin 形状不适用时继续尝试用户定义方法分派。
                 member_builtin_arg_exprs = None
             for class_def in dispatch_classes_for_type(typ):
-                for method_owner, methods in lookup_method_layers(
-                    class_def, expr.method_name
-                ):
+                for method_owner, methods in lookup_method_layers(class_def, expr.method_name):
                     for method in methods:
-                        method = substitute_method_for_receiver_type(
-                            method, typ, method_owner
-                        )
+                        method = substitute_method_for_receiver_type(method, typ, method_owner)
                         if not method_expects_receiver(method):
                             ordered = complete_call_args(method.params, args, kwargs, current)
                             ordered_exprs = complete_call_exprs(
@@ -297,7 +295,9 @@ class CallableStopIteration:
         normalize_builtin_method_kwargs = self._normalize_builtin_method_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         infer_builtin_method = self._infer_builtin_method  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         normalize_builtin_method_expr_kwargs = self._normalize_builtin_method_expr_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        builtin_iterable_consumption_may_raise = self._builtin_method_iterable_consumption_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        builtin_iterable_consumption_may_raise = (
+            self._builtin_method_iterable_consumption_may_raise_stop_iteration
+        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         type_object_value_members = self._type_object_value_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         type_object_dispatch_classes_for_target = self._type_object_dispatch_classes_for_target  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         lookup_method_layers = self._lookup_method_layers  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
@@ -340,9 +340,7 @@ class CallableStopIteration:
             for class_def in type_object_dispatch_classes_for_target(target):
                 for method_owner, methods in lookup_method_layers(class_def, method_name):
                     for method in methods:
-                        method = substitute_method_for_receiver_type(
-                            method, target, method_owner
-                        )
+                        method = substitute_method_for_receiver_type(method, target, method_owner)
                         if method_expects_receiver(method):
                             continue
                         ordered = complete_call_args(method.params, args, kwargs, current)
@@ -432,9 +430,7 @@ class CallableStopIteration:
                     return True
                 function, _ = lambda_def
                 ordered = complete_call_args(function.params, args, kwargs, current)
-                ordered_exprs = complete_call_exprs(
-                    function.params, tuple(arg_exprs), kwarg_exprs
-                )
+                ordered_exprs = complete_call_exprs(function.params, tuple(arg_exprs), kwarg_exprs)
                 if ordered is None or ordered_exprs is None:
                     continue
                 narrowed_args = narrow_or_bind_args_for_params(
@@ -504,9 +500,7 @@ class CallableStopIteration:
                     else init
                 )
                 ordered = complete_call_args(candidate.params[1:], args, kwargs, env)
-                ordered_exprs = complete_call_exprs(
-                    candidate.params[1:], arg_exprs, kwarg_exprs
-                )
+                ordered_exprs = complete_call_exprs(candidate.params[1:], arg_exprs, kwarg_exprs)
                 if ordered is None or ordered_exprs is None:
                     continue
                 prepared_candidates = prepare_method_call_candidates(

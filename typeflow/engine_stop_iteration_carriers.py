@@ -249,7 +249,9 @@ class StopIterationCarriers:
         condition: bool,
     ) -> bool:
         condition_may_raise_stop_iteration = self._condition_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        stop_iteration_carrier_may_raise_stop_iteration = self._stop_iteration_carrier_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        stop_iteration_carrier_may_raise_stop_iteration = (
+            self._stop_iteration_carrier_may_raise_stop_iteration
+        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if condition and isinstance(carrier, Expr):
             return condition_may_raise_stop_iteration(carrier, env)
         return stop_iteration_carrier_may_raise_stop_iteration(carrier, env)
@@ -261,7 +263,9 @@ class StopIterationCarriers:
         *,
         condition: bool,
     ) -> TypeEnv:
-        apply_condition_stop_iteration_prefix_effects = self._apply_condition_stop_iteration_prefix_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_condition_stop_iteration_prefix_effects = (
+            self._apply_condition_stop_iteration_prefix_effects
+        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         apply_stop_iteration_prefix_effects = self._apply_stop_iteration_prefix_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if condition and isinstance(carrier, Expr):
             return apply_condition_stop_iteration_prefix_effects(carrier, env)
@@ -274,7 +278,9 @@ class StopIterationCarriers:
     ) -> bool:
         expr_may_raise_stop_iteration = self._expr_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         infer_expr_for_statement = self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        dunder_backed_builtin_value_may_raise_stop_iteration = self._dunder_backed_builtin_value_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        dunder_backed_builtin_value_may_raise_stop_iteration = (
+            self._dunder_backed_builtin_value_may_raise_stop_iteration
+        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if expr_may_raise_stop_iteration(expr, env):
             return True
         if env is None:
@@ -292,10 +298,14 @@ class StopIterationCarriers:
     ) -> bool:
         expr_may_raise_stop_iteration = self._expr_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         conditional_expr_may_raise_stop_iteration = self._conditional_expr_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        short_circuit_boolop_may_raise_stop_iteration = self._short_circuit_boolop_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        short_circuit_boolop_may_raise_stop_iteration = (
+            self._short_circuit_boolop_may_raise_stop_iteration
+        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         binop_may_raise_stop_iteration = self._binop_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         unaryop_may_raise_stop_iteration = self._unaryop_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        match_pattern_literals_may_raise_stop_iteration = self._match_pattern_literals_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        match_pattern_literals_may_raise_stop_iteration = (
+            self._match_pattern_literals_may_raise_stop_iteration
+        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         index_access_may_raise_stop_iteration = self._index_access_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         infer_expr_for_statement = self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if isinstance(expr, (Call, MethodCall, Invoke, NewObject, PlacementNew)):
@@ -303,9 +313,9 @@ class StopIterationCarriers:
                 self, expr, env, expr_may_raise_stop_iteration
             )
         if isinstance(expr, PlacementArray):
-            return expr_may_raise_stop_iteration(
-                expr.array, env
-            ) or expr_may_raise_stop_iteration(expr.placement, env)
+            return expr_may_raise_stop_iteration(expr.array, env) or expr_may_raise_stop_iteration(
+                expr.placement, env
+            )
         if isinstance(expr, ConditionalExpr):
             return conditional_expr_may_raise_stop_iteration(expr, env)
         if isinstance(expr, BinOp):
@@ -321,17 +331,12 @@ class StopIterationCarriers:
                 expr.operand, env
             ) or unaryop_may_raise_stop_iteration(expr, env)
         if isinstance(expr, (ListLiteral, SetLiteral, TupleLiteral)):
-            return any(
-                expr_may_raise_stop_iteration(element, env) for element in expr.elements
-            )
+            return any(expr_may_raise_stop_iteration(element, env) for element in expr.elements)
         if isinstance(expr, ArrayLiteral):
-            return any(
-                expr_may_raise_stop_iteration(element, env) for element in expr.elements
-            )
+            return any(expr_may_raise_stop_iteration(element, env) for element in expr.elements)
         if isinstance(expr, DictLiteral):
             return any(
-                expr_may_raise_stop_iteration(key, env)
-                or expr_may_raise_stop_iteration(value, env)
+                expr_may_raise_stop_iteration(key, env) or expr_may_raise_stop_iteration(value, env)
                 for key, value in expr.entries
             )
         if isinstance(expr, FieldAccess):
@@ -561,9 +566,7 @@ class StopIterationCarriers:
                     if prepared is None:
                         continue
                     specialized, narrowed_receiver, _ = prepared
-                    if stop_iteration_only and not function_may_raise_stop_iteration(
-                        specialized
-                    ):
+                    if stop_iteration_only and not function_may_raise_stop_iteration(specialized):
                         continue
                     call_args = [narrowed_receiver]
                     key = FunctionKey(

@@ -47,7 +47,9 @@ def _apply_definite_index_field_writes(
     materialize_summary_return = host._materialize_summary_return  # pyright: ignore[reportPrivateUsage] 跨模块 contract
     summary_effect_index_value = host._summary_effect_index_value  # pyright: ignore[reportPrivateUsage] 跨模块 contract
     summary_effect_index_is_unknown = host._summary_effect_index_is_unknown  # pyright: ignore[reportPrivateUsage] 跨模块 contract
-    maybe_update_unknown_index_field_static_facts = host._maybe_update_unknown_index_field_static_facts  # pyright: ignore[reportPrivateUsage] 跨模块 contract
+    maybe_update_unknown_index_field_static_facts = (
+        host._maybe_update_unknown_index_field_static_facts
+    )  # pyright: ignore[reportPrivateUsage] 跨模块 contract
     existing_static_index_fact = host._existing_static_index_fact  # pyright: ignore[reportPrivateUsage] 跨模块 contract
     assign_value_field_path = host._assign_value_field_path  # pyright: ignore[reportPrivateUsage] 跨模块 contract
     for (
@@ -101,7 +103,9 @@ def _apply_maybe_index_field_writes(
     materialize_summary_return = host._materialize_summary_return  # pyright: ignore[reportPrivateUsage] 跨模块 contract
     summary_effect_index_value = host._summary_effect_index_value  # pyright: ignore[reportPrivateUsage] 跨模块 contract
     summary_effect_index_is_unknown = host._summary_effect_index_is_unknown  # pyright: ignore[reportPrivateUsage] 跨模块 contract
-    maybe_update_unknown_index_field_static_facts = host._maybe_update_unknown_index_field_static_facts  # pyright: ignore[reportPrivateUsage] 跨模块 contract
+    maybe_update_unknown_index_field_static_facts = (
+        host._maybe_update_unknown_index_field_static_facts
+    )  # pyright: ignore[reportPrivateUsage] 跨模块 contract
     existing_static_index_fact = host._existing_static_index_fact  # pyright: ignore[reportPrivateUsage] 跨模块 contract
     lookup_value_field_path = host._lookup_value_field_path  # pyright: ignore[reportPrivateUsage] 跨模块 contract
     assign_value_field_path = host._assign_value_field_path  # pyright: ignore[reportPrivateUsage] 跨模块 contract

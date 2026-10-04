@@ -135,9 +135,7 @@ class LvalueCleanup:
         if receiver is None:
             raise TypeFlowError("reference target is not statically known")
         check_index_assignable(receiver, index, value, allow_tuple_index_assignment=True)
-        updated_receiver = indexed_receiver_value_after_assignment(
-            receiver, index, value, env
-        )
+        updated_receiver = indexed_receiver_value_after_assignment(receiver, index, value, env)
         return assign_lvalue_owner_value(owner, updated_receiver, env)
 
     def _clear_value_index_lvalue_target(
@@ -177,9 +175,7 @@ class LvalueCleanup:
             declared_type=receiver.storage_type,
             storage_type=receiver.storage_type,
         )
-        updated_env = update_static_index_fact(
-            Name(temp_name), receiver, index, value, temp_env
-        )
+        updated_env = update_static_index_fact(Name(temp_name), receiver, index, value, temp_env)
         updated = updated_env.lookup(temp_name)
         return updated.value if updated is not None else receiver
 
@@ -193,7 +189,9 @@ class LvalueCleanup:
             owner_parts = cast(tuple[object, ...], owner)
             kind = owner_parts[0]
             if kind == "object" and len(owner_parts) == 3 and isinstance(owner_parts[1], tuple):
-                object_ids = frozenset(str(item) for item in cast(tuple[object, ...], owner_parts[1]))
+                object_ids = frozenset(
+                    str(item) for item in cast(tuple[object, ...], owner_parts[1])
+                )
                 current = env
                 for _name, binding in sorted(current.bindings.items()):
                     if not binding.value.object_ids & object_ids:
@@ -278,9 +276,7 @@ class LvalueCleanup:
             )
         return env
 
-    def _deleted_slot_value(
-        self: _LvalueCleanupHost, value: AbstractValue
-    ) -> AbstractValue:
+    def _deleted_slot_value(self: _LvalueCleanupHost, value: AbstractValue) -> AbstractValue:
         return replace(
             value,
             const_value=DELETED_CONST,
@@ -344,9 +340,7 @@ class LvalueCleanup:
         _, next_env = infer_expr_for_statement(stmt.expr, env)
         return next_env
 
-    def _bind_for_iter(
-        self: _LvalueCleanupHost, stmt: ForIterBinding, env: TypeEnv
-    ) -> TypeEnv:
+    def _bind_for_iter(self: _LvalueCleanupHost, stmt: ForIterBinding, env: TypeEnv) -> TypeEnv:
         infer_expr_for_statement = self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         static_iterable_entries = self._static_iterable_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         assign_value_to_target = self._assign_value_to_target  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
@@ -501,9 +495,7 @@ class LvalueCleanup:
         tuple_target_element_sets = self._tuple_target_element_sets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         distribute_tuple_local_ref_targets = self._distribute_tuple_local_ref_targets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         distribute_tuple_contained_object_ids = self._distribute_tuple_contained_object_ids  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        element_sets = tuple_target_element_sets(
-            element_value.type_set, arity, context=context
-        )
+        element_sets = tuple_target_element_sets(element_value.type_set, arity, context=context)
         values = [
             AbstractValue.from_type_set(element_set, origin=context) for element_set in element_sets
         ]

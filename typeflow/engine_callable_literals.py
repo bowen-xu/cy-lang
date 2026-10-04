@@ -52,9 +52,7 @@ class _CallableLiteralsHost(Protocol):
 
     def _value_needs_static_tuple_fact(self, value: AbstractValue) -> bool: ...
 
-    def _tuple_const_from_values(
-        self, values: Iterable[AbstractValue]
-    ) -> object: ...
+    def _tuple_const_from_values(self, values: Iterable[AbstractValue]) -> object: ...
 
     def _callable_params_with_expected(
         self,
@@ -103,9 +101,7 @@ class CallableLiterals:
             return frozenset()
         return values_contained_object_ids((value for _, value in entries), env)
 
-    def _value_needs_static_tuple_fact(
-        self: _CallableLiteralsHost, value: AbstractValue
-    ) -> bool:
+    def _value_needs_static_tuple_fact(self: _CallableLiteralsHost, value: AbstractValue) -> bool:
         return bool(
             value.object_ids
             or value.contained_object_ids
@@ -129,9 +125,7 @@ class CallableLiterals:
             return ("tuple_static", runtime_const, element_values)
         return runtime_const
 
-    def _container_site_id(
-        self: _CallableLiteralsHost, expr: Expr, prefix: str
-    ) -> str:
+    def _container_site_id(self: _CallableLiteralsHost, expr: Expr, prefix: str) -> str:
         container_sites = self._container_sites  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         next_container_site = self._next_container_site  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         site_key = id(expr)
@@ -294,9 +288,7 @@ class CallableLiterals:
             return None
         return str(expected_return)
 
-    def _lambda_capture_names(
-        self: _CallableLiteralsHost, expr: LambdaExpr
-    ) -> frozenset[str]:
+    def _lambda_capture_names(self: _CallableLiteralsHost, expr: LambdaExpr) -> frozenset[str]:
         bound = {param.name for param in expr.params}
         return free_names_in_statements(expr.body, bound=bound)
 

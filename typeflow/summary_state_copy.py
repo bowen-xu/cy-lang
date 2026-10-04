@@ -26,12 +26,8 @@ def copy_summary_effect_state(
     target.param_index_field_writes = source.param_index_field_writes
     target.maybe_param_index_field_writes = source.maybe_param_index_field_writes
     target.param_field_index_field_writes = source.param_field_index_field_writes
-    target.maybe_param_field_index_field_writes = (
-        source.maybe_param_field_index_field_writes
-    )
-    target.maybe_param_contained_field_writes = (
-        source.maybe_param_contained_field_writes
-    )
+    target.maybe_param_field_index_field_writes = source.maybe_param_field_index_field_writes
+    target.maybe_param_contained_field_writes = source.maybe_param_contained_field_writes
     target.return_field_writes = source.return_field_writes
     target.maybe_return_field_writes = source.maybe_return_field_writes
     target.param_deletes = source.param_deletes
@@ -45,6 +41,4 @@ def copy_summary_effect_state(
     target.maybe_param_index_deletes = source.maybe_param_index_deletes
     target.maybe_param_field_index_deletes = source.maybe_param_field_index_deletes
     target.maybe_param_index_field_deletes = source.maybe_param_index_field_deletes
-    target.maybe_param_field_index_field_deletes = (
-        source.maybe_param_field_index_field_deletes
-    )
+    target.maybe_param_field_index_field_deletes = source.maybe_param_field_index_field_deletes

@@ -48,9 +48,7 @@ class _SummaryEffectApplicationHost(Protocol):
     _update_static_index_fact: Callable[
         [Expr, AbstractValue, AbstractValue, AbstractValue, TypeEnv], TypeEnv
     ]
-    _existing_static_index_fact: Callable[
-        [AbstractValue, AbstractValue], AbstractValue | None
-    ]
+    _existing_static_index_fact: Callable[[AbstractValue, AbstractValue], AbstractValue | None]
     _field_path_expr: Callable[[Expr, tuple[str, ...]], Expr]
     _lookup_value_field_path: Callable[
         [AbstractValue, tuple[str, ...], TypeEnv], AbstractValue | None
@@ -213,9 +211,7 @@ class SummaryEffectApplication(SummaryEffectBindingPhase):
         field_path: tuple[str, ...],
         value: AbstractValue,
         deleted_param_field_write_slots: set[tuple[int, str]],
-        deleted_param_field_index_write_slots: set[
-            tuple[int, tuple[str, ...], object]
-        ],
+        deleted_param_field_index_write_slots: set[tuple[int, tuple[str, ...], object]],
         *,
         maybe: bool,
         materialization_site: str | None,
@@ -234,9 +230,7 @@ class SummaryEffectApplication(SummaryEffectBindingPhase):
             ) in deleted_param_field_index_write_slots:
                 return env
 
-        receiver_expr = (
-            arg_exprs[index] if index < len(arg_exprs) else Literal(None)
-        )
+        receiver_expr = arg_exprs[index] if index < len(arg_exprs) else Literal(None)
         receiver = self.infer_expr(receiver_expr, delete_lookup_env)
         container = self._lookup_value_field_path(  # pyright: ignore[reportPrivateUsage] 跨界
             receiver, container_path, delete_lookup_env

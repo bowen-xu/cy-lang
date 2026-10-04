@@ -236,9 +236,7 @@ class TypeObjectBuiltins:
             key_type = str(typ.args[0])
             value_type = str(typ.args[1])
         return (
-            AbstractValue.of_type(
-                key_type, const_value=pair[0], origin="dict constructor key"
-            ),
+            AbstractValue.of_type(key_type, const_value=pair[0], origin="dict constructor key"),
             AbstractValue.of_type(
                 value_type,
                 const_value=pair[1],
@@ -307,7 +305,9 @@ class TypeObjectBuiltins:
         call_site: str | None = None,
     ) -> AbstractValue:
         type_object_constructible_primitive_types = self._type_object_constructible_primitive_types  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_type_object_primitive_constructor_call = self._infer_type_object_primitive_constructor_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_type_object_primitive_constructor_call = (
+            self._infer_type_object_primitive_constructor_call
+        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         type_object_constructible_class_names = self._type_object_constructible_class_names  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         infer_new_object_with_values = self._infer_new_object_with_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         result = AbstractValue.bottom()
@@ -391,7 +391,9 @@ class TypeObjectBuiltins:
         primitive_zero_const = self._primitive_zero_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         is_interface_type = self._is_interface_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         type_object_dispatch_classes_for_target = self._type_object_dispatch_classes_for_target  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        constructible_class_name_for_type_object_target = self._constructible_class_name_for_type_object_target  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        constructible_class_name_for_type_object_target = (
+            self._constructible_class_name_for_type_object_target
+        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         lookup_class_by_name = self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         class_names: list[str] = []
         invalid: list[str] = []
@@ -473,9 +475,7 @@ class TypeObjectBuiltins:
             return None if entries is None else len(entries)
         if typ.kind == TypeKind.SET:
             entries = static_list_entries(value)
-            if entries is None or any(
-                static_set_entry_maybe_present(entry) for entry in entries
-            ):
+            if entries is None or any(static_set_entry_maybe_present(entry) for entry in entries):
                 return None
             return len(entries)
         if typ.kind == TypeKind.ARRAY:
@@ -509,9 +509,7 @@ class TypeObjectBuiltins:
             return len(value.const_value.encode("utf-8"))
         return None
 
-    def _static_iter_len_value(
-        self: _TypeObjectBuiltinsHost, value: AbstractValue
-    ) -> int | None:
+    def _static_iter_len_value(self: _TypeObjectBuiltinsHost, value: AbstractValue) -> int | None:
         static_iter_entries = self._static_iter_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         entries = static_iter_entries(value)
         if entries is not None:

@@ -89,9 +89,7 @@ class _ValueCoercionHost(Protocol):
         allow_storage_container_variance: bool = False,
     ) -> bool: ...
 
-    def _type_equivalent_for_overlap(
-        self, left_type: TypeKey, right_type: TypeKey
-    ) -> bool: ...
+    def _type_equivalent_for_overlap(self, left_type: TypeKey, right_type: TypeKey) -> bool: ...
 
     def _type_object_storage_coercion_preserves_witness(
         self, actual: TypeSet, expected_members: tuple[TypeKey, ...]
@@ -101,13 +99,9 @@ class _ValueCoercionHost(Protocol):
         self, actual_target: TypeKey, expected_target: TypeKey
     ) -> bool: ...
 
-    def _callable_id_assignable_to_type(
-        self, callable_id: str, expected_type: TypeKey
-    ) -> bool: ...
+    def _callable_id_assignable_to_type(self, callable_id: str, expected_type: TypeKey) -> bool: ...
 
-    def _abstract_value_for_callable_param_type(
-        self, param_type: TypeKey
-    ) -> AbstractValue: ...
+    def _abstract_value_for_callable_param_type(self, param_type: TypeKey) -> AbstractValue: ...
 
     def _coerce_numeric_literal_to_declared_primitive(
         self, expected_members: tuple[TypeKey, ...], actual: AbstractValue
@@ -179,7 +173,9 @@ class ValueCoercion:
     ) -> AbstractValue | None:
         annotation_members = self._annotation_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         type_set_assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        type_object_storage_coercion_preserves_witness = self._type_object_storage_coercion_preserves_witness  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_object_storage_coercion_preserves_witness = (
+            self._type_object_storage_coercion_preserves_witness
+        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         expected_members = annotation_members(expected)
         if not expected_members or any(
             member.kind != TypeKind.TYPE_OBJECT for member in expected_members
@@ -191,9 +187,7 @@ class ValueCoercion:
             return None
         if not type_set_assignable_to(actual.type_set, expected):
             return None
-        if not type_object_storage_coercion_preserves_witness(
-            actual.type_set, expected_members
-        ):
+        if not type_object_storage_coercion_preserves_witness(actual.type_set, expected_members):
             return None
         const_value = actual.const_value
         coerced_type_set = actual.type_set
@@ -261,8 +255,7 @@ class ValueCoercion:
             return False
         for callable_id in actual.callable_ids:
             if not any(
-                callable_id_assignable_to_type(callable_id, member)
-                for member in expected_members
+                callable_id_assignable_to_type(callable_id, member) for member in expected_members
             ):
                 return False
         return True
@@ -286,9 +279,7 @@ class ValueCoercion:
         return_type = expected_type.args[-1]
         if len(function.params) != len(param_types):
             return False
-        args = [
-            abstract_value_for_callable_param_type(param_type) for param_type in param_types
-        ]
+        args = [abstract_value_for_callable_param_type(param_type) for param_type in param_types]
         try:
             result = infer_callable_candidate(
                 function,
@@ -394,7 +385,9 @@ class ValueCoercion:
         actual: AbstractValue,
     ) -> AbstractValue | None:
         primitive_is_numeric = self._primitive_is_numeric  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        coerce_numeric_literal_to_declared_primitive = self._coerce_numeric_literal_to_declared_primitive  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        coerce_numeric_literal_to_declared_primitive = (
+            self._coerce_numeric_literal_to_declared_primitive
+        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if len(expected_members) != 1:
             return None
         expected = expected_members[0]
@@ -490,9 +483,7 @@ class ValueCoercion:
             return False
         return True
 
-    def _type_sets_may_overlap(
-        self: _ValueCoercionHost, left: TypeSet, right: TypeSet
-    ) -> bool:
+    def _type_sets_may_overlap(self: _ValueCoercionHost, left: TypeSet, right: TypeSet) -> bool:
         type_equivalent_for_overlap = self._type_equivalent_for_overlap  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if left.is_bottom or right.is_bottom:
             return False
@@ -517,14 +508,10 @@ class ValueCoercion:
             return True
         return bool(type_assignable_to(right_type, left_type))
 
-    def _annotation_assignable_to(
-        self: _ValueCoercionHost, actual: str, expected: str
-    ) -> bool:
+    def _annotation_assignable_to(self: _ValueCoercionHost, actual: str, expected: str) -> bool:
         type_set_assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         annotation_members = self._annotation_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        return type_set_assignable_to(
-            TypeSet.from_iterable(annotation_members(actual)), expected
-        )
+        return type_set_assignable_to(TypeSet.from_iterable(annotation_members(actual)), expected)
 
     def _type_assignable_to_any(
         self: _ValueCoercionHost,

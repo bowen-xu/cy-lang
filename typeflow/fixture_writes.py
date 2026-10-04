@@ -71,9 +71,7 @@ def _param_field_index_writes(
             index = _effect_index_marker(item["index"])
             annotation = str(item.get("annotation", item.get("type")))
         else:
-            param, path, index, annotation = cast(
-                tuple[object, object, object, object], item
-            )
+            param, path, index, annotation = cast(tuple[object, object, object, object], item)
             index = _effect_index_marker(index)
             annotation = str(annotation)
         writes[(_param_index(param, param_names), _field_path(path), index)] = annotation
@@ -101,9 +99,7 @@ def _param_index_field_writes(
             path = item.get("path", item.get("fields", item.get("field_path", item.get("field"))))
             annotation = str(item.get("annotation", item.get("type")))
         else:
-            param, index, path, annotation = cast(
-                tuple[object, object, object, object], item
-            )
+            param, index, path, annotation = cast(tuple[object, object, object, object], item)
             index = _effect_index_marker(index)
             annotation = str(annotation)
         writes[(_param_index(param, param_names), index, _field_path(path))] = annotation

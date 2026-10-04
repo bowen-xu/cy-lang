@@ -91,23 +91,17 @@ class _StaticOperatorsHost(Protocol):
 
     def _dispatch_classes_for_type(self, typ: TypeKey) -> tuple[ClassDef, ...]: ...
 
-    def _lookup_methods(
-        self, class_def: ClassDef, method_name: str
-    ) -> tuple[FunctionDef, ...]: ...
+    def _lookup_methods(self, class_def: ClassDef, method_name: str) -> tuple[FunctionDef, ...]: ...
 
     def _narrow_args_for_params(
         self, *args: object, **kwargs: object
     ) -> list[AbstractValue] | None: ...
 
-    def _solve_method_summary(
-        self, *args: object, **kwargs: object
-    ) -> AbstractValue: ...
+    def _solve_method_summary(self, *args: object, **kwargs: object) -> AbstractValue: ...
 
     def _is_static_int_const(self, value: object) -> TypeGuard[int]: ...
 
-    def _is_static_numeric_const(
-        self, value: object
-    ) -> TypeGuard[int | float]: ...
+    def _is_static_numeric_const(self, value: object) -> TypeGuard[int | float]: ...
 
     def _const_value_fits_type(self, value: object, typ: TypeKey) -> bool: ...
 
@@ -115,37 +109,21 @@ class _StaticOperatorsHost(Protocol):
         self, value: AbstractValue, typ: TypeKey
     ) -> tuple[AbstractValue, ...] | None: ...
 
-    def _static_equality_key(
-        self, value: AbstractValue, typ: TypeKey | None
-    ) -> object: ...
+    def _static_equality_key(self, value: AbstractValue, typ: TypeKey | None) -> object: ...
 
-    def _membership_item_type_set(
-        self, *args: object, **kwargs: object
-    ) -> TypeSet | None: ...
+    def _membership_item_type_set(self, *args: object, **kwargs: object) -> TypeSet | None: ...
 
-    def _static_unary_const(
-        self, *args: object, **kwargs: object
-    ) -> object: ...
+    def _static_unary_const(self, *args: object, **kwargs: object) -> object: ...
 
-    def _static_equality_result(
-        self, *args: object, **kwargs: object
-    ) -> object: ...
+    def _static_equality_result(self, *args: object, **kwargs: object) -> object: ...
 
-    def _static_tuple_ordering_result(
-        self, *args: object, **kwargs: object
-    ) -> object: ...
+    def _static_tuple_ordering_result(self, *args: object, **kwargs: object) -> object: ...
 
-    def _static_integer_binop_const(
-        self, *args: object, **kwargs: object
-    ) -> object: ...
+    def _static_integer_binop_const(self, *args: object, **kwargs: object) -> object: ...
 
-    def _static_float_binop_const(
-        self, *args: object, **kwargs: object
-    ) -> object: ...
+    def _static_float_binop_const(self, *args: object, **kwargs: object) -> object: ...
 
-    def _truncating_integer_division(
-        self, left: int, right: int
-    ) -> int: ...
+    def _truncating_integer_division(self, left: int, right: int) -> int: ...
 
 
 class StaticOperators:
@@ -240,9 +218,7 @@ class StaticOperators:
             for member in operand.type_set.members:
                 for operand_type in candidate_types(member):
                     if supports_unary(operand_type, op):
-                        const_value = static_unary(
-                            op, operand, operand_type, str(operand_type)
-                        )
+                        const_value = static_unary(op, operand, operand_type, str(operand_type))
                         result = result.join(
                             AbstractValue.of_type(
                                 operand_type,
@@ -274,9 +250,7 @@ class StaticOperators:
             for member in operand.type_set.members:
                 for operand_type in candidate_types(member):
                     if operand_type in INTEGER_LIKE_PRIMITIVES:
-                        const_value = static_unary(
-                            op, operand, operand_type, str(operand_type)
-                        )
+                        const_value = static_unary(op, operand, operand_type, str(operand_type))
                         result = result.join(
                             AbstractValue.of_type(
                                 operand_type,
@@ -354,9 +328,7 @@ class StaticOperators:
                     value = compared if op == "==" else not compared
                     return value if resolved_key == parse_type("bool") else UNKNOWN_CONST
                 if left_type.kind == TypeKind.TUPLE and right_type.kind == TypeKind.TUPLE:
-                    value = tuple_ordering(
-                        op, left, left_type, right, right_type
-                    )
+                    value = tuple_ordering(op, left, left_type, right, right_type)
                     if value is not UNKNOWN_CONST:
                         return value if resolved_key == parse_type("bool") else UNKNOWN_CONST
                 if left.const_value is UNKNOWN_CONST or right.const_value is UNKNOWN_CONST:
@@ -370,18 +342,16 @@ class StaticOperators:
                     return left.const_value + right.const_value
                 return UNKNOWN_CONST
             if resolved_key in INTEGER_PRIMITIVES:
-                if not is_static_int(left.const_value) or not is_static_int(
-                    right.const_value
-                ):
+                if not is_static_int(left.const_value) or not is_static_int(right.const_value):
                     return UNKNOWN_CONST
                 value = integer_binop(op, left.const_value, right.const_value)
                 if value is UNKNOWN_CONST:
                     return UNKNOWN_CONST
                 return value if fits_type(value, resolved_key) else UNKNOWN_CONST
             if resolved_key in FLOAT_PRIMITIVES:
-                if not is_static_numeric(
-                    left.const_value
-                ) or not is_static_numeric(right.const_value):
+                if not is_static_numeric(left.const_value) or not is_static_numeric(
+                    right.const_value
+                ):
                     return UNKNOWN_CONST
                 if (
                     op == "/"
@@ -434,9 +404,7 @@ class StaticOperators:
             return left >> right
         return UNKNOWN_CONST
 
-    def _truncating_integer_division(
-        self: _StaticOperatorsHost, left: int, right: int
-    ) -> int:
+    def _truncating_integer_division(self: _StaticOperatorsHost, left: int, right: int) -> int:
         quotient: int = abs(left) // abs(right)
         return -quotient if (left < 0) != (right < 0) else quotient
 
@@ -531,9 +499,7 @@ class StaticOperators:
             try:
                 if left_entry.const_value == right_entry.const_value:
                     continue
-                return _ordered_const_result(
-                    op, left_entry.const_value, right_entry.const_value
-                )
+                return _ordered_const_result(op, left_entry.const_value, right_entry.const_value)
             except (ArithmeticError, OverflowError, TypeError, ValueError):
                 return UNKNOWN_CONST
         return op in {"<=", ">="}

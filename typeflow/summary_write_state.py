@@ -77,26 +77,14 @@ def combine_summary_write_state(
         next_maybe_param_index_writes=direct.next_maybe_param_index_writes,
         current_param_field_index_writes=direct.current_param_field_index_writes,
         next_param_field_index_writes=direct.next_param_field_index_writes,
-        current_maybe_param_field_index_writes=(
-            direct.current_maybe_param_field_index_writes
-        ),
-        next_maybe_param_field_index_writes=(
-            direct.next_maybe_param_field_index_writes
-        ),
+        current_maybe_param_field_index_writes=(direct.current_maybe_param_field_index_writes),
+        next_maybe_param_field_index_writes=(direct.next_maybe_param_field_index_writes),
         current_param_index_field_writes=nested.current_param_index_field_writes,
         next_param_index_field_writes=nested.next_param_index_field_writes,
-        current_maybe_param_index_field_writes=(
-            nested.current_maybe_param_index_field_writes
-        ),
-        next_maybe_param_index_field_writes=(
-            nested.next_maybe_param_index_field_writes
-        ),
-        current_param_field_index_field_writes=(
-            nested.current_param_field_index_field_writes
-        ),
-        next_param_field_index_field_writes=(
-            nested.next_param_field_index_field_writes
-        ),
+        current_maybe_param_index_field_writes=(nested.current_maybe_param_index_field_writes),
+        next_maybe_param_index_field_writes=(nested.next_maybe_param_index_field_writes),
+        current_param_field_index_field_writes=(nested.current_param_field_index_field_writes),
+        next_param_field_index_field_writes=(nested.next_param_field_index_field_writes),
         current_maybe_param_field_index_field_writes=(
             nested.current_maybe_param_field_index_field_writes
         ),
@@ -106,7 +94,5 @@ def combine_summary_write_state(
         current_maybe_param_contained_field_writes=(
             nested.current_maybe_param_contained_field_writes
         ),
-        next_maybe_param_contained_field_writes=(
-            nested.next_maybe_param_contained_field_writes
-        ),
+        next_maybe_param_contained_field_writes=(nested.next_maybe_param_contained_field_writes),
     )

@@ -48,25 +48,17 @@ class _PatternValuesHost(Protocol):
 
         ...
 
-    def _runtime_storage_candidate_members(
-        self, type_set: TypeSet
-    ) -> tuple[TypeKey, ...]: ...
+    def _runtime_storage_candidate_members(self, type_set: TypeSet) -> tuple[TypeKey, ...]: ...
 
     def _tuple_runtime_const(self, receiver: AbstractValue) -> object: ...
 
-    def _narrow_type_set_to_annotation(
-        self, actual: TypeSet, expected: str
-    ) -> TypeSet: ...
+    def _narrow_type_set_to_annotation(self, actual: TypeSet, expected: str) -> TypeSet: ...
 
     def _resolve_import_alias_type(self, typ: TypeKey) -> TypeKey: ...
 
-    def _type_assignable_to(
-        self, actual_type: TypeKey, expected_type: TypeKey
-    ) -> bool: ...
+    def _type_assignable_to(self, actual_type: TypeKey, expected_type: TypeKey) -> bool: ...
 
-    def _lookup_class_by_name(
-        self, name: str, module: str | None = None
-    ) -> ClassDef | None: ...
+    def _lookup_class_by_name(self, name: str, module: str | None = None) -> ClassDef | None: ...
 
     def _class_mro(
         self, class_def: ClassDef, stack: tuple[str, ...] = ()
@@ -76,9 +68,7 @@ class _PatternValuesHost(Protocol):
         self, expr: FieldAccess, receiver_value: AbstractValue, env: TypeEnv
     ) -> AbstractValue: ...
 
-    def _lookup_field(
-        self, class_def: ClassDef | None, field_name: str
-    ) -> FieldDef | None: ...
+    def _lookup_field(self, class_def: ClassDef | None, field_name: str) -> FieldDef | None: ...
 
     def _annotation_members(self, annotation: str) -> tuple[TypeKey, ...]: ...
 
@@ -100,9 +90,7 @@ class _PatternValuesHost(Protocol):
         self, typ: TypeKey, elements: tuple[MatchPattern, ...]
     ) -> bool: ...
 
-    def _tuple_element_type_matches_pattern(
-        self, typ: TypeKey, pattern: MatchPattern
-    ) -> bool: ...
+    def _tuple_element_type_matches_pattern(self, typ: TypeKey, pattern: MatchPattern) -> bool: ...
 
     def _tuple_pattern_slots(
         self, tuple_len: int, elements: tuple[MatchPattern, ...]
@@ -124,9 +112,7 @@ class _PatternValuesHost(Protocol):
         self, type_set: TypeSet, pattern: MatchPattern
     ) -> TypeSet: ...
 
-    def _type_matches_class_pattern(
-        self, typ: TypeKey, pattern: MatchPattern
-    ) -> bool: ...
+    def _type_matches_class_pattern(self, typ: TypeKey, pattern: MatchPattern) -> bool: ...
 
     def _class_pattern_surface_type(self, typ: TypeKey) -> TypeKey | None: ...
 
@@ -158,9 +144,7 @@ class _PatternValuesHost(Protocol):
         self, type_set: TypeSet, field_name: str
     ) -> AbstractValue | None: ...
 
-    def _pattern_may_match_value(
-        self, value: AbstractValue, pattern: MatchPattern
-    ) -> bool: ...
+    def _pattern_may_match_value(self, value: AbstractValue, pattern: MatchPattern) -> bool: ...
 
     def _pattern_known_match_value(
         self, value: AbstractValue, pattern: MatchPattern, env: TypeEnv
@@ -215,20 +199,14 @@ class PatternValues:
             return AbstractValue.bottom()
         if value.type_set.is_top:
             return AbstractValue.of_type("bool", origin="tuple match")
-        candidates = TypeSet.from_iterable(
-            runtime_storage_candidate_members(value.type_set)
-        )
+        candidates = TypeSet.from_iterable(runtime_storage_candidate_members(value.type_set))
         matching = tuple_pattern_matching_type_set(candidates, elements)
         if matching.is_bottom:
-            return AbstractValue.of_type(
-                "bool", const_value=False, origin="tuple match"
-            )
+            return AbstractValue.of_type("bool", const_value=False, origin="tuple match")
         if matching == candidates:
             runtime_const = tuple_runtime_const(value)
             if runtime_const is not UNKNOWN_CONST:
-                const_result = tuple_pattern_matches_const(
-                    runtime_const, elements
-                )
+                const_result = tuple_pattern_matches_const(runtime_const, elements)
                 if const_result is not None:
                     return AbstractValue.of_type(
                         "bool", const_value=const_result, origin="tuple match"
@@ -245,9 +223,7 @@ class PatternValues:
         if type_set.is_top:
             return TypeSet.top()
         return TypeSet.from_iterable(
-            member
-            for member in type_set.members
-            if tuple_type_matches_pattern(member, elements)
+            member for member in type_set.members if tuple_type_matches_pattern(member, elements)
         )
 
     def _tuple_type_matches_pattern(
@@ -261,8 +237,7 @@ class PatternValues:
         if slots is None:
             return False
         return all(
-            tuple_element_type_matches_pattern(typ.args[index], pattern)
-            for index, pattern in slots
+            tuple_element_type_matches_pattern(typ.args[index], pattern) for index, pattern in slots
         )
 
     def _tuple_element_type_matches_pattern(
@@ -276,16 +251,12 @@ class PatternValues:
         if pattern.kind == "type":
             if pattern.type_name is None:
                 return False
-            return not narrow_type_set_to_annotation(
-                TypeSet.of(typ), pattern.type_name
-            ).is_bottom
+            return not narrow_type_set_to_annotation(TypeSet.of(typ), pattern.type_name).is_bottom
         if pattern.kind == "literal":
             if pattern.literal is None:
                 return False
             literal_value = self.infer_expr(pattern.literal, TypeEnv())
-            return not literal_pattern_matching_type_set(
-                TypeSet.of(typ), literal_value
-            ).is_bottom
+            return not literal_pattern_matching_type_set(TypeSet.of(typ), literal_value).is_bottom
         if pattern.kind == "tuple":
             return tuple_type_matches_pattern(typ, pattern.elements)
         return False
@@ -312,9 +283,7 @@ class PatternValues:
     def _tuple_pattern_slots(
         self: _PatternValuesHost, tuple_len: int, elements: tuple[MatchPattern, ...]
     ) -> tuple[tuple[int, MatchPattern], ...] | None:
-        rest_indices = [
-            index for index, element in enumerate(elements) if element.kind == "rest"
-        ]
+        rest_indices = [index for index, element in enumerate(elements) if element.kind == "rest"]
         if len(rest_indices) > 1:
             return None
         if not rest_indices:
@@ -330,17 +299,13 @@ class PatternValues:
         slots: list[tuple[int, MatchPattern]] = []
         slots.extend((index, element) for index, element in enumerate(prefix))
         suffix_start = tuple_len - len(suffix)
-        slots.extend(
-            (suffix_start + index, element) for index, element in enumerate(suffix)
-        )
+        slots.extend((suffix_start + index, element) for index, element in enumerate(suffix))
         return tuple(slots)
 
     def _tuple_pattern_rest_indices(
         self: _PatternValuesHost, tuple_len: int, elements: tuple[MatchPattern, ...]
     ) -> tuple[int, ...] | None:
-        rest_indices = [
-            index for index, element in enumerate(elements) if element.kind == "rest"
-        ]
+        rest_indices = [index for index, element in enumerate(elements) if element.kind == "rest"]
         if len(rest_indices) != 1:
             return ()
         rest_index = rest_indices[0]
@@ -356,9 +321,7 @@ class PatternValues:
         tuple_pattern_slots = self._tuple_pattern_slots  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if type_set.is_top or type_set.is_bottom:
             return tuple(
-                (index, pattern)
-                for index, pattern in enumerate(elements)
-                if pattern.kind != "rest"
+                (index, pattern) for index, pattern in enumerate(elements) if pattern.kind != "rest"
             )
         slots: list[tuple[int, MatchPattern]] = []
         for typ in type_set.members:
@@ -394,9 +357,7 @@ class PatternValues:
             if pattern.type_name is None:
                 return False
             value_type = TypeSet.of(literal_type(value))
-            return not narrow_type_set_to_annotation(
-                value_type, pattern.type_name
-            ).is_bottom
+            return not narrow_type_set_to_annotation(value_type, pattern.type_name).is_bottom
         return False
 
     def _infer_class_pattern_match(
@@ -420,20 +381,14 @@ class PatternValues:
             return AbstractValue.bottom()
         if value.type_set.is_top:
             return AbstractValue.of_type("bool", origin="class match")
-        candidates = TypeSet.from_iterable(
-            runtime_storage_candidate_members(value.type_set)
-        )
+        candidates = TypeSet.from_iterable(runtime_storage_candidate_members(value.type_set))
         matching = class_pattern_matching_type_set(candidates, pattern)
         if matching.is_bottom:
-            return AbstractValue.of_type(
-                "bool", const_value=False, origin="class match"
-            )
+            return AbstractValue.of_type("bool", const_value=False, origin="class match")
         if matching == candidates:
             known = class_pattern_known_match(subject, value, pattern, env)
             if known is not None:
-                return AbstractValue.of_type(
-                    "bool", const_value=known, origin="class match"
-                )
+                return AbstractValue.of_type("bool", const_value=known, origin="class match")
         return AbstractValue.of_type("bool", origin="class match")
 
     def _class_pattern_matching_type_set(
@@ -447,9 +402,7 @@ class PatternValues:
         if type_set.is_top:
             return TypeSet.top()
         return TypeSet.from_iterable(
-            member
-            for member in type_set.members
-            if type_matches_class_pattern(member, pattern)
+            member for member in type_set.members if type_matches_class_pattern(member, pattern)
         )
 
     def _type_matches_class_pattern(
@@ -470,14 +423,10 @@ class PatternValues:
             return False
         return all(
             class_field_pattern_may_match(surface, field_name, field_pattern)
-            for field_name, field_pattern in class_pattern_fields(
-                surface, pattern
-            )
+            for field_name, field_pattern in class_pattern_fields(surface, pattern)
         )
 
-    def _class_pattern_surface_type(
-        self: _PatternValuesHost, typ: TypeKey
-    ) -> TypeKey | None:
+    def _class_pattern_surface_type(self: _PatternValuesHost, typ: TypeKey) -> TypeKey | None:
         if typ.kind in {TypeKind.REF, TypeKind.CREF, TypeKind.VREF} and typ.args:
             return typ.args[0]
         return typ
@@ -503,9 +452,7 @@ class PatternValues:
         lookup_class_by_name = self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         class_mro = self._class_mro  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         class_name = pattern.type_name or str(surface)
-        class_def = lookup_class_by_name(
-            class_name
-        ) or lookup_class_by_name(str(surface))
+        class_def = lookup_class_by_name(class_name) or lookup_class_by_name(str(surface))
         if class_def is None:
             return ()
         fields: list[str] = []
@@ -546,12 +493,8 @@ class PatternValues:
             return False
         if matching != value.type_set:
             return None
-        for field_name, field_pattern in class_pattern_fields_for_value(
-            value.type_set, pattern
-        ):
-            field_value = class_pattern_field_value(
-                subject, value, field_name, env
-            )
+        for field_name, field_pattern in class_pattern_fields_for_value(value.type_set, pattern):
+            field_value = class_pattern_field_value(subject, value, field_name, env)
             if field_value is None:
                 return False
             matched = pattern_known_match_value(field_value, field_pattern, env)
@@ -590,9 +533,7 @@ class PatternValues:
     ) -> AbstractValue | None:
         field_access_with_value = self._field_access_with_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         try:
-            return field_access_with_value(
-                FieldAccess(subject, field_name), value, env
-            )
+            return field_access_with_value(FieldAccess(subject, field_name), value, env)
         except TypeFlowError:
             return None
 
@@ -610,16 +551,8 @@ class PatternValues:
         result = TypeSet.bottom()
         for typ in type_set.members:
             surface = class_pattern_surface_type(typ)
-            class_def = (
-                lookup_class_by_name(str(surface))
-                if surface is not None
-                else None
-            )
-            field_def = (
-                lookup_field(class_def, field_name)
-                if class_def is not None
-                else None
-            )
+            class_def = lookup_class_by_name(str(surface)) if surface is not None else None
+            field_def = lookup_field(class_def, field_name) if class_def is not None else None
             if field_def is None:
                 return None
             result = result.join(
@@ -638,13 +571,9 @@ class PatternValues:
         if matched is not None:
             return matched
         if pattern.kind == "tuple":
-            return not tuple_pattern_matching_type_set(
-                value.type_set, pattern.elements
-            ).is_bottom
+            return not tuple_pattern_matching_type_set(value.type_set, pattern.elements).is_bottom
         if pattern.kind == "class":
-            return not class_pattern_matching_type_set(
-                value.type_set, pattern
-            ).is_bottom
+            return not class_pattern_matching_type_set(value.type_set, pattern).is_bottom
         return True
 
     def _pattern_known_match_value(
@@ -665,9 +594,7 @@ class PatternValues:
         if pattern.kind == "type":
             if pattern.type_name is None:
                 return False
-            narrowed = narrow_type_set_to_annotation(
-                value.type_set, pattern.type_name
-            )
+            narrowed = narrow_type_set_to_annotation(value.type_set, pattern.type_name)
             if narrowed.is_bottom:
                 return False
             return True if narrowed == value.type_set else None
@@ -682,27 +609,17 @@ class PatternValues:
                 return value.const_value == literal_value.const_value
             return (
                 False
-                if literal_pattern_matching_type_set(
-                    value.type_set, literal_value
-                ).is_bottom
+                if literal_pattern_matching_type_set(value.type_set, literal_value).is_bottom
                 else None
             )
         if pattern.kind == "tuple":
-            matching = tuple_pattern_matching_type_set(
-                value.type_set, pattern.elements
-            )
+            matching = tuple_pattern_matching_type_set(value.type_set, pattern.elements)
             if matching.is_bottom:
                 return False
             runtime_const = tuple_runtime_const(value)
             if runtime_const is not UNKNOWN_CONST:
-                return tuple_pattern_matches_const(
-                    runtime_const, pattern.elements
-                )
-            return (
-                True
-                if matching == value.type_set and pattern_is_type_total(pattern)
-                else None
-            )
+                return tuple_pattern_matches_const(runtime_const, pattern.elements)
+            return True if matching == value.type_set and pattern_is_type_total(pattern) else None
         if pattern.kind == "class":
             matching = class_pattern_matching_type_set(value.type_set, pattern)
             if matching.is_bottom:

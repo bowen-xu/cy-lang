@@ -50,12 +50,8 @@ class _PlacementValuesHost(Protocol):
     infer_expr: Callable[..., AbstractValue]
     _infer_kwarg_unpacks: Callable[..., tuple[tuple[str, AbstractValue], ...]]
     _kwarg_unpack_exprs: Callable[..., tuple[tuple[str, Expr], ...]]
-    _infer_call_arg_for_statement: Callable[
-        ..., tuple[list[AbstractValue], list[Expr], TypeEnv]
-    ]
-    _infer_call_kwarg_for_statement: Callable[
-        ..., tuple[str, AbstractValue, Expr, TypeEnv]
-    ]
+    _infer_call_arg_for_statement: Callable[..., tuple[list[AbstractValue], list[Expr], TypeEnv]]
+    _infer_call_kwarg_for_statement: Callable[..., tuple[str, AbstractValue, Expr, TypeEnv]]
     _infer_kwarg_unpack_for_statement: Callable[
         ..., tuple[tuple[tuple[str, AbstractValue], ...], tuple[tuple[str, Expr], ...], TypeEnv]
     ]
@@ -95,6 +91,8 @@ class _PlacementValuesHost(Protocol):
     _infer_new_object_with_values: Callable[..., AbstractValue]
     _placement_array_ref_value: Callable[..., AbstractValue]
     _placement_array_ref_value_from_target: Callable[..., AbstractValue]
+
+
 from typeflow.types import (
     TypeKind,
     parse_type,
@@ -140,9 +138,7 @@ class PlacementValues:
         object_id = allocation_sites.get(site_key)
         if object_id is None:
             object_id = f"obj{next_allocation_site}"
-            object.__setattr__(
-                self, "_next_allocation_site", next_allocation_site + 1
-            )
+            object.__setattr__(self, "_next_allocation_site", next_allocation_site + 1)
             allocation_sites[site_key] = object_id
         value = AbstractValue.of_type(
             class_name, object_ids=(object_id,), origin=f"new {class_name}"
@@ -243,9 +239,7 @@ class PlacementValues:
         args: list[AbstractValue] = []
         arg_exprs: list[Expr] = []
         for arg_expr in expr.args:
-            expanded, expanded_exprs, current = infer_call_arg_for_statement(
-                arg_expr, current
-            )
+            expanded, expanded_exprs, current = infer_call_arg_for_statement(arg_expr, current)
             args.extend(expanded)
             arg_exprs.extend(expanded_exprs)
         kwargs: list[tuple[str, AbstractValue]] = []
@@ -281,8 +275,8 @@ class PlacementValues:
             tuple(kwargs),
             current,
         )
-        placement_value, current, root_name, lvalue_target = (
-            infer_placement_target_for_statement(expr.placement, current)
+        placement_value, current, root_name, lvalue_target = infer_placement_target_for_statement(
+            expr.placement, current
         )
         current = assign_placement_target_value(
             expr.placement, placement_value, root_name, lvalue_target, value, current
@@ -337,9 +331,7 @@ class PlacementValues:
             error_message="placement new target must be ref[T] or writable T lvalue",
         )
 
-    def _placement_target_is_ref_value(
-        self: _PlacementValuesHost, value: AbstractValue
-    ) -> bool:
+    def _placement_target_is_ref_value(self: _PlacementValuesHost, value: AbstractValue) -> bool:
         is_ref_like_type = self._is_ref_like_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if value.type_set.is_top or value.type_set.is_bottom:
             return False
@@ -456,8 +448,8 @@ class PlacementValues:
         assign_placement_target_value = self._assign_placement_target_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         placement_array_ref_value_from_target = self._placement_array_ref_value_from_target  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         array_value, current = infer_expr_for_statement(expr.array, env)
-        placement_value, current, root_name, lvalue_target = (
-            infer_placement_target_for_statement(expr.placement, current)
+        placement_value, current, root_name, lvalue_target = infer_placement_target_for_statement(
+            expr.placement, current
         )
         current = assign_placement_target_value(
             expr.placement,
@@ -515,8 +507,7 @@ class PlacementValues:
             env,
             origin=f"placement new {array_type}",
             error_message=(
-                "placement array target must be ref[array[T, N]] "
-                "or writable array lvalue"
+                "placement array target must be ref[array[T, N]] or writable array lvalue"
             ),
         )
 
@@ -541,9 +532,7 @@ class PlacementValues:
             if class_type_base_matches(base, class_def):
                 args = tuple(part for part in raw_args.split("__") if part)
                 if len(args) != len(class_def.type_params):
-                    split_args = split_mangled_class_type_args(
-                        raw_args, len(class_def.type_params)
-                    )
+                    split_args = split_mangled_class_type_args(raw_args, len(class_def.type_params))
                     if split_args:
                         args = split_args
         if len(args) > len(class_def.type_params):

@@ -58,9 +58,7 @@ class _SliceValuesHost(Protocol):
     _apply_summary_effects: Callable[..., TypeEnv]
     _container_site_id: Callable[[Expr | None, str], str]
     _static_list_entries: Callable[[AbstractValue], tuple[AbstractValue, ...] | None]
-    _static_list_prefix_entries: Callable[
-        [AbstractValue], tuple[AbstractValue, ...] | None
-    ]
+    _static_list_prefix_entries: Callable[[AbstractValue], tuple[AbstractValue, ...] | None]
     _values_local_ref_targets: Callable[[tuple[AbstractValue, ...]], frozenset[str]]
     _values_contained_object_ids: Callable[[tuple[AbstractValue, ...]], frozenset[str]]
     _list_prefix_const_preserving_tail: Callable[..., object]
@@ -171,8 +169,7 @@ class SliceValues:
                         (receiver_expr, index_expr, value_expr),
                         current,
                         materialization_site=(
-                            f"setitem:stop:{id(receiver_expr)}:{id(index_expr)}:"
-                            f"{id(value_expr)}"
+                            f"setitem:stop:{id(receiver_expr)}:{id(index_expr)}:{id(value_expr)}"
                         ),
                     )
                 if matched_setitem:
@@ -247,9 +244,7 @@ class SliceValues:
             TypeKind.DICT,
         }
 
-    def _read_sequence_item_value(
-        self: _SliceValuesHost, value: AbstractValue
-    ) -> AbstractValue:
+    def _read_sequence_item_value(self: _SliceValuesHost, value: AbstractValue) -> AbstractValue:
         if value.type_set.is_top:
             return AbstractValue.unknown(origin="sequence __getitem__")
         read_set = TypeSet.bottom()
@@ -419,9 +414,7 @@ class SliceValues:
                             const_value=selected,
                             origin="index",
                         )
-                    selected_prefix = list_prefix_static_slice_prefix_entries(
-                        prefix, slice_expr
-                    )
+                    selected_prefix = list_prefix_static_slice_prefix_entries(prefix, slice_expr)
                     if selected_prefix is not None:
                         return AbstractValue.of_type(
                             storage_type,

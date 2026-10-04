@@ -26,9 +26,7 @@ def metadata_tuple(value: object, size: Literal[2], owner: object) -> tuple[obje
 
 
 @overload
-def metadata_tuple(
-    value: object, size: Literal[3], owner: object
-) -> tuple[object, object, object]:
+def metadata_tuple(value: object, size: Literal[3], owner: object) -> tuple[object, object, object]:
     """验证并返回三元 metadata。"""
 
     raise NotImplementedError

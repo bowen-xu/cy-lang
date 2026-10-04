@@ -67,9 +67,7 @@ class _StopIterationCallsHost(Protocol):
         ..., tuple[AbstractValue, AbstractValue | None, AbstractValue | None]
     ]
     _iter_element_value_from_storage: Callable[..., AbstractValue]
-    _lazy_iterator_static_bool_reduction_plans: Callable[
-        ..., tuple[tuple[int, bool], ...]
-    ]
+    _lazy_iterator_static_bool_reduction_plans: Callable[..., tuple[tuple[int, bool], ...]]
     _static_iter_entries: Callable[..., tuple[AbstractValue, ...] | None]
     _static_iterable_entries: Callable[..., tuple[AbstractValue, ...] | None]
     _is_builtin_iterable_type: Callable[..., bool]
@@ -95,9 +93,7 @@ class _StopIterationCallsHost(Protocol):
     _apply_lazy_iterator_next_effects: Callable[..., TypeEnv]
     _apply_lazy_iterator_effect: Callable[..., TypeEnv]
     _apply_lazy_iterator_effect_batch: Callable[..., TypeEnv]
-    _lazy_iterator_current_arg_group_batch: Callable[
-        ..., tuple[tuple[AbstractValue, ...], ...]
-    ]
+    _lazy_iterator_current_arg_group_batch: Callable[..., tuple[tuple[AbstractValue, ...], ...]]
     _arg_storage_signature: Callable[..., tuple[str, ...]]
     _solve_method_summary: Callable[..., AbstractValue]
     _apply_summary_effects: Callable[..., TypeEnv]
@@ -135,11 +131,7 @@ class StopIterationCalls:
                 expr.kwarg_unpacks,
                 current,
             )
-            ordered = (
-                normalize_kwargs(expr.name, args, kwargs)
-                if kwargs
-                else args
-            )
+            ordered = normalize_kwargs(expr.name, args, kwargs) if kwargs else args
         except TypeFlowError:
             return False
         if ordered is None or len(ordered) != 1:
@@ -149,15 +141,11 @@ class StopIterationCalls:
             return False
         for member in value.type_set.members:
             for operand_type in candidate_types(member):
-                if not needs_method(
-                    expr.name, operand_type
-                ):
+                if not needs_method(expr.name, operand_type):
                     continue
                 if methods_may_raise(
                     (method_name,),
-                    value.with_type_set(
-                        TypeSet.of(operand_type), origin=f"{expr.name} receiver"
-                    ),
+                    value.with_type_set(TypeSet.of(operand_type), origin=f"{expr.name} receiver"),
                     None,
                 ):
                     return True
@@ -183,24 +171,16 @@ class StopIterationCalls:
                 expr.kwarg_unpacks,
                 current,
             )
-            ordered = (
-                normalize_kwargs("print", args, kwargs)
-                if kwargs
-                else args
-            )
+            ordered = normalize_kwargs("print", args, kwargs) if kwargs else args
         except TypeFlowError:
             return False
         if ordered is None:
             return False
         ordinary_args, _, _ = print_parts(ordered)
         for arg in ordinary_args:
-            if value_may_raise(
-                "str", arg, current
-            ):
+            if value_may_raise("str", arg, current):
                 return True
-            current = apply_builtin(
-                "str", (Literal(0),), [arg], current
-            )
+            current = apply_builtin("str", (Literal(0),), [arg], current)
         return False
 
     def _builtin_iterable_consumption_call_may_raise_stop_iteration(
@@ -223,23 +203,15 @@ class StopIterationCalls:
         apply_consumption = self._apply_iterable_consumption_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         current = env or TypeEnv()
         try:
-            args, arg_exprs, kwargs, kwarg_exprs, current = (
-                infer_parts(
-                    expr.args,
-                    expr.kwargs,
-                    expr.kwarg_unpacks,
-                    current,
-                )
+            args, arg_exprs, kwargs, kwarg_exprs, current = infer_parts(
+                expr.args,
+                expr.kwargs,
+                expr.kwarg_unpacks,
+                current,
             )
-            ordered = (
-                normalize_kwargs(expr.name, args, kwargs)
-                if kwargs
-                else args
-            )
+            ordered = normalize_kwargs(expr.name, args, kwargs) if kwargs else args
             ordered_exprs = (
-                normalize_expr_kwargs(
-                    expr.name, tuple(arg_exprs), kwarg_exprs
-                )
+                normalize_expr_kwargs(expr.name, tuple(arg_exprs), kwarg_exprs)
                 if kwargs
                 else list(arg_exprs)
             )
@@ -249,12 +221,7 @@ class StopIterationCalls:
             return False
         if expr.name == "zip":
             _, strict = zip_parts(ordered)
-            return (
-                strict is not None
-                and value_may_raise(
-                    "bool", strict, current
-                )
-            )
+            return strict is not None and value_may_raise("bool", strict, current)
         if expr.name in {"all", "any"} and len(ordered) == 1:
             return bool_reduction_may_raise(
                 expr.name,
@@ -266,54 +233,33 @@ class StopIterationCalls:
                 iterable, key, reverse = sorted_parts(ordered)
             except TypeFlowError:
                 return env is None
-            if (
-                reverse is not None
-                and value_may_raise(
-                    "bool", reverse, current
-                )
-            ):
+            if reverse is not None and value_may_raise("bool", reverse, current):
                 return True
             if reverse is not None:
-                current = apply_bool(
-                    Literal(0), reverse, current
-                )
+                current = apply_bool(Literal(0), reverse, current)
             iterable = read_ref_like(iterable, current)
             if consumption_may_raise(iterable, current):
                 return True
-            return sorted_key_may_raise(
-                "sorted", key, iterable, current
-            )
+            return sorted_key_may_raise("sorted", key, iterable, current)
         if expr.name in {"min", "max"}:
             try:
-                candidates, key, _, is_single_iterable = min_max_parts(
-                    expr.name, ordered
-                )
+                candidates, key, _, is_single_iterable = min_max_parts(expr.name, ordered)
             except TypeFlowError:
                 return env is None
             if is_single_iterable and candidates:
                 iterable = read_ref_like(candidates[0], current)
-                if consumption_may_raise(
-                    iterable, current
-                ):
+                if consumption_may_raise(iterable, current):
                     return True
-                return min_max_key_may_raise(
-                    expr.name, key, [iterable], True, current
-                )
-            return min_max_key_may_raise(
-                expr.name, key, candidates, False, current
-            )
+                return min_max_key_may_raise(expr.name, key, [iterable], True, current)
+            return min_max_key_may_raise(expr.name, key, candidates, False, current)
         for index in consumed_indices(expr.name, ordered):
             if index >= len(ordered):
                 continue
             iterable = read_ref_like(ordered[index], current)
             if consumption_may_raise(iterable, current):
                 return True
-            iterable_expr = (
-                ordered_exprs[index] if index < len(ordered_exprs) else Literal(index)
-            )
-            current = apply_consumption(
-                iterable_expr, iterable, current
-            )
+            iterable_expr = ordered_exprs[index] if index < len(ordered_exprs) else Literal(index)
+            current = apply_consumption(iterable_expr, iterable, current)
         return False
 
     def _iterable_bool_reduction_may_raise_stop_iteration(
@@ -336,15 +282,11 @@ class StopIterationCalls:
         if entries is None:
             entries = static_iter_entries(iterable)
         if entries is not None:
-            plans = reduction_plans(
-                name, entries, len(entries)
-            )
+            plans = reduction_plans(name, entries, len(entries))
             max_checked = max((count for count, _ in plans), default=0)
             prefix = current
             for entry in entries[:max_checked]:
-                if value_may_raise(
-                    "bool", entry, prefix
-                ):
+                if value_may_raise("bool", entry, prefix):
                     return True
                 prefix = apply_bool(Literal(0), entry, prefix)
             return False
@@ -352,9 +294,7 @@ class StopIterationCalls:
             item = iter_element(iterable, f"{name} item")
         except TypeFlowError:
             return env is None
-        return value_may_raise(
-            "bool", item, current
-        )
+        return value_may_raise("bool", item, current)
 
     def _iterable_consumption_may_raise_stop_iteration(
         self: _StopIterationCallsHost,
@@ -378,8 +318,7 @@ class StopIterationCalls:
             return True
         if iterable.lazy_iterator_effects:
             return any(
-                lazy_effect_may_raise(effect, env)
-                for effect in iterable.lazy_iterator_effects
+                lazy_effect_may_raise(effect, env) for effect in iterable.lazy_iterator_effects
             )
         current = env or TypeEnv()
         for iterable_type in iterable.type_set.members:
@@ -393,37 +332,20 @@ class StopIterationCalls:
                 if consumption_may_raise(inner, current):
                     return True
                 continue
-            if (
-                sequence_element_set(member_iterable, iterable_type)
-                is not None
-            ):
-                index = AbstractValue.of_type(
-                    "int64", origin="iterable consumption sequence index"
-                )
-                if sequence_len_may_raise(
-                    member_iterable, current
-                ):
+            if sequence_element_set(member_iterable, iterable_type) is not None:
+                index = AbstractValue.of_type("int64", origin="iterable consumption sequence index")
+                if sequence_len_may_raise(member_iterable, current):
                     return True
-                len_current = apply_sequence_len(
-                    Literal(0), member_iterable, current
-                )
-                if sequence_getitem_may_raise(
-                    member_iterable, index, len_current
-                ):
+                len_current = apply_sequence_len(Literal(0), member_iterable, current)
+                if sequence_getitem_may_raise(member_iterable, index, len_current):
                     return True
                 continue
-            iterator = iterator_value(
-                member_iterable, iterable_type
-            )
+            iterator = iterator_value(member_iterable, iterable_type)
             if iterator is None:
                 continue
-            if iterator_may_raise(
-                member_iterable, iterable_type, current
-            ):
+            if iterator_may_raise(member_iterable, iterable_type, current):
                 return True
-            iter_current = apply_iterator(
-                Literal(0), member_iterable, current
-            )
+            iter_current = apply_iterator(Literal(0), member_iterable, current)
             if next_may_raise(iterator, iter_current):
                 return True
         return False
@@ -537,25 +459,18 @@ class StopIterationCalls:
                         if prepared is None:
                             continue
                         specialized, narrowed_receiver, _ = prepared
-                        if (
-                            stop_iteration_only
-                            and not function_may_raise(specialized)
-                        ):
+                        if stop_iteration_only and not function_may_raise(specialized):
                             continue
                         call_args = [narrowed_receiver]
                         key = FunctionKey(
                             name=f"{class_def.name}.{specialized.name}",
                             arg_storage_types=arg_storage_signature(call_args),
                             module=specialized.module,
-                            param_signature=tuple(
-                                param.annotation for param in specialized.params
-                            ),
+                            param_signature=tuple(param.annotation for param in specialized.params),
                         )
                         summary = summaries.get(key)
                         if summary is None:
-                            _ = solve_summary(
-                                class_def, specialized, narrowed_receiver, []
-                            )
+                            _ = solve_summary(class_def, specialized, narrowed_receiver, [])
                             summary = summaries.get(key)
                         if summary is not None:
                             current = apply_summary(

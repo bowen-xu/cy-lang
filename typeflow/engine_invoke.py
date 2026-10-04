@@ -51,9 +51,7 @@ class _InvokeAnalysisHost(Protocol):
 
     def _is_type_object_value(self, value: AbstractValue) -> bool: ...
 
-    def _infer_type_object_call_named(
-        self, *args: object, **kwargs: object
-    ) -> AbstractValue: ...
+    def _infer_type_object_call_named(self, *args: object, **kwargs: object) -> AbstractValue: ...
 
     def _type_object_value_name(self, value: AbstractValue) -> str: ...
 
@@ -61,9 +59,7 @@ class _InvokeAnalysisHost(Protocol):
         self, *args: object, **kwargs: object
     ) -> list[AbstractValue] | None: ...
 
-    def _complete_call_exprs(
-        self, *args: object, **kwargs: object
-    ) -> tuple[Expr, ...] | None: ...
+    def _complete_call_exprs(self, *args: object, **kwargs: object) -> tuple[Expr, ...] | None: ...
 
     def _infer_callable_candidate(self, *args: object, **kwargs: object) -> AbstractValue: ...
 
@@ -73,9 +69,7 @@ class _InvokeAnalysisHost(Protocol):
         self, *args: object, **kwargs: object
     ) -> AbstractValue: ...
 
-    def _infer_invoke_with_values(
-        self, *args: object, **kwargs: object
-    ) -> AbstractValue: ...
+    def _infer_invoke_with_values(self, *args: object, **kwargs: object) -> AbstractValue: ...
 
     def _projected_positional_arg_count(self, args: tuple[Expr, ...]) -> int | None: ...
 
@@ -91,42 +85,30 @@ class _InvokeAnalysisHost(Protocol):
         self, *args: object, **kwargs: object
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None: ...
 
-    def _callable_signature_members(
-        self, value: AbstractValue
-    ) -> tuple[TypeKey, ...]: ...
+    def _callable_signature_members(self, value: AbstractValue) -> tuple[TypeKey, ...]: ...
 
     def _callable_generic_name(self, typ: TypeKey) -> str | None: ...
 
     def _annotation_members(self, annotation: str) -> tuple[TypeKey, ...]: ...
 
-    def _bind_callable_generic_annotation(
-        self, *args: object, **kwargs: object
-    ) -> bool: ...
+    def _bind_callable_generic_annotation(self, *args: object, **kwargs: object) -> bool: ...
 
-    def _substitute_callable_type_key(
-        self, typ: TypeKey, bindings: dict[str, str]
-    ) -> TypeKey: ...
+    def _substitute_callable_type_key(self, typ: TypeKey, bindings: dict[str, str]) -> TypeKey: ...
 
-    def _non_callable_invoke_members(
-        self, value: AbstractValue
-    ) -> tuple[TypeKey, ...]: ...
+    def _non_callable_invoke_members(self, value: AbstractValue) -> tuple[TypeKey, ...]: ...
 
 
 class InvokeAnalysis:
     """推导 callable invoke、参数期望和非 callable 诊断。"""
 
-    def _infer_invoke(
-        self: _InvokeAnalysisHost, expr: Invoke, env: TypeEnv
-    ) -> AbstractValue:
+    def _infer_invoke(self: _InvokeAnalysisHost, expr: Invoke, env: TypeEnv) -> AbstractValue:
         infer_call_args_and_exprs = self._infer_call_args_and_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         infer_kwarg_unpacks = self._infer_kwarg_unpacks  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         kwarg_unpack_exprs = self._kwarg_unpack_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         infer_invoke_with_values = self._infer_invoke_with_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         callable_value = self.infer_expr(expr.callable_expr, env)
         args, arg_exprs = infer_call_args_and_exprs(expr.args, env)
-        kwargs = tuple(
-            (name, self.infer_expr(value, env)) for name, value in expr.kwargs
-        )
+        kwargs = tuple((name, self.infer_expr(value, env)) for name, value in expr.kwargs)
         kwarg_exprs = tuple(expr.kwargs)
         kwargs = (*kwargs, *infer_kwarg_unpacks(expr.kwarg_unpacks, env))
         kwarg_exprs = (*kwarg_exprs, *kwarg_unpack_exprs(expr.kwarg_unpacks, env))
@@ -179,10 +161,7 @@ class InvokeAnalysis:
                 kwarg_exprs,
                 call_site=call_site,
             )
-        if (
-            callable_value.type_set.is_top
-            and self.policy.unknown_external_calls == "allow"
-        ):
+        if callable_value.type_set.is_top and self.policy.unknown_external_calls == "allow":
             return AbstractValue.unknown(origin="invoke")
         if callable_value.callable_ids:
             result = AbstractValue.bottom()
@@ -194,9 +173,7 @@ class InvokeAnalysis:
                     missing_definition = True
                     continue
                 function, captured_env = lambda_def
-                ordered = complete_call_args(
-                    function.params, args, kwargs, env or TypeEnv()
-                )
+                ordered = complete_call_args(function.params, args, kwargs, env or TypeEnv())
                 ordered_exprs = (
                     complete_call_exprs(function.params, arg_exprs, kwarg_exprs)
                     if arg_exprs is not None
@@ -218,9 +195,7 @@ class InvokeAnalysis:
                 )
             if missing_definition:
                 if kwargs:
-                    raise TypeFlowError(
-                        "callable storage invoke does not accept keyword arguments"
-                    )
+                    raise TypeFlowError("callable storage invoke does not accept keyword arguments")
                 result = result.join(
                     infer_callable_storage(
                         callable_value,
@@ -234,10 +209,7 @@ class InvokeAnalysis:
             if result.type_set.is_bottom and invalid:
                 arg_types = ", ".join(
                     [arg.type_set.to_storage_type() for arg in args]
-                    + [
-                        f"{name}={arg.type_set.to_storage_type()}"
-                        for name, arg in kwargs
-                    ]
+                    + [f"{name}={arg.type_set.to_storage_type()}" for name, arg in kwargs]
                 )
                 raise TypeFlowError(
                     f"callable invoke does not accept argument type(s): {arg_types}"
@@ -262,9 +234,7 @@ class InvokeAnalysis:
             call_site=call_site,
         )
         if kwargs:
-            raise TypeFlowError(
-                "callable storage invoke does not accept keyword arguments"
-            )
+            raise TypeFlowError("callable storage invoke does not accept keyword arguments")
         return infer_callable_storage(
             callable_value,
             args,
@@ -287,7 +257,9 @@ class InvokeAnalysis:
         projected_positional_arg_count = self._projected_positional_arg_count  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         projected_call_kwargs = self._projected_call_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         is_type_object_value = self._is_type_object_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        type_object_constructor_expected_annotations_for_value = self._type_object_constructor_expected_annotations_for_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_object_constructor_expected_annotations_for_value = (
+            self._type_object_constructor_expected_annotations_for_value
+        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         type_object_value_name = self._type_object_value_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         lambda_defs = self._lambda_defs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         call_layout_expected_annotations = self._call_layout_expected_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
@@ -346,22 +318,14 @@ class InvokeAnalysis:
             return_type,
             lambda item: callable_generic_name(item) is not None,
         ):
-            expected_members = TypeSet.from_iterable(
-                annotation_members(expected_return)
-            )
-            if not bind_callable_generic_annotation(
-                return_type, expected_members, bindings
-            ):
+            expected_members = TypeSet.from_iterable(annotation_members(expected_return))
+            if not bind_callable_generic_annotation(return_type, expected_members, bindings):
                 return None, None
-        storage_bindings = {
-            name: value.to_storage_type() for name, value in bindings.items()
-        }
+        storage_bindings = {name: value.to_storage_type() for name, value in bindings.items()}
         positional: list[str | None] = []
         for param in params:
             expected_param = (
-                substitute_callable_type_key(param, storage_bindings)
-                if storage_bindings
-                else param
+                substitute_callable_type_key(param, storage_bindings) if storage_bindings else param
             )
             if type_key_contains(
                 expected_param,

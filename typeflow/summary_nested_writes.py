@@ -43,9 +43,7 @@ class SummaryNestedWriteState:
 def join_summary_nested_writes(
     *,
     param_index_field_writes_from_result: Callable[..., _ParamIndexFieldWrites],
-    param_field_index_field_writes_from_result: Callable[
-        ..., _ParamFieldIndexFieldWrites
-    ],
+    param_field_index_field_writes_from_result: Callable[..., _ParamFieldIndexFieldWrites],
     param_contained_field_writes_from_result: Callable[..., _ParamFieldWrites],
     join_index_field_writes: Callable[
         [_ParamIndexFieldWrites, _ParamIndexFieldWrites], _ParamIndexFieldWrites
@@ -68,20 +66,14 @@ def join_summary_nested_writes(
     current_maybe_param_index_field_writes = param_index_field_writes_from_result(
         effect_context.param_indices, effect_env, include_maybe=True
     )
-    current_param_field_index_field_writes = (
-        param_field_index_field_writes_from_result(
-            effect_context.param_indices, effect_env
-        )
+    current_param_field_index_field_writes = param_field_index_field_writes_from_result(
+        effect_context.param_indices, effect_env
     )
-    current_maybe_param_field_index_field_writes = (
-        param_field_index_field_writes_from_result(
-            effect_context.param_indices, effect_env, include_maybe=True
-        )
+    current_maybe_param_field_index_field_writes = param_field_index_field_writes_from_result(
+        effect_context.param_indices, effect_env, include_maybe=True
     )
-    current_maybe_param_contained_field_writes = (
-        param_contained_field_writes_from_result(
-            key, effect_env, include_maybe=True
-        )
+    current_maybe_param_contained_field_writes = param_contained_field_writes_from_result(
+        key, effect_env, include_maybe=True
     )
     return SummaryNestedWriteState(
         current_param_index_field_writes=current_param_index_field_writes,
@@ -98,16 +90,12 @@ def join_summary_nested_writes(
             summary.param_field_index_field_writes,
             current_param_field_index_field_writes,
         ),
-        current_maybe_param_field_index_field_writes=(
-            current_maybe_param_field_index_field_writes
-        ),
+        current_maybe_param_field_index_field_writes=(current_maybe_param_field_index_field_writes),
         next_maybe_param_field_index_field_writes=join_field_index_field_writes(
             summary.maybe_param_field_index_field_writes,
             current_maybe_param_field_index_field_writes,
         ),
-        current_maybe_param_contained_field_writes=(
-            current_maybe_param_contained_field_writes
-        ),
+        current_maybe_param_contained_field_writes=(current_maybe_param_contained_field_writes),
         next_maybe_param_contained_field_writes=join_field_writes(
             summary.maybe_param_contained_field_writes,
             current_maybe_param_contained_field_writes,

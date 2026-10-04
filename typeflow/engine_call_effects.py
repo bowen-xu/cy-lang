@@ -111,9 +111,7 @@ class CallEffectAnalysis:
             if root_name is not None:
                 record_param_mutation(root_name)
             current = apply_ref_argument_mutation(args[index], current)
-            current = invalidate_mutated_argument_value(
-                arg_exprs[index], args[index], current
-            )
+            current = invalidate_mutated_argument_value(arg_exprs[index], args[index], current)
         for index in sorted(effects.consumes_params):
             if index >= len(args):
                 continue
@@ -165,9 +163,7 @@ class CallEffectAnalysis:
             existing_env.join(env, max_members=self.max_variant_members),
         )
 
-    def _effect_escape_subject(
-        self: _CallEffectAnalysisHost, arg_expr: Expr
-    ) -> str:
+    def _effect_escape_subject(self: _CallEffectAnalysisHost, arg_expr: Expr) -> str:
         effect_escape_subject = self._effect_escape_subject  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if isinstance(arg_expr, Name):
             return arg_expr.name
@@ -336,9 +332,7 @@ class CallEffectAnalysis:
             ordered = complete_call_args(function.params, args, (), env)
             if ordered is None:
                 continue
-            for narrowed_args in function_call_narrowed_candidates(
-                function, ordered, None, None
-            ):
+            for narrowed_args in function_call_narrowed_candidates(function, ordered, None, None):
                 candidates.append((function, narrowed_args))
         if not candidates:
             arg_types = ", ".join(arg.type_set.to_storage_type() for arg in args)
@@ -424,9 +418,7 @@ class CallEffectAnalysis:
                 if branch_narrowed is not None:
                     narrowed.append(branch_narrowed)
             return tuple(narrowed)
-        single_narrowed = narrow_or_bind_args_for_params(
-            function, ordered, ordered_exprs, env
-        )
+        single_narrowed = narrow_or_bind_args_for_params(function, ordered, ordered_exprs, env)
         if single_narrowed is None:
             return ()
         return (single_narrowed,)
@@ -511,9 +503,7 @@ class CallEffectAnalysis:
             return None
         candidates: list[AbstractValue] = []
         for member in actual_members:
-            if not bind_generic_member(
-                pattern, member, type_params, {}, invariant_context=False
-            ):
+            if not bind_generic_member(pattern, member, type_params, {}, invariant_context=False):
                 return None
             candidates.append(
                 replace(

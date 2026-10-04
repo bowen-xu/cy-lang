@@ -195,9 +195,7 @@ def _return_param_field_index_field(
             _effect_index_marker(item["index"]),
             _field_path(field_path),
         )
-    param, container_path, index, field_path = cast(
-        tuple[object, object, object, object], item
-    )
+    param, container_path, index, field_path = cast(tuple[object, object, object, object], item)
     return (
         _param_index(param, param_names),
         _field_path(container_path),

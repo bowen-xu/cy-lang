@@ -26,9 +26,7 @@ from typeflow.model import (
     StarArg,
 )
 
-_ExpectedAnnotations = tuple[
-    tuple[str | None, ...] | None, dict[str, str | None] | None
-] | None
+_ExpectedAnnotations = tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None
 
 
 class _CallArgumentProjectionHost(Protocol):
@@ -43,15 +41,11 @@ class _CallArgumentProjectionHost(Protocol):
     _infer_call_arg_for_statement_with_expected: Callable[
         ..., tuple[list[AbstractValue], list[Expr], TypeEnv]
     ]
-    _infer_call_kwarg_for_statement: Callable[
-        ..., tuple[str, AbstractValue, Expr, TypeEnv]
-    ]
+    _infer_call_kwarg_for_statement: Callable[..., tuple[str, AbstractValue, Expr, TypeEnv]]
     _infer_kwarg_unpack_for_statement: Callable[
         ..., tuple[list[tuple[str, AbstractValue]], list[tuple[str, Expr]], TypeEnv]
     ]
-    _positional_expected_for_arg_expr: Callable[
-        ..., str | tuple[str | None, ...] | None
-    ]
+    _positional_expected_for_arg_expr: Callable[..., str | tuple[str | None, ...] | None]
     _projected_positional_arg_exprs: Callable[..., tuple[Expr, ...] | None]
     _projected_call_kwargs: Callable[..., tuple[tuple[str, Expr], ...] | None]
     _star_arg_literal_elements: Callable[..., tuple[Expr, ...] | None]
@@ -117,9 +111,7 @@ class CallArgumentProjection:
             )
         for index, element in enumerate(elements):
             if is_potential_lvalue_expression(element):
-                value, current, _, lvalue_target = infer_lvalue_expr(
-                    element, current
-                )
+                value, current, _, lvalue_target = infer_lvalue_expr(element, current)
                 stable_expr = lvalue_owner_expression_from_target(lvalue_target)
                 values.append(value)
                 exprs.append(stable_expr or element)
@@ -282,7 +274,9 @@ class CallArgumentProjection:
         expected_return: str,
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
         direct_primitive_constructor_type = self._direct_primitive_constructor_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        direct_primitive_constructor_expected = self._direct_primitive_constructor_call_expected_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        direct_primitive_constructor_expected = (
+            self._direct_primitive_constructor_call_expected_annotations
+        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         next_expected = self._next_call_expected_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         sum_expected = self._sum_call_expected_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         min_max_expected = self._min_max_call_expected_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
@@ -316,9 +310,7 @@ class CallArgumentProjection:
         isinstance_expected = self._isinstance_subject_expected_annotation_from_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         issubclass_expected = self._issubclass_subject_expected_annotation_from_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if direct_primitive_constructor_type(expr.name) is not None:
-            return direct_primitive_constructor_expected(
-                expr, expected_return
-            )
+            return direct_primitive_constructor_expected(expr, expected_return)
         if expr.name == "next":
             return next_expected(expr, expected_return)
         if expr.name == "sum":
@@ -410,13 +402,9 @@ class CallArgumentProjection:
         if subject_expr is None or type_expr is None:
             return None
         if expr.name == "isinstance":
-            subject_expected = isinstance_expected(
-                type_expr, env
-            )
+            subject_expected = isinstance_expected(type_expr, env)
         else:
-            subject_expected = issubclass_expected(
-                type_expr, env
-            )
+            subject_expected = issubclass_expected(type_expr, env)
         if subject_expected is None:
             return None
         positional_expected: list[str | None] = [None for _ in projected_args]

@@ -45,9 +45,7 @@ class _SetMutationHost(Protocol):
         self, value: AbstractValue, origin: str, storage_type: str | None = None
     ) -> AbstractValue: ...
 
-    def _static_list_entries(
-        self, receiver: AbstractValue
-    ) -> tuple[AbstractValue, ...] | None: ...
+    def _static_list_entries(self, receiver: AbstractValue) -> tuple[AbstractValue, ...] | None: ...
 
     def _static_set_prefix_update_entries(
         self,
@@ -152,10 +150,7 @@ class SetMutation:
         if updates is None:
             return prefix_update(base_entries, update_value)
         updates = tuple(
-            maybe_present(item)
-            if item.const_value is UNKNOWN_CONST
-            else item
-            for item in updates
+            maybe_present(item) if item.const_value is UNKNOWN_CONST else item for item in updates
         )
         return join_static_set_entries(base_entries, updates)
 
@@ -171,10 +166,7 @@ class SetMutation:
         if prefix is None:
             return None
         updates: list[AbstractValue] = [
-            maybe_present(item)
-            if item.const_value is UNKNOWN_CONST
-            else item
-            for item in prefix
+            maybe_present(item) if item.const_value is UNKNOWN_CONST else item for item in prefix
         ]
         tail = iter_element(update_value, "set prefix tail")
         updates.append(maybe_present(tail))
@@ -205,9 +197,7 @@ class SetMutation:
             return filter_entries(name, left_entries, right_entries)
         if any(value is UNKNOWN_CONST for value in (*left_values, *right_values)):
             if name == "symmetric_difference":
-                return symmetric_dynamic(
-                    left_entries, right_entries
-                )
+                return symmetric_dynamic(left_entries, right_entries)
             return None
         if name == "symmetric_difference":
             symmetric_values = set(left_values) ^ set(right_values)
@@ -279,11 +269,7 @@ class SetMutation:
             if name == "difference":
                 if definite_match:
                     continue
-                result.append(
-                    maybe_present(left_entry)
-                    if possible_match
-                    else left_entry
-                )
+                result.append(maybe_present(left_entry) if possible_match else left_entry)
                 continue
             return None
         return tuple(result)
@@ -375,9 +361,7 @@ class SetMutation:
                 ):
                     if left_entry.const_value != right_entry.const_value:
                         continue
-                    if entry_maybe_present(
-                        left_entry
-                    ) or entry_maybe_present(right_entry):
+                    if entry_maybe_present(left_entry) or entry_maybe_present(right_entry):
                         possible_overlap = True
                         continue
                     return False
@@ -485,9 +469,7 @@ class SetMutation:
             updated_value = replace(
                 receiver,
                 const_value=const_value,
-                local_ref_targets=updated_local_refs(
-                    receiver, const_value, current, extra_values
-                ),
+                local_ref_targets=updated_local_refs(receiver, const_value, current, extra_values),
                 contained_object_ids=updated_object_ids(
                     receiver, const_value, current, extra_values
                 ),
@@ -497,9 +479,7 @@ class SetMutation:
             updated_value = replace(
                 receiver,
                 const_value=const_value,
-                local_ref_targets=updated_local_refs(
-                    receiver, const_value, current, extra_values
-                ),
+                local_ref_targets=updated_local_refs(receiver, const_value, current, extra_values),
                 contained_object_ids=updated_object_ids(
                     receiver, const_value, current, extra_values
                 ),

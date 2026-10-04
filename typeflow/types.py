@@ -435,9 +435,7 @@ def _parse_callable_effect_spec(text: str, original: str) -> str:
         key, raw_values = part.split("=", 1)
         key = key.strip()
         if key == "raises":
-            raise_values = tuple(
-                value.strip() for value in raw_values.split("|") if value.strip()
-            )
+            raise_values = tuple(value.strip() for value in raw_values.split("|") if value.strip())
             if raise_values != ("StopIteration",):
                 raise ValueError(f"callable raises effect only supports StopIteration: {original}")
             raises_stop_iteration = True

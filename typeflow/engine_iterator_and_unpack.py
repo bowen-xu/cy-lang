@@ -151,9 +151,7 @@ class IteratorAndUnpack:
         )
         return name, value, value_expr, env
 
-    def _expand_star_arg(
-        self: _IteratorAndUnpackHost, value: AbstractValue
-    ) -> list[AbstractValue]:
+    def _expand_star_arg(self: _IteratorAndUnpackHost, value: AbstractValue) -> list[AbstractValue]:
         static_star_arg_entries = self._static_star_arg_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         declared_star_arg_tuple_members = self._declared_star_arg_tuple_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         dynamic_tuple_entries_from_sized_iterable = self._dynamic_tuple_entries_from_sized_iterable  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
@@ -258,9 +256,7 @@ class IteratorAndUnpack:
         advance_static_iterator_expr_by_one = self._advance_static_iterator_expr_by_one  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if expr.name != "next":
             return env
-        ordered_exprs = normalize_builtin_call_expr_kwargs(
-            "next", positional_exprs, kwarg_exprs
-        )
+        ordered_exprs = normalize_builtin_call_expr_kwargs("next", positional_exprs, kwarg_exprs)
         if ordered_exprs is None or len(ordered_exprs) not in {1, 2}:
             return env
         iterator_expr = ordered_exprs[0]
@@ -399,18 +395,14 @@ class IteratorAndUnpack:
                 scope=binding.scope,
             )
         if isinstance(iterator_expr, FieldAccess):
-            return assign_field_value(
-                iterator_expr.receiver, iterator_expr.field_name, value, env
-            )
+            return assign_field_value(iterator_expr.receiver, iterator_expr.field_name, value, env)
         if isinstance(iterator_expr, Deref):
             return assign_ref_value(iterator_expr.ref, value, env)
         if isinstance(iterator_expr, IndexAccess):
             return assign_index_value(iterator_expr.receiver, iterator_expr.index, value, env)
         return env
 
-    def _can_assign_static_iterator_expr(
-        self: _IteratorAndUnpackHost, iterator_expr: Expr
-    ) -> bool:
+    def _can_assign_static_iterator_expr(self: _IteratorAndUnpackHost, iterator_expr: Expr) -> bool:
         return isinstance(iterator_expr, (Name, FieldAccess, IndexAccess, Deref))
 
     def _next_call_is_definitely_exhausted(
@@ -484,7 +476,9 @@ class IteratorAndUnpack:
         env: TypeEnv,
         keyword_expected: dict[str, str | None] | None = None,
     ) -> tuple[list[tuple[str, AbstractValue]], list[tuple[str, Expr]], TypeEnv]:
-        infer_static_kwarg_unpack_literal_for_statement = self._infer_static_kwarg_unpack_literal_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_static_kwarg_unpack_literal_for_statement = (
+            self._infer_static_kwarg_unpack_literal_for_statement
+        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         infer_expr_for_statement = self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         expand_kwstar_arg = self._expand_kwstar_arg  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         kwstar_literal_value_exprs = self._kwstar_literal_value_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract

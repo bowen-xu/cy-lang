@@ -70,9 +70,7 @@ class _GenericExpectedTypesHost(Protocol):
 
     def _bind_generic_annotation(self, *args: object, **kwargs: object) -> bool: ...
 
-    def _effective_param_annotation(
-        self, *args: object, **kwargs: object
-    ) -> str | None: ...
+    def _effective_param_annotation(self, *args: object, **kwargs: object) -> str | None: ...
 
     def _resolve_annotation(self, annotation: str | None) -> str | None: ...
 
@@ -96,9 +94,7 @@ class _GenericExpectedTypesHost(Protocol):
 
     def _infer_unaryop(self, *args: object, **kwargs: object) -> AbstractValue: ...
 
-    def _refine_condition(
-        self, expr: Expr, env: TypeEnv
-    ) -> tuple[TypeEnv, TypeEnv]: ...
+    def _refine_condition(self, expr: Expr, env: TypeEnv) -> tuple[TypeEnv, TypeEnv]: ...
 
     def _tuple_literal_from_values(self, *args: object, **kwargs: object) -> AbstractValue: ...
 
@@ -136,9 +132,7 @@ class _GenericExpectedTypesHost(Protocol):
         self, *args: object, **kwargs: object
     ) -> None: ...
 
-    def _bind_expected_generic_from_static_expr(
-        self, *args: object, **kwargs: object
-    ) -> None: ...
+    def _bind_expected_generic_from_static_expr(self, *args: object, **kwargs: object) -> None: ...
 
     def _static_expected_binding_value_for_expr(
         self, *args: object, **kwargs: object
@@ -152,9 +146,7 @@ class _GenericExpectedTypesHost(Protocol):
         self: _GenericExpectedTypesHost, value: AbstractValue
     ) -> bool: ...
 
-    def _static_expected_binding_is_bool_value(
-        self, value: AbstractValue | None
-    ) -> bool: ...
+    def _static_expected_binding_is_bool_value(self, value: AbstractValue | None) -> bool: ...
 
 
 class GenericExpectedTypes:
@@ -172,8 +164,12 @@ class GenericExpectedTypes:
         expected_return: str | None = None,
     ) -> tuple[tuple[str | None, ...], dict[str, str | None]] | None:
         function_param_expected_annotation = self._function_param_expected_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        generic_expected_bindings_from_static_args = self._generic_expected_bindings_from_static_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        bind_expected_generics_from_return_annotation = self._bind_expected_generics_from_return_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        generic_expected_bindings_from_static_args = (
+            self._generic_expected_bindings_from_static_args
+        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        bind_expected_generics_from_return_annotation = (
+            self._bind_expected_generics_from_return_annotation
+        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if any(param.is_args or param.is_kwargs for param in params):
             return None
         if positional_count > len(params):
@@ -195,9 +191,7 @@ class GenericExpectedTypes:
         generic_bindings = generic_expected_bindings_from_static_args(
             function, params, args, kwargs, env
         )
-        bind_expected_generics_from_return_annotation(
-            function, expected_return, generic_bindings
-        )
+        bind_expected_generics_from_return_annotation(function, expected_return, generic_bindings)
         positional_expected = tuple(
             function_param_expected_annotation(function, param, generic_bindings)
             for param in params[:positional_count]
@@ -322,8 +316,12 @@ class GenericExpectedTypes:
         operator_overload_risk = self._static_expected_binding_value_has_operator_overload_risk  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         infer_binop = self._infer_binop  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         infer_unaryop = self._infer_unaryop  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_expected_binding_value_for_conditional = self._static_expected_binding_value_for_conditional  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_expected_binding_value_for_collection_literal = self._static_expected_binding_value_for_collection_literal  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_expected_binding_value_for_conditional = (
+            self._static_expected_binding_value_for_conditional
+        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_expected_binding_value_for_collection_literal = (
+            self._static_expected_binding_value_for_collection_literal
+        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         check_int_index = self._check_int_index  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         infer_variant_cons = self._infer_variant_cons  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         infer_unsafe_cast = self._infer_unsafe_cast  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
@@ -405,9 +403,7 @@ class GenericExpectedTypes:
             right = static_expected_binding_value_for_expr(expr.right, env)
             if left is None or right is None:
                 return None
-            if operator_overload_risk(
-                left
-            ) or operator_overload_risk(right):
+            if operator_overload_risk(left) or operator_overload_risk(right):
                 return None
             try:
                 return infer_binop(
@@ -417,9 +413,7 @@ class GenericExpectedTypes:
                 return None
         if isinstance(expr, UnaryOp):
             operand = static_expected_binding_value_for_expr(expr.operand, env)
-            if operand is None or operator_overload_risk(
-                operand
-            ):
+            if operand is None or operator_overload_risk(operand):
                 return None
             try:
                 return infer_unaryop(expr.op, operand)
@@ -505,8 +499,7 @@ class GenericExpectedTypes:
         dict_literal_from_values = self._dict_literal_from_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if isinstance(expr, TupleLiteral):
             values = tuple(
-                static_expected_binding_value_for_expr(element, env)
-                for element in expr.elements
+                static_expected_binding_value_for_expr(element, env) for element in expr.elements
             )
             if any(value is None for value in values):
                 return None
@@ -515,17 +508,14 @@ class GenericExpectedTypes:
             )
         if isinstance(expr, (ArrayLiteral, ListLiteral, SetLiteral)):
             values = tuple(
-                static_expected_binding_value_for_expr(element, env)
-                for element in expr.elements
+                static_expected_binding_value_for_expr(element, env) for element in expr.elements
             )
             if any(value is None for value in values):
                 return None
             concrete_values = [value for value in values if value is not None]
             if isinstance(expr, ArrayLiteral):
                 try:
-                    return array_literal_from_values(
-                        expr, tuple(concrete_values), env=env
-                    )
+                    return array_literal_from_values(expr, tuple(concrete_values), env=env)
                 except TypeFlowError:
                     return None
             if isinstance(expr, ListLiteral):

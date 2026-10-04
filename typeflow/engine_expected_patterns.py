@@ -60,9 +60,7 @@ class _ExpectedPatternHost(Protocol):
         self, pattern: MatchPattern, env: TypeEnv
     ) -> str | None: ...
 
-    def _class_pattern_subject_expected_annotation(
-        self, pattern: MatchPattern
-    ) -> str | None: ...
+    def _class_pattern_subject_expected_annotation(self, pattern: MatchPattern) -> str | None: ...
 
 
 class ExpectedPatternAnalysis:
@@ -78,11 +76,7 @@ class ExpectedPatternAnalysis:
         if pattern.kind == "wildcard":
             return "unknown"
         if pattern.kind == "type":
-            return (
-                resolve_annotation(pattern.type_name)
-                if pattern.type_name is not None
-                else None
-            )
+            return resolve_annotation(pattern.type_name) if pattern.type_name is not None else None
         if pattern.kind == "literal":
             if pattern.literal is None:
                 return None
@@ -123,9 +117,7 @@ class ExpectedPatternAnalysis:
         if type_value is None:
             return None
         try:
-            target = type_object_target_type_set(
-                type_value, "isinstance", allow_container=True
-            )
+            target = type_object_target_type_set(type_value, "isinstance", allow_container=True)
         except TypeFlowError:
             return None
         if target is None or target.is_top or target.is_bottom:
@@ -142,9 +134,7 @@ class ExpectedPatternAnalysis:
         if type_value is None:
             return None
         try:
-            target = type_object_target_type_set(
-                type_value, "issubclass", allow_container=True
-            )
+            target = type_object_target_type_set(type_value, "issubclass", allow_container=True)
         except TypeFlowError:
             return None
         if target is None or target.is_top or target.is_bottom:
@@ -245,9 +235,7 @@ class ExpectedPatternAnalysis:
         ).to_storage_type()
         return key_type, value_type
 
-    def _deref_ref_expected_annotation(
-        self: _ExpectedPatternHost, expected: str
-    ) -> str:
+    def _deref_ref_expected_annotation(self: _ExpectedPatternHost, expected: str) -> str:
         validate_vref_annotation = self._validate_vref_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         members = [f"ref[{expected}]", f"cref[{expected}]", f"uref[{expected}]"]
         vref = f"vref[{expected}]"

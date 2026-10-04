@@ -59,9 +59,7 @@ def _apply_stop_iteration_only_builtin_effects(
                 prefix,
                 call_site=f"{call_site}:reverse",
             )
-            branch = branch.join(
-                reverse_branch, max_members=host.max_variant_members
-            )
+            branch = branch.join(reverse_branch, max_members=host.max_variant_members)
         if host._sort_key_callback_may_raise_stop_iteration(  # pyright: ignore[reportPrivateUsage] 跨职责 callback effect contract
             "list.sort", key, member_receiver, prefix
         ):
@@ -104,35 +102,28 @@ def apply_named_builtin_type_effects(
 
     # 通过 typed host contract 绑定各 effect collaborator，保持 dispatch 顺序唯一。
     normalize_kwargs = (
-        host
-        ._normalize_builtin_method_kwargs  # pyright: ignore[reportPrivateUsage] 跨界
+        host._normalize_builtin_method_kwargs  # pyright: ignore[reportPrivateUsage] 跨界
     )
     infer_builtin_method = (
         host._infer_builtin_method  # pyright: ignore[reportPrivateUsage] 跨界
     )
     normalize_expr_kwargs = (
-        host
-        ._normalize_builtin_method_expr_kwargs  # pyright: ignore[reportPrivateUsage] 跨界
+        host._normalize_builtin_method_expr_kwargs  # pyright: ignore[reportPrivateUsage] 跨界
     )
     method_mutates_receiver = (
-        host
-        ._builtin_method_mutates_receiver  # pyright: ignore[reportPrivateUsage] 跨界
+        host._builtin_method_mutates_receiver  # pyright: ignore[reportPrivateUsage] 跨界
     )
     apply_mutation_effects = (
         host._apply_builtin_mutation_effects  # pyright: ignore[reportPrivateUsage] 跨界
     )
     apply_readonly_effects = (
-        host
-        ._apply_builtin_readonly_method_effects  # pyright: ignore[reportPrivateUsage] 跨界
+        host._apply_builtin_readonly_method_effects  # pyright: ignore[reportPrivateUsage] 跨界
     )
 
-    member_builtin_args = normalize_kwargs(
-        expr.method_name, member_receiver, args, kwargs
-    )
+    member_builtin_args = normalize_kwargs(expr.method_name, member_receiver, args, kwargs)
     if (
         member_builtin_args is None
-        or infer_builtin_method(expr.method_name, member_receiver, member_builtin_args)
-        is None
+        or infer_builtin_method(expr.method_name, member_receiver, member_builtin_args) is None
     ):
         return TypeEnv.unreachable(), False
     member_builtin_arg_exprs = normalize_expr_kwargs(

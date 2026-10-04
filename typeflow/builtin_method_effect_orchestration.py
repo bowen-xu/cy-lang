@@ -82,9 +82,7 @@ def _apply_receiver_dispatch_effects(
             stop_iteration_only=stop_iteration_only,
         )
         if custom_matched:
-            current = current.join(
-                custom_branch, max_members=host.max_variant_members
-            )
+            current = current.join(custom_branch, max_members=host.max_variant_members)
             matched = True
     return current if matched else env
 
@@ -108,23 +106,19 @@ def apply_method_call_effects_named(
         host._apply_method_call_effects  # pyright: ignore[reportPrivateUsage] 跨模块
     )
     apply_unknown_external_effects = (
-        host
-        ._apply_unknown_external_call_effects  # pyright: ignore[reportPrivateUsage] 跨界
+        host._apply_unknown_external_call_effects  # pyright: ignore[reportPrivateUsage] 跨界
     )
     is_type_object_value = (
         host._is_type_object_value  # pyright: ignore[reportPrivateUsage] 跨模块
     )
     apply_type_object_effects = (
-        host
-        ._apply_type_object_method_call_effects  # pyright: ignore[reportPrivateUsage] 跨界
+        host._apply_type_object_method_call_effects  # pyright: ignore[reportPrivateUsage] 跨界
     )
     normalize_kwargs = (
-        host
-        ._normalize_builtin_method_kwargs  # pyright: ignore[reportPrivateUsage] 跨界
+        host._normalize_builtin_method_kwargs  # pyright: ignore[reportPrivateUsage] 跨界
     )
     normalize_expr_kwargs = (
-        host
-        ._normalize_builtin_method_expr_kwargs  # pyright: ignore[reportPrivateUsage] 跨界
+        host._normalize_builtin_method_expr_kwargs  # pyright: ignore[reportPrivateUsage] 跨界
     )
     if not kwargs:
         return apply_method_effects(

@@ -48,9 +48,7 @@ def join_summary_direct_writes(
     join_global_and_captured_writes: Callable[..., tuple[_GlobalWrites, ...]],
     join_param_field_writes: Callable[..., tuple[_ParamFieldWrites, ...]],
     join_param_index_writes: Callable[..., tuple[_ParamIndexWrites, ...]],
-    join_param_field_index_writes: Callable[
-        ..., tuple[_ParamFieldIndexWrites, ...]
-    ],
+    join_param_field_index_writes: Callable[..., tuple[_ParamFieldIndexWrites, ...]],
     key: FunctionKey,
     effect_context: EffectContext,
     effect_env: TypeEnv,
@@ -118,8 +116,6 @@ def join_summary_direct_writes(
         next_maybe_param_index_writes=next_maybe_param_index_writes,
         current_param_field_index_writes=current_param_field_index_writes,
         next_param_field_index_writes=next_param_field_index_writes,
-        current_maybe_param_field_index_writes=(
-            current_maybe_param_field_index_writes
-        ),
+        current_maybe_param_field_index_writes=(current_maybe_param_field_index_writes),
         next_maybe_param_field_index_writes=next_maybe_param_field_index_writes,
     )

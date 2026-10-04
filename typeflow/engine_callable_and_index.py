@@ -48,9 +48,7 @@ class _CallableAndIndexHost(Protocol):
 
     def _resolve_callable_signature_type(self, typ: TypeKey) -> TypeKey: ...
 
-    def _substitute_callable_type_key(
-        self, typ: TypeKey, bindings: dict[str, str]
-    ) -> TypeKey: ...
+    def _substitute_callable_type_key(self, typ: TypeKey, bindings: dict[str, str]) -> TypeKey: ...
 
     def _generic_actual_members(self, actual: TypeSet) -> tuple[TypeKey, ...]: ...
 
@@ -190,18 +188,14 @@ class CallableAndIndex:
                     members.append(resolved)
         return tuple(members)
 
-    def _resolve_callable_signature_type(
-        self: _CallableAndIndexHost, typ: TypeKey
-    ) -> TypeKey:
+    def _resolve_callable_signature_type(self: _CallableAndIndexHost, typ: TypeKey) -> TypeKey:
         resolve_import_alias_type = self._resolve_import_alias_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         aliased = resolve_import_alias_type(typ)
         resolved = self.type_resolver.resolve(aliased, module=self.current_module)
         resolved = resolve_import_alias_type(resolved)
         return self.type_resolver.resolve(resolved, module=self.current_module)
 
-    def _callable_generic_name(
-        self: _CallableAndIndexHost, typ: TypeKey
-    ) -> str | None:
+    def _callable_generic_name(self: _CallableAndIndexHost, typ: TypeKey) -> str | None:
         if typ.kind != TypeKind.CLASS or not typ.name:
             return None
         if typ.name in self.classes or typ.name in self.interfaces:

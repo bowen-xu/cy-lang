@@ -72,7 +72,9 @@ class TypeAssignability:
         *,
         allow_storage_container_variance: bool = False,
     ) -> bool:
-        type_args_equivalent_for_invariant_storage = self._type_args_equivalent_for_invariant_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_args_equivalent_for_invariant_storage = (
+            self._type_args_equivalent_for_invariant_storage
+        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         types_have_equivalent_class_identity = self._types_have_equivalent_class_identity  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         class_is_subclass = self._class_is_subclass  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         type_assignable_to = self._type_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
@@ -96,9 +98,7 @@ class TypeAssignability:
             and actual_type.args
             and len(actual_type.args) == len(expected_type.args)
         ):
-            return type_args_equivalent_for_invariant_storage(
-                actual_type.args, expected_type.args
-            )
+            return type_args_equivalent_for_invariant_storage(actual_type.args, expected_type.args)
         if types_have_equivalent_class_identity(actual_type, expected_type):
             return True
         if str(expected_type) == "ExceptionRecord" and class_is_subclass(
@@ -120,7 +120,7 @@ class TypeAssignability:
             }
         if expected_type.kind == TypeKind.UNION_CONSTRAINT:
             if actual_type.kind in {TypeKind.VARIANT, TypeKind.UNION_CONSTRAINT}:
-                    return all(
+                return all(
                     type_assignable_to(
                         member,
                         expected_type,
@@ -178,9 +178,7 @@ class TypeAssignability:
             if (
                 actual_class is not None
                 and is_soft_interface_class(expected_class)
-                and class_satisfies_soft_interface(
-                    actual_class, expected_class, expected_name, {}
-                )
+                and class_satisfies_soft_interface(actual_class, expected_class, expected_name, {})
             ):
                 return True
         interface_name, _ = interface_constraint(expected_name)
@@ -320,7 +318,9 @@ class TypeAssignability:
         allow_storage_container_variance: bool = False,
     ) -> bool:
         type_assignable_to = self._type_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        type_args_equivalent_for_invariant_storage = self._type_args_equivalent_for_invariant_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_args_equivalent_for_invariant_storage = (
+            self._type_args_equivalent_for_invariant_storage
+        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         invariant_kinds = {
             TypeKind.LIST,
             TypeKind.ILIST,
@@ -355,9 +355,7 @@ class TypeAssignability:
                 )
             )
         if actual_type.kind in invariant_kinds:
-            return type_args_equivalent_for_invariant_storage(
-                actual_type.args, expected_type.args
-            )
+            return type_args_equivalent_for_invariant_storage(actual_type.args, expected_type.args)
         return all(
             type_assignable_to(
                 actual_arg,
@@ -382,7 +380,9 @@ class TypeAssignability:
         self: _TypeAssignabilityHost, actual_type: TypeKey, expected_type: TypeKey
     ) -> bool:
         types_have_equivalent_class_identity = self._types_have_equivalent_class_identity  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        type_args_equivalent_for_invariant_storage = self._type_args_equivalent_for_invariant_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_args_equivalent_for_invariant_storage = (
+            self._type_args_equivalent_for_invariant_storage
+        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if actual_type == expected_type:
             return True
         if types_have_equivalent_class_identity(actual_type, expected_type):
@@ -392,9 +392,7 @@ class TypeAssignability:
             and actual_type.args
             and len(actual_type.args) == len(expected_type.args)
         ):
-            return type_args_equivalent_for_invariant_storage(
-                actual_type.args, expected_type.args
-            )
+            return type_args_equivalent_for_invariant_storage(actual_type.args, expected_type.args)
         return False
 
     def _callable_assignable_to(
@@ -410,9 +408,7 @@ class TypeAssignability:
         expected_type = resolve_callable_signature_type(expected_type)
         if len(actual_type.args) != len(expected_type.args):
             return False
-        if type_key_contains(
-            actual_type, lambda item: callable_generic_name(item) is not None
-        ):
+        if type_key_contains(actual_type, lambda item: callable_generic_name(item) is not None):
             return generic_callable_assignable_to(actual_type, expected_type)
         actual_params = actual_type.args[:-1]
         expected_params = expected_type.args[:-1]
@@ -423,9 +419,7 @@ class TypeAssignability:
             return False
         if not type_assignable_to(actual_type.args[-1], expected_type.args[-1]):
             return False
-        return effect_subset(
-            callable_effects(actual_type), callable_effects(expected_type)
-        )
+        return effect_subset(callable_effects(actual_type), callable_effects(expected_type))
 
     def _generic_callable_assignable_to(
         self: _TypeAssignabilityHost, actual_type: TypeKey, expected_type: TypeKey
@@ -446,9 +440,7 @@ class TypeAssignability:
             ):
                 return False
         actual_return = actual_type.args[-1]
-        if type_key_contains(
-            actual_return, lambda item: callable_generic_name(item) is not None
-        ):
+        if type_key_contains(actual_return, lambda item: callable_generic_name(item) is not None):
             expected_return = TypeSet.from_iterable(
                 type_members_from_storage_type(expected_type.args[-1])
             )
@@ -468,9 +460,7 @@ class TypeAssignability:
             return False
         if not type_assignable_to(instantiated_return, expected_type.args[-1]):
             return False
-        return effect_subset(
-            callable_effects(actual_type), callable_effects(expected_type)
-        )
+        return effect_subset(callable_effects(actual_type), callable_effects(expected_type))
 
     def _narrow_type_set_to_annotation(
         self: _TypeAssignabilityHost, actual: TypeSet, expected: str
@@ -483,9 +473,7 @@ class TypeAssignability:
         if actual.is_bottom:
             return TypeSet.bottom()
         if actual.is_top:
-            return expand_target_type_set(
-                TypeSet.from_iterable(annotation_members(expected))
-            )
+            return expand_target_type_set(TypeSet.from_iterable(annotation_members(expected)))
         expected_storage = parse_type(resolve_annotation_storage(expected))
         kept = [
             member
@@ -495,9 +483,7 @@ class TypeAssignability:
         ]
         return TypeSet.from_iterable(kept)
 
-    def _expand_target_type_set(
-        self: _TypeAssignabilityHost, target: TypeSet
-    ) -> TypeSet:
+    def _expand_target_type_set(self: _TypeAssignabilityHost, target: TypeSet) -> TypeSet:
         interface_constraint = self._interface_constraint  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         lookup_interface_by_name = self._lookup_interface_by_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         class_defs = self._class_defs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract

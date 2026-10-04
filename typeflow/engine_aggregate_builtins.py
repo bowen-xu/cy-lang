@@ -46,9 +46,7 @@ class _AggregateBuiltinsHost(Protocol):
     _static_iterable_entries: Callable[..., tuple[AbstractValue, ...] | None]
     _static_iterable_prefix_entries: Callable[..., tuple[AbstractValue, ...] | None]
     _static_bool_like_value_truth: Callable[..., bool | None]
-    _static_iterable_child_facts_after_prefix: Callable[
-        ..., tuple[frozenset[str], frozenset[str]]
-    ]
+    _static_iterable_child_facts_after_prefix: Callable[..., tuple[frozenset[str], frozenset[str]]]
     _iter_prefix_const: Callable[..., object]
     _filter_predicate_is_none: Callable[..., bool]
     _binop_candidate_types: Callable[..., tuple[TypeKey, ...]]
@@ -111,9 +109,7 @@ class AggregateBuiltins:
             ),
         )
 
-    def _stable_lazy_iterator_source_expr(
-        self: _AggregateBuiltinsHost, expr: Expr
-    ) -> Expr:
+    def _stable_lazy_iterator_source_expr(self: _AggregateBuiltinsHost, expr: Expr) -> Expr:
         if isinstance(expr, (Name, FieldAccess, IndexAccess, Deref)):
             return expr
         return Literal(0)
@@ -171,13 +167,11 @@ class AggregateBuiltins:
                 if truth is None:
                     if exact_entries:
                         return UNKNOWN_CONST
-                    tail_local_refs, tail_object_ids = (
-                        static_iterable_child_facts_after_prefix(
-                            iterable,
-                            entries,
-                            index,
-                            env,
-                        )
+                    tail_local_refs, tail_object_ids = static_iterable_child_facts_after_prefix(
+                        iterable,
+                        entries,
+                        index,
+                        env,
                     )
                     return iter_prefix_const(
                         filtered,
@@ -197,13 +191,11 @@ class AggregateBuiltins:
                 if not isinstance(result.const_value, bool):
                     if exact_entries:
                         return UNKNOWN_CONST
-                    tail_local_refs, tail_object_ids = (
-                        static_iterable_child_facts_after_prefix(
-                            iterable,
-                            entries,
-                            index,
-                            env,
-                        )
+                    tail_local_refs, tail_object_ids = static_iterable_child_facts_after_prefix(
+                        iterable,
+                        entries,
+                        index,
+                        env,
                     )
                     return iter_prefix_const(
                         filtered,
@@ -229,9 +221,7 @@ class AggregateBuiltins:
             tail_child_facts_known=True,
         )
 
-    def _filter_predicate_is_none(
-        self: _AggregateBuiltinsHost, predicate: AbstractValue
-    ) -> bool:
+    def _filter_predicate_is_none(self: _AggregateBuiltinsHost, predicate: AbstractValue) -> bool:
         return predicate.type_set == TypeSet.of("NoneType") and predicate.const_value is None
 
     def _infer_static_callable_item(
@@ -264,9 +254,7 @@ class AggregateBuiltins:
                 static_callable_const_depth,
             )
 
-    def _infer_abs_call(
-        self: _AggregateBuiltinsHost, args: list[AbstractValue]
-    ) -> AbstractValue:
+    def _infer_abs_call(self: _AggregateBuiltinsHost, args: list[AbstractValue]) -> AbstractValue:
         binop_candidate_types = self._binop_candidate_types  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         primitive_is_numeric = self._primitive_is_numeric  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         static_unary_const = self._static_unary_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
@@ -281,9 +269,7 @@ class AggregateBuiltins:
         for member in value.type_set.members:
             for operand_type in binop_candidate_types(member):
                 if primitive_is_numeric(operand_type):
-                    const_value = static_unary_const(
-                        "abs", value, operand_type, str(operand_type)
-                    )
+                    const_value = static_unary_const("abs", value, operand_type, str(operand_type))
                     result = result.join(
                         AbstractValue.of_type(operand_type, const_value=const_value, origin="abs"),
                         max_members=self.max_variant_members,
@@ -301,9 +287,7 @@ class AggregateBuiltins:
             )
         return result if not result.type_set.is_bottom else AbstractValue.bottom()
 
-    def _infer_round_call(
-        self: _AggregateBuiltinsHost, args: list[AbstractValue]
-    ) -> AbstractValue:
+    def _infer_round_call(self: _AggregateBuiltinsHost, args: list[AbstractValue]) -> AbstractValue:
         type_set_assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         primitive_is_numeric = self._primitive_is_numeric  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         round_result_type = self._round_result_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
@@ -375,8 +359,10 @@ class AggregateBuiltins:
                 return UNKNOWN_CONST
             ndigits_value = ndigits.const_value
         try:
-            rounded = round(numeric_value) if ndigits_value is None else round(
-                numeric_value, ndigits_value
+            rounded = (
+                round(numeric_value)
+                if ndigits_value is None
+                else round(numeric_value, ndigits_value)
             )
         except (ArithmeticError, OverflowError, TypeError, ValueError):
             return UNKNOWN_CONST
@@ -384,11 +370,7 @@ class AggregateBuiltins:
         if result_key in INTEGER_PRIMITIVES:
             return rounded if const_value_fits_type(rounded, result_key) else UNKNOWN_CONST
         if result_key in FLOAT_PRIMITIVES:
-            return (
-                float(rounded)
-                if const_value_fits_type(rounded, result_key)
-                else UNKNOWN_CONST
-            )
+            return float(rounded) if const_value_fits_type(rounded, result_key) else UNKNOWN_CONST
         return UNKNOWN_CONST
 
     def _infer_min_max_call(
@@ -444,15 +426,11 @@ class AggregateBuiltins:
                             TypeEnv(),
                             call_site=f"{name}:key",
                         )
-                        check_orderable_candidates(
-                            f"{name} key", (*prefix_key_values, key_value)
-                        )
+                        check_orderable_candidates(f"{name} key", (*prefix_key_values, key_value))
                     else:
                         check_orderable_candidates(name, (*prefix_entries, item))
                     tail_result = item.with_type_set(item.type_set, origin=name)
-                return static_min_max_value(
-                    name, prefix_entries, key=key, env=TypeEnv()
-                ).join(
+                return static_min_max_value(name, prefix_entries, key=key, env=TypeEnv()).join(
                     tail_result,
                     max_members=self.max_variant_members,
                 )

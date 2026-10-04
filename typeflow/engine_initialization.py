@@ -96,9 +96,7 @@ class _EngineInitializationHost(Protocol):
 
     def _class_with_declaring_module_methods(self, class_def: ClassDef) -> ClassDef: ...
 
-    def _interface_with_declaring_module_methods(
-        self, interface: InterfaceDef
-    ) -> InterfaceDef: ...
+    def _interface_with_declaring_module_methods(self, interface: InterfaceDef) -> InterfaceDef: ...
 
     def _qualified_class_name(self, class_def: ClassDef) -> str: ...
 
@@ -108,9 +106,7 @@ class _EngineInitializationHost(Protocol):
 
     def _class_type_base_matches(self, base: str, class_def: ClassDef) -> bool: ...
 
-    def _lookup_class_by_name(
-        self, name: str, module: str | None = None
-    ) -> ClassDef | None: ...
+    def _lookup_class_by_name(self, name: str, module: str | None = None) -> ClassDef | None: ...
 
     def _lookup_direct_class_name(
         self, name: str, module: str | None = None
@@ -122,9 +118,7 @@ class _EngineInitializationHost(Protocol):
         self, name: str, module: str | None = None
     ) -> InterfaceDef | None: ...
 
-    def _interface_associated_types(
-        self, interface_name: str
-    ) -> dict[str, str | None]: ...
+    def _interface_associated_types(self, interface_name: str) -> dict[str, str | None]: ...
 
     def _is_soft_interface_class(self, class_def: ClassDef) -> bool: ...
 
@@ -245,8 +239,7 @@ class EngineInitialization:
             interface_with_declaring_module_methods(interface) for interface in interfaces
         )
         self.interfaces: dict[str, InterfaceDef] = {
-            qualified_interface_name(interface): interface
-            for interface in prepared_interfaces
+            qualified_interface_name(interface): interface for interface in prepared_interfaces
         }
         self._interfaces_by_short_name: dict[str, list[InterfaceDef]] = {}  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         for interface in self.interfaces.values():
@@ -378,8 +371,7 @@ class EngineInitialization:
         canonical_class_identity_name = self._canonical_class_identity_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         lookup_class_by_name = self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         return (
-            canonical_class_identity_name(base)
-            == canonical_class_identity_name(class_def.name)
+            canonical_class_identity_name(base) == canonical_class_identity_name(class_def.name)
             or lookup_class_by_name(base) is class_def
         )
 
@@ -395,9 +387,7 @@ class EngineInitialization:
         if direct is not None:
             return direct
         if "[" in name and name.endswith("]"):
-            concrete = lookup_direct_class_name(
-                canonical_class_identity_name(name), module=module
-            )
+            concrete = lookup_direct_class_name(canonical_class_identity_name(name), module=module)
             if concrete is not None:
                 return concrete
         parsed_name: TypeKey | None = None
@@ -409,9 +399,7 @@ class EngineInitialization:
             generic_base = parsed_name.name.split("[", 1)[0] if "[" in parsed_name.name else None
             if parsed_name.args:
                 generic_base = parsed_name.name
-            generic = (
-                lookup_class_by_name(generic_base, module=module) if generic_base else None
-            )
+            generic = lookup_class_by_name(generic_base, module=module) if generic_base else None
             if generic is not None:
                 return generic
         if "__" in name:
@@ -445,9 +433,7 @@ class EngineInitialization:
             return matches[0]
         return None
 
-    def _qualified_interface_name(
-        self: _EngineInitializationHost, interface: InterfaceDef
-    ) -> str:
+    def _qualified_interface_name(self: _EngineInitializationHost, interface: InterfaceDef) -> str:
         if interface.module is None or "." in interface.name:
             return interface.name
         return f"{interface.module}.{interface.name}"
@@ -532,9 +518,7 @@ class EngineInitialization:
             )
             owner_refs = {class_def.name, qualified_class_name(class_def), "Self"}
             for method in class_def.methods:
-                validate_owner_method_storage_annotations(
-                    method, associated_types, owner_refs
-                )
+                validate_owner_method_storage_annotations(method, associated_types, owner_refs)
         finally:
             self.current_module = previous_module
 
@@ -557,9 +541,7 @@ class EngineInitialization:
                 "Self",
             }
             for method in interface.methods:
-                validate_owner_method_storage_annotations(
-                    method, associated_types, owner_refs
-                )
+                validate_owner_method_storage_annotations(method, associated_types, owner_refs)
         finally:
             self.current_module = previous_module
 
@@ -613,7 +595,9 @@ class EngineInitialization:
         if annotation is None:
             return
         substitute_owner_associated_annotation = self._substitute_owner_associated_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        annotation_mentions_associated_placeholder = self._annotation_mentions_associated_placeholder  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        annotation_mentions_associated_placeholder = (
+            self._annotation_mentions_associated_placeholder
+        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         check_storage_hashability = self._check_storage_hashability  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         resolved = substitute_owner_associated_annotation(annotation, bindings, owner_refs)
         if annotation_mentions_associated_placeholder(resolved, associated_names, owner_refs):

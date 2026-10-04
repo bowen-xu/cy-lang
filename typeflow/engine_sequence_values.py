@@ -339,10 +339,7 @@ class SequenceValues:
             contained_object_ids, frozenset
         ):
             return None
-        if not all(
-            isinstance(item, str)
-            for item in (*local_ref_targets, *contained_object_ids)
-        ):
+        if not all(isinstance(item, str) for item in (*local_ref_targets, *contained_object_ids)):
             return None
         return (
             frozenset(item for item in local_ref_targets if isinstance(item, str)),
@@ -577,9 +574,7 @@ class SequenceValues:
                     if prepared is None:
                         continue
                     specialized, narrowed_receiver, narrowed_tail = prepared
-                    if stop_iteration_only and not function_may_raise_stop_iteration(
-                        specialized
-                    ):
+                    if stop_iteration_only and not function_may_raise_stop_iteration(specialized):
                         continue
                     call_args = [narrowed_receiver, *narrowed_tail]
                     key = FunctionKey(

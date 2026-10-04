@@ -76,14 +76,12 @@ class RefAndIteratorValues:
         propagate_local_ref_targets = False
         for member in ref_value.type_set.members:
             if (
-                member.kind
-                in {TypeKind.REF, TypeKind.CREF, TypeKind.VREF, TypeKind.UREF}
+                member.kind in {TypeKind.REF, TypeKind.CREF, TypeKind.VREF, TypeKind.UREF}
                 and member.args
             ):
                 target_members = type_members_from_storage_type(member.args[0])
                 propagate_local_ref_targets = propagate_local_ref_targets or any(
-                    is_ref_like(target_member)
-                    for target_member in target_members
+                    is_ref_like(target_member) for target_member in target_members
                 )
                 result = result.join(
                     TypeSet.from_iterable(target_members),
@@ -98,18 +96,14 @@ class RefAndIteratorValues:
         value = AbstractValue.from_type_set(
             result,
             object_ids=ref_value.object_ids,
-            local_ref_targets=ref_value.local_ref_targets
-            if propagate_local_ref_targets
-            else (),
+            local_ref_targets=ref_value.local_ref_targets if propagate_local_ref_targets else (),
             param_ref_targets=ref_value.param_ref_targets,
             callable_ids=ref_value.callable_ids,
             origin="deref",
         )
         return replace(value, const_value=ref_value.const_value)
 
-    def _has_derefable_ref_type(
-        self: _RefAndIteratorValuesHost, value: AbstractValue
-    ) -> bool:
+    def _has_derefable_ref_type(self: _RefAndIteratorValuesHost, value: AbstractValue) -> bool:
         if value.type_set.is_top:
             return True
         if value.type_set.is_bottom:
@@ -117,16 +111,13 @@ class RefAndIteratorValues:
         is_ref_like = self._is_ref_like_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         return all(is_ref_like(member) for member in value.type_set.members)
 
-    def _is_writable_typed_ref_value(
-        self: _RefAndIteratorValuesHost, value: AbstractValue
-    ) -> bool:
+    def _is_writable_typed_ref_value(self: _RefAndIteratorValuesHost, value: AbstractValue) -> bool:
         if value.type_set.is_top:
             return True
         if value.type_set.is_bottom:
             return False
         return all(
-            member.kind in {TypeKind.REF, TypeKind.VREF, TypeKind.UREF}
-            and bool(member.args)
+            member.kind in {TypeKind.REF, TypeKind.VREF, TypeKind.UREF} and bool(member.args)
             for member in value.type_set.members
         )
 
@@ -155,9 +146,7 @@ class RefAndIteratorValues:
             for target in sorted(value.ref_targets):
                 binding = env.lookup(target)
                 if binding is not None and binding.initialized and not binding.deleted:
-                    checked = reject_deallocated(
-                        binding.value, env, f"reference target '{target}'"
-                    )
+                    checked = reject_deallocated(binding.value, env, f"reference target '{target}'")
                     result = result.join(checked, max_members=self.max_variant_members)
             if not result.type_set.is_bottom:
                 return result
@@ -173,9 +162,7 @@ class RefAndIteratorValues:
         for member in value.type_set.members:
             if is_ref_like(member):
                 result_set = result_set.join(
-                    TypeSet.from_iterable(
-                        type_members_from_storage_type(member.args[0])
-                    ),
+                    TypeSet.from_iterable(type_members_from_storage_type(member.args[0])),
                     max_members=self.max_variant_members,
                 )
             else:
@@ -185,11 +172,7 @@ class RefAndIteratorValues:
         result = AbstractValue.from_type_set(result_set, origin="ref-like read")
         if value.const_value is not UNKNOWN_CONST:
             result = replace(result, const_value=value.const_value)
-        return (
-            reject_deallocated(result, env, "ref-like read")
-            if env is not None
-            else result
-        )
+        return reject_deallocated(result, env, "ref-like read") if env is not None else result
 
     def _read_cref_value(
         self: _RefAndIteratorValuesHost,
@@ -201,8 +184,7 @@ class RefAndIteratorValues:
         if value.type_set.is_top or value.type_set.is_bottom:
             return value
         if not any(
-            member.kind == TypeKind.CREF and member.args
-            for member in value.type_set.members
+            member.kind == TypeKind.CREF and member.args for member in value.type_set.members
         ):
             return value
         if env is not None and value.ref_targets:
@@ -210,9 +192,7 @@ class RefAndIteratorValues:
             for target in sorted(value.ref_targets):
                 binding = env.lookup(target)
                 if binding is not None and binding.initialized and not binding.deleted:
-                    checked = reject_deallocated(
-                        binding.value, env, f"reference target '{target}'"
-                    )
+                    checked = reject_deallocated(binding.value, env, f"reference target '{target}'")
                     result = result.join(checked, max_members=self.max_variant_members)
             if not result.type_set.is_bottom:
                 return result
@@ -228,9 +208,7 @@ class RefAndIteratorValues:
         for member in value.type_set.members:
             if member.kind == TypeKind.CREF and member.args:
                 result_set = result_set.join(
-                    TypeSet.from_iterable(
-                        type_members_from_storage_type(member.args[0])
-                    ),
+                    TypeSet.from_iterable(type_members_from_storage_type(member.args[0])),
                     max_members=self.max_variant_members,
                 )
             else:
@@ -240,11 +218,7 @@ class RefAndIteratorValues:
         result = AbstractValue.from_type_set(result_set, origin="cref read")
         if value.const_value is not UNKNOWN_CONST:
             result = replace(result, const_value=value.const_value)
-        return (
-            reject_deallocated(result, env, "cref read")
-            if env is not None
-            else result
-        )
+        return reject_deallocated(result, env, "cref read") if env is not None else result
 
     def _read_vref_surface_value(
         self: _RefAndIteratorValuesHost, value: AbstractValue
@@ -257,9 +231,7 @@ class RefAndIteratorValues:
             if member.kind == TypeKind.VREF and member.args:
                 matched = True
                 result_set = result_set.join(
-                    TypeSet.from_iterable(
-                        type_members_from_storage_type(member.args[0])
-                    ),
+                    TypeSet.from_iterable(type_members_from_storage_type(member.args[0])),
                     max_members=self.max_variant_members,
                 )
             else:
@@ -280,9 +252,7 @@ class RefAndIteratorValues:
             origin="vref surface",
         )
 
-    def _iter_element_type_set(
-        self: _RefAndIteratorValuesHost, value: AbstractValue
-    ) -> TypeSet:
+    def _iter_element_type_set(self: _RefAndIteratorValuesHost, value: AbstractValue) -> TypeSet:
         is_ref_like = self._is_ref_like_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         sequence_elements = self._sequence_protocol_element_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         iterator_elements = self._iterator_protocol_element_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
@@ -311,9 +281,7 @@ class RefAndIteratorValues:
                 )
             elif typ.kind == TypeKind.DICT_ITEMS and len(typ.args) == 2:
                 element_set = element_set.join(
-                    TypeSet.of(
-                        TypeKey(TypeKind.TUPLE, args=(typ.args[0], typ.args[1]))
-                    ),
+                    TypeSet.of(TypeKey(TypeKind.TUPLE, args=(typ.args[0], typ.args[1]))),
                     max_members=self.max_variant_members,
                 )
             elif typ.kind == TypeKind.DICT and len(typ.args) == 2:
@@ -344,13 +312,9 @@ class RefAndIteratorValues:
                     TypeSet.of("int64"), max_members=self.max_variant_members
                 )
             else:
-                sequence_element_set = sequence_elements(
-                    value, typ
-                )
+                sequence_element_set = sequence_elements(value, typ)
                 if sequence_element_set is None:
-                    iterator_element_set = iterator_elements(
-                        value, typ
-                    )
+                    iterator_element_set = iterator_elements(value, typ)
                     if iterator_element_set is None:
                         invalid.append(typ)
                     else:
@@ -395,9 +359,7 @@ class RefAndIteratorValues:
             next_set = next_type_set(iterator, iterator_type)
             if next_set is None:
                 return None
-            element_set = element_set.join(
-                next_set, max_members=self.max_variant_members
-            )
+            element_set = element_set.join(next_set, max_members=self.max_variant_members)
         return element_set
 
     def _iterator_protocol_iter_value(
@@ -455,18 +417,13 @@ class RefAndIteratorValues:
                     if prepared is None:
                         continue
                     specialized, prepared_receiver, _ = prepared
-                    if (
-                        stop_iteration_only
-                        and not function_may_raise(specialized)
-                    ):
+                    if stop_iteration_only and not function_may_raise(specialized):
                         continue
                     call_args = [prepared_receiver]
                     key = method_key(class_def, specialized, call_args)
                     summary = summaries.get(key)
                     if summary is None:
-                        _ = solve_summary(
-                            class_def, specialized, prepared_receiver, []
-                        )
+                        _ = solve_summary(class_def, specialized, prepared_receiver, [])
                         summary = summaries.get(key)
                     if summary is not None:
                         current = apply_summary(
@@ -517,9 +474,7 @@ class RefAndIteratorValues:
                 if narrowed is None:
                     continue
                 matched = True
-                item = solve_summary(
-                    class_def, method, narrowed[0], [], env=env
-                )
+                item = solve_summary(class_def, method, narrowed[0], [], env=env)
                 item = read_item(item)
                 result = result.join(item, max_members=self.max_variant_members)
         return result if matched else None

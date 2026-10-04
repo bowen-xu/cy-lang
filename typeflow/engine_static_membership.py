@@ -39,13 +39,9 @@ class _StaticMembershipHost(Protocol):
     ]
     _tuple_runtime_const: Callable[[AbstractValue], object]
     _static_list_entries: Callable[[AbstractValue], tuple[AbstractValue, ...] | None]
-    _static_list_prefix_entries: Callable[
-        [AbstractValue], tuple[AbstractValue, ...] | None
-    ]
+    _static_list_prefix_entries: Callable[[AbstractValue], tuple[AbstractValue, ...] | None]
     _static_set_entries_value_present: Callable[..., bool | None]
-    _static_dict_entries: Callable[
-        [AbstractValue], tuple[tuple[object, AbstractValue], ...] | None
-    ]
+    _static_dict_entries: Callable[[AbstractValue], tuple[tuple[object, AbstractValue], ...] | None]
     _static_dict_dynamic_key_cannot_match: Callable[..., bool]
     _static_dict_key_present: Callable[..., bool | None]
     _static_dict_view_entries: Callable[
@@ -54,9 +50,7 @@ class _StaticMembershipHost(Protocol):
     _static_dict_dynamic_value_cannot_match: Callable[..., bool]
     _static_range_bounds: Callable[[AbstractValue], tuple[int, int, int] | None]
     _static_iter_entries: Callable[[AbstractValue], tuple[AbstractValue, ...] | None]
-    _static_iter_prefix_entries: Callable[
-        [AbstractValue], tuple[AbstractValue, ...] | None
-    ]
+    _static_iter_prefix_entries: Callable[[AbstractValue], tuple[AbstractValue, ...] | None]
     _dynamic_entries_from_sized_iterable: Callable[..., tuple[AbstractValue, ...] | None]
     _type_sets_may_overlap: Callable[[TypeSet, TypeSet], bool]
     _static_tuple_entries: Callable[[AbstractValue], tuple[AbstractValue, ...] | None]
@@ -83,9 +77,7 @@ class _StaticMembershipHost(Protocol):
         self, item: AbstractValue, entries: tuple[AbstractValue, ...]
     ) -> bool | None: ...
 
-    def _static_entries_contain_type_objects(
-        self, entries: tuple[AbstractValue, ...]
-    ) -> bool: ...
+    def _static_entries_contain_type_objects(self, entries: tuple[AbstractValue, ...]) -> bool: ...
 
     def _static_dict_items_membership_result(
         self,
@@ -149,40 +141,26 @@ class StaticMembership:
                         const_value=value,
                         origin="tuple membership item",
                     )
-                    for element_type, value in zip(
-                        container_type.args, runtime_tuple, strict=True
-                    )
+                    for element_type, value in zip(container_type.args, runtime_tuple, strict=True)
                 )
-            if item.const_value is UNKNOWN_CONST and static_entries_contain_type_objects(
-                entries
-            ):
+            if item.const_value is UNKNOWN_CONST and static_entries_contain_type_objects(entries):
                 return None
             return static_entries_membership_result(item, entries)
         entries = static_list_entries(container)
         if container_type.kind == TypeKind.SET:
             if entries is None:
                 return None
-            if item.const_value is UNKNOWN_CONST and static_entries_contain_type_objects(
-                entries
-            ):
+            if item.const_value is UNKNOWN_CONST and static_entries_contain_type_objects(entries):
                 return None
             return static_set_entries_value_present(entries, item)
         if entries is None:
             prefix = static_list_prefix_entries(container)
             if prefix is None:
                 return None
-            if item.const_value is UNKNOWN_CONST and static_entries_contain_type_objects(
-                prefix
-            ):
+            if item.const_value is UNKNOWN_CONST and static_entries_contain_type_objects(prefix):
                 return None
-            return (
-                True
-                if static_entries_membership_result(item, prefix) is True
-                else None
-            )
-        if item.const_value is UNKNOWN_CONST and static_entries_contain_type_objects(
-            entries
-        ):
+            return True if static_entries_membership_result(item, prefix) is True else None
+        if item.const_value is UNKNOWN_CONST and static_entries_contain_type_objects(entries):
             return None
         return static_entries_membership_result(item, entries)
 
@@ -207,21 +185,13 @@ class StaticMembership:
             return None
         if container_type.kind in {TypeKind.DICT, TypeKind.DICT_KEYS}:
             if item.const_value is UNKNOWN_CONST:
-                return (
-                    False
-                    if static_dict_dynamic_key_cannot_match(entries, item)
-                    else None
-                )
+                return False if static_dict_dynamic_key_cannot_match(entries, item) else None
             if container_type.kind == TypeKind.DICT_KEYS:
                 container = replace(container, const_value=entries)
             return static_dict_key_present(container, item)
         if container_type.kind == TypeKind.DICT_VALUES:
             if item.const_value is UNKNOWN_CONST:
-                return (
-                    False
-                    if static_dict_dynamic_value_cannot_match(entries, item)
-                    else None
-                )
+                return False if static_dict_dynamic_value_cannot_match(entries, item) else None
             return static_dict_values_membership_result(item, entries)
         return static_dict_items_membership_result(item, entries)
 
@@ -240,9 +210,7 @@ class StaticMembership:
             return static_entries_membership_result(item, entries)
         prefix_entries = static_iter_prefix_entries(container)
         if prefix_entries is None:
-            dynamic_entries = dynamic_entries_from_sized_iterable(
-                container, "membership iterator"
-            )
+            dynamic_entries = dynamic_entries_from_sized_iterable(container, "membership iterator")
             if dynamic_entries is None:
                 return None
             return static_entries_membership_result(item, dynamic_entries)
@@ -342,7 +310,9 @@ class StaticMembership:
         static_tuple_entries = self._static_tuple_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         tuple_runtime_const = self._tuple_runtime_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         dynamic_tuple_pair_membership_parts = self._dynamic_tuple_pair_membership_parts  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_dict_static_key_item_membership_result = self._static_dict_static_key_item_membership_result  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_dict_static_key_item_membership_result = (
+            self._static_dict_static_key_item_membership_result
+        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         type_sets_may_overlap = self._type_sets_may_overlap  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         item_entries = static_tuple_entries(item)
         if item_entries is not None and len(item_entries) == 2:
@@ -371,9 +341,7 @@ class StaticMembership:
                     return None
                 key_value, value_value = dynamic_parts
         if key_value.const_value is not UNKNOWN_CONST:
-            return static_dict_static_key_item_membership_result(
-                entries, key_value, value_value
-            )
+            return static_dict_static_key_item_membership_result(entries, key_value, value_value)
         possible_unknown_match = False
         for key, value in entries:
             key_exact = key_value.const_value is not UNKNOWN_CONST and key == key_value.const_value
@@ -446,9 +414,7 @@ class StaticMembership:
                     marker_static_key = dynamic_dict_marker_static_key(key)
                     if marker_static_key is not UNKNOWN_CONST and marker_static_key != static_key:
                         continue
-                    if not type_sets_may_overlap(
-                        TypeSet.of(literal_type(static_key)), key_set
-                    ):
+                    if not type_sets_may_overlap(TypeSet.of(literal_type(static_key)), key_set):
                         continue
                     if is_dynamic_dict_remove_key_marker(key):
                         if state is True or state is None:

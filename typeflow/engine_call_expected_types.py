@@ -59,9 +59,7 @@ class _CallExpectedTypesHost(Protocol):
     _substitute_function_annotations: Callable[..., FunctionDef]
     _method_receiver_dispatch_types: Callable[..., tuple[TypeKey, ...]]
     _dispatch_classes_for_type: Callable[..., tuple[ClassDef, ...]]
-    _lookup_method_layers: Callable[
-        ..., tuple[tuple[ClassDef, tuple[FunctionDef, ...]], ...]
-    ]
+    _lookup_method_layers: Callable[..., tuple[tuple[ClassDef, tuple[FunctionDef, ...]], ...]]
     _substitute_method_for_receiver_type: Callable[..., FunctionDef]
     _method_expects_receiver: Callable[..., bool]
     _receiver_has_only_dict_types: Callable[..., bool]
@@ -126,7 +124,9 @@ class CallExpectedTypes:
     ) -> str | None:
         expected_container_element_annotation = self._expected_container_element_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         iterable_source_expected_annotation = self._iterable_source_expected_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        tuple_constructor_source_expected_annotation = self._tuple_constructor_source_expected_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        tuple_constructor_source_expected_annotation = (
+            self._tuple_constructor_source_expected_annotation
+        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if name == "list":
             element_expected = expected_container_element_annotation(
                 expected_return, {TypeKind.LIST}
@@ -218,9 +218,7 @@ class CallExpectedTypes:
         iterable_source_expected_annotation = self._iterable_source_expected_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         projected_positional_arg_exprs = self._projected_positional_arg_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         projected_call_kwargs = self._projected_call_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        element_expected = expected_container_element_annotation(
-            expected_return, {TypeKind.LIST}
-        )
+        element_expected = expected_container_element_annotation(expected_return, {TypeKind.LIST})
         if element_expected is None:
             return None
         projected_args = projected_positional_arg_exprs(expr.args)
@@ -333,7 +331,9 @@ class CallExpectedTypes:
         if kwarg_unpacks or any(isinstance(arg, StarArg) for arg in args):
             return None, None
         type_object_call_target = self._type_object_call_target  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        type_object_constructor_expected_annotations = self._type_object_constructor_expected_annotations_for_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_object_constructor_expected_annotations = (
+            self._type_object_constructor_expected_annotations_for_value
+        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         type_object = type_object_call_target(name, env)
         if type_object is None:
             return None, None
@@ -458,9 +458,7 @@ class CallExpectedTypes:
             method_owner, methods = layers[0]
             for method in methods:
                 method = substitute_method_for_receiver_type(method, typ, method_owner)
-                params = (
-                    method.params[1:] if method_expects_receiver(method) else method.params
-                )
+                params = method.params[1:] if method_expects_receiver(method) else method.params
                 expected = call_layout_expected_annotations(
                     method,
                     params,
@@ -505,9 +503,7 @@ class CallExpectedTypes:
         if expr.method_name == "join" and receiver_has_only_str_types(receiver_value):
             return single_iterable_source_expected(expr, "str")
         if expr.method_name == "extend" and receiver_has_only_list_types(receiver_value):
-            return iterable_source_expected(
-                expr, receiver_value, TypeKind.LIST
-            )
+            return iterable_source_expected(expr, receiver_value, TypeKind.LIST)
         if expr.method_name in {
             "update",
             "intersection_update",
@@ -521,9 +517,7 @@ class CallExpectedTypes:
             "issuperset",
             "isdisjoint",
         } and receiver_has_only_set_types(receiver_value):
-            return iterable_source_expected(
-                expr, receiver_value, TypeKind.SET
-            )
+            return iterable_source_expected(expr, receiver_value, TypeKind.SET)
         if receiver_value.type_set.is_top or receiver_value.type_set.is_bottom:
             return None
         projected_args = projected_positional_arg_exprs(expr.args)

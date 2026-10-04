@@ -134,9 +134,7 @@ class AccessConditions:
             raise TypeFlowError(f"name '{expr.expr.name}' is not definitely initialized")
         true_set, false_set = isinstance_refined_type_sets(binding.value, target, env)
         true_env = refine_binding(env, binding, true_set, f"isinstance true {expr.type_name}")
-        false_env = refine_binding(
-            env, binding, false_set, f"isinstance false {expr.type_name}"
-        )
+        false_env = refine_binding(env, binding, false_set, f"isinstance false {expr.type_name}")
         return true_env, false_env
 
     def _refine_type_is_condition(
@@ -172,13 +170,9 @@ class AccessConditions:
             )
             return true_env, false_env
         if isinstance(expr.expr, FieldAccess):
-            return refine_type_is_field_access_condition(
-                expr.expr, target, env, expr.type_name
-            )
+            return refine_type_is_field_access_condition(expr.expr, target, env, expr.type_name)
         if isinstance(expr.expr, IndexAccess):
-            return refine_type_is_index_access_condition(
-                expr.expr, target, env, expr.type_name
-            )
+            return refine_type_is_index_access_condition(expr.expr, target, env, expr.type_name)
         if not isinstance(expr.expr, Name):
             return None
         binding = env.lookup(expr.expr.name)

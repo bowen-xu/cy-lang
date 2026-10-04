@@ -122,9 +122,7 @@ class CyHIRAdapterPart01(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
     ) -> tuple[object, ...]:
         result: list[object] = []
         seen: set[str] = set()
-        declarations = metadata_sequence(
-            optional_attribute(node, "declarations", ()), node
-        )
+        declarations = metadata_sequence(optional_attribute(node, "declarations", ()), node)
         for item in (*body, *declarations):
             if not isinstance(item, cy.HirFunction):
                 continue
@@ -217,9 +215,7 @@ class CyHIRAdapterPart01(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
         items: list[object] = []
         seen: set[int] = set()
         body = metadata_sequence(optional_attribute(node, "body", ()), node)
-        declarations = metadata_sequence(
-            optional_attribute(node, "declarations", ()), node
-        )
+        declarations = metadata_sequence(optional_attribute(node, "declarations", ()), node)
         for item in (*body, *declarations):
             if not isinstance(item, (cy.HirClass, cy.HirProtocol)):
                 continue

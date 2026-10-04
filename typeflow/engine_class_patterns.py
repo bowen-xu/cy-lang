@@ -45,21 +45,13 @@ class _ClassPatternsHost(Protocol):
     _refine_deref_access_env: Callable[..., TypeEnv]
     _typeof_equality_refined_type_sets: Callable[..., tuple[TypeSet, TypeSet]]
 
-    _refine_tuple_pattern_field_access_condition: Callable[
-        ..., tuple[TypeEnv, TypeEnv] | None
-    ]
-    _refine_tuple_pattern_index_access_condition: Callable[
-        ..., tuple[TypeEnv, TypeEnv] | None
-    ]
+    _refine_tuple_pattern_field_access_condition: Callable[..., tuple[TypeEnv, TypeEnv] | None]
+    _refine_tuple_pattern_index_access_condition: Callable[..., tuple[TypeEnv, TypeEnv] | None]
     _tuple_pattern_refined_type_sets: Callable[..., tuple[TypeSet, TypeSet]]
     _refine_class_pattern_condition: Callable[..., tuple[TypeEnv, TypeEnv] | None]
     _refine_class_pattern_deref_condition: Callable[..., tuple[TypeEnv, TypeEnv] | None]
-    _refine_class_pattern_field_access_condition: Callable[
-        ..., tuple[TypeEnv, TypeEnv] | None
-    ]
-    _refine_class_pattern_index_access_condition: Callable[
-        ..., tuple[TypeEnv, TypeEnv] | None
-    ]
+    _refine_class_pattern_field_access_condition: Callable[..., tuple[TypeEnv, TypeEnv] | None]
+    _refine_class_pattern_index_access_condition: Callable[..., tuple[TypeEnv, TypeEnv] | None]
     _class_pattern_refined_type_sets: Callable[..., tuple[TypeSet, TypeSet]]
     _refine_typeof_equality_condition: Callable[..., tuple[TypeEnv, TypeEnv] | None]
     _refine_typeof_subject_condition: Callable[..., tuple[TypeEnv, TypeEnv] | None]
@@ -163,28 +155,26 @@ class ClassPatterns:
         env: TypeEnv,
     ) -> tuple[TypeEnv, TypeEnv] | None:
         refine_class_pattern_deref_condition = self._refine_class_pattern_deref_condition  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        refine_class_pattern_field_access_condition = self._refine_class_pattern_field_access_condition  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        refine_class_pattern_index_access_condition = self._refine_class_pattern_index_access_condition  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refine_class_pattern_field_access_condition = (
+            self._refine_class_pattern_field_access_condition
+        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refine_class_pattern_index_access_condition = (
+            self._refine_class_pattern_index_access_condition
+        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         class_pattern_refined_type_sets = self._class_pattern_refined_type_sets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         refine_binding = self._refine_binding  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if isinstance(expr.subject, Deref):
             return refine_class_pattern_deref_condition(expr.subject, expr.pattern, env)
         if isinstance(expr.subject, FieldAccess):
-            return refine_class_pattern_field_access_condition(
-                expr.subject, expr.pattern, env
-            )
+            return refine_class_pattern_field_access_condition(expr.subject, expr.pattern, env)
         if isinstance(expr.subject, IndexAccess):
-            return refine_class_pattern_index_access_condition(
-                expr.subject, expr.pattern, env
-            )
+            return refine_class_pattern_index_access_condition(expr.subject, expr.pattern, env)
         if not isinstance(expr.subject, Name):
             return None
         binding = env.lookup(expr.subject.name)
         if binding is None or not binding.initialized:
             raise TypeFlowError(f"name '{expr.subject.name}' is not definitely initialized")
-        true_set, false_set = class_pattern_refined_type_sets(
-            binding.value.type_set, expr.pattern
-        )
+        true_set, false_set = class_pattern_refined_type_sets(binding.value.type_set, expr.pattern)
         true_env = refine_binding(env, binding, true_set, "class match true")
         false_env = refine_binding(env, binding, false_set, "class match false")
         return true_env, false_env
@@ -367,9 +357,7 @@ class ClassPatterns:
             env,
             exact_target_set=exact_target_set,
         )
-        equal_env = refine_binding(
-            env, binding, equal_set, f"type equality true {subject.name}"
-        )
+        equal_env = refine_binding(env, binding, equal_set, f"type equality true {subject.name}")
         not_equal_env = refine_binding(
             env, binding, not_equal_set, f"type equality false {subject.name}"
         )
@@ -382,13 +370,9 @@ class ClassPatterns:
             return None
         equality_op = "==" if expr.op == "is" else "!="
         refine_typeof_equality_condition = self._refine_typeof_equality_condition  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        return refine_typeof_equality_condition(
-            BinOp(equality_op, expr.left, expr.right), env
-        )
+        return refine_typeof_equality_condition(BinOp(equality_op, expr.left, expr.right), env)
 
-    def _type_reflection_subject_expr(
-        self: _ClassPatternsHost, expr: Expr
-    ) -> Expr | None:
+    def _type_reflection_subject_expr(self: _ClassPatternsHost, expr: Expr) -> Expr | None:
         if isinstance(expr, TypeOf):
             return expr.expr
         if (

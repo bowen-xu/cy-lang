@@ -96,9 +96,7 @@ class MapFilter:
             raise TypeFlowError("map(...) expects callable and at least 1 iterable")
         callback = args[0]
         iterables = args[1:]
-        item_args = [
-            iter_element_value_from_storage(value, "map item") for value in iterables
-        ]
+        item_args = [iter_element_value_from_storage(value, "map item") for value in iterables]
         check_higher_order_callable_accepts_all("map", callback, item_args, env)
         item = infer_invoke_with_values(
             callback,
@@ -149,7 +147,9 @@ class MapFilter:
             tag, entries = cast(tuple[object, object], const_values[:2])
             if tag == "iter_static" and isinstance(entries, tuple):
                 typed_entries = cast(tuple[AbstractValue, ...], entries)
-                return values_local_ref_targets(typed_entries, env), values_contained_object_ids(typed_entries, env)
+                return values_local_ref_targets(typed_entries, env), values_contained_object_ids(
+                    typed_entries, env
+                )
             if tag == "iter_prefix" and isinstance(entries, tuple):
                 typed_entries = cast(tuple[AbstractValue, ...], entries)
                 tail_facts = iter_prefix_tail_child_facts_from_const(const_value)
@@ -359,9 +359,7 @@ class MapFilter:
         check_filter_predicate(predicate, item, env, call_site=call_site)
         const_value = static_filter_iter_const(predicate, iterable, env, call_site=call_site)
         filter_arg_groups = (
-            ()
-            if filter_predicate_is_none(predicate)
-            else static_lazy_filter_arg_groups(iterable)
+            () if filter_predicate_is_none(predicate) else static_lazy_filter_arg_groups(iterable)
         )
         filter_arg_group_batches, filter_pending_arg_groups, filter_stop_arg_groups = (
             static_lazy_filter_arg_group_batches(
@@ -415,7 +413,9 @@ class MapFilter:
             tag, entries = cast(tuple[object, object], const_values[:2])
             if tag == "iter_static" and isinstance(entries, tuple):
                 typed_entries = cast(tuple[AbstractValue, ...], entries)
-                return values_local_ref_targets(typed_entries, env), values_contained_object_ids(typed_entries, env)
+                return values_local_ref_targets(typed_entries, env), values_contained_object_ids(
+                    typed_entries, env
+                )
             if tag == "iter_prefix" and isinstance(entries, tuple):
                 typed_entries = cast(tuple[AbstractValue, ...], entries)
                 tail_facts = iter_prefix_tail_child_facts_from_const(const_value)
@@ -431,9 +431,7 @@ class MapFilter:
                     values_local_ref_targets(typed_entries, env) | tail_local_refs,
                     values_contained_object_ids(typed_entries, env) | tail_object_ids,
                 )
-        return iter_element_local_ref_targets(
-            iterable
-        ), iter_element_contained_object_ids(iterable)
+        return iter_element_local_ref_targets(iterable), iter_element_contained_object_ids(iterable)
 
     def _static_lazy_filter_arg_groups(
         self: _MapFilterHost, iterable: AbstractValue

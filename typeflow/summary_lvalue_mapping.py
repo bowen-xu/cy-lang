@@ -20,8 +20,7 @@ def materialize_summary_lvalue_targets(
     if not targets:
         return targets
     return frozenset(
-        materialize_summary_lvalue_target(target, param_names, args)
-        for target in targets
+        materialize_summary_lvalue_target(target, param_names, args) for target in targets
     )
 
 
@@ -41,9 +40,7 @@ def materialize_summary_lvalue_target(
     if kind == "index_dynamic" and len(target) in {2, 3}:
         owner = materialize_summary_lvalue_owner(target[1], param_names, args)
         if len(target) == 3:
-            index_value = materialize_summary_dynamic_index(
-                target[2], param_names, args
-            )
+            index_value = materialize_summary_dynamic_index(target[2], param_names, args)
             if index_value is not None:
                 return ("index", owner, index_value)
             return (kind, owner, target[2])
@@ -103,14 +100,8 @@ def materialize_summary_lvalue_owner(
     if kind == "index_dynamic" and len(owner_tuple) in {2, 3}:
         nested = materialize_summary_lvalue_owner(owner_tuple[1], param_names, args)
         if len(owner_tuple) == 3:
-            index_value = materialize_summary_dynamic_index(
-                owner_tuple[2], param_names, args
-            )
+            index_value = materialize_summary_dynamic_index(owner_tuple[2], param_names, args)
             if index_value is not None:
                 return ("index", nested, index_value)
-        return (
-            (kind, nested, owner_tuple[2])
-            if len(owner_tuple) == 3
-            else (kind, nested)
-        )
+        return (kind, nested, owner_tuple[2]) if len(owner_tuple) == 3 else (kind, nested)
     return owner_tuple

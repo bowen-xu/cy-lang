@@ -38,11 +38,7 @@ def _summary_delete_write_slots(
     """计算 summary 删除 effect 对应的写入屏蔽槽位。"""
 
     deleted_param_field_write_slots = (
-        {
-            (index, field_path[0])
-            for index, field_path in summary.param_field_deletes
-            if field_path
-        }
+        {(index, field_path[0]) for index, field_path in summary.param_field_deletes if field_path}
         | {
             (index, field_path[0])
             for index, field_path, _ in summary.param_field_index_deletes
@@ -56,10 +52,7 @@ def _summary_delete_write_slots(
     )
     deleted_param_index_write_slots = {
         (index, index_value) for index, index_value in summary.param_index_deletes
-    } | {
-        (index, index_value)
-        for index, index_value, _ in summary.param_index_field_deletes
-    }
+    } | {(index, index_value) for index, index_value, _ in summary.param_index_field_deletes}
     deleted_param_field_index_write_slots = {
         (index, field_path, index_value)
         for index, field_path, index_value in summary.param_field_index_deletes
@@ -84,36 +77,28 @@ def apply_summary_effects(
 
     # 这些 callback 由各自职责阶段提供；此处只负责固定执行顺序。
     apply_binding_effects = (
-        host
-        ._apply_summary_binding_effects  # pyright: ignore[reportPrivateUsage] 跨界
+        host._apply_summary_binding_effects  # pyright: ignore[reportPrivateUsage] 跨界
     )
     apply_direct_field_writes = (
-        host
-        ._apply_summary_direct_field_writes  # pyright: ignore[reportPrivateUsage] 跨界
+        host._apply_summary_direct_field_writes  # pyright: ignore[reportPrivateUsage] 跨界
     )
     apply_field_index_writes = (
-        host
-        ._apply_summary_field_index_writes  # pyright: ignore[reportPrivateUsage] 跨界
+        host._apply_summary_field_index_writes  # pyright: ignore[reportPrivateUsage] 跨界
     )
     apply_index_field_writes = (
-        host
-        ._apply_summary_index_field_writes  # pyright: ignore[reportPrivateUsage] 跨界
+        host._apply_summary_index_field_writes  # pyright: ignore[reportPrivateUsage] 跨界
     )
     apply_field_index_field_writes = (
-        host
-        ._apply_summary_field_index_field_writes  # pyright: ignore[reportPrivateUsage] 跨界
+        host._apply_summary_field_index_field_writes  # pyright: ignore[reportPrivateUsage] 跨界
     )
     apply_index_writes = (
-        host
-        ._apply_summary_index_writes  # pyright: ignore[reportPrivateUsage] 跨界
+        host._apply_summary_index_writes  # pyright: ignore[reportPrivateUsage] 跨界
     )
     apply_contained_return_writes = (
-        host
-        ._apply_summary_contained_and_return_field_writes  # pyright: ignore[reportPrivateUsage] 跨界
+        host._apply_summary_contained_and_return_field_writes  # pyright: ignore[reportPrivateUsage] 跨界
     )
     apply_delete_effects = (
-        host
-        ._apply_summary_delete_effects  # pyright: ignore[reportPrivateUsage] 跨界
+        host._apply_summary_delete_effects  # pyright: ignore[reportPrivateUsage] 跨界
     )
 
     delete_lookup_env = env

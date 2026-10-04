@@ -46,16 +46,12 @@ class _SummaryMaterializationHost(Protocol):
     _materialize_summary_direct_return: Callable[..., AbstractValue | None]
     _possible_static_index_values: Callable[[AbstractValue], Iterable[AbstractValue]]
     _static_list_entries: Callable[[AbstractValue], tuple[AbstractValue, ...] | None]
-    _static_list_prefix_entries: Callable[
-        [AbstractValue], tuple[AbstractValue, ...] | None
-    ]
+    _static_list_prefix_entries: Callable[[AbstractValue], tuple[AbstractValue, ...] | None]
     _replace_static_container_facts: Callable[..., TypeEnv]
     _list_prefix_const_preserving_tail: Callable[..., object]
     _static_tuple_entries: Callable[[AbstractValue], tuple[AbstractValue, ...] | None]
     _tuple_const_from_values: Callable[..., object]
-    _static_dict_entries: Callable[
-        [AbstractValue], tuple[tuple[object, AbstractValue], ...] | None
-    ]
+    _static_dict_entries: Callable[[AbstractValue], tuple[tuple[object, AbstractValue], ...] | None]
 
     def _field_index_field_access_path(
         self, expr: Expr
@@ -118,9 +114,7 @@ class SummaryMaterialization:
         while isinstance(current, FieldAccess):
             fields.append(current.field_name)
             current = current.receiver
-        if not isinstance(current, IndexAccess) or not isinstance(
-            current.index, Literal
-        ):
+        if not isinstance(current, IndexAccess) or not isinstance(current.index, Literal):
             return None, (), None, ()
         field_access_path = self._field_access_path  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         root, container_path = field_access_path(current.receiver)
@@ -395,9 +389,7 @@ class SummaryMaterialization:
                 storage_type = contained_storage(
                     args[index], field_name, fallback_storage=summary.return_value.storage_type
                 )
-                field_value = lookup_contained(
-                    args[index], field_name, env, storage_type
-                )
+                field_value = lookup_contained(args[index], field_name, env, storage_type)
                 if field_value is not None:
                     return field_value
         if summary.return_param_contained is not None:
@@ -438,17 +430,11 @@ class SummaryMaterialization:
         self: _SummaryMaterializationHost, value: object
     ) -> AbstractValue:
         if isinstance(value, bool):
-            return AbstractValue.of_type(
-                "bool", const_value=value, origin="summary return index"
-            )
+            return AbstractValue.of_type("bool", const_value=value, origin="summary return index")
         if isinstance(value, int):
-            return AbstractValue.of_type(
-                "int64", const_value=value, origin="summary return index"
-            )
+            return AbstractValue.of_type("int64", const_value=value, origin="summary return index")
         if isinstance(value, str):
-            return AbstractValue.of_type(
-                "str", const_value=value, origin="summary return index"
-            )
+            return AbstractValue.of_type("str", const_value=value, origin="summary return index")
         if value is None:
             return AbstractValue.of_type(
                 "NoneType", const_value=None, origin="summary return index"
@@ -505,17 +491,13 @@ class SummaryMaterialization:
         entries = static_list_entries(receiver)
         if entries is not None:
             updated = tuple(
-                entry.join(value, max_members=self.max_variant_members)
-                for entry in entries
+                entry.join(value, max_members=self.max_variant_members) for entry in entries
             )
-            return replace_facts(
-                receiver_expr, receiver, updated, env, extra_values=(value,)
-            )
+            return replace_facts(receiver_expr, receiver, updated, env, extra_values=(value,))
         prefix_entries = static_list_prefix(receiver)
         if prefix_entries is not None:
             updated = tuple(
-                entry.join(value, max_members=self.max_variant_members)
-                for entry in prefix_entries
+                entry.join(value, max_members=self.max_variant_members) for entry in prefix_entries
             )
             return replace_facts(
                 receiver_expr,
@@ -527,8 +509,7 @@ class SummaryMaterialization:
         tuple_entries = static_tuple_entries(receiver)
         if tuple_entries is not None:
             updated = tuple(
-                entry.join(value, max_members=self.max_variant_members)
-                for entry in tuple_entries
+                entry.join(value, max_members=self.max_variant_members) for entry in tuple_entries
             )
             return replace_facts(
                 receiver_expr,
@@ -543,7 +524,5 @@ class SummaryMaterialization:
                 (key, item.join(value, max_members=self.max_variant_members))
                 for key, item in dict_entries
             )
-            return replace_facts(
-                receiver_expr, receiver, updated, env, extra_values=(value,)
-            )
+            return replace_facts(receiver_expr, receiver, updated, env, extra_values=(value,))
         return env

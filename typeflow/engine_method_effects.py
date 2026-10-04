@@ -37,9 +37,7 @@ class _MethodEffectsHost(Protocol):
     _apply_type_object_method_call_effects: Callable[..., TypeEnv]
     _infer_builtin_method: Callable[..., AbstractValue | None]
     _builtin_method_mutates_receiver: Callable[..., bool]
-    _list_sort_key_reverse_args: Callable[
-        ..., tuple[AbstractValue | None, AbstractValue | None]
-    ]
+    _list_sort_key_reverse_args: Callable[..., tuple[AbstractValue | None, AbstractValue | None]]
     _arg_expr_for_value_slot: Callable[..., Expr]
     _apply_bool_like_stop_prefix_and_normal_effects: Callable[..., tuple[TypeEnv, TypeEnv]]
     _sort_key_callback_may_raise_stop_iteration: Callable[..., bool]
@@ -52,9 +50,7 @@ class _MethodEffectsHost(Protocol):
     _clear_static_container_facts: Callable[..., TypeEnv]
     _builtin_mutation_written_values: Callable[..., tuple[AbstractValue, ...]]
     _dispatch_classes_for_type: Callable[..., tuple[ClassDef, ...]]
-    _lookup_method_layers: Callable[
-        ..., tuple[tuple[ClassDef, tuple[FunctionDef, ...]], ...]
-    ]
+    _lookup_method_layers: Callable[..., tuple[tuple[ClassDef, tuple[FunctionDef, ...]], ...]]
     _substitute_method_for_receiver_type: Callable[..., FunctionDef]
     _method_expects_receiver: Callable[..., bool]
     _complete_call_args: Callable[..., list[AbstractValue] | None]
@@ -94,7 +90,9 @@ def _apply_builtin_stop_iteration_effects(
     apply_iterable_consumption_effects = host._apply_builtin_method_iterable_consumption_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
     list_sort_key_reverse_args = host._list_sort_key_reverse_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
     arg_expr_for_value_slot = host._arg_expr_for_value_slot  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    apply_bool_like_stop_prefix_and_normal_effects = host._apply_bool_like_stop_prefix_and_normal_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    apply_bool_like_stop_prefix_and_normal_effects = (
+        host._apply_bool_like_stop_prefix_and_normal_effects
+    )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
     sort_key_callback_may_raise_stop_iteration = host._sort_key_callback_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
     apply_sort_key_callback_effects = host._apply_sort_key_callback_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
     if expr.method_name != "sort":
@@ -215,9 +213,7 @@ class MethodEffects:
             if root_name is not None:
                 record_param_mutation(root_name)
             if self.policy.unknown_external_calls == "allow":
-                current = apply_unknown_external_call_effects(
-                    arg_exprs[1:], args[1:], current
-                )
+                current = apply_unknown_external_call_effects(arg_exprs[1:], args[1:], current)
             return current
         if is_type_object_value(receiver):
             return apply_type_object_method_call_effects(
@@ -272,9 +268,7 @@ class MethodEffects:
                 stop_iteration_only=stop_iteration_only,
             )
             if custom_matched:
-                current = current.join(
-                    custom_branch, max_members=self.max_variant_members
-                )
+                current = current.join(custom_branch, max_members=self.max_variant_members)
                 matched = True
         return current if matched else env
 
@@ -340,7 +334,9 @@ class MethodEffects:
         infer_builtin_method = self._infer_builtin_method  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         builtin_method_mutates_receiver = self._builtin_method_mutates_receiver  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         list_sort_key_reverse_args = self._list_sort_key_reverse_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_builtin_method_iterable_consumption_effects = self._apply_builtin_method_iterable_consumption_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_builtin_method_iterable_consumption_effects = (
+            self._apply_builtin_method_iterable_consumption_effects
+        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         apply_sort_key_callback_effects = self._apply_sort_key_callback_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         field_assignment_root_name = self._field_assignment_root_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         record_param_mutation = self._record_param_mutation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
@@ -387,9 +383,7 @@ class MethodEffects:
                 expr.receiver,
                 receiver,
                 branch,
-                extra_values=builtin_mutation_written_values(
-                    expr.method_name, args
-                ),
+                extra_values=builtin_mutation_written_values(expr.method_name, args),
             )
         else:
             branch = apply_builtin_readonly_method_effects(

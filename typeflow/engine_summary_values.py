@@ -57,9 +57,7 @@ class _SummaryValuesHost(Protocol):
         env: TypeEnv,
     ) -> TypeEnv: ...
 
-    def _static_list_entries(
-        self, receiver: AbstractValue
-    ) -> tuple[AbstractValue, ...] | None: ...
+    def _static_list_entries(self, receiver: AbstractValue) -> tuple[AbstractValue, ...] | None: ...
 
     def _static_list_prefix_entries(
         self, receiver: AbstractValue
@@ -130,9 +128,7 @@ class SummaryValues:
         if receiver.const_value is UNKNOWN_CONST:
             return env
         replace_static_container_facts = self._replace_static_container_facts  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        return replace_static_container_facts(
-            receiver_expr, receiver, receiver.const_value, env
-        )
+        return replace_static_container_facts(receiver_expr, receiver, receiver.const_value, env)
 
     def _mark_possible_index_field_values_maybe_deleted(
         self: _SummaryValuesHost,

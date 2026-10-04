@@ -38,15 +38,11 @@ class _MethodValuesHost(Protocol):
     _lookup_method_layers: Callable[
         [ClassDef, str], tuple[tuple[ClassDef, tuple[FunctionDef, ...]], ...]
     ]
-    _substitute_method_for_receiver_type: Callable[
-        [FunctionDef, TypeKey, ClassDef], FunctionDef
-    ]
+    _substitute_method_for_receiver_type: Callable[[FunctionDef, TypeKey, ClassDef], FunctionDef]
     _method_expects_receiver: Callable[[FunctionDef], bool]
     _complete_call_args: Callable[..., list[AbstractValue] | None]
     _complete_call_exprs: Callable[..., tuple[Expr | None, ...] | None]
-    _function_call_narrowed_candidates: Callable[
-        ..., tuple[list[AbstractValue], ...]
-    ]
+    _function_call_narrowed_candidates: Callable[..., tuple[list[AbstractValue], ...]]
     _specialize_function: Callable[[FunctionDef, list[AbstractValue]], FunctionDef]
     _record_generic_specialization: Callable[..., None]
     _method_specialization_owner: Callable[[ClassDef, FunctionDef], str]
@@ -61,15 +57,9 @@ class _MethodValuesHost(Protocol):
     ]
     _infer_method_call_with_values: Callable[..., AbstractValue]
     _infer_method_call_named: Callable[..., AbstractValue]
-    _infer_named_method_for_type: Callable[
-        ..., tuple[AbstractValue, list[TypeKey], bool]
-    ]
-    _infer_method_call_for_type: Callable[
-        ..., tuple[AbstractValue, bool, bool]
-    ]
-    _infer_named_custom_method_for_type: Callable[
-        ..., tuple[AbstractValue, bool, bool]
-    ]
+    _infer_named_method_for_type: Callable[..., tuple[AbstractValue, list[TypeKey], bool]]
+    _infer_method_call_for_type: Callable[..., tuple[AbstractValue, bool, bool]]
+    _infer_named_custom_method_for_type: Callable[..., tuple[AbstractValue, bool, bool]]
 
 
 def _infer_positional_method_layers(
@@ -137,9 +127,7 @@ def _infer_positional_method_layers(
                         )
                         dispatched = True
                         layer_dispatched = True
-                        result = result.join(
-                            summary_value, max_members=host.max_variant_members
-                        )
+                        result = result.join(summary_value, max_members=host.max_variant_members)
                     continue
                 ordered = complete_call_args(method.params[1:], args, (), env)
                 ordered_exprs = (
@@ -183,9 +171,7 @@ def _infer_positional_method_layers(
                         continue
                     dispatched = True
                     layer_dispatched = True
-                    result = result.join(
-                        summary_value, max_members=host.max_variant_members
-                    )
+                    result = result.join(summary_value, max_members=host.max_variant_members)
             if layer_dispatched:
                 break
     return result, dispatched, readonly_blocked
@@ -258,15 +244,11 @@ def _infer_named_method_layers(
                         )
                         dispatched = True
                         layer_dispatched = True
-                        result = result.join(
-                            summary_value, max_members=host.max_variant_members
-                        )
+                        result = result.join(summary_value, max_members=host.max_variant_members)
                     continue
                 ordered = complete_call_args(method.params[1:], args, kwargs, env)
                 ordered_exprs = (
-                    complete_call_exprs(
-                        method.params[1:], positional_exprs, kwarg_exprs
-                    )
+                    complete_call_exprs(method.params[1:], positional_exprs, kwarg_exprs)
                     if positional_exprs is not None
                     else None
                 )
@@ -306,9 +288,7 @@ def _infer_named_method_layers(
                         continue
                     dispatched = True
                     layer_dispatched = True
-                    result = result.join(
-                        summary_value, max_members=host.max_variant_members
-                    )
+                    result = result.join(summary_value, max_members=host.max_variant_members)
             if layer_dispatched:
                 break
     return result, readonly_blocked, dispatched
@@ -358,17 +338,15 @@ class MethodValues:
         invalid: list[TypeKey] = []
         readonly_blocked = False
         for typ in method_receiver_dispatch_types(receiver_value):
-            member_result, member_invalid, member_readonly_blocked = (
-                infer_method_call_for_type(
-                    typ,
-                    expr,
-                    receiver_value,
-                    args,
-                    env,
-                    arg_exprs,
-                    readonly_receiver=readonly_receiver,
-                    call_site=call_site,
-                )
+            member_result, member_invalid, member_readonly_blocked = infer_method_call_for_type(
+                typ,
+                expr,
+                receiver_value,
+                args,
+                env,
+                arg_exprs,
+                readonly_receiver=readonly_receiver,
+                call_site=call_site,
             )
             if member_readonly_blocked:
                 readonly_blocked = True
@@ -381,7 +359,9 @@ class MethodValues:
             )
         if invalid:
             invalid_types = ", ".join(str(item) for item in sorted(invalid))
-            raise TypeFlowError(f"method '{expr.method_name}' is not available for possible type(s): {invalid_types}")
+            raise TypeFlowError(
+                f"method '{expr.method_name}' is not available for possible type(s): {invalid_types}"
+            )
         return result
 
     def _infer_method_call_for_type(
@@ -407,18 +387,14 @@ class MethodValues:
         member_receiver = receiver_value.with_type_set(
             TypeSet.of(typ), origin=f"builtin method dispatch {typ}"
         )
-        member_builtin = infer_builtin_method(
-            expr.method_name, member_receiver, args, expr
-        )
+        member_builtin = infer_builtin_method(expr.method_name, member_receiver, args, expr)
         if member_builtin is not None:
             if readonly_receiver and builtin_method_mutates_receiver(
                 expr.method_name, member_receiver
             ):
                 return result, False, True
             return member_builtin, False, False
-        if is_interface_type(typ) and not interface_type_has_method(
-            typ, expr.method_name
-        ):
+        if is_interface_type(typ) and not interface_type_has_method(typ, expr.method_name):
             return result, True, False
         dispatch_classes = dispatch_classes_for_type(typ)
         if not dispatch_classes:
@@ -508,19 +484,17 @@ class MethodValues:
         invalid: list[TypeKey] = []
         readonly_blocked = False
         for typ in method_receiver_dispatch_types(receiver_value):
-            member_result, member_invalid, member_readonly_blocked = (
-                infer_named_method_for_type(
-                    expr,
-                    receiver_value,
-                    typ,
-                    args,
-                    kwargs,
-                    env,
-                    positional_exprs,
-                    kwarg_exprs,
-                    readonly_receiver=readonly_receiver,
-                    call_site=call_site,
-                )
+            member_result, member_invalid, member_readonly_blocked = infer_named_method_for_type(
+                expr,
+                receiver_value,
+                typ,
+                args,
+                kwargs,
+                env,
+                positional_exprs,
+                kwarg_exprs,
+                readonly_receiver=readonly_receiver,
+                call_site=call_site,
             )
             result = result.join(member_result, max_members=self.max_variant_members)
             invalid.extend(member_invalid)
@@ -531,7 +505,9 @@ class MethodValues:
                     f"cannot call mutating method '{expr.method_name}' through cref receiver"
                 )
             invalid_types = ", ".join(str(item) for item in sorted(invalid))
-            raise TypeFlowError(f"method '{expr.method_name}' is not available for possible type(s): {invalid_types}")
+            raise TypeFlowError(
+                f"method '{expr.method_name}' is not available for possible type(s): {invalid_types}"
+            )
         if result.type_set.is_bottom:
             if readonly_blocked:
                 raise TypeFlowError(
@@ -581,9 +557,7 @@ class MethodValues:
                 ):
                     return AbstractValue.bottom(), [], True
                 return member_builtin, [], False
-        if is_interface_type(typ) and not interface_type_has_method(
-            typ, expr.method_name
-        ):
+        if is_interface_type(typ) and not interface_type_has_method(typ, expr.method_name):
             return AbstractValue.bottom(), [typ], False
         dispatch_classes = dispatch_classes_for_type(typ)
         if not dispatch_classes:

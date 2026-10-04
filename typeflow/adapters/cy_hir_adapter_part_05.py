@@ -299,9 +299,7 @@ class CyHIRAdapterPart05(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
                 )
                 annotation = item.get("annotation", item.get("type"))
             else:
-                param, container_path, index, field_path, annotation = metadata_tuple(
-                    item, 5, node
-                )
+                param, container_path, index, field_path, annotation = metadata_tuple(item, 5, node)
                 index = self._effect_index_marker(index)
             if param is None or container_path is None or field_path is None or annotation is None:
                 raise UnsupportedHIRNode(node)
@@ -323,8 +321,7 @@ class CyHIRAdapterPart05(  # pyright: ignore[reportImplicitAbstractClass]  # 仅
         if raw is None:
             return frozenset()
         return frozenset(
-            self._adapt_param_index(node, item)
-            for item in metadata_sequence(raw, node)
+            self._adapt_param_index(node, item) for item in metadata_sequence(raw, node)
         )
 
     @override

@@ -18,9 +18,7 @@ class SummaryReturnMetadataResolvers:
     """保存从函数体推导直接返回来源的窄回调集合。"""
 
     direct_return_param_field: Callable[[FunctionDef], tuple[int, str] | None]
-    direct_return_param_field_path: Callable[
-        [FunctionDef], tuple[int, tuple[str, ...]] | None
-    ]
+    direct_return_param_field_path: Callable[[FunctionDef], tuple[int, tuple[str, ...]] | None]
     direct_return_param_field_index: Callable[
         [FunctionDef], tuple[int, tuple[str, ...], object] | None
     ]
@@ -33,12 +31,8 @@ class SummaryReturnMetadataResolvers:
     direct_return_param_field_index_field: Callable[
         [FunctionDef], tuple[int, tuple[str, ...], object, tuple[str, ...]] | None
     ]
-    direct_return_param_index: Callable[
-        [FunctionDef], tuple[int, object] | None
-    ]
-    direct_return_param_index_param: Callable[
-        [FunctionDef], tuple[int, int] | None
-    ]
+    direct_return_param_index: Callable[[FunctionDef], tuple[int, object] | None]
+    direct_return_param_index_param: Callable[[FunctionDef], tuple[int, int] | None]
     direct_return_param_index_param_field: Callable[
         [FunctionDef], tuple[int, int, tuple[str, ...]] | None
     ]
@@ -58,16 +52,13 @@ def initialize_summary_metadata(
     summary.return_param = function.declared_return_param
     summary.return_param_contained = function.declared_return_param_contained
     summary.return_param_field = (
-        function.declared_return_param_field
-        or resolvers.direct_return_param_field(function)
+        function.declared_return_param_field or resolvers.direct_return_param_field(function)
     )
     summary.return_param_field_path = (
         function.declared_return_param_field_path
         or resolvers.direct_return_param_field_path(function)
     )
-    summary.return_param_field_index = resolvers.direct_return_param_field_index(
-        function
-    )
+    summary.return_param_field_index = resolvers.direct_return_param_field_index(function)
     if function.declared_return_param_field_index is not None:
         summary.return_param_field_index = function.declared_return_param_field_index
     summary.return_param_field_index_param = (
@@ -82,12 +73,9 @@ def initialize_summary_metadata(
         function.declared_return_param_field_index_field
         or resolvers.direct_return_param_field_index_field(function)
     )
-    summary.return_param_contained_field = (
-        function.declared_return_param_contained_field
-    )
+    summary.return_param_contained_field = function.declared_return_param_contained_field
     summary.return_param_index = (
-        function.declared_return_param_index
-        or resolvers.direct_return_param_index(function)
+        function.declared_return_param_index or resolvers.direct_return_param_index(function)
     )
     summary.return_param_index_param = (
         function.declared_return_param_index_param

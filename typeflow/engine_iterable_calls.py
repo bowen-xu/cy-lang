@@ -84,9 +84,7 @@ class IterableCalls:
                 return tuple_value[1]
         return None
 
-    def _zip_strict_marker(
-        self: _IterableCallsHost, value: AbstractValue
-    ) -> AbstractValue:
+    def _zip_strict_marker(self: _IterableCallsHost, value: AbstractValue) -> AbstractValue:
         return AbstractValue.of_type(
             "NoneType",
             const_value=(ZIP_STRICT_MARKER, value),
@@ -273,9 +271,7 @@ class IterableCalls:
             const_value=entries,
         )
 
-    def _infer_next_call(
-        self: _IterableCallsHost, args: list[AbstractValue]
-    ) -> AbstractValue:
+    def _infer_next_call(self: _IterableCallsHost, args: list[AbstractValue]) -> AbstractValue:
         iterator_next_type_set = self._iterator_next_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         static_iter_entries = self._static_iter_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         static_iter_prefix_entries = self._static_iter_prefix_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
@@ -358,13 +354,13 @@ class IterableCalls:
         static_iterable_prefix_tail_child_facts = self._static_iterable_prefix_tail_child_facts  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         iter_element_local_ref_targets = self._iter_element_local_ref_targets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         iter_element_contained_object_ids = self._iter_element_contained_object_ids  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        const_tuple = cast(tuple[object, ...], const_value) if isinstance(const_value, tuple) else None
+        const_tuple = (
+            cast(tuple[object, ...], const_value) if isinstance(const_value, tuple) else None
+        )
         if const_tuple is not None and len(const_tuple) in {2, 4}:
             tag, entries = const_tuple[:2]
             if tag == "iter_static" and isinstance(entries, tuple):
-                return values_local_ref_targets(entries), values_contained_object_ids(
-                    entries
-                )
+                return values_local_ref_targets(entries), values_contained_object_ids(entries)
             if tag == "iter_prefix" and isinstance(entries, tuple):
                 if (
                     len(const_tuple) == 4

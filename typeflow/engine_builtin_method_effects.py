@@ -205,9 +205,7 @@ class BuiltinMethodEffects:
             _, reverse = list_sort_key_reverse_args(member_builtin_args)
             if reverse is not None:
                 branch = apply_bool_like_value_effects(
-                    arg_expr_for_value_slot(
-                        member_builtin_args, member_arg_exprs, reverse
-                    ),
+                    arg_expr_for_value_slot(member_builtin_args, member_arg_exprs, reverse),
                     reverse,
                     branch,
                     call_site=f"{call_site}:reverse",
@@ -233,9 +231,7 @@ class BuiltinMethodEffects:
             expr.receiver,
             member_receiver,
             branch,
-            extra_values=builtin_mutation_written_values(
-                expr.method_name, member_builtin_args
-            ),
+            extra_values=builtin_mutation_written_values(expr.method_name, member_builtin_args),
         )
         return update_static_builtin_method_fact(
             expr,

@@ -88,17 +88,13 @@ class _ContainerHelpersHost(Protocol):
 
     def _accept_all_arg_type_set(self, value: AbstractValue) -> TypeSet: ...
 
-    def _callable_signature_members(
-        self, callable_value: AbstractValue
-    ) -> tuple[TypeKey, ...]: ...
+    def _callable_signature_members(self, callable_value: AbstractValue) -> tuple[TypeKey, ...]: ...
 
     def _effective_param_annotation(
         self, param: FunctionParam, arg: AbstractValue
     ) -> str | None: ...
 
-    def _annotation_contains_generic(
-        self, annotation: str, type_params: set[str]
-    ) -> bool: ...
+    def _annotation_contains_generic(self, annotation: str, type_params: set[str]) -> bool: ...
 
     def _resolve_import_alias_type(self, typ: TypeKey) -> TypeKey: ...
 
@@ -213,9 +209,7 @@ class ContainerHelpers:
                 )
                 continue
             return None
-        dynamic_tail = static_dict_dynamic_update_entry(
-            updated, source, require_disjoint=False
-        )
+        dynamic_tail = static_dict_dynamic_update_entry(updated, source, require_disjoint=False)
         if dynamic_tail is None:
             return None
         return normalize_static_dict_entries((*updated, dynamic_tail))
@@ -365,8 +359,7 @@ class ContainerHelpers:
         if not callback.callable_ids or missing_definition:
             signatures = callable_signature_members(callback)
             if signatures and not any(
-                callable_signature_accepts_all_args(signature, args)
-                for signature in signatures
+                callable_signature_accepts_all_args(signature, args) for signature in signatures
             ):
                 arg_types = ", ".join(
                     arg.storage_type or arg.type_set.to_storage_type() for arg in args
@@ -435,9 +428,7 @@ class ContainerHelpers:
         generic_bindings: dict[str, TypeSet] = {}
         invariant_generic_bindings: set[str] = set()
         for param_type, arg in zip(params, args, strict=True):
-            if type_key_contains(
-                param_type, lambda item: callable_generic_name(item) is not None
-            ):
+            if type_key_contains(param_type, lambda item: callable_generic_name(item) is not None):
                 if bind_callable_generic_annotation(
                     param_type,
                     accept_all_arg_type_set(arg),
@@ -450,9 +441,7 @@ class ContainerHelpers:
                 return False
         return True
 
-    def _accept_all_arg_type_set(
-        self: _ContainerHelpersHost, value: AbstractValue
-    ) -> TypeSet:
+    def _accept_all_arg_type_set(self: _ContainerHelpersHost, value: AbstractValue) -> TypeSet:
         if value.storage_type is None:
             return value.type_set
         try:
@@ -466,7 +455,9 @@ class ContainerHelpers:
         storage_type: str | None,
     ) -> AbstractValue:
         annotation_members = self._annotation_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        coerce_numeric_value_to_declared_primitive = self._coerce_numeric_value_to_declared_primitive  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        coerce_numeric_value_to_declared_primitive = (
+            self._coerce_numeric_value_to_declared_primitive
+        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         empty_container_assignable_to = self._empty_container_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         coerce_value_for_declared_storage = self._coerce_value_for_declared_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if storage_type is None:

@@ -32,16 +32,12 @@ class _StaticMembershipEffectsHost(Protocol):
     _apply_lazy_iterator_static_consumption_effect: Callable[..., TypeEnv]
     _apply_lazy_iterator_next_effects: Callable[..., TypeEnv]
     _static_iter_entries: Callable[[AbstractValue], tuple[AbstractValue, ...] | None]
-    _static_iter_prefix_entries: Callable[
-        [AbstractValue], tuple[AbstractValue, ...] | None
-    ]
+    _static_iter_prefix_entries: Callable[[AbstractValue], tuple[AbstractValue, ...] | None]
     _lazy_iterator_all_arg_group_batches: Callable[
         [LazyIteratorEffect], tuple[tuple[tuple[AbstractValue, ...], ...], ...]
     ]
     _apply_lazy_iterator_effect: Callable[..., TypeEnv]
-    _lazy_iterator_effect_after_pending_groups: Callable[
-        [LazyIteratorEffect], LazyIteratorEffect
-    ]
+    _lazy_iterator_effect_after_pending_groups: Callable[[LazyIteratorEffect], LazyIteratorEffect]
     _advance_lazy_iterator_effects_by_count: Callable[
         [tuple[LazyIteratorEffect, ...], int], tuple[LazyIteratorEffect, ...]
     ]
@@ -91,7 +87,9 @@ class StaticMembershipEffects:
         include_exhaustion: bool,
     ) -> TypeEnv:
         apply_lazy_iterator_effect_batch = self._apply_lazy_iterator_effect_batch  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        dunder_backed_builtin_value_may_raise_stop_iteration = self._dunder_backed_builtin_value_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        dunder_backed_builtin_value_may_raise_stop_iteration = (
+            self._dunder_backed_builtin_value_may_raise_stop_iteration
+        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         apply_bool_like_value_effects = self._apply_bool_like_value_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         branch = TypeEnv.unreachable()
         prefix = env
@@ -113,9 +111,7 @@ class StaticMembershipEffects:
                 batch,
                 next_source=True,
             )
-            if dunder_backed_builtin_value_may_raise_stop_iteration(
-                "bool", entries[index], prefix
-            ):
+            if dunder_backed_builtin_value_may_raise_stop_iteration("bool", entries[index], prefix):
                 stopped = apply_bool_like_value_effects(
                     Literal(index),
                     entries[index],
@@ -184,11 +180,15 @@ class StaticMembershipEffects:
         *,
         stop_iteration_only: bool = False,
     ) -> TypeEnv:
-        apply_lazy_iterator_static_consumption_effect = self._apply_lazy_iterator_static_consumption_effect  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_lazy_iterator_static_consumption_effect = (
+            self._apply_lazy_iterator_static_consumption_effect
+        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         apply_lazy_iterator_next_effects = self._apply_lazy_iterator_next_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         static_iter_entries = self._static_iter_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         static_iter_prefix_entries = self._static_iter_prefix_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_lazy_iterator_static_membership_effect = self._apply_lazy_iterator_static_membership_effect  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_lazy_iterator_static_membership_effect = (
+            self._apply_lazy_iterator_static_membership_effect
+        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if not iterator.lazy_iterator_effects:
             return env
         if stop_iteration_only:
@@ -242,7 +242,9 @@ class StaticMembershipEffects:
         prefix_mode: bool = False,
     ) -> TypeEnv:
         lazy_iterator_all_arg_group_batches = self._lazy_iterator_all_arg_group_batches  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        lazy_iterator_static_membership_consumption_plans = self._lazy_iterator_static_membership_consumption_plans  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lazy_iterator_static_membership_consumption_plans = (
+            self._lazy_iterator_static_membership_consumption_plans
+        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         apply_lazy_iterator_effect_batch = self._apply_lazy_iterator_effect_batch  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         apply_lazy_iterator_effect = self._apply_lazy_iterator_effect  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         lazy_iterator_effect_after_pending_groups = self._lazy_iterator_effect_after_pending_groups  # pyright: ignore[reportPrivateUsage] 跨职责 host contract

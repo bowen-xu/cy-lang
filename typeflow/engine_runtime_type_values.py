@@ -76,6 +76,8 @@ class _RuntimeTypeValuesHost(Protocol):
     _has_attr_value: Callable[..., AbstractValue]
     _infer_literal_pattern_match: Callable[..., AbstractValue]
     _literal_pattern_match_value: Callable[..., AbstractValue]
+
+
 from typeflow.types import (
     TypeKey,
     TypeKind,
@@ -176,9 +178,7 @@ class RuntimeTypeValues:
             result = result.join(binding.value.type_set, max_members=self.max_variant_members)
         return None if result.is_bottom else result
 
-    def _infer_has_attr(
-        self: _RuntimeTypeValuesHost, expr: HasAttr, env: TypeEnv
-    ) -> AbstractValue:
+    def _infer_has_attr(self: _RuntimeTypeValuesHost, expr: HasAttr, env: TypeEnv) -> AbstractValue:
         value = self.infer_expr(expr.expr, env)
         has_attr_value = self._has_attr_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         return has_attr_value(value, expr.attr_name)
@@ -242,7 +242,9 @@ class RuntimeTypeValues:
         if type_arg.type_set.is_bottom:
             return TypeSet.bottom()
         if allow_container:
-            static_type_object_container_target_type_set = self._static_type_object_container_target_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            static_type_object_container_target_type_set = (
+                self._static_type_object_container_target_type_set
+            )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
             container_target = static_type_object_container_target_type_set(type_arg)
             if container_target is not None:
                 return container_target
@@ -448,9 +450,7 @@ class RuntimeTypeValues:
                     )
         return true_set, false_set
 
-    def _type_member_callable_state(
-        self: _RuntimeTypeValuesHost, typ: TypeKey
-    ) -> bool | None:
+    def _type_member_callable_state(self: _RuntimeTypeValuesHost, typ: TypeKey) -> bool | None:
         if typ.kind in {TypeKind.CALLABLE, TypeKind.TYPE_OBJECT}:
             return True
         if typ.kind != TypeKind.VARIANT or not typ.args:

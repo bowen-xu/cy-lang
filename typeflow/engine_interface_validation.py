@@ -98,9 +98,7 @@ class InterfaceValidation:
                     interface_name,
                 )
             )
-            implemented_annotation = resolve_annotation(
-                implemented_param.annotation
-            )
+            implemented_annotation = resolve_annotation(implemented_param.annotation)
             if required_annotation is None or implemented_annotation is None:
                 continue
             if (
@@ -109,9 +107,7 @@ class InterfaceValidation:
                 and class_name_matches(class_def, implemented_annotation)
             ):
                 continue
-            if not annotation_assignable_to(
-                required_annotation, implemented_annotation
-            ):
+            if not annotation_assignable_to(required_annotation, implemented_annotation):
                 return False
         required_return = resolve_annotation(
             substitute_soft_interface_annotation(
@@ -130,9 +126,7 @@ class InterfaceValidation:
         required_effects = requirement.declared_effects or EffectSet.empty()
         implemented_effects = implementation.declared_effects
         if implemented_effects is None:
-            implemented_effects = infer_method_effects(
-                class_def, interface_name, implementation
-            )
+            implemented_effects = infer_method_effects(class_def, interface_name, implementation)
         return effect_subset(implemented_effects, required_effects)
 
     def _interface_constraint(
@@ -150,9 +144,7 @@ class InterfaceValidation:
             if "=" not in item:
                 return interface_name, {}
             name, value = item.split("=", 1)
-            bindings[name.strip()] = (
-                resolve_annotation(value.strip()) or value.strip()
-            )
+            bindings[name.strip()] = resolve_annotation(value.strip()) or value.strip()
         return base.strip(), bindings
 
     def _split_constraint_items(self: _InterfaceValidationHost, text: str) -> tuple[str, ...]:
@@ -198,9 +190,7 @@ class InterfaceValidation:
         if annotation is None:
             return None
         if class_bindings:
-            substituted = (
-                substitute_annotation(annotation, class_bindings) or annotation
-            )
+            substituted = substitute_annotation(annotation, class_bindings) or annotation
         else:
             substituted = annotation
         return resolve_annotation(substituted) or substituted
@@ -219,26 +209,20 @@ class InterfaceValidation:
         interface_satisfies = self._interface_satisfies  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         substitute_class_type_annotation = self._substitute_class_type_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         bindings: dict[str, str] = {}
-        for name, annotation in interface_associated_types(
-            interface_name
-        ).items():
+        for name, annotation in interface_associated_types(interface_name).items():
             if annotation is not None:
                 bindings[name] = resolve_annotation(annotation) or annotation
         for current, class_bindings in class_associated_binding_layers(
             class_def, class_name=class_name
         ):
             for implemented in current.implements:
-                implemented_name, implemented_bindings = interface_constraint(
-                    implemented
-                )
+                implemented_name, implemented_bindings = interface_constraint(implemented)
                 if interface_satisfies(
                     implemented_name, interface_name, actual_module=current.module
                 ):
                     bindings.update(
                         {
-                            name: substitute_class_type_annotation(
-                                annotation, class_bindings
-                            )
+                            name: substitute_class_type_annotation(annotation, class_bindings)
                             or annotation
                             for name, annotation in implemented_bindings.items()
                         }
@@ -246,9 +230,7 @@ class InterfaceValidation:
             if current.associated_types:
                 bindings.update(
                     {
-                        name: substitute_class_type_annotation(
-                            annotation, class_bindings
-                        )
+                        name: substitute_class_type_annotation(annotation, class_bindings)
                         or annotation
                         for name, annotation in current.associated_types.items()
                         if annotation is not None
@@ -271,14 +253,10 @@ class InterfaceValidation:
         class_key = qualified_class_name(class_def)
         if class_key in stack:
             return ()
-        class_bindings = class_type_param_bindings_for_surface(
-            class_def, class_name
-        )
+        class_bindings = class_type_param_bindings_for_surface(class_def, class_name)
         layers: list[tuple[ClassDef, dict[str, str]]] = []
         for base_name in class_def.bases:
-            substituted_base = (
-                substitute_annotation(base_name, class_bindings) or base_name
-            )
+            substituted_base = substitute_annotation(base_name, class_bindings) or base_name
             base = lookup_class_by_name(substituted_base, module=class_def.module)
             if base is None:
                 continue
@@ -318,9 +296,7 @@ class InterfaceValidation:
             interface_refs.add(interface.name)
             interface_refs.add(qualified_interface_name(interface))
         interface_names = sorted(interface_refs, key=len, reverse=True)
-        for name, value in sorted(
-            bindings.items(), key=lambda item: len(item[0]), reverse=True
-        ):
+        for name, value in sorted(bindings.items(), key=lambda item: len(item[0]), reverse=True):
             for interface_ref in interface_names:
                 result = result.replace(f"{interface_ref}.{name}", value)
             result = result.replace(f"Self.{name}", value)
@@ -341,20 +317,14 @@ class InterfaceValidation:
         for class_def in class_defs():
             for interface_name in class_def.implements:
                 base_name, _ = interface_constraint(interface_name)
-                interface = lookup_interface_by_name(
-                    base_name, module=class_def.module
-                )
+                interface = lookup_interface_by_name(base_name, module=class_def.module)
                 if interface is None:
                     raise TypeFlowError(
                         f"class '{class_def.name}' implements unknown interface '{interface_name}'"
                     )
                 resolved_interface_name = qualified_interface_name(interface)
-                validate_interface_constraint_keys(
-                    interface_name, module=class_def.module
-                )
-                associated_types = interface_associated_types(
-                    resolved_interface_name
-                )
+                validate_interface_constraint_keys(interface_name, module=class_def.module)
+                associated_types = interface_associated_types(resolved_interface_name)
                 if associated_types:
                     bindings = class_associated_bindings_for_interface(
                         class_def, resolved_interface_name
@@ -407,9 +377,7 @@ class InterfaceValidation:
         annotation_assignable_to = self._annotation_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         validate_interface_method_effects = self._validate_interface_method_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         base_interface_name, _ = interface_constraint(interface_name)
-        class_bindings = class_type_param_bindings_for_surface(
-            class_def, class_name
-        )
+        class_bindings = class_type_param_bindings_for_surface(class_def, class_name)
         for index, (required_param, implemented_param) in enumerate(
             zip(requirement.params, implementation.params)
         ):
@@ -422,9 +390,7 @@ class InterfaceValidation:
                 )
             )
             implemented_annotation = resolve_annotation(
-                substitute_class_type_annotation(
-                    implemented_param.annotation, class_bindings
-                )
+                substitute_class_type_annotation(implemented_param.annotation, class_bindings)
             )
             if required_annotation is None or implemented_annotation is None:
                 continue
@@ -439,9 +405,7 @@ class InterfaceValidation:
                 and class_name_matches(class_def, implemented_annotation)
             ):
                 continue
-            if not annotation_assignable_to(
-                required_annotation, implemented_annotation
-            ):
+            if not annotation_assignable_to(required_annotation, implemented_annotation):
                 raise TypeFlowError(
                     f"class '{class_def.name}' method '{requirement.name}' parameter "
                     + f"'{implemented_param.name}' is incompatible with interface "
@@ -456,9 +420,7 @@ class InterfaceValidation:
             )
         )
         implemented_return = resolve_annotation(
-            substitute_class_type_annotation(
-                implementation.return_annotation, class_bindings
-            )
+            substitute_class_type_annotation(implementation.return_annotation, class_bindings)
         )
         if required_return is None:
             validate_interface_method_effects(
@@ -472,9 +434,7 @@ class InterfaceValidation:
                 f"class '{class_def.name}' method '{requirement.name}' return type "
                 + f"is incompatible with interface '{interface_name}'"
             )
-        validate_interface_method_effects(
-            class_def, interface_name, requirement, implementation
-        )
+        validate_interface_method_effects(class_def, interface_name, requirement, implementation)
 
     def _validate_interface_method_effects(
         self: _InterfaceValidationHost,
@@ -488,9 +448,7 @@ class InterfaceValidation:
         required_effects = requirement.declared_effects or EffectSet.empty()
         implemented_effects = implementation.declared_effects
         if implemented_effects is None:
-            implemented_effects = infer_method_effects(
-                class_def, interface_name, implementation
-            )
+            implemented_effects = infer_method_effects(class_def, interface_name, implementation)
         if not effect_subset(implemented_effects, required_effects):
             raise TypeFlowError(
                 f"class '{class_def.name}' method '{requirement.name}' effects are "
@@ -536,15 +494,11 @@ class InterfaceValidation:
                         origin=f"effect param {param.name}",
                     )
                 )
-        prepared = prepare_method_call(
-            method, receiver, args, class_def=class_def
-        )
+        prepared = prepare_method_call(method, receiver, args, class_def=class_def)
         if prepared is None:
             return EffectSet.empty()
         specialized, narrowed_receiver, narrowed_args = prepared
-        _ = solve_method_summary(
-            class_def, specialized, narrowed_receiver, narrowed_args
-        )
+        _ = solve_method_summary(class_def, specialized, narrowed_receiver, narrowed_args)
         call_args = [narrowed_receiver, *narrowed_args]
         summary = summaries.get(method_key(class_def, specialized, call_args))
         return summary.effects if summary is not None else EffectSet.empty()
@@ -563,16 +517,9 @@ class InterfaceValidation:
         if annotation is None:
             return None
         base_name, _ = interface_constraint(interface_name)
-        if (
-            lookup_interface_by_name(base_name, module=class_def.module)
-            is not None
-        ):
-            return substitute_associated_annotation(
-                annotation, interface_name, class_def
-            )
-        soft_interface = lookup_soft_interface_class_by_name(
-            base_name, module=class_def.module
-        )
+        if lookup_interface_by_name(base_name, module=class_def.module) is not None:
+            return substitute_associated_annotation(annotation, interface_name, class_def)
+        soft_interface = lookup_soft_interface_class_by_name(base_name, module=class_def.module)
         if soft_interface is not None:
             return substitute_soft_interface_annotation(
                 annotation, soft_interface, class_def, interface_name

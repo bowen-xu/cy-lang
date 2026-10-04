@@ -113,9 +113,7 @@ class NamedCallEffects:
                     stop_iteration_only=stop_iteration_only,
                 )
             return current
-        element_type = iter_element_storage_type(
-            iterable, iter_element_type_set(iterable)
-        )
+        element_type = iter_element_storage_type(iterable, iter_element_type_set(iterable))
         item = iter_element_value_from_storage(iterable, f"{name} key item", element_type)
         return apply_invoke_effects(
             key,
@@ -150,13 +148,9 @@ class NamedCallEffects:
             if entries is not None:
                 callback_values = list(entries)
             else:
-                element_type = iter_element_storage_type(
-                    iterable, iter_element_type_set(iterable)
-                )
+                element_type = iter_element_storage_type(iterable, iter_element_type_set(iterable))
                 callback_values = [
-                    iter_element_value_from_storage(
-                        iterable, f"{name} key item", element_type
-                    )
+                    iter_element_value_from_storage(iterable, f"{name} key item", element_type)
                 ]
         else:
             callback_values = candidates
@@ -239,9 +233,7 @@ class NamedCallEffects:
             )
         builtin_args = normalize_builtin_call_kwargs(name, args, kwargs)
         if builtin_args is not None:
-            builtin_exprs = normalize_builtin_call_expr_kwargs(
-                name, positional_exprs, kwarg_exprs
-            )
+            builtin_exprs = normalize_builtin_call_expr_kwargs(name, positional_exprs, kwarg_exprs)
             if builtin_exprs is not None:
                 return apply_call_effects(
                     name,
@@ -279,9 +271,7 @@ class NamedCallEffects:
         matched = False
         for function in self.functions[lookup_name]:
             ordered = complete_call_args(function.params, args, kwargs, env)
-            ordered_exprs = complete_call_exprs(
-                function.params, positional_exprs, kwarg_exprs
-            )
+            ordered_exprs = complete_call_exprs(function.params, positional_exprs, kwarg_exprs)
             if ordered is None or ordered_exprs is None:
                 continue
             for narrowed_args in function_call_narrowed_candidates(
@@ -390,7 +380,9 @@ class NamedCallEffects:
         normalize_builtin_method_kwargs = self._normalize_builtin_method_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         infer_builtin_method = self._infer_builtin_method  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         normalize_builtin_method_expr_kwargs = self._normalize_builtin_method_expr_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_builtin_method_iterable_consumption_effects = self._apply_builtin_method_iterable_consumption_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_builtin_method_iterable_consumption_effects = (
+            self._apply_builtin_method_iterable_consumption_effects
+        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         type_object_value_members = self._type_object_value_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         type_object_dispatch_classes_for_target = self._type_object_dispatch_classes_for_target  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         lookup_method_layers = self._lookup_method_layers  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
@@ -408,9 +400,7 @@ class NamedCallEffects:
         apply_summary_effects = self._apply_summary_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         summaries = self._summaries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         try:
-            builtin_args = normalize_builtin_method_kwargs(
-                method_name, receiver, args, kwargs
-            )
+            builtin_args = normalize_builtin_method_kwargs(method_name, receiver, args, kwargs)
             if builtin_args is not None:
                 builtin = infer_builtin_method(method_name, receiver, builtin_args)
                 if builtin is not None:
@@ -442,9 +432,7 @@ class NamedCallEffects:
                 for method_owner, methods in lookup_method_layers(class_def, method_name):
                     layer_matched = False
                     for method in methods:
-                        method = substitute_method_for_receiver_type(
-                            method, target, method_owner
-                        )
+                        method = substitute_method_for_receiver_type(method, target, method_owner)
                         if method_expects_receiver(method):
                             continue
                         ordered = complete_call_args(method.params, args, kwargs, env)

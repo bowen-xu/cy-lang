@@ -111,12 +111,8 @@ def _apply_protocol_membership_effects(
                     ),
                     max_members=host.max_variant_members,
                 )
-            len_current = apply_sequence_len_effects(
-                container_expr, member_container, current
-            )
-            if sequence_getitem_may_raise_stop_iteration(
-                member_container, index, len_current
-            ):
+            len_current = apply_sequence_len_effects(container_expr, member_container, current)
+            if sequence_getitem_may_raise_stop_iteration(member_container, index, len_current):
                 branch = branch.join(
                     apply_sequence_getitem_effects(
                         container_expr,
@@ -129,9 +125,7 @@ def _apply_protocol_membership_effects(
                     max_members=host.max_variant_members,
                 )
             return branch if branch.reachable else current
-        current = apply_sequence_len_effects(
-            container_expr, member_container, current
-        )
+        current = apply_sequence_len_effects(container_expr, member_container, current)
         return apply_sequence_getitem_effects(
             container_expr,
             member_container,
@@ -145,9 +139,7 @@ def _apply_protocol_membership_effects(
         return None
     if stop_iteration_only:
         branch = TypeEnv.unreachable()
-        if iterator_iter_may_raise_stop_iteration(
-            member_container, container_type, current
-        ):
+        if iterator_iter_may_raise_stop_iteration(member_container, container_type, current):
             branch = branch.join(
                 apply_iterator_iter_effects(
                     container_expr,
@@ -157,9 +149,7 @@ def _apply_protocol_membership_effects(
                 ),
                 max_members=host.max_variant_members,
             )
-        iter_current = apply_iterator_iter_effects(
-            container_expr, member_container, current
-        )
+        iter_current = apply_iterator_iter_effects(container_expr, member_container, current)
         if iterator_next_may_raise_stop_iteration(iterator, iter_current):
             branch = branch.join(
                 apply_iterator_next_effects(
@@ -309,18 +299,14 @@ class BinaryEffects:
         if left.type_set.is_top or right.type_set.is_top:
             if stop_iteration_only or self.policy.unknown_external_calls != "allow":
                 return env
-            return apply_unknown_external_call_effects(
-                (left_expr, right_expr), [left, right], env
-            )
+            return apply_unknown_external_call_effects((left_expr, right_expr), [left, right], env)
         current = TypeEnv.unreachable()
         matched = False
         for left_type in left.type_set.members:
             for expanded_left_type in binop_candidate_types(left_type):
                 for right_type in right.type_set.members:
                     for expanded_right_type in binop_candidate_types(right_type):
-                        primitive = binop_result_type(
-                            op, expanded_left_type, expanded_right_type
-                        )
+                        primitive = binop_result_type(op, expanded_left_type, expanded_right_type)
                         if primitive is not None:
                             if not stop_iteration_only:
                                 current = current.join(env, max_members=self.max_variant_members)

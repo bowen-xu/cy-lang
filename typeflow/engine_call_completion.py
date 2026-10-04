@@ -35,9 +35,7 @@ class _CallCompletionHost(Protocol):
 
         ...
 
-    def _narrow_type_set_to_annotation(
-        self, actual: TypeSet, expected: str
-    ) -> TypeSet: ...
+    def _narrow_type_set_to_annotation(self, actual: TypeSet, expected: str) -> TypeSet: ...
 
     def _tuple_const_from_values(self, values: Iterable[AbstractValue]) -> object: ...
 
@@ -71,17 +69,13 @@ class _CallCompletionHost(Protocol):
         self, entries: tuple[tuple[str, AbstractValue], ...]
     ) -> str: ...
 
-    def _join_dynamic_kwargs(
-        self, dynamic_kwargs: tuple[AbstractValue, ...]
-    ) -> AbstractValue: ...
+    def _join_dynamic_kwargs(self, dynamic_kwargs: tuple[AbstractValue, ...]) -> AbstractValue: ...
 
     def _record_dynamic_kwargs_overlap(self, explicit_names: list[str]) -> None: ...
 
     def _record_multiple_dynamic_kwargs(self, count: int) -> None: ...
 
-    def _default_param_value(
-        self, param: FunctionParam, env: TypeEnv
-    ) -> AbstractValue: ...
+    def _default_param_value(self, param: FunctionParam, env: TypeEnv) -> AbstractValue: ...
 
 
 class CallCompletion:
@@ -103,12 +97,8 @@ class CallCompletion:
             return complete_variadic_call_args(params, positional, kwargs, env)
         if len(positional) > len(params):
             return None
-        dynamic_kwargs = tuple(
-            arg for name, arg in kwargs if name == DYNAMIC_KWARGS_NAME
-        )
-        named_kwargs = tuple(
-            (name, arg) for name, arg in kwargs if name != DYNAMIC_KWARGS_NAME
-        )
+        dynamic_kwargs = tuple(arg for name, arg in kwargs if name == DYNAMIC_KWARGS_NAME)
+        named_kwargs = tuple((name, arg) for name, arg in kwargs if name != DYNAMIC_KWARGS_NAME)
         if dynamic_kwargs and not params:
             return None
         if dynamic_kwargs:
@@ -159,32 +149,18 @@ class CallCompletion:
         record_multiple_dynamic_kwargs = self._record_multiple_dynamic_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         join_dynamic_kwargs = self._join_dynamic_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         default_param_value = self._default_param_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        args_index = next(
-            (index for index, param in enumerate(params) if param.is_args), None
-        )
-        kwargs_index = next(
-            (index for index, param in enumerate(params) if param.is_kwargs), None
-        )
+        args_index = next((index for index, param in enumerate(params) if param.is_args), None)
+        kwargs_index = next((index for index, param in enumerate(params) if param.is_kwargs), None)
         if any(param.is_args for param in params[(args_index or 0) + 1 :]) or any(
             param.is_kwargs for param in params[(kwargs_index or 0) + 1 :]
         ):
             return None
-        if (
-            args_index is not None
-            and kwargs_index is not None
-            and args_index > kwargs_index
-        ):
+        if args_index is not None and kwargs_index is not None and args_index > kwargs_index:
             return None
 
-        dynamic_kwargs = tuple(
-            arg for name, arg in kwargs if name == DYNAMIC_KWARGS_NAME
-        )
-        named_kwargs = tuple(
-            (name, arg) for name, arg in kwargs if name != DYNAMIC_KWARGS_NAME
-        )
-        fixed_params = tuple(
-            param for param in params if not param.is_args and not param.is_kwargs
-        )
+        dynamic_kwargs = tuple(arg for name, arg in kwargs if name == DYNAMIC_KWARGS_NAME)
+        named_kwargs = tuple((name, arg) for name, arg in kwargs if name != DYNAMIC_KWARGS_NAME)
+        fixed_params = tuple(param for param in params if not param.is_args and not param.is_kwargs)
         ordered: list[AbstractValue | None] = [None] * len(params)
 
         positional_limit = args_index if args_index is not None else len(fixed_params)
@@ -239,9 +215,7 @@ class CallCompletion:
                         dynamic_value, max_members=self.max_variant_members
                     )
             else:
-                kwarg_entries.append(
-                    (DYNAMIC_KWARGS_NAME, join_dynamic_kwargs(dynamic_kwargs))
-                )
+                kwarg_entries.append((DYNAMIC_KWARGS_NAME, join_dynamic_kwargs(dynamic_kwargs)))
                 record_multiple_dynamic_kwargs(len(dynamic_kwargs))
 
         if kwargs_index is not None:
@@ -274,9 +248,7 @@ class CallCompletion:
         if not annotation.startswith("tuple["):
             annotation = variadic_args_annotation(values)
         if not values:
-            return AbstractValue.of_type(
-                annotation, const_value=(), origin=f"*{param.name}"
-            )
+            return AbstractValue.of_type(annotation, const_value=(), origin=f"*{param.name}")
         return AbstractValue.of_type(
             annotation,
             const_value=tuple_const_from_values(values),
@@ -290,11 +262,7 @@ class CallCompletion:
     ) -> str:
         if not values:
             return "tuple[]"
-        return (
-            "tuple["
-            + ", ".join(value.type_set.to_storage_type() for value in values)
-            + "]"
-        )
+        return "tuple[" + ", ".join(value.type_set.to_storage_type() for value in values) + "]"
 
     def _variadic_kwargs_value(
         self: _CallCompletionHost,
@@ -314,14 +282,12 @@ class CallCompletion:
             annotation = (
                 param.annotation
                 if param.annotation is not None and param.annotation.startswith("dict[")
-                    else variadic_kwargs_annotation(entries)
+                else variadic_kwargs_annotation(entries)
             )
         static_entries = tuple(
             (name, value) for name, value in entries if name != DYNAMIC_KWARGS_NAME
         )
-        dynamic_entries = tuple(
-            value for name, value in entries if name == DYNAMIC_KWARGS_NAME
-        )
+        dynamic_entries = tuple(value for name, value in entries if name == DYNAMIC_KWARGS_NAME)
         if dynamic_entries:
             value = AbstractValue.of_type(annotation, origin=f"**{param.name}")
             return replace(
@@ -338,9 +304,7 @@ class CallCompletion:
         return AbstractValue.of_type(
             annotation,
             const_value=static_entries,
-            local_ref_targets=values_local_ref_targets(
-                tuple(value for _, value in static_entries)
-            ),
+            local_ref_targets=values_local_ref_targets(tuple(value for _, value in static_entries)),
             contained_object_ids=values_contained_object_ids(
                 tuple(value for _, value in static_entries)
             ),
@@ -355,9 +319,7 @@ class CallCompletion:
             return "dict[str, NoneType]"
         value_set = TypeSet.bottom()
         for value in values:
-            value_set = value_set.join(
-                value.type_set, max_members=self.max_variant_members
-            )
+            value_set = value_set.join(value.type_set, max_members=self.max_variant_members)
         return f"dict[str, {value_set.to_storage_type()}]"
 
     def _join_dynamic_kwargs(
@@ -393,17 +355,13 @@ class CallCompletion:
             raise TypeFlowError(f"parameter '{param.name}' has no default value")
         default_value = self.infer_expr(param.default, env)
         if param.annotation is not None:
-            narrowed = narrow_type_set_to_annotation(
-                default_value.type_set, param.annotation
-            )
+            narrowed = narrow_type_set_to_annotation(default_value.type_set, param.annotation)
             if narrowed.is_bottom:
                 raise TypeFlowError(
                     f"default argument for parameter '{param.name}' cannot assign "
                     + f"{default_value.type_set.to_storage_type()} to {param.annotation}"
                 )
-            default_value = default_value.with_type_set(
-                narrowed, origin=f"default {param.name}"
-            )
+            default_value = default_value.with_type_set(narrowed, origin=f"default {param.name}")
         return default_value
 
     def _complete_call_exprs(
@@ -416,12 +374,8 @@ class CallCompletion:
             return self._complete_variadic_call_exprs(params, positional, kwargs)
         if len(positional) > len(params):
             return None
-        dynamic_kwargs = tuple(
-            expr for name, expr in kwargs if name == DYNAMIC_KWARGS_NAME
-        )
-        named_kwargs = tuple(
-            (name, expr) for name, expr in kwargs if name != DYNAMIC_KWARGS_NAME
-        )
+        dynamic_kwargs = tuple(expr for name, expr in kwargs if name == DYNAMIC_KWARGS_NAME)
+        named_kwargs = tuple((name, expr) for name, expr in kwargs if name != DYNAMIC_KWARGS_NAME)
         if dynamic_kwargs and not params:
             return None
         ordered: list[Expr | None] = [None] * len(params)
@@ -453,15 +407,9 @@ class CallCompletion:
         positional: tuple[Expr, ...],
         kwargs: tuple[tuple[str, Expr], ...],
     ) -> tuple[Expr, ...] | None:
-        args_index = next(
-            (index for index, param in enumerate(params) if param.is_args), None
-        )
-        kwargs_index = next(
-            (index for index, param in enumerate(params) if param.is_kwargs), None
-        )
-        fixed_params = tuple(
-            param for param in params if not param.is_args and not param.is_kwargs
-        )
+        args_index = next((index for index, param in enumerate(params) if param.is_args), None)
+        kwargs_index = next((index for index, param in enumerate(params) if param.is_kwargs), None)
+        fixed_params = tuple(param for param in params if not param.is_args and not param.is_kwargs)
         positional_limit = args_index if args_index is not None else len(fixed_params)
         if args_index is None and len(positional) > positional_limit:
             return None
@@ -472,12 +420,8 @@ class CallCompletion:
             ordered[index] = expr
         if args_index is not None:
             ordered[args_index] = TupleLiteral(tuple(positional[positional_limit:]))
-        dynamic_kwargs = tuple(
-            expr for name, expr in kwargs if name == DYNAMIC_KWARGS_NAME
-        )
-        named_kwargs = tuple(
-            (name, expr) for name, expr in kwargs if name != DYNAMIC_KWARGS_NAME
-        )
+        dynamic_kwargs = tuple(expr for name, expr in kwargs if name == DYNAMIC_KWARGS_NAME)
+        named_kwargs = tuple((name, expr) for name, expr in kwargs if name != DYNAMIC_KWARGS_NAME)
         name_to_index = {
             param.name: index
             for index, param in enumerate(params)
@@ -497,16 +441,10 @@ class CallCompletion:
         if dynamic_kwargs and kwargs_index is None:
             dynamic_expr = dynamic_kwargs[0]
             for index, expr in enumerate(ordered):
-                if (
-                    expr is None
-                    and not params[index].is_args
-                    and not params[index].is_kwargs
-                ):
+                if expr is None and not params[index].is_args and not params[index].is_kwargs:
                     ordered[index] = dynamic_expr
         elif dynamic_kwargs:
-            kwarg_entries.extend(
-                (Literal(DYNAMIC_KWARGS_NAME), expr) for expr in dynamic_kwargs
-            )
+            kwarg_entries.extend((Literal(DYNAMIC_KWARGS_NAME), expr) for expr in dynamic_kwargs)
         if kwargs_index is not None:
             ordered[kwargs_index] = DictLiteral(tuple(kwarg_entries))
         elif kwarg_entries:

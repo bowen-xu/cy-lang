@@ -151,9 +151,7 @@ class CallableValues:
             ordered_exprs = complete_call_exprs(function.params, arg_exprs, kwarg_exprs)
             if ordered is None or ordered_exprs is None:
                 continue
-            narrowed_args = narrow_or_bind_args_for_params(
-                function, ordered, ordered_exprs, env
-            )
+            narrowed_args = narrow_or_bind_args_for_params(function, ordered, ordered_exprs, env)
             if narrowed_args is None:
                 continue
             specialized = specialize_function(function, narrowed_args)
@@ -229,9 +227,7 @@ class CallableValues:
             current = current.join(branch, max_members=self.max_variant_members)
         return current
 
-    def _is_type_object_value(
-        self: _CallableValuesHost, value: AbstractValue
-    ) -> bool:
+    def _is_type_object_value(self: _CallableValuesHost, value: AbstractValue) -> bool:
         type_object_value_members = self._type_object_value_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if value.type_set.is_top or value.type_set.is_bottom:
             return False
@@ -423,7 +419,9 @@ class CallableValues:
         bind_callable_generic_annotation = self._bind_callable_generic_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         autobind_cref_type_arg = self._autobind_cref_type_arg  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         narrow_type_set_to_annotation = self._narrow_type_set_to_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        coerce_numeric_value_to_declared_primitive = self._coerce_numeric_value_to_declared_primitive  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        coerce_numeric_value_to_declared_primitive = (
+            self._coerce_numeric_value_to_declared_primitive
+        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if typ.kind != TypeKind.CALLABLE or not typ.args:
             return None
         params = typ.args[:-1]
@@ -434,9 +432,7 @@ class CallableValues:
         prepared_args: list[AbstractValue] = []
         for index, (param_type, arg) in enumerate(zip(params, args, strict=True)):
             candidate = arg
-            if type_key_contains(
-                param_type, lambda item: callable_generic_name(item) is not None
-            ):
+            if type_key_contains(param_type, lambda item: callable_generic_name(item) is not None):
                 if not bind_callable_generic_annotation(
                     param_type,
                     candidate.type_set,

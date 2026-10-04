@@ -63,13 +63,8 @@ def apply_summary_direct_binding_writes(
         if existing is None:
             current = current.with_binding(materialized)
             continue
-        joined_value = existing.value.join(
-            materialized.value, max_members=host.max_variant_members
-        )
-        if (
-            existing.storage_type is not None
-            and joined_value.storage_type != existing.storage_type
-        ):
+        joined_value = existing.value.join(materialized.value, max_members=host.max_variant_members)
+        if existing.storage_type is not None and joined_value.storage_type != existing.storage_type:
             joined_value = replace(joined_value, storage_type=existing.storage_type)
         current = current.with_binding(
             replace(

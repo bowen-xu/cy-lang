@@ -133,9 +133,7 @@ class SequenceAssignment:
                         origin="sequence __setitem__ ref receiver",
                     )
                 )
-                inner_result = sequence_setitem_may_raise_stop_iteration(
-                    inner, index, value, env
-                )
+                inner_result = sequence_setitem_may_raise_stop_iteration(inner, index, value, env)
                 saw_applicable = (
                     saw_applicable or inner_result or value_may_support_index_access(inner)
                 )
@@ -245,8 +243,7 @@ class SequenceAssignment:
                         (receiver_expr, index_expr, value_expr),
                         current,
                         materialization_site=(
-                            f"setitem:{id(receiver_expr)}:{id(index_expr)}:"
-                            f"{id(value_expr)}"
+                            f"setitem:{id(receiver_expr)}:{id(index_expr)}:{id(value_expr)}"
                         ),
                     )
                 if matched_setitem:

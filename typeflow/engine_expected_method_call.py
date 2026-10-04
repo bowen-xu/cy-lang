@@ -118,13 +118,9 @@ class ExpectedMethodCallAnalysis:
         infer_method_with_values = self._infer_method_call_with_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         apply_method_effects_named = self._apply_method_call_effects_named  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         current = env
-        receiver_expected = receiver_expected_annotation(
-            expr, current, expected_return
-        )
+        receiver_expected = receiver_expected_annotation(expr, current, expected_return)
         if receiver_expected is not None:
-            receiver, current = infer_expr_with_expected(
-                expr.receiver, current, receiver_expected
-            )
+            receiver, current = infer_expr_with_expected(expr.receiver, current, receiver_expected)
         else:
             receiver, current = infer_expr(expr.receiver, current)
         call_receiver = surface_receiver(receiver, current, expr.method_name)
@@ -244,9 +240,7 @@ class ExpectedMethodCallAnalysis:
         if len(storage_bindings) != len(class_def.type_params):
             return None
         try:
-            check_class_type_arg_bounds(
-                class_def, storage_bindings, len(class_def.type_params)
-            )
+            check_class_type_arg_bounds(class_def, storage_bindings, len(class_def.type_params))
         except TypeFlowError:
             return None
         return closed_class_value_name(
@@ -292,28 +286,20 @@ class ExpectedMethodCallAnalysis:
                 return None
             return container_copy_expected(expected)
         if expr.method_name == "pop":
-            return pop_expected(
-                expected, projected_args, projected_kwargs, env
-            )
+            return pop_expected(expected, projected_args, projected_kwargs, env)
         if expr.method_name in {"get", "setdefault"}:
-            return dict_value_method_expected(
-                expected, projected_args, projected_kwargs, env
-            )
+            return dict_value_method_expected(expected, projected_args, projected_kwargs, env)
         str_expected = str_method_expected(expr.method_name, expected)
         if str_expected is not None:
             return str_expected
         if expr.method_name in {"issubset", "issuperset", "isdisjoint"}:
-            return set_relation_expected(
-                expected, projected_args, projected_kwargs, env
-            )
+            return set_relation_expected(expected, projected_args, projected_kwargs, env)
         if expr.method_name in {
             "intersection_update",
             "difference_update",
             "symmetric_difference_update",
         }:
-            return set_inplace_expected(
-                expected, projected_args, projected_kwargs, env
-            )
+            return set_inplace_expected(expected, projected_args, projected_kwargs, env)
         if expr.method_name in {
             "union",
             "intersection",
@@ -477,9 +463,7 @@ class ExpectedMethodCallAnalysis:
             try:
                 element_types = element_types.join(
                     TypeSet.from_iterable(
-                        type_members_from_storage_type(
-                            iter_element_storage_type(source_value)
-                        )
+                        type_members_from_storage_type(iter_element_storage_type(source_value))
                     ),
                     max_members=self.max_variant_members,
                 )

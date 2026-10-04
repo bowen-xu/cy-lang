@@ -38,8 +38,7 @@ def apply_summary_field_index_field_writes(
     current = env
     # 通过 typed host contract 绑定单项写入，保持 delete-slot 和 join 规则唯一。
     apply_one = (
-        host
-        ._apply_summary_field_index_field_write  # pyright: ignore[reportPrivateUsage] 跨界
+        host._apply_summary_field_index_field_write  # pyright: ignore[reportPrivateUsage] 跨界
     )
     for (
         index,

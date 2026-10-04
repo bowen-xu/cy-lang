@@ -44,9 +44,7 @@ class _MethodSurfaceHost(Protocol):
         self, value: AbstractValue, env: TypeEnv | None = None
     ) -> AbstractValue: ...
 
-    def _ref_like_surface_has_method(
-        self, receiver: AbstractValue, method_name: str
-    ) -> bool: ...
+    def _ref_like_surface_has_method(self, receiver: AbstractValue, method_name: str) -> bool: ...
 
     def _read_ref_like_value(
         self, value: AbstractValue, env: TypeEnv | None = None
@@ -86,17 +84,11 @@ class _MethodSurfaceHost(Protocol):
 
     def _interface_methods(self, interface_name: str) -> tuple[FunctionDef, ...]: ...
 
-    def _soft_interface_methods(
-        self, interface_class: ClassDef
-    ) -> tuple[FunctionDef, ...]: ...
+    def _soft_interface_methods(self, interface_class: ClassDef) -> tuple[FunctionDef, ...]: ...
 
-    def _lookup_class_by_name(
-        self, name: str, module: str | None = None
-    ) -> ClassDef | None: ...
+    def _lookup_class_by_name(self, name: str, module: str | None = None) -> ClassDef | None: ...
 
-    def _lookup_field(
-        self, class_def: ClassDef | None, field_name: str
-    ) -> FieldDef | None: ...
+    def _lookup_field(self, class_def: ClassDef | None, field_name: str) -> FieldDef | None: ...
 
     def _lookup_method(self, class_def: ClassDef, method_name: str) -> FunctionDef | None: ...
 
@@ -104,9 +96,7 @@ class _MethodSurfaceHost(Protocol):
 
     def _dict_type_object_has_builtin_method(self, target: TypeKey, name: str) -> bool: ...
 
-    def _type_object_dispatch_classes_for_target(
-        self, target: TypeKey
-    ) -> tuple[ClassDef, ...]: ...
+    def _type_object_dispatch_classes_for_target(self, target: TypeKey) -> tuple[ClassDef, ...]: ...
 
     def _lookup_method_layers(
         self, class_def: ClassDef, method_name: str
@@ -394,14 +384,11 @@ class MethodSurface:
         interface_name, _ = interface_constraint(str(typ))
         interface = lookup_interface_by_name(interface_name)
         if interface is not None:
-            return any(
-                method.name == method_name for method in interface_methods(interface_name)
-            )
+            return any(method.name == method_name for method in interface_methods(interface_name))
         soft_interface = lookup_soft_interface_class_by_name(interface_name)
         if soft_interface is not None:
             return any(
-                method.name == method_name
-                for method in soft_interface_methods(soft_interface)
+                method.name == method_name for method in soft_interface_methods(soft_interface)
             )
         return False
 
@@ -425,9 +412,7 @@ class MethodSurface:
         interface_name, _ = interface_constraint(str(typ))
         interface = lookup_interface_by_name(interface_name)
         if interface is not None:
-            return any(
-                method.name == attr_name for method in interface_methods(interface_name)
-            )
+            return any(method.name == attr_name for method in interface_methods(interface_name))
         soft_interface = lookup_soft_interface_class_by_name(interface_name)
         if soft_interface is not None:
             return any(
@@ -437,15 +422,11 @@ class MethodSurface:
             return type_object_has_attr(typ, attr_name)
         if typ.kind == TypeKind.PRIMITIVE and attr_name == "__str__":
             return True
-        if typ.kind == TypeKind.PRIMITIVE and primitive_operator_method_exists(
-            typ, attr_name
-        ):
+        if typ.kind == TypeKind.PRIMITIVE and primitive_operator_method_exists(typ, attr_name):
             return True
         return _builtin_type_has_attr(typ, attr_name)
 
-    def _type_object_has_attr(
-        self: _MethodSurfaceHost, typ: TypeKey, attr_name: str
-    ) -> bool:
+    def _type_object_has_attr(self: _MethodSurfaceHost, typ: TypeKey, attr_name: str) -> bool:
         dict_type_object_has_builtin_method = self._dict_type_object_has_builtin_method  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         type_object_dispatch_classes_for_target = self._type_object_dispatch_classes_for_target  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         lookup_method_layers = self._lookup_method_layers  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
@@ -461,9 +442,7 @@ class MethodSurface:
                     return True
         return False
 
-    def _type_has_attr_state(
-        self: _MethodSurfaceHost, typ: TypeKey, attr_name: str
-    ) -> bool | None:
+    def _type_has_attr_state(self: _MethodSurfaceHost, typ: TypeKey, attr_name: str) -> bool | None:
         has_attr_surface_type_set = self._has_attr_surface_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         type_has_attr = self._type_has_attr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         surface = has_attr_surface_type_set(typ)
@@ -483,9 +462,7 @@ class MethodSurface:
             return TypeSet.from_iterable(type_members_from_storage_type(typ.args[0]))
         return TypeSet.of(typ)
 
-    def _dispatch_classes_for_type(
-        self: _MethodSurfaceHost, typ: TypeKey
-    ) -> tuple[ClassDef, ...]:
+    def _dispatch_classes_for_type(self: _MethodSurfaceHost, typ: TypeKey) -> tuple[ClassDef, ...]:
         lookup_class_by_name = self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         is_soft_interface_class = self._is_soft_interface_class  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         interface_constraint = self._interface_constraint  # pyright: ignore[reportPrivateUsage] 跨职责 host contract

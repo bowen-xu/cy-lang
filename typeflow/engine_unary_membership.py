@@ -177,9 +177,7 @@ class UnaryMembership:
                     matched = True
         return current if matched else env
 
-    def _dunder_backed_builtin_method_name(
-        self: _UnaryMembershipHost, name: str
-    ) -> str | None:
+    def _dunder_backed_builtin_method_name(self: _UnaryMembershipHost, name: str) -> str | None:
         return {
             "abs": "__abs__",
             "bool": "__bool__",
@@ -281,16 +279,12 @@ class UnaryMembership:
                         narrowed,
                         owner_name=specialization_owner(class_def, method),
                     )
-                    if stop_iteration_only and not may_raise_stop(
-                        specialized
-                    ):
+                    if stop_iteration_only and not may_raise_stop(specialized):
                         continue
                     key = method_key(class_def, specialized, narrowed)
                     summary = summaries.get(key)
                     if summary is None:
-                        _ = solve_summary(
-                            class_def, specialized, narrowed[0], narrowed[1:]
-                        )
+                        _ = solve_summary(class_def, specialized, narrowed[0], narrowed[1:])
                         summary = summaries.get(key)
                     if summary is None:
                         continue
@@ -343,10 +337,7 @@ class UnaryMembership:
                 continue
             if (
                 type_object_target(item) is not None
-                and type_object_target(
-                    AbstractValue.from_type_set(expected)
-                )
-                is not None
+                and type_object_target(AbstractValue.from_type_set(expected)) is not None
             ):
                 const_results.append(op != "in")
                 continue
@@ -373,9 +364,7 @@ class UnaryMembership:
             )
         return AbstractValue.of_type("bool", origin=f"membership {op}")
 
-    def _membership_hash_context(
-        self: _UnaryMembershipHost, container_type: TypeKey
-    ) -> str | None:
+    def _membership_hash_context(self: _UnaryMembershipHost, container_type: TypeKey) -> str | None:
         if container_type.kind == TypeKind.SET:
             return "set element"
         if container_type.kind in {TypeKind.DICT, TypeKind.DICT_KEYS}:

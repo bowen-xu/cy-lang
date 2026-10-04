@@ -277,9 +277,7 @@ class TypeEnv:
         )
         keys: tuple[tuple[str, str], ...] = tuple(
             (object_id, field_name) for object_id in object_ids
-        ) or (
-            (object_name, field_name),
-        )
+        ) or ((object_name, field_name),)
         field_facts = dict(self.field_facts)
         maybe_field_facts = dict(self.maybe_field_facts)
         for key in keys:

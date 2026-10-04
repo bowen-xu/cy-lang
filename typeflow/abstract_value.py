@@ -126,9 +126,7 @@ class AbstractValue:
         """根据类型集合构造并保留 ownership/ref 元数据的值。"""
 
         normalized_storage = (
-            normalize_storage_type(storage_type)
-            if storage_type
-            else type_set.to_storage_type()
+            normalize_storage_type(storage_type) if storage_type else type_set.to_storage_type()
         )
         current_type = type_set.singleton
         variant = variant_fact_for_storage(normalized_storage, type_set)

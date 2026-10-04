@@ -46,9 +46,7 @@ class _IterableConsumptionEffectsHost(Protocol):
     _iterator_next_may_raise_stop_iteration: Callable[..., bool]
     _apply_iterator_next_effects: Callable[..., TypeEnv]
     _apply_lazy_iterator_bool_reduction_effects: Callable[..., TypeEnv]
-    _apply_static_iterator_bool_reduction_cursor_effects: Callable[
-        ..., TypeEnv | None
-    ]
+    _apply_static_iterator_bool_reduction_cursor_effects: Callable[..., TypeEnv | None]
     _apply_static_bool_reduction_entry_effects: Callable[..., TypeEnv]
     _iterable_consumption_may_raise_stop_iteration: Callable[..., bool]
     _dunder_backed_builtin_value_may_raise_stop_iteration: Callable[..., bool]
@@ -83,9 +81,7 @@ def _apply_protocol_consumption_effects(
     iterator_next_may_raise_stop_iteration = host._iterator_next_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
     apply_iterator_next_effects = host._apply_iterator_next_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
     if sequence_protocol_element_type_set(member_iterable, iterable_type) is not None:
-        index = AbstractValue.of_type(
-            "int64", origin="iterable consumption sequence index"
-        )
+        index = AbstractValue.of_type("int64", origin="iterable consumption sequence index")
         index_expr = Literal(0)
         if stop_iteration_only:
             branch = TypeEnv.unreachable()
@@ -99,12 +95,8 @@ def _apply_protocol_consumption_effects(
                     ),
                     max_members=host.max_variant_members,
                 )
-            len_current = apply_sequence_len_effects(
-                iterable_expr, member_iterable, current
-            )
-            if sequence_getitem_may_raise_stop_iteration(
-                member_iterable, index, len_current
-            ):
+            len_current = apply_sequence_len_effects(iterable_expr, member_iterable, current)
+            if sequence_getitem_may_raise_stop_iteration(member_iterable, index, len_current):
                 branch = branch.join(
                     apply_sequence_getitem_effects(
                         iterable_expr,
@@ -131,9 +123,7 @@ def _apply_protocol_consumption_effects(
         return None
     if stop_iteration_only:
         branch = TypeEnv.unreachable()
-        if iterator_iter_may_raise_stop_iteration(
-            member_iterable, iterable_type, current
-        ):
+        if iterator_iter_may_raise_stop_iteration(member_iterable, iterable_type, current):
             branch = branch.join(
                 apply_iterator_iter_effects(
                     iterable_expr,
@@ -143,9 +133,7 @@ def _apply_protocol_consumption_effects(
                 ),
                 max_members=host.max_variant_members,
             )
-        iter_current = apply_iterator_iter_effects(
-            iterable_expr, member_iterable, current
-        )
+        iter_current = apply_iterator_iter_effects(iterable_expr, member_iterable, current)
         if iterator_next_may_raise_stop_iteration(iterator, iter_current):
             branch = branch.join(
                 apply_iterator_next_effects(
@@ -191,9 +179,7 @@ class IterableConsumptionEffects:
                 )
                 for index, entry in enumerate(entries)
             )
-        element_type = iter_element_storage_type(
-            iterable, iter_element_type_set(iterable)
-        )
+        element_type = iter_element_storage_type(iterable, iter_element_type_set(iterable))
         item = iter_element_value_from_storage(iterable, f"{name} key item", element_type)
         return callable_value_may_raise_stop_iteration(
             key,
@@ -225,13 +211,9 @@ class IterableConsumptionEffects:
             if entries is not None:
                 callback_values = list(entries)
             else:
-                element_type = iter_element_storage_type(
-                    iterable, iter_element_type_set(iterable)
-                )
+                element_type = iter_element_storage_type(iterable, iter_element_type_set(iterable))
                 callback_values = [
-                    iter_element_value_from_storage(
-                        iterable, f"{name} key item", element_type
-                    )
+                    iter_element_value_from_storage(iterable, f"{name} key item", element_type)
                 ]
         else:
             callback_values = candidates
@@ -324,11 +306,17 @@ class IterableConsumptionEffects:
         *,
         stop_iteration_only: bool = False,
     ) -> TypeEnv:
-        apply_lazy_iterator_bool_reduction_effects = self._apply_lazy_iterator_bool_reduction_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_static_iterator_bool_reduction_cursor_effects = self._apply_static_iterator_bool_reduction_cursor_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_lazy_iterator_bool_reduction_effects = (
+            self._apply_lazy_iterator_bool_reduction_effects
+        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_static_iterator_bool_reduction_cursor_effects = (
+            self._apply_static_iterator_bool_reduction_cursor_effects
+        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         static_iterable_entries = self._static_iterable_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         apply_static_bool_reduction_entry_effects = self._apply_static_bool_reduction_entry_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_dynamic_iterable_bool_reduction_effects = self._apply_dynamic_iterable_bool_reduction_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_dynamic_iterable_bool_reduction_effects = (
+            self._apply_dynamic_iterable_bool_reduction_effects
+        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if iterable.type_set.is_top:
             return env.invalidate_value_fields(iterable, preserve_possible=True)
         if iterable.lazy_iterator_effects:
@@ -374,9 +362,13 @@ class IterableConsumptionEffects:
         stop_iteration_only: bool = False,
     ) -> TypeEnv:
         dynamic_iterable_bool_reduction_items = self._dynamic_iterable_bool_reduction_items  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        iterable_consumption_may_raise_stop_iteration = self._iterable_consumption_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        iterable_consumption_may_raise_stop_iteration = (
+            self._iterable_consumption_may_raise_stop_iteration
+        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         apply_iterable_consumption_effects = self._apply_iterable_consumption_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        dunder_backed_builtin_value_may_raise_stop_iteration = self._dunder_backed_builtin_value_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        dunder_backed_builtin_value_may_raise_stop_iteration = (
+            self._dunder_backed_builtin_value_may_raise_stop_iteration
+        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         apply_bool_like_value_effects = self._apply_bool_like_value_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         items = dynamic_iterable_bool_reduction_items(name, iterable, env)
         if stop_iteration_only:
@@ -393,9 +385,7 @@ class IterableConsumptionEffects:
                 )
             consumed = apply_iterable_consumption_effects(iterable_expr, iterable, env)
             for index, item in enumerate(items):
-                if dunder_backed_builtin_value_may_raise_stop_iteration(
-                    "bool", item, consumed
-                ):
+                if dunder_backed_builtin_value_may_raise_stop_iteration("bool", item, consumed):
                     branch = branch.join(
                         apply_bool_like_value_effects(
                             Literal(index),

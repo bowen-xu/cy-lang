@@ -20,25 +20,17 @@ class _LazyIteratorEffectsHost(Protocol):
 
     max_variant_members: int
 
-    def _apply_lazy_iterator_effect_batch(
-        self, *args: object, **kwargs: object
-    ) -> TypeEnv: ...
+    def _apply_lazy_iterator_effect_batch(self, *args: object, **kwargs: object) -> TypeEnv: ...
 
-    def _apply_lazy_iterator_effect(
-        self, *args: object, **kwargs: object
-    ) -> TypeEnv: ...
+    def _apply_lazy_iterator_effect(self, *args: object, **kwargs: object) -> TypeEnv: ...
 
-    def _apply_lazy_iterator_next_stop_effect(
-        self, *args: object, **kwargs: object
-    ) -> TypeEnv: ...
+    def _apply_lazy_iterator_next_stop_effect(self, *args: object, **kwargs: object) -> TypeEnv: ...
 
     def _apply_lazy_iterator_next_normal_effect(
         self, *args: object, **kwargs: object
     ) -> TypeEnv: ...
 
-    def _apply_lazy_iterator_next_effects(
-        self, *args: object, **kwargs: object
-    ) -> TypeEnv: ...
+    def _apply_lazy_iterator_next_effects(self, *args: object, **kwargs: object) -> TypeEnv: ...
 
     def _lazy_iterator_all_arg_group_batches(
         self, *args: object, **kwargs: object
@@ -178,9 +170,7 @@ class LazyIteratorEffects:
                 effect.stop_arg_groups,
                 next_source=True,
             )
-            branch = branch.join(
-                exhausted_prefix, max_members=self.max_variant_members
-            )
+            branch = branch.join(exhausted_prefix, max_members=self.max_variant_members)
             return branch if branch.reachable else env
         entries = current_groups(effect)
         branch = TypeEnv.unreachable()
@@ -196,9 +186,7 @@ class LazyIteratorEffects:
                 stop_iteration_only=True,
             )
             if effect_branch.reachable:
-                branch = branch.join(
-                    effect_branch, max_members=self.max_variant_members
-                )
+                branch = branch.join(effect_branch, max_members=self.max_variant_members)
         return branch if branch.reachable else env
 
     def _apply_lazy_iterator_next_effect(

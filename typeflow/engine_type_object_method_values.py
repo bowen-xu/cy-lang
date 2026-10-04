@@ -25,9 +25,7 @@ class _TypeObjectMethodValuesHost(Protocol):
 
     max_variant_members: int
 
-    def _type_object_value_members(
-        self, value: AbstractValue
-    ) -> tuple[TypeKey, ...]: ...
+    def _type_object_value_members(self, value: AbstractValue) -> tuple[TypeKey, ...]: ...
 
     def _is_interface_type(self, typ: TypeKey) -> bool: ...
 
@@ -35,9 +33,7 @@ class _TypeObjectMethodValuesHost(Protocol):
 
     def _dispatch_classes_for_type(self, typ: TypeKey) -> tuple[ClassDef, ...]: ...
 
-    def _type_object_dispatch_classes_for_target(
-        self, target: TypeKey
-    ) -> tuple[ClassDef, ...]: ...
+    def _type_object_dispatch_classes_for_target(self, target: TypeKey) -> tuple[ClassDef, ...]: ...
 
     def _lookup_class_by_name(self, name: str, module: str | None = None) -> ClassDef | None: ...
 
@@ -87,9 +83,7 @@ class _TypeObjectMethodValuesHost(Protocol):
         owner_name: str | None = None,
     ) -> None: ...
 
-    def _method_specialization_owner(
-        self, class_def: ClassDef, method: FunctionDef
-    ) -> str: ...
+    def _method_specialization_owner(self, class_def: ClassDef, method: FunctionDef) -> str: ...
 
     def _solve_static_method_summary(
         self,
@@ -149,9 +143,7 @@ class TypeObjectMethodValues:
                 invalid.append(typ)
                 continue
             target = typ.args[0]
-            if is_interface_type(target) and not interface_type_has_method(
-                target, method_name
-            ):
+            if is_interface_type(target) and not interface_type_has_method(target, method_name):
                 invalid.append(typ)
                 continue
             dispatch_classes = type_object_dispatch_classes_for_target(target)
@@ -163,9 +155,7 @@ class TypeObjectMethodValues:
                 for method_owner, methods in lookup_method_layers(class_def, method_name):
                     layer_dispatched = False
                     for method in methods:
-                        method = substitute_method_for_receiver_type(
-                            method, target, method_owner
-                        )
+                        method = substitute_method_for_receiver_type(method, target, method_owner)
                         if method_expects_receiver(method):
                             continue
                         ordered = complete_call_args(method.params, args, kwargs, env)

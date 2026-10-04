@@ -243,9 +243,7 @@ class DictIndexValues:
         )
         if precise is not None:
             return precise.with_type_set(precise.type_set, origin="index")
-        element_type = single_container_element_storage(
-            receiver, typ.kind
-        ) or str(typ.args[0])
+        element_type = single_container_element_storage(receiver, typ.kind) or str(typ.args[0])
         return AbstractValue.from_type_set(
             TypeSet.from_iterable(type_members_from_storage_type(element_type)),
             object_ids=receiver.contained_object_ids,
@@ -277,9 +275,7 @@ class DictIndexValues:
             return AbstractValue.from_type_set(
                 TypeSet.from_iterable(type_members_from_storage_type(typ.args[position])),
                 object_ids=tuple_index_contained_object_ids(receiver, (typ.args[position],)),
-                local_ref_targets=tuple_index_local_ref_targets(
-                    receiver, (typ.args[position],)
-                ),
+                local_ref_targets=tuple_index_local_ref_targets(receiver, (typ.args[position],)),
                 origin="index",
             )
         return AbstractValue.from_type_set(
@@ -327,9 +323,7 @@ class DictIndexValues:
             return AbstractValue.bottom(), True
         return sequence_value, False
 
-    def _value_may_support_index_access(
-        self: _DictIndexValuesHost, value: AbstractValue
-    ) -> bool:
+    def _value_may_support_index_access(self: _DictIndexValuesHost, value: AbstractValue) -> bool:
         type_may_support_index_access = self._type_may_support_index_access  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if value.type_set.is_top:
             return True

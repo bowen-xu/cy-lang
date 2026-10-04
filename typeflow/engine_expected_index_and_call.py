@@ -35,9 +35,7 @@ from typeflow.types import TypeKey, TypeKind
 class _ExpectedIndexCallHost(Protocol):
     """expected index/call 分析所需的最小宿主协作契约。"""
 
-    _infer_expr_for_statement_with_expected: Callable[
-        ..., tuple[AbstractValue, TypeEnv]
-    ]
+    _infer_expr_for_statement_with_expected: Callable[..., tuple[AbstractValue, TypeEnv]]
     _infer_expr_for_statement: Callable[..., tuple[AbstractValue, TypeEnv]]
     _tuple_literal_from_values: Callable[..., AbstractValue]
     _list_literal_from_values: Callable[..., AbstractValue]
@@ -94,17 +92,11 @@ class _ExpectedIndexCallHost(Protocol):
     _static_int_index_position: Callable[..., int | None]
     _static_slice_expr_for_expected_context: Callable[..., SliceExpr | None]
     _static_slice_selected_indices: Callable[..., tuple[int, ...] | None]
-    _static_slice_receiver_expected_annotations: Callable[
-        ..., dict[int, str] | None
-    ]
+    _static_slice_receiver_expected_annotations: Callable[..., dict[int, str] | None]
     _static_slice_result_with_expected: Callable[..., AbstractValue]
     _static_dict_literal_target_entry_index: Callable[..., int | None]
-    _type_object_constructor_expr_for_expected_call: Callable[
-        ..., NewObject | None
-    ]
-    _type_object_constructor_expr_for_expected_value: Callable[
-        ..., NewObject | None
-    ]
+    _type_object_constructor_expr_for_expected_call: Callable[..., NewObject | None]
+    _type_object_constructor_expr_for_expected_value: Callable[..., NewObject | None]
     _new_object_expr_with_expected_class: Callable[..., NewObject | None]
 
 
@@ -118,7 +110,9 @@ class ExpectedIndexCallAnalysis:
         expected: str,
     ) -> tuple[AbstractValue, TypeEnv] | None:
         infer_static_slice_access = self._infer_static_slice_access_for_statement_with_expected  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_static_dict_index_access = self._infer_static_dict_index_access_for_statement_with_expected  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_static_dict_index_access = (
+            self._infer_static_dict_index_access_for_statement_with_expected
+        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         static_int_index_position = self._static_int_index_position  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         infer_expr_with_expected = self._infer_expr_for_statement_with_expected  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         infer_expr_for_statement = self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
@@ -130,9 +124,7 @@ class ExpectedIndexCallAnalysis:
         if value is not None:
             return value
         if isinstance(expr.receiver, DictLiteral):
-            return infer_static_dict_index_access(
-                expr, env, expected
-            )
+            return infer_static_dict_index_access(expr, env, expected)
         position = static_int_index_position(expr.index, env)
         if position is None:
             return None
@@ -146,9 +138,7 @@ class ExpectedIndexCallAnalysis:
         element_values: list[AbstractValue] = []
         for index, element in enumerate(elements):
             if index == normalized:
-                element_value, current = infer_expr_with_expected(
-                    element, current, expected
-                )
+                element_value, current = infer_expr_with_expected(element, current, expected)
             else:
                 element_value, current = infer_expr_for_statement(element, current)
             element_values.append(element_value)
@@ -169,7 +159,9 @@ class ExpectedIndexCallAnalysis:
     ) -> tuple[AbstractValue, TypeEnv] | None:
         static_slice_expr_for_expected_context = self._static_slice_expr_for_expected_context  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         static_slice_selected_indices = self._static_slice_selected_indices  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_slice_receiver_expected_annotations = self._static_slice_receiver_expected_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_slice_receiver_expected_annotations = (
+            self._static_slice_receiver_expected_annotations
+        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         infer_expr_for_statement = self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         infer_expr_with_expected = self._infer_expr_for_statement_with_expected  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         tuple_literal_from_values = self._tuple_literal_from_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
@@ -317,9 +309,7 @@ class ExpectedIndexCallAnalysis:
         for index, (key_expr, value_expr) in enumerate(expr.receiver.entries):
             key_value, current = infer_expr_for_statement(key_expr, current)
             if index == target:
-                value, current = infer_expr_with_expected(
-                    value_expr, current, expected
-                )
+                value, current = infer_expr_with_expected(value_expr, current, expected)
             else:
                 value, current = infer_expr_for_statement(value_expr, current)
             entries.append((key_value, value))
@@ -444,7 +434,9 @@ class ExpectedIndexCallAnalysis:
         call_expected_annotations = self._call_expected_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         has_any_call_expected_annotation = self._has_any_call_expected_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         infer_call_parts_for_statement = self._infer_call_parts_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        type_object_constructor_expr_for_expected_call = self._type_object_constructor_expr_for_expected_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_object_constructor_expr_for_expected_call = (
+            self._type_object_constructor_expr_for_expected_call
+        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         infer_new_object_with_values = self._infer_new_object_with_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         apply_constructor_effects = self._apply_constructor_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         infer_call_named = self._infer_call_named  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
@@ -534,13 +526,13 @@ class ExpectedIndexCallAnalysis:
         expected_return: str,
     ) -> NewObject | None:
         type_object_call_target = self._type_object_call_target  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        type_object_constructor_expr_for_expected_value = self._type_object_constructor_expr_for_expected_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_object_constructor_expr_for_expected_value = (
+            self._type_object_constructor_expr_for_expected_value
+        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         type_object = type_object_call_target(name, env)
         if type_object is None:
             return None
-        return type_object_constructor_expr_for_expected_value(
-            name, type_object, expected_return
-        )
+        return type_object_constructor_expr_for_expected_value(name, type_object, expected_return)
 
     def _type_object_constructor_expr_for_expected_value(
         self: _ExpectedIndexCallHost,

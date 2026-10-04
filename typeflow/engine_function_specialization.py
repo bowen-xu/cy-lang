@@ -60,9 +60,7 @@ class _FunctionSpecializationHost(Protocol):
         self, arg: AbstractValue, expected: str
     ) -> AbstractValue | None: ...
 
-    def _ref_type_param_upcastable(
-        self, actual_type: TypeKey, expected_type: TypeKey
-    ) -> bool: ...
+    def _ref_type_param_upcastable(self, actual_type: TypeKey, expected_type: TypeKey) -> bool: ...
 
     def _specialize_function(
         self, function: FunctionDef, args: list[AbstractValue]
@@ -108,9 +106,7 @@ class _FunctionSpecializationHost(Protocol):
         self, value: object, bindings: dict[str, str]
     ) -> object: ...
 
-    def _annotation_contains_generic(
-        self, annotation: str, type_params: set[str]
-    ) -> bool: ...
+    def _annotation_contains_generic(self, annotation: str, type_params: set[str]) -> bool: ...
 
 
 class FunctionSpecialization:
@@ -155,11 +151,7 @@ class FunctionSpecialization:
         check_hashable_type = self._check_hashable_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if arg.const_value != ():
             return None
-        if (
-            arg.type_set.is_top
-            or arg.type_set.is_bottom
-            or len(arg.type_set.members) != 1
-        ):
+        if arg.type_set.is_top or arg.type_set.is_bottom or len(arg.type_set.members) != 1:
             return None
         actual = next(iter(arg.type_set.members))
         if actual.kind != TypeKind.DICT or len(actual.args) != 2:
@@ -209,8 +201,7 @@ class FunctionSpecialization:
         if arg.type_set.is_top or arg.type_set.is_bottom:
             return None
         if not all(
-            ref_type_param_upcastable(member, expected_type)
-            for member in arg.type_set.members
+            ref_type_param_upcastable(member, expected_type) for member in arg.type_set.members
         ):
             return None
         coerced = AbstractValue.from_type_set(
@@ -233,11 +224,7 @@ class FunctionSpecialization:
         actual_type: TypeKey,
         expected_type: TypeKey,
     ) -> bool:
-        if (
-            actual_type.kind != expected_type.kind
-            or not actual_type.args
-            or not expected_type.args
-        ):
+        if actual_type.kind != expected_type.kind or not actual_type.args or not expected_type.args:
             return False
         actual_inner = actual_type.args[0]
         expected_inner = expected_type.args[0]
@@ -270,11 +257,17 @@ class FunctionSpecialization:
         check_generic_default_bounds = self._check_generic_default_bounds  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         substitute_annotation = self._substitute_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         substitute_ir_type_annotations = self._substitute_ir_type_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        substitute_declared_field_write_annotations = self._substitute_declared_field_write_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        substitute_declared_index_write_annotations = self._substitute_declared_index_write_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        substitute_declared_field_write_annotations = (
+            self._substitute_declared_field_write_annotations
+        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        substitute_declared_index_write_annotations = (
+            self._substitute_declared_index_write_annotations
+        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         substitute_declared_write_annotations = self._substitute_declared_write_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         substitute_declared_return_field_specs = self._substitute_declared_return_field_specs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        substitute_declared_global_write_annotations = self._substitute_declared_global_write_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        substitute_declared_global_write_annotations = (
+            self._substitute_declared_global_write_annotations
+        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if not function.type_params:
             return function
         type_params = set(function.type_params)
@@ -287,27 +280,20 @@ class FunctionSpecialization:
                 self.type_resolver.resolve(param_annotation, module=self.current_module)
             )
             _ = bind_generic_annotation(pattern, arg.type_set, type_params, bindings)
-        storage_bindings = generic_storage_bindings_with_defaults(
-            function, bindings
-        )
+        storage_bindings = generic_storage_bindings_with_defaults(function, bindings)
         if not storage_bindings:
             return function
         check_generic_default_bounds(function, storage_bindings)
         params = tuple(
             replace(
                 param,
-                annotation=substitute_annotation(
-                    param.annotation, storage_bindings
-                ),
+                annotation=substitute_annotation(param.annotation, storage_bindings),
             )
             for param in function.params
         )
-        return_annotation = substitute_annotation(
-            function.return_annotation, storage_bindings
-        )
+        return_annotation = substitute_annotation(function.return_annotation, storage_bindings)
         body = tuple(
-            substitute_ir_type_annotations(stmt, storage_bindings)
-            for stmt in function.body
+            substitute_ir_type_annotations(stmt, storage_bindings) for stmt in function.body
         )
         return replace(
             function,
@@ -392,18 +378,14 @@ class FunctionSpecialization:
         bindings: dict[str, TypeSet],
     ) -> dict[str, str]:
         substitute_annotation = self._substitute_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        storage_bindings = {
-            name: binding.to_storage_type() for name, binding in bindings.items()
-        }
+        storage_bindings = {name: binding.to_storage_type() for name, binding in bindings.items()}
         for name in function.type_params:
             if name in storage_bindings:
                 continue
             default = function.type_param_defaults.get(name)
             if default is None:
                 continue
-            storage_bindings[name] = (
-                substitute_annotation(default, storage_bindings) or default
-            )
+            storage_bindings[name] = substitute_annotation(default, storage_bindings) or default
         return storage_bindings
 
     def _check_generic_default_bounds(
@@ -516,7 +498,8 @@ class FunctionSpecialization:
             return value
         if isinstance(value, tuple):
             return tuple(
-                substitute_ir_type_annotations(item, bindings) for item in cast(tuple[object, ...], value)
+                substitute_ir_type_annotations(item, bindings)
+                for item in cast(tuple[object, ...], value)
             )
         if isinstance(value, list):
             return [
@@ -528,9 +511,7 @@ class FunctionSpecialization:
         for item in dataclass_fields(value):
             current = cast(object, getattr(value, item.name))
             if item.name in type_fields and isinstance(current, str):
-                updates[item.name] = (
-                    substitute_annotation(current, bindings) or current
-                )
+                updates[item.name] = substitute_annotation(current, bindings) or current
             else:
                 updated = substitute_ir_type_annotations(current, bindings)
                 if updated is not current:

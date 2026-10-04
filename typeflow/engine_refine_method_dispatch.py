@@ -106,11 +106,7 @@ class MethodDispatch:
         result = AbstractValue.bottom()
         matched = False
         for requirement in slot_methods(receiver_type, method_name):
-            params = (
-                requirement.params[1:]
-                if expects_receiver(requirement)
-                else requirement.params
-            )
+            params = requirement.params[1:] if expects_receiver(requirement) else requirement.params
             ordered = complete_args(params, args, kwargs, env)
             if ordered is None:
                 continue
@@ -120,9 +116,7 @@ class MethodDispatch:
                 else None
             )
             check = replace(requirement, params=params)
-            for narrowed in narrowed_candidates(
-                check, ordered, ordered_exprs, env
-            ):
+            for narrowed in narrowed_candidates(check, ordered, ordered_exprs, env):
                 specialized = specialize(check, narrowed)
                 record_specialization(check, specialized, narrowed)
                 return_annotation = specialized.return_annotation or "NoneType"
@@ -160,9 +154,7 @@ class MethodDispatch:
         soft_interface = lookup_soft(interface_name)
         if soft_interface is not None:
             return tuple(
-                substitute_soft(
-                    method, str(receiver_type), soft_interface
-                )
+                substitute_soft(method, str(receiver_type), soft_interface)
                 for method in soft_slot_methods(soft_interface)
                 if method.name == method_name
             )
@@ -241,9 +233,7 @@ class MethodDispatch:
         base_name, required_bindings = interface_constraint(interface_name)
         bindings = {
             name: resolve_annotation(default) or default
-            for name, default in associated_types(
-                qualified_name(interface)
-            ).items()
+            for name, default in associated_types(qualified_name(interface)).items()
             if default is not None
         }
         bindings.update(required_bindings)
@@ -283,9 +273,7 @@ class MethodDispatch:
         invalid: list[TypeKey] = []
         for typ in receiver_value.type_set.members:
             candidate_types = (
-                type_members_from_storage_type(typ.args[0])
-                if is_ref_like(typ)
-                else (typ,)
+                type_members_from_storage_type(typ.args[0]) if is_ref_like(typ) else (typ,)
             )
             matched = False
             for candidate_type in candidate_types:
@@ -454,9 +442,7 @@ class MethodDispatch:
                 layers.append((current, methods))
         return tuple(layers)
 
-    def _is_readonly_builtin_method(
-        self: _MethodDispatchHost, method_name: str
-    ) -> bool:
+    def _is_readonly_builtin_method(self: _MethodDispatchHost, method_name: str) -> bool:
         return method_name in {
             "contains",
             "copy",

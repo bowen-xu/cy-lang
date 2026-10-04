@@ -43,9 +43,7 @@ class _BindingFactsHost(Protocol):
     _index_param_field_access_path: Callable[
         [Expr], tuple[Name | None, str | None, tuple[str, ...]]
     ]
-    _index_field_access_path: Callable[
-        [Expr], tuple[Name | None, object, tuple[str, ...]]
-    ]
+    _index_field_access_path: Callable[[Expr], tuple[Name | None, object, tuple[str, ...]]]
     _param_child_delete_path: Callable[[Expr], tuple[object, ...] | None]
     _typeof_equality_refined_type_sets: Callable[..., tuple[TypeSet, TypeSet]]
     _type_is_refined_type_sets: Callable[..., tuple[TypeSet, TypeSet]]
@@ -65,6 +63,8 @@ class _BindingFactsHost(Protocol):
     _record_param_child_delete: Callable[..., None]
     _param_child_delete_index_marker: Callable[[str], Name | None]
     _mark_param_child_delete_fact: Callable[..., TypeEnv]
+
+
 from typeflow.types import (
     TypeKey,
     TypeKind,
@@ -95,7 +95,9 @@ class BindingFacts:
         equal_set = TypeSet.bottom()
         not_equal_set = TypeSet.bottom()
         runtime_storage_candidate_members = self._runtime_storage_candidate_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        type_of_storage_member_reflection_type_set = self._type_of_storage_member_reflection_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_of_storage_member_reflection_type_set = (
+            self._type_of_storage_member_reflection_type_set
+        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         candidates = runtime_storage_candidate_members(value.type_set)
         for member in candidates:
             reflected = type_of_storage_member_reflection_type_set(value, member, env)
@@ -132,7 +134,9 @@ class BindingFacts:
         true_set = TypeSet.bottom()
         false_set = TypeSet.bottom()
         runtime_storage_candidate_members = self._runtime_storage_candidate_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        type_of_storage_member_reflection_type_set = self._type_of_storage_member_reflection_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_of_storage_member_reflection_type_set = (
+            self._type_of_storage_member_reflection_type_set
+        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         candidates = runtime_storage_candidate_members(value.type_set)
         for member in candidates:
             reflected = type_of_storage_member_reflection_type_set(value, member, env)
@@ -193,9 +197,7 @@ class BindingFacts:
             return vref_runtime_target_type_set(value, env) or TypeSet.of(member.args[0])
         return TypeSet.of(member)
 
-    def _is_singleton_literal_type_set(
-        self: _BindingFactsHost, type_set: TypeSet
-    ) -> bool:
+    def _is_singleton_literal_type_set(self: _BindingFactsHost, type_set: TypeSet) -> bool:
         return type_set.is_singleton and type_set.singleton == parse_type("NoneType")
 
     def _refine_binding(
@@ -293,8 +295,8 @@ class BindingFacts:
         param_index_write_marker = self._param_index_write_marker  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if not effect_stack:
             return env
-        root, container_path, index_param_name, field_path = (
-            field_index_param_field_access_path(receiver_expr)
+        root, container_path, index_param_name, field_path = field_index_param_field_access_path(
+            receiver_expr
         )
         if root is not None and container_path and index_param_name is not None and field_path:
             if root.name in effect_stack[-1].param_indices:
@@ -308,9 +310,7 @@ class BindingFacts:
                         value,
                     )
             return env
-        root, container_path, index_value, field_path = field_index_field_access_path(
-            receiver_expr
-        )
+        root, container_path, index_value, field_path = field_index_field_access_path(receiver_expr)
         if root is not None and container_path and field_path:
             if root.name in effect_stack[-1].param_indices:
                 return env.with_param_field_index_field_write(
@@ -427,9 +427,7 @@ class BindingFacts:
                         field_path,
                     )
                     return
-            root, container_path, index_value, field_path = field_index_field_access_path(
-                expr
-            )
+            root, container_path, index_value, field_path = field_index_field_access_path(expr)
             if root is not None and container_path and field_path:
                 effect_stack[-1].record_field_index_field_delete(
                     root.name,
@@ -442,9 +440,7 @@ class BindingFacts:
             if root is not None and index_param_name is not None and field_path:
                 index_marker = param_child_delete_index_marker(index_param_name)
                 if index_marker is not None:
-                    effect_stack[-1].record_index_field_delete(
-                        root.name, index_marker, field_path
-                    )
+                    effect_stack[-1].record_index_field_delete(root.name, index_marker, field_path)
                     return
             root, index_value, field_path = index_field_access_path(expr)
             if root is not None and field_path:
@@ -474,20 +470,14 @@ class BindingFacts:
             root, field_path = field_access_path(expr.receiver)
             index_marker = param_child_delete_index_marker(expr.index.name)
             if root is not None and field_path and index_marker is not None:
-                effect_stack[-1].record_field_index_delete(
-                    root.name, field_path, index_marker
-                )
+                effect_stack[-1].record_field_index_delete(root.name, field_path, index_marker)
             return
         if isinstance(expr, IndexAccess) and isinstance(expr.index, Literal):
             root, field_path = field_access_path(expr.receiver)
             if root is not None and field_path:
-                effect_stack[-1].record_field_index_delete(
-                    root.name, field_path, expr.index.value
-                )
+                effect_stack[-1].record_field_index_delete(root.name, field_path, expr.index.value)
 
-    def _param_child_delete_index_marker(
-        self: _BindingFactsHost, name: str
-    ) -> Name | None:
+    def _param_child_delete_index_marker(self: _BindingFactsHost, name: str) -> Name | None:
         effect_stack = self._effect_stack  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if not effect_stack:
             return None
@@ -495,9 +485,7 @@ class BindingFacts:
             return None
         return Name(name)
 
-    def _mark_param_child_delete_fact(
-        self: _BindingFactsHost, expr: Expr, env: TypeEnv
-    ) -> TypeEnv:
+    def _mark_param_child_delete_fact(self: _BindingFactsHost, expr: Expr, env: TypeEnv) -> TypeEnv:
         effect_stack = self._effect_stack  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         param_child_delete_path = self._param_child_delete_path  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if not effect_stack:

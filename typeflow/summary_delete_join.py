@@ -24,23 +24,15 @@ class SummaryDeleteState:
     next_maybe_param_deletes: frozenset[int]
     next_param_field_deletes: frozenset[tuple[int, tuple[str, ...]]]
     next_param_index_deletes: frozenset[tuple[int, object]]
-    next_param_field_index_deletes: frozenset[
-        tuple[int, tuple[str, ...], object]
-    ]
-    next_param_index_field_deletes: frozenset[
-        tuple[int, object, tuple[str, ...]]
-    ]
+    next_param_field_index_deletes: frozenset[tuple[int, tuple[str, ...], object]]
+    next_param_index_field_deletes: frozenset[tuple[int, object, tuple[str, ...]]]
     next_param_field_index_field_deletes: frozenset[
         tuple[int, tuple[str, ...], object, tuple[str, ...]]
     ]
     next_maybe_param_field_deletes: frozenset[tuple[int, tuple[str, ...]]]
     next_maybe_param_index_deletes: frozenset[tuple[int, object]]
-    next_maybe_param_field_index_deletes: frozenset[
-        tuple[int, tuple[str, ...], object]
-    ]
-    next_maybe_param_index_field_deletes: frozenset[
-        tuple[int, object, tuple[str, ...]]
-    ]
+    next_maybe_param_field_index_deletes: frozenset[tuple[int, tuple[str, ...], object]]
+    next_maybe_param_index_field_deletes: frozenset[tuple[int, object, tuple[str, ...]]]
     next_maybe_param_field_index_field_deletes: frozenset[
         tuple[int, tuple[str, ...], object, tuple[str, ...]]
     ]
@@ -96,15 +88,9 @@ def join_summary_param_deletes(
     return SummaryDeleteState(
         current_param_deletes=current_param_deletes,
         next_param_deletes=summary.param_deletes | current_param_deletes,
-        next_maybe_param_deletes=(
-            summary.maybe_param_deletes | current_maybe_param_deletes
-        ),
-        next_param_field_deletes=(
-            summary.param_field_deletes | current_param_field_deletes
-        ),
-        next_param_index_deletes=(
-            summary.param_index_deletes | current_param_index_deletes
-        ),
+        next_maybe_param_deletes=(summary.maybe_param_deletes | current_maybe_param_deletes),
+        next_param_field_deletes=(summary.param_field_deletes | current_param_field_deletes),
+        next_param_index_deletes=(summary.param_index_deletes | current_param_index_deletes),
         next_param_field_index_deletes=(
             summary.param_field_index_deletes | current_param_field_index_deletes
         ),
@@ -112,23 +98,19 @@ def join_summary_param_deletes(
             summary.param_index_field_deletes | current_param_index_field_deletes
         ),
         next_param_field_index_field_deletes=(
-            summary.param_field_index_field_deletes
-            | current_param_field_index_field_deletes
+            summary.param_field_index_field_deletes | current_param_field_index_field_deletes
         ),
         next_maybe_param_field_deletes=(
-            summary.maybe_param_field_deletes
-            | current_maybe_param_field_deletes
+            summary.maybe_param_field_deletes | current_maybe_param_field_deletes
         ),
         next_maybe_param_index_deletes=(
             summary.maybe_param_index_deletes | current_maybe_param_index_deletes
         ),
         next_maybe_param_field_index_deletes=(
-            summary.maybe_param_field_index_deletes
-            | current_maybe_param_field_index_deletes
+            summary.maybe_param_field_index_deletes | current_maybe_param_field_index_deletes
         ),
         next_maybe_param_index_field_deletes=(
-            summary.maybe_param_index_field_deletes
-            | current_maybe_param_index_field_deletes
+            summary.maybe_param_index_field_deletes | current_maybe_param_index_field_deletes
         ),
         next_maybe_param_field_index_field_deletes=(
             summary.maybe_param_field_index_field_deletes
