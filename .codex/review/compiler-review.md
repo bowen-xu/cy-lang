@@ -3357,3 +3357,7 @@ annotation value 和 direct-return path 协作者显式绑定，并收窄 nested
 
 - vref wrapper emission 对 `_ret_void`、`_ret` 和 `_store` 的返回结果改为显式消费，保留 clean wrapper 的 return/coercion、slot store 顺序和 ABI。
 - 验证：目标 BasedPyright、Ruff、compileall 通过，vref wrapper/table structure `16 passed / 38 subtests`，提交 `07564aa3`。
+### 2026-10-05 PRE-001 codegen callable emission result contract
+
+- closure capture 与 callable thunk 的 `_store`/`_ret` helper 返回结果已显式消费，保持 capture slot 顺序、variant return adaptation、clean callable ABI 和 native emission 顺序。
+- 验证：目标 BasedPyright、Ruff、compileall 通过，call-codegen/callable-storage 回归 `210 passed / 36 subtests`，提交 `daa63236`。

@@ -4007,3 +4007,7 @@ zero-cost EH 或 LLJIT/native ABI。
 
 - vref clean wrapper 的 return/store helper 结果已显式消费，未改变 witness slot、coercion 或 native ABI 边界。
 - 目标 BasedPyright、Ruff、compileall 与 vref wrapper/table structure `16 passed / 38 subtests` 通过，提交 `07564aa3`。
+### 2026-10-05 PRE-001 codegen callable emission result contract
+
+- closure capture 与 callable thunk 的 store/return helper 返回值已显式消费，未改变 clean callable storage、variant return 或 native ABI。
+- 目标 BasedPyright、Ruff、compileall 与 call-codegen/callable-storage `210 passed / 36 subtests` 通过，提交 `daa63236`。
