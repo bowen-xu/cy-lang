@@ -172,7 +172,7 @@ def _load_lljit() -> _LLJITModule:
 def _missing_lljit_attributes(module: object) -> tuple[str, ...]:
     """返回 LLJIT facade 缺失的 Cy-facing 方法名。"""
 
-    typed_module = cast(_LLJITModule, cast(object, module))
+    typed_module = cast(_LLJITModule, module)
     accessors = (
         ("run_ir", lambda: typed_module.run_ir),
         ("link_ir_modules", lambda: typed_module.link_ir_modules),
@@ -219,7 +219,7 @@ def check_lljit_backend_capabilities(
 
     profiler = profiler or NULL_COMPILER_PROFILER
     try:
-        module = load_lljit()
+        module = cast(_LLJITModule, cast(object, load_lljit()))
     except _native_backend_failures() as exc:
         return _emit_capability_event(
             profiler,
@@ -320,7 +320,7 @@ def check_lljit_backend_capabilities(
     if runtime_sources != expected_sources:
         missing_sources = tuple(sorted(expected_sources - runtime_sources))
         extra_sources = tuple(sorted(runtime_sources - expected_sources))
-        details = []
+        details: list[str] = []
         if missing_sources:
             details.append(f"missing sources: {', '.join(missing_sources)}")
         if extra_sources:

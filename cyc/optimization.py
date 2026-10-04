@@ -48,7 +48,7 @@ def parse_optimization_level(value: str | int | None) -> OptimizationLevel:
             raise ValueError(f"Invalid optimization level: {value}") from exc
     if level not in (0, 1, 2, 3):
         raise ValueError(f"Invalid optimization level: {value}")
-    return cast(OptimizationLevel, level)
+    return level
 
 
 def optimize_ir(ir_str: str, opt_level: str | int | None = 0) -> str:
@@ -139,7 +139,7 @@ def assert_no_inline_primitive_calls(ir_str: str, opt_level: str | int | None = 
         more = "" if len(leaked_defs) <= 8 else f", ... ({len(leaked_defs)} total)"
         raise RuntimeError(
             "Inline primitive non-internal definition survived "
-            f"O{level} optimization: {preview}{more}"
+            + f"O{level} optimization: {preview}{more}"
         )
     if leaked_non_alwaysinline_defs:
         preview = ", ".join(sorted(leaked_non_alwaysinline_defs)[:8])
@@ -150,21 +150,21 @@ def assert_no_inline_primitive_calls(ir_str: str, opt_level: str | int | None = 
         )
         raise RuntimeError(
             "Inline primitive definition without alwaysinline survived "
-            f"O{level} optimization: {preview}{more}"
+            + f"O{level} optimization: {preview}{more}"
         )
     if leaked_decls:
         preview = ", ".join(sorted(leaked_decls)[:8])
         more = "" if len(leaked_decls) <= 8 else f", ... ({len(leaked_decls)} total)"
         raise RuntimeError(
             "Inline primitive declaration survived "
-            f"O{level} optimization: {preview}{more}"
+            + f"O{level} optimization: {preview}{more}"
         )
     if leaked_refs:
         preview = ", ".join(sorted(leaked_refs)[:8])
         more = "" if len(leaked_refs) <= 8 else f", ... ({len(leaked_refs)} total)"
         raise RuntimeError(
             "Inline primitive reference survived "
-            f"O{level} optimization: {preview}{more}"
+            + f"O{level} optimization: {preview}{more}"
         )
 
 
