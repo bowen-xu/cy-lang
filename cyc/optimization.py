@@ -25,7 +25,10 @@ class _LLJITOptimizationModule(Protocol):
 
     def optimize_ir(
         self, ir: str, *, opt_level: int = 0, module_name: str | None = None
-    ) -> str: ...
+    ) -> str:
+        """按指定优化级别返回 LLVM IR。"""
+
+        ...
 
 _LLVM_GLOBAL_NAME = r'(?:"([^"\\]*(?:\\.[^"\\]*)*)"|([A-Za-z_$.-][A-Za-z0-9_$.-]*))'
 

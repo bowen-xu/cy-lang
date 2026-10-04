@@ -3401,6 +3401,12 @@ annotation value 和 direct-return path 协作者显式绑定，并收窄 nested
 - 兼容 mixin 与 `FunctionLoweringHost` contract 保留，函数参数进入 MIR 的顺序、capture/ref/cref/class-value ABI、cleanup ownership 和 native ABI 不变。
 - 目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`；MIR lowering dependencies/EH 精准回归 `153 passed / 11 subtests`。
 
+### 2026-10-05 PRE-001 all-scope docstring and dynamic-access closure
+
+- 为 optimization、artifact/support、target、gate schema 与 callable-storage gate 的 18 个公开 Protocol 方法补齐中文职责 Docstring；`lljit_loader` 的版本探测由直接 `__dict__` 访问改为等价的 `vars(module)` 显式 mapping 查询。
+- 全仓 coding-standard strict 从 `5,095` 降至 `5,076` findings：`missing-public-docstring` 与 `dynamic-dunder-dict` 均清零，剩余仅 `4,787 line-too-long` 与 `289 unexplained-tool-ignore`。
+- 目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，backend/target/artifact/schema 精准回归 `114 passed / 659 subtests`；不改变 LLJIT/native ABI 或 artifact 行为。
+
 ### 2026-10-05 PRE-013 final unit subset correction
 
 - 调用表达式展开临时变量计数器改由显式 `_next_unpack_temp_counter()` host contract/state facade 提供，移除 `call_dispatch.py` 的 pyright suppression；不改变临时变量命名、展开顺序或 HIR 语义。

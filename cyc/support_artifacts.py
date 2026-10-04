@@ -42,7 +42,10 @@ class _ArtifactProfiler(Protocol):
 
         ...
 
-    def event(self, name: str, **meta: object) -> None: ...
+    def event(self, name: str, **meta: object) -> None:
+        """记录一次产物编排事件。"""
+
+        ...
 
     def snapshot(
         self,
@@ -51,7 +54,10 @@ class _ArtifactProfiler(Protocol):
         *,
         kind: str,
         meta: dict[str, object] | None = None,
-    ) -> None: ...
+    ) -> None:
+        """保存一个产物编排快照。"""
+
+        ...
 
 
 class _LinkerCapability(Protocol):
@@ -80,7 +86,10 @@ class _LLJITArtifactModule(Protocol):
         *,
         opt_level: int = 0,
         module_name: str | None = None,
-    ) -> object: ...
+    ) -> object:
+        """把 LLVM IR 发射为目标文件。"""
+
+        ...
 
 
 class _SupportFacade(Protocol):
@@ -88,11 +97,17 @@ class _SupportFacade(Protocol):
 
     def require_in_process_linker(
         self, *, profiler: _ArtifactProfiler, context: str
-    ) -> _LinkerCapability: ...
+    ) -> _LinkerCapability:
+        """返回进程内可执行文件 linker 能力。"""
+
+        ...
 
     def require_in_process_shared_library_linker(
         self, *, profiler: _ArtifactProfiler, context: str
-    ) -> _LinkerCapability: ...
+    ) -> _LinkerCapability:
+        """返回进程内共享库 linker 能力。"""
+
+        ...
 
     def compile_file(
         self,
@@ -101,7 +116,10 @@ class _SupportFacade(Protocol):
         opt_level: int,
         typeflow_return_gate: str | None,
         profiler: _ArtifactProfiler,
-    ) -> str: ...
+    ) -> str:
+        """编译源文件并返回主模块 LLVM IR。"""
+
+        ...
 
     def _interface_abi_materialization_inputs(
         self,
@@ -119,9 +137,15 @@ class _SupportFacade(Protocol):
         interface_abi_ir_modules: list[str] | tuple[str, ...] | None,
         opt_level: int,
         profiler: _ArtifactProfiler,
-    ) -> str: ...
+    ) -> str:
+        """把 support 与依赖 IR 链入主模块。"""
 
-    def emit_object(self, ir: str, output_path: str, *, opt_level: int) -> None: ...
+        ...
+
+    def emit_object(self, ir: str, output_path: str, *, opt_level: int) -> None:
+        """把 LLVM IR 发射为目标文件。"""
+
+        ...
 
     def link_exe(
         self,
@@ -130,7 +154,10 @@ class _SupportFacade(Protocol):
         *,
         extra_objects: list[str],
         profiler: _ArtifactProfiler,
-    ) -> None: ...
+    ) -> None:
+        """把目标文件链接为可执行文件。"""
+
+        ...
 
     def link_shared_library(
         self,
@@ -139,7 +166,10 @@ class _SupportFacade(Protocol):
         *,
         extra_objects: list[str],
         profiler: _ArtifactProfiler,
-    ) -> None: ...
+    ) -> None:
+        """把目标文件链接为共享库。"""
+
+        ...
 
     def compile_to_object(
         self,
@@ -153,7 +183,10 @@ class _SupportFacade(Protocol):
         opt_level: int,
         typeflow_return_gate: str | None,
         profiler: _ArtifactProfiler,
-    ) -> str: ...
+    ) -> str:
+        """编译并写出目标文件。"""
+
+        ...
 
     def create_static_archive_in_process(
         self,
@@ -161,9 +194,15 @@ class _SupportFacade(Protocol):
         object_paths: tuple[str, ...],
         *,
         profiler: _ArtifactProfiler,
-    ) -> int: ...
+    ) -> int:
+        """在进程内创建静态 archive。"""
 
-    def load_lljit(self) -> _LLJITArtifactModule: ...
+        ...
+
+    def load_lljit(self) -> _LLJITArtifactModule:
+        """加载 artifact emission 使用的 LLJIT 模块。"""
+
+        ...
 
 
 def _support_facade() -> _SupportFacade:

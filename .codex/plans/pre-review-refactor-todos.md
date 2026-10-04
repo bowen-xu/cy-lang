@@ -17,6 +17,8 @@
 > MIR 批次进展（2026-10-05）：`MirLowerer` 已将四个已有 orchestrator 从兼容 mixin 继承链中提升为稳定协作者，root 仅保留显式 dispatch；MIR 全族 `281 passed / 247 subtests`，但 cleanup/EH/callable 等其余 lowering mixin 仍未完成全面迁移。
 
 > MIR 参数批次进展（2026-10-05）：函数参数 ABI/局部槽已从 `MirLowerer` 继承链移入稳定 `FunctionParamLoweringOrchestrator`；目标检查与 `153 passed / 11 subtests` 通过，其他 lowering mixin 仍待分批迁移。
+
+> 全仓规范批次进展（2026-10-05）：18 个公开 Protocol Docstring 与 1 处动态 `__dict__` 已清零，全仓 strict 从 `5,095` 降至 `5,076` findings；当前只剩 `4,787 line-too-long` 与 `289 unexplained-tool-ignore`，后续按工具 gate 与 TypeFlow family 分批处理。
 >
 > ownership 修正（2026-10-05）：overload metadata helper 已移至共享 `cyc/hir/overload_metadata.py`，feature ownership audit 恢复 `0 findings`，修正提交 `b807458a`。
 >

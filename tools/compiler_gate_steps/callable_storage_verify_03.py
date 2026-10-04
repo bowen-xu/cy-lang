@@ -99,7 +99,10 @@ class _CodeGen(Protocol):
     _type_object_constructor_entry_type: object
     _builder: _Builder
 
-    def set_codegen_builder(self, builder: _Builder) -> None: ...
+    def set_codegen_builder(self, builder: _Builder) -> None:
+        """替换 gate probe 使用的 LLVM builder。"""
+
+        ...
 
     def _declare_function(self, function: MirFunction) -> None: ...
 
@@ -144,7 +147,10 @@ class _LoweredModule(Protocol):
 
 
 class _Lowerer(Protocol):
-    def lower_module(self, module: HirModule) -> _LoweredModule: ...
+    def lower_module(self, module: HirModule) -> _LoweredModule:
+        """把 HIR module 降低为 gate probe 所需的 MIR 视图。"""
+
+        ...
 
     def _update_vref_callable_param_abi_metadata(
         self, interface_method: HirFunction, actual_methods: list[HirFunction]

@@ -4037,6 +4037,11 @@ zero-cost EH 或 LLJIT/native ABI。
 - `MirLowerer` 已将函数参数 ABI/局部槽职责提升为稳定 `FunctionParamLoweringOrchestrator`，root 不再继承该 facade mixin；旧导出仍保留给独立 probe 与兼容调用方。
 - 参数 ABI、capture/ref/cref/class-value ownership 与 MIR/LLVM 边界保持不变；目标静态检查全绿，精准回归 `153 passed / 11 subtests`。
 
+### 2026-10-05 PRE-001 all-scope docstring and dynamic-access closure
+
+- optimization、artifact/support、target 与 compiler-gate Protocol 的 18 个公开方法已补齐中文 Docstring，LLJIT package 版本探测不再直接访问 `__dict__`。
+- 全仓 strict 的 Docstring 与 dynamic-dunder-dict 类别均归零，当前剩余 `4,787` 条超长行和 `289` 条未解释工具忽略；精准回归 `114 passed / 659 subtests`。
+
 ### 2026-10-05 PRE-013 final unit subset correction
 
 - 调用展开临时变量计数器现在通过显式 host collaborator `_next_unpack_temp_counter()` 更新，删除动态 pyright 忽略；计数值仍由 `TypeInferenceState` 唯一拥有。

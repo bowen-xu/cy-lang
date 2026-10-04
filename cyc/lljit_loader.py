@@ -99,7 +99,7 @@ class LLJITNativeBindings:
 
 
 def _is_usable_lljit_package(module: ModuleType) -> bool:
-    return isinstance(module.__dict__.get("__version__"), str)
+    return isinstance(vars(module).get("__version__"), str)
 
 
 def _workspace_submodule_src() -> Path:

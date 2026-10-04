@@ -60,7 +60,10 @@ def _run_compiler_gate_schema_validator(
 class _SchemaValidator(Protocol):
     """单个 gate schema module 的显式验证器 contract。"""
 
-    def validate(self, summary: dict[str, object]) -> str | None: ...
+    def validate(self, summary: dict[str, object]) -> str | None:
+        """验证一个 gate summary section。"""
+
+        ...
 
 
 @dataclass
