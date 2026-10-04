@@ -91,36 +91,46 @@ class MethodDispatch:
         positional_exprs: tuple[Expr, ...] | None,
         kwarg_exprs: tuple[tuple[str, Expr], ...],
     ) -> AbstractValue | None:
-        if not self._is_interface_type(receiver_type):
+        is_interface = self._is_interface_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        slot_methods = self._interface_slot_methods_for_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        expects_receiver = self._method_expects_receiver  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        complete_args = self._complete_call_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        complete_exprs = self._complete_call_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        narrowed_candidates = self._function_call_narrowed_candidates  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        specialize = self._specialize_function  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        record_specialization = self._record_generic_specialization  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        resolve_annotation = self._resolve_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        annotation_members = self._annotation_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        if not is_interface(receiver_type):
             return None
         result = AbstractValue.bottom()
         matched = False
-        for requirement in self._interface_slot_methods_for_type(receiver_type, method_name):
+        for requirement in slot_methods(receiver_type, method_name):
             params = (
                 requirement.params[1:]
-                if self._method_expects_receiver(requirement)
+                if expects_receiver(requirement)
                 else requirement.params
             )
-            ordered = self._complete_call_args(params, args, kwargs, env)
+            ordered = complete_args(params, args, kwargs, env)
             if ordered is None:
                 continue
             ordered_exprs = (
-                self._complete_call_exprs(params, positional_exprs, kwarg_exprs)
+                complete_exprs(params, positional_exprs, kwarg_exprs)
                 if positional_exprs is not None
                 else None
             )
             check = replace(requirement, params=params)
-            for narrowed in self._function_call_narrowed_candidates(
+            for narrowed in narrowed_candidates(
                 check, ordered, ordered_exprs, env
             ):
-                specialized = self._specialize_function(check, narrowed)
-                self._record_generic_specialization(check, specialized, narrowed)
+                specialized = specialize(check, narrowed)
+                record_specialization(check, specialized, narrowed)
                 return_annotation = specialized.return_annotation or "NoneType"
-                return_type = self._resolve_annotation(return_annotation) or return_annotation
+                return_type = resolve_annotation(return_annotation) or return_annotation
                 matched = True
                 result = result.join(
                     AbstractValue.from_type_set(
-                        TypeSet.from_iterable(self._annotation_members(return_type)),
+                        TypeSet.from_iterable(annotation_members(return_type)),
                         storage_type=return_type,
                         origin=f"interface slot {receiver_type}.{method_name}",
                     ),
@@ -131,21 +141,29 @@ class MethodDispatch:
     def _interface_slot_methods_for_type(
         self: _MethodDispatchHost, receiver_type: TypeKey, method_name: str
     ) -> tuple[FunctionDef, ...]:
-        interface_name, _ = self._interface_constraint(str(receiver_type))
-        interface = self._lookup_interface_by_name(interface_name)
+        interface_constraint = self._interface_constraint  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_interface = self._lookup_interface_by_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        substitute_hard = self._substitute_hard_interface_slot_method  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        interface_methods = self._interface_methods  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        qualified_name = self._qualified_interface_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_soft = self._lookup_soft_interface_class_by_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        substitute_soft = self._substitute_soft_interface_slot_method  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        soft_slot_methods = self._soft_interface_slot_methods  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        interface_name, _ = interface_constraint(str(receiver_type))
+        interface = lookup_interface(interface_name)
         if interface is not None:
             return tuple(
-                self._substitute_hard_interface_slot_method(method, str(receiver_type), interface)
-                for method in self._interface_methods(self._qualified_interface_name(interface))
+                substitute_hard(method, str(receiver_type), interface)
+                for method in interface_methods(qualified_name(interface))
                 if method.name == method_name
             )
-        soft_interface = self._lookup_soft_interface_class_by_name(interface_name)
+        soft_interface = lookup_soft(interface_name)
         if soft_interface is not None:
             return tuple(
-                self._substitute_soft_interface_slot_method(
+                substitute_soft(
                     method, str(receiver_type), soft_interface
                 )
-                for method in self._soft_interface_slot_methods(soft_interface)
+                for method in soft_slot_methods(soft_interface)
                 if method.name == method_name
             )
         return ()
@@ -156,12 +174,13 @@ class MethodDispatch:
         interface_name: str,
         interface_class: ClassDef,
     ) -> FunctionDef:
+        substitute_annotation = self._substitute_soft_interface_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         return replace(
             method,
             params=tuple(
                 replace(
                     param,
-                    annotation=self._substitute_soft_interface_annotation(
+                    annotation=substitute_annotation(
                         param.annotation,
                         interface_class,
                         interface_class,
@@ -170,7 +189,7 @@ class MethodDispatch:
                 )
                 for param in method.params
             ),
-            return_annotation=self._substitute_soft_interface_annotation(
+            return_annotation=substitute_annotation(
                 method.return_annotation,
                 interface_class,
                 interface_class,
@@ -184,12 +203,13 @@ class MethodDispatch:
         interface_name: str,
         interface: InterfaceDef,
     ) -> FunctionDef:
+        substitute_annotation = self._substitute_hard_interface_slot_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         return replace(
             method,
             params=tuple(
                 replace(
                     param,
-                    annotation=self._substitute_hard_interface_slot_annotation(
+                    annotation=substitute_annotation(
                         param.annotation,
                         interface_name,
                         interface,
@@ -197,7 +217,7 @@ class MethodDispatch:
                 )
                 for param in method.params
             ),
-            return_annotation=self._substitute_hard_interface_slot_annotation(
+            return_annotation=substitute_annotation(
                 method.return_annotation,
                 interface_name,
                 interface,
@@ -212,20 +232,26 @@ class MethodDispatch:
     ) -> str | None:
         if annotation is None:
             return None
-        base_name, required_bindings = self._interface_constraint(interface_name)
+        interface_constraint = self._interface_constraint  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        resolve_annotation = self._resolve_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        associated_types = self._interface_associated_types  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        qualified_name = self._qualified_interface_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        interface_mro = self._interface_mro  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        substitute_annotation = self._substitute_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        base_name, required_bindings = interface_constraint(interface_name)
         bindings = {
-            name: self._resolve_annotation(default) or default
-            for name, default in self._interface_associated_types(
-                self._qualified_interface_name(interface)
+            name: resolve_annotation(default) or default
+            for name, default in associated_types(
+                qualified_name(interface)
             ).items()
             if default is not None
         }
         bindings.update(required_bindings)
         result = annotation
         interface_refs: set[str] = {base_name}
-        for current in self._interface_mro(self._qualified_interface_name(interface)):
+        for current in interface_mro(qualified_name(interface)):
             interface_refs.add(current.name)
-            interface_refs.add(self._qualified_interface_name(current))
+            interface_refs.add(qualified_name(current))
         for name, value in sorted(bindings.items(), key=lambda item: len(item[0]), reverse=True):
             for interface_ref in sorted(interface_refs, key=len, reverse=True):
                 result = result.replace(f"{interface_ref}.{name}", value)
@@ -233,15 +259,24 @@ class MethodDispatch:
             if result == name:
                 result = value
         if bindings:
-            result = self._substitute_annotation(result, bindings) or result
+            result = substitute_annotation(result, bindings) or result
         return result
 
     def _field_storage_type(
         self: _MethodDispatchHost, receiver_value: AbstractValue, field_name: str
     ) -> str:
+        slice_storage = self._slice_field_storage_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        is_ref_like = self._is_ref_like_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        is_interface = self._is_interface_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        dispatch_classes = self._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_field = self._lookup_field  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        substitute_annotation = self._substitute_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        class_bindings = self._class_type_arg_bindings  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        annotation_members = self._annotation_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_class = self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if receiver_value.type_set.is_top:
             return "unknown"
-        slice_field = self._slice_field_storage_type(receiver_value.type_set, field_name)
+        slice_field = slice_storage(receiver_value.type_set, field_name)
         if slice_field is not None:
             return slice_field
         field_types: TypeSet = TypeSet.bottom()
@@ -249,46 +284,46 @@ class MethodDispatch:
         for typ in receiver_value.type_set.members:
             candidate_types = (
                 type_members_from_storage_type(typ.args[0])
-                if self._is_ref_like_type(typ)
+                if is_ref_like(typ)
                 else (typ,)
             )
             matched = False
             for candidate_type in candidate_types:
-                if self._is_interface_type(candidate_type):
-                    for class_def in self._dispatch_classes_for_type(candidate_type):
-                        field = self._lookup_field(class_def, field_name)
+                if is_interface(candidate_type):
+                    for class_def in dispatch_classes(candidate_type):
+                        field = lookup_field(class_def, field_name)
                         if field is None:
                             continue
                         matched = True
                         annotation = (
-                            self._substitute_annotation(
+                            substitute_annotation(
                                 field.annotation,
-                                self._class_type_arg_bindings(str(candidate_type), class_def),
+                                class_bindings(str(candidate_type), class_def),
                             )
                             or field.annotation
                         )
                         field_types = field_types.join(
-                            TypeSet.from_iterable(self._annotation_members(annotation)),
+                            TypeSet.from_iterable(annotation_members(annotation)),
                             max_members=self.max_variant_members,
                         )
                     if matched:
                         continue
-                class_def = self._lookup_class_by_name(str(candidate_type))
-                field = self._lookup_field(class_def, field_name) if class_def else None
+                class_def = lookup_class(str(candidate_type))
+                field = lookup_field(class_def, field_name) if class_def else None
                 if field is None:
                     continue
                 matched = True
                 annotation = field.annotation
                 if class_def is not None:
                     annotation = (
-                        self._substitute_annotation(
+                        substitute_annotation(
                             annotation,
-                            self._class_type_arg_bindings(str(candidate_type), class_def),
+                            class_bindings(str(candidate_type), class_def),
                         )
                         or annotation
                     )
                 field_types = field_types.join(
-                    TypeSet.from_iterable(self._annotation_members(annotation)),
+                    TypeSet.from_iterable(annotation_members(annotation)),
                     max_members=self.max_variant_members,
                 )
             if not matched:
@@ -297,7 +332,7 @@ class MethodDispatch:
         if invalid:
             raise TypeFlowError(
                 f"field '{field_name}' is not available for possible "
-                f"type(s): {', '.join(str(item) for item in sorted(invalid))}"
+                + f"type(s): {', '.join(str(item) for item in sorted(invalid))}"
             )
         return field_types.to_storage_type()
 
@@ -322,6 +357,7 @@ class MethodDispatch:
         field_name: str,
         storage_type: str,
     ) -> AbstractValue | None:
+        annotation_members = self._annotation_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if storage_type not in {"int64", "bool"}:
             return None
         if receiver_value.type_set.is_top or receiver_value.type_set.is_bottom:
@@ -372,7 +408,7 @@ class MethodDispatch:
                         storage_type=storage_type,
                     )
         value = AbstractValue.from_type_set(
-            TypeSet.from_iterable(self._annotation_members(storage_type)),
+            TypeSet.from_iterable(annotation_members(storage_type)),
             storage_type=storage_type,
             origin=f"slice field {field_name}",
         )
@@ -383,7 +419,8 @@ class MethodDispatch:
     ) -> FieldDef | None:
         if class_def is None:
             return None
-        for current in self._class_mro(class_def):
+        class_mro = self._class_mro  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        for current in class_mro(class_def):
             for field_def in current.fields:
                 if field_def.name == field_name:
                     return field_def
@@ -392,13 +429,15 @@ class MethodDispatch:
     def _lookup_method(
         self: _MethodDispatchHost, class_def: ClassDef, method_name: str
     ) -> FunctionDef | None:
-        methods = self._lookup_methods(class_def, method_name)
+        lookup_methods = self._lookup_methods  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        methods = lookup_methods(class_def, method_name)
         return methods[0] if methods else None
 
     def _lookup_methods(
         self: _MethodDispatchHost, class_def: ClassDef, method_name: str
     ) -> tuple[FunctionDef, ...]:
-        for current in self._class_mro(class_def):
+        class_mro = self._class_mro  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        for current in class_mro(class_def):
             methods = tuple(method for method in current.methods if method.name == method_name)
             if methods:
                 return methods
@@ -407,8 +446,9 @@ class MethodDispatch:
     def _lookup_method_layers(
         self: _MethodDispatchHost, class_def: ClassDef, method_name: str
     ) -> tuple[tuple[ClassDef, tuple[FunctionDef, ...]], ...]:
+        class_mro = self._class_mro  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         layers: list[tuple[ClassDef, tuple[FunctionDef, ...]]] = []
-        for current in self._class_mro(class_def):
+        for current in class_mro(class_def):
             methods = tuple(method for method in current.methods if method.name == method_name)
             if methods:
                 layers.append((current, methods))
