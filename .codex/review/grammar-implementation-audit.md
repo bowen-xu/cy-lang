@@ -1,5 +1,10 @@
 # Cy 语法设计实现审计
 
+### 2026-10-04 PRE-002 TypeFlow reference-assignment index boundary
+
+- `typeflow/engine_reference_assignment.py` 的 `_check_index_assignable` 已显式绑定 slice/list/array/ref/dict/set/tuple index 协作者，移除 19 个跨职责静态告警；BasedPyright、Ruff、compileall 通过，index/slice/ref assignment 精准回归 `49 passed`，提交 `7e5486ff`。
+- 本批次只收窄 index/slice assignability 的跨职责调用边界；reference lvalue field/index orchestration 仍继续处理，不改变 ownership、cleanup、语法定义、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+
 ### 2026-10-04 PRE-002 TypeFlow sequence-value collaborator boundary
 
 - `typeflow/engine_sequence_values.py` 的 tuple/list/set 静态值、prefix facts、dict entries、getitem dispatch 与 StopIteration effect 协作者已显式绑定，并收窄动态常量容器类型；BasedPyright、Ruff、compileall 通过，getitem/pop/sequence protocol 精准回归 `78 passed / 3 subtests`，提交 `05ab75da`。
