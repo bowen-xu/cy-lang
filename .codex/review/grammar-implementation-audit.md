@@ -3159,3 +3159,6 @@ list `pop` 返回值。验证 BasedPyright、Ruff、compileall 通过，序列/�
 dereference、field/index access 与 refined-type-set 协作者显式绑定，收窄 pattern host 的隐式 `self` 服务定位。验证 BasedPyright、Ruff、
 compileall 与 literal/tuple pattern 精准回归 `75 passed / 3 subtests`，提交 `4a70048b`。该变更不改变语法实现、HIR/MIR/LLVM、zero-cost EH
 或 LLJIT/native ABI。
+2026-10-04 PRE-002 TypeFlow slice-value collaborator boundary：将 `engine_slice_values.py` 的协议方法 effect、静态 list/tuple slice、
+container identity 与 slice-result 协作者显式绑定，移除 50 处跨职责私有访问告警并保留 tuple 常量边界。验证 BasedPyright、Ruff、compileall 与
+slice/sequence 精准回归 `83 passed / 11 subtests`，提交 `cf0ae257`。该变更不改变语法实现、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
