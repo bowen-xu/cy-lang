@@ -6042,6 +6042,11 @@ annotation value 和 direct-return path 协作者显式绑定，并收窄 nested
 zero-cost EH 不变。完整 `tests/unit/test_compiler_runtime_optimization_gate.py` 为 `95 passed / 747 subtests`，
 全量 unit 的 3 个失败因此清零。
 
+2026-10-05 PRE-013 validation refresh：全量 `tests/unit` 首次快照为 `4574 passed / 3 failed / 2151 subtests`；
+3 个失败均为上述 gate 源码证据匹配，修复后对应 gate 文件 `95 passed / 747 subtests`。目标环境下
+build CLI `5 passed`、LLJIT status `5 passed`、LLJIT backend `17 passed / 28 subtests`、optimization 关键矩阵
+`32 passed / 71 subtests`、exception ABI audit `6 passed`；当前 compiler strict、dependency、feature ownership 全绿。
+
 2026-10-05 PRE-002 variant type-object alias regression repair：`VariantTargetAnalyzer` 恢复逐个 `HirTypeObjectType` member 的 class-alias coercion，修复动态 `variant[type[Dog], type[Cat]]` 构造无法选中 member 的行为回归。目标 BasedPyright/Ruff/compileall、feature ownership audit 全绿；目标 reflection 用例 `1 passed`，相关 integration 分组 `501 passed`；不改变 selected-index、constructor dispatch、payload ownership 或 ABI。
 
 2026-10-05 PRE-010 TypeFlow generic-expected closure：`engine_generic_expected_types.py::_static_expected_binding_value_for_expr`

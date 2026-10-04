@@ -4102,3 +4102,9 @@ compiler strict、目标 BasedPyright、Ruff/compileall 和 `218 passed / 19 sub
 
 析构 policy gate 的静态证据已同步当前 HIR loop state owner，修复旧属性名造成的 3 个 unit gate 假阴性；
 `test_compiler_runtime_optimization_gate.py` 为 `95 passed / 747 subtests`，不涉及生成代码或 ABI。
+
+### 2026-10-05 Final validation snapshot
+
+目标 Python 3.14 环境下 build CLI、LLJIT status/backend、exception ABI 和 optimization 关键矩阵均通过；
+全量 unit 的初次 3 个失败已归因并修复，compiler strict/dependency/feature ownership 均为 0 findings。
+optimization integration 全集尚未重复跑完，未将其标记为全绿。

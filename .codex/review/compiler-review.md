@@ -3471,3 +3471,7 @@ compiler strict 当前 `612 modules / 0 findings`，目标 BasedPyright `0 error
 全量 unit 暴露的 3 个 gate 失败来自源码证据匹配落后于 HIR loop state owner 迁移，而非编译行为回归。
 `destructor_policy_prepare_01` 已检查当前 `state.destructor_local_constructor_receivers` 与
 `state.destructor_self_ref_receivers`；gate 文件验证 `95 passed / 747 subtests`，zero-cost EH/cleanup 语义未变。
+
+最终验证增量：全量 unit 的 3 个 gate 假阴性已修复；目标环境 build CLI `5 passed`、LLJIT status `5 passed`、LLJIT
+backend `17 passed / 28 subtests`、optimization 关键矩阵 `32 passed / 71 subtests`、exception ABI audit `6 passed`。
+完整 optimization integration（124 项）仍未作为单次全绿证据运行，保留为最终风险。
