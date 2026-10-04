@@ -3995,3 +3995,7 @@ zero-cost EH 或 LLJIT/native ABI。
 
 - 模块加载准备阶段改用独立 `prepare_overload_metadata()`，不再依赖完整名称解析 composition root；函数/类成员 overload ABI 命名规则与 scope 顺序保持不变。
 - 目标 BasedPyright、Ruff、compileall 和 HIR 结构/metadata `17 passed / 31 subtests` 通过，提交 `4535b8d0`。
+### 2026-10-05 PRE-001 HIR exception-effect analyzer type closure
+
+- 为 HIR exception-effect analyzer 补齐 resolver 属性和 match branch summary 类型，保持 fail-closed effect 语义与 try/catch/finally 顺序。
+- 目标 BasedPyright、Ruff、compileall 和异常 effect 单测 `18 passed` 通过，提交 `fd22e587`。
