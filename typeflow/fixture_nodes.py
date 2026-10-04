@@ -89,7 +89,7 @@ def _mapping(value: object) -> dict[str, object]:
         raise TypeError(
             f"fixture node expects an object mapping, got {type(value).__name__}"
         )
-    return value
+    return cast(dict[str, object], value)
 
 
 def _items(value: object) -> tuple[object, ...]:
@@ -117,9 +117,9 @@ def _assignment_target(value: object) -> AssignmentTarget:
     if isinstance(value, str):
         return value
     if isinstance(value, dict):
-        return _expr(value)
+        return _expr(cast(dict[str, object], value))
     if isinstance(value, (list, tuple)):
-        return tuple(_assignment_target(item) for item in value)
+        return tuple(_assignment_target(item) for item in _items(cast(object, value)))
     raise TypeError(f"unsupported assignment target: {type(value).__name__}")
 
 
@@ -130,6 +130,78 @@ def _optional_string(item: Mapping[str, object], key: str) -> str | None:
     if value is not None and not isinstance(value, str):
         raise TypeError(f"fixture field {key!r} expects a string or null")
     return value
+
+
+def _optional_int(item: Mapping[str, object], key: str) -> int | None:
+    """Read an optional integer fixture field."""
+
+    value = item.get(key)
+    if value is not None and (not isinstance(value, int) or isinstance(value, bool)):
+        raise TypeError(f"fixture field {key!r} expects an integer or null")
+    return value
+
+
+def _optional_size(item: Mapping[str, object], key: str) -> int | str | None:
+    """Read an optional array-size fixture field."""
+
+    value = item.get(key)
+    if value is not None and not isinstance(value, (int, str)):
+        raise TypeError(f"fixture field {key!r} expects an integer, string, or null")
+    return value
+
+
+def _string_default(item: Mapping[str, object], key: str, default: str) -> str:
+    """Read a string fixture field with a string default."""
+
+    value = item.get(key, default)
+    if not isinstance(value, str):
+        raise TypeError(f"fixture field {key!r} expects a string")
+    return value
+
+
+def _expr_sequence(value: object) -> tuple[Expr, ...]:
+    """Parse one fixture expression sequence."""
+
+    return tuple(_expr(item) for item in _items(value))
+
+
+def _param_sequence(value: object) -> tuple[FunctionParam, ...]:
+    """Parse one fixture parameter sequence."""
+
+    return tuple(_param(_mapping(item)) for item in _items(value))
+
+
+def _keyword_exprs(value: object) -> tuple[tuple[str, Expr], ...]:
+    """Parse a keyword-expression mapping."""
+
+    mapping = _mapping(value)
+    return tuple((name, _expr(item)) for name, item in mapping.items())
+
+
+def _dict_entries(value: object) -> tuple[tuple[Expr, Expr], ...]:
+    """Parse dictionary literal entry pairs."""
+
+    entries: list[tuple[Expr, Expr]] = []
+    for item in _items(value):
+        key, entry_value = cast(tuple[object, object], item)
+        entries.append((_expr(key), _expr(entry_value)))
+    return tuple(entries)
+
+
+def _pattern_sequence(value: object) -> tuple[MatchPattern, ...]:
+    """Parse one fixture pattern sequence."""
+
+    return tuple(_pattern(item) for item in _items(value))
+
+
+def _pattern_fields(value: object) -> tuple[tuple[str, MatchPattern], ...]:
+    """Parse named class-pattern fields."""
+
+    fields: list[tuple[str, MatchPattern]] = []
+    for raw_field in _items(value):
+        field = _mapping(raw_field)
+        fields.append((_string(field, "name"), _pattern(field["pattern"])))
+    return tuple(fields)
 
 
 def _stmts(items: object) -> list[Stmt]:
@@ -249,52 +321,45 @@ def _stmt(item: dict[str, object]) -> Stmt:
 def _expr(item: object) -> Expr:
     if not isinstance(item, dict):
         return Literal(item)
+    item = cast(dict[str, object], item)
     kind = _string(item, "kind")
     if kind == "literal":
         return Literal(item.get("value"))
     if kind == "bool":
         return BoolLiteral(bool(item["value"]))
     if kind == "name":
-        return Name(item["name"])
+        return Name(_string(item, "name"))
     if kind == "move":
         return Move(_expr(item["target"]))
     if kind == "list":
-        return ListLiteral(
-            tuple(_expr(element) for element in item.get("elements", ()))
-        )
+        return ListLiteral(_expr_sequence(item.get("elements", ())))
     if kind == "array":
         return ArrayLiteral(
-            item["element_type"],
-            tuple(_expr(element) for element in item.get("elements", ())),
-            item.get("size"),
+            _string(item, "element_type"),
+            _expr_sequence(item.get("elements", ())),
+            _optional_size(item, "size"),
             bool(item.get("default_initialized", False)),
         )
     if kind == "set":
-        return SetLiteral(tuple(_expr(element) for element in item.get("elements", ())))
+        return SetLiteral(_expr_sequence(item.get("elements", ())))
     if kind == "tuple":
-        return TupleLiteral(
-            tuple(_expr(element) for element in item.get("elements", ()))
-        )
+        return TupleLiteral(_expr_sequence(item.get("elements", ())))
     if kind == "dict":
-        return DictLiteral(
-            tuple((_expr(key), _expr(value)) for key, value in item.get("entries", ()))
-        )
+        return DictLiteral(_dict_entries(item.get("entries", ())))
     if kind == "binop":
-        return BinOp(item["op"], _expr(item["left"]), _expr(item["right"]))
+        return BinOp(_string(item, "op"), _expr(item["left"]), _expr(item["right"]))
     if kind == "unary":
-        return UnaryOp(item["op"], _expr(item["operand"]))
+        return UnaryOp(_string(item, "op"), _expr(item["operand"]))
     if kind == "conditional":
         return ConditionalExpr(
             _expr(item["condition"]), _expr(item["then"]), _expr(item["else"])
         )
     if kind == "call":
         return Call(
-            item["name"],
-            tuple(_expr(arg) for arg in item.get("args", ())),
-            tuple(
-                (name, _expr(value)) for name, value in item.get("kwargs", {}).items()
-            ),
-            tuple(_expr(arg) for arg in item.get("kwarg_unpacks", ())),
+            _string(item, "name"),
+            _expr_sequence(item.get("args", ())),
+            _keyword_exprs(item.get("kwargs", {})),
+            _expr_sequence(item.get("kwarg_unpacks", ())),
         )
     if kind == "star":
         return StarArg(_expr(item["value"]))
@@ -302,44 +367,38 @@ def _expr(item: object) -> Expr:
         return KwStarArg(_expr(item["value"]))
     if kind == "lambda":
         return LambdaExpr(
-            tuple(_param(param) for param in item.get("params", ())),
+            _param_sequence(item.get("params", ())),
             tuple(_stmts(item.get("body", ()))),
-            item.get("return"),
+            _optional_string(item, "return"),
         )
     if kind == "local_function":
         return LocalFunctionExpr(
-            item["name"],
-            tuple(_param(param) for param in item.get("params", ())),
+            _string(item, "name"),
+            _param_sequence(item.get("params", ())),
             tuple(_stmts(item.get("body", ()))),
-            item.get("return"),
+            _optional_string(item, "return"),
         )
     if kind == "invoke":
         return Invoke(
             _expr(item["callable"]),
-            tuple(_expr(arg) for arg in item.get("args", ())),
-            tuple(
-                (name, _expr(value)) for name, value in item.get("kwargs", {}).items()
-            ),
-            tuple(_expr(arg) for arg in item.get("kwarg_unpacks", ())),
+            _expr_sequence(item.get("args", ())),
+            _keyword_exprs(item.get("kwargs", {})),
+            _expr_sequence(item.get("kwarg_unpacks", ())),
         )
     if kind == "new":
         return NewObject(
-            item["class"],
-            tuple(_expr(arg) for arg in item.get("args", ())),
-            tuple(
-                (name, _expr(value)) for name, value in item.get("kwargs", {}).items()
-            ),
-            tuple(_expr(arg) for arg in item.get("kwarg_unpacks", ())),
+            _string(item, "class"),
+            _expr_sequence(item.get("args", ())),
+            _keyword_exprs(item.get("kwargs", {})),
+            _expr_sequence(item.get("kwarg_unpacks", ())),
         )
     if kind == "placement_new":
         return PlacementNew(
             _expr(item["placement"]),
-            item["class"],
-            tuple(_expr(arg) for arg in item.get("args", ())),
-            tuple(
-                (name, _expr(value)) for name, value in item.get("kwargs", {}).items()
-            ),
-            tuple(_expr(arg) for arg in item.get("kwarg_unpacks", ())),
+            _string(item, "class"),
+            _expr_sequence(item.get("args", ())),
+            _keyword_exprs(item.get("kwargs", {})),
+            _expr_sequence(item.get("kwarg_unpacks", ())),
         )
     if kind == "placement_array":
         array = _expr(item["array"])
@@ -347,16 +406,14 @@ def _expr(item: object) -> Expr:
             raise TypeError("placement_array expects an array literal")
         return PlacementArray(_expr(item["placement"]), array)
     if kind == "field":
-        return FieldAccess(_expr(item["receiver"]), item["field"])
+        return FieldAccess(_expr(item["receiver"]), _string(item, "field"))
     if kind == "method":
         return MethodCall(
             _expr(item["receiver"]),
-            item["method"],
-            tuple(_expr(arg) for arg in item.get("args", ())),
-            tuple(
-                (name, _expr(value)) for name, value in item.get("kwargs", {}).items()
-            ),
-            tuple(_expr(arg) for arg in item.get("kwarg_unpacks", ())),
+            _string(item, "method"),
+            _expr_sequence(item.get("args", ())),
+            _keyword_exprs(item.get("kwargs", {})),
+            _expr_sequence(item.get("kwarg_unpacks", ())),
         )
     if kind == "index":
         return IndexAccess(_expr(item["receiver"]), _expr(item["index"]))
@@ -368,25 +425,29 @@ def _expr(item: object) -> Expr:
         )
     if kind == "ref":
         return RefOf(
-            _expr(item["target"]), item.get("ref_kind", "ref"), item.get("target_type")
+            _expr(item["target"]),
+            _string_default(item, "ref_kind", "ref"),
+            _optional_string(item, "target_type"),
         )
     if kind == "deref":
         return Deref(_expr(item["ref"]))
     if kind == "unsafe_cast":
-        return UnsafeCast(item["type"], _expr(item["value"]))
+        return UnsafeCast(_string(item, "type"), _expr(item["value"]))
     if kind == "isinstance":
-        return IsInstance(_expr(item["expr"]), item["type"])
+        return IsInstance(_expr(item["expr"]), _string(item, "type"))
     if kind == "type_of":
         return TypeOf(_expr(item["expr"]))
     if kind == "type_literal":
-        return TypeLiteral(item["type"])
+        return TypeLiteral(_string(item, "type"))
     if kind == "type_is":
-        return TypeIs(_expr(item["expr"]), item["type"])
+        return TypeIs(_expr(item["expr"]), _string(item, "type"))
     if kind == "hasattr":
-        return HasAttr(_expr(item["expr"]), item["attr"])
+        return HasAttr(_expr(item["expr"]), _string(item, "attr"))
     if kind == "variant_cons":
         return VariantCons(
-            item["type"], _expr(item["value"]), item.get("selected_index")
+            _string(item, "type"),
+            _expr(item["value"]),
+            _optional_int(item, "selected_index"),
         )
     raise ValueError(f"unsupported fixture expression: {kind}")
 
@@ -398,33 +459,37 @@ def _pattern(item: object) -> MatchPattern:
         return MatchPattern("rest")
     if not isinstance(item, dict):
         return MatchPattern("literal", literal=_expr(item))
+    item = cast(dict[str, object], item)
     kind = _string(item, "kind")
     if kind == "wildcard":
-        return MatchPattern("wildcard", bind_name=item.get("bind"))
+        return MatchPattern("wildcard", bind_name=_optional_string(item, "bind"))
     if kind == "rest":
-        return MatchPattern("rest", bind_name=item.get("bind"))
+        return MatchPattern("rest", bind_name=_optional_string(item, "bind"))
     if kind == "type":
-        return MatchPattern("type", type_name=item["type"], bind_name=item.get("bind"))
+        return MatchPattern(
+            "type",
+            type_name=_string(item, "type"),
+            bind_name=_optional_string(item, "bind"),
+        )
     if kind == "literal":
         return MatchPattern(
-            "literal", literal=_expr(item.get("value")), bind_name=item.get("bind")
+            "literal",
+            literal=_expr(item.get("value")),
+            bind_name=_optional_string(item, "bind"),
         )
     if kind == "tuple":
         return MatchPattern(
             "tuple",
-            elements=tuple(_pattern(element) for element in item.get("elements", ())),
-            bind_name=item.get("bind"),
+            elements=_pattern_sequence(item.get("elements", ())),
+            bind_name=_optional_string(item, "bind"),
         )
     if kind == "class":
         return MatchPattern(
             "class",
-            type_name=item["type"],
-            elements=tuple(_pattern(element) for element in item.get("elements", ())),
-            fields=tuple(
-                (field["name"], _pattern(field["pattern"]))
-                for field in item.get("fields", ())
-            ),
-            bind_name=item.get("bind"),
+            type_name=_string(item, "type"),
+            elements=_pattern_sequence(item.get("elements", ())),
+            fields=_pattern_fields(item.get("fields", ())),
+            bind_name=_optional_string(item, "bind"),
         )
     raise ValueError(f"unsupported fixture match pattern: {kind}")
 
