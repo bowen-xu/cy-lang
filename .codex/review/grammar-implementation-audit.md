@@ -78,6 +78,16 @@
 
 - symbol-resolution 批次完成后，全量 TypeFlow BasedPyright 最新快照为 `0 errors / 1,292 warnings / 0 notes`；精准回归为 `42 passed`。
 - 该刷新只证明本轮 symbol-resolution 职责边界收口未引入已覆盖行为回归；全仓 warnings、composition-root 迁移、特殊长函数和最终 PRE-013 门禁仍未宣称完成。
+
+### 2026-10-04 PRE-002 TypeFlow expected-index-call collaborator boundary
+
+- `typeflow/engine_expected_index_and_call.py` 已将静态 index/slice/dict access、expected annotation、constructor/type-object call 和 call-effect 协作者收敛为显式局部 collaborators；目标 BasedPyright `0 errors / 0 warnings`，Ruff、compileall 与 expected-context/index/call 精准回归 `61 passed / 32 subtests`，提交 `d8ae8698`。
+- 本批次只收口 expected-index-call 的类型/协作边界，不改变静态索引/切片物化、constructor expected context、type-object call、iterator/allocation effect、语法定义、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+
+### 2026-10-04 PRE-002 TypeFlow collaborator batch regression refresh
+
+- expected-index-call 批次完成后，全量 TypeFlow BasedPyright 最新快照为 `0 errors / 1,225 warnings / 0 notes`；精准回归为 `61 passed / 32 subtests`。
+- 该刷新只证明本轮 expected-index-call 职责边界收口未引入已覆盖行为回归；全仓 warnings、composition-root 迁移、特殊长函数和最终 PRE-013 门禁仍未宣称完成。
 - 该刷新只证明本轮 allocation-calls 职责边界收口未引入已覆盖行为回归；全仓 warnings、composition-root 迁移、特殊长函数和最终 PRE-013 门禁仍未宣称完成。
 
 ### 2026-10-04 PRE-002 TypeFlow builtin-call-effects collaborator typing
