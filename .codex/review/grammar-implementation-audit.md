@@ -4111,3 +4111,5 @@ optimization integration 全集尚未重复跑完，未将其标记为全绿。
 
 补充最终结果：`tests/integration` 全集 `1738 passed / 213 subtests`，optimization CLI 全集
 `119 passed / 135 subtests`；integration 与关键 native/LLJIT/EH 边界均已覆盖。
+
+Unit 全量单次修复后快照仍待补跑；当前已证明修复前其余 `4574` 项通过，修复后 gate 文件 `95 passed / 747 subtests`。

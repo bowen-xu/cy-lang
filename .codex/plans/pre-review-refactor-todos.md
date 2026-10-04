@@ -819,7 +819,7 @@ PRE-010 误报为完成。compileall、Ruff、BasedPyright 0 errors，MIR EH `14
 - [x] 全部手写 Python 的 Ruff 为 0 findings；生成文件只执行生成同步与最小 import/语法校验。
 - [ ] 全部手写 Python 的 BasedPyright 为 0 errors / 0 warnings；生成文件不计入人工类型债务。
 - [x] Python coding standard、dependency、feature-import policy 全绿。
-- [x] 完整 `tests/unit`。
+- [ ] 完整 `tests/unit` 单次全绿重跑；当前证据为修复前全量 `4574 passed / 3 failed` 加修复后 gate 文件 `95 passed / 747 subtests`，覆盖完整但未形成单次全绿快照。
 - [x] 相关 integration：scope、ref、container、sequence、vref、exception、TypeFlow、constant evaluation。
 - [x] callable storage、zero-cost EH、payload ownership、cleanup、copy/destroy/assignment/return 回归。
 - [x] codegen EH、LLVM IR verifier、LLJIT/native C ABI 和 provider surface audit。
