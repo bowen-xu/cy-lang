@@ -1,5 +1,10 @@
 # Cy 语法设计实现审计
 
+### 2026-10-04 PRE-002 TypeFlow call-effect collaborator typing
+
+- `typeflow/engine_call_effects.py` 已将 call effect、参数消费/逃逸、user-call candidate 与 generic variant 协作者收敛为显式局部 collaborators，并将目标文件 BasedPyright 收口至 `0 errors / 0 warnings`；Ruff、compileall 与 call/effect/generic 精准回归 `595 passed / 242 subtests`，提交 `d5093f83`。
+- 本批次只收口 call-effect 的类型/协作边界，不改变参数消费、逃逸、borrow、overload/generic variant 推导、语法定义、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+
 ### 2026-10-04 PRE-002 TypeFlow builtin-call collaborator typing
 
 - `typeflow/engine_builtin_calls.py` 已将 primitive/type/print/dict/container constructor expected-type 协作者收敛为显式局部 collaborators，并将目标文件 BasedPyright 收口至 `0 errors / 0 warnings`；Ruff、compileall 与 builtin/constructor/expected 精准回归 `311 passed / 149 subtests`，提交 `8ba13c4a`。
