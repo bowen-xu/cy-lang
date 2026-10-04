@@ -312,8 +312,8 @@ def _overload_count(value: object) -> int:
 def _snapshot_mir(name: str, mir_module: object, *, level: str) -> dict[str, object]:
     module = {"name": _optional_attribute(mir_module, "name", None)}
     data = _base_snapshot(kind="mir", stage=name, module=module)
-    nodes = []
-    edges = []
+    nodes: list[dict[str, object]] = []
+    edges: list[dict[str, object]] = []
     functions = _as_list(_optional_attribute(mir_module, "functions", []))
     global_vars = _as_list(_optional_attribute(mir_module, "global_vars", []))
     instruction_count = 0
@@ -479,14 +479,14 @@ def _hir_decl_kind(obj: object) -> str:
 
 
 def _simple_names(values: list[object]) -> list[str]:
-    result = []
+    result: list[str] = []
     for value in values:
         name = _optional_attribute(value, "source_name", None) or _optional_attribute(
             value, "name", None
         )
         if name is None:
-            name = _type_text(value)
-        result.append(name)
+            name = _type_text(value) or ""
+        result.append(str(name))
     return result
 
 
@@ -535,18 +535,20 @@ def _json_safe(
     if isinstance(value, Path):
         return str(value)
     if isinstance(value, dict):
+        mapping = cast(Mapping[object, object], value)
         return {
             str(_json_safe(key, max_depth=max_depth - 1, _seen=_seen)): _json_safe(
                 item,
                 max_depth=max_depth - 1,
                 _seen=_seen,
             )
-            for key, item in value.items()
+            for key, item in mapping.items()
         }
     if isinstance(value, (list, tuple, set, frozenset)):
+        sequence = cast(Iterable[object], value)
         return [
             _json_safe(item, max_depth=max_depth - 1, _seen=_seen)
-            for item in list(value)
+            for item in sequence
         ]
     if isinstance(value, Enum):
         return str(value.name).lower()
@@ -574,7 +576,7 @@ def _json_safe(
 
 
 def _write_json(path: Path, data: Mapping[str, object]) -> None:
-    path.write_text(
+    _ = path.write_text(
         json.dumps(data, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
         encoding="utf-8",
     )
