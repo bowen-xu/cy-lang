@@ -3485,3 +3485,12 @@ zero-cost EH 或 LLJIT/native ABI。
 
 - initialization 批次完成后，全量 TypeFlow BasedPyright 最新快照为 `0 errors / 2,087 warnings / 0 notes`；精准回归为 `292 passed / 12 subtests`。
 - 该刷新只证明本轮 initialization 职责边界收口未引入已覆盖行为回归；全仓 warnings、composition-root 迁移、特殊长函数和最终 PRE-013 门禁仍未宣称完成。
+### 2026-10-04 PRE-002 TypeFlow generic-expected collaborator typing
+
+- `typeflow/engine_generic_expected_types.py` 已将泛型 expected annotation 绑定、静态表达式求值、条件/布尔/容器 literal 物化协作者收敛为显式局部 collaborators，并消费 generic binding 返回值；目标 BasedPyright `0 errors / 0 warnings`，Ruff、compileall 与 generic/expected/static 精准回归 `578 passed / 268 subtests`，提交 `35bc940e`。
+- 本批次只收口 generic expected 的类型/协作边界，不改变泛型推导、静态表达式求值、条件 refinement、容器 literal、语法定义、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+
+### 2026-10-04 PRE-002 TypeFlow collaborator batch regression refresh
+
+- generic-expected 批次完成后，全量 TypeFlow BasedPyright 最新快照为 `0 errors / 2,005 warnings / 0 notes`；精准回归为 `578 passed / 268 subtests`。
+- 该刷新只证明本轮 generic-expected 职责边界收口未引入已覆盖行为回归；全仓 warnings、composition-root 迁移、特殊长函数和最终 PRE-013 门禁仍未宣称完成。
