@@ -158,6 +158,7 @@ class AnalysisOrchestration:
     ) -> bool:
         if not associated_names:
             return False
+        type_mentions = self._type_mentions_associated_placeholder  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         try:
             typ = parse_type(annotation)
         except ValueError:
@@ -166,7 +167,7 @@ class AnalysisOrchestration:
                 for owner_ref in owner_refs
                 for name in associated_names
             )
-        return self._type_mentions_associated_placeholder(
+        return type_mentions(
             typ, associated_names, owner_refs
         )
 
@@ -176,6 +177,7 @@ class AnalysisOrchestration:
         associated_names: set[str],
         owner_refs: set[str],
     ) -> bool:
+        type_mentions = self._type_mentions_associated_placeholder  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if typ.kind == TypeKind.CLASS and typ.name is not None:
             if typ.name in associated_names:
                 return True
@@ -186,7 +188,7 @@ class AnalysisOrchestration:
             ):
                 return True
         return any(
-            self._type_mentions_associated_placeholder(
+            type_mentions(
                 arg, associated_names, owner_refs
             )
             for arg in typ.args
@@ -211,10 +213,11 @@ class AnalysisOrchestration:
         """提供 TypeFlow 的 analyze_module 操作。"""
         if module_name not in self.modules:
             raise TypeFlowError(f"unknown module '{module_name}'")
+        initialize_module = self._initialize_module  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         previous_module = self.current_module
         self.current_module = module_name
         try:
-            module_env = self._initialize_module(module_name)
+            module_env = initialize_module(module_name)
             env = module_env.overlay(initial_env) if initial_env else module_env
             return self.analyze_cfg(statements, initial_env=env)
         finally:
@@ -227,7 +230,10 @@ class AnalysisOrchestration:
         module = self.modules.get(module_name)
         if module is None:
             raise TypeFlowError(f"unknown module '{module_name}'")
-        env = self._initialize_module(module_name)
+        initialize_module = self._initialize_module  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        module_dependencies = self._module_dependencies  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        summaries_store = self._summaries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        env = initialize_module(module_name)
         globals_ = {
             stmt.name: binding
             for stmt in module.globals
@@ -237,13 +243,13 @@ class AnalysisOrchestration:
         }
         summaries = tuple(
             summary
-            for summary in self._summaries.values()
+            for summary in summaries_store.values()
             if summary.key.module == module_name
         )
         return ModuleSummary(
             module_name,
             env,
-            imports=self._module_dependencies(module),
+            imports=module_dependencies(module),
             globals=globals_,
             function_summaries=summaries,
         )
@@ -255,11 +261,14 @@ class AnalysisOrchestration:
 
         if summary.name not in self.modules:
             raise TypeFlowError(f"unknown module '{summary.name}'")
-        self._module_envs[summary.name] = summary.env
+        module_envs = self._module_envs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        summaries_store = self._summaries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        seeded_keys = self._seeded_summary_keys  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        module_envs[summary.name] = summary.env
         for function_summary in summary.function_summaries:
             if function_summary.status == SummaryStatus.SOLVED:
-                self._summaries[function_summary.key] = deepcopy(function_summary)
-                self._seeded_summary_keys.add(function_summary.key)
+                summaries_store[function_summary.key] = deepcopy(function_summary)
+                seeded_keys.add(function_summary.key)
 
     def analyze_cfg(
         self: _AnalysisOrchestrationHost,
@@ -269,14 +278,18 @@ class AnalysisOrchestration:
     ) -> TypeFlowResult:
         """Analyze statements through explicit CFG and incremental worklist propagation."""
 
+        build_cfg = self._build_cfg  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        analyze_cfg_impl = self._analyze_cfg  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_policy = self._apply_policy  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_lowering = self._apply_lowering_validation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         self.diagnostics = []
-        previous_effect_escape_site_contexts = self._effect_escape_site_contexts
-        self._effect_escape_site_contexts = {}
-        cfg = self._build_cfg(statements)
+        previous_effect_escape_site_contexts = self._effect_escape_site_contexts  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        self._effect_escape_site_contexts = {}  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        cfg = build_cfg(statements)
         try:
-            result = self._analyze_cfg(cfg, initial_env or TypeEnv())
+            result = analyze_cfg_impl(cfg, initial_env or TypeEnv())
             escape_site_contexts = dict(result.escape_sites)
-            escape_site_contexts.update(self._effect_escape_site_contexts)
+            escape_site_contexts.update(self._effect_escape_site_contexts)  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
             final = TypeFlowResult(
                 env=result.env,
                 return_value=result.returns,
@@ -286,20 +299,23 @@ class AnalysisOrchestration:
                 return_site_envs=dict(result.return_site_envs),
                 escape_site_contexts=escape_site_contexts,
             )
-            self._apply_policy(final)
-            self._apply_lowering_validation(final)
+            apply_policy(final)
+            apply_lowering(final)
             final.diagnostics = list(self.diagnostics)
             return final
         finally:
-            self._effect_escape_site_contexts = previous_effect_escape_site_contexts
+            self._effect_escape_site_contexts = previous_effect_escape_site_contexts  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
 
     def _build_cfg(
         self: _AnalysisOrchestrationHost, statements: list[Stmt]
     ) -> ControlFlowGraph:
+        stop_carrier = self._stop_iteration_carrier_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        condition_may_raise = self._condition_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        select_route = self._select_exception_route  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         return CFGBuilder(
-            self._stop_iteration_carrier_may_raise_stop_iteration,
-            self._condition_may_raise_stop_iteration,
-            self._select_exception_route,
+            stop_carrier,
+            condition_may_raise,
+            select_route,
         ).build(statements)
 
     def _select_exception_route(
@@ -307,14 +323,17 @@ class AnalysisOrchestration:
         value: Expr | None,
         handlers: tuple[ExceptHandler, ...],
     ) -> ExceptionRoute:
-        raised_types = self._static_exception_types(value)
+        static_exception_types = self._static_exception_types  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        conservative_route = self._conservative_exception_route  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        first_handler = self._first_matching_exception_handler  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        raised_types = static_exception_types(value)
         if raised_types is None:
-            return self._conservative_exception_route(handlers)
+            return conservative_route(handlers)
 
         indices: list[int] = []
         may_unhandled = False
         for raised_type in raised_types:
-            match = self._first_matching_exception_handler(raised_type, handlers)
+            match = first_handler(raised_type, handlers)
             if match is None:
                 may_unhandled = True
                 continue
@@ -337,11 +356,13 @@ class AnalysisOrchestration:
         raised_type: TypeKey,
         handlers: tuple[ExceptHandler, ...],
     ) -> int | None:
+        annotation_members = self._annotation_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_assignable = self._type_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         for index, handler in enumerate(handlers):
             if handler.type_name is None:
                 return index
-            for expected in self._annotation_members(handler.type_name):
-                if self._type_assignable_to(raised_type, expected):
+            for expected in annotation_members(handler.type_name):
+                if type_assignable(raised_type, expected):
                     return index
         return None
 
@@ -350,32 +371,44 @@ class AnalysisOrchestration:
     ) -> tuple[TypeKey, ...] | None:
         if value is None:
             return None
-        if self._is_stop_iteration_expr(value):
+        is_stop_iteration = self._is_stop_iteration_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_exception_classes = self._static_exception_class_types  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        exception_surface = self._exception_surface_members_from_types  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        annotation_members = self._annotation_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        if is_stop_iteration(value):
             return (parse_type("StopIteration"),)
         if isinstance(value, TypeLiteral):
-            return self._static_exception_class_types(value.type_name)
+            return static_exception_classes(value.type_name)
         if isinstance(value, NewObject):
-            return self._static_exception_class_types(value.class_name)
+            return static_exception_classes(value.class_name)
         if isinstance(value, Call):
-            return self._static_exception_class_types(value.name)
+            return static_exception_classes(value.name)
         if isinstance(value, UnsafeCast):
-            return self._exception_surface_members_from_types(
-                self._annotation_members(value.target_type)
+            return exception_surface(
+                annotation_members(value.target_type)
             )
         return None
 
     def _static_exception_class_types(
         self: _AnalysisOrchestrationHost, name: str
     ) -> tuple[TypeKey, ...] | None:
-        resolved_name = self._resolve_import_alias_name(name)
-        if self._lookup_class_by_name(resolved_name) is None:
+        resolve_alias_name = self._resolve_import_alias_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_class = self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        annotation_members = self._annotation_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        resolved_name = resolve_alias_name(name)
+        if lookup_class(resolved_name) is None:
             return None
-        return tuple(self._annotation_members(resolved_name))
+        return tuple(annotation_members(resolved_name))
 
     def _initialize_module(
         self: _AnalysisOrchestrationHost, module_name: str, stack: tuple[str, ...] = ()
     ) -> TypeEnv:
-        cached = self._module_envs.get(module_name)
+        module_envs = self._module_envs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        module_dependencies = self._module_dependencies  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        initialize_module = self._initialize_module  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        analyze_cfg_impl = self._analyze_cfg  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        build_cfg = self._build_cfg  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        cached = module_envs.get(module_name)
         if cached is not None:
             return cached
         if module_name in stack:
@@ -388,8 +421,8 @@ class AnalysisOrchestration:
         if module is None:
             raise TypeFlowError(f"unknown module '{module_name}'")
         env = TypeEnv()
-        for imported in self._module_dependencies(module):
-            imported_env = self._initialize_module(imported, (*stack, module_name))
+        for imported in module_dependencies(module):
+            imported_env = initialize_module(imported, (*stack, module_name))
             env = env.overlay(imported_env)
         env = env.assign(
             "__name__",
@@ -402,18 +435,18 @@ class AnalysisOrchestration:
             scope="global",
         )
         previous_module = self.current_module
-        previous_initializing = self._initializing_module_globals
+        previous_initializing = self._initializing_module_globals  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         self.current_module = module_name
-        self._initializing_module_globals = True
-        self._module_envs[module_name] = env
+        self._initializing_module_globals = True  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        module_envs[module_name] = env
         succeeded = False
         try:
-            result = self._analyze_cfg(self._build_cfg(list(module.globals)), env)
+            result = analyze_cfg_impl(build_cfg(list(module.globals)), env)
             succeeded = True
         finally:
-            if not succeeded and self._module_envs.get(module_name) == env:
-                del self._module_envs[module_name]
+            if not succeeded and module_envs.get(module_name) == env:
+                del module_envs[module_name]
             self.current_module = previous_module
-            self._initializing_module_globals = previous_initializing
-        self._module_envs[module_name] = result.env
+            self._initializing_module_globals = previous_initializing  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        module_envs[module_name] = result.env
         return result.env
