@@ -191,6 +191,129 @@ def _infer_positional_method_layers(
     return result, dispatched, readonly_blocked
 
 
+def _infer_named_method_layers(
+    host: _MethodValuesHost,
+    expr: MethodCall,
+    receiver_value: AbstractValue,
+    typ: TypeKey,
+    args: list[AbstractValue],
+    kwargs: tuple[tuple[str, AbstractValue], ...],
+    env: TypeEnv,
+    positional_exprs: tuple[Expr, ...] | None,
+    kwarg_exprs: tuple[tuple[str, Expr], ...],
+    dispatch_classes: tuple[ClassDef, ...],
+    *,
+    readonly_receiver: bool,
+    call_site: str | None,
+) -> tuple[AbstractValue, bool, bool]:
+    """推导 named class-layer method summary 与 readonly 状态。"""
+
+    lookup_method_layers = host._lookup_method_layers  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    substitute_method_for_receiver_type = host._substitute_method_for_receiver_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    method_expects_receiver = host._method_expects_receiver  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    complete_call_args = host._complete_call_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    complete_call_exprs = host._complete_call_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    function_call_narrowed_candidates = host._function_call_narrowed_candidates  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    specialize_function = host._specialize_function  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    record_generic_specialization = host._record_generic_specialization  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    method_specialization_owner = host._method_specialization_owner  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    solve_static_method_summary = host._solve_static_method_summary  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    prepare_method_call_candidates = host._prepare_method_call_candidates  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    solve_method_summary = host._solve_method_summary  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    readonly_receiver_method_mutates = host._readonly_receiver_method_mutates  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    is_interface_type = host._is_interface_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    result = AbstractValue.bottom()
+    readonly_blocked = False
+    dispatched = False
+    for class_def in dispatch_classes:
+        for method_owner, methods in lookup_method_layers(class_def, expr.method_name):
+            layer_dispatched = False
+            for method in methods:
+                method = substitute_method_for_receiver_type(method, typ, method_owner)
+                if not method_expects_receiver(method):
+                    ordered = complete_call_args(method.params, args, kwargs, env)
+                    ordered_exprs = (
+                        complete_call_exprs(method.params, positional_exprs, kwarg_exprs)
+                        if positional_exprs is not None
+                        else None
+                    )
+                    if ordered is None:
+                        continue
+                    for narrowed_args in function_call_narrowed_candidates(
+                        method, ordered, ordered_exprs, env
+                    ):
+                        specialized = specialize_function(method, narrowed_args)
+                        record_generic_specialization(
+                            method,
+                            specialized,
+                            narrowed_args,
+                            owner_name=method_specialization_owner(method_owner, method),
+                        )
+                        summary_value = solve_static_method_summary(
+                            method_owner,
+                            specialized,
+                            narrowed_args,
+                            env=None if readonly_receiver else env,
+                            materialization_site=call_site,
+                        )
+                        dispatched = True
+                        layer_dispatched = True
+                        result = result.join(
+                            summary_value, max_members=host.max_variant_members
+                        )
+                    continue
+                ordered = complete_call_args(method.params[1:], args, kwargs, env)
+                ordered_exprs = (
+                    complete_call_exprs(
+                        method.params[1:], positional_exprs, kwarg_exprs
+                    )
+                    if positional_exprs is not None
+                    else None
+                )
+                if ordered is None:
+                    continue
+                dispatch_receiver = receiver_value.with_type_set(
+                    TypeSet.of(typ), origin=f"method dispatch {typ}"
+                )
+                if is_interface_type(typ):
+                    dispatch_receiver = receiver_value.with_type_set(
+                        TypeSet.of(class_def.name), origin=f"interface dispatch {typ}"
+                    )
+                prepared_candidates = prepare_method_call_candidates(
+                    method,
+                    dispatch_receiver,
+                    ordered,
+                    ordered_exprs,
+                    env,
+                    class_def=method_owner,
+                )
+                for specialized, narrowed_receiver, narrowed_args in prepared_candidates:
+                    summary_value = solve_method_summary(
+                        method_owner,
+                        specialized,
+                        narrowed_receiver,
+                        narrowed_args,
+                        env=None if readonly_receiver else env,
+                        materialization_site=call_site,
+                    )
+                    if readonly_receiver_method_mutates(
+                        readonly_receiver,
+                        method_owner,
+                        specialized,
+                        [narrowed_receiver, *narrowed_args],
+                    ):
+                        readonly_blocked = True
+                        continue
+                    dispatched = True
+                    layer_dispatched = True
+                    result = result.join(
+                        summary_value, max_members=host.max_variant_members
+                    )
+            if layer_dispatched:
+                break
+    return result, readonly_blocked, dispatched
+
+
 class MethodValues:
     """推导 method call receiver、arguments 和 named dispatch values。"""
 
@@ -521,116 +644,17 @@ class MethodValues:
         dispatch_classes: tuple[ClassDef, ...],
     ) -> tuple[AbstractValue, bool, bool]:
         """推导 named method 的 class-layer summary value。"""
-        lookup_method_layers = self._lookup_method_layers  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        substitute_method_for_receiver_type = self._substitute_method_for_receiver_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        method_expects_receiver = self._method_expects_receiver  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        complete_call_args = self._complete_call_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        complete_call_exprs = self._complete_call_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        function_call_narrowed_candidates = self._function_call_narrowed_candidates  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        specialize_function = self._specialize_function  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        record_generic_specialization = self._record_generic_specialization  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        method_specialization_owner = self._method_specialization_owner  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        solve_static_method_summary = self._solve_static_method_summary  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        prepare_method_call_candidates = self._prepare_method_call_candidates  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        solve_method_summary = self._solve_method_summary  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        readonly_receiver_method_mutates = self._readonly_receiver_method_mutates  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        is_interface_type = self._is_interface_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        result = AbstractValue.bottom()
-        readonly_blocked = False
-        dispatched = False
-        for class_def in dispatch_classes:
-            for method_owner, methods in lookup_method_layers(
-                class_def, expr.method_name
-            ):
-                layer_dispatched = False
-                for method in methods:
-                    method = substitute_method_for_receiver_type(
-                        method, typ, method_owner
-                    )
-                    if not method_expects_receiver(method):
-                        ordered = complete_call_args(method.params, args, kwargs, env)
-                        ordered_exprs = (
-                            complete_call_exprs(
-                                method.params, positional_exprs, kwarg_exprs
-                            )
-                            if positional_exprs is not None
-                            else None
-                        )
-                        if ordered is None:
-                            continue
-                        for narrowed_args in function_call_narrowed_candidates(
-                            method, ordered, ordered_exprs, env
-                        ):
-                            specialized = specialize_function(method, narrowed_args)
-                            record_generic_specialization(
-                                method,
-                                specialized,
-                                narrowed_args,
-                                owner_name=method_specialization_owner(
-                                    method_owner, method
-                                ),
-                            )
-                            summary_value = solve_static_method_summary(
-                                method_owner,
-                                specialized,
-                                narrowed_args,
-                                env=None if readonly_receiver else env,
-                                materialization_site=call_site,
-                            )
-                            dispatched = True
-                            layer_dispatched = True
-                            result = result.join(
-                                summary_value, max_members=self.max_variant_members
-                            )
-                        continue
-                    ordered = complete_call_args(method.params[1:], args, kwargs, env)
-                    ordered_exprs = (
-                        complete_call_exprs(
-                            method.params[1:], positional_exprs, kwarg_exprs
-                        )
-                        if positional_exprs is not None
-                        else None
-                    )
-                    if ordered is None:
-                        continue
-                    dispatch_receiver = receiver_value.with_type_set(
-                        TypeSet.of(typ), origin=f"method dispatch {typ}"
-                    )
-                    if is_interface_type(typ):
-                        dispatch_receiver = receiver_value.with_type_set(
-                            TypeSet.of(class_def.name),
-                            origin=f"interface dispatch {typ}",
-                        )
-                    prepared_candidates = prepare_method_call_candidates(
-                        method,
-                        dispatch_receiver,
-                        ordered,
-                        ordered_exprs,
-                        env,
-                        class_def=method_owner,
-                    )
-                    for specialized, narrowed_receiver, narrowed_args in prepared_candidates:
-                        summary_value = solve_method_summary(
-                            method_owner,
-                            specialized,
-                            narrowed_receiver,
-                            narrowed_args,
-                            env=None if readonly_receiver else env,
-                            materialization_site=call_site,
-                        )
-                        if readonly_receiver_method_mutates(
-                            readonly_receiver,
-                            method_owner,
-                            specialized,
-                            [narrowed_receiver, *narrowed_args],
-                        ):
-                            readonly_blocked = True
-                            continue
-                        dispatched = True
-                        layer_dispatched = True
-                        result = result.join(
-                            summary_value, max_members=self.max_variant_members
-                        )
-                if layer_dispatched:
-                    break
-        return result, readonly_blocked, dispatched
+        return _infer_named_method_layers(
+            self,
+            expr,
+            receiver_value,
+            typ,
+            args,
+            kwargs,
+            env,
+            positional_exprs,
+            kwarg_exprs,
+            dispatch_classes,
+            readonly_receiver=readonly_receiver,
+            call_site=call_site,
+        )
