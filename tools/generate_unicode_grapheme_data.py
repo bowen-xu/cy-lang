@@ -10,6 +10,7 @@ import argparse
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Protocol, cast
 
 __all__: list[str] = [
     "CONTROL_GCB_PROPERTIES",
@@ -66,6 +67,17 @@ class GraphemeBreakTestCase:
     expected_cluster_count: int
     line_number: int
     comment: str = ""
+
+
+class _Arguments(Protocol):
+    """Typed command-line arguments for the offline generator."""
+
+    grapheme_break_property: Path
+    emoji_data: Path
+    derived_core_properties: Path | None
+    grapheme_break_test: Path | None
+    output: Path
+    check: bool
 
 
 def parse_property_ranges(text: str, wanted_properties: Iterable[str]) -> dict[str, list[Range]]:
@@ -161,8 +173,7 @@ def validate_grapheme_break_tests(
             continue
         rendered = " ".join(f"{codepoint:04X}" for codepoint in case.codepoints)
         failures.append(
-            f"line {case.line_number}: expected {case.expected_cluster_count}, got "
-            f"{actual}: {rendered}"
+            f"line {case.line_number}: expected {case.expected_cluster_count}, got {actual}: {rendered}"
         )
     return failures
 
@@ -331,38 +342,38 @@ def collect_grapheme_tables(
     )
     incb = parse_property_ranges(derived_core_properties_text, INCB_PROPERTIES)
 
-    extend_ranges = []
+    extend_ranges: list[Range] = []
     for prop in EXTEND_GCB_PROPERTIES:
-        extend_ranges.extend(gcb.get(prop, ()))
+        extend_ranges.extend(gcb.get(prop, []))
     for prop in EMOJI_EXTEND_PROPERTIES:
-        extend_ranges.extend(emoji.get(prop, ()))
+        extend_ranges.extend(emoji.get(prop, []))
 
-    prepend_ranges = []
+    prepend_ranges: list[Range] = []
     for prop in PREPEND_GCB_PROPERTIES:
-        prepend_ranges.extend(gcb.get(prop, ()))
+        prepend_ranges.extend(gcb.get(prop, []))
 
-    zwj_ranges = []
+    zwj_ranges: list[Range] = []
     for prop in ZWJ_GCB_PROPERTIES:
-        zwj_ranges.extend(gcb.get(prop, ()))
+        zwj_ranges.extend(gcb.get(prop, []))
 
-    extended_pictographic_ranges = []
+    extended_pictographic_ranges: list[Range] = []
     for prop in EXTENDED_PICTOGRAPHIC_PROPERTIES:
-        extended_pictographic_ranges.extend(emoji.get(prop, ()))
+        extended_pictographic_ranges.extend(emoji.get(prop, []))
 
     return {
-        "GRAPHEME_CR_RANGES": merge_ranges(gcb.get("CR", ())),
-        "GRAPHEME_LF_RANGES": merge_ranges(gcb.get("LF", ())),
-        "GRAPHEME_CONTROL_RANGES": merge_ranges(gcb.get("Control", ())),
+        "GRAPHEME_CR_RANGES": merge_ranges(gcb.get("CR", [])),
+        "GRAPHEME_LF_RANGES": merge_ranges(gcb.get("LF", [])),
+        "GRAPHEME_CONTROL_RANGES": merge_ranges(gcb.get("Control", [])),
         "GRAPHEME_EXTEND_RANGES": merge_ranges(extend_ranges),
         "GRAPHEME_PREPEND_RANGES": merge_ranges(prepend_ranges),
-        "GRAPHEME_REGIONAL_INDICATOR_RANGES": merge_ranges(gcb.get("Regional_Indicator", ())),
-        "GRAPHEME_HANGUL_L_RANGES": merge_ranges(gcb.get("L", ())),
-        "GRAPHEME_HANGUL_V_RANGES": merge_ranges(gcb.get("V", ())),
-        "GRAPHEME_HANGUL_T_RANGES": merge_ranges(gcb.get("T", ())),
+        "GRAPHEME_REGIONAL_INDICATOR_RANGES": merge_ranges(gcb.get("Regional_Indicator", [])),
+        "GRAPHEME_HANGUL_L_RANGES": merge_ranges(gcb.get("L", [])),
+        "GRAPHEME_HANGUL_V_RANGES": merge_ranges(gcb.get("V", [])),
+        "GRAPHEME_HANGUL_T_RANGES": merge_ranges(gcb.get("T", [])),
         "GRAPHEME_ZWJ_RANGES": merge_ranges(zwj_ranges),
-        "GRAPHEME_INCB_CONSONANT_RANGES": merge_ranges(incb.get("InCB; Consonant", ())),
-        "GRAPHEME_INCB_EXTEND_RANGES": merge_ranges(incb.get("InCB; Extend", ())),
-        "GRAPHEME_INCB_LINKER_RANGES": merge_ranges(incb.get("InCB; Linker", ())),
+        "GRAPHEME_INCB_CONSONANT_RANGES": merge_ranges(incb.get("InCB; Consonant", [])),
+        "GRAPHEME_INCB_EXTEND_RANGES": merge_ranges(incb.get("InCB; Extend", [])),
+        "GRAPHEME_INCB_LINKER_RANGES": merge_ranges(incb.get("InCB; Linker", [])),
         "EXTENDED_PICTOGRAPHIC_RANGES": merge_ranges(extended_pictographic_ranges),
     }
 
@@ -428,17 +439,17 @@ def main(argv: Sequence[str] | None = None) -> int:
     Returns:
         进程退出码。"""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--grapheme-break-property", required=True, type=Path)
-    parser.add_argument("--emoji-data", required=True, type=Path)
-    parser.add_argument("--derived-core-properties", type=Path)
-    parser.add_argument("--grapheme-break-test", type=Path)
-    parser.add_argument("--output", required=True, type=Path)
-    parser.add_argument(
+    _ = parser.add_argument("--grapheme-break-property", required=True, type=Path)
+    _ = parser.add_argument("--emoji-data", required=True, type=Path)
+    _ = parser.add_argument("--derived-core-properties", type=Path)
+    _ = parser.add_argument("--grapheme-break-test", type=Path)
+    _ = parser.add_argument("--output", required=True, type=Path)
+    _ = parser.add_argument(
         "--check",
         action="store_true",
         help="fail if output differs instead of rewriting it",
     )
-    args = parser.parse_args(argv)
+    args = cast(_Arguments, cast(object, parser.parse_args(argv)))
 
     tables = collect_grapheme_tables(
         args.grapheme_break_property.read_text(),
@@ -462,9 +473,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(module_text)
+    _ = args.output.write_text(module_text)
     return 0
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    exit_code = main()
+    raise SystemExit(exit_code)
