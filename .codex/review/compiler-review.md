@@ -3000,3 +3000,12 @@ constructor 协作者显式绑定，移除 49 个 protected/implicit-concat warn
 2026-10-04 PRE-002 TypeFlow declared-effects collaborator boundary：为 `engine_declared_effects.py` 的 declared field/index/return/global metadata、
 annotation value 和 direct-return path 协作者显式绑定，并收窄 nested mapping 为 `dict[str, object]`；验证 BasedPyright、Ruff、compileall 与声明 effect
 精准回归 `124 passed`，提交 `40307f77`。不改变 TypeFlow/HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+### 2026-10-04 PRE-002 TypeFlow function-specialization collaborator boundary
+
+- `typeflow/engine_function_specialization.py` 已将泛型参数绑定、ref upcast、默认 bounds、声明 metadata 替换和 IR annotation substitution 协作者收敛为显式局部 collaborators；目标 BasedPyright `0 errors / 0 warnings`，Ruff、compileall 与 generic/specialization 精准回归 `153 passed / 225 subtests`，提交 `d5025a63`。
+- 本批次只收口 function-specialization 的类型/协作边界，不改变泛型绑定、默认 bounds、ref upcast、声明 metadata、IR annotation substitution、语法定义、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+
+### 2026-10-04 PRE-002 TypeFlow collaborator batch regression refresh
+
+- function-specialization 批次完成后，全量 TypeFlow BasedPyright 最新快照为 `0 errors / 2,098 warnings / 0 notes`；本批次精准回归为 `153 passed / 225 subtests`。
+- 该刷新只证明本轮 function-specialization 职责边界收口未引入已覆盖行为回归；全仓 warnings、composition-root 迁移、特殊长函数和最终 PRE-013 门禁仍未宣称完成。

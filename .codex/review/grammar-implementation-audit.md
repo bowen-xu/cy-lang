@@ -3467,3 +3467,12 @@ compileall 与 method/builtin expected 精准回归 `164 passed / 109 subtests`�
 constructor/type-object call layout、method dispatch expected annotation 与 builtin method signature 协作者显式绑定，移除 55 处跨职责私有访问告警。
 验证 BasedPyright、Ruff、compileall 与 call-expected 精准回归 `250 passed / 82 subtests`，提交 `908fd4dd`。该变更不改变语法实现、HIR/MIR/LLVM、
 zero-cost EH 或 LLJIT/native ABI。
+### 2026-10-04 PRE-002 TypeFlow function-specialization collaborator typing
+
+- `typeflow/engine_function_specialization.py` 已将泛型参数绑定、ref upcast、默认 bounds、声明 metadata 替换和 IR annotation substitution 协作者收敛为显式局部 collaborators；目标 BasedPyright `0 errors / 0 warnings`，Ruff、compileall 与 generic/specialization 精准回归 `153 passed / 225 subtests`，提交 `d5025a63`。
+- 本批次只收口 function-specialization 的类型/协作边界，不改变泛型绑定、默认 bounds、ref upcast、声明 metadata、IR annotation substitution、语法定义、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+
+### 2026-10-04 PRE-002 TypeFlow collaborator batch regression refresh
+
+- function-specialization 批次完成后，全量 TypeFlow BasedPyright 最新快照为 `0 errors / 2,098 warnings / 0 notes`；本批次精准回归为 `153 passed / 225 subtests`。
+- 该刷新只证明本轮 function-specialization 职责边界收口未引入已覆盖行为回归；全仓 warnings、composition-root 迁移、特殊长函数和最终 PRE-013 门禁仍未宣称完成。
