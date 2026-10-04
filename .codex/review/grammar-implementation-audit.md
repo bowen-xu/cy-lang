@@ -3162,3 +3162,6 @@ compileall 与 literal/tuple pattern 精准回归 `75 passed / 3 subtests`，提
 2026-10-04 PRE-002 TypeFlow slice-value collaborator boundary：将 `engine_slice_values.py` 的协议方法 effect、静态 list/tuple slice、
 container identity 与 slice-result 协作者显式绑定，移除 50 处跨职责私有访问告警并保留 tuple 常量边界。验证 BasedPyright、Ruff、compileall 与
 slice/sequence 精准回归 `83 passed / 11 subtests`，提交 `cf0ae257`。该变更不改变语法实现、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
+2026-10-04 PRE-002 TypeFlow assignability collaborator boundary：将 `engine_assignability.py` 的泛型绑定、storage assignability、容器/引用/可调用值
+coercion 协作者显式绑定，移除 51 处跨职责私有访问告警。验证 BasedPyright、Ruff、compileall 与 assignability/generic 精准回归
+`160 passed / 225 subtests`，提交 `aa1ab53d`。该变更不改变语法实现、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。
