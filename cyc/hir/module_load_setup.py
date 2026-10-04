@@ -24,8 +24,8 @@ from cyc.hir.nodes import (
     HirVarDecl,
     PrimitiveKind,
 )
+from cyc.hir.overload_metadata import prepare_overload_metadata
 from cyc.hir.scope_contract import SemanticScopeView
-from cyc.hir.semantic_analysis.name_resolution_bindings import prepare_overload_metadata
 
 __all__: list[str] = [
     "inject_builtin_declarations",
