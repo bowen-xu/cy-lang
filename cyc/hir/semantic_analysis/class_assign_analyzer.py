@@ -30,20 +30,30 @@ class ClassAssignInferenceHost(Protocol):
     """声明 class-value assignment analyzer 所需的最小语义能力。"""
 
     @property
-    def type_error_cls(self) -> type[Exception]: ...
+    def type_error_cls(self) -> type[Exception]:
+        """返回类型错误异常类。"""
+        ...
 
     @property
-    def assign_classes(self) -> dict[str, HirClass]: ...
+    def assign_classes(self) -> dict[str, HirClass]:
+        """返回当前模块的 class 索引。"""
+        ...
 
-    def resolve_assign_type(self, typ: HirType | None) -> HirType | None: ...
+    def resolve_assign_type(self, typ: HirType | None) -> HirType | None:
+        """解析 class assignment 目标类型。"""
+        ...
 
     def check_assign_target_assignable(
         self, declared: HirType, inferred: HirType
-    ) -> None: ...
+    ) -> None:
+        """检查 assignment 参数的可赋值性。"""
+        ...
 
     def complete_assign_call_args(
         self, call: HirCall, func: HirFunction, *, skip_self: bool = False
-    ) -> None: ...
+    ) -> None:
+        """补全并 coercion assignment 调用参数。"""
+        ...
 
 
 @dataclass(slots=True)
