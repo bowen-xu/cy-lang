@@ -3355,6 +3355,11 @@ annotation value 和 direct-return path 协作者显式绑定，并收窄 nested
 
 - 共享 helper 迁移后恢复 `name_resolution_bindings.__all__`，避免模块公共 API 审计回归。
 - compiler coding-standard `609 modules / 0 findings`、dependency `2291 edges / 0 SCC / 0 forbidden`、feature ownership `0 findings`，修正提交 `fabece51`。
+
+### 2026-10-05 PRE-013 full unit gate status
+
+- 已尝试运行全量 `tests/unit`；单一测试进程超过 15 分钟没有进度输出，已停止，不能作为通过证据。
+- 受影响的 HIR/MIR/codegen 精准回归均已记录为通过；全量 unit、integration、ABI、LLJIT/native 最终快照仍保持未完成，不将其误报为绿。
 ### 2026-10-05 PRE-001 HIR exception-effect analyzer type closure
 
 - `HirExceptionEffectAnalyzer` 显式声明 resolver owner，并将 match 分支 summary 收窄为 `list[ExceptionEffectSummary]`，不改变 exception-effect 的 sequence/join/try-region 组合规则。

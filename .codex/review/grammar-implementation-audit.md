@@ -3997,6 +3997,7 @@ zero-cost EH 或 LLJIT/native ABI。
 - 目标 BasedPyright、Ruff、compileall 和 HIR 结构/metadata `17 passed / 31 subtests` 通过，提交 `4535b8d0`。
 - 该 helper 后续已移至共享 `cyc/hir/overload_metadata.py`，修正 module→declaration 具体实现导入；feature ownership audit `0 findings`，修正提交 `b807458a`。
 - 随后恢复 `name_resolution_bindings.__all__`；compiler coding-standard `609 modules / 0 findings`，dependency `2291 edges / 0 SCC`，修正提交 `fabece51`。
+- 全量 `tests/unit` 长跑超过 15 分钟无进度后停止；该门禁未通过也未失败定性，仍待后续可观测的分段/全量复核。
 ### 2026-10-05 PRE-001 HIR exception-effect analyzer type closure
 
 - 为 HIR exception-effect analyzer 补齐 resolver 属性和 match branch summary 类型，保持 fail-closed effect 语义与 try/catch/finally 顺序。
