@@ -112,8 +112,14 @@ class IteratorAndUnpack:
         param: FunctionParam,
         generic_bindings: dict[str, TypeSet] | None = None,
     ) -> str | None:
-        substitute_annotation = self._substitute_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        resolve_annotation = self._resolve_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        substitute_annotation = (
+            # 跨职责 host contract。
+            self._substitute_annotation  # pyright: ignore[reportPrivateUsage]
+        )
+        resolve_annotation = (
+            # 跨职责 host contract。
+            self._resolve_annotation  # pyright: ignore[reportPrivateUsage]
+        )
         if param.annotation is None:
             return None
         previous_module = self.current_module
@@ -137,9 +143,18 @@ class IteratorAndUnpack:
         env: TypeEnv,
         expected: str | None = None,
     ) -> tuple[str, AbstractValue, Expr, TypeEnv]:
-        infer_lvalue_expr_for_statement = self._infer_lvalue_expr_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_expr_for_statement_with_expected = self._infer_expr_for_statement_with_expected  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_expr_for_statement = self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_lvalue_expr_for_statement = (
+            # 跨职责 host contract。
+            self._infer_lvalue_expr_for_statement  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_expr_for_statement_with_expected = (
+            # 跨职责 host contract。
+            self._infer_expr_for_statement_with_expected  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_expr_for_statement = (
+            # 跨职责 host contract。
+            self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage]
+        )
         if is_potential_lvalue_expression(value_expr):
             value, env, _, lvalue_target = infer_lvalue_expr_for_statement(value_expr, env)
             stable_expr = lvalue_owner_expression_from_target(lvalue_target)
@@ -152,9 +167,18 @@ class IteratorAndUnpack:
         return name, value, value_expr, env
 
     def _expand_star_arg(self: _IteratorAndUnpackHost, value: AbstractValue) -> list[AbstractValue]:
-        static_star_arg_entries = self._static_star_arg_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        declared_star_arg_tuple_members = self._declared_star_arg_tuple_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        dynamic_tuple_entries_from_sized_iterable = self._dynamic_tuple_entries_from_sized_iterable  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_star_arg_entries = (
+            # 跨职责 host contract。
+            self._static_star_arg_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        declared_star_arg_tuple_members = (
+            # 跨职责 host contract。
+            self._declared_star_arg_tuple_members  # pyright: ignore[reportPrivateUsage]
+        )
+        dynamic_tuple_entries_from_sized_iterable = (
+            # 跨职责 host contract。
+            self._dynamic_tuple_entries_from_sized_iterable  # pyright: ignore[reportPrivateUsage]
+        )
         if value.type_set.is_top:
             raise TypeFlowError("dynamic *args requires a statically known tuple/list value")
         static_entries = static_star_arg_entries(value)
@@ -216,10 +240,22 @@ class IteratorAndUnpack:
     def _static_star_arg_entries(
         self: _IteratorAndUnpackHost, value: AbstractValue
     ) -> tuple[AbstractValue, ...] | None:
-        static_tuple_entries = self._static_tuple_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_entries_within_limit = self._static_entries_within_limit  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        tuple_runtime_const = self._tuple_runtime_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_list_entries = self._static_list_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_tuple_entries = (
+            # 跨职责 host contract。
+            self._static_tuple_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        static_entries_within_limit = (
+            # 跨职责 host contract。
+            self._static_entries_within_limit  # pyright: ignore[reportPrivateUsage]
+        )
+        tuple_runtime_const = (
+            # 跨职责 host contract。
+            self._tuple_runtime_const  # pyright: ignore[reportPrivateUsage]
+        )
+        static_list_entries = (
+            # 跨职责 host contract。
+            self._static_list_entries  # pyright: ignore[reportPrivateUsage]
+        )
         if value.type_set.is_bottom or len(value.type_set.members) != 1:
             return None
         typ = next(iter(value.type_set.members))
@@ -252,8 +288,14 @@ class IteratorAndUnpack:
         positional_exprs: tuple[Expr, ...],
         kwarg_exprs: tuple[tuple[str, Expr], ...],
     ) -> TypeEnv:
-        normalize_builtin_call_expr_kwargs = self._normalize_builtin_call_expr_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        advance_static_iterator_expr_by_one = self._advance_static_iterator_expr_by_one  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        normalize_builtin_call_expr_kwargs = (
+            # 跨职责 host contract。
+            self._normalize_builtin_call_expr_kwargs  # pyright: ignore[reportPrivateUsage]
+        )
+        advance_static_iterator_expr_by_one = (
+            # 跨职责 host contract。
+            self._advance_static_iterator_expr_by_one  # pyright: ignore[reportPrivateUsage]
+        )
         if expr.name != "next":
             return env
         ordered_exprs = normalize_builtin_call_expr_kwargs("next", positional_exprs, kwarg_exprs)
@@ -277,8 +319,14 @@ class IteratorAndUnpack:
         iterator_value: AbstractValue,
         env: TypeEnv,
     ) -> TypeEnv:
-        is_saved_iterator_value = self._is_saved_iterator_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        assign_static_iterator_expr = self._assign_static_iterator_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        is_saved_iterator_value = (
+            # 跨职责 host contract。
+            self._is_saved_iterator_value  # pyright: ignore[reportPrivateUsage]
+        )
+        assign_static_iterator_expr = (
+            # 跨职责 host contract。
+            self._assign_static_iterator_expr  # pyright: ignore[reportPrivateUsage]
+        )
         if not is_saved_iterator_value(iterator_value):
             return env
         exhausted = replace(
@@ -303,15 +351,42 @@ class IteratorAndUnpack:
         iterator_value: AbstractValue,
         env: TypeEnv,
     ) -> TypeEnv:
-        can_rewrite_static_iterator_cursor = self._can_rewrite_static_iterator_cursor  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_iter_entries = self._static_iter_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        values_local_ref_targets = self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        values_contained_object_ids = self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        advance_lazy_iterator_effects = self._advance_lazy_iterator_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        assign_static_iterator_expr = self._assign_static_iterator_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_iter_prefix_entries = self._static_iter_prefix_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        replace_iter_prefix_value = self._replace_iter_prefix_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_iter_len_value = self._static_iter_len_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        can_rewrite_static_iterator_cursor = (
+            # 跨职责 host contract。
+            self._can_rewrite_static_iterator_cursor  # pyright: ignore[reportPrivateUsage]
+        )
+        static_iter_entries = (
+            # 跨职责 host contract。
+            self._static_iter_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        values_local_ref_targets = (
+            # 跨职责 host contract。
+            self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage]
+        )
+        values_contained_object_ids = (
+            # 跨职责 host contract。
+            self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage]
+        )
+        advance_lazy_iterator_effects = (
+            # 跨职责 host contract。
+            self._advance_lazy_iterator_effects  # pyright: ignore[reportPrivateUsage]
+        )
+        assign_static_iterator_expr = (
+            # 跨职责 host contract。
+            self._assign_static_iterator_expr  # pyright: ignore[reportPrivateUsage]
+        )
+        static_iter_prefix_entries = (
+            # 跨职责 host contract。
+            self._static_iter_prefix_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        replace_iter_prefix_value = (
+            # 跨职责 host contract。
+            self._replace_iter_prefix_value  # pyright: ignore[reportPrivateUsage]
+        )
+        static_iter_len_value = (
+            # 跨职责 host contract。
+            self._static_iter_len_value  # pyright: ignore[reportPrivateUsage]
+        )
         if not can_rewrite_static_iterator_cursor(iterator_value):
             return env
         entries = static_iter_entries(iterator_value)
@@ -360,9 +435,18 @@ class IteratorAndUnpack:
     def _can_rewrite_static_iterator_cursor(
         self: _IteratorAndUnpackHost, iterator_value: AbstractValue
     ) -> bool:
-        static_iter_entries = self._static_iter_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_iter_prefix_entries = self._static_iter_prefix_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_iter_len_value = self._static_iter_len_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_iter_entries = (
+            # 跨职责 host contract。
+            self._static_iter_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        static_iter_prefix_entries = (
+            # 跨职责 host contract。
+            self._static_iter_prefix_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        static_iter_len_value = (
+            # 跨职责 host contract。
+            self._static_iter_len_value  # pyright: ignore[reportPrivateUsage]
+        )
         if iterator_value.type_set.is_top or iterator_value.type_set.is_bottom:
             return False
         if any(member.kind != TypeKind.ITER for member in iterator_value.type_set.members):
@@ -380,9 +464,18 @@ class IteratorAndUnpack:
         value: AbstractValue,
         env: TypeEnv,
     ) -> TypeEnv:
-        assign_field_value = self._assign_field_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        assign_ref_value = self._assign_ref_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        assign_index_value = self._assign_index_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        assign_field_value = (
+            # 跨职责 host contract。
+            self._assign_field_value  # pyright: ignore[reportPrivateUsage]
+        )
+        assign_ref_value = (
+            # 跨职责 host contract。
+            self._assign_ref_value  # pyright: ignore[reportPrivateUsage]
+        )
+        assign_index_value = (
+            # 跨职责 host contract。
+            self._assign_index_value  # pyright: ignore[reportPrivateUsage]
+        )
         if isinstance(iterator_expr, Name):
             binding = env.lookup(iterator_expr.name)
             if binding is None or not binding.initialized or binding.deleted or binding.moved:
@@ -411,9 +504,18 @@ class IteratorAndUnpack:
         args: list[AbstractValue],
         kwargs: tuple[tuple[str, AbstractValue], ...],
     ) -> bool:
-        normalize_builtin_call_kwargs = self._normalize_builtin_call_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_iter_entries = self._static_iter_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_iter_len_value = self._static_iter_len_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        normalize_builtin_call_kwargs = (
+            # 跨职责 host contract。
+            self._normalize_builtin_call_kwargs  # pyright: ignore[reportPrivateUsage]
+        )
+        static_iter_entries = (
+            # 跨职责 host contract。
+            self._static_iter_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        static_iter_len_value = (
+            # 跨职责 host contract。
+            self._static_iter_len_value  # pyright: ignore[reportPrivateUsage]
+        )
         if expr.name != "next":
             return False
         ordered_args = normalize_builtin_call_kwargs("next", args, kwargs) if kwargs else args
@@ -448,7 +550,10 @@ class IteratorAndUnpack:
         kwarg_unpacks: tuple[Expr, ...],
         env: TypeEnv,
     ) -> tuple[tuple[str, AbstractValue], ...]:
-        expand_kwstar_arg = self._expand_kwstar_arg  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        expand_kwstar_arg = (
+            # 跨职责 host contract。
+            self._expand_kwstar_arg  # pyright: ignore[reportPrivateUsage]
+        )
         kwargs: list[tuple[str, AbstractValue]] = []
         for kwarg_unpack in kwarg_unpacks:
             kwargs.extend(expand_kwstar_arg(self.infer_expr(kwstar_value(kwarg_unpack), env)))
@@ -459,8 +564,14 @@ class IteratorAndUnpack:
         kwarg_unpacks: tuple[Expr, ...],
         env: TypeEnv,
     ) -> tuple[tuple[str, Expr], ...]:
-        expand_kwstar_arg = self._expand_kwstar_arg  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        kwstar_literal_value_exprs = self._kwstar_literal_value_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        expand_kwstar_arg = (
+            # 跨职责 host contract。
+            self._expand_kwstar_arg  # pyright: ignore[reportPrivateUsage]
+        )
+        kwstar_literal_value_exprs = (
+            # 跨职责 host contract。
+            self._kwstar_literal_value_exprs  # pyright: ignore[reportPrivateUsage]
+        )
         exprs: list[tuple[str, Expr]] = []
         for kwarg_unpack in kwarg_unpacks:
             source_expr = kwstar_value(kwarg_unpack)
@@ -477,11 +588,21 @@ class IteratorAndUnpack:
         keyword_expected: dict[str, str | None] | None = None,
     ) -> tuple[list[tuple[str, AbstractValue]], list[tuple[str, Expr]], TypeEnv]:
         infer_static_kwarg_unpack_literal_for_statement = (
-            self._infer_static_kwarg_unpack_literal_for_statement
-        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_expr_for_statement = self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        expand_kwstar_arg = self._expand_kwstar_arg  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        kwstar_literal_value_exprs = self._kwstar_literal_value_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            self._infer_static_kwarg_unpack_literal_for_statement  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_expr_for_statement = (
+            # 跨职责 host contract。
+            self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage]
+        )
+        expand_kwstar_arg = (
+            # 跨职责 host contract。
+            self._expand_kwstar_arg  # pyright: ignore[reportPrivateUsage]
+        )
+        kwstar_literal_value_exprs = (
+            # 跨职责 host contract。
+            self._kwstar_literal_value_exprs  # pyright: ignore[reportPrivateUsage]
+        )
         source_expr = kwstar_value(kwarg_unpack)
         if isinstance(source_expr, DictLiteral):
             return infer_static_kwarg_unpack_literal_for_statement(
@@ -502,11 +623,26 @@ class IteratorAndUnpack:
         env: TypeEnv,
         keyword_expected: dict[str, str | None] | None = None,
     ) -> tuple[list[tuple[str, AbstractValue]], list[tuple[str, Expr]], TypeEnv]:
-        infer_expr_for_statement = self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_lvalue_expr_for_statement = self._infer_lvalue_expr_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_expr_for_statement_with_expected = self._infer_expr_for_statement_with_expected  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        dict_literal_from_values = self._dict_literal_from_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        expand_kwstar_arg = self._expand_kwstar_arg  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_expr_for_statement = (
+            # 跨职责 host contract。
+            self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_lvalue_expr_for_statement = (
+            # 跨职责 host contract。
+            self._infer_lvalue_expr_for_statement  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_expr_for_statement_with_expected = (
+            # 跨职责 host contract。
+            self._infer_expr_for_statement_with_expected  # pyright: ignore[reportPrivateUsage]
+        )
+        dict_literal_from_values = (
+            # 跨职责 host contract。
+            self._dict_literal_from_values  # pyright: ignore[reportPrivateUsage]
+        )
+        expand_kwstar_arg = (
+            # 跨职责 host contract。
+            self._expand_kwstar_arg  # pyright: ignore[reportPrivateUsage]
+        )
         current = env
         entries: list[tuple[AbstractValue, AbstractValue]] = []
         literal_exprs: dict[str, Expr] = {}

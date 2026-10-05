@@ -176,11 +176,26 @@ class BinaryEffects:
         right: AbstractValue,
         right_type: TypeKey,
     ) -> AbstractValue | None:
-        dispatch_classes_for_type = self._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        lookup_methods = self._lookup_methods  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        narrow_args_for_params = self._narrow_args_for_params  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        solve_method_summary = self._solve_method_summary  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        type_set_assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        dispatch_classes_for_type = (
+            # 跨职责 host contract。
+            self._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage]
+        )
+        lookup_methods = (
+            # 跨职责 host contract。
+            self._lookup_methods  # pyright: ignore[reportPrivateUsage]
+        )
+        narrow_args_for_params = (
+            # 跨职责 host contract。
+            self._narrow_args_for_params  # pyright: ignore[reportPrivateUsage]
+        )
+        solve_method_summary = (
+            # 跨职责 host contract。
+            self._solve_method_summary  # pyright: ignore[reportPrivateUsage]
+        )
+        type_set_assignable_to = (
+            # 跨职责 host contract。
+            self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage]
+        )
         method_names = operator_method_names(op)
         if not method_names:
             return None
@@ -224,11 +239,26 @@ class BinaryEffects:
         right: AbstractValue,
         right_type: TypeKey,
     ) -> AbstractValue | None:
-        dispatch_classes_for_type = self._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        lookup_methods = self._lookup_methods  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        narrow_args_for_params = self._narrow_args_for_params  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        solve_method_summary = self._solve_method_summary  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        type_set_assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        dispatch_classes_for_type = (
+            # 跨职责 host contract。
+            self._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage]
+        )
+        lookup_methods = (
+            # 跨职责 host contract。
+            self._lookup_methods  # pyright: ignore[reportPrivateUsage]
+        )
+        narrow_args_for_params = (
+            # 跨职责 host contract。
+            self._narrow_args_for_params  # pyright: ignore[reportPrivateUsage]
+        )
+        solve_method_summary = (
+            # 跨职责 host contract。
+            self._solve_method_summary  # pyright: ignore[reportPrivateUsage]
+        )
+        type_set_assignable_to = (
+            # 跨职责 host contract。
+            self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage]
+        )
         method_names = reflected_operator_method_names(op)
         if not method_names:
             return None
@@ -280,11 +310,26 @@ class BinaryEffects:
         call_site: str | None = None,
         stop_iteration_only: bool = False,
     ) -> TypeEnv:
-        apply_membership_effects = self._apply_membership_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_unknown_external_call_effects = self._apply_unknown_external_call_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        binop_candidate_types = self._binop_candidate_types  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        binop_result_type = self._binop_result_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_class_operator_method_effects = self._apply_class_operator_method_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_membership_effects = (
+            # 跨职责 host contract。
+            self._apply_membership_effects  # pyright: ignore[reportPrivateUsage]
+        )
+        apply_unknown_external_call_effects = (
+            # 跨职责 host contract。
+            self._apply_unknown_external_call_effects  # pyright: ignore[reportPrivateUsage]
+        )
+        binop_candidate_types = (
+            # 跨职责 host contract。
+            self._binop_candidate_types  # pyright: ignore[reportPrivateUsage]
+        )
+        binop_result_type = (
+            # 跨职责 host contract。
+            self._binop_result_type  # pyright: ignore[reportPrivateUsage]
+        )
+        apply_class_operator_method_effects = (
+            # 跨职责 host contract。
+            self._apply_class_operator_method_effects  # pyright: ignore[reportPrivateUsage]
+        )
         if op in {"is", "is not"}:
             return env
         if op in {"in", "not in"}:
@@ -363,13 +408,34 @@ class BinaryEffects:
         *,
         stop_iteration_only: bool = False,
     ) -> TypeEnv:
-        apply_lazy_iterator_membership_effects = self._apply_lazy_iterator_membership_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_static_iterator_cursor_effects = self._apply_static_iterator_membership_cursor_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        is_builtin_iterable_type = self._is_builtin_iterable_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        is_ref_like_type = self._is_ref_like_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        read_ref_like_value = self._read_ref_like_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_membership_effects = self._apply_membership_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_unknown_external_call_effects = self._apply_unknown_external_call_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_lazy_iterator_membership_effects = (
+            # 跨职责 host contract。
+            self._apply_lazy_iterator_membership_effects  # pyright: ignore[reportPrivateUsage]
+        )
+        apply_static_iterator_cursor_effects = (
+            # 跨职责 host contract。
+            self._apply_static_iterator_membership_cursor_effects  # pyright: ignore[reportPrivateUsage]
+        )
+        is_builtin_iterable_type = (
+            # 跨职责 host contract。
+            self._is_builtin_iterable_type  # pyright: ignore[reportPrivateUsage]
+        )
+        is_ref_like_type = (
+            # 跨职责 host contract。
+            self._is_ref_like_type  # pyright: ignore[reportPrivateUsage]
+        )
+        read_ref_like_value = (
+            # 跨职责 host contract。
+            self._read_ref_like_value  # pyright: ignore[reportPrivateUsage]
+        )
+        apply_membership_effects = (
+            # 跨职责 host contract。
+            self._apply_membership_effects  # pyright: ignore[reportPrivateUsage]
+        )
+        apply_unknown_external_call_effects = (
+            # 跨职责 host contract。
+            self._apply_unknown_external_call_effects  # pyright: ignore[reportPrivateUsage]
+        )
         if item.type_set.is_top or container.type_set.is_top:
             if stop_iteration_only or self.policy.unknown_external_calls != "allow":
                 return env
@@ -433,15 +499,42 @@ class BinaryEffects:
         iterator: AbstractValue,
         env: TypeEnv,
     ) -> TypeEnv | None:
-        can_rewrite_static_iterator_cursor = self._can_rewrite_static_iterator_cursor  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_iter_entries = self._static_iter_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_iter_prefix_entries = self._static_iter_prefix_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        dynamic_entries_from_sized_iterable = self._dynamic_entries_from_sized_iterable  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        lazy_iterator_plans = self._lazy_iterator_static_membership_consumption_plans  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        replace_iter_prefix_value = self._replace_iter_prefix_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        values_local_ref_targets = self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        values_contained_object_ids = self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        assign_static_iterator_expr = self._assign_static_iterator_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        can_rewrite_static_iterator_cursor = (
+            # 跨职责 host contract。
+            self._can_rewrite_static_iterator_cursor  # pyright: ignore[reportPrivateUsage]
+        )
+        static_iter_entries = (
+            # 跨职责 host contract。
+            self._static_iter_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        static_iter_prefix_entries = (
+            # 跨职责 host contract。
+            self._static_iter_prefix_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        dynamic_entries_from_sized_iterable = (
+            # 跨职责 host contract。
+            self._dynamic_entries_from_sized_iterable  # pyright: ignore[reportPrivateUsage]
+        )
+        lazy_iterator_plans = (
+            # 跨职责 host contract。
+            self._lazy_iterator_static_membership_consumption_plans  # pyright: ignore[reportPrivateUsage]
+        )
+        replace_iter_prefix_value = (
+            # 跨职责 host contract。
+            self._replace_iter_prefix_value  # pyright: ignore[reportPrivateUsage]
+        )
+        values_local_ref_targets = (
+            # 跨职责 host contract。
+            self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage]
+        )
+        values_contained_object_ids = (
+            # 跨职责 host contract。
+            self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage]
+        )
+        assign_static_iterator_expr = (
+            # 跨职责 host contract。
+            self._assign_static_iterator_expr  # pyright: ignore[reportPrivateUsage]
+        )
         if not can_rewrite_static_iterator_cursor(iterator):
             return None
         entries = static_iter_entries(iterator)

@@ -86,10 +86,22 @@ class BuiltinCalls:
     """推导 primitive、type、print、dict 和 container constructor calls。"""
 
     def _class_has_str_method(self: _BuiltinCallsHost, class_def: ClassDef) -> bool:
-        qualified_class_name = self._qualified_class_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        lookup_methods = self._lookup_methods  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        type_set_assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        narrow_args_for_params = self._narrow_args_for_params  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        qualified_class_name = (
+            # 跨职责 host contract。
+            self._qualified_class_name  # pyright: ignore[reportPrivateUsage]
+        )
+        lookup_methods = (
+            # 跨职责 host contract。
+            self._lookup_methods  # pyright: ignore[reportPrivateUsage]
+        )
+        type_set_assignable_to = (
+            # 跨职责 host contract。
+            self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage]
+        )
+        narrow_args_for_params = (
+            # 跨职责 host contract。
+            self._narrow_args_for_params  # pyright: ignore[reportPrivateUsage]
+        )
         receiver = AbstractValue.of_type(
             qualified_class_name(class_def),
             origin=f"{class_def.name} str receiver",
@@ -106,10 +118,22 @@ class BuiltinCalls:
     def _method_return_annotation_accepts_expected(
         self: _BuiltinCallsHost, method: FunctionDef, expected_return: str
     ) -> bool:
-        annotation_contains_generic = self._annotation_contains_generic  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        resolve_annotation = self._resolve_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        type_set_assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        annotation_members = self._annotation_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        annotation_contains_generic = (
+            # 跨职责 host contract。
+            self._annotation_contains_generic  # pyright: ignore[reportPrivateUsage]
+        )
+        resolve_annotation = (
+            # 跨职责 host contract。
+            self._resolve_annotation  # pyright: ignore[reportPrivateUsage]
+        )
+        type_set_assignable_to = (
+            # 跨职责 host contract。
+            self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage]
+        )
+        annotation_members = (
+            # 跨职责 host contract。
+            self._annotation_members  # pyright: ignore[reportPrivateUsage]
+        )
         if method.return_annotation is None:
             return False
         if method.type_params and annotation_contains_generic(
@@ -137,16 +161,30 @@ class BuiltinCalls:
         expr: Call,
         expected_return: str,
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
-        direct_primitive_constructor_type = self._direct_primitive_constructor_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        expected_accepts_type = self._expected_accepts_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        direct_primitive_constructor_type = (
+            # 跨职责 host contract。
+            self._direct_primitive_constructor_type  # pyright: ignore[reportPrivateUsage]
+        )
+        expected_accepts_type = (
+            # 跨职责 host contract。
+            self._expected_accepts_type  # pyright: ignore[reportPrivateUsage]
+        )
         direct_primitive_constructor_arg_expected_annotation = (
-            self._direct_primitive_constructor_arg_expected_annotation
-        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        projected_positional_arg_exprs = self._projected_positional_arg_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        projected_call_kwargs = self._projected_call_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            self._direct_primitive_constructor_arg_expected_annotation  # pyright: ignore[reportPrivateUsage]
+        )
+        projected_positional_arg_exprs = (
+            # 跨职责 host contract。
+            self._projected_positional_arg_exprs  # pyright: ignore[reportPrivateUsage]
+        )
+        projected_call_kwargs = (
+            # 跨职责 host contract。
+            self._projected_call_kwargs  # pyright: ignore[reportPrivateUsage]
+        )
         call_layout_expected_annotations_from_param_map = (
-            self._call_layout_expected_annotations_from_param_map
-        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            self._call_layout_expected_annotations_from_param_map  # pyright: ignore[reportPrivateUsage]
+        )
         typ = direct_primitive_constructor_type(expr.name)
         if typ is None or not expected_accepts_type(expected_return, str(typ)):
             return None
@@ -169,9 +207,18 @@ class BuiltinCalls:
     def _direct_primitive_constructor_arg_expected_annotation(
         self: _BuiltinCallsHost, typ: TypeKey
     ) -> str | None:
-        numeric_primitive_expected_candidates = self._numeric_primitive_expected_candidates  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        bool_overload_class_expected_candidates = self._bool_overload_class_expected_candidates  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        type_candidates_expected_annotation = self._type_candidates_expected_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        numeric_primitive_expected_candidates = (
+            # 跨职责 host contract。
+            self._numeric_primitive_expected_candidates  # pyright: ignore[reportPrivateUsage]
+        )
+        bool_overload_class_expected_candidates = (
+            # 跨职责 host contract。
+            self._bool_overload_class_expected_candidates  # pyright: ignore[reportPrivateUsage]
+        )
+        type_candidates_expected_annotation = (
+            # 跨职责 host contract。
+            self._type_candidates_expected_annotation  # pyright: ignore[reportPrivateUsage]
+        )
         if typ == parse_type("bool"):
             candidates = [
                 *numeric_primitive_expected_candidates(),
@@ -185,11 +232,26 @@ class BuiltinCalls:
     def _bool_overload_class_expected_candidates(
         self: _BuiltinCallsHost,
     ) -> tuple[TypeKey, ...]:
-        class_defs = self._class_defs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        is_soft_interface_class = self._is_soft_interface_class  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        lookup_methods = self._lookup_methods  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        method_return_annotation_accepts_expected = self._method_return_annotation_accepts_expected  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        qualified_class_name = self._qualified_class_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        class_defs = (
+            # 跨职责 host contract。
+            self._class_defs  # pyright: ignore[reportPrivateUsage]
+        )
+        is_soft_interface_class = (
+            # 跨职责 host contract。
+            self._is_soft_interface_class  # pyright: ignore[reportPrivateUsage]
+        )
+        lookup_methods = (
+            # 跨职责 host contract。
+            self._lookup_methods  # pyright: ignore[reportPrivateUsage]
+        )
+        method_return_annotation_accepts_expected = (
+            # 跨职责 host contract。
+            self._method_return_annotation_accepts_expected  # pyright: ignore[reportPrivateUsage]
+        )
+        qualified_class_name = (
+            # 跨职责 host contract。
+            self._qualified_class_name  # pyright: ignore[reportPrivateUsage]
+        )
         candidates: list[TypeKey] = []
         for class_def in class_defs():
             if is_soft_interface_class(class_def):
@@ -209,12 +271,22 @@ class BuiltinCalls:
         expr: Call,
         expected_return: str,
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
-        type_call_subject_expected_annotation = self._type_call_subject_expected_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        projected_positional_arg_exprs = self._projected_positional_arg_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        projected_call_kwargs = self._projected_call_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_call_subject_expected_annotation = (
+            # 跨职责 host contract。
+            self._type_call_subject_expected_annotation  # pyright: ignore[reportPrivateUsage]
+        )
+        projected_positional_arg_exprs = (
+            # 跨职责 host contract。
+            self._projected_positional_arg_exprs  # pyright: ignore[reportPrivateUsage]
+        )
+        projected_call_kwargs = (
+            # 跨职责 host contract。
+            self._projected_call_kwargs  # pyright: ignore[reportPrivateUsage]
+        )
         call_layout_expected_annotations_from_param_map = (
-            self._call_layout_expected_annotations_from_param_map
-        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            self._call_layout_expected_annotations_from_param_map  # pyright: ignore[reportPrivateUsage]
+        )
         subject_expected = type_call_subject_expected_annotation(expected_return)
         if subject_expected is None:
             return None
@@ -273,8 +345,14 @@ class BuiltinCalls:
         expr: Call,
         expected_return: str,
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
-        expected_accepts_type = self._expected_accepts_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        fixed_builtin_param_expected_annotations = self._fixed_builtin_param_expected_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        expected_accepts_type = (
+            # 跨职责 host contract。
+            self._expected_accepts_type  # pyright: ignore[reportPrivateUsage]
+        )
+        fixed_builtin_param_expected_annotations = (
+            # 跨职责 host contract。
+            self._fixed_builtin_param_expected_annotations  # pyright: ignore[reportPrivateUsage]
+        )
         if expr.name == "range":
             if not expected_accepts_type(expected_return, "range"):
                 return None
@@ -319,10 +397,22 @@ class BuiltinCalls:
         expr: Call,
         expected_return: str,
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
-        expected_accepts_type = self._expected_accepts_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        projected_positional_arg_exprs = self._projected_positional_arg_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        projected_call_kwargs = self._projected_call_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        str_argument_expected_annotation = self._str_argument_expected_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        expected_accepts_type = (
+            # 跨职责 host contract。
+            self._expected_accepts_type  # pyright: ignore[reportPrivateUsage]
+        )
+        projected_positional_arg_exprs = (
+            # 跨职责 host contract。
+            self._projected_positional_arg_exprs  # pyright: ignore[reportPrivateUsage]
+        )
+        projected_call_kwargs = (
+            # 跨职责 host contract。
+            self._projected_call_kwargs  # pyright: ignore[reportPrivateUsage]
+        )
+        str_argument_expected_annotation = (
+            # 跨职责 host contract。
+            self._str_argument_expected_annotation  # pyright: ignore[reportPrivateUsage]
+        )
         if not expected_accepts_type(expected_return, "NoneType"):
             return None
         projected_args = projected_positional_arg_exprs(expr.args)
@@ -346,8 +436,14 @@ class BuiltinCalls:
         expr: Call,
         expected_return: str,
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
-        expected_accepts_bool = self._expected_accepts_bool  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        fixed_builtin_param_expected_annotations = self._fixed_builtin_param_expected_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        expected_accepts_bool = (
+            # 跨职责 host contract。
+            self._expected_accepts_bool  # pyright: ignore[reportPrivateUsage]
+        )
+        fixed_builtin_param_expected_annotations = (
+            # 跨职责 host contract。
+            self._fixed_builtin_param_expected_annotations  # pyright: ignore[reportPrivateUsage]
+        )
         if not expected_accepts_bool(expected_return):
             return None
         return fixed_builtin_param_expected_annotations(
@@ -365,11 +461,18 @@ class BuiltinCalls:
         *,
         required_count: int,
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
-        projected_positional_arg_exprs = self._projected_positional_arg_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        projected_call_kwargs = self._projected_call_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        projected_positional_arg_exprs = (
+            # 跨职责 host contract。
+            self._projected_positional_arg_exprs  # pyright: ignore[reportPrivateUsage]
+        )
+        projected_call_kwargs = (
+            # 跨职责 host contract。
+            self._projected_call_kwargs  # pyright: ignore[reportPrivateUsage]
+        )
         call_layout_expected_annotations_from_param_map = (
-            self._call_layout_expected_annotations_from_param_map
-        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            self._call_layout_expected_annotations_from_param_map  # pyright: ignore[reportPrivateUsage]
+        )
         projected_args = projected_positional_arg_exprs(expr.args)
         projected_kwargs = projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
         if projected_args is None or projected_kwargs is None:
@@ -393,7 +496,10 @@ class BuiltinCalls:
         env: TypeEnv,
         arity: int,
     ) -> tuple[str, ...] | None:
-        static_expected_binding_value_for_expr = self._static_expected_binding_value_for_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_expected_binding_value_for_expr = (
+            # 跨职责 host contract。
+            self._static_expected_binding_value_for_expr  # pyright: ignore[reportPrivateUsage]
+        )
         if isinstance(expr, (LambdaExpr, LocalFunctionExpr)):
             params = expr.params
         else:
@@ -422,13 +528,26 @@ class BuiltinCalls:
         env: TypeEnv,
         expected_return: str,
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
-        projected_positional_arg_exprs = self._projected_positional_arg_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        projected_call_kwargs = self._projected_call_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        expected_dict_entry_annotations = self._expected_dict_entry_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        type_set_assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        projected_positional_arg_exprs = (
+            # 跨职责 host contract。
+            self._projected_positional_arg_exprs  # pyright: ignore[reportPrivateUsage]
+        )
+        projected_call_kwargs = (
+            # 跨职责 host contract。
+            self._projected_call_kwargs  # pyright: ignore[reportPrivateUsage]
+        )
+        expected_dict_entry_annotations = (
+            # 跨职责 host contract。
+            self._expected_dict_entry_annotations  # pyright: ignore[reportPrivateUsage]
+        )
+        type_set_assignable_to = (
+            # 跨职责 host contract。
+            self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage]
+        )
         dict_constructor_source_expected_annotation = (
-            self._dict_constructor_source_expected_annotation
-        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            self._dict_constructor_source_expected_annotation  # pyright: ignore[reportPrivateUsage]
+        )
         projected_args = projected_positional_arg_exprs(expr.args)
         projected_kwargs = projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
         if projected_args is None or projected_kwargs is None:
@@ -477,8 +596,14 @@ class BuiltinCalls:
         key_expected: str,
         value_expected: str,
     ) -> str:
-        static_expected_binding_value_for_expr = self._static_expected_binding_value_for_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        iterable_source_expected_annotation = self._iterable_source_expected_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_expected_binding_value_for_expr = (
+            # 跨职责 host contract。
+            self._static_expected_binding_value_for_expr  # pyright: ignore[reportPrivateUsage]
+        )
+        iterable_source_expected_annotation = (
+            # 跨职责 host contract。
+            self._iterable_source_expected_annotation  # pyright: ignore[reportPrivateUsage]
+        )
         if isinstance(source_expr, DictLiteral):
             return f"dict[{key_expected}, {value_expected}]"
         source_value = static_expected_binding_value_for_expr(source_expr, env)
@@ -502,11 +627,18 @@ class BuiltinCalls:
         expr: Call,
         expected_return: str,
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
-        projected_positional_arg_exprs = self._projected_positional_arg_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        projected_call_kwargs = self._projected_call_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        projected_positional_arg_exprs = (
+            # 跨职责 host contract。
+            self._projected_positional_arg_exprs  # pyright: ignore[reportPrivateUsage]
+        )
+        projected_call_kwargs = (
+            # 跨职责 host contract。
+            self._projected_call_kwargs  # pyright: ignore[reportPrivateUsage]
+        )
         container_constructor_source_expected_annotation = (
-            self._container_constructor_source_expected_annotation
-        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            self._container_constructor_source_expected_annotation  # pyright: ignore[reportPrivateUsage]
+        )
         projected_args = projected_positional_arg_exprs(expr.args)
         projected_kwargs = projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
         if projected_args is None or projected_kwargs is None:

@@ -122,8 +122,14 @@ class ControlFlowAnalysis:
     """实现语句块、CFG 边和迭代控制流分析。"""
 
     def _analyze_block(self: _ControlFlowHost, statements: list[Stmt], env: TypeEnv) -> BlockResult:
-        infer_return_expr_for_statement = self._infer_return_expr_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        transfer_stmt = self._transfer_stmt  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_return_expr_for_statement = (
+            # 跨职责 host contract。
+            self._infer_return_expr_for_statement  # pyright: ignore[reportPrivateUsage]
+        )
+        transfer_stmt = (
+            # 跨职责 host contract。
+            self._transfer_stmt  # pyright: ignore[reportPrivateUsage]
+        )
         current = env
         returns = AbstractValue.bottom()
         effect_env = TypeEnv.unreachable()
@@ -185,16 +191,46 @@ class ControlFlowAnalysis:
         )
 
     def _transfer_stmt(self: _ControlFlowHost, stmt: Stmt, env: TypeEnv) -> BlockResult:
-        declare = self._declare  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        assign = self._assign  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        assign_tuple = self._assign_tuple  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        transfer_linear_stmt = self._transfer_linear_stmt  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        escape_with_value = self._escape_with_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        delete = self._delete  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        declare_global = self._declare_global  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        declare_nonlocal = self._declare_nonlocal  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        transfer_if = self._transfer_if  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        transfer_while = self._transfer_while  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        declare = (
+            # 跨职责 host contract。
+            self._declare  # pyright: ignore[reportPrivateUsage]
+        )
+        assign = (
+            # 跨职责 host contract。
+            self._assign  # pyright: ignore[reportPrivateUsage]
+        )
+        assign_tuple = (
+            # 跨职责 host contract。
+            self._assign_tuple  # pyright: ignore[reportPrivateUsage]
+        )
+        transfer_linear_stmt = (
+            # 跨职责 host contract。
+            self._transfer_linear_stmt  # pyright: ignore[reportPrivateUsage]
+        )
+        escape_with_value = (
+            # 跨职责 host contract。
+            self._escape_with_value  # pyright: ignore[reportPrivateUsage]
+        )
+        delete = (
+            # 跨职责 host contract。
+            self._delete  # pyright: ignore[reportPrivateUsage]
+        )
+        declare_global = (
+            # 跨职责 host contract。
+            self._declare_global  # pyright: ignore[reportPrivateUsage]
+        )
+        declare_nonlocal = (
+            # 跨职责 host contract。
+            self._declare_nonlocal  # pyright: ignore[reportPrivateUsage]
+        )
+        transfer_if = (
+            # 跨职责 host contract。
+            self._transfer_if  # pyright: ignore[reportPrivateUsage]
+        )
+        transfer_while = (
+            # 跨职责 host contract。
+            self._transfer_while  # pyright: ignore[reportPrivateUsage]
+        )
         if isinstance(stmt, Pass):
             return BlockResult(env)
         if isinstance(stmt, VarDecl):
@@ -224,21 +260,66 @@ class ControlFlowAnalysis:
         raise TypeFlowError(f"unsupported statement: {stmt!r}")
 
     def _transfer_linear_stmt(self: _ControlFlowHost, stmt: Stmt, env: TypeEnv) -> TypeEnv:
-        declare = self._declare  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        assign = self._assign  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        assign_tuple = self._assign_tuple  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        assign_field = self._assign_field  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        assign_index = self._assign_index  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        assign_ref = self._assign_ref  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        delete = self._delete  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        escape = self._escape  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        declare_global = self._declare_global  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        declare_nonlocal = self._declare_nonlocal  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        expr_stmt = self._expr_stmt  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        bind_exception = self._bind_exception  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        bind_for_iter = self._bind_for_iter  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        bind_match_pattern = self._bind_match_pattern  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        match_non_exhaustive = self._match_non_exhaustive  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        declare = (
+            # 跨职责 host contract。
+            self._declare  # pyright: ignore[reportPrivateUsage]
+        )
+        assign = (
+            # 跨职责 host contract。
+            self._assign  # pyright: ignore[reportPrivateUsage]
+        )
+        assign_tuple = (
+            # 跨职责 host contract。
+            self._assign_tuple  # pyright: ignore[reportPrivateUsage]
+        )
+        assign_field = (
+            # 跨职责 host contract。
+            self._assign_field  # pyright: ignore[reportPrivateUsage]
+        )
+        assign_index = (
+            # 跨职责 host contract。
+            self._assign_index  # pyright: ignore[reportPrivateUsage]
+        )
+        assign_ref = (
+            # 跨职责 host contract。
+            self._assign_ref  # pyright: ignore[reportPrivateUsage]
+        )
+        delete = (
+            # 跨职责 host contract。
+            self._delete  # pyright: ignore[reportPrivateUsage]
+        )
+        escape = (
+            # 跨职责 host contract。
+            self._escape  # pyright: ignore[reportPrivateUsage]
+        )
+        declare_global = (
+            # 跨职责 host contract。
+            self._declare_global  # pyright: ignore[reportPrivateUsage]
+        )
+        declare_nonlocal = (
+            # 跨职责 host contract。
+            self._declare_nonlocal  # pyright: ignore[reportPrivateUsage]
+        )
+        expr_stmt = (
+            # 跨职责 host contract。
+            self._expr_stmt  # pyright: ignore[reportPrivateUsage]
+        )
+        bind_exception = (
+            # 跨职责 host contract。
+            self._bind_exception  # pyright: ignore[reportPrivateUsage]
+        )
+        bind_for_iter = (
+            # 跨职责 host contract。
+            self._bind_for_iter  # pyright: ignore[reportPrivateUsage]
+        )
+        bind_match_pattern = (
+            # 跨职责 host contract。
+            self._bind_match_pattern  # pyright: ignore[reportPrivateUsage]
+        )
+        match_non_exhaustive = (
+            # 跨职责 host contract。
+            self._match_non_exhaustive  # pyright: ignore[reportPrivateUsage]
+        )
         if isinstance(stmt, Pass):
             return env
         if isinstance(stmt, VarDecl):
@@ -278,15 +359,42 @@ class ControlFlowAnalysis:
     def _analyze_cfg(
         self: _ControlFlowHost, cfg: ControlFlowGraph, initial_env: TypeEnv
     ) -> BlockResult:
-        escape_with_value = self._escape_with_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        transfer_linear_stmt = self._transfer_linear_stmt  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        is_stop_iteration_expr = self._is_stop_iteration_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_raise_value_for_statement = self._infer_raise_value_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_return_expr_for_statement = self._infer_return_expr_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        record_stop_iteration_raise = self._record_stop_iteration_raise  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        widen_env = self._widen_env  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        widening_changes_user_visible_env = self._widening_changes_user_visible_env  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        transfer_edge = self._transfer_edge  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        escape_with_value = (
+            # 跨职责 host contract。
+            self._escape_with_value  # pyright: ignore[reportPrivateUsage]
+        )
+        transfer_linear_stmt = (
+            # 跨职责 host contract。
+            self._transfer_linear_stmt  # pyright: ignore[reportPrivateUsage]
+        )
+        is_stop_iteration_expr = (
+            # 跨职责 host contract。
+            self._is_stop_iteration_expr  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_raise_value_for_statement = (
+            # 跨职责 host contract。
+            self._infer_raise_value_for_statement  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_return_expr_for_statement = (
+            # 跨职责 host contract。
+            self._infer_return_expr_for_statement  # pyright: ignore[reportPrivateUsage]
+        )
+        record_stop_iteration_raise = (
+            # 跨职责 host contract。
+            self._record_stop_iteration_raise  # pyright: ignore[reportPrivateUsage]
+        )
+        widen_env = (
+            # 跨职责 host contract。
+            self._widen_env  # pyright: ignore[reportPrivateUsage]
+        )
+        widening_changes_user_visible_env = (
+            # 跨职责 host contract。
+            self._widening_changes_user_visible_env  # pyright: ignore[reportPrivateUsage]
+        )
+        transfer_edge = (
+            # 跨职责 host contract。
+            self._transfer_edge  # pyright: ignore[reportPrivateUsage]
+        )
         in_envs = {block_id: TypeEnv.unreachable() for block_id in cfg.blocks}
         out_envs = {block_id: TypeEnv.unreachable() for block_id in cfg.blocks}
         return_values = {block_id: AbstractValue.bottom() for block_id in cfg.blocks}
@@ -397,23 +505,61 @@ class ControlFlowAnalysis:
 
     def _transfer_edge(self: _ControlFlowHost, edge: Edge, env: TypeEnv) -> TypeEnv:
         stop_iteration_edge_may_raise_stop_iteration = (
-            self._stop_iteration_edge_may_raise_stop_iteration
-        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_stop_iteration_edge_prefix_effects = self._apply_stop_iteration_edge_prefix_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        transfer_exception_edge = self._transfer_exception_edge  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_expr_for_statement = self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_iterable_len = self._static_iterable_len  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_iterable_prefix_entries = self._static_iterable_prefix_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        can_assign_static_iterator_expr = self._can_assign_static_iterator_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        can_rewrite_static_iterator_cursor = self._can_rewrite_static_iterator_cursor  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            self._stop_iteration_edge_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
+        )
+        apply_stop_iteration_edge_prefix_effects = (
+            # 跨职责 host contract。
+            self._apply_stop_iteration_edge_prefix_effects  # pyright: ignore[reportPrivateUsage]
+        )
+        transfer_exception_edge = (
+            # 跨职责 host contract。
+            self._transfer_exception_edge  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_expr_for_statement = (
+            # 跨职责 host contract。
+            self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage]
+        )
+        static_iterable_len = (
+            # 跨职责 host contract。
+            self._static_iterable_len  # pyright: ignore[reportPrivateUsage]
+        )
+        static_iterable_prefix_entries = (
+            # 跨职责 host contract。
+            self._static_iterable_prefix_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        can_assign_static_iterator_expr = (
+            # 跨职责 host contract。
+            self._can_assign_static_iterator_expr  # pyright: ignore[reportPrivateUsage]
+        )
+        can_rewrite_static_iterator_cursor = (
+            # 跨职责 host contract。
+            self._can_rewrite_static_iterator_cursor  # pyright: ignore[reportPrivateUsage]
+        )
         apply_for_iteration_repeat_success_effects = (
-            self._apply_for_iteration_repeat_success_effects
-        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        for_iteration_may_stop = self._for_iteration_may_stop  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_for_iteration_repeat_stop_effects = self._apply_for_iteration_repeat_stop_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_for_iteration_success_effects = self._apply_for_iteration_success_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_for_iteration_stop_effects = self._apply_for_iteration_stop_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        refine_condition_for_statement = self._refine_condition_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            self._apply_for_iteration_repeat_success_effects  # pyright: ignore[reportPrivateUsage]
+        )
+        for_iteration_may_stop = (
+            # 跨职责 host contract。
+            self._for_iteration_may_stop  # pyright: ignore[reportPrivateUsage]
+        )
+        apply_for_iteration_repeat_stop_effects = (
+            # 跨职责 host contract。
+            self._apply_for_iteration_repeat_stop_effects  # pyright: ignore[reportPrivateUsage]
+        )
+        apply_for_iteration_success_effects = (
+            # 跨职责 host contract。
+            self._apply_for_iteration_success_effects  # pyright: ignore[reportPrivateUsage]
+        )
+        apply_for_iteration_stop_effects = (
+            # 跨职责 host contract。
+            self._apply_for_iteration_stop_effects  # pyright: ignore[reportPrivateUsage]
+        )
+        refine_condition_for_statement = (
+            # 跨职责 host contract。
+            self._refine_condition_for_statement  # pyright: ignore[reportPrivateUsage]
+        )
         stop_iteration_expr = edge.stop_iteration_expr
         stop_iteration_condition = edge.stop_iteration_condition
         if stop_iteration_expr is not None and not stop_iteration_edge_may_raise_stop_iteration(
@@ -489,10 +635,17 @@ class ControlFlowAnalysis:
         self: _ControlFlowHost, iterable_value: AbstractValue, env: TypeEnv
     ) -> bool:
         lazy_iterator_next_may_raise_stop_iteration = (
-            self._lazy_iterator_next_may_raise_stop_iteration
-        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        explicit_iterator_protocol_value = self._explicit_iterator_protocol_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        iterator_next_may_raise_stop_iteration = self._iterator_next_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            self._lazy_iterator_next_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
+        )
+        explicit_iterator_protocol_value = (
+            # 跨职责 host contract。
+            self._explicit_iterator_protocol_value  # pyright: ignore[reportPrivateUsage]
+        )
+        iterator_next_may_raise_stop_iteration = (
+            # 跨职责 host contract。
+            self._iterator_next_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
+        )
         if iterable_value.lazy_iterator_effects:
             return lazy_iterator_next_may_raise_stop_iteration(iterable_value, env)
         iterator = explicit_iterator_protocol_value(iterable_value)
@@ -505,12 +658,17 @@ class ControlFlowAnalysis:
         env: TypeEnv,
     ) -> TypeEnv:
         apply_lazy_iterator_current_success_effects = (
-            self._apply_lazy_iterator_current_success_effects
-        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        can_assign_static_iterator_expr = self._can_assign_static_iterator_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            self._apply_lazy_iterator_current_success_effects  # pyright: ignore[reportPrivateUsage]
+        )
+        can_assign_static_iterator_expr = (
+            # 跨职责 host contract。
+            self._can_assign_static_iterator_expr  # pyright: ignore[reportPrivateUsage]
+        )
         apply_lazy_iterator_remaining_success_effects = (
-            self._apply_lazy_iterator_remaining_success_effects
-        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            self._apply_lazy_iterator_remaining_success_effects  # pyright: ignore[reportPrivateUsage]
+        )
         current = env
         if iterable_value.lazy_iterator_effects:
             current = (
@@ -528,12 +686,22 @@ class ControlFlowAnalysis:
         iterable_value: AbstractValue,
         env: TypeEnv,
     ) -> TypeEnv:
-        apply_lazy_iterator_current_stop_effects = self._apply_lazy_iterator_current_stop_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        can_assign_static_iterator_expr = self._can_assign_static_iterator_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_lazy_iterator_current_stop_effects = (
+            # 跨职责 host contract。
+            self._apply_lazy_iterator_current_stop_effects  # pyright: ignore[reportPrivateUsage]
+        )
+        can_assign_static_iterator_expr = (
+            # 跨职责 host contract。
+            self._can_assign_static_iterator_expr  # pyright: ignore[reportPrivateUsage]
+        )
         apply_lazy_iterator_after_first_stop_effects = (
-            self._apply_lazy_iterator_after_first_stop_effects
-        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        exhaust_static_iterator_expr = self._exhaust_static_iterator_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            self._apply_lazy_iterator_after_first_stop_effects  # pyright: ignore[reportPrivateUsage]
+        )
+        exhaust_static_iterator_expr = (
+            # 跨职责 host contract。
+            self._exhaust_static_iterator_expr  # pyright: ignore[reportPrivateUsage]
+        )
         current = env
         if iterable_value.lazy_iterator_effects:
             current = (
@@ -551,9 +719,18 @@ class ControlFlowAnalysis:
         iterable_value: AbstractValue,
         env: TypeEnv,
     ) -> TypeEnv:
-        apply_lazy_iterator_next_effects = self._apply_lazy_iterator_next_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        explicit_iterator_protocol_value = self._explicit_iterator_protocol_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_iterator_next_effects = self._apply_iterator_next_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_lazy_iterator_next_effects = (
+            # 跨职责 host contract。
+            self._apply_lazy_iterator_next_effects  # pyright: ignore[reportPrivateUsage]
+        )
+        explicit_iterator_protocol_value = (
+            # 跨职责 host contract。
+            self._explicit_iterator_protocol_value  # pyright: ignore[reportPrivateUsage]
+        )
+        apply_iterator_next_effects = (
+            # 跨职责 host contract。
+            self._apply_iterator_next_effects  # pyright: ignore[reportPrivateUsage]
+        )
         current = env
         if iterable_value.lazy_iterator_effects:
             current = apply_lazy_iterator_next_effects(iterable_expr, iterable_value, current)
@@ -570,14 +747,33 @@ class ControlFlowAnalysis:
         env: TypeEnv,
     ) -> TypeEnv:
         lazy_iterator_next_may_raise_stop_iteration = (
-            self._lazy_iterator_next_may_raise_stop_iteration
-        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        exhaust_static_iterator_expr = self._exhaust_static_iterator_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_lazy_iterator_next_effects = self._apply_lazy_iterator_next_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        can_rewrite_static_iterator_cursor = self._can_rewrite_static_iterator_cursor  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        explicit_iterator_protocol_value = self._explicit_iterator_protocol_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        iterator_next_may_raise_stop_iteration = self._iterator_next_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_iterator_next_effects = self._apply_iterator_next_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            self._lazy_iterator_next_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
+        )
+        exhaust_static_iterator_expr = (
+            # 跨职责 host contract。
+            self._exhaust_static_iterator_expr  # pyright: ignore[reportPrivateUsage]
+        )
+        apply_lazy_iterator_next_effects = (
+            # 跨职责 host contract。
+            self._apply_lazy_iterator_next_effects  # pyright: ignore[reportPrivateUsage]
+        )
+        can_rewrite_static_iterator_cursor = (
+            # 跨职责 host contract。
+            self._can_rewrite_static_iterator_cursor  # pyright: ignore[reportPrivateUsage]
+        )
+        explicit_iterator_protocol_value = (
+            # 跨职责 host contract。
+            self._explicit_iterator_protocol_value  # pyright: ignore[reportPrivateUsage]
+        )
+        iterator_next_may_raise_stop_iteration = (
+            # 跨职责 host contract。
+            self._iterator_next_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
+        )
+        apply_iterator_next_effects = (
+            # 跨职责 host contract。
+            self._apply_iterator_next_effects  # pyright: ignore[reportPrivateUsage]
+        )
         if iterable_value.lazy_iterator_effects:
             if not lazy_iterator_next_may_raise_stop_iteration(iterable_value, env):
                 return exhaust_static_iterator_expr(iterable_expr, iterable_value, env)

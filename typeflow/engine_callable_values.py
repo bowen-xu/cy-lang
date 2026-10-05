@@ -95,17 +95,50 @@ class CallableValues:
     ) -> tuple[TypeEnv, bool]:
         """应用 lambda/candidate summary effects，并报告缺失 callable definition。"""
 
-        lambda_defs = self._lambda_defs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        complete_call_args = self._complete_call_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        complete_call_exprs = self._complete_call_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        narrow_or_bind_args_for_params = self._narrow_or_bind_args_for_params  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        specialize_function = self._specialize_function  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        record_generic_specialization = self._record_generic_specialization  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        function_may_raise_stop_iteration = self._function_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        function_key = self._function_key  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        summaries = self._summaries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_callable_candidate = self._infer_callable_candidate  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_summary_effects = self._apply_summary_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lambda_defs = (
+            # 跨职责 host contract。
+            self._lambda_defs  # pyright: ignore[reportPrivateUsage]
+        )
+        complete_call_args = (
+            # 跨职责 host contract。
+            self._complete_call_args  # pyright: ignore[reportPrivateUsage]
+        )
+        complete_call_exprs = (
+            # 跨职责 host contract。
+            self._complete_call_exprs  # pyright: ignore[reportPrivateUsage]
+        )
+        narrow_or_bind_args_for_params = (
+            # 跨职责 host contract。
+            self._narrow_or_bind_args_for_params  # pyright: ignore[reportPrivateUsage]
+        )
+        specialize_function = (
+            # 跨职责 host contract。
+            self._specialize_function  # pyright: ignore[reportPrivateUsage]
+        )
+        record_generic_specialization = (
+            # 跨职责 host contract。
+            self._record_generic_specialization  # pyright: ignore[reportPrivateUsage]
+        )
+        function_may_raise_stop_iteration = (
+            # 跨职责 host contract。
+            self._function_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
+        )
+        function_key = (
+            # 跨职责 host contract。
+            self._function_key  # pyright: ignore[reportPrivateUsage]
+        )
+        summaries = (
+            # 跨职责 host contract。
+            self._summaries  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_callable_candidate = (
+            # 跨职责 host contract。
+            self._infer_callable_candidate  # pyright: ignore[reportPrivateUsage]
+        )
+        apply_summary_effects = (
+            # 跨职责 host contract。
+            self._apply_summary_effects  # pyright: ignore[reportPrivateUsage]
+        )
         current = env
         missing_definition = False
         for callable_id in sorted(callable_value.callable_ids):
@@ -152,12 +185,30 @@ class CallableValues:
         call_site: str | None = None,
         stop_iteration_only: bool = False,
     ) -> TypeEnv:
-        is_type_object_value = self._is_type_object_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_type_object_call_effects_named = self._apply_type_object_call_effects_named  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        type_object_value_name = self._type_object_value_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_unknown_external_call_effects = self._apply_unknown_external_call_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_mixed_type_object_invoke_effects = self._apply_mixed_type_object_invoke_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_callable_storage_effects = self._apply_callable_storage_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        is_type_object_value = (
+            # 跨职责 host contract。
+            self._is_type_object_value  # pyright: ignore[reportPrivateUsage]
+        )
+        apply_type_object_call_effects_named = (
+            # 跨职责 host contract。
+            self._apply_type_object_call_effects_named  # pyright: ignore[reportPrivateUsage]
+        )
+        type_object_value_name = (
+            # 跨职责 host contract。
+            self._type_object_value_name  # pyright: ignore[reportPrivateUsage]
+        )
+        apply_unknown_external_call_effects = (
+            # 跨职责 host contract。
+            self._apply_unknown_external_call_effects  # pyright: ignore[reportPrivateUsage]
+        )
+        apply_mixed_type_object_invoke_effects = (
+            # 跨职责 host contract。
+            self._apply_mixed_type_object_invoke_effects  # pyright: ignore[reportPrivateUsage]
+        )
+        apply_callable_storage_effects = (
+            # 跨职责 host contract。
+            self._apply_callable_storage_effects  # pyright: ignore[reportPrivateUsage]
+        )
         current = env
         if is_type_object_value(callable_value):
             return apply_type_object_call_effects_named(
@@ -189,7 +240,10 @@ class CallableValues:
             call_site=call_site,
             stop_iteration_only=stop_iteration_only,
         )
-        apply_callable_id_invoke_effects = self._apply_callable_id_invoke_effects  # pyright: ignore[reportPrivateUsage] 窄职责协作者
+        apply_callable_id_invoke_effects = (
+            # 窄职责协作者
+            self._apply_callable_id_invoke_effects  # pyright: ignore[reportPrivateUsage]
+        )
         current, missing_definition = apply_callable_id_invoke_effects(
             callable_value,
             arg_exprs,
@@ -233,8 +287,14 @@ class CallableValues:
         call_site: str | None = None,
         stop_iteration_only: bool = False,
     ) -> TypeEnv:
-        callable_signature_members = self._callable_signature_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_type_object_call_effects_named = self._apply_type_object_call_effects_named  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        callable_signature_members = (
+            # 跨职责 host contract。
+            self._callable_signature_members  # pyright: ignore[reportPrivateUsage]
+        )
+        apply_type_object_call_effects_named = (
+            # 跨职责 host contract。
+            self._apply_type_object_call_effects_named  # pyright: ignore[reportPrivateUsage]
+        )
         current = TypeEnv.unreachable()
         for typ in callable_signature_members(callable_value):
             if typ.kind != TypeKind.TYPE_OBJECT:
@@ -257,7 +317,10 @@ class CallableValues:
         return current
 
     def _is_type_object_value(self: _CallableValuesHost, value: AbstractValue) -> bool:
-        type_object_value_members = self._type_object_value_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_object_value_members = (
+            # 跨职责 host contract。
+            self._type_object_value_members  # pyright: ignore[reportPrivateUsage]
+        )
         if value.type_set.is_top or value.type_set.is_bottom:
             return False
         return bool(type_object_value_members(value))
@@ -297,15 +360,42 @@ class CallableValues:
         *,
         materialization_site: str | None = None,
     ) -> AbstractValue:
-        narrow_or_bind_args_for_params = self._narrow_or_bind_args_for_params  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        specialize_function = self._specialize_function  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        record_generic_specialization = self._record_generic_specialization  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        function_key = self._function_key  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        summaries = self._summaries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        active_summaries = self._active_summaries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        materialize_summary_return_for_call = self._materialize_summary_return_for_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        seeded_summary_keys = self._seeded_summary_keys  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        solve_function_summary = self._solve_function_summary  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        narrow_or_bind_args_for_params = (
+            # 跨职责 host contract。
+            self._narrow_or_bind_args_for_params  # pyright: ignore[reportPrivateUsage]
+        )
+        specialize_function = (
+            # 跨职责 host contract。
+            self._specialize_function  # pyright: ignore[reportPrivateUsage]
+        )
+        record_generic_specialization = (
+            # 跨职责 host contract。
+            self._record_generic_specialization  # pyright: ignore[reportPrivateUsage]
+        )
+        function_key = (
+            # 跨职责 host contract。
+            self._function_key  # pyright: ignore[reportPrivateUsage]
+        )
+        summaries = (
+            # 跨职责 host contract。
+            self._summaries  # pyright: ignore[reportPrivateUsage]
+        )
+        active_summaries = (
+            # 跨职责 host contract。
+            self._active_summaries  # pyright: ignore[reportPrivateUsage]
+        )
+        materialize_summary_return_for_call = (
+            # 跨职责 host contract。
+            self._materialize_summary_return_for_call  # pyright: ignore[reportPrivateUsage]
+        )
+        seeded_summary_keys = (
+            # 跨职责 host contract。
+            self._seeded_summary_keys  # pyright: ignore[reportPrivateUsage]
+        )
+        solve_function_summary = (
+            # 跨职责 host contract。
+            self._solve_function_summary  # pyright: ignore[reportPrivateUsage]
+        )
         narrowed_args = narrow_or_bind_args_for_params(function, args, arg_exprs, call_env)
         if narrowed_args is None:
             raise TypeFlowError(
@@ -355,12 +445,30 @@ class CallableValues:
         *,
         expected_return: str | None = None,
     ) -> AbstractValue:
-        callable_signature_members = self._callable_signature_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        prepare_callable_storage_args = self._prepare_callable_storage_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        callable_generic_name = self._callable_generic_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        annotation_members = self._annotation_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        bind_callable_generic_annotation = self._bind_callable_generic_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        substitute_callable_type_key = self._substitute_callable_type_key  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        callable_signature_members = (
+            # 跨职责 host contract。
+            self._callable_signature_members  # pyright: ignore[reportPrivateUsage]
+        )
+        prepare_callable_storage_args = (
+            # 跨职责 host contract。
+            self._prepare_callable_storage_args  # pyright: ignore[reportPrivateUsage]
+        )
+        callable_generic_name = (
+            # 跨职责 host contract。
+            self._callable_generic_name  # pyright: ignore[reportPrivateUsage]
+        )
+        annotation_members = (
+            # 跨职责 host contract。
+            self._annotation_members  # pyright: ignore[reportPrivateUsage]
+        )
+        bind_callable_generic_annotation = (
+            # 跨职责 host contract。
+            self._bind_callable_generic_annotation  # pyright: ignore[reportPrivateUsage]
+        )
+        substitute_callable_type_key = (
+            # 跨职责 host contract。
+            self._substitute_callable_type_key  # pyright: ignore[reportPrivateUsage]
+        )
         if callable_value.type_set.is_top:
             return AbstractValue.unknown(origin="invoke")
         result = TypeSet.bottom()
@@ -413,10 +521,22 @@ class CallableValues:
         *,
         stop_iteration_only: bool = False,
     ) -> TypeEnv:
-        callable_signature_members = self._callable_signature_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        prepare_callable_storage_args = self._prepare_callable_storage_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        callable_effects = self._callable_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_effect_set = self._apply_effect_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        callable_signature_members = (
+            # 跨职责 host contract。
+            self._callable_signature_members  # pyright: ignore[reportPrivateUsage]
+        )
+        prepare_callable_storage_args = (
+            # 跨职责 host contract。
+            self._prepare_callable_storage_args  # pyright: ignore[reportPrivateUsage]
+        )
+        callable_effects = (
+            # 跨职责 host contract。
+            self._callable_effects  # pyright: ignore[reportPrivateUsage]
+        )
+        apply_effect_set = (
+            # 跨职责 host contract。
+            self._apply_effect_set  # pyright: ignore[reportPrivateUsage]
+        )
         if callable_value.type_set.is_top:
             return env
         current = env
@@ -434,7 +554,10 @@ class CallableValues:
     def _callable_signature_accepts(
         self: _CallableValuesHost, typ: TypeKey, args: list[AbstractValue]
     ) -> bool:
-        prepare_callable_storage_args = self._prepare_callable_storage_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        prepare_callable_storage_args = (
+            # 跨职责 host contract。
+            self._prepare_callable_storage_args  # pyright: ignore[reportPrivateUsage]
+        )
         return prepare_callable_storage_args(typ, args, None, None) is not None
 
     def _prepare_callable_storage_args(
@@ -444,10 +567,22 @@ class CallableValues:
         arg_exprs: tuple[Expr, ...] | None,
         env: TypeEnv | None,
     ) -> tuple[list[AbstractValue], dict[str, TypeSet]] | None:
-        callable_generic_name = self._callable_generic_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        bind_callable_generic_annotation = self._bind_callable_generic_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        autobind_cref_type_arg = self._autobind_cref_type_arg  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        narrow_type_set_to_annotation = self._narrow_type_set_to_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        callable_generic_name = (
+            # 跨职责 host contract。
+            self._callable_generic_name  # pyright: ignore[reportPrivateUsage]
+        )
+        bind_callable_generic_annotation = (
+            # 跨职责 host contract。
+            self._bind_callable_generic_annotation  # pyright: ignore[reportPrivateUsage]
+        )
+        autobind_cref_type_arg = (
+            # 跨职责 host contract。
+            self._autobind_cref_type_arg  # pyright: ignore[reportPrivateUsage]
+        )
+        narrow_type_set_to_annotation = (
+            # 跨职责 host contract。
+            self._narrow_type_set_to_annotation  # pyright: ignore[reportPrivateUsage]
+        )
         coerce_numeric_value_to_declared_primitive = (
             self._coerce_numeric_value_to_declared_primitive  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         )

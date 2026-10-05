@@ -4727,3 +4727,8 @@ BasedPyright `0/0/0`，TypeFlow 全量单元 `2129 passed / 383 subtests`；全�
 2026-10-05 PRE-001 TypeFlow pattern/call/statement batch：十个 TypeFlow 模块的 host-contract 长赋值已按职责边界折行，
 并修复 3 处既有 pyright 注释归属；未改变 pattern/call/map/filter/statement/lvalue/named-call/dict-index 分派。目标
 compileall、Ruff、BasedPyright `0/0/0`，TypeFlow 全量单元 `2129 passed / 383 subtests`；全仓 strict 发现降至 `2,559`。
+
+2026-10-05 PRE-001 TypeFlow method/control/iterator/builtin batch：十个 TypeFlow 模块的 host-contract 长赋值已按职责
+边界折行并修复 25 处 pyright 注释归属；未改变 method/control/expected/iterator/type-object/builtin/sequence/binary/callable
+分派。目标 compileall、Ruff、BasedPyright `0/0/0`，TypeFlow 全量单元 `2129 passed / 383 subtests`；全仓 strict
+发现降至 `2,157`。
