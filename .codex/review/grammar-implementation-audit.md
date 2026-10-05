@@ -4261,3 +4261,10 @@ constructor call 的解析、参数 lower、ABI symbol、call/invoke 与 owned-a
 functions，root 仅保留兼容 wrapper；generic unwrap、class alias、keyword 补全、unwind/cleanup 与 MIR/LLVM ABI
 保持一致。compileall、Ruff、BasedPyright、compiler strict、feature ownership、scope constructor 与 exception
 constructor 回归均通过；三大 composition root 仍未完全收口。
+
+### 2026-10-05 PRE-010 TypeFlow callable-id invoke seam
+
+callable-id/lambda invoke specialization 已从通用 invoke 入口抽为显式协作者；候选排序、参数补全、capture env、
+callable-storage fallback、keyword 拒绝、invalid 参数诊断与 mixed type-object join 顺序保持一致。compileall、Ruff、
+精准回归 `146 passed / 5 subtests` 和完整 TypeFlow `2129 passed / 383 subtests` 通过，提交 `ee1ba92b`。该批次
+只关闭局部职责边界，不代表 TypeFlow 剩余大方法或三大 composition root 已全部收口。

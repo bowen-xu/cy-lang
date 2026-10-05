@@ -26,6 +26,8 @@
 
 > 追加快照（2026-10-05）：TypeFlow callable StopIteration 的 union method dispatch 已抽为 `_user_method_layers_may_raise_stop_iteration`，保留 builtin fallback、readonly/iterable consumption、static/receiver method、interface receiver、narrowing 与 StopIteration 短路；目标 compileall、Ruff、BasedPyright 通过，精准回归 `13 passed / 38 subtests`，TypeFlow 全量 `2129 passed / 383 subtests`，提交 `516b4668`，整体待办仍为 `302 / 310`。
 
+> 追加快照（2026-10-05）：TypeFlow callable-id/lambda invoke specialization 已抽为 `_infer_callable_id_invoke`，保留 callable-id 排序、参数补全、capture env、storage fallback、keyword 拒绝、invalid 参数诊断与 mixed type-object join；目标 compileall/Ruff 通过，精准回归 `146 passed / 5 subtests`，TypeFlow 全量 `2129 passed / 383 subtests`，提交 `ee1ba92b`。该局部批次未关闭宽泛的 TypeFlow 大方法条目，整体待办仍为 `302 / 310`。
+
 > 收口修正（2026-10-05）：调用展开计数器已改为显式 host collaborator，移除一处 pyright suppression；TypeFlow 方法依赖测试已对齐解耦后的非空图契约。两项精准回归 `12 passed / 42 subtests`，但最终全量门禁仍未完成。
 
 > MIR 批次进展（2026-10-05）：`MirLowerer` 已将四个已有 orchestrator 从兼容 mixin 继承链中提升为稳定协作者，root 仅保留显式 dispatch；MIR 全族 `281 passed / 247 subtests`，但 cleanup/EH/callable 等其余 lowering mixin 仍未完成全面迁移。
