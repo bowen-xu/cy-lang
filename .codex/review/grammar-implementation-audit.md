@@ -4495,3 +4495,7 @@ aggregation 和 symbol qualification 现在使用显式容器类型，并复用 
 
 2026-10-05 PRE-002 memory codegen contract cast cleanup：移除 memory metadata helper 中 4 处冗余对象转换，保留
 MIR payload 的形状检查；compileall、Ruff、BasedPyright `0/0/0`，feature ownership `2 passed`，提交 `92b35367`。
+
+2026-10-05 PRE-002 variant tuple lifecycle host contract：variant tuple cleanup 直接使用现有 host contract，删除重复
+局部 Protocol 并清除 4 条 protected-use warning；compileall、Ruff、BasedPyright `0/0/0`，variant/MIR 回归
+`17 passed / 33 subtests`，提交 `abbb60a5`。

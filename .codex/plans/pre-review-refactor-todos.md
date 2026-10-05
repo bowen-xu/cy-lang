@@ -25,6 +25,10 @@
 > 保留 MIR metadata 的运行时形状检查；compileall、Ruff、BasedPyright `0/0/0`，feature ownership 回归 `2 passed`，
 > 提交 `92b35367`。
 
+> 追加快照（2026-10-05）：`cyc/codegen/variant_codegen_tuple_lifecycle.py` 直接消费 `VariantCodegenHost` 的
+> 已声明 cleanup contract，移除重复的局部 Protocol 和 4 条 protected-use warning；variant/MIR 精准回归
+> `17 passed / 33 subtests`，compileall、Ruff、BasedPyright `0/0/0`，提交 `abbb60a5`。
+
 > 当前快照（2026-10-05）：实际勾选条目 `305 / 313`（约 `97.4%`）；本轮新增 summary iteration、type-object method
 > effects、user-method StopIteration、type-object identity refinement 与 tools gate seam 批次。TypeFlow 相关回归已全量
 > `2147 passed / 587 subtests`，`basedpyright tools` 为 `0 errors / 0 warnings / 0 notes`。剩余 8 项宏观架构/全仓类型门禁

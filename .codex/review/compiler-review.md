@@ -3927,6 +3927,13 @@ feature ownership 回归 `2 passed`，提交 `462a780b`；该批只减少静态�
 metadata 的运行时形状校验和 pointer/type contract。目标 compileall、Ruff、BasedPyright 全绿，feature ownership 回归
 `2 passed`，提交 `92b35367`。
 
+### 2026-10-05 PRE-002 variant tuple lifecycle host contract
+
+`cyc/codegen/variant_codegen_tuple_lifecycle.py` 改为直接消费 `VariantCodegenHost` 已声明的 tuple/variant cleanup
+contract，删除重复 `_TupleCleanupQueryHost` 局部协议；递归 cleanup 判定、tuple element 顺序、callable/owned cleanup
+语义和 ABI 均不变。目标 compileall、Ruff、BasedPyright 全绿，variant/MIR 回归 `17 passed / 33 subtests`，提交
+`abbb60a5`。
+
 ### 2026-10-05 PRE-010 TypeFlow summary/builtin long-method closure
 
 对 `typeflow` 中 summary/builtin/method/call/StopIteration 相关路径重新执行 AST 长函数审计；超过 100 行的剩余函数仅为
