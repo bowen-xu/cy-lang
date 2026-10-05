@@ -544,6 +544,16 @@ class DictViewMembershipLoweringOrchestrator(DictViewMembershipLoweringMixin):
             dict_var, value_type, idx_val
         )
 
+    def _lower_dict_view_step(
+        self,
+        step_block: MirBasicBlock,
+        idx_alloc: MirVar,
+        cond_label: str,
+    ) -> None:
+        """转发 dict-view scan 的 step block 发射能力。"""
+
+        self.host._lower_dict_view_step(step_block, idx_alloc, cond_label)
+
     def lower(
         self,
         expr: HirExpression,

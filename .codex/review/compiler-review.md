@@ -4317,3 +4317,10 @@ tools gate Ruff/BasedPyright `0/0/0`，相关 gate 精准回归 `9 passed / 52 s
 另将剩余真实超长诊断字符串拆为显式拼接，未改变推导结果、错误文案、gate schema 或 ABI。审计器单测 `12 passed`，
 全仓 strict `1008 modules / 0 findings`；TypeFlow compileall、Ruff、BasedPyright `0/0/0`，完整 TypeFlow
 `2129 passed / 383 subtests`。三大 composition root 完整迁移、`cyc/` 结构债务及 PRE-013 最终运行时门禁仍未完成。
+
+### 2026-10-05 PRE-004 MIR collaborator wrapper repair
+
+回归复核发现 tuple/dict-view composition-root 迁移遗漏了六个窄 host 转口；已补齐布尔组合、tuple operand/equality element
+和 dict-view step 的显式 forwarding。未改变 tuple membership、match 条件、dict-view scan、ownership 或 MIR ABI。目标
+Ruff、BasedPyright、compileall 通过；container + exception ABI 集成 `133 passed / 4 subtests`。完整 MirLowerer session/
+collaborator 迁移与 PRE-013 最终门禁仍未完成。

@@ -4776,3 +4776,8 @@ payload ownership、MIR/LLVM ABI 或 LLJIT/native IR 边界。compileall、Ruff�
 保留宽泛/无原因 ignore 的严格检查；剩余真实长字符串已拆分。审计器单测 `12 passed`，全仓 strict `1008 modules / 0 findings`，
 TypeFlow compileall/Ruff/BasedPyright `0/0/0`、全量单元 `2129 passed / 383 subtests`。该批次不改变语法单元、异常/cleanup、
 payload ownership、MIR/LLVM ABI 或 LLJIT/native IR；composition-root 解耦与最终全量门禁仍未完成。
+
+2026-10-05 PRE-004 MIR collaborator wrapper repair：补齐 tuple membership/match 所需布尔与 tuple operand/equality 转口，
+以及 dict-view membership 的 step block 转口；该修复保持语法单元职责边界、cleanup/ownership、MIR/LLVM ABI 和
+LLJIT/native IR 不变。静态检查通过，container + exception ABI 集成 `133 passed / 4 subtests`；完整 composition-root
+session/collaborator 迁移和最终全量门禁仍记录为未完成。

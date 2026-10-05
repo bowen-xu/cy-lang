@@ -6672,3 +6672,9 @@ PRE-013 最终门禁仍未完成。
 工具指令采用不可拆分内容例外；宽泛或无原因的 ignore 仍严格报错。剩余 15 条真实超长字符串已按相邻表达式拆分，
 未改变诊断文案、推导结果或 gate schema。审计器单测 `12 passed`，全仓 strict `1008 modules / 0 findings`，
 TypeFlow compileall/Ruff/BasedPyright `0/0/0`，TypeFlow `2129 passed / 383 subtests`。宏观解耦与 PRE-013 运行时门禁仍待完成。
+
+2026-10-05 PRE-004 MIR tuple/dict-view collaborator wrapper repair：回归复核发现 composition-root 迁移遗漏了
+`_const_bool_var`、`_and_bool_vars`、`_or_bool_vars`、`_lower_tuple_operand_addr`、`_load_tuple_equality_elem` 和
+dict-view `_lower_dict_view_step` 的窄转口；已由 `MirLowerer`/`DictViewMembershipLoweringOrchestrator` 显式转发，未改变
+tuple membership、match 条件、dict-view scan、ownership 或 MIR ABI。相关静态检查通过，container + exception ABI 集成
+`133 passed / 4 subtests`。
