@@ -1515,6 +1515,10 @@ host Protocol 继承声明，compileall/Ruff 通过，目标 BasedPyright 保持
 副作用的调用显式消费返回值；目标 Ruff/compileall 通过，精准回归 `30 passed / 44 subtests`，不改变循环 CFG、cleanup、payload
 ownership 或 MIR/LLVM ABI。
 
+2026-10-06 PRE-001 MIR unused-parameter contract batch：将 17 个确实不参与逻辑的 fragment 参数改为下划线命名，保留
+Protocol property setter 的 `value` 名称以维持继承契约；目标 BasedPyright `0 errors`、Ruff/compileall 通过，精准回归
+`30 passed / 44 subtests`。
+
 2026-10-05 PRE-002 MIR tuple metadata typing：tuple loop/subscript 的 callable-storage child ABI 列表已声明显式元素类型，
 消除 10 条 Unknown 类型诊断；compileall、Ruff、目标 BasedPyright error gate 与 `171 passed / 21 subtests` 的 MIR 精准
 回归通过。payload ownership、CFG、MIR/LLVM ABI 保持不变；其余 MIR protected-use、composition-root/session 与 PRE-013

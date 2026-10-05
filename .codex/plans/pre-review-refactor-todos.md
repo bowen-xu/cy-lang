@@ -25,6 +25,10 @@
 > 的调用显式消费返回值，避免把 ABI helper 的返回契约误报为未使用；目标 Ruff、compileall 通过，MIR 精准回归
 > `30 passed / 44 subtests`。不改变循环 CFG、cleanup、payload ownership 或 ABI。
 
+> 2026-10-06 MIR unused-parameter contract batch：将 17 个确实不参与逻辑的 fragment 参数改为下划线命名，保留 Protocol
+> property setter 的 `value` 名称以维持继承契约；MIR BasedPyright 保持 `0 errors`，unused-parameter 从 33 降至 16，目标
+> Ruff/compileall 通过，精准回归 `30 passed / 44 subtests`。
+
 > 追加验证快照（2026-10-05）：全量 `tests/unit` 首次长跑在 `1922 passed / 1367 subtests` 后，命中
 > `test_mir_lower_dependencies` 对 `cyc/mir/lower.py` 中五处 tuple collaborator 私有调用的结构门禁；已将这些调用提升为
 > `TupleLoweringOrchestrator` 的公开职责方法，移除 root 中的 pyright suppression。目标 compileall、Ruff、BasedPyright、
