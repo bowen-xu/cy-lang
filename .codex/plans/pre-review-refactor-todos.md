@@ -6692,3 +6692,9 @@ tuple membership、match 条件、dict-view scan、ownership 或 MIR ABI。相�
 2026-10-05 PRE-013 relevant regression snapshot：静态 compileall、dependency/feature/ownership gate 均通过；相关 MIR EH、
 exception、container、vref、ABI 与 LLJIT backend 回归 `1090 passed / 146 subtests`。全量 `tests/unit` 收集到 `4580` 项，
 直接运行长期无输出后中止，故仍记录为未完成长测，不宣称全量 unit 全绿。
+
+2026-10-05 PRE-002 MIR tuple host-contract typing repair：补齐 `tuple_index_loops` 对 scope/body lowering 能力的显式
+TYPE_CHECKING contract，并移除不成立的 `@override` 标注；动态 tuple subscript 在消费 callable-storage metadata 前
+显式要求已解析结果类型。该批次未改变 tuple loop/subscript CFG、payload ownership、cleanup 或 MIR/LLVM ABI；目标文件
+compileall、Ruff、BasedPyright error gate 通过，相关 MIR lower/lvalue/EH 回归 `171 passed / 21 subtests`。这些修改仅
+收窄静态职责边界，不关闭 `cyc/` 全量类型债务、完整 composition-root session 迁移或 PRE-013 最终长测。

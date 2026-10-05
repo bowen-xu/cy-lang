@@ -4794,3 +4794,8 @@ container、vref、ABI 与 LLJIT backend 回归 `1090 passed / 146 subtests`；�
 2026-10-05 PRE-013 unit tail compatibility repair：后半段 unit 重跑 `2660 passed / 790 subtests`。期间定位到
 `cyc.hir.modules.TypeInferrer` 旧 patch seam 缺失，已恢复兼容导出；不改变 semantic-analysis factory、HIR 推导顺序或语法单元
 行为。前半段与后半段证据均已记录，但统一入口全量 unit 和最终 ABI/LLJIT/native 门禁仍未宣称完成。
+
+2026-10-05 PRE-002 MIR tuple host-contract typing repair：补齐 tuple index loop 的 scope/body lowering 静态 contract，并在
+动态 tuple subscript 的 callable-storage 分析前拒绝未解析结果类型。该修复仅强化语法单元之间的输入契约，保留 tuple
+loop/subscript 的 CFG、cleanup、payload ownership 和 ABI 边界；compileall、Ruff、目标 BasedPyright error gate 与
+`171 passed / 21 subtests` 的 MIR 精准回归通过。全仓类型债务、composition-root 完整 session 迁移和最终运行时门禁仍记录为未完成。
