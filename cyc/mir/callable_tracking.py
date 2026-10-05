@@ -97,9 +97,13 @@ class CallableTrackingMixin:
 
         # 第一步：声明建立新绑定；赋值更新已解析出的目标 storage 类别。
         if isinstance(stmt, HirVarDecl):
-            self._update_clean_callable_decl_context(stmt, context)
+            self._update_clean_callable_decl_context(  # pyright: ignore[reportPrivateUsage]  # 跨职责 host contract
+                stmt, context
+            )
         elif isinstance(stmt, HirAssign) and isinstance(stmt.target, HirNameRef):
-            self._update_clean_callable_assignment_context(stmt, context)
+            self._update_clean_callable_assignment_context(  # pyright: ignore[reportPrivateUsage]  # 跨职责 host contract
+                stmt, context
+            )
 
         # 第二步：容器上下文稳定后，再更新顶层 callable 名称。
         self._update_clean_callable_names_from_stmt(

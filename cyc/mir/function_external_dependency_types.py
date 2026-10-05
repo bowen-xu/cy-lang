@@ -50,7 +50,7 @@ def collect_external_dependency_value_type_origins(
         origin_module: str | None,
         in_runtime_container: bool = False,
     ) -> None:
-        typ = host._canonical_type(typ)
+        typ = host._canonical_type(typ)  # pyright: ignore[reportPrivateUsage]  # 跨职责 host contract
         if typ is None or origin_module is None:
             return
         if isinstance(typ, HirUnresolvedType):
@@ -144,7 +144,9 @@ def collect_external_dependency_value_type_origins(
     for decl in hir_module.declarations:
         if not isinstance(
             decl, HirFunction
-        ) or not host._should_externalize_imported_dependency(decl):
+        ) or not host._should_externalize_imported_dependency(  # pyright: ignore[reportPrivateUsage]  # 跨职责 host contract
+            decl
+        ):
             continue
         origin_module = decl.provenance.origin_module_name
         collect_type(

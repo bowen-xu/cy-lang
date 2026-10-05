@@ -50,6 +50,12 @@ if TYPE_CHECKING:
     ):
         """声明 call fragment 同时消费 expression 与 attribute-call 能力。"""
 
+        @property
+        @override
+        def _current_block(self) -> MirBasicBlock: ...
+        @_current_block.setter
+        def _current_block(self, value: MirBasicBlock) -> None: ...
+
 else:
 
     class _CallExpressionLoweringHost:
@@ -65,6 +71,12 @@ class CallExpressionLoweringMixin(
     """Lower direct calls, method calls, constructors, and call-like deref."""
 
     if TYPE_CHECKING:
+
+        @property
+        @override
+        def _current_block(self) -> MirBasicBlock: ...
+        @_current_block.setter
+        def _current_block(self, value: MirBasicBlock) -> None: ...
 
         @override
         def _lower_builtin_call_expr(
