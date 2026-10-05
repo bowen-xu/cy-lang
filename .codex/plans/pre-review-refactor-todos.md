@@ -6767,3 +6767,5 @@ protected-use 库存、完整 composition-root/session 迁移和 PRE-013 最终�
 > dispatch；旧 mixin 作为兼容内核保留，未把这三项误报为完整 composition-root 解耦。scope/container/reflection `462 passed`、
 > heap-lifecycle/scope `46 passed`、scope/container `82 passed`；strict coding `1008 / 0`、dependency `613 / 2321 / 0 SCC`、
 > feature ownership 通过，MIR `0 errors / 1618 warnings`（protected-use/unused parameter 库存仍记录为未完成）。
+> 2026-10-06 dispatch seam regression gate：scope/container/reflection `462 passed`，MIR EH/exception/vref/heap
+> `675 passed / 39 subtests`；保留 full unit、LLJIT/native 和完整 composition-root/session 待办，不宣称目标完成。

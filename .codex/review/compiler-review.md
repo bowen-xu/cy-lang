@@ -4475,3 +4475,9 @@ BasedPyright error gate 通过，heap-lifecycle 与 scope 相关精准回归 `46
 初始化和 cleanup 仍由原 mixin 兼容内核执行。目标 compileall、Ruff、BasedPyright error gate 通过，scope/container 精准
 回归 `82 passed`；未改变声明存储、所有权转移、异常 cleanup 或 MIR/LLVM ABI。完整 composition-root 迁移和 PRE-013 最终
 门禁仍未完成。
+
+### 2026-10-06 PRE-013 dispatch-batch regression gate
+
+三项入口 seam 完成后复跑 scope/container/reflection `462 passed`，并运行 MIR EH、exception、vref、heap lifecycle 回归
+`675 passed / 39 subtests`。结果保持 zero-cost EH、payload ownership、cleanup 顺序及 MIR/LLVM ABI 不变；composition-root
+完整 session 迁移、手写 Python 全量 BasedPyright warnings 与全量 unit/LLJIT 最终门禁仍未关闭。
