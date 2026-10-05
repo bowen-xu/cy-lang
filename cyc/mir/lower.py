@@ -102,8 +102,7 @@ from cyc.mir.ir import (
 from cyc.mir.lifetimes import LifetimeLoweringMixin
 from cyc.mir.list_membership import (
     ListMembershipLoweringHost,
-    ListMembershipLoweringMixin,
-    lower_list_membership,
+    ListMembershipLoweringOrchestrator,
 )
 from cyc.mir.loops import LoopLoweringMixin
 from cyc.mir.lower_aggregate_returns import (
@@ -159,7 +158,6 @@ class MirLowerer(
     ExpressionLoweringMixin,
     FunctionLoweringMixin,
     GlobalVariableLoweringMixin,
-    ListMembershipLoweringMixin,
     LifetimeLoweringMixin,
     LoopLoweringMixin,
     LvalueLoweringMixin,
@@ -184,6 +182,7 @@ class MirLowerer(
     _container_return_orchestrator: ContainerReturnLoweringOrchestrator
     _aggregate_return_orchestrator: AggregateReturnLoweringOrchestrator
     _function_param_orchestrator: FunctionParamLoweringOrchestrator
+    _list_membership_orchestrator: ListMembershipLoweringOrchestrator
 
     def _lower_array_membership(
         self,
@@ -206,7 +205,6 @@ class MirLowerer(
         host = cast(ContainsCallLoweringHost, cast(object, self))
         return lower_builtin_contains_method_call(host, expr)
 
-    @override
     def _lower_list_membership(
         self,
         list_expr: HirExpression,
@@ -215,8 +213,9 @@ class MirLowerer(
     ) -> MirVar:
         """通过显式 list-membership collaborator lower list membership。"""
 
-        host = cast(ListMembershipLoweringHost, cast(object, self))
-        return lower_list_membership(host, list_expr, needle_expr, list_type)
+        return self._list_membership_orchestrator.lower(
+            list_expr, needle_expr, list_type
+        )
 
     @override
     def _lower_dict_view_membership(
@@ -561,6 +560,9 @@ class MirLowerer(
         )
         self._function_param_orchestrator = FunctionParamLoweringOrchestrator(
             cast(FunctionLoweringHost, cast(object, self))
+        )
+        self._list_membership_orchestrator = ListMembershipLoweringOrchestrator(
+            cast(ListMembershipLoweringHost, cast(object, self))
         )
         # HIR 已完成语义解析后 effect 不再变化；按 function identity 缓存根查询，
         # 避免 eligibility 与各 lowering consumer 重复遍历同一调用图。

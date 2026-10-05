@@ -4153,3 +4153,12 @@ feature host 方法交集的窄 method-override 边界。MIR cleanup range 写�
 facade property 实现细节。未修改 block 顺序、zero-cost EH、payload ownership、cleanup 或 LLVM ABI。compiler coding-standard
 strict 为 `613 modules / 0 findings`，目标 codegen BasedPyright `0 errors / 0 warnings / 0 notes`，codegen/MIR cleanup/EH 回归
 `1022 passed / 90 subtests`。完整三大 composition root collaborator 迁移仍保留为未完成项。
+
+### 2026-10-05 PRE-004 list membership composition-root dispatch
+
+`ListMembershipLoweringMixin` 已从 `MirLowerer` 的直接继承链移出，改由稳定的
+`ListMembershipLoweringOrchestrator(host)` 持有 list scan 实现；兼容 mixin 仅作为 collaborator 的实现承载，root 只保留
+`_lower_list_membership` 显式 dispatch。list CFG、元素比较、cleanup/ownership 和 ABI metadata 行为保持不变；目标
+compileall、Ruff 通过，MIR lower dependency/EH/expression 回归 `160 passed / 21 subtests`。该模块仍有既有
+protected-use BasedPyright warning 库存（`0 errors / 54 warnings`），不宣称全量 warning 门禁完成；其他 lowering family
+仍待迁移。

@@ -21,6 +21,12 @@
 > 为 `0 errors / 0 warnings / 0 notes`，受影响 codegen/MIR cleanup/EH 回归 `1022 passed / 90 subtests`。剩余 5 个宏观
 > 条目及 `308 / 313` 完成率不变。
 
+> MIR membership composition-root 批次已将 `ListMembershipLoweringMixin` 从 `MirLowerer` 继承链移出，改为稳定的
+> `ListMembershipLoweringOrchestrator(host)`；兼容 mixin 仅作为 orchestrator 的实现承载，root 只保留显式 dispatch。
+> list scan 的 CFG、element comparison、ownership 与 ABI metadata 行为未变；compileall/Ruff 通过，MIR dependency/EH/
+> expression 回归 `160 passed / 21 subtests`。该文件当前仍有既有 protected-use BasedPyright warning 库存（0 errors），
+> 不将其误报为全量 warning 门禁完成；其余 lowering family 仍待迁移。
+
 > 当前核对快照（2026-10-05，semantic-root typing batch 后）：实际勾选条目 `306 / 313`
 > （约 `97.8%`），剩余 7 项集中在 `cyc/` 余下签名/Unknown、TypeInferrer/MirLowerer/LLVMCodeGen
 > 的完整职责闭包、facade 自调用边界、tools lifecycle 拆分和手写 Python 全量 BasedPyright 门禁。

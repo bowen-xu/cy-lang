@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Protocol, TypedDict, cast, override
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Protocol, TypedDict, cast
 
 from cyc.hir.nodes import (
     HirExpression,
@@ -15,11 +16,11 @@ from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 if TYPE_CHECKING:
     from cyc.mir.ir import MirBasicBlock, MirFunction
-    from cyc.mir.lower_host import LoweringHost
 
 __all__: list[str] = [
     "ListMembershipLoweringHost",
     "ListMembershipLoweringMixin",
+    "ListMembershipLoweringOrchestrator",
     "lower_list_membership",
 ]
 
@@ -36,16 +37,20 @@ class _ListMembershipBlocks(TypedDict):
 
 if TYPE_CHECKING:
 
-    class ListMembershipLoweringHost(LoweringHost, Protocol):
+    class ListMembershipLoweringHost(Protocol):
         """声明 list membership fragment 消费的 lowering 能力。"""
 
-        _current_func: MirFunction
         @property
-        @override
+        def _current_func(self) -> MirFunction: ...
+        @property
         def _current_block(self) -> MirBasicBlock: ...
         @_current_block.setter
         def _current_block(self, value: MirBasicBlock) -> None: ...
         def _set_current_block(self, block: MirBasicBlock) -> None: ...
+
+        def _lower_expr(
+            self, expression: HirExpression
+        ) -> tuple[MirVar, HirType | None]: ...
 
         def _zero_value(self, function: object, value_type: HirType | None) -> MirVar: ...
         def _alloc_zeroed_membership_slot(self, name: str, typ: HirType) -> MirVar: ...
@@ -378,3 +383,43 @@ class ListMembershipLoweringMixin:
             )
         )
         return result
+
+
+@dataclass(slots=True)
+class ListMembershipLoweringOrchestrator(ListMembershipLoweringMixin):
+    """拥有 list membership scan，并把状态访问转发到显式 lowering host。"""
+
+    host: _ListMembershipHost
+
+    @property
+    def _current_func(self) -> MirFunction:
+        return self.host._current_func
+
+    @property
+    def _current_block(self) -> MirBasicBlock:
+        return self.host._current_block
+
+    @_current_block.setter
+    def _current_block(self, value: MirBasicBlock) -> None:
+        self.host._current_block = value
+
+    def _set_current_block(self, block: MirBasicBlock) -> None:
+        self.host._set_current_block(block)
+
+    def _zero_value(self, function: object, value_type: HirType | None) -> MirVar:
+        return self.host._zero_value(function, value_type)
+
+    def _lower_expr(
+        self, expression: HirExpression
+    ) -> tuple[MirVar, HirType | None]:
+        return self.host._lower_expr(expression)
+
+    def lower(
+        self,
+        list_expr: HirExpression,
+        needle_expr: HirExpression,
+        list_type: HirListType,
+    ) -> MirVar:
+        """降低 list membership，并保持 root 只负责显式 dispatch。"""
+
+        return lower_list_membership(self, list_expr, needle_expr, list_type)
