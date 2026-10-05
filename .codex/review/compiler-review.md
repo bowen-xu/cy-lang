@@ -3786,3 +3786,10 @@ session 和 composition-root 解耦仍未完成。
 property/override 与跨职责 protected-use 原因，消除 5 条静态 warning；不改变 call/invoke、clean callable storage 或
 external dependency 分析语义。目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，相关结构与 container
 回归 `144 passed / 117 subtests` 通过，提交 `c0384c4f`；其余 MIR warning、lowering session 和 composition-root 解耦仍未完成。
+
+### 2026-10-05 PRE-002 MIR control-flow state contracts
+
+为 `control_flow.py` 补充 `_current_block` contract、`failed_conditions` 精确类型和静态 lowering/loop cleanup 的显式
+结果消费，移除已确定类型的冗余 `isinstance`；消除 14 条静态 warning，不改变 if/while/match narrowing、cleanup 或 EH
+行为。compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，MIR/EH/control-flow 相关回归 `152 passed /
+2 subtests` 通过，提交 `712af8bc`；其余 MIR warning、lowering session 和 composition-root 解耦仍未完成。
