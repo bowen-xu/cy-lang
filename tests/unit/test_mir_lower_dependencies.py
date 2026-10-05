@@ -180,6 +180,13 @@ class MirLowerDependencyTests(unittest.TestCase):
             TupleLoweringOrchestrator,
         )
 
+    def test_global_and_variable_lowering_are_not_root_mixins(self) -> None:
+        """module-global 与 variable kernel 不得重新挂回 composition root MRO。"""
+
+        base_names = {base.__name__ for base in MirLowerer.__mro__}
+        self.assertNotIn("GlobalVariableLoweringMixin", base_names)
+        self.assertNotIn("VariableLoweringMixin", base_names)
+
     def test_module_declaration_indexes_are_owned_by_session(self) -> None:
         """模块声明索引应通过显式 session 暴露给 feature fragments。"""
 
