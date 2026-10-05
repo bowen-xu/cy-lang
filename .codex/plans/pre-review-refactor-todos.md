@@ -6255,6 +6255,11 @@ helper 调用显式消费返回的 LLVM function value；声明顺序、符号�
 compileall、Ruff、BasedPyright `0/0/0`，LLVM type/EH/IR factory/vref structure 回归 `27 passed / 66 subtests`。
 该批只清除静态结果消费噪声，codegen facade 解耦仍未完成。
 
+2026-10-05 PRE-002 vref dispatch builder-result boundary：type-object static dispatch、constructor dispatch 与 result
+layout 三个职责模块共 36 个 IR builder/var-binding 调用改为显式消费返回值；扫描、trap、unwind、owned-result cleanup、
+table layout 与 LLVM ABI 不变。目标 compileall、Ruff、BasedPyright `0/0/0`，vref table structure `8 passed / 22 subtests`。
+该批继续减少 `cyc/` 类型债务，但不宣称 codegen facade/session 已完成。
+
 2026-10-05 PRE-011 tools compiler runtime gate seam：将保留给结构测试的 `_read_gate_source` pyright suppression 移到函数
 定义行并保留中文原因，修复全量 `basedpyright tools` 的 2 条 warning；目标 compileall、Ruff、BasedPyright 全绿，gate seam
 精准回归 `10 passed / 63 subtests`，提交 `a3f42a6d`。

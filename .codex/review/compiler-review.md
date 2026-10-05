@@ -3984,6 +3984,11 @@ compileall、Ruff、BasedPyright `0/0/0`，vref table structure `8 passed / 22 s
 消费；不改变 runtime symbol、声明顺序、参数/返回 ABI 或 EH extern 集合。目标 compileall、Ruff、BasedPyright `0/0/0`，
 LLVM type/EH/IR factory/vref structure 回归 `27 passed / 66 subtests`。该批为局部静态清理，不等同于 codegen facade 完整解耦。
 
+2026-10-05 PRE-002 vref dispatch builder-result boundary：static/constructor/result-layout dispatch 的 36 个 IR
+builder 与 var-binding 返回值已显式消费；扫描顺序、trap/unwind、owned-result lifecycle、table layout 和 ABI 不变。
+目标 compileall、Ruff、BasedPyright `0/0/0`，vref table structure `8 passed / 22 subtests`。完整 codegen facade/session
+解耦仍列为未完成。
+
 ### 2026-10-05 PRE-010 TypeFlow summary/builtin long-method closure
 
 对 `typeflow` 中 summary/builtin/method/call/StopIteration 相关路径重新执行 AST 长函数审计；超过 100 行的剩余函数仅为
