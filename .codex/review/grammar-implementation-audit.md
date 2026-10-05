@@ -4503,3 +4503,7 @@ MIR payload 的形状检查；compileall、Ruff、BasedPyright `0/0/0`，feature
 2026-10-05 PRE-002 dict runtime operations host contract：dict set helper 直接使用既有 host contract，删除重复局部
 Protocol 并清除 5 条 protected-use warning；compileall、Ruff、BasedPyright `0/0/0`，dict/container 回归
 `14 passed / 23 subtests`，提交 `f8ef0fcd`。
+
+2026-10-05 PRE-002 container cleanup free-dispatch host contract：cleanup free helper 直接使用既有 host contract，删除
+重复局部 Protocol 并清除 7 条 protected-use warning；compileall、Ruff、BasedPyright `0/0/0`，cleanup/container 回归
+`16 passed / 33 subtests`，提交 `1df982ef`。

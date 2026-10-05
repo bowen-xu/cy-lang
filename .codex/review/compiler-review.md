@@ -3941,6 +3941,13 @@ lookup、call 和 dict-set contract，删除重复 `_DictSetHost` 局部协议�
 runtime ABI 均不变。目标 compileall、Ruff、BasedPyright 全绿，dict/container 回归 `14 passed / 23 subtests`，提交
 `f8ef0fcd`。
 
+### 2026-10-05 PRE-002 container cleanup free-dispatch host contract
+
+`cyc/codegen/container_cleanup_free_dispatch.py` 直接消费 `ContainerCleanupHost` 已声明的 element destructor、global
+lookup、coercion、pointer 和 call contract，删除重复 `_ContainerFreeHost` 局部协议；list/dict free 的 destructor 顺序、
+runtime symbol 和 ABI 均不变。目标 compileall、Ruff、BasedPyright 全绿，cleanup/container 回归 `16 passed / 33 subtests`，
+提交 `1df982ef`。
+
 ### 2026-10-05 PRE-010 TypeFlow summary/builtin long-method closure
 
 对 `typeflow` 中 summary/builtin/method/call/StopIteration 相关路径重新执行 AST 长函数审计；超过 100 行的剩余函数仅为
