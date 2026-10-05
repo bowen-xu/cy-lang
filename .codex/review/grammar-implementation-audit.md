@@ -4906,3 +4906,7 @@ catch/payload 其余 fragments 与完整 session owner 仍列为未完成。
 `1026 files / 0 errors / 1597 warnings`，其中 `1595` 条 protected-use 仍是 MirLowerer composition-root/session 架构债务，
 生成 Unicode 数据的 `2` 条 Unknown 明确排除；scope/heap-lifecycle 回归 `282 passed`。本批不改变语法单元行为、zero-cost EH、
 cleanup、payload ownership 或 MIR/LLVM ABI。
+2026-10-06 PRE-004 lifetime kernel dispatch tightening：lifetime orchestrator 直接调用窄 host contract 的 `del/new` kernel，
+消除经 root 公开入口的反向回跳；兼容 mixin 与 array/object cleanup kernel 暂保留，未宣称完整 composition-root 迁移。目标
+compileall、Ruff、BasedPyright error gate 通过，scope/heap-lifecycle `282 passed`，zero-cost cleanup、payload ownership 与 ABI
+保持不变。

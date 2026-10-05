@@ -4533,3 +4533,10 @@ callable ownership kernel 与完整 session migration 仍未完成。
 compileall、Ruff、BasedPyright 均通过；全量手写源码 BasedPyright 达到 `1026 files / 0 errors / 1597 warnings`，剩余
 `1595` 条为 root/session protected-use 架构库存，另有生成 Unicode 数据的 `2` 条 Unknown（按规则不计入手写类型债务）。
 scope 与 heap-lifecycle 精准回归 `282 passed`；未改变 lifetime construction、zero-cost cleanup、payload ownership 或 ABI。
+
+### 2026-10-06 PRE-004 lifetime kernel dispatch tightening
+
+`LifetimeLoweringOrchestrator` 的 `del/new` 入口改为直接调用 lifetime kernel 的窄 host contract，不再经 root 的公开
+`lower_del/lower_new_expr` 反向回跳；root 仍只负责语法单元入口 dispatch，兼容 mixin 保留以承载 array/object cleanup kernel。
+compileall、Ruff、BasedPyright error gate 通过，scope/heap-lifecycle 回归 `282 passed`；未改变 placement construction、
+constructor unwind、zero-cost cleanup、payload ownership 或 MIR/LLVM ABI。

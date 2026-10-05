@@ -6803,3 +6803,6 @@ protected-use 库存、完整 composition-root/session 迁移和 PRE-013 最终�
 > 窄规则收口，lifetime `del/new` 入口的 Unknown member/return 边界已收窄。compileall、Ruff、BasedPyright 目标检查通过；全量
 > 手写源码 `1026 files / 0 errors / 1597 warnings`，其中 `1595` 条 protected-use 仍属于 root/session 解耦债务，生成 Unicode
 > 数据 2 条 Unknown 不计入人工类型债务；scope/heap-lifecycle `282 passed`。因此完整 session/collaborator 和最终全量门禁仍未完成。
+> 2026-10-06 PRE-004 lifetime kernel dispatch tightening：`LifetimeLoweringOrchestrator` 已改为直接调用窄 host contract 的
+> `del/new` kernel，避免 root 公开入口反向回跳；兼容 lifetime mixin 仍保留，未将此批误报为完整 composition-root/session
+> 迁移。目标 compileall、Ruff、BasedPyright error gate 与 scope/heap-lifecycle `282 passed` 通过。
