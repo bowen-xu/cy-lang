@@ -413,7 +413,7 @@ class HirBuilder(
         )
 
     def _visit_params(self, ctx: CyParser.ParamsContext | None) -> list[HirParam]:
-        params = []
+        params: list[HirParam] = []
         if ctx:
             for child in ctx.getChildren():
                 ctype = type(child).__name__
@@ -455,7 +455,7 @@ class HirBuilder(
     ) -> HirFunction:
         name = self._name_text(ctx, 0)
 
-        generics = []
+        generics: list[HirGenericParam] = []
         gp = ctx.generic_params()
         if gp:
             generics = self._visit_generic_params(gp)
@@ -495,7 +495,7 @@ class HirBuilder(
     def _visit_generic_params(
         self, ctx: CyParser.Generic_paramsContext
     ) -> list[HirGenericParam]:
-        result = []
+        result: list[HirGenericParam] = []
         generic_params = cast(
             list[CyParser.Generic_paramContext], cast(object, ctx.generic_param())
         )
@@ -561,11 +561,10 @@ class HirBuilder(
         name = self._name_text(ctx, 0)
         decorator_calls = self._decorator_calls(ctx)
         decorators = [d.name for d in decorator_calls]
-        generics = []
+        generics: list[HirGenericParam] = []
         generic_ctx = ctx.generic_params()
         if generic_ctx is not None:
             generics = self._visit_generic_params(generic_ctx)
-        base_types = []
         base_types = ctx.type_expr()
         if base_types and not isinstance(base_types, list):
             base_types = [base_types]
@@ -586,7 +585,7 @@ class HirBuilder(
     ) -> list[HirNode]:
         if not ctx:
             return []
-        members = []
+        members: list[HirNode] = []
         for child in ctx.getChildren():
             if type(child).__name__ != "Class_memberContext":
                 continue
@@ -597,5 +596,5 @@ class HirBuilder(
                 continue
             stmt = member.stmt()
             if stmt is not None:
-                members.append(self.visit(stmt))
+                members.append(cast(HirNode, self.visit(stmt)))
         return [member for member in members if member is not None]

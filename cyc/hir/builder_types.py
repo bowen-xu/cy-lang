@@ -131,7 +131,10 @@ class TypeBuilderMixin(_TypeBuilderHostBase):
             return HirUnresolvedType(name="?")
 
         text = ctx.getText()
-        type_exprs = ctx.type_expr()
+        type_exprs = cast(
+            CyParser.Type_exprContext | list[CyParser.Type_exprContext] | None,
+            ctx.type_expr(),
+        )
         if type_exprs is None:
             type_exprs = []
         elif not isinstance(type_exprs, list):
@@ -218,7 +221,12 @@ class TypeBuilderMixin(_TypeBuilderHostBase):
         ctx: CyParser.Type_primaryContext | CyParser.Type_alias_type_primaryContext,
     ) -> HirType:
         text = ctx.getText()
-        constraints = ctx.associated_type_constraint()
+        constraints = cast(
+            CyParser.Associated_type_constraintContext
+            | list[CyParser.Associated_type_constraintContext]
+            | None,
+            ctx.associated_type_constraint(),
+        )
         if constraints and not isinstance(constraints, list):
             constraints = [constraints]
         if constraints:
@@ -234,7 +242,10 @@ class TypeBuilderMixin(_TypeBuilderHostBase):
                 name=name,
                 associated_types=associated_types,
             )
-        type_args = ctx.type_expr()
+        type_args = cast(
+            CyParser.Type_exprContext | list[CyParser.Type_exprContext] | None,
+            ctx.type_expr(),
+        )
         if type_args and not isinstance(type_args, list):
             type_args = [type_args]
         if type_args:

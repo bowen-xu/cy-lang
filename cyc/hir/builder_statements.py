@@ -109,7 +109,7 @@ class StatementBuilderMixin(_StatementBuilderHostBase):
         if not ctx:
             return []
 
-        stmts = []
+        stmts: list[HirStatement] = []
         for child in ctx.getChildren():
             if type(child).__name__ != "StmtContext":
                 continue
@@ -121,7 +121,7 @@ class StatementBuilderMixin(_StatementBuilderHostBase):
             elif _is_else_stmt(node):
                 self._merge_else(stmts, node)
             else:
-                stmts.append(node)
+                stmts.append(cast(HirStatement, node))
         return stmts
 
     def visitSuite(self, ctx: CyParser.SuiteContext) -> list[HirStatement]:
@@ -405,7 +405,7 @@ class StatementBuilderMixin(_StatementBuilderHostBase):
         except_contexts = ctx.except_clause()
         if not isinstance(except_contexts, list):
             except_contexts = [except_contexts] if except_contexts else []
-        except_clauses = []
+        except_clauses: list[tuple[str, str | None, list[HirStatement]]] = []
         for except_ctx in except_contexts:
             names = self._names(except_ctx)
             exc_type = _text(names[0]) if names else "BaseException"
@@ -413,7 +413,7 @@ class StatementBuilderMixin(_StatementBuilderHostBase):
             except_clauses.append(
                 (exc_type, as_name, self._visit_block(except_ctx.block()))
             )
-        finally_body = []
+        finally_body: list[HirStatement] = []
         finally_clause = ctx.finally_clause()
         if finally_clause is not None:
             finally_block = finally_clause.block()

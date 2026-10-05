@@ -305,7 +305,7 @@ class ExpressionBuilderMixin(
             exprs = self._expr_list(
                 self._required_context(ctx.dict_literal(), "dict literal")
             )
-            entries = []
+            entries: list[tuple[HirExpression, HirExpression]] = []
             for i in range(0, len(exprs), 2):
                 if i + 1 < len(exprs):
                     entries.append(
@@ -348,7 +348,7 @@ class ExpressionBuilderMixin(
         )
 
     def _visit_lambda(self, ctx: CyParser.Lambda_exprContext) -> HirNameRef:
-        params = []
+        params: list[HirParam] = []
         if ctx.lambda_params():
             params_ctx = ctx.lambda_params()
             param_nodes = _many(params_ctx.lambda_param()) if params_ctx else ()
@@ -441,9 +441,9 @@ class ExpressionBuilderMixin(
     ) -> HirArgList:
         if not ctx:
             return HirArgList()
-        args = []
-        kwargs = {}
-        kw_unpack_args = []
+        args: list[HirExpression] = []
+        kwargs: dict[str, HirExpression] = {}
+        kw_unpack_args: list[HirKwStarArg] = []
         arguments = _many(ctx.argument())
         for arg in arguments:
             if type(arg).__name__ == "KeywordArgumentContext":
