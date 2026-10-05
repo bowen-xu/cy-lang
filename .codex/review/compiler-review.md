@@ -3975,6 +3975,11 @@ payload serialization 拆为独立 helper；`combine_gate_summary` 只保留 orc
 精准回归 `31 passed / 20 subtests`，提交 `4ea4e315`。tools gate 其他 reader/prepare/verify/schema/workspace lifecycle
 分片仍需继续审计。
 
+2026-10-05 PRE-002 vref type-object helper typing：type-object constructor/drop helper 使用显式 builder 属性类型，
+并显式消费 store/return builder 结果；constructor/drop ABI、table entry 顺序和 result layout 语义保持不变。目标
+compileall、Ruff、BasedPyright `0/0/0`，vref table structure `8 passed / 22 subtests`。该批不等同于 vref 全 family
+或 codegen facade 解耦完成。
+
 ### 2026-10-05 PRE-010 TypeFlow summary/builtin long-method closure
 
 对 `typeflow` 中 summary/builtin/method/call/StopIteration 相关路径重新执行 AST 长函数审计；超过 100 行的剩余函数仅为

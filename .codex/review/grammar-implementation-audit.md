@@ -4523,3 +4523,7 @@ Protocol 并清除 5 条 protected-use warning；compileall、Ruff、BasedPyrigh
 2026-10-05 PRE-011 compiler gate completion assembly：combine gate 的 aggregation、evidence、completion assessment 和
 command payload 已按职责拆分，保留 fail-closed 证据结构；compileall、Ruff、BasedPyright `0/0/0`，精准回归
 `31 passed / 20 subtests`，提交 `4ea4e315`。tools 其他 lifecycle fragments 仍列为未完成。
+
+2026-10-05 PRE-002 vref type-object helper typing：补齐 type-object constructor/drop helper 的组合宿主 builder 类型，
+并显式消费 builder 返回值；未修改语法、HIR/MIR lowering、LLVM ABI 或异常/ownership 行为。目标 compileall、Ruff、
+BasedPyright `0/0/0`，vref table structure `8 passed / 22 subtests`。全局 facade 解耦与最终门禁仍需后续批次验证。

@@ -6245,6 +6245,11 @@ BasedPyright `0 errors / 0 warnings / 0 notes`、compiler strict `613 modules / 
 `0 findings`、scope constructor `8 passed` 与 exception constructor `44 passed` 通过；其余 lowering mixin/session
 与 composition-root 解耦仍未完成。
 
+2026-10-05 PRE-002 vref type-object helper typing：为 type-object constructor/drop helper 补充组合宿主 builder 的
+显式类型边界，并显式消费 store/return builder 结果；不改变 constructor 参数顺序、owned result drop、table descriptor
+或 ABI。目标 compileall、Ruff、BasedPyright `0/0/0`，vref table structure `8 passed / 22 subtests`。该批只收口局部
+规范告警，`cyc/` 全仓类型债务、三大 facade session 解耦和 tools lifecycle 仍未完成。
+
 2026-10-05 PRE-011 tools compiler runtime gate seam：将保留给结构测试的 `_read_gate_source` pyright suppression 移到函数
 定义行并保留中文原因，修复全量 `basedpyright tools` 的 2 条 warning；目标 compileall、Ruff、BasedPyright 全绿，gate seam
 精准回归 `10 passed / 63 subtests`，提交 `a3f42a6d`。
