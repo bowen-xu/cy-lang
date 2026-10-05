@@ -6824,5 +6824,9 @@ protected-use 库存、完整 composition-root/session 迁移和 PRE-013 最终�
 > kernel 经模块 facade 暴露。目标静态检查全绿，scope `239 passed`，heap/结构门禁 `74 passed / 98 subtests`；该项不关闭
 > cleanup/EH/callable/ownership 的完整 session migration、剩余 warning 库存或 PRE-013 最终全量门禁。
 
+> 2026-10-06 MRO regression guard：新增 lower dependency 结构测试，明确断言 `GlobalVariableLoweringMixin` 与
+> `VariableLoweringMixin` 不得重新出现在 `MirLowerer.__mro__`；测试 `13 passed / 11 subtests`，仅加强回归保护，不改变剩余
+> lifetime/cleanup/EH/callable/ownership session migration 和最终全量门禁状态。
+
 > 2026-10-06 PRE-013 observable full-unit retry：统一入口 `tests/unit` 以可观测会话运行约 150 秒仍无 pytest 输出后中止；
 > 结果继续记为未验证，不将其误报为全量 unit 通过。ABI、LLJIT/native 和完整 session/collaborator migration 仍未完成。
