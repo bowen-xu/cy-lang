@@ -85,6 +85,107 @@ class _MembershipConditionsHost(Protocol):
     _membership_type_object_target_type_set: Callable[[AbstractValue], TypeSet | None]
 
 
+def _refine_type_object_identity_subject(
+    host: _MembershipConditionsHost,
+    subject: Expr,
+    target: TypeSet,
+    env: TypeEnv,
+) -> tuple[TypeEnv, TypeEnv] | None:
+    """按 subject 形状收窄 type-object identity 的相等/不等分支。"""
+
+    field_access_with_value = host._field_access_with_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    type_object_identity_refined_type_sets = host._type_object_identity_refined_type_sets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    refine_field_access_env = host._refine_field_access_env  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    index_refinement_receiver = host._index_refinement_receiver  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    index_access_with_values = host._index_access_with_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    refine_static_index_access_env = host._refine_static_index_access_env  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    deref_value = host._deref_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    refine_deref_access_env = host._refine_deref_access_env  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    refine_binding = host._refine_binding  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    if isinstance(subject, FieldAccess):
+        receiver = host.infer_expr(subject.receiver, env)
+        current = field_access_with_value(subject, receiver, env)
+        equal_set, not_equal_set = type_object_identity_refined_type_sets(current, target)
+        equal_env = refine_field_access_env(
+            subject,
+            receiver,
+            current,
+            equal_set,
+            env,
+            "type object identity field true",
+        )
+        not_equal_env = refine_field_access_env(
+            subject,
+            receiver,
+            current,
+            not_equal_set,
+            env,
+            "type object identity field false",
+        )
+        return equal_env, not_equal_env
+    if isinstance(subject, IndexAccess):
+        receiver_expr, receiver = index_refinement_receiver(subject.receiver, env)
+        if receiver_expr is None or receiver is None:
+            return None
+        index = host.infer_expr(subject.index, env)
+        current = index_access_with_values(subject, receiver, index)
+        equal_set, not_equal_set = type_object_identity_refined_type_sets(current, target)
+        equal_env = refine_static_index_access_env(
+            receiver_expr,
+            receiver,
+            index,
+            current,
+            equal_set,
+            env,
+            "type object identity index true",
+        )
+        not_equal_env = refine_static_index_access_env(
+            receiver_expr,
+            receiver,
+            index,
+            current,
+            not_equal_set,
+            env,
+            "type object identity index false",
+        )
+        return equal_env, not_equal_env
+    if isinstance(subject, Deref):
+        ref_value = host.infer_expr(subject.ref, env)
+        current = deref_value(ref_value, env)
+        equal_set, not_equal_set = type_object_identity_refined_type_sets(current, target)
+        equal_env = refine_deref_access_env(
+            subject,
+            ref_value,
+            current,
+            equal_set,
+            env,
+            "type object identity deref true",
+        )
+        not_equal_env = refine_deref_access_env(
+            subject,
+            ref_value,
+            current,
+            not_equal_set,
+            env,
+            "type object identity deref false",
+        )
+        return equal_env, not_equal_env
+    if not isinstance(subject, Name):
+        return None
+    binding = env.lookup(subject.name)
+    if binding is None or not binding.initialized:
+        raise TypeFlowError(f"name '{subject.name}' is not definitely initialized")
+    equal_set, not_equal_set = type_object_identity_refined_type_sets(binding.value, target)
+    equal_env = refine_binding(env, binding, equal_set, f"type object identity true {subject.name}")
+    not_equal_env = refine_binding(
+        env,
+        binding,
+        not_equal_set,
+        f"type object identity false {subject.name}",
+    )
+    return equal_env, not_equal_env
+
+
 class MembershipConditions:
     """处理 membership、issubclass 和 type-object identity refinement。"""
 
@@ -438,15 +539,6 @@ class MembershipConditions:
         self: _MembershipConditionsHost, expr: BinOp, env: TypeEnv
     ) -> tuple[TypeEnv, TypeEnv] | None:
         static_type_object_identity_target = self._static_type_object_identity_target  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        field_access_with_value = self._field_access_with_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        type_object_identity_refined_type_sets = self._type_object_identity_refined_type_sets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        refine_field_access_env = self._refine_field_access_env  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        index_refinement_receiver = self._index_refinement_receiver  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        index_access_with_values = self._index_access_with_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        refine_static_index_access_env = self._refine_static_index_access_env  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        deref_value = self._deref_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        refine_deref_access_env = self._refine_deref_access_env  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        refine_binding = self._refine_binding  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         subject: Expr | None = None
         target = static_type_object_identity_target(expr.right, env)
         if target is not None and isinstance(expr.left, (Name, IndexAccess, FieldAccess, Deref)):
@@ -459,85 +551,10 @@ class MembershipConditions:
                 subject = expr.right
         if subject is None or target is None:
             return None
-        if isinstance(subject, FieldAccess):
-            receiver = self.infer_expr(subject.receiver, env)
-            current = field_access_with_value(subject, receiver, env)
-            equal_set, not_equal_set = type_object_identity_refined_type_sets(current, target)
-            equal_env = refine_field_access_env(
-                subject,
-                receiver,
-                current,
-                equal_set,
-                env,
-                "type object identity field true",
-            )
-            not_equal_env = refine_field_access_env(
-                subject,
-                receiver,
-                current,
-                not_equal_set,
-                env,
-                "type object identity field false",
-            )
-        elif isinstance(subject, IndexAccess):
-            receiver_expr, receiver = index_refinement_receiver(subject.receiver, env)
-            if receiver_expr is None or receiver is None:
-                return None
-            index = self.infer_expr(subject.index, env)
-            current = index_access_with_values(subject, receiver, index)
-            equal_set, not_equal_set = type_object_identity_refined_type_sets(current, target)
-            equal_env = refine_static_index_access_env(
-                receiver_expr,
-                receiver,
-                index,
-                current,
-                equal_set,
-                env,
-                "type object identity index true",
-            )
-            not_equal_env = refine_static_index_access_env(
-                receiver_expr,
-                receiver,
-                index,
-                current,
-                not_equal_set,
-                env,
-                "type object identity index false",
-            )
-        elif isinstance(subject, Deref):
-            ref_value = self.infer_expr(subject.ref, env)
-            current = deref_value(ref_value, env)
-            equal_set, not_equal_set = type_object_identity_refined_type_sets(current, target)
-            equal_env = refine_deref_access_env(
-                subject,
-                ref_value,
-                current,
-                equal_set,
-                env,
-                "type object identity deref true",
-            )
-            not_equal_env = refine_deref_access_env(
-                subject,
-                ref_value,
-                current,
-                not_equal_set,
-                env,
-                "type object identity deref false",
-            )
-        else:
-            binding = env.lookup(subject.name)
-            if binding is None or not binding.initialized:
-                raise TypeFlowError(f"name '{subject.name}' is not definitely initialized")
-            equal_set, not_equal_set = type_object_identity_refined_type_sets(binding.value, target)
-            equal_env = refine_binding(
-                env, binding, equal_set, f"type object identity true {subject.name}"
-            )
-            not_equal_env = refine_binding(
-                env,
-                binding,
-                not_equal_set,
-                f"type object identity false {subject.name}",
-            )
+        refined = _refine_type_object_identity_subject(self, subject, target, env)
+        if refined is None:
+            return None
+        equal_env, not_equal_env = refined
         return (equal_env, not_equal_env) if expr.op == "is" else (not_equal_env, equal_env)
 
     def _static_type_object_identity_target(
