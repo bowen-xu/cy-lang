@@ -97,47 +97,7 @@ class ExpressionInferenceMixin(_ExpressionInferenceHostBase):
             return
 
         if isinstance(expr, HirNameRef):
-            generic_type_object = expr.generic_type_object_type
-            if generic_type_object is not None:
-                expr.resolved_type = HirTypeObjectType(inner=generic_type_object)
-            elif expr.resolved_def and isinstance(expr.resolved_def, HirVarDecl):
-                expr.resolved_type = expr.resolved_def.resolved_type
-                if expr.resolved_type is None:
-                    expr.resolved_type = self._redefined_var_type(expr.resolved_def)
-                if (
-                    expr.resolved_type is None
-                    and expr.name == "self"
-                    and self._current_class is not None
-                ):
-                    expr.resolved_type = HirUnresolvedType(
-                        name=self._current_class.name
-                    )
-            elif expr.resolved_def and isinstance(
-                expr.resolved_def, (HirFunction, HirClass, HirProtocol, HirModule)
-            ):
-                if isinstance(expr.resolved_def, HirFunction):
-                    func = expr.resolved_def
-                    self._ensure_function_inferred(func)
-                    expr.resolved_type = HirFuncType(
-                        params=[
-                            param.type_annotation or HirUnresolvedType(name="?")
-                            for param in func.params
-                        ],
-                        return_type=self._function_effective_return_type(func)
-                        or HirPrimitiveType(kind=PrimitiveKind.NONETYPE),
-                    )
-                elif isinstance(expr.resolved_def, (HirClass, HirProtocol)):
-                    expr.resolved_type = HirTypeObjectType(
-                        inner=HirUnresolvedType(name=expr.resolved_def.name)
-                    )
-            elif (
-                expr.name in BUILTIN_CALL_NAMES
-                or expr.name in BUILTIN_EXCEPTIONS
-                or self._grounding.is_function(expr.name)
-            ):
-                pass
-            else:
-                raise self._type_error_cls(f"Undefined name: {expr.name}")
+            self._infer_name_ref_expr(expr)
         elif isinstance(expr, HirLiteral):
             expr.resolved_type = self._literal_type(expr)
         elif isinstance(expr, HirBinOp):
@@ -229,6 +189,49 @@ class ExpressionInferenceMixin(_ExpressionInferenceHostBase):
             self._infer_set_literal(expr)
         elif isinstance(expr, HirVarDecl):
             self._infer_var_decl(expr)
+
+    def _infer_name_ref_expr(self, expr: HirNameRef) -> None:
+        """推导 name reference 的变量、函数、类型对象和 builtin 语义。"""
+
+        generic_type_object = expr.generic_type_object_type
+        if generic_type_object is not None:
+            expr.resolved_type = HirTypeObjectType(inner=generic_type_object)
+        elif expr.resolved_def and isinstance(expr.resolved_def, HirVarDecl):
+            expr.resolved_type = expr.resolved_def.resolved_type
+            if expr.resolved_type is None:
+                expr.resolved_type = self._redefined_var_type(expr.resolved_def)
+            if (
+                expr.resolved_type is None
+                and expr.name == "self"
+                and self._current_class is not None
+            ):
+                expr.resolved_type = HirUnresolvedType(name=self._current_class.name)
+        elif expr.resolved_def and isinstance(
+            expr.resolved_def, (HirFunction, HirClass, HirProtocol, HirModule)
+        ):
+            if isinstance(expr.resolved_def, HirFunction):
+                func = expr.resolved_def
+                self._ensure_function_inferred(func)
+                expr.resolved_type = HirFuncType(
+                    params=[
+                        param.type_annotation or HirUnresolvedType(name="?")
+                        for param in func.params
+                    ],
+                    return_type=self._function_effective_return_type(func)
+                    or HirPrimitiveType(kind=PrimitiveKind.NONETYPE),
+                )
+            elif isinstance(expr.resolved_def, (HirClass, HirProtocol)):
+                expr.resolved_type = HirTypeObjectType(
+                    inner=HirUnresolvedType(name=expr.resolved_def.name)
+                )
+        elif (
+            expr.name in BUILTIN_CALL_NAMES
+            or expr.name in BUILTIN_EXCEPTIONS
+            or self._grounding.is_function(expr.name)
+        ):
+            return
+        else:
+            raise self._type_error_cls(f"Undefined name: {expr.name}")
 
     def _literal_type(self, lit: HirLiteral) -> HirType:
         if lit.kind == "int":
