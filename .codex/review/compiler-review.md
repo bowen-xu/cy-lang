@@ -4229,3 +4229,9 @@ compileall/Ruff/BasedPyright `0/0/0`，TypeFlow 全量单元 `2129 passed / 383 
 
 三个 TypeFlow 模块的跨职责 host-contract 赋值已完成括号折行；未改变条件流、literal/pattern 或符号解析分派。目标
 compileall/Ruff/BasedPyright `0/0/0`，TypeFlow 全量单元 `2129 passed / 383 subtests`；全仓 strict 发现降至 `3,705`。
+
+### 2026-10-05 PRE-001 TypeFlow summary/interface/method/index batch
+
+五个高密度 TypeFlow 模块的跨职责 host-contract 赋值完成括号折行并修复七处既有注释归属；未改变 summary solver、
+class/interface validation、method value 或 expected index/call 分派。目标 compileall/Ruff/BasedPyright `0/0/0`，
+TypeFlow 全量单元 `2129 passed / 383 subtests`；全仓 strict 发现降至 `3,463`。

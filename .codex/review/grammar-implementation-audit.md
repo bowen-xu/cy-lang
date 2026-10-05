@@ -4714,3 +4714,7 @@ BasedPyright `0/0/0`，TypeFlow 全量单元 `2129 passed / 383 subtests`；全�
 2026-10-05 PRE-001 TypeFlow condition/literal/symbol batch：三个 TypeFlow 模块的 host-contract 长赋值已按职责边界折行；
 未改变条件流、literal/pattern 或符号解析分派。目标 compileall、Ruff、BasedPyright `0/0/0`，TypeFlow 全量单元
 `2129 passed / 383 subtests`；全仓 strict 发现降至 `3,705`。
+
+2026-10-05 PRE-001 TypeFlow summary/interface/method/index batch：五个高密度 TypeFlow 模块的 host-contract 长赋值已
+按职责边界折行并修复注释归属；未改变 summary/interface/method/index/call 分派。目标 compileall、Ruff、BasedPyright
+`0/0/0`，TypeFlow 全量单元 `2129 passed / 383 subtests`；全仓 strict 发现降至 `3,463`。

@@ -308,12 +308,30 @@ class MethodValues:
         readonly_receiver: bool = False,
         call_site: str | None = None,
     ) -> AbstractValue:
-        infer_builtin_method = self._infer_builtin_method  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        builtin_method_mutates_receiver = self._builtin_method_mutates_receiver  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        is_type_object_value = self._is_type_object_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_type_object_method_call = self._infer_type_object_method_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        method_receiver_dispatch_types = self._method_receiver_dispatch_types  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_method_call_for_type = self._infer_method_call_for_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_builtin_method = (
+            # 跨职责 host contract。
+            self._infer_builtin_method  # pyright: ignore[reportPrivateUsage]
+        )
+        builtin_method_mutates_receiver = (
+            # 跨职责 host contract。
+            self._builtin_method_mutates_receiver  # pyright: ignore[reportPrivateUsage]
+        )
+        is_type_object_value = (
+            # 跨职责 host contract。
+            self._is_type_object_value  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_type_object_method_call = (
+            # 跨职责 host contract。
+            self._infer_type_object_method_call  # pyright: ignore[reportPrivateUsage]
+        )
+        method_receiver_dispatch_types = (
+            # 跨职责 host contract。
+            self._method_receiver_dispatch_types  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_method_call_for_type = (
+            # 跨职责 host contract。
+            self._infer_method_call_for_type  # pyright: ignore[reportPrivateUsage]
+        )
         builtin = infer_builtin_method(expr.method_name, receiver_value, args, expr)
         if builtin is not None:
             if readonly_receiver and builtin_method_mutates_receiver(
@@ -377,12 +395,30 @@ class MethodValues:
         call_site: str | None,
     ) -> tuple[AbstractValue, bool, bool]:
         """推导单一 receiver type 的 method value、invalid 与 readonly 状态。"""
-        infer_builtin_method = self._infer_builtin_method  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        builtin_method_mutates_receiver = self._builtin_method_mutates_receiver  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        is_interface_type = self._is_interface_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        interface_type_has_method = self._interface_type_has_method  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        dispatch_classes_for_type = self._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_interface_slot_method_call = self._infer_interface_slot_method_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_builtin_method = (
+            # 跨职责 host contract。
+            self._infer_builtin_method  # pyright: ignore[reportPrivateUsage]
+        )
+        builtin_method_mutates_receiver = (
+            # 跨职责 host contract。
+            self._builtin_method_mutates_receiver  # pyright: ignore[reportPrivateUsage]
+        )
+        is_interface_type = (
+            # 跨职责 host contract。
+            self._is_interface_type  # pyright: ignore[reportPrivateUsage]
+        )
+        interface_type_has_method = (
+            # 跨职责 host contract。
+            self._interface_type_has_method  # pyright: ignore[reportPrivateUsage]
+        )
+        dispatch_classes_for_type = (
+            # 跨职责 host contract。
+            self._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_interface_slot_method_call = (
+            # 跨职责 host contract。
+            self._infer_interface_slot_method_call  # pyright: ignore[reportPrivateUsage]
+        )
         result = AbstractValue.bottom()
         member_receiver = receiver_value.with_type_set(
             TypeSet.of(typ), origin=f"builtin method dispatch {typ}"
@@ -450,12 +486,30 @@ class MethodValues:
         readonly_receiver: bool = False,
         call_site: str | None = None,
     ) -> AbstractValue:
-        normalize_builtin_method_kwargs = self._normalize_builtin_method_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_method_call_with_values = self._infer_method_call_with_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        is_type_object_value = self._is_type_object_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_type_object_method_call = self._infer_type_object_method_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        method_receiver_dispatch_types = self._method_receiver_dispatch_types  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_named_method_for_type = self._infer_named_method_for_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        normalize_builtin_method_kwargs = (
+            # 跨职责 host contract。
+            self._normalize_builtin_method_kwargs  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_method_call_with_values = (
+            # 跨职责 host contract。
+            self._infer_method_call_with_values  # pyright: ignore[reportPrivateUsage]
+        )
+        is_type_object_value = (
+            # 跨职责 host contract。
+            self._is_type_object_value  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_type_object_method_call = (
+            # 跨职责 host contract。
+            self._infer_type_object_method_call  # pyright: ignore[reportPrivateUsage]
+        )
+        method_receiver_dispatch_types = (
+            # 跨职责 host contract。
+            self._method_receiver_dispatch_types  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_named_method_for_type = (
+            # 跨职责 host contract。
+            self._infer_named_method_for_type  # pyright: ignore[reportPrivateUsage]
+        )
         builtin_args = normalize_builtin_method_kwargs(
             expr.method_name, receiver_value, args, kwargs
         )
@@ -533,14 +587,38 @@ class MethodValues:
         call_site: str | None,
     ) -> tuple[AbstractValue, list[TypeKey], bool]:
         """为一个 receiver 类型完成 named method 分派。"""
-        normalize_builtin_method_kwargs = self._normalize_builtin_method_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_builtin_method = self._infer_builtin_method  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        builtin_method_mutates_receiver = self._builtin_method_mutates_receiver  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        is_interface_type = self._is_interface_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        interface_type_has_method = self._interface_type_has_method  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        dispatch_classes_for_type = self._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_interface_slot_method_call = self._infer_interface_slot_method_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_named_custom_method_for_type = self._infer_named_custom_method_for_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        normalize_builtin_method_kwargs = (
+            # 跨职责 host contract。
+            self._normalize_builtin_method_kwargs  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_builtin_method = (
+            # 跨职责 host contract。
+            self._infer_builtin_method  # pyright: ignore[reportPrivateUsage]
+        )
+        builtin_method_mutates_receiver = (
+            # 跨职责 host contract。
+            self._builtin_method_mutates_receiver  # pyright: ignore[reportPrivateUsage]
+        )
+        is_interface_type = (
+            # 跨职责 host contract。
+            self._is_interface_type  # pyright: ignore[reportPrivateUsage]
+        )
+        interface_type_has_method = (
+            # 跨职责 host contract。
+            self._interface_type_has_method  # pyright: ignore[reportPrivateUsage]
+        )
+        dispatch_classes_for_type = (
+            # 跨职责 host contract。
+            self._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_interface_slot_method_call = (
+            # 跨职责 host contract。
+            self._infer_interface_slot_method_call  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_named_custom_method_for_type = (
+            # 跨职责 host contract。
+            self._infer_named_custom_method_for_type  # pyright: ignore[reportPrivateUsage]
+        )
         member_receiver = receiver_value.with_type_set(
             TypeSet.of(typ), origin=f"builtin method dispatch {typ}"
         )

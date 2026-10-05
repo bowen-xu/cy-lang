@@ -6602,3 +6602,8 @@ TypeFlow 全量单元 `2129 passed / 383 subtests`；全仓 strict 发现由 `40
 与 `engine_symbol_resolution.py` 的跨职责 host-contract 赋值统一为括号折行；未改变条件流、literal/pattern 或符号解析
 分派。目标模块 compileall、Ruff、BasedPyright `0/0/0`，TypeFlow 全量单元 `2129 passed / 383 subtests`；全仓 strict
 发现由 `3879` 降至 `3705`。
+
+2026-10-05 PRE-001 TypeFlow summary/interface/method/index batch：五个高密度 TypeFlow 模块的跨职责 host-contract
+赋值完成括号折行并修复七处既有注释归属；未改变 summary solver、class/interface validation、method value 或 expected
+index/call 分派。目标模块 compileall、Ruff、BasedPyright `0/0/0`，TypeFlow 全量单元 `2129 passed / 383 subtests`；
+全仓 strict 发现由 `3705` 降至 `3463`。
