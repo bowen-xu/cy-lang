@@ -30,7 +30,7 @@ __all__: list[str] = ["NumericCodegenMixin"]
 class NumericCodegenMixin:
     """Emit scalar arithmetic and comparison instructions for ``LLVMCodeGen``."""
 
-    _ARITHMETIC_OPS = frozenset(
+    _ARITHMETIC_OPS: frozenset[Opcode] = frozenset(
         {
             Opcode.ZERO,
             Opcode.ADD,
@@ -42,7 +42,7 @@ class NumericCodegenMixin:
             Opcode.NEG,
         }
     )
-    _COMPARE_OPS = frozenset(
+    _COMPARE_OPS: frozenset[Opcode] = frozenset(
         {
             Opcode.CMP_EQ,
             Opcode.CMP_NE,
@@ -52,7 +52,7 @@ class NumericCodegenMixin:
             Opcode.CMP_GE,
         }
     )
-    _BITWISE_OPS = frozenset(
+    _BITWISE_OPS: frozenset[Opcode] = frozenset(
         {
             Opcode.AND,
             Opcode.OR,
@@ -83,7 +83,7 @@ class NumericCodegenMixin:
             result = self._zero_constant_for_type(
                 cast(HirType | None, instr.dest.type)
             )
-            self._bind_mir_var(instr.dest, result)
+            _ = self._bind_mir_var(instr.dest, result)
             self._mark_unsigned(result, cast(HirType | None, instr.dest.type))
             return
 
@@ -94,7 +94,7 @@ class NumericCodegenMixin:
                 instr.rhs, right
             ):
                 result = self._emit_str_concat(left, right, name)
-                self._bind_mir_var(instr.dest, result)
+                _ = self._bind_mir_var(instr.dest, result)
                 return
             if (
                 instr.lhs
@@ -185,14 +185,14 @@ class NumericCodegenMixin:
             result = self._emit_class_compare(
                 left, right, self._mir_operand_hir_type(instr.lhs), name, instr.opcode
             )
-            self._bind_mir_var(instr.dest, result)
+            _ = self._bind_mir_var(instr.dest, result)
             return
 
         if self._is_str_operand(instr.lhs, left) and self._is_str_operand(
             instr.rhs, right
         ):
             result = self._emit_str_compare(left, right, instr.opcode, name)
-            self._bind_mir_var(instr.dest, result)
+            _ = self._bind_mir_var(instr.dest, result)
             return
 
         if self._is_pointer_type(left.type) or self._is_pointer_type(right.type):
@@ -202,7 +202,7 @@ class NumericCodegenMixin:
             result = self._icmp_unsigned(
                 self._compare_predicate(instr.opcode), left, right, name=name
             )
-            self._bind_mir_var(instr.dest, result)
+            _ = self._bind_mir_var(instr.dest, result)
             return
 
         left, right = self._coerce_numeric_pair(left, right)
@@ -225,7 +225,7 @@ class NumericCodegenMixin:
                 self._compare_predicate(instr.opcode), left, right, name=name
             )
 
-        self._bind_mir_var(instr.dest, result)
+        _ = self._bind_mir_var(instr.dest, result)
 
     def _is_str_operand(
         self: NumericCodegenHost, operand: MirOperand | None, value: object
@@ -384,22 +384,22 @@ class NumericCodegenMixin:
         cond_block = self._append_basic_block(func, f"{name}_copy_cond")
         body_block = self._append_basic_block(func, f"{name}_copy_body")
         done_block = self._append_basic_block(func, f"{name}_copy_done")
-        self._branch(cond_block)
+        _ = self._branch(cond_block)
 
         self._position_at_end(cond_block)
         idx = self._phi(self._int64, name=f"{name}_idx")
         idx.add_incoming(self._const_i64(0), start_block)
         has_next = self._icmp_signed("<", idx, length, name=f"{name}_has_next")
-        self._cbranch(has_next, body_block, done_block)
+        _ = self._cbranch(has_next, body_block, done_block)
 
         self._position_at_end(body_block)
         src_byte_ptr = self._gep(src_ptr, [idx], name=f"{name}_src")
         byte = self._load(src_byte_ptr, name=f"{name}_byte")
         dest_byte_ptr = self._gep(dest_ptr, [idx], name=f"{name}_dest")
-        self._store(byte, dest_byte_ptr)
+        _ = self._store(byte, dest_byte_ptr)
         next_idx = self._add(idx, self._const_i64(1), name=f"{name}_next")
         idx.add_incoming(next_idx, body_block)
-        self._branch(cond_block)
+        _ = self._branch(cond_block)
 
         self._position_at_end(done_block)
 
@@ -423,13 +423,13 @@ class NumericCodegenMixin:
         mismatch_block = self._append_basic_block(func, f"{name}_mismatch")
         equal_block = self._append_basic_block(func, f"{name}_equal")
         done_block = self._append_basic_block(func, f"{name}_done")
-        self._cbranch(len_eq, loop_block, mismatch_block)
+        _ = self._cbranch(len_eq, loop_block, mismatch_block)
 
         self._position_at_end(loop_block)
         idx = self._phi(self._int64, name=f"{name}_idx")
         idx.add_incoming(self._const_i64(0), start_block)
         done = self._icmp_signed(">=", idx, left_len, name=f"{name}_done_cmp")
-        self._cbranch(done, equal_block, body_block)
+        _ = self._cbranch(done, equal_block, body_block)
 
         self._position_at_end(body_block)
         left_char_ptr = self._gep(left_ptr, [idx], name=f"{name}_left_char_ptr")
@@ -441,14 +441,14 @@ class NumericCodegenMixin:
         )
         next_idx = self._add(idx, self._const_i64(1), name=f"{name}_next_idx")
         idx.add_incoming(next_idx, body_block)
-        self._cbranch(char_eq, loop_block, mismatch_block)
+        _ = self._cbranch(char_eq, loop_block, mismatch_block)
 
         self._position_at_end(mismatch_block)
-        self._branch(done_block)
+        _ = self._branch(done_block)
         mismatch_incoming = self._current_block()
 
         self._position_at_end(equal_block)
-        self._branch(done_block)
+        _ = self._branch(done_block)
         equal_incoming = self._current_block()
 
         self._position_at_end(done_block)
@@ -503,7 +503,7 @@ class NumericCodegenMixin:
     ) -> None:
         if instr.dest is None:
             raise TypeError("numeric result requires a destination")
-        self._bind_mir_var(instr.dest, result)
+        _ = self._bind_mir_var(instr.dest, result)
         if mark_unsigned:
             self._mark_unsigned(result, cast(HirType | None, instr.dest.type))
 
