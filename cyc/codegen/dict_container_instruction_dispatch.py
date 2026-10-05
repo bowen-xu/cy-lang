@@ -78,7 +78,7 @@ class DictContainerInstructionDispatchMixin:
                 [dict_pointer],
                 name=destination.name.strip("%"),
             )
-            self._bind_mir_var(destination, result)
+            _ = self._bind_mir_var(destination, result)
             return True
         return False
 
@@ -109,7 +109,7 @@ class DictContainerInstructionDispatchMixin:
             ],
             name=destination.name.strip("%"),
         )
-        self._bind_mir_var(destination, dict_pointer)
+        _ = self._bind_mir_var(destination, dict_pointer)
         destination.mark_cleanup_resource_owned("dict")
         self._bind_dict_metadata_from_meta(destination, metadata)
         for key_var, value_var in metadata.get("entries", []):
@@ -160,7 +160,7 @@ class DictContainerInstructionDispatchMixin:
                 "value_tuple_elem_dict_value_callable_abis"
             ),
         )
-        self._bind_mir_var(destination, copied)
+        _ = self._bind_mir_var(destination, copied)
         destination.mark_cleanup_resource_owned("dict")
         self._bind_dict_metadata_from_meta(destination, metadata)
 
@@ -258,7 +258,7 @@ class DictContainerInstructionDispatchMixin:
             self._ptr_to(self._llvm_dict_value_type_from_meta(metadata)),
             name=destination.name.strip("%"),
         )
-        self._bind_mir_var(destination, value)
+        _ = self._bind_mir_var(destination, value)
 
     def _emit_dict_index_address(
         self: DictContainerHost,
@@ -289,7 +289,7 @@ class DictContainerInstructionDispatchMixin:
             pointer_type,
             name=destination.name.strip("%"),
         )
-        self._bind_mir_var(destination, value)
+        _ = self._bind_mir_var(destination, value)
 
     def _emit_dict_membership_mutation(
         self: DictContainerHost,
@@ -326,7 +326,7 @@ class DictContainerInstructionDispatchMixin:
             [dict_pointer, key_pointer],
             name=destination.name.strip("%"),
         )
-        self._bind_mir_var(
+        _ = self._bind_mir_var(
             destination,
             self._bool_from_i64(result, destination.name),
         )
