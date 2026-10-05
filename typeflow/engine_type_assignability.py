@@ -175,22 +175,65 @@ class TypeAssignability:
         allow_storage_container_variance: bool = False,
     ) -> bool:
         type_args_equivalent_for_invariant_storage = (
-            self._type_args_equivalent_for_invariant_storage
-        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        types_have_equivalent_class_identity = self._types_have_equivalent_class_identity  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        class_is_subclass = self._class_is_subclass  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        type_assignable_to = self._type_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        type_assignable_to_any = self._type_assignable_to_any  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        type_object_assignable_to = self._type_object_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        callable_assignable_to = self._callable_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        generic_type_args_assignable = self._generic_type_args_assignable  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        lookup_class_by_name = self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        is_soft_interface_class = self._is_soft_interface_class  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        class_satisfies_soft_interface = self._class_satisfies_soft_interface  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        interface_constraint = self._interface_constraint  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        lookup_interface_by_name = self._lookup_interface_by_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        validate_interface_constraint_keys = self._validate_interface_constraint_keys  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        class_satisfies_interface = self._class_satisfies_interface  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            self._type_args_equivalent_for_invariant_storage  # pyright: ignore[reportPrivateUsage]
+        )
+        types_have_equivalent_class_identity = (
+            # 跨职责 host contract。
+            self._types_have_equivalent_class_identity  # pyright: ignore[reportPrivateUsage]
+        )
+        class_is_subclass = (
+            # 跨职责 host contract。
+            self._class_is_subclass  # pyright: ignore[reportPrivateUsage]
+        )
+        type_assignable_to = (
+            # 跨职责 host contract。
+            self._type_assignable_to  # pyright: ignore[reportPrivateUsage]
+        )
+        type_assignable_to_any = (
+            # 跨职责 host contract。
+            self._type_assignable_to_any  # pyright: ignore[reportPrivateUsage]
+        )
+        type_object_assignable_to = (
+            # 跨职责 host contract。
+            self._type_object_assignable_to  # pyright: ignore[reportPrivateUsage]
+        )
+        callable_assignable_to = (
+            # 跨职责 host contract。
+            self._callable_assignable_to  # pyright: ignore[reportPrivateUsage]
+        )
+        generic_type_args_assignable = (
+            # 跨职责 host contract。
+            self._generic_type_args_assignable  # pyright: ignore[reportPrivateUsage]
+        )
+        lookup_class_by_name = (
+            # 跨职责 host contract。
+            self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage]
+        )
+        is_soft_interface_class = (
+            # 跨职责 host contract。
+            self._is_soft_interface_class  # pyright: ignore[reportPrivateUsage]
+        )
+        class_satisfies_soft_interface = (
+            # 跨职责 host contract。
+            self._class_satisfies_soft_interface  # pyright: ignore[reportPrivateUsage]
+        )
+        interface_constraint = (
+            # 跨职责 host contract。
+            self._interface_constraint  # pyright: ignore[reportPrivateUsage]
+        )
+        lookup_interface_by_name = (
+            # 跨职责 host contract。
+            self._lookup_interface_by_name  # pyright: ignore[reportPrivateUsage]
+        )
+        validate_interface_constraint_keys = (
+            # 跨职责 host contract。
+            self._validate_interface_constraint_keys  # pyright: ignore[reportPrivateUsage]
+        )
+        class_satisfies_interface = (
+            # 跨职责 host contract。
+            self._class_satisfies_interface  # pyright: ignore[reportPrivateUsage]
+        )
         if actual_type == expected_type:
             return True
         if (
@@ -255,12 +298,30 @@ class TypeAssignability:
     def _type_object_assignable_to(
         self: _TypeAssignabilityHost, actual_type: TypeKey, expected_type: TypeKey
     ) -> bool:
-        type_assignable_to = self._type_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        types_have_equivalent_class_identity = self._types_have_equivalent_class_identity  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        lookup_class_by_name = self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        interface_constraint = self._interface_constraint  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        lookup_interface_by_name = self._lookup_interface_by_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        class_satisfies_interface = self._class_satisfies_interface  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_assignable_to = (
+            # 跨职责 host contract。
+            self._type_assignable_to  # pyright: ignore[reportPrivateUsage]
+        )
+        types_have_equivalent_class_identity = (
+            # 跨职责 host contract。
+            self._types_have_equivalent_class_identity  # pyright: ignore[reportPrivateUsage]
+        )
+        lookup_class_by_name = (
+            # 跨职责 host contract。
+            self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage]
+        )
+        interface_constraint = (
+            # 跨职责 host contract。
+            self._interface_constraint  # pyright: ignore[reportPrivateUsage]
+        )
+        lookup_interface_by_name = (
+            # 跨职责 host contract。
+            self._lookup_interface_by_name  # pyright: ignore[reportPrivateUsage]
+        )
+        class_satisfies_interface = (
+            # 跨职责 host contract。
+            self._class_satisfies_interface  # pyright: ignore[reportPrivateUsage]
+        )
         if not actual_type.args or not expected_type.args:
             return False
         actual_target = actual_type.args[0]
@@ -293,8 +354,14 @@ class TypeAssignability:
         return False
 
     def _type_identity_key(self: _TypeAssignabilityHost, typ: TypeKey) -> str:
-        type_identity_key = self._type_identity_key  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        canonical_class_identity_name = self._canonical_class_identity_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_identity_key = (
+            # 跨职责 host contract。
+            self._type_identity_key  # pyright: ignore[reportPrivateUsage]
+        )
+        canonical_class_identity_name = (
+            # 跨职责 host contract。
+            self._canonical_class_identity_name  # pyright: ignore[reportPrivateUsage]
+        )
         if typ.kind == TypeKind.TYPE_OBJECT and typ.args:
             return f"type[{type_identity_key(typ.args[0])}]"
         if typ.kind == TypeKind.CLASS and typ.name is not None:
@@ -322,11 +389,26 @@ class TypeAssignability:
     def _types_have_equivalent_class_identity(
         self: _TypeAssignabilityHost, actual_type: TypeKey, expected_type: TypeKey
     ) -> bool:
-        types_have_equivalent_class_identity = self._types_have_equivalent_class_identity  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        lookup_class_by_name = self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        class_type_name_has_explicit_args = self._class_type_name_has_explicit_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        class_type_surface_name = self._class_type_surface_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        type_identity_key = self._type_identity_key  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        types_have_equivalent_class_identity = (
+            # 跨职责 host contract。
+            self._types_have_equivalent_class_identity  # pyright: ignore[reportPrivateUsage]
+        )
+        lookup_class_by_name = (
+            # 跨职责 host contract。
+            self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage]
+        )
+        class_type_name_has_explicit_args = (
+            # 跨职责 host contract。
+            self._class_type_name_has_explicit_args  # pyright: ignore[reportPrivateUsage]
+        )
+        class_type_surface_name = (
+            # 跨职责 host contract。
+            self._class_type_surface_name  # pyright: ignore[reportPrivateUsage]
+        )
+        type_identity_key = (
+            # 跨职责 host contract。
+            self._type_identity_key  # pyright: ignore[reportPrivateUsage]
+        )
         identity_kinds = {TypeKind.CLASS, TypeKind.TYPE_OBJECT}
         if actual_type.kind not in identity_kinds or expected_type.kind not in identity_kinds:
             return False
@@ -354,10 +436,22 @@ class TypeAssignability:
     def _validate_interface_constraint_keys(
         self: _TypeAssignabilityHost, interface_ref: str, module: str | None = None
     ) -> None:
-        interface_constraint = self._interface_constraint  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        lookup_interface_by_name = self._lookup_interface_by_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        interface_associated_types = self._interface_associated_types  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        qualified_interface_name = self._qualified_interface_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        interface_constraint = (
+            # 跨职责 host contract。
+            self._interface_constraint  # pyright: ignore[reportPrivateUsage]
+        )
+        lookup_interface_by_name = (
+            # 跨职责 host contract。
+            self._lookup_interface_by_name  # pyright: ignore[reportPrivateUsage]
+        )
+        interface_associated_types = (
+            # 跨职责 host contract。
+            self._interface_associated_types  # pyright: ignore[reportPrivateUsage]
+        )
+        qualified_interface_name = (
+            # 跨职责 host contract。
+            self._qualified_interface_name  # pyright: ignore[reportPrivateUsage]
+        )
         interface_name, bindings = interface_constraint(interface_ref)
         interface = lookup_interface_by_name(interface_name, module=module)
         if interface is None or not bindings:
@@ -377,10 +471,14 @@ class TypeAssignability:
         *,
         allow_storage_container_variance: bool = False,
     ) -> bool:
-        type_assignable_to = self._type_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_assignable_to = (
+            # 跨职责 host contract。
+            self._type_assignable_to  # pyright: ignore[reportPrivateUsage]
+        )
         type_args_equivalent_for_invariant_storage = (
-            self._type_args_equivalent_for_invariant_storage
-        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            self._type_args_equivalent_for_invariant_storage  # pyright: ignore[reportPrivateUsage]
+        )
         invariant_kinds = {
             TypeKind.LIST,
             TypeKind.ILIST,
@@ -430,7 +528,10 @@ class TypeAssignability:
         actual_args: tuple[TypeKey, ...],
         expected_args: tuple[TypeKey, ...],
     ) -> bool:
-        type_equivalent_for_invariant_storage = self._type_equivalent_for_invariant_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_equivalent_for_invariant_storage = (
+            # 跨职责 host contract。
+            self._type_equivalent_for_invariant_storage  # pyright: ignore[reportPrivateUsage]
+        )
         return len(actual_args) == len(expected_args) and all(
             type_equivalent_for_invariant_storage(actual_arg, expected_arg)
             for actual_arg, expected_arg in zip(actual_args, expected_args, strict=True)
@@ -439,10 +540,14 @@ class TypeAssignability:
     def _type_equivalent_for_invariant_storage(
         self: _TypeAssignabilityHost, actual_type: TypeKey, expected_type: TypeKey
     ) -> bool:
-        types_have_equivalent_class_identity = self._types_have_equivalent_class_identity  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        types_have_equivalent_class_identity = (
+            # 跨职责 host contract。
+            self._types_have_equivalent_class_identity  # pyright: ignore[reportPrivateUsage]
+        )
         type_args_equivalent_for_invariant_storage = (
-            self._type_args_equivalent_for_invariant_storage
-        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            self._type_args_equivalent_for_invariant_storage  # pyright: ignore[reportPrivateUsage]
+        )
         if actual_type == expected_type:
             return True
         if types_have_equivalent_class_identity(actual_type, expected_type):
@@ -458,12 +563,30 @@ class TypeAssignability:
     def _callable_assignable_to(
         self: _TypeAssignabilityHost, actual_type: TypeKey, expected_type: TypeKey
     ) -> bool:
-        resolve_callable_signature_type = self._resolve_callable_signature_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        callable_generic_name = self._callable_generic_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        generic_callable_assignable_to = self._generic_callable_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        type_assignable_to = self._type_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        effect_subset = self._effect_subset  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        callable_effects = self._callable_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        resolve_callable_signature_type = (
+            # 跨职责 host contract。
+            self._resolve_callable_signature_type  # pyright: ignore[reportPrivateUsage]
+        )
+        callable_generic_name = (
+            # 跨职责 host contract。
+            self._callable_generic_name  # pyright: ignore[reportPrivateUsage]
+        )
+        generic_callable_assignable_to = (
+            # 跨职责 host contract。
+            self._generic_callable_assignable_to  # pyright: ignore[reportPrivateUsage]
+        )
+        type_assignable_to = (
+            # 跨职责 host contract。
+            self._type_assignable_to  # pyright: ignore[reportPrivateUsage]
+        )
+        effect_subset = (
+            # 跨职责 host contract。
+            self._effect_subset  # pyright: ignore[reportPrivateUsage]
+        )
+        callable_effects = (
+            # 跨职责 host contract。
+            self._callable_effects  # pyright: ignore[reportPrivateUsage]
+        )
         actual_type = resolve_callable_signature_type(actual_type)
         expected_type = resolve_callable_signature_type(expected_type)
         if len(actual_type.args) != len(expected_type.args):
@@ -484,13 +607,34 @@ class TypeAssignability:
     def _generic_callable_assignable_to(
         self: _TypeAssignabilityHost, actual_type: TypeKey, expected_type: TypeKey
     ) -> bool:
-        bind_callable_generic_member = self._bind_callable_generic_member  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        callable_generic_name = self._callable_generic_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        bind_callable_generic_annotation = self._bind_callable_generic_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        substitute_callable_type_key = self._substitute_callable_type_key  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        type_assignable_to = self._type_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        effect_subset = self._effect_subset  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        callable_effects = self._callable_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        bind_callable_generic_member = (
+            # 跨职责 host contract。
+            self._bind_callable_generic_member  # pyright: ignore[reportPrivateUsage]
+        )
+        callable_generic_name = (
+            # 跨职责 host contract。
+            self._callable_generic_name  # pyright: ignore[reportPrivateUsage]
+        )
+        bind_callable_generic_annotation = (
+            # 跨职责 host contract。
+            self._bind_callable_generic_annotation  # pyright: ignore[reportPrivateUsage]
+        )
+        substitute_callable_type_key = (
+            # 跨职责 host contract。
+            self._substitute_callable_type_key  # pyright: ignore[reportPrivateUsage]
+        )
+        type_assignable_to = (
+            # 跨职责 host contract。
+            self._type_assignable_to  # pyright: ignore[reportPrivateUsage]
+        )
+        effect_subset = (
+            # 跨职责 host contract。
+            self._effect_subset  # pyright: ignore[reportPrivateUsage]
+        )
+        callable_effects = (
+            # 跨职责 host contract。
+            self._callable_effects  # pyright: ignore[reportPrivateUsage]
+        )
         actual_params = actual_type.args[:-1]
         expected_params = expected_type.args[:-1]
         bindings: dict[str, TypeSet] = {}
@@ -525,11 +669,26 @@ class TypeAssignability:
     def _narrow_type_set_to_annotation(
         self: _TypeAssignabilityHost, actual: TypeSet, expected: str
     ) -> TypeSet:
-        expand_target_type_set = self._expand_target_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        annotation_members = self._annotation_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        resolve_annotation_storage = self._resolve_annotation_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        type_assignable_to = self._type_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        type_assignable_to_any = self._type_assignable_to_any  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        expand_target_type_set = (
+            # 跨职责 host contract。
+            self._expand_target_type_set  # pyright: ignore[reportPrivateUsage]
+        )
+        annotation_members = (
+            # 跨职责 host contract。
+            self._annotation_members  # pyright: ignore[reportPrivateUsage]
+        )
+        resolve_annotation_storage = (
+            # 跨职责 host contract。
+            self._resolve_annotation_storage  # pyright: ignore[reportPrivateUsage]
+        )
+        type_assignable_to = (
+            # 跨职责 host contract。
+            self._type_assignable_to  # pyright: ignore[reportPrivateUsage]
+        )
+        type_assignable_to_any = (
+            # 跨职责 host contract。
+            self._type_assignable_to_any  # pyright: ignore[reportPrivateUsage]
+        )
         if actual.is_bottom:
             return TypeSet.bottom()
         if actual.is_top:
@@ -544,12 +703,30 @@ class TypeAssignability:
         return TypeSet.from_iterable(kept)
 
     def _expand_target_type_set(self: _TypeAssignabilityHost, target: TypeSet) -> TypeSet:
-        interface_constraint = self._interface_constraint  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        lookup_interface_by_name = self._lookup_interface_by_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        class_defs = self._class_defs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        class_implements = self._class_implements  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        lookup_class_by_name = self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        class_is_subclass = self._class_is_subclass  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        interface_constraint = (
+            # 跨职责 host contract。
+            self._interface_constraint  # pyright: ignore[reportPrivateUsage]
+        )
+        lookup_interface_by_name = (
+            # 跨职责 host contract。
+            self._lookup_interface_by_name  # pyright: ignore[reportPrivateUsage]
+        )
+        class_defs = (
+            # 跨职责 host contract。
+            self._class_defs  # pyright: ignore[reportPrivateUsage]
+        )
+        class_implements = (
+            # 跨职责 host contract。
+            self._class_implements  # pyright: ignore[reportPrivateUsage]
+        )
+        lookup_class_by_name = (
+            # 跨职责 host contract。
+            self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage]
+        )
+        class_is_subclass = (
+            # 跨职责 host contract。
+            self._class_is_subclass  # pyright: ignore[reportPrivateUsage]
+        )
         if target.is_top or target.is_bottom:
             return target
         expanded = target

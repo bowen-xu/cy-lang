@@ -6607,3 +6607,8 @@ TypeFlow 全量单元 `2129 passed / 383 subtests`；全仓 strict 发现由 `40
 赋值完成括号折行并修复七处既有注释归属；未改变 summary solver、class/interface validation、method value 或 expected
 index/call 分派。目标模块 compileall、Ruff、BasedPyright `0/0/0`，TypeFlow 全量单元 `2129 passed / 383 subtests`；
 全仓 strict 发现由 `3705` 降至 `3463`。
+
+2026-10-05 PRE-001 TypeFlow reference/assignability/container batch：十个高密度 TypeFlow 模块的单行与既有括号式
+host-contract 赋值统一为规范折行，并修复 17 处 pyright 注释归属；未改变 reference、assignability、container、allocation、
+field assignment、generic expected 或 membership 分派。目标模块 compileall、Ruff、BasedPyright `0/0/0`，TypeFlow 全量
+单元 `2129 passed / 383 subtests`；全仓 strict 发现由 `3463` 降至 `3021`。

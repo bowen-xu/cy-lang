@@ -183,13 +183,18 @@ class GenericExpectedTypes:
         env: TypeEnv | None = None,
         expected_return: str | None = None,
     ) -> tuple[tuple[str | None, ...], dict[str, str | None]] | None:
-        function_param_expected_annotation = self._function_param_expected_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        function_param_expected_annotation = (
+            # 跨职责 host contract。
+            self._function_param_expected_annotation  # pyright: ignore[reportPrivateUsage]
+        )
         generic_expected_bindings_from_static_args = (
-            self._generic_expected_bindings_from_static_args
-        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            self._generic_expected_bindings_from_static_args  # pyright: ignore[reportPrivateUsage]
+        )
         bind_expected_generics_from_return_annotation = (
-            self._bind_expected_generics_from_return_annotation
-        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            self._bind_expected_generics_from_return_annotation  # pyright: ignore[reportPrivateUsage]
+        )
         if any(param.is_args or param.is_kwargs for param in params):
             return None
         if positional_count > len(params):
@@ -230,10 +235,22 @@ class GenericExpectedTypes:
         expected_return: str | None,
         bindings: dict[str, TypeSet],
     ) -> None:
-        annotation_contains_generic = self._annotation_contains_generic  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        resolve_import_alias_type = self._resolve_import_alias_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        annotation_members = self._annotation_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        bind_generic_annotation = self._bind_generic_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        annotation_contains_generic = (
+            # 跨职责 host contract。
+            self._annotation_contains_generic  # pyright: ignore[reportPrivateUsage]
+        )
+        resolve_import_alias_type = (
+            # 跨职责 host contract。
+            self._resolve_import_alias_type  # pyright: ignore[reportPrivateUsage]
+        )
+        annotation_members = (
+            # 跨职责 host contract。
+            self._annotation_members  # pyright: ignore[reportPrivateUsage]
+        )
+        bind_generic_annotation = (
+            # 跨职责 host contract。
+            self._bind_generic_annotation  # pyright: ignore[reportPrivateUsage]
+        )
         if (
             expected_return is None
             or not function.type_params
@@ -265,7 +282,10 @@ class GenericExpectedTypes:
         kwargs: tuple[tuple[str, Expr], ...],
         env: TypeEnv | None,
     ) -> dict[str, TypeSet]:
-        bind_expected_generic_from_static_expr = self._bind_expected_generic_from_static_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        bind_expected_generic_from_static_expr = (
+            # 跨职责 host contract。
+            self._bind_expected_generic_from_static_expr  # pyright: ignore[reportPrivateUsage]
+        )
         if env is None or not function.type_params:
             return {}
         type_params = set(function.type_params)
@@ -298,11 +318,26 @@ class GenericExpectedTypes:
         type_params: set[str],
         bindings: dict[str, TypeSet],
     ) -> None:
-        effective_param_annotation = self._effective_param_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        annotation_contains_generic = self._annotation_contains_generic  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_expected_binding_value_for_expr = self._static_expected_binding_value_for_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        resolve_import_alias_type = self._resolve_import_alias_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        bind_generic_annotation = self._bind_generic_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        effective_param_annotation = (
+            # 跨职责 host contract。
+            self._effective_param_annotation  # pyright: ignore[reportPrivateUsage]
+        )
+        annotation_contains_generic = (
+            # 跨职责 host contract。
+            self._annotation_contains_generic  # pyright: ignore[reportPrivateUsage]
+        )
+        static_expected_binding_value_for_expr = (
+            # 跨职责 host contract。
+            self._static_expected_binding_value_for_expr  # pyright: ignore[reportPrivateUsage]
+        )
+        resolve_import_alias_type = (
+            # 跨职责 host contract。
+            self._resolve_import_alias_type  # pyright: ignore[reportPrivateUsage]
+        )
+        bind_generic_annotation = (
+            # 跨职责 host contract。
+            self._bind_generic_annotation  # pyright: ignore[reportPrivateUsage]
+        )
         param_annotation = effective_param_annotation(param, AbstractValue.unknown())
         if param_annotation is None:
             return
@@ -364,7 +399,10 @@ class GenericExpectedTypes:
         self: _GenericExpectedTypesHost, expr: Expr, env: TypeEnv
     ) -> AbstractValue | None:
         """解析 type-of、类型谓词和属性存在性谓词。"""
-        value_for_expr = self._static_expected_binding_value_for_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        value_for_expr = (
+            # 跨职责 host contract。
+            self._static_expected_binding_value_for_expr  # pyright: ignore[reportPrivateUsage]
+        )
         if isinstance(expr, TypeOf):
             value = value_for_expr(expr.expr, env)
             if value is None:
@@ -403,7 +441,10 @@ class GenericExpectedTypes:
         self: _GenericExpectedTypesHost, expr: Expr, env: TypeEnv
     ) -> AbstractValue | None:
         """解析字段访问和索引访问。"""
-        value_for_expr = self._static_expected_binding_value_for_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        value_for_expr = (
+            # 跨职责 host contract。
+            self._static_expected_binding_value_for_expr  # pyright: ignore[reportPrivateUsage]
+        )
         if isinstance(expr, FieldAccess):
             receiver = value_for_expr(expr.receiver, env)
             if receiver is None:
@@ -427,7 +468,10 @@ class GenericExpectedTypes:
         self: _GenericExpectedTypesHost, expr: Expr, env: TypeEnv
     ) -> AbstractValue | None:
         """解析布尔、二元和一元运算的静态值。"""
-        value_for_expr = self._static_expected_binding_value_for_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        value_for_expr = (
+            # 跨职责 host contract。
+            self._static_expected_binding_value_for_expr  # pyright: ignore[reportPrivateUsage]
+        )
         if isinstance(expr, BinOp):
             if expr.op in {"and", "or"}:
                 return self._static_expected_binding_value_for_boolop(expr, env)  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
@@ -461,7 +505,10 @@ class GenericExpectedTypes:
         self: _GenericExpectedTypesHost, expr: Expr, env: TypeEnv
     ) -> AbstractValue | None:
         """解析条件、集合、切片、variant 构造和 unsafe cast。"""
-        value_for_expr = self._static_expected_binding_value_for_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        value_for_expr = (
+            # 跨职责 host contract。
+            self._static_expected_binding_value_for_expr  # pyright: ignore[reportPrivateUsage]
+        )
         if isinstance(expr, ConditionalExpr):
             return self._static_expected_binding_value_for_conditional(expr, env)  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         value = self._static_expected_binding_value_for_collection_literal(expr, env)  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
@@ -511,9 +558,18 @@ class GenericExpectedTypes:
         env: TypeEnv,
     ) -> AbstractValue | None:
         """求解静态 generic binding 的条件表达式分支。"""
-        static_expected_binding_value_for_expr = self._static_expected_binding_value_for_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_expected_binding_is_bool_value = self._static_expected_binding_is_bool_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        refine_condition = self._refine_condition  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_expected_binding_value_for_expr = (
+            # 跨职责 host contract。
+            self._static_expected_binding_value_for_expr  # pyright: ignore[reportPrivateUsage]
+        )
+        static_expected_binding_is_bool_value = (
+            # 跨职责 host contract。
+            self._static_expected_binding_is_bool_value  # pyright: ignore[reportPrivateUsage]
+        )
+        refine_condition = (
+            # 跨职责 host contract。
+            self._refine_condition  # pyright: ignore[reportPrivateUsage]
+        )
         condition = static_expected_binding_value_for_expr(expr.condition, env)
         if condition is None or not static_expected_binding_is_bool_value(condition):
             return None
@@ -534,12 +590,30 @@ class GenericExpectedTypes:
         self: _GenericExpectedTypesHost, expr: Expr, env: TypeEnv
     ) -> AbstractValue | None:
         """物化静态 generic binding 所需的 collection literal。"""
-        static_expected_binding_value_for_expr = self._static_expected_binding_value_for_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        tuple_literal_from_values = self._tuple_literal_from_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        array_literal_from_values = self._array_literal_from_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        list_literal_from_values = self._list_literal_from_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        set_literal_from_values = self._set_literal_from_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        dict_literal_from_values = self._dict_literal_from_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_expected_binding_value_for_expr = (
+            # 跨职责 host contract。
+            self._static_expected_binding_value_for_expr  # pyright: ignore[reportPrivateUsage]
+        )
+        tuple_literal_from_values = (
+            # 跨职责 host contract。
+            self._tuple_literal_from_values  # pyright: ignore[reportPrivateUsage]
+        )
+        array_literal_from_values = (
+            # 跨职责 host contract。
+            self._array_literal_from_values  # pyright: ignore[reportPrivateUsage]
+        )
+        list_literal_from_values = (
+            # 跨职责 host contract。
+            self._list_literal_from_values  # pyright: ignore[reportPrivateUsage]
+        )
+        set_literal_from_values = (
+            # 跨职责 host contract。
+            self._set_literal_from_values  # pyright: ignore[reportPrivateUsage]
+        )
+        dict_literal_from_values = (
+            # 跨职责 host contract。
+            self._dict_literal_from_values  # pyright: ignore[reportPrivateUsage]
+        )
         if isinstance(expr, TupleLiteral):
             values = tuple(
                 static_expected_binding_value_for_expr(element, env) for element in expr.elements
@@ -578,7 +652,10 @@ class GenericExpectedTypes:
     def _static_expected_binding_value_has_operator_overload_risk(
         self: _GenericExpectedTypesHost, value: AbstractValue
     ) -> bool:
-        binop_candidate_types = self._binop_candidate_types  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        binop_candidate_types = (
+            # 跨职责 host contract。
+            self._binop_candidate_types  # pyright: ignore[reportPrivateUsage]
+        )
         return any(
             candidate.kind == TypeKind.CLASS
             for member in value.type_set.members
@@ -595,8 +672,14 @@ class GenericExpectedTypes:
     def _static_expected_binding_value_for_boolop(
         self: _GenericExpectedTypesHost, expr: BinOp, env: TypeEnv
     ) -> AbstractValue | None:
-        static_expected_binding_value_for_expr = self._static_expected_binding_value_for_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_expected_binding_is_bool_value = self._static_expected_binding_is_bool_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_expected_binding_value_for_expr = (
+            # 跨职责 host contract。
+            self._static_expected_binding_value_for_expr  # pyright: ignore[reportPrivateUsage]
+        )
+        static_expected_binding_is_bool_value = (
+            # 跨职责 host contract。
+            self._static_expected_binding_is_bool_value  # pyright: ignore[reportPrivateUsage]
+        )
         left = static_expected_binding_value_for_expr(expr.left, env)
         if not static_expected_binding_is_bool_value(left):
             return None

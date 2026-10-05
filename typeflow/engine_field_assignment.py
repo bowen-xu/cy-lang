@@ -101,18 +101,38 @@ class FieldAssignment:
         env: TypeEnv,
     ) -> TypeEnv:
         """应用 slice assignment 的静态容器事实更新。"""
-        static_list_slice_assignment = self._static_list_slice_assignment  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        replace_static_container_facts = self._replace_static_container_facts  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_list_prefix_entries = self._static_list_prefix_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_list_prefix_slice_assignment = self._static_list_prefix_slice_assignment  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        list_prefix_const_preserving_tail = self._list_prefix_const_preserving_tail  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_list_slice_assignment = (
+            # 跨职责 host contract。
+            self._static_list_slice_assignment  # pyright: ignore[reportPrivateUsage]
+        )
+        replace_static_container_facts = (
+            # 跨职责 host contract。
+            self._replace_static_container_facts  # pyright: ignore[reportPrivateUsage]
+        )
+        static_list_prefix_entries = (
+            # 跨职责 host contract。
+            self._static_list_prefix_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        static_list_prefix_slice_assignment = (
+            # 跨职责 host contract。
+            self._static_list_prefix_slice_assignment  # pyright: ignore[reportPrivateUsage]
+        )
+        list_prefix_const_preserving_tail = (
+            # 跨职责 host contract。
+            self._list_prefix_const_preserving_tail  # pyright: ignore[reportPrivateUsage]
+        )
         list_prefix_tail_slice_assignment_preserves_prefix = (
-            self._list_prefix_tail_slice_assignment_preserves_prefix
-        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            self._list_prefix_tail_slice_assignment_preserves_prefix  # pyright: ignore[reportPrivateUsage]
+        )
         list_prefix_slice_assignment_safe_prefix_entries = (
-            self._list_prefix_slice_assignment_safe_prefix_entries
-        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        clear_static_container_facts = self._clear_static_container_facts  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            self._list_prefix_slice_assignment_safe_prefix_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        clear_static_container_facts = (
+            # 跨职责 host contract。
+            self._clear_static_container_facts  # pyright: ignore[reportPrivateUsage]
+        )
         if isinstance(index.const_value, SliceExpr):
             updated = static_list_slice_assignment(receiver, index.const_value, value)
             if updated is not None:
@@ -159,11 +179,26 @@ class FieldAssignment:
         env: TypeEnv,
     ) -> TypeEnv | None:
         """应用 tuple index assignment 的静态事实更新。"""
-        value_has_type_kind = self._value_has_type_kind  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_tuple_entries = self._static_tuple_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        replace_static_container_facts = self._replace_static_container_facts  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        tuple_const_from_values = self._tuple_const_from_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        tuple_runtime_const = self._tuple_runtime_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        value_has_type_kind = (
+            # 跨职责 host contract。
+            self._value_has_type_kind  # pyright: ignore[reportPrivateUsage]
+        )
+        static_tuple_entries = (
+            # 跨职责 host contract。
+            self._static_tuple_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        replace_static_container_facts = (
+            # 跨职责 host contract。
+            self._replace_static_container_facts  # pyright: ignore[reportPrivateUsage]
+        )
+        tuple_const_from_values = (
+            # 跨职责 host contract。
+            self._tuple_const_from_values  # pyright: ignore[reportPrivateUsage]
+        )
+        tuple_runtime_const = (
+            # 跨职责 host contract。
+            self._tuple_runtime_const  # pyright: ignore[reportPrivateUsage]
+        )
         if not value_has_type_kind(receiver, TypeKind.TUPLE):
             return None
         tuple_entries = static_tuple_entries(receiver)
@@ -213,11 +248,26 @@ class FieldAssignment:
         value: AbstractValue,
         env: TypeEnv,
     ) -> TypeEnv:
-        field_assignment_storage_type = self._field_assignment_storage_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        check_assignable = self._check_assignable  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        field_assignment_root_name = self._field_assignment_root_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        record_param_mutation = self._record_param_mutation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        record_param_index_field_write_fact = self._record_param_index_field_write_fact  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        field_assignment_storage_type = (
+            # 跨职责 host contract。
+            self._field_assignment_storage_type  # pyright: ignore[reportPrivateUsage]
+        )
+        check_assignable = (
+            # 跨职责 host contract。
+            self._check_assignable  # pyright: ignore[reportPrivateUsage]
+        )
+        field_assignment_root_name = (
+            # 跨职责 host contract。
+            self._field_assignment_root_name  # pyright: ignore[reportPrivateUsage]
+        )
+        record_param_mutation = (
+            # 跨职责 host contract。
+            self._record_param_mutation  # pyright: ignore[reportPrivateUsage]
+        )
+        record_param_index_field_write_fact = (
+            # 跨职责 host contract。
+            self._record_param_index_field_write_fact  # pyright: ignore[reportPrivateUsage]
+        )
         storage_type = field_assignment_storage_type(receiver_value, field_name, value)
         check_assignable(storage_type, value)
         root_name = field_assignment_root_name(receiver)
@@ -249,7 +299,10 @@ class FieldAssignment:
         field_name: str,
         value: AbstractValue,
     ) -> str:
-        field_storage_type = self._field_storage_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        field_storage_type = (
+            # 跨职责 host contract。
+            self._field_storage_type  # pyright: ignore[reportPrivateUsage]
+        )
         try:
             return field_storage_type(receiver_value, field_name)
         except TypeFlowError as exc:
@@ -275,8 +328,14 @@ class FieldAssignment:
     def _lvalue_owner_target_for_expr(
         self: _FieldAssignmentHost, expr: Expr, env: TypeEnv
     ) -> str | tuple[object, ...] | None:
-        lvalue_owner_target_for_expr = self._lvalue_owner_target_for_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        index_lvalue_target = self._index_lvalue_target  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lvalue_owner_target_for_expr = (
+            # 跨职责 host contract。
+            self._lvalue_owner_target_for_expr  # pyright: ignore[reportPrivateUsage]
+        )
+        index_lvalue_target = (
+            # 跨职责 host contract。
+            self._index_lvalue_target  # pyright: ignore[reportPrivateUsage]
+        )
         if isinstance(expr, Name):
             return expr.name
         if isinstance(expr, FieldAccess):
@@ -291,13 +350,26 @@ class FieldAssignment:
         return None
 
     def _assign_index(self: _FieldAssignmentHost, stmt: IndexAssign, env: TypeEnv) -> TypeEnv:
-        infer_expr_for_statement = self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_expr_for_statement_with_expected = self._infer_expr_for_statement_with_expected  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_expr_for_statement = (
+            # 跨职责 host contract。
+            self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_expr_for_statement_with_expected = (
+            # 跨职责 host contract。
+            self._infer_expr_for_statement_with_expected  # pyright: ignore[reportPrivateUsage]
+        )
         index_assignment_expected_value_annotation = (
-            self._index_assignment_expected_value_annotation
-        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        index_assignment_check_receiver = self._index_assignment_check_receiver  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        assign_index_value_with_values = self._assign_index_value_with_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            self._index_assignment_expected_value_annotation  # pyright: ignore[reportPrivateUsage]
+        )
+        index_assignment_check_receiver = (
+            # 跨职责 host contract。
+            self._index_assignment_check_receiver  # pyright: ignore[reportPrivateUsage]
+        )
+        assign_index_value_with_values = (
+            # 跨职责 host contract。
+            self._assign_index_value_with_values  # pyright: ignore[reportPrivateUsage]
+        )
         receiver_value, env = infer_expr_for_statement(stmt.receiver, env)
         index_value, env = infer_expr_for_statement(stmt.index, env)
         expected = index_assignment_expected_value_annotation(
@@ -329,7 +401,10 @@ class FieldAssignment:
         allow_tuple_index_assignment: bool = False,
     ) -> TypeEnv:
         infer_expr = self.infer_expr
-        assign_index_value_with_values = self._assign_index_value_with_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        assign_index_value_with_values = (
+            # 跨职责 host contract。
+            self._assign_index_value_with_values  # pyright: ignore[reportPrivateUsage]
+        )
         receiver_value = infer_expr(receiver_expr, env)
         index_value = infer_expr(index_expr, env)
         return assign_index_value_with_values(
@@ -348,12 +423,30 @@ class FieldAssignment:
         receiver: AbstractValue,
         index: AbstractValue,
     ) -> str | None:
-        is_slice_value = self._is_slice_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        check_int_index = self._check_int_index  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        single_container_element_storage = self._single_container_element_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        annotation_members = self._annotation_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        dict_receiver_key_value_types = self._dict_receiver_key_value_types  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        type_set_assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        is_slice_value = (
+            # 跨职责 host contract。
+            self._is_slice_value  # pyright: ignore[reportPrivateUsage]
+        )
+        check_int_index = (
+            # 跨职责 host contract。
+            self._check_int_index  # pyright: ignore[reportPrivateUsage]
+        )
+        single_container_element_storage = (
+            # 跨职责 host contract。
+            self._single_container_element_storage  # pyright: ignore[reportPrivateUsage]
+        )
+        annotation_members = (
+            # 跨职责 host contract。
+            self._annotation_members  # pyright: ignore[reportPrivateUsage]
+        )
+        dict_receiver_key_value_types = (
+            # 跨职责 host contract。
+            self._dict_receiver_key_value_types  # pyright: ignore[reportPrivateUsage]
+        )
+        type_set_assignable_to = (
+            # 跨职责 host contract。
+            self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage]
+        )
         if receiver.type_set.is_top or is_slice_value(index):
             return None
         expected: list[TypeKey] = []
@@ -388,17 +481,50 @@ class FieldAssignment:
         *,
         allow_tuple_index_assignment: bool = False,
     ) -> TypeEnv:
-        static_slice_step_is_zero = self._static_slice_step_is_zero  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        check_index_assignable = self._check_index_assignable  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        index_assignment_check_receiver = self._index_assignment_check_receiver  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        record_param_mutation = self._record_param_mutation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        field_assignment_root_name = self._field_assignment_root_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_sequence_setitem_effects = self._apply_sequence_setitem_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        is_slice_value = self._is_slice_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        receiver_has_kind = self._receiver_has_kind  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_iterable_consumption_effects = self._apply_iterable_consumption_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        record_param_index_write_fact = self._record_param_index_write_fact  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        update_static_index_fact = self._update_static_index_fact  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_slice_step_is_zero = (
+            # 跨职责 host contract。
+            self._static_slice_step_is_zero  # pyright: ignore[reportPrivateUsage]
+        )
+        check_index_assignable = (
+            # 跨职责 host contract。
+            self._check_index_assignable  # pyright: ignore[reportPrivateUsage]
+        )
+        index_assignment_check_receiver = (
+            # 跨职责 host contract。
+            self._index_assignment_check_receiver  # pyright: ignore[reportPrivateUsage]
+        )
+        record_param_mutation = (
+            # 跨职责 host contract。
+            self._record_param_mutation  # pyright: ignore[reportPrivateUsage]
+        )
+        field_assignment_root_name = (
+            # 跨职责 host contract。
+            self._field_assignment_root_name  # pyright: ignore[reportPrivateUsage]
+        )
+        apply_sequence_setitem_effects = (
+            # 跨职责 host contract。
+            self._apply_sequence_setitem_effects  # pyright: ignore[reportPrivateUsage]
+        )
+        is_slice_value = (
+            # 跨职责 host contract。
+            self._is_slice_value  # pyright: ignore[reportPrivateUsage]
+        )
+        receiver_has_kind = (
+            # 跨职责 host contract。
+            self._receiver_has_kind  # pyright: ignore[reportPrivateUsage]
+        )
+        apply_iterable_consumption_effects = (
+            # 跨职责 host contract。
+            self._apply_iterable_consumption_effects  # pyright: ignore[reportPrivateUsage]
+        )
+        record_param_index_write_fact = (
+            # 跨职责 host contract。
+            self._record_param_index_write_fact  # pyright: ignore[reportPrivateUsage]
+        )
+        update_static_index_fact = (
+            # 跨职责 host contract。
+            self._update_static_index_fact  # pyright: ignore[reportPrivateUsage]
+        )
         if isinstance(index_value.const_value, SliceExpr) and static_slice_step_is_zero(
             index_value.const_value
         ):
@@ -439,7 +565,10 @@ class FieldAssignment:
         receiver_value: AbstractValue,
         env: TypeEnv,
     ) -> AbstractValue:
-        annotation_members = self._annotation_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        annotation_members = (
+            # 跨职责 host contract。
+            self._annotation_members  # pyright: ignore[reportPrivateUsage]
+        )
         if not isinstance(receiver_expr, Name):
             return receiver_value
         binding = env.lookup(receiver_expr.name)
@@ -466,16 +595,46 @@ class FieldAssignment:
         value: AbstractValue,
         env: TypeEnv,
     ) -> TypeEnv:
-        is_slice_value = self._is_slice_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        update_static_slice_index_fact = self._update_static_slice_index_fact  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        update_static_tuple_index_fact = self._update_static_tuple_index_fact  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_list_entries = self._static_list_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        replace_static_container_facts = self._replace_static_container_facts  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_list_prefix_entries = self._static_list_prefix_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        list_prefix_const_preserving_tail = self._list_prefix_const_preserving_tail  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_dict_entries = self._static_dict_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_dict_dynamic_key_cannot_match = self._static_dict_dynamic_key_cannot_match  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        clear_static_container_facts = self._clear_static_container_facts  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        is_slice_value = (
+            # 跨职责 host contract。
+            self._is_slice_value  # pyright: ignore[reportPrivateUsage]
+        )
+        update_static_slice_index_fact = (
+            # 跨职责 host contract。
+            self._update_static_slice_index_fact  # pyright: ignore[reportPrivateUsage]
+        )
+        update_static_tuple_index_fact = (
+            # 跨职责 host contract。
+            self._update_static_tuple_index_fact  # pyright: ignore[reportPrivateUsage]
+        )
+        static_list_entries = (
+            # 跨职责 host contract。
+            self._static_list_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        replace_static_container_facts = (
+            # 跨职责 host contract。
+            self._replace_static_container_facts  # pyright: ignore[reportPrivateUsage]
+        )
+        static_list_prefix_entries = (
+            # 跨职责 host contract。
+            self._static_list_prefix_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        list_prefix_const_preserving_tail = (
+            # 跨职责 host contract。
+            self._list_prefix_const_preserving_tail  # pyright: ignore[reportPrivateUsage]
+        )
+        static_dict_entries = (
+            # 跨职责 host contract。
+            self._static_dict_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        static_dict_dynamic_key_cannot_match = (
+            # 跨职责 host contract。
+            self._static_dict_dynamic_key_cannot_match  # pyright: ignore[reportPrivateUsage]
+        )
+        clear_static_container_facts = (
+            # 跨职责 host contract。
+            self._clear_static_container_facts  # pyright: ignore[reportPrivateUsage]
+        )
         if is_slice_value(index):
             return update_static_slice_index_fact(receiver_expr, receiver, index, value, env)
         tuple_env = update_static_tuple_index_fact(receiver_expr, receiver, index, value, env)

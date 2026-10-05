@@ -229,10 +229,22 @@ class StopIterationCarriers:
         carrier: Expr | Stmt,
         env: TypeEnv | None = None,
     ) -> bool:
-        field_assign_may_raise_stop_iteration = self._field_assign_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        index_assign_may_raise_stop_iteration = self._index_assign_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        ref_assign_may_raise_stop_iteration = self._ref_assign_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        expr_may_raise_stop_iteration = self._expr_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        field_assign_may_raise_stop_iteration = (
+            # 跨职责 host contract。
+            self._field_assign_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
+        )
+        index_assign_may_raise_stop_iteration = (
+            # 跨职责 host contract。
+            self._index_assign_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
+        )
+        ref_assign_may_raise_stop_iteration = (
+            # 跨职责 host contract。
+            self._ref_assign_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
+        )
+        expr_may_raise_stop_iteration = (
+            # 跨职责 host contract。
+            self._expr_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
+        )
         if isinstance(carrier, FieldAssign):
             return field_assign_may_raise_stop_iteration(carrier, env)
         if isinstance(carrier, IndexAssign):
@@ -248,10 +260,14 @@ class StopIterationCarriers:
         *,
         condition: bool,
     ) -> bool:
-        condition_may_raise_stop_iteration = self._condition_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        condition_may_raise_stop_iteration = (
+            # 跨职责 host contract。
+            self._condition_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
+        )
         stop_iteration_carrier_may_raise_stop_iteration = (
-            self._stop_iteration_carrier_may_raise_stop_iteration
-        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            self._stop_iteration_carrier_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
+        )
         if condition and isinstance(carrier, Expr):
             return condition_may_raise_stop_iteration(carrier, env)
         return stop_iteration_carrier_may_raise_stop_iteration(carrier, env)
@@ -264,9 +280,13 @@ class StopIterationCarriers:
         condition: bool,
     ) -> TypeEnv:
         apply_condition_stop_iteration_prefix_effects = (
-            self._apply_condition_stop_iteration_prefix_effects
-        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_stop_iteration_prefix_effects = self._apply_stop_iteration_prefix_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            self._apply_condition_stop_iteration_prefix_effects  # pyright: ignore[reportPrivateUsage]
+        )
+        apply_stop_iteration_prefix_effects = (
+            # 跨职责 host contract。
+            self._apply_stop_iteration_prefix_effects  # pyright: ignore[reportPrivateUsage]
+        )
         if condition and isinstance(carrier, Expr):
             return apply_condition_stop_iteration_prefix_effects(carrier, env)
         return apply_stop_iteration_prefix_effects(carrier, env)
@@ -276,11 +296,18 @@ class StopIterationCarriers:
         expr: Expr,
         env: TypeEnv | None = None,
     ) -> bool:
-        expr_may_raise_stop_iteration = self._expr_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_expr_for_statement = self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        expr_may_raise_stop_iteration = (
+            # 跨职责 host contract。
+            self._expr_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_expr_for_statement = (
+            # 跨职责 host contract。
+            self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage]
+        )
         dunder_backed_builtin_value_may_raise_stop_iteration = (
-            self._dunder_backed_builtin_value_may_raise_stop_iteration
-        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            self._dunder_backed_builtin_value_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
+        )
         if expr_may_raise_stop_iteration(expr, env):
             return True
         if env is None:
@@ -296,18 +323,38 @@ class StopIterationCarriers:
         expr: Expr,
         env: TypeEnv | None = None,
     ) -> bool:
-        expr_may_raise_stop_iteration = self._expr_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        conditional_expr_may_raise_stop_iteration = self._conditional_expr_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        expr_may_raise_stop_iteration = (
+            # 跨职责 host contract。
+            self._expr_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
+        )
+        conditional_expr_may_raise_stop_iteration = (
+            # 跨职责 host contract。
+            self._conditional_expr_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
+        )
         short_circuit_boolop_may_raise_stop_iteration = (
-            self._short_circuit_boolop_may_raise_stop_iteration
-        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        binop_may_raise_stop_iteration = self._binop_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        unaryop_may_raise_stop_iteration = self._unaryop_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            self._short_circuit_boolop_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
+        )
+        binop_may_raise_stop_iteration = (
+            # 跨职责 host contract。
+            self._binop_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
+        )
+        unaryop_may_raise_stop_iteration = (
+            # 跨职责 host contract。
+            self._unaryop_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
+        )
         match_pattern_literals_may_raise_stop_iteration = (
-            self._match_pattern_literals_may_raise_stop_iteration
-        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        index_access_may_raise_stop_iteration = self._index_access_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_expr_for_statement = self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            self._match_pattern_literals_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
+        )
+        index_access_may_raise_stop_iteration = (
+            # 跨职责 host contract。
+            self._index_access_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_expr_for_statement = (
+            # 跨职责 host contract。
+            self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage]
+        )
         if isinstance(expr, (Call, MethodCall, Invoke, NewObject, PlacementNew)):
             return _call_like_expr_may_raise_stop_iteration(
                 self, expr, env, expr_may_raise_stop_iteration
@@ -399,8 +446,14 @@ class StopIterationCarriers:
         expr: IndexAccess,
         env: TypeEnv | None,
     ) -> bool:
-        infer_expr_for_statement = self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        sequence_getitem_may_raise_stop_iteration = self._sequence_getitem_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_expr_for_statement = (
+            # 跨职责 host contract。
+            self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage]
+        )
+        sequence_getitem_may_raise_stop_iteration = (
+            # 跨职责 host contract。
+            self._sequence_getitem_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
+        )
         current = env or TypeEnv()
         try:
             receiver, current = infer_expr_for_statement(expr.receiver, current)
@@ -414,9 +467,18 @@ class StopIterationCarriers:
         stmt: IndexAssign,
         env: TypeEnv | None,
     ) -> bool:
-        expr_may_raise_stop_iteration = self._expr_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_expr_for_statement = self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        sequence_setitem_may_raise_stop_iteration = self._sequence_setitem_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        expr_may_raise_stop_iteration = (
+            # 跨职责 host contract。
+            self._expr_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_expr_for_statement = (
+            # 跨职责 host contract。
+            self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage]
+        )
+        sequence_setitem_may_raise_stop_iteration = (
+            # 跨职责 host contract。
+            self._sequence_setitem_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
+        )
         current = env or TypeEnv()
         if expr_may_raise_stop_iteration(stmt.receiver, current):
             return True
@@ -443,8 +505,14 @@ class StopIterationCarriers:
         stmt: FieldAssign,
         env: TypeEnv | None,
     ) -> bool:
-        expr_may_raise_stop_iteration = self._expr_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_expr_for_statement = self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        expr_may_raise_stop_iteration = (
+            # 跨职责 host contract。
+            self._expr_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_expr_for_statement = (
+            # 跨职责 host contract。
+            self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage]
+        )
         current = env or TypeEnv()
         if expr_may_raise_stop_iteration(stmt.receiver, current):
             return True
@@ -459,8 +527,14 @@ class StopIterationCarriers:
         stmt: RefAssign,
         env: TypeEnv | None,
     ) -> bool:
-        expr_may_raise_stop_iteration = self._expr_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_expr_for_statement = self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        expr_may_raise_stop_iteration = (
+            # 跨职责 host contract。
+            self._expr_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_expr_for_statement = (
+            # 跨职责 host contract。
+            self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage]
+        )
         current = env or TypeEnv()
         if expr_may_raise_stop_iteration(stmt.ref, current):
             return True
@@ -475,10 +549,22 @@ class StopIterationCarriers:
         expr: Call,
         env: TypeEnv | None,
     ) -> bool:
-        infer_call_parts_for_statement = self._infer_call_parts_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        normalize_builtin_call_kwargs = self._normalize_builtin_call_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        sequence_len_may_raise_stop_iteration = self._sequence_len_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        read_ref_like_value = self._read_ref_like_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_call_parts_for_statement = (
+            # 跨职责 host contract。
+            self._infer_call_parts_for_statement  # pyright: ignore[reportPrivateUsage]
+        )
+        normalize_builtin_call_kwargs = (
+            # 跨职责 host contract。
+            self._normalize_builtin_call_kwargs  # pyright: ignore[reportPrivateUsage]
+        )
+        sequence_len_may_raise_stop_iteration = (
+            # 跨职责 host contract。
+            self._sequence_len_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
+        )
+        read_ref_like_value = (
+            # 跨职责 host contract。
+            self._read_ref_like_value  # pyright: ignore[reportPrivateUsage]
+        )
         if expr.name != "len":
             return False
         current = env or TypeEnv()
@@ -503,11 +589,26 @@ class StopIterationCarriers:
         value: AbstractValue,
         env: TypeEnv | None,
     ) -> bool:
-        supports_len = self._supports_len  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        dispatch_classes_for_type = self._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        lookup_methods = self._lookup_methods  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        prepare_method_call = self._prepare_method_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        function_may_raise_stop_iteration = self._function_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        supports_len = (
+            # 跨职责 host contract。
+            self._supports_len  # pyright: ignore[reportPrivateUsage]
+        )
+        dispatch_classes_for_type = (
+            # 跨职责 host contract。
+            self._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage]
+        )
+        lookup_methods = (
+            # 跨职责 host contract。
+            self._lookup_methods  # pyright: ignore[reportPrivateUsage]
+        )
+        prepare_method_call = (
+            # 跨职责 host contract。
+            self._prepare_method_call  # pyright: ignore[reportPrivateUsage]
+        )
+        function_may_raise_stop_iteration = (
+            # 跨职责 host contract。
+            self._function_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
+        )
         if value.type_set.is_top:
             return True
         current = env or TypeEnv()
@@ -540,15 +641,42 @@ class StopIterationCarriers:
         *,
         stop_iteration_only: bool = False,
     ) -> TypeEnv:
-        supports_len = self._supports_len  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        dispatch_classes_for_type = self._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        lookup_methods = self._lookup_methods  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        prepare_method_call = self._prepare_method_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        function_may_raise_stop_iteration = self._function_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        arg_storage_signature = self._arg_storage_signature  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        solve_method_summary = self._solve_method_summary  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_summary_effects = self._apply_summary_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        summaries = self._summaries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        supports_len = (
+            # 跨职责 host contract。
+            self._supports_len  # pyright: ignore[reportPrivateUsage]
+        )
+        dispatch_classes_for_type = (
+            # 跨职责 host contract。
+            self._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage]
+        )
+        lookup_methods = (
+            # 跨职责 host contract。
+            self._lookup_methods  # pyright: ignore[reportPrivateUsage]
+        )
+        prepare_method_call = (
+            # 跨职责 host contract。
+            self._prepare_method_call  # pyright: ignore[reportPrivateUsage]
+        )
+        function_may_raise_stop_iteration = (
+            # 跨职责 host contract。
+            self._function_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
+        )
+        arg_storage_signature = (
+            # 跨职责 host contract。
+            self._arg_storage_signature  # pyright: ignore[reportPrivateUsage]
+        )
+        solve_method_summary = (
+            # 跨职责 host contract。
+            self._solve_method_summary  # pyright: ignore[reportPrivateUsage]
+        )
+        apply_summary_effects = (
+            # 跨职责 host contract。
+            self._apply_summary_effects  # pyright: ignore[reportPrivateUsage]
+        )
+        summaries = (
+            # 跨职责 host contract。
+            self._summaries  # pyright: ignore[reportPrivateUsage]
+        )
         if value.type_set.is_top:
             return env.invalidate_value_fields(value, preserve_possible=True)
         current = env
@@ -594,9 +722,18 @@ class StopIterationCarriers:
         expr: Call,
         env: TypeEnv | None,
     ) -> bool:
-        infer_call_parts_for_statement = self._infer_call_parts_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        normalize_builtin_call_kwargs = self._normalize_builtin_call_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        iterator_next_may_raise_stop_iteration = self._iterator_next_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_call_parts_for_statement = (
+            # 跨职责 host contract。
+            self._infer_call_parts_for_statement  # pyright: ignore[reportPrivateUsage]
+        )
+        normalize_builtin_call_kwargs = (
+            # 跨职责 host contract。
+            self._normalize_builtin_call_kwargs  # pyright: ignore[reportPrivateUsage]
+        )
+        iterator_next_may_raise_stop_iteration = (
+            # 跨职责 host contract。
+            self._iterator_next_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
+        )
         if expr.name != "next":
             return False
         current = env or TypeEnv()

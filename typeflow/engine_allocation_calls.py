@@ -269,9 +269,18 @@ class AllocationCalls:
         *,
         call_site: str | None = None,
     ) -> AbstractValue:
-        type_set_assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        alloc_site_key = self._alloc_site_key  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        alloc_object_id = self._alloc_object_id  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_set_assignable_to = (
+            # 跨职责 host contract。
+            self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage]
+        )
+        alloc_site_key = (
+            # 跨职责 host contract。
+            self._alloc_site_key  # pyright: ignore[reportPrivateUsage]
+        )
+        alloc_object_id = (
+            # 跨职责 host contract。
+            self._alloc_object_id  # pyright: ignore[reportPrivateUsage]
+        )
         if len(args) != 2:
             raise TypeFlowError("alloc(...) expects type object and count")
         type_arg, count = args
@@ -312,7 +321,10 @@ class AllocationCalls:
         *,
         call_site: str | None,
     ) -> TypeEnv:
-        alloc_site_key = self._alloc_site_key  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        alloc_site_key = (
+            # 跨职责 host contract。
+            self._alloc_site_key  # pyright: ignore[reportPrivateUsage]
+        )
         if name != "alloc" or call_site is None or len(args) != 2 or not env.reachable:
             return env
         type_arg, _ = args
@@ -335,8 +347,14 @@ class AllocationCalls:
         return ("alloc", call_site, storage_type)
 
     def _alloc_object_id(self: _AllocationCallsHost, site_key: object, generation: int) -> str:
-        allocation_sites = self._allocation_sites  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        next_allocation_site = self._next_allocation_site  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        allocation_sites = (
+            # 跨职责 host contract。
+            self._allocation_sites  # pyright: ignore[reportPrivateUsage]
+        )
+        next_allocation_site = (
+            # 跨职责 host contract。
+            self._next_allocation_site  # pyright: ignore[reportPrivateUsage]
+        )
         base_id = allocation_sites.get(site_key)
         if base_id is None:
             base_id = f"alloc{next_allocation_site}"
@@ -366,8 +384,14 @@ class AllocationCalls:
         return AbstractValue.of_type("NoneType", origin="dealloc")
 
     def _infer_slice_call(self: _AllocationCallsHost, args: list[AbstractValue]) -> AbstractValue:
-        check_slice_call_argument = self._check_slice_call_argument  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        slice_call_const_expr = self._slice_call_const_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        check_slice_call_argument = (
+            # 跨职责 host contract。
+            self._check_slice_call_argument  # pyright: ignore[reportPrivateUsage]
+        )
+        slice_call_const_expr = (
+            # 跨职责 host contract。
+            self._slice_call_const_expr  # pyright: ignore[reportPrivateUsage]
+        )
         if len(args) not in {1, 2, 3}:
             raise TypeFlowError("slice(...) expects 1 to 3 arguments")
         for index, arg in enumerate(args):
@@ -423,7 +447,10 @@ class AllocationCalls:
         receiver: AbstractValue,
         element_types: tuple[TypeKey, ...],
     ) -> frozenset[str]:
-        type_may_carry_local_ref_target = self._type_may_carry_local_ref_target  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_may_carry_local_ref_target = (
+            # 跨职责 host contract。
+            self._type_may_carry_local_ref_target  # pyright: ignore[reportPrivateUsage]
+        )
         if not receiver.local_ref_targets:
             return frozenset()
         if any(type_may_carry_local_ref_target(element_type) for element_type in element_types):
@@ -435,7 +462,10 @@ class AllocationCalls:
         receiver: AbstractValue,
         element_types: tuple[TypeKey, ...],
     ) -> frozenset[str]:
-        type_may_carry_local_ref_target = self._type_may_carry_local_ref_target  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_may_carry_local_ref_target = (
+            # 跨职责 host contract。
+            self._type_may_carry_local_ref_target  # pyright: ignore[reportPrivateUsage]
+        )
         contained = receiver.object_ids | receiver.contained_object_ids
         if not contained:
             return frozenset()
@@ -446,8 +476,14 @@ class AllocationCalls:
     def _explicit_iterator_protocol_value(
         self: _AllocationCallsHost, value: AbstractValue
     ) -> AbstractValue | None:
-        is_builtin_iterable_type = self._is_builtin_iterable_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        iterator_protocol_iter_value = self._iterator_protocol_iter_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        is_builtin_iterable_type = (
+            # 跨职责 host contract。
+            self._is_builtin_iterable_type  # pyright: ignore[reportPrivateUsage]
+        )
+        iterator_protocol_iter_value = (
+            # 跨职责 host contract。
+            self._iterator_protocol_iter_value  # pyright: ignore[reportPrivateUsage]
+        )
         if value.type_set.is_top:
             return None
         result = AbstractValue.bottom()
@@ -463,8 +499,14 @@ class AllocationCalls:
         return result if matched else None
 
     def _is_builtin_iterable_type(self: _AllocationCallsHost, typ: TypeKey) -> bool:
-        is_ref_like_type = self._is_ref_like_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        is_builtin_iterable_type = self._is_builtin_iterable_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        is_ref_like_type = (
+            # 跨职责 host contract。
+            self._is_ref_like_type  # pyright: ignore[reportPrivateUsage]
+        )
+        is_builtin_iterable_type = (
+            # 跨职责 host contract。
+            self._is_builtin_iterable_type  # pyright: ignore[reportPrivateUsage]
+        )
         if is_ref_like_type(typ):
             inner_types = TypeSet.from_iterable(type_members_from_storage_type(typ.args[0]))
             return all(is_builtin_iterable_type(inner) for inner in inner_types.members)
@@ -496,15 +538,42 @@ class AllocationCalls:
         kwarg_exprs: tuple[tuple[str, Expr], ...] = (),
         call_site: str | None = None,
     ) -> AbstractValue:
-        resolve_function_lookup = self._resolve_function_lookup  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        check_function_visible = self._check_function_visible  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_user_call_named = self._infer_user_call_named  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        type_object_call_target = self._type_object_call_target  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_type_object_call_named = self._infer_type_object_call_named  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        normalize_builtin_call_kwargs = self._normalize_builtin_call_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        normalize_builtin_call_expr_kwargs = self._normalize_builtin_call_expr_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_call_named = self._infer_call_named  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_builtin_call_without_kwargs = self._infer_builtin_call_without_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        resolve_function_lookup = (
+            # 跨职责 host contract。
+            self._resolve_function_lookup  # pyright: ignore[reportPrivateUsage]
+        )
+        check_function_visible = (
+            # 跨职责 host contract。
+            self._check_function_visible  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_user_call_named = (
+            # 跨职责 host contract。
+            self._infer_user_call_named  # pyright: ignore[reportPrivateUsage]
+        )
+        type_object_call_target = (
+            # 跨职责 host contract。
+            self._type_object_call_target  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_type_object_call_named = (
+            # 跨职责 host contract。
+            self._infer_type_object_call_named  # pyright: ignore[reportPrivateUsage]
+        )
+        normalize_builtin_call_kwargs = (
+            # 跨职责 host contract。
+            self._normalize_builtin_call_kwargs  # pyright: ignore[reportPrivateUsage]
+        )
+        normalize_builtin_call_expr_kwargs = (
+            # 跨职责 host contract。
+            self._normalize_builtin_call_expr_kwargs  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_call_named = (
+            # 跨职责 host contract。
+            self._infer_call_named  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_builtin_call_without_kwargs = (
+            # 跨职责 host contract。
+            self._infer_builtin_call_without_kwargs  # pyright: ignore[reportPrivateUsage]
+        )
         lookup_name = resolve_function_lookup(name)
         if lookup_name is not None:
             check_function_visible(lookup_name)
@@ -565,17 +634,50 @@ class AllocationCalls:
         positional_exprs: tuple[Expr, ...] | None,
         call_site: str | None,
     ) -> AbstractValue:
-        type_of_value = self._type_of_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        has_attr_value = self._has_attr_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_isinstance_call = self._infer_isinstance_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_issubclass_call = self._infer_issubclass_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_callable_builtin_call = self._infer_callable_builtin_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_hash_call = self._infer_hash_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_repr_call = self._infer_repr_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_call = self._infer_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        read_ref_like_value = self._read_ref_like_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_map_call = self._infer_map_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_filter_call = self._infer_filter_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_of_value = (
+            # 跨职责 host contract。
+            self._type_of_value  # pyright: ignore[reportPrivateUsage]
+        )
+        has_attr_value = (
+            # 跨职责 host contract。
+            self._has_attr_value  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_isinstance_call = (
+            # 跨职责 host contract。
+            self._infer_isinstance_call  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_issubclass_call = (
+            # 跨职责 host contract。
+            self._infer_issubclass_call  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_callable_builtin_call = (
+            # 跨职责 host contract。
+            self._infer_callable_builtin_call  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_hash_call = (
+            # 跨职责 host contract。
+            self._infer_hash_call  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_repr_call = (
+            # 跨职责 host contract。
+            self._infer_repr_call  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_call = (
+            # 跨职责 host contract。
+            self._infer_call  # pyright: ignore[reportPrivateUsage]
+        )
+        read_ref_like_value = (
+            # 跨职责 host contract。
+            self._read_ref_like_value  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_map_call = (
+            # 跨职责 host contract。
+            self._infer_map_call  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_filter_call = (
+            # 跨职责 host contract。
+            self._infer_filter_call  # pyright: ignore[reportPrivateUsage]
+        )
         if name == "type":
             if len(args) != 1:
                 raise TypeFlowError("type(...) expects 1 argument")
@@ -608,7 +710,10 @@ class AllocationCalls:
     def _builtin_call_keyword_signature(
         self: _AllocationCallsHost, name: str
     ) -> tuple[tuple[str, ...], int] | None:
-        direct_primitive_constructor_type = self._direct_primitive_constructor_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        direct_primitive_constructor_type = (
+            # 跨职责 host contract。
+            self._direct_primitive_constructor_type  # pyright: ignore[reportPrivateUsage]
+        )
         if direct_primitive_constructor_type(name) is not None:
             return ("value",), 0
         if name in {"str", "bool", "list", "set", "tuple"}:
@@ -671,15 +776,42 @@ class AllocationCalls:
         positional: list[AbstractValue],
         kwargs: tuple[tuple[str, AbstractValue], ...],
     ) -> list[AbstractValue] | None:
-        normalize_start_stop_step_call_kwargs = self._normalize_start_stop_step_call_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        normalize_dict_constructor_call_kwargs = self._normalize_dict_constructor_call_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        normalize_sorted_call_kwargs = self._normalize_sorted_call_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        normalize_zip_call_kwargs = self._normalize_zip_call_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        normalize_print_call_kwargs = self._normalize_print_call_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        normalize_min_max_call_kwargs = self._normalize_min_max_call_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        builtin_call_keyword_signature = self._builtin_call_keyword_signature  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        normalize_builtin_call_keyword_aliases = self._normalize_builtin_call_keyword_aliases  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        normalize_keyword_argument_layout = self._normalize_keyword_argument_layout  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        normalize_start_stop_step_call_kwargs = (
+            # 跨职责 host contract。
+            self._normalize_start_stop_step_call_kwargs  # pyright: ignore[reportPrivateUsage]
+        )
+        normalize_dict_constructor_call_kwargs = (
+            # 跨职责 host contract。
+            self._normalize_dict_constructor_call_kwargs  # pyright: ignore[reportPrivateUsage]
+        )
+        normalize_sorted_call_kwargs = (
+            # 跨职责 host contract。
+            self._normalize_sorted_call_kwargs  # pyright: ignore[reportPrivateUsage]
+        )
+        normalize_zip_call_kwargs = (
+            # 跨职责 host contract。
+            self._normalize_zip_call_kwargs  # pyright: ignore[reportPrivateUsage]
+        )
+        normalize_print_call_kwargs = (
+            # 跨职责 host contract。
+            self._normalize_print_call_kwargs  # pyright: ignore[reportPrivateUsage]
+        )
+        normalize_min_max_call_kwargs = (
+            # 跨职责 host contract。
+            self._normalize_min_max_call_kwargs  # pyright: ignore[reportPrivateUsage]
+        )
+        builtin_call_keyword_signature = (
+            # 跨职责 host contract。
+            self._builtin_call_keyword_signature  # pyright: ignore[reportPrivateUsage]
+        )
+        normalize_builtin_call_keyword_aliases = (
+            # 跨职责 host contract。
+            self._normalize_builtin_call_keyword_aliases  # pyright: ignore[reportPrivateUsage]
+        )
+        normalize_keyword_argument_layout = (
+            # 跨职责 host contract。
+            self._normalize_keyword_argument_layout  # pyright: ignore[reportPrivateUsage]
+        )
         if not kwargs:
             return positional
         if name in {"range", "slice"}:
@@ -707,17 +839,42 @@ class AllocationCalls:
         positional: tuple[Expr, ...],
         kwargs: tuple[tuple[str, Expr], ...],
     ) -> list[Expr] | None:
-        normalize_start_stop_step_call_kwargs = self._normalize_start_stop_step_call_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        normalize_start_stop_step_call_kwargs = (
+            # 跨职责 host contract。
+            self._normalize_start_stop_step_call_kwargs  # pyright: ignore[reportPrivateUsage]
+        )
         normalize_dict_constructor_call_expr_kwargs = (
-            self._normalize_dict_constructor_call_expr_kwargs
-        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        normalize_sorted_call_expr_kwargs = self._normalize_sorted_call_expr_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        normalize_zip_call_expr_kwargs = self._normalize_zip_call_expr_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        normalize_print_call_expr_kwargs = self._normalize_print_call_expr_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        normalize_min_max_call_expr_kwargs = self._normalize_min_max_call_expr_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        builtin_call_keyword_signature = self._builtin_call_keyword_signature  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        normalize_builtin_call_keyword_aliases = self._normalize_builtin_call_keyword_aliases  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        normalize_keyword_argument_layout = self._normalize_keyword_argument_layout  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            self._normalize_dict_constructor_call_expr_kwargs  # pyright: ignore[reportPrivateUsage]
+        )
+        normalize_sorted_call_expr_kwargs = (
+            # 跨职责 host contract。
+            self._normalize_sorted_call_expr_kwargs  # pyright: ignore[reportPrivateUsage]
+        )
+        normalize_zip_call_expr_kwargs = (
+            # 跨职责 host contract。
+            self._normalize_zip_call_expr_kwargs  # pyright: ignore[reportPrivateUsage]
+        )
+        normalize_print_call_expr_kwargs = (
+            # 跨职责 host contract。
+            self._normalize_print_call_expr_kwargs  # pyright: ignore[reportPrivateUsage]
+        )
+        normalize_min_max_call_expr_kwargs = (
+            # 跨职责 host contract。
+            self._normalize_min_max_call_expr_kwargs  # pyright: ignore[reportPrivateUsage]
+        )
+        builtin_call_keyword_signature = (
+            # 跨职责 host contract。
+            self._builtin_call_keyword_signature  # pyright: ignore[reportPrivateUsage]
+        )
+        normalize_builtin_call_keyword_aliases = (
+            # 跨职责 host contract。
+            self._normalize_builtin_call_keyword_aliases  # pyright: ignore[reportPrivateUsage]
+        )
+        normalize_keyword_argument_layout = (
+            # 跨职责 host contract。
+            self._normalize_keyword_argument_layout  # pyright: ignore[reportPrivateUsage]
+        )
         if not kwargs:
             return list(positional)
         if name in {"range", "slice"}:

@@ -346,7 +346,10 @@ class ContainerConstructors:
         *,
         call_site: str | None = None,
     ) -> AbstractValue:
-        infer_dict_constructor_call = self._infer_dict_constructor_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_dict_constructor_call = (
+            # 跨职责 host contract。
+            self._infer_dict_constructor_call  # pyright: ignore[reportPrivateUsage]
+        )
         if name == "dict":
             return infer_dict_constructor_call(args, call_site=call_site)
         if len(args) > 1:
@@ -359,7 +362,10 @@ class ContainerConstructors:
         self: _ContainerConstructorsHost,
         source: AbstractValue,
     ) -> tuple[AbstractValue, ...] | None:
-        dynamic_entries_from_sized_iterable = self._dynamic_entries_from_sized_iterable  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        dynamic_entries_from_sized_iterable = (
+            # 跨职责 host contract。
+            self._dynamic_entries_from_sized_iterable  # pyright: ignore[reportPrivateUsage]
+        )
         return dynamic_entries_from_sized_iterable(source, "tuple constructor")
 
     def _dynamic_entries_from_sized_iterable(
@@ -367,11 +373,26 @@ class ContainerConstructors:
         source: AbstractValue,
         origin: str,
     ) -> tuple[AbstractValue, ...] | None:
-        static_iterable_len = self._static_iterable_len  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        can_expand_dynamic_sized_iterable = self._can_expand_dynamic_sized_iterable  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        iter_element_type_set = self._iter_element_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        iter_element_storage_type = self._iter_element_storage_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        iter_element_value_from_storage = self._iter_element_value_from_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_iterable_len = (
+            # 跨职责 host contract。
+            self._static_iterable_len  # pyright: ignore[reportPrivateUsage]
+        )
+        can_expand_dynamic_sized_iterable = (
+            # 跨职责 host contract。
+            self._can_expand_dynamic_sized_iterable  # pyright: ignore[reportPrivateUsage]
+        )
+        iter_element_type_set = (
+            # 跨职责 host contract。
+            self._iter_element_type_set  # pyright: ignore[reportPrivateUsage]
+        )
+        iter_element_storage_type = (
+            # 跨职责 host contract。
+            self._iter_element_storage_type  # pyright: ignore[reportPrivateUsage]
+        )
+        iter_element_value_from_storage = (
+            # 跨职责 host contract。
+            self._iter_element_value_from_storage  # pyright: ignore[reportPrivateUsage]
+        )
         length = static_iterable_len(source)
         if length is None or length > self.max_static_iter_entries:
             return None
@@ -393,8 +414,14 @@ class ContainerConstructors:
         source: AbstractValue,
         origin: str,
     ) -> tuple[AbstractValue, ...] | None:
-        static_iterable_entries = self._static_iterable_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        dynamic_entries_from_sized_iterable = self._dynamic_entries_from_sized_iterable  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_iterable_entries = (
+            # 跨职责 host contract。
+            self._static_iterable_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        dynamic_entries_from_sized_iterable = (
+            # 跨职责 host contract。
+            self._dynamic_entries_from_sized_iterable  # pyright: ignore[reportPrivateUsage]
+        )
         entries = static_iterable_entries(source)
         if entries is not None:
             return entries
@@ -403,8 +430,14 @@ class ContainerConstructors:
     def _can_expand_dynamic_sized_iterable(
         self: _ContainerConstructorsHost, source: AbstractValue
     ) -> bool:
-        static_len_value = self._static_len_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_iter_len_value = self._static_iter_len_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_len_value = (
+            # 跨职责 host contract。
+            self._static_len_value  # pyright: ignore[reportPrivateUsage]
+        )
+        static_iter_len_value = (
+            # 跨职责 host contract。
+            self._static_iter_len_value  # pyright: ignore[reportPrivateUsage]
+        )
         if source.type_set.is_top or source.type_set.is_bottom:
             return False
         for member in source.type_set.members:
@@ -454,15 +487,42 @@ class ContainerConstructors:
         *,
         call_site: str | None = None,
     ) -> AbstractValue:
-        infer_multi_source_dict_constructor_call = self._infer_multi_source_dict_constructor_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        dict_constructor_storage_types = self._dict_constructor_storage_types  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        check_hashable_type = self._check_hashable_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_dict_entries = self._static_dict_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        dict_constructor_pair_type = self._dict_constructor_pair_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_dict_constructor_entries = self._static_dict_constructor_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_dict_prefix_update_entries = self._static_dict_prefix_update_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        values_local_ref_targets = self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        values_contained_object_ids = self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_multi_source_dict_constructor_call = (
+            # 跨职责 host contract。
+            self._infer_multi_source_dict_constructor_call  # pyright: ignore[reportPrivateUsage]
+        )
+        dict_constructor_storage_types = (
+            # 跨职责 host contract。
+            self._dict_constructor_storage_types  # pyright: ignore[reportPrivateUsage]
+        )
+        check_hashable_type = (
+            # 跨职责 host contract。
+            self._check_hashable_type  # pyright: ignore[reportPrivateUsage]
+        )
+        static_dict_entries = (
+            # 跨职责 host contract。
+            self._static_dict_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        dict_constructor_pair_type = (
+            # 跨职责 host contract。
+            self._dict_constructor_pair_type  # pyright: ignore[reportPrivateUsage]
+        )
+        static_dict_constructor_entries = (
+            # 跨职责 host contract。
+            self._static_dict_constructor_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        static_dict_prefix_update_entries = (
+            # 跨职责 host contract。
+            self._static_dict_prefix_update_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        values_local_ref_targets = (
+            # 跨职责 host contract。
+            self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage]
+        )
+        values_contained_object_ids = (
+            # 跨职责 host contract。
+            self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage]
+        )
         object_ids = (call_site,) if call_site is not None else ()
         if not args:
             return AbstractValue.of_type(
