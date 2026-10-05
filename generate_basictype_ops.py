@@ -1,6 +1,9 @@
 from collections import defaultdict
 
-from cyc.grounding.grounded import INLINE_PRIMITIVE_BINARY_METHODS, INLINE_PRIMITIVE_UNARY_METHODS
+from cyc.grounding.grounded import (
+    INLINE_PRIMITIVE_BINARY_METHODS,
+    INLINE_PRIMITIVE_UNARY_METHODS,
+)
 
 types = [
     "int8",
@@ -37,7 +40,11 @@ def grounding_call(
     if is_inline_primitive:
         extra = ", kind=GroundedFunctionKind.INLINE_PRIMITIVE, inline_policy=InlinePolicy.ALWAYS, purity=Purity.READNONE"
         support_source = ""
-    params_repr = f'("{params[0]}")' if len(params) == 1 else f'("{params[0]}", "{params[1]}")'
+    params_repr = (
+        f'("{params[0]}",)'
+        if len(params) == 1
+        else f'("{params[0]}", "{params[1]}")'
+    )
     return (
         f'GroundedFunction("{method}", {params_repr}, "{rettyp}", '
         f'"{symbol}"{support_source}{extra})'
@@ -52,7 +59,7 @@ def is_signed(typ: str) -> bool:
 
 
 def is_int_or_uint(typ: str) -> bool:
-    return typ.startswith("int") or typ.startswith("uint")
+    return typ.startswith(("int", "uint"))
 
 
 def is_float(typ: str) -> bool:
@@ -128,9 +135,9 @@ for type1 in types:
                 rettyp = f"uint{max(num1, num2)}"
         elif is_int_or_uint(type1) and is_float(type2):
             rettyp = type2
-        elif is_int_or_uint(type1) and is_bool(type2):
-            rettyp = type1
-        elif is_float(type1) and is_int_or_uint(type2):
+        elif (is_int_or_uint(type1) and is_bool(type2)) or (
+            is_float(type1) and is_int_or_uint(type2)
+        ):
             rettyp = type1
         elif is_float(type1) and is_float(type2):
             num1 = get_num(type1)
@@ -138,9 +145,9 @@ for type1 in types:
             rettyp = f"float{max(num1, num2)}"
         elif is_float(type1) and is_bool(type2):
             rettyp = type1
-        elif is_bool(type1) and is_int_or_uint(type2):
-            rettyp = type2
-        elif is_bool(type1) and is_float(type2):
+        elif (is_bool(type1) and is_int_or_uint(type2)) or (
+            is_bool(type1) and is_float(type2)
+        ):
             rettyp = type2
         elif is_bool(type1) and is_bool(type2):
             rettyp = "int8"
@@ -318,13 +325,12 @@ from .grounded import (
     Purity,
 )
 
-
 PRIMITIVE_TYPES: dict[str, GroundedPrimitiveType] = {{}}
 
 
 def __register_primitive_type(
     name: str, c_type: str, llvm_type: str, methods: list[GroundedFunction]
-) -> GroundedPrimitiveType:
+) -> None:
     method_map: dict[str, list[GroundedFunction]] = defaultdict(list)
     for method in methods:
         method_map[method.name].append(method)
@@ -333,7 +339,6 @@ def __register_primitive_type(
         name, c_type, llvm_type, {{name: tuple(overloads) for name, overloads in method_map.items()}}
     )
     PRIMITIVE_TYPES[name] = pt
-    return pt
 
 def __register_primitive_types():
     __register_primitive_type(
@@ -341,7 +346,7 @@ def __register_primitive_types():
         "cy_int8_t",
         "i8",
         [
-            GroundedFunction("__str__", ("int8"), "str", "_int8_to_str", support_source="support/basic_types.cpp"),
+            GroundedFunction("__str__", ("int8",), "str", "_int8_to_str", support_source="support/basic_types.cpp"),
             # pos (+x)
             {f",\n{indent}".join(pos_groundings["int8"])},
             # neg (-x)
@@ -382,7 +387,7 @@ def __register_primitive_types():
         "cy_int16_t",
         "i16",
         [
-            GroundedFunction("__str__", ("int16"), "str", "_int16_to_str", support_source="support/basic_types.cpp"),
+            GroundedFunction("__str__", ("int16",), "str", "_int16_to_str", support_source="support/basic_types.cpp"),
             # pos (+x)
             {f",\n{indent}".join(pos_groundings["int16"])},
             # neg (-x)
@@ -423,7 +428,7 @@ def __register_primitive_types():
         "cy_int32_t",
         "i32",
         [
-            GroundedFunction("__str__", ("int32"), "str", "_int32_to_str", support_source="support/basic_types.cpp"),
+            GroundedFunction("__str__", ("int32",), "str", "_int32_to_str", support_source="support/basic_types.cpp"),
             # pos (+x)
             {f",\n{indent}".join(pos_groundings["int32"])},
             # neg (-x)
@@ -464,7 +469,7 @@ def __register_primitive_types():
         "cy_int64_t",
         "i64",
         [
-            GroundedFunction("__str__", ("int64"), "str", "_int64_to_str", support_source="support/basic_types.cpp"),
+            GroundedFunction("__str__", ("int64",), "str", "_int64_to_str", support_source="support/basic_types.cpp"),
             # pos (+x)
             {f",\n{indent}".join(pos_groundings["int64"])},
             # neg (-x)
@@ -505,7 +510,7 @@ def __register_primitive_types():
         "cy_uint8_t",
         "i8",
         [
-            GroundedFunction("__str__", ("uint8"), "str", "_uint8_to_str", support_source="support/basic_types.cpp"),
+            GroundedFunction("__str__", ("uint8",), "str", "_uint8_to_str", support_source="support/basic_types.cpp"),
             # pos (+x)
             {f",\n{indent}".join(pos_groundings["uint8"])},
             # neg (-x)
@@ -546,7 +551,7 @@ def __register_primitive_types():
         "cy_uint16_t",
         "i16",
         [
-            GroundedFunction("__str__", ("uint16"), "str", "_uint16_to_str", support_source="support/basic_types.cpp"),
+            GroundedFunction("__str__", ("uint16",), "str", "_uint16_to_str", support_source="support/basic_types.cpp"),
             # pos (+x)
             {f",\n{indent}".join(pos_groundings["uint16"])},
             # neg (-x)
@@ -587,7 +592,7 @@ def __register_primitive_types():
         "cy_uint32_t",
         "i32",
         [
-            GroundedFunction("__str__", ("uint32"), "str", "_uint32_to_str", support_source="support/basic_types.cpp"),
+            GroundedFunction("__str__", ("uint32",), "str", "_uint32_to_str", support_source="support/basic_types.cpp"),
             # pos (+x)
             {f",\n{indent}".join(pos_groundings["uint32"])},
             # neg (-x)
@@ -628,7 +633,7 @@ def __register_primitive_types():
         "cy_uint64_t",
         "i64",
         [
-            GroundedFunction("__str__", ("uint64"), "str", "_uint64_to_str", support_source="support/basic_types.cpp"),
+            GroundedFunction("__str__", ("uint64",), "str", "_uint64_to_str", support_source="support/basic_types.cpp"),
             # pos (+x)
             {f",\n{indent}".join(pos_groundings["uint64"])},
             # neg (-x)
@@ -669,7 +674,7 @@ def __register_primitive_types():
         "cy_float32_t",
         "float",
         [
-            GroundedFunction("__str__", ("float32"), "str", "_float32_to_str", support_source="support/basic_types.cpp"),
+            GroundedFunction("__str__", ("float32",), "str", "_float32_to_str", support_source="support/basic_types.cpp"),
             # pos (+x)
             {f",\n{indent}".join(pos_groundings["float32"])},
             # neg (-x)
@@ -704,7 +709,7 @@ def __register_primitive_types():
         "cy_float64_t",
         "double",
         [
-            GroundedFunction("__str__", ("float64"), "str", "_float64_to_str", support_source="support/basic_types.cpp"),
+            GroundedFunction("__str__", ("float64",), "str", "_float64_to_str", support_source="support/basic_types.cpp"),
             # pos (+x)
             {f",\n{indent}".join(pos_groundings["float64"])},
             # neg (-x)
@@ -739,7 +744,7 @@ def __register_primitive_types():
         "cy_bool_t",
         "i1",
         [
-            GroundedFunction("__str__", ("bool"), "str", "_bool_to_str", support_source="support/basic_types.cpp"),
+            GroundedFunction("__str__", ("bool",), "str", "_bool_to_str", support_source="support/basic_types.cpp"),
             # pos (+x)
             {f",\n{indent}".join(pos_groundings["bool"])},
             # invert (~x)
