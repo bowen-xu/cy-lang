@@ -3738,3 +3738,8 @@ integration `127 passed` 通过，提交 `acd3caae`。
 `_infer_for_iterable_family` 已将 builtin list/dict/set/array/tuple 及 iterator view 的 target inference 提取为显式 helper；
 range、enumerate、sequence/iterator protocol 与错误 fallback 顺序保持不变。目标 compileall、Ruff、BasedPyright 全绿，
 loop/HIR 精准回归 `174 passed`，提交 `f6078614`；TypeInferrer semantic session 解耦仍未完成。
+### 2026-10-05 PRE-010 HIR pointer binary operator typing
+
+`_binop_type` 的 ref/cref/vref 运算和指针错误边界已隔离为 `_pointer_binop_type`，普通 arithmetic/comparison、str/list
+及 primitive overload 顺序保持不变。目标 compileall、Ruff、BasedPyright 全绿，HIR/adapter 回归 `192 passed / 31 subtests`，
+提交 `2e39d928`；HIR/TypeInferrer facade/session 解耦仍未完成。

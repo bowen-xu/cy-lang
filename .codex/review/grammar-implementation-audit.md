@@ -4369,3 +4369,8 @@ scope 与 resolved_def 传播。目标静态检查全绿，HIR 单元 `34 passed
 
 内置容器及 iterator view 的 loop target inference 已从通用 family dispatcher 隔离为独立职责，保留 protocol fallback、
 target arity 与错误语义。目标静态检查全绿，相关回归 `174 passed`，提交 `f6078614`；HIR/TypeInferrer 剩余解耦继续列为未完成。
+### 2026-10-05 PRE-010 HIR pointer binary operator typing
+
+ref/cref/vref 二元运算的类型判断与错误边界已从通用 binop dispatcher 隔离，保留引用差值、指针禁止运算及元素类型检查。
+目标静态检查全绿，HIR/adapter 回归 `192 passed / 31 subtests`，提交 `2e39d928`；剩余 HIR facade 和 composition-root
+解耦继续列为未完成。

@@ -6230,3 +6230,7 @@ keyword/unpack 参数的遍历顺序。目标 compileall、Ruff、BasedPyright `
 view target inference 提取为 `_infer_builtin_iterable_family`，保留 range、enumerate、sequence/iterator protocol 和错误
 fallback 顺序。目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，loop/HIR 精准回归 `174 passed`，提交
 `f6078614`。TypeInferrer semantic session 与剩余大方法仍未完成。
+2026-10-05 PRE-010 HIR pointer binary operator typing：将 `_binop_type` 的 ref/cref/vref 运算、引用元素类型一致性与
+指针错误边界提取为 `_pointer_binop_type`，保持普通 arithmetic/comparison、str/list 和 primitive overload 顺序。目标
+compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，HIR/adapter 回归 `192 passed / 31 subtests`，提交
+`2e39d928`。HIR/TypeInferrer 剩余 facade/session 解耦仍未完成。
