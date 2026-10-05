@@ -36,12 +36,14 @@ class AssignmentDestructureAndReferenceMixin:
         # tuple literal 已降低为 alloca 指针；
         # 其他 tuple 值需先落栈再取元素地址。
         if not isinstance(stmt.value, HirTupleLiteral):
-            tuple_ptr = self._current_func.new_var("tuple_tmp")
+            tuple_ptr = self._current_func.new_var(  # pyright: ignore[reportPrivateUsage]  # 跨职责 host contract
+                "tuple_tmp"
+            )
             tuple_ptr.type = val_type or tuple_type
-            self._current_block.instructions.append(
+            self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 跨职责 host contract
                 MirInstr(opcode=Opcode.ALLOCA, dest=tuple_ptr)
             )
-            self._current_block.instructions.append(
+            self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 跨职责 host contract
                 MirInstr(
                     opcode=Opcode.STORE,
                     lhs=MirOperand(kind="var", value=val),
@@ -51,9 +53,13 @@ class AssignmentDestructureAndReferenceMixin:
 
         for index, target in enumerate(stmt.target.elements):
             elem_type = tuple_type.elements[index]
-            self._ensure_destructure_target_storage(target, elem_type)
-            gep_var = self._current_func.new_var("tup_gep")
-            self._current_block.instructions.append(
+            self._ensure_destructure_target_storage(  # pyright: ignore[reportPrivateUsage]  # 跨职责 host contract
+                target, elem_type
+            )
+            gep_var = self._current_func.new_var(  # pyright: ignore[reportPrivateUsage]  # 跨职责 host contract
+                "tup_gep"
+            )
+            self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 跨职责 host contract
                 MirInstr(
                     opcode=Opcode.GEP,
                     dest=gep_var,
@@ -61,23 +67,28 @@ class AssignmentDestructureAndReferenceMixin:
                     rhs=MirOperand(kind="const", value=index),
                 )
             )
-            elem_var = self._current_func.new_var("tup_elem")
+            elem_var = self._current_func.new_var(  # pyright: ignore[reportPrivateUsage]  # 跨职责 host contract
+                "tup_elem"
+            )
             elem_var.type = elem_type
-            self._current_block.instructions.append(
+            self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 跨职责 host contract
                 MirInstr(
                     opcode=Opcode.LOAD,
                     dest=elem_var,
                     lhs=MirOperand(kind="var", value=gep_var),
                 )
             )
-            self._store_destructured_value(target, elem_var)
+            self._store_destructured_value(  # pyright: ignore[reportPrivateUsage]  # 跨职责 host contract
+                target, elem_var
+            )
 
     def _ensure_destructure_target_storage(
         self: AssignmentLoweringHost,
         target: HirExpression,
         elem_type: HirType,
     ) -> None:
-        if not isinstance(target, HirNameRef) or target.name in self._var_map:
+        var_map = self._var_map  # pyright: ignore[reportPrivateUsage]  # 跨职责 host contract
+        if not isinstance(target, HirNameRef) or target.name in var_map:
             return
         resolved = target.resolved_def
         if not isinstance(resolved, HirVarDecl) or resolved.is_global:
@@ -86,18 +97,22 @@ class AssignmentDestructureAndReferenceMixin:
         # 普通显式局部变量在声明阶段已分配；
         # 缺席的是解构赋值隐式引入的局部槽。
         alloc_var = MirVar(name=f"%{target.name}_addr", type=elem_type)
-        self._current_func.locals.append(alloc_var)
-        self._current_block.instructions.append(
+        self._current_func.locals.append(  # pyright: ignore[reportPrivateUsage]  # 跨职责 host contract
+            alloc_var
+        )
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 跨职责 host contract
             MirInstr(opcode=Opcode.ALLOCA, dest=alloc_var)
         )
-        self._var_map[target.name] = alloc_var
+        self._var_map[target.name] = alloc_var  # pyright: ignore[reportPrivateUsage]  # 跨职责 host contract
 
     def _store_destructured_value(
         self: AssignmentLoweringHost,
         target: HirExpression,
         val: MirVar,
     ) -> None:
-        self._store_to_existing_target(target, val)
+        self._store_to_existing_target(  # pyright: ignore[reportPrivateUsage]  # 跨职责 host contract
+            target, val
+        )
 
     def _lower_ref_ptr_arith(
         self: AssignmentLoweringHost,
@@ -108,8 +123,10 @@ class AssignmentDestructureAndReferenceMixin:
         """降低 ref 指针算术，并将 GEP 结果写回原槽位。"""
 
         del stmt, val
-        gep_var = self._current_func.new_var("gep")
-        self._current_block.instructions.append(
+        gep_var = self._current_func.new_var(  # pyright: ignore[reportPrivateUsage]  # 跨职责 host contract
+            "gep"
+        )
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 跨职责 host contract
             MirInstr(
                 opcode=Opcode.GEP,
                 dest=gep_var,
@@ -117,7 +134,7 @@ class AssignmentDestructureAndReferenceMixin:
                 rhs=MirOperand(kind="const", value=1),
             )
         )
-        self._current_block.instructions.append(
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 跨职责 host contract
             MirInstr(
                 opcode=Opcode.STORE,
                 lhs=MirOperand(kind="var", value=gep_var),
