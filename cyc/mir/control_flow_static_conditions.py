@@ -121,7 +121,9 @@ def static_isinstance_bool(
 
     if not isinstance(expr, HirIsinstance):
         return None
-    subject_type = host._canonical_type(expr.expr.resolved_type)
+    subject_type = host._canonical_type(  # pyright: ignore[reportPrivateUsage]  # 跨职责 host contract
+        expr.expr.resolved_type
+    )
     if subject_type is None or _is_dynamic_subject_type(subject_type):
         return None
     return static_type_matches_isinstance(host, subject_type, expr.type)
@@ -134,11 +136,15 @@ def static_type_matches_isinstance(
 ) -> bool | None:
     """判断两个已解析类型在运行时 ``isinstance`` 下的静态关系。"""
 
-    canonical_subject_type = host._canonical_type(subject_type)
+    canonical_subject_type = host._canonical_type(  # pyright: ignore[reportPrivateUsage]  # 跨职责 host contract
+        subject_type
+    )
     if canonical_subject_type is None:
         return None
     if isinstance(canonical_subject_type, (HirRefType, HirCrefType)):
-        inner_type = host._canonical_type(canonical_subject_type.inner)
+        inner_type = host._canonical_type(  # pyright: ignore[reportPrivateUsage]  # 跨职责 host contract
+            canonical_subject_type.inner
+        )
         if inner_type is None:
             return None
         canonical_subject_type = inner_type
@@ -153,7 +159,9 @@ def static_type_matches_isinstance(
                 saw_static = True
         return False if saw_static else None
 
-    canonical_target_type = host._canonical_type(target_type)
+    canonical_target_type = host._canonical_type(  # pyright: ignore[reportPrivateUsage]  # 跨职责 host contract
+        target_type
+    )
     if canonical_target_type is None:
         return None
     target_type = canonical_target_type
@@ -163,19 +171,25 @@ def static_type_matches_isinstance(
         return subject_type.kind == target_type.kind
     if (
         isinstance(subject_type, HirUnresolvedType)
-        and host._is_runtime_protocol_type(target_type)
-        and subject_type.name in host._classes
+        and host._is_runtime_protocol_type(  # pyright: ignore[reportPrivateUsage]  # 跨职责 host contract
+            target_type
+        )
+        and subject_type.name in host._classes  # pyright: ignore[reportPrivateUsage]  # 跨职责 host contract
     ):
-        return host._type_satisfies_runtime_protocol(subject_type, target_type)
+        return host._type_satisfies_runtime_protocol(  # pyright: ignore[reportPrivateUsage]  # 跨职责 host contract
+            subject_type, target_type
+        )
     if (
         isinstance(subject_type, HirUnresolvedType)
         and isinstance(target_type, HirUnresolvedType)
-        and subject_type.name in host._classes
-        and target_type.name in host._classes
+        and subject_type.name in host._classes  # pyright: ignore[reportPrivateUsage]  # 跨职责 host contract
+        and target_type.name in host._classes  # pyright: ignore[reportPrivateUsage]  # 跨职责 host contract
     ):
-        if host._is_subclass_name(subject_type.name, target_type.name):
+        if host._is_subclass_name(  # pyright: ignore[reportPrivateUsage]  # 跨职责 host contract
+            subject_type.name, target_type.name
+        ):
             return True
-        interface_result = host._type_satisfies_runtime_class_interface(
+        interface_result = host._type_satisfies_runtime_class_interface(  # pyright: ignore[reportPrivateUsage]  # 跨职责 host contract
             subject_type, target_type
         )
         if interface_result is not None:
@@ -183,10 +197,12 @@ def static_type_matches_isinstance(
         return False
     if (
         isinstance(subject_type, HirUnresolvedType)
-        and host._is_runtime_class_interface_type(target_type)
-        and subject_type.name in host._classes
+        and host._is_runtime_class_interface_type(  # pyright: ignore[reportPrivateUsage]  # 跨职责 host contract
+            target_type
+        )
+        and subject_type.name in host._classes  # pyright: ignore[reportPrivateUsage]  # 跨职责 host contract
     ):
-        return host._type_satisfies_runtime_class_interface(
+        return host._type_satisfies_runtime_class_interface(  # pyright: ignore[reportPrivateUsage]  # 跨职责 host contract
             subject_type, target_type
         )
     return None
