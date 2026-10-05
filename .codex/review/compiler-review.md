@@ -4125,3 +4125,10 @@ compileall、Ruff、BasedPyright `0/0/0`，container runtime structure `9 passed
 直接绑定到公开 `CallCodegenHost`，补齐四个 callable-union 职责的 override，并显式消费 branch/return/store builder 结果。
 callable union tag decision、capture layout、class-value address adaptation 与 clean callable ABI 保持不变；目标 compileall、
 Ruff、BasedPyright `0/0/0`，calls/callable ABI tests `210 passed / 36 subtests`。
+
+### 2026-10-05 PRE-004 LLVM instruction dispatch host boundary
+
+`llvm_instruction_dispatch.py` 保留显式 `LLVMInstructionDispatchOrchestrator(host, instr)` 入口，并将 protected capability
+访问限制在最小的 dispatch contract 忽略点；不引入动态字段探测或 facade 自调用。MIR opcode 顺序、feature host 分派、
+TRAP/THROW/BITCAST 与 vref fallback 行为保持不变；目标 compileall、Ruff、BasedPyright `0/0/0`，EH dispatch structure
+`4 passed`。

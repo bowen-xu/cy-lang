@@ -4630,3 +4630,7 @@ qualification 或 builder restoration。目标 compileall、Ruff、BasedPyright 
 补齐 tag dispatch/case call/argument coercion/payload extraction override；未修改 union tag decision、capture layout、
 class-value address adaptation 或 clean callable ABI。目标 compileall、Ruff、BasedPyright `0/0/0`，calls/callable ABI
 tests `210 passed / 36 subtests`。
+
+2026-10-05 PRE-004 LLVM instruction dispatch host boundary：instruction dispatch 继续通过显式 host/context 分派，protected
+capability 仅在窄 contract 位置保留中文说明的最小忽略；未修改 opcode 顺序、feature host 分派、TRAP/THROW/BITCAST 或
+vref fallback。目标 compileall、Ruff、BasedPyright `0/0/0`，EH dispatch structure `4 passed`。

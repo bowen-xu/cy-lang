@@ -6481,6 +6481,11 @@ Protocol，直接消费公开 `CallCodegenHost`，并补齐 lifecycle/indirect-c
 `0/0/0`，calls/callable ABI tests `210 passed / 36 subtests`。callable lifecycle boundary 已收口，完整 codegen
 facade/session 仍待完成。
 
+2026-10-05 PRE-004 LLVM instruction dispatch host boundary：`llvm_instruction_dispatch.py` 保留显式
+`LLVMInstructionDispatchOrchestrator(host, instr)`，将 protected capability 访问收窄到带中文原因的最小忽略点；目标
+compileall、Ruff、BasedPyright `0/0/0`，EH dispatch structure `4 passed`。dispatch facade 的隐式服务定位问题已局部
+收窄，但完整 composition-root 重构仍待完成。
+
 2026-10-05 PRE-004 callable union thunk host contract：`call_codegen_union_thunk_dispatch.py` 将 union thunk dispatch、case
 call、argument coercion 与 payload extraction 直接绑定到公开 `CallCodegenHost`，并显式消费 builder 结果；目标 compileall、
 Ruff、BasedPyright `0/0/0`，calls/callable ABI tests `210 passed / 36 subtests`。callable union thunk boundary 已收口，

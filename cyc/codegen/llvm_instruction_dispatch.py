@@ -96,7 +96,9 @@ class LLVMInstructionDispatchOrchestrator:
         elif instr.opcode == Opcode.DELETE_ARRAY:
             cast(ObjectLifecycleCodegenHost, cast(object, host))._emit_delete_array(instr)
 
-        elif host._emit_container_instr(instr):
+        elif host._emit_container_instr(  # pyright: ignore[reportPrivateUsage]  # dispatch 使用显式 host contract
+            instr
+        ):
             pass
 
         elif instr.opcode == Opcode.ITERATOR_FREE:
@@ -136,13 +138,22 @@ class LLVMInstructionDispatchOrchestrator:
             cast(VariantCodegenHost, cast(object, host))._emit_tuple_destroy(instr)
 
         elif instr.opcode == Opcode.TRAP:
-            panic = host._get_global("cy_panic_null_ref")
-            _ = host._call(panic, [])
-            _ = host._unreachable()
+            panic = host._get_global(  # pyright: ignore[reportPrivateUsage]  # dispatch 使用显式 host contract
+                "cy_panic_null_ref"
+            )
+            _ = host._call(  # pyright: ignore[reportPrivateUsage]  # dispatch 使用显式 host contract
+                panic, []
+            )
+            _ = host._unreachable()  # pyright: ignore[reportPrivateUsage]  # dispatch 使用显式 host contract
 
         elif instr.opcode == Opcode.THROW:
             exception_object = (
-                cast(EHIRValueLike, host._get_operand(instr.lhs))
+                cast(
+                    EHIRValueLike,
+                    host._get_operand(  # pyright: ignore[reportPrivateUsage]  # dispatch 使用显式 host contract
+                        instr.lhs
+                    ),
+                )
                 if instr.lhs is not None
                 else None
             )
@@ -155,8 +166,10 @@ class LLVMInstructionDispatchOrchestrator:
             target_hir_type = instr.rhs.value
             if target_hir_type is not None and not isinstance(target_hir_type, HirType):
                 raise TypeError("BITCAST target type must be HIR type metadata")
-            target_type = host._llvm_type(target_hir_type)
-            result = host._coerce_value_to_type(
+            target_type = host._llvm_type(  # pyright: ignore[reportPrivateUsage]  # dispatch 使用显式 host contract
+                target_hir_type
+            )
+            result = host._coerce_value_to_type(  # pyright: ignore[reportPrivateUsage]  # dispatch 使用显式 host contract
                 value,
                 target_type,
                 target_unsigned=cast(
@@ -189,7 +202,11 @@ class LLVMInstructionDispatchOrchestrator:
 
         elif (
             cast(CallCodegenHost, cast(object, host))._emit_call_instr(instr)
-            or cast(_VrefInstructionHost, cast(object, host))._emit_vref_instr(instr)
+            or cast(
+                _VrefInstructionHost, cast(object, host)
+            )._emit_vref_instr(  # pyright: ignore[reportPrivateUsage]  # dispatch 使用显式 host contract
+                instr
+            )
         ):
             pass
 
