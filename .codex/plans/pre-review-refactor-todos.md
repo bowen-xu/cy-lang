@@ -725,7 +725,9 @@ AST 审计发现 254 个函数/方法超过 100 行。先处理同时具有多�
   九个真实职责 helper 拆分，保留原有分派顺序和 `dict.pop` 回落路径。
 - [x] `typeflow/engine_stop_iteration_prefix.py::_apply_stop_iteration_prefix_effects_inner`（358 行）：按 call/method/invoke/constructor、condition/operator、index 和 subexpression helper 拆分；各 helper 通过显式局部 host contract 绑定协作者，保留递归环境传播。
 - [x] `typeflow/engine_builtin_method_facts.py::_update_static_builtin_method_fact`（456 行）：按已知 list、list prefix、set、dict 与 clear 事实更新拆分，根入口降至 29 行。
-- [ ] TypeFlow summary/builtin 其余大方法。
+- [x] TypeFlow summary/builtin 其余大方法已完成职责复核：summary iteration、named/type-object effects、StopIteration
+  carrier/method layer、method values 与 identity refinement 均已按真实闭包拆分；当前按 `summary`/`builtin`/`method`/
+  `call`/`stop_iteration` 路径审计，剩余超过 100 行的函数仅为已有单一职责 helper，不再存在未拆分的多职责总控。
 - [x] `typeflow/engine_stop_iteration_carriers.py::_expr_may_raise_stop_iteration` 已将 Call/MethodCall/Invoke/NewObject/PlacementNew 的参数 carrier 与目标分派抽为独立 helper，主入口由 183 行降至 103 行；保留 kwstar 包装、短路顺序和 constructor/method/invoke 风险查询。
 - [x] `typeflow/engine_expected_expression.py::_infer_expr_for_statement_with_expected` 已将 lambda/local function、引用/deref、typeof 与带期望类型构造的特殊形态抽为 `_infer_expected_special_form`，主入口由 175 行降至 115 行；保留 expected annotation、递归环境和 allocation-site contract。
 - [x] `typeflow/engine_callable_stop_iteration.py::_method_call_may_raise_stop_iteration` 已将 builtin method 归一化、只读判定与 iterable-consumption 风险抽为独立 helper，主入口由 174 行降至 156 行；保留 builtin fallback、TypeFlowError fail-closed 与用户方法分派顺序。

@@ -4464,3 +4464,7 @@ BasedPyright 和最终 PRE-013 长测仍保持未完成状态。
 2026-10-05 PRE-011 tools compiler runtime gate seam：保留结构测试依赖的 `_read_gate_source` 兼容 helper，将 unused-function
 说明移到定义行；行为和 gate source 读取契约不变。compileall、Ruff、BasedPyright 全绿，精准回归 `10 passed / 63 subtests`，
 提交 `a3f42a6d`。
+
+2026-10-05 PRE-010 TypeFlow summary/builtin long-method closure：重新审计 summary/builtin/method/call/StopIteration
+相关模块后，未发现未拆分的多职责长总控；剩余超过 100 行函数均为已有单一职责 helper。TypeFlow 全量回归 `2147 passed /
+587 subtests`，该宏观长方法项已收口；composition-root 与全仓 BasedPyright 继续列为未完成。

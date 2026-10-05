@@ -3878,3 +3878,10 @@ initialization 与 lvalue 回归合计 `2147 passed / 587 subtests`；tools 全�
 保留给结构测试的 `_read_gate_source` helper 仍保持兼容 API，仅将 `reportUnusedFunction` 原因移动到定义行，避免
 BasedPyright 将同一 suppression 判为 unnecessary。目标 compileall、Ruff、BasedPyright 全绿，gate seam 精准回归
 `10 passed / 63 subtests`，提交 `a3f42a6d`。
+
+### 2026-10-05 PRE-010 TypeFlow summary/builtin long-method closure
+
+对 `typeflow` 中 summary/builtin/method/call/StopIteration 相关路径重新执行 AST 长函数审计；超过 100 行的剩余函数仅为
+已有单一职责的 method-layer 或 carrier helper，summary solver、named/type-object effect、StopIteration dispatch 和
+identity refinement 的多职责总控均已拆分。当前 TypeFlow 全量回归 `2147 passed / 587 subtests`，该宏观待办可关闭；
+composition-root 完整迁移与全仓 BasedPyright 仍未完成。
