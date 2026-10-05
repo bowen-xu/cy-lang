@@ -75,7 +75,7 @@ class SetContainerInstructionDispatchMixin:
                 [set_pointer],
                 name=destination.name.strip("%"),
             )
-            self._bind_mir_var(destination, result)
+            _ = self._bind_mir_var(destination, result)
             return True
         return False
 
@@ -118,7 +118,7 @@ class SetContainerInstructionDispatchMixin:
             ],
             name=destination.name.strip("%"),
         )
-        self._bind_mir_var(destination, set_pointer)
+        _ = self._bind_mir_var(destination, set_pointer)
         destination.mark_cleanup_resource_owned("set")
         self._bind_set_metadata_from_meta(destination, metadata)
         for value_var in metadata.get("values", []):
@@ -172,7 +172,7 @@ class SetContainerInstructionDispatchMixin:
                 "elem_dict_value_tuple_elem_dict_value_callable_abis"
             ),
         )
-        self._bind_mir_var(destination, copied)
+        _ = self._bind_mir_var(destination, copied)
         destination.mark_cleanup_resource_owned("set")
         self._bind_set_metadata_from_meta(destination, metadata)
 
@@ -267,7 +267,7 @@ class SetContainerInstructionDispatchMixin:
             element_pointer_type,
             name=destination.name.strip("%"),
         )
-        self._bind_mir_var(destination, value)
+        _ = self._bind_mir_var(destination, value)
 
     def _emit_set_membership_mutation(
         self: SetContainerHost,
@@ -296,7 +296,7 @@ class SetContainerInstructionDispatchMixin:
             [set_pointer, value_pointer],
             name=destination.name.strip("%"),
         )
-        self._bind_mir_var(
+        _ = self._bind_mir_var(
             destination,
             self._bool_from_i64(result, destination.name),
         )
