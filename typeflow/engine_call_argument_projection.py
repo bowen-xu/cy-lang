@@ -85,6 +85,57 @@ class _CallArgumentProjectionHost(Protocol):
     _iterable_source_expected_annotation: Callable[..., str | None]
 
 
+def _builtin_type_predicate_expected_annotations(
+    host: _CallArgumentProjectionHost,
+    expr: Call,
+    env: TypeEnv,
+    expected_return: str,
+) -> _ExpectedAnnotations:
+    """推导 isinstance/issubclass 的 subject 期望类型。"""
+
+    expected_accepts_bool = host._expected_accepts_bool  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    if expr.name not in {"isinstance", "issubclass"} or not expected_accepts_bool(
+        expected_return
+    ):
+        return None
+    projected_positional_arg_exprs = host._projected_positional_arg_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    projected_call_kwargs = host._projected_call_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    projected_args = projected_positional_arg_exprs(expr.args)
+    projected_kwargs = projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
+    if projected_args is None or projected_kwargs is None or len(projected_args) > 2:
+        return None
+    subject_name = "obj" if expr.name == "isinstance" else "cls"
+    keyword_map = {name: value for name, value in projected_kwargs}
+    if any(name not in {subject_name, "type"} for name in keyword_map):
+        return None
+    subject_expr: Expr | None = projected_args[0] if projected_args else None
+    type_expr: Expr | None = projected_args[1] if len(projected_args) == 2 else None
+    if subject_name in keyword_map:
+        if subject_expr is not None:
+            return None
+        subject_expr = keyword_map[subject_name]
+    if "type" in keyword_map:
+        if type_expr is not None:
+            return None
+        type_expr = keyword_map["type"]
+    if subject_expr is None or type_expr is None:
+        return None
+    subject_expected = (
+        host._isinstance_subject_expected_annotation_from_expr(type_expr, env)  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        if expr.name == "isinstance"
+        else host._issubclass_subject_expected_annotation_from_expr(type_expr, env)  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    )
+    if subject_expected is None:
+        return None
+    positional_expected: list[str | None] = [None for _ in projected_args]
+    keyword_expected: dict[str, str | None] = {name: None for name in keyword_map}
+    if projected_args and subject_expr is projected_args[0]:
+        positional_expected[0] = subject_expected
+    else:
+        keyword_expected[subject_name] = subject_expected
+    return tuple(positional_expected), keyword_expected
+
+
 class CallArgumentProjection:
     """投影 positional/keyword/star 参数及其期望类型。"""
 
@@ -274,9 +325,7 @@ class CallArgumentProjection:
         expected_return: str,
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
         direct_primitive_constructor_type = self._direct_primitive_constructor_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        direct_primitive_constructor_expected = (
-            self._direct_primitive_constructor_call_expected_annotations
-        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        direct_primitive_constructor_expected = self._direct_primitive_constructor_call_expected_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         next_expected = self._next_call_expected_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         sum_expected = self._sum_call_expected_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         min_max_expected = self._min_max_call_expected_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
@@ -304,11 +353,6 @@ class CallArgumentProjection:
         container_constructor_expected = self._container_constructor_call_expected_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         iterable_to_list_expected = self._iterable_to_list_call_expected_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         dict_expected = self._dict_call_expected_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        expected_accepts_bool = self._expected_accepts_bool  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        projected_positional_arg_exprs = self._projected_positional_arg_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        projected_call_kwargs = self._projected_call_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        isinstance_expected = self._isinstance_subject_expected_annotation_from_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        issubclass_expected = self._issubclass_subject_expected_annotation_from_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if direct_primitive_constructor_type(expr.name) is not None:
             return direct_primitive_constructor_expected(expr, expected_return)
         if expr.name == "next":
@@ -370,50 +414,12 @@ class CallArgumentProjection:
             return iterable_to_list_expected(expr, expected_return)
         if expr.name == "dict":
             return dict_expected(expr, env, expected_return)
-        if expr.name not in {
-            "isinstance",
-            "issubclass",
-        } or not expected_accepts_bool(expected_return):
-            return None
-        projected_args = projected_positional_arg_exprs(expr.args)
-        projected_kwargs = projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
-        if projected_args is None or projected_kwargs is None:
-            return None
-        if len(projected_args) > 2:
-            return None
-        subject_name = "obj" if expr.name == "isinstance" else "cls"
-        keyword_map = {name: value for name, value in projected_kwargs}
-        if any(name not in {subject_name, "type"} for name in keyword_map):
-            return None
-        subject_expr: Expr | None = None
-        type_expr: Expr | None = None
-        if projected_args:
-            subject_expr = projected_args[0]
-        if len(projected_args) == 2:
-            type_expr = projected_args[1]
-        if subject_name in keyword_map:
-            if subject_expr is not None:
-                return None
-            subject_expr = keyword_map[subject_name]
-        if "type" in keyword_map:
-            if type_expr is not None:
-                return None
-            type_expr = keyword_map["type"]
-        if subject_expr is None or type_expr is None:
-            return None
-        if expr.name == "isinstance":
-            subject_expected = isinstance_expected(type_expr, env)
-        else:
-            subject_expected = issubclass_expected(type_expr, env)
-        if subject_expected is None:
-            return None
-        positional_expected: list[str | None] = [None for _ in projected_args]
-        keyword_expected: dict[str, str | None] = {name: None for name in keyword_map}
-        if projected_args and subject_expr is projected_args[0]:
-            positional_expected[0] = subject_expected
-        else:
-            keyword_expected[subject_name] = subject_expected
-        return tuple(positional_expected), keyword_expected
+        return _builtin_type_predicate_expected_annotations(
+            self,
+            expr,
+            env,
+            expected_return,
+        )
 
     def _next_call_expected_annotations(
         self: _CallArgumentProjectionHost,

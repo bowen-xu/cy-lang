@@ -6077,3 +6077,9 @@ error text，并收短 `tools.compiler_runtime_optimization_gate` 的 compatibil
 2026-10-05 PRE-004 MIR class-assignment collaborator boundary：将 `ClassAssignLoweringMixin` 的五个职责迁为显式 host functions，`MirLowerer` 移除该 mixin 继承并仅保留窄 wrappers；旧 mixin 导出继续委托到同一 functions，保持 `__assign__` overload、module-global cleanup EH、call/invoke 和 lowered symbol 顺序。验证 compileall、Ruff、目标 BasedPyright `0 errors / 0 warnings / 0 notes`、compiler strict `612 modules / 0 findings`、feature ownership `0 findings`、class-assign/cleanup 精准回归 `43 passed / 131 deselected` 与 MIR EH `143 passed`；全手写 strict 保持 `4684`。
 
 2026-10-05 PRE-004 MIR array-membership collaborator boundary：将数组 membership 的 lower、element、bool-or 与 constant-fold 四项职责迁为显式 host functions；`MirLowerer` 移除 `ArrayMembershipLoweringMixin` 继承，仅保留窄 wrappers，旧 mixin 导出继续委托到同一实现。保持 array size/element type 解析、短路顺序、常量折叠、MIR/LLVM ABI 与 callable-storage metadata 不变。compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，MIR EH `143 passed`，container integration `127 passed`；完整 composition-root/session 解耦仍未完成。
+
+2026-10-05 PRE-010 TypeFlow builtin predicate dispatch：将 `engine_call_argument_projection.py::_builtin_call_expected_annotations`
+中的 `isinstance/issubclass` subject/type 参数投影与 expected annotation 推导迁为独立
+`_builtin_type_predicate_expected_annotations` 职责函数；保持 positional/keyword 冲突检查、`env` 传播、subject
+identity 判断与 bool-return gate 顺序。目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，完整
+TypeFlow `2129 passed / 383 subtests`；PRE-010 的其余 summary/builtin 大方法仍未全部收口。

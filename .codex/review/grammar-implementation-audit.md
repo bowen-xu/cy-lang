@@ -4143,3 +4143,9 @@ array membership 的 lower、element、bool-or 与 constant-fold 四项职责已
 host functions；兼容 mixin 继续委托，array size/element type 解析、短路顺序、常量折叠、MIR/LLVM ABI 与
 callable-storage metadata 保持不变。目标静态检查通过，MIR EH `143 passed`、container integration `127 passed`；
 完整 composition-root/session 解耦仍是未完成项。
+
+### 2026-10-05 TypeFlow builtin predicate dispatch
+
+`engine_call_argument_projection.py` 已将 `isinstance/issubclass` 的 subject/type 参数投影与 expected annotation
+推导抽为独立职责函数；保留 positional/keyword 冲突、`env` 传播、subject identity 与 bool-return gate 语义。
+目标静态检查与完整 TypeFlow `2129 passed / 383 subtests` 通过；summary/builtin 其余大方法仍在待办中。

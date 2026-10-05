@@ -3515,3 +3515,11 @@ comment/error-text 排版；compiler strict 仍为 `612 modules / 0 findings`，
 element type 解析、短路顺序、常量折叠、MIR/LLVM ABI 与 callable-storage metadata 保持不变。compileall、Ruff、
 BasedPyright `0 errors / 0 warnings / 0 notes`，MIR EH `143 passed`，container integration `127 passed`；完整
 composition-root/session 解耦仍未完成。
+
+### 2026-10-05 PRE-010 TypeFlow builtin predicate dispatch
+
+`engine_call_argument_projection.py::_builtin_call_expected_annotations` 中的 `isinstance/issubclass`
+subject/type 参数投影与 expected annotation 推导已迁为独立 `_builtin_type_predicate_expected_annotations` 职责函数；
+保留 positional/keyword 冲突检查、`env` 传播、subject identity 判断与 bool-return gate 顺序。目标 compileall、Ruff、
+BasedPyright `0 errors / 0 warnings / 0 notes`，完整 TypeFlow `2129 passed / 383 subtests`；PRE-010 其余
+summary/builtin 大方法仍未全部收口。
