@@ -28,7 +28,7 @@
 ### 2026-10-05 PRE-010 TypeFlow aggregate min/max seam
 
 - `typeflow/engine_aggregate_builtins.py` 将单 iterable `min/max` 的静态 entries、prefix/tail、key/default 与 orderability 处理抽为 `_infer_single_iterable_min_max_call`；外层只保留参数解析、default 约束和多候选分派。
-- 目标 compileall、Ruff、BasedPyright 均通过，min/max 精准回归 `3 passed / 12 subtests`，TypeFlow 全量 `2129 passed / 383 subtests`；本批次不改变 aggregate builtin 结果与错误边界，改动尚待独立提交。
+- 目标 compileall、Ruff、BasedPyright 均通过，min/max 精准回归 `3 passed / 12 subtests`，TypeFlow 全量 `2129 passed / 383 subtests`；本批次不改变 aggregate builtin 结果与错误边界，提交 `a758d6f4`。
 
 ### 2026-10-05 PRE-004 dict-view cleanup seam
 
