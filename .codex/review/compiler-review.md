@@ -4253,3 +4253,9 @@ pattern、call projection/expected、map/filter、statement transfer、lvalue cl
 十个高密度 TypeFlow 模块的 host-contract 赋值统一为规范折行，并修复 25 处既有括号式 pyright 注释归属；未改变
 method surface、control flow、expected predicate、iterator、type-object/builtin、sequence、binary 或 callable 分派。
 目标 compileall/Ruff/BasedPyright `0/0/0`，TypeFlow 全量单元 `2129 passed / 383 subtests`；全仓 strict 发现降至 `2,157`。
+
+### 2026-10-05 PRE-001 TypeFlow pattern/runtime/iterator/effect batch
+
+十个高密度 TypeFlow 模块的 host-contract 赋值统一为规范折行，并修复 21 处既有括号式 pyright 注释归属；未改变
+pattern/runtime/iterator/call/effect/dispatch 分派。目标 compileall/Ruff/BasedPyright `0/0/0`，TypeFlow 全量单元
+`2129 passed / 383 subtests`；全仓 strict 发现降至 `1,847`。

@@ -159,11 +159,26 @@ class IterableConsumptionEffects:
         iterable: AbstractValue,
         env: TypeEnv | None,
     ) -> bool:
-        static_iterable_entries = self._static_iterable_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        callable_value_may_raise_stop_iteration = self._callable_value_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        iter_element_storage_type = self._iter_element_storage_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        iter_element_type_set = self._iter_element_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        iter_element_value_from_storage = self._iter_element_value_from_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_iterable_entries = (
+            # 跨职责 host contract。
+            self._static_iterable_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        callable_value_may_raise_stop_iteration = (
+            # 跨职责 host contract。
+            self._callable_value_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
+        )
+        iter_element_storage_type = (
+            # 跨职责 host contract。
+            self._iter_element_storage_type  # pyright: ignore[reportPrivateUsage]
+        )
+        iter_element_type_set = (
+            # 跨职责 host contract。
+            self._iter_element_type_set  # pyright: ignore[reportPrivateUsage]
+        )
+        iter_element_value_from_storage = (
+            # 跨职责 host contract。
+            self._iter_element_value_from_storage  # pyright: ignore[reportPrivateUsage]
+        )
         if key is None:
             return False
         current = env or TypeEnv()
@@ -197,11 +212,26 @@ class IterableConsumptionEffects:
         is_single_iterable: bool,
         env: TypeEnv | None,
     ) -> bool:
-        static_iterable_entries = self._static_iterable_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        callable_value_may_raise_stop_iteration = self._callable_value_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        iter_element_storage_type = self._iter_element_storage_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        iter_element_type_set = self._iter_element_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        iter_element_value_from_storage = self._iter_element_value_from_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_iterable_entries = (
+            # 跨职责 host contract。
+            self._static_iterable_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        callable_value_may_raise_stop_iteration = (
+            # 跨职责 host contract。
+            self._callable_value_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
+        )
+        iter_element_storage_type = (
+            # 跨职责 host contract。
+            self._iter_element_storage_type  # pyright: ignore[reportPrivateUsage]
+        )
+        iter_element_type_set = (
+            # 跨职责 host contract。
+            self._iter_element_type_set  # pyright: ignore[reportPrivateUsage]
+        )
+        iter_element_value_from_storage = (
+            # 跨职责 host contract。
+            self._iter_element_value_from_storage  # pyright: ignore[reportPrivateUsage]
+        )
         if key is None:
             return False
         current = env or TypeEnv()
@@ -235,7 +265,10 @@ class IterableConsumptionEffects:
         args: list[AbstractValue],
         env: TypeEnv | None,
     ) -> bool:
-        membership_may_raise_stop_iteration = self._membership_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        membership_may_raise_stop_iteration = (
+            # 跨职责 host contract。
+            self._membership_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
+        )
         if method_name == "contains" and len(args) == 1:
             return membership_may_raise_stop_iteration(args[0], receiver, env)
         return False
@@ -248,12 +281,30 @@ class IterableConsumptionEffects:
         *,
         stop_iteration_only: bool = False,
     ) -> TypeEnv:
-        apply_lazy_iterator_effects = self._apply_lazy_iterator_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        exhaust_static_iterator_expr = self._exhaust_static_iterator_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        is_builtin_iterable_type = self._is_builtin_iterable_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        is_ref_like_type = self._is_ref_like_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        read_ref_like_value = self._read_ref_like_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_iterable_consumption_effects = self._apply_iterable_consumption_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_lazy_iterator_effects = (
+            # 跨职责 host contract。
+            self._apply_lazy_iterator_effects  # pyright: ignore[reportPrivateUsage]
+        )
+        exhaust_static_iterator_expr = (
+            # 跨职责 host contract。
+            self._exhaust_static_iterator_expr  # pyright: ignore[reportPrivateUsage]
+        )
+        is_builtin_iterable_type = (
+            # 跨职责 host contract。
+            self._is_builtin_iterable_type  # pyright: ignore[reportPrivateUsage]
+        )
+        is_ref_like_type = (
+            # 跨职责 host contract。
+            self._is_ref_like_type  # pyright: ignore[reportPrivateUsage]
+        )
+        read_ref_like_value = (
+            # 跨职责 host contract。
+            self._read_ref_like_value  # pyright: ignore[reportPrivateUsage]
+        )
+        apply_iterable_consumption_effects = (
+            # 跨职责 host contract。
+            self._apply_iterable_consumption_effects  # pyright: ignore[reportPrivateUsage]
+        )
         if iterable.type_set.is_top:
             return env.invalidate_value_fields(iterable, preserve_possible=True)
         if iterable.lazy_iterator_effects:
@@ -307,16 +358,25 @@ class IterableConsumptionEffects:
         stop_iteration_only: bool = False,
     ) -> TypeEnv:
         apply_lazy_iterator_bool_reduction_effects = (
-            self._apply_lazy_iterator_bool_reduction_effects
-        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            self._apply_lazy_iterator_bool_reduction_effects  # pyright: ignore[reportPrivateUsage]
+        )
         apply_static_iterator_bool_reduction_cursor_effects = (
-            self._apply_static_iterator_bool_reduction_cursor_effects
-        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_iterable_entries = self._static_iterable_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_static_bool_reduction_entry_effects = self._apply_static_bool_reduction_entry_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            self._apply_static_iterator_bool_reduction_cursor_effects  # pyright: ignore[reportPrivateUsage]
+        )
+        static_iterable_entries = (
+            # 跨职责 host contract。
+            self._static_iterable_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        apply_static_bool_reduction_entry_effects = (
+            # 跨职责 host contract。
+            self._apply_static_bool_reduction_entry_effects  # pyright: ignore[reportPrivateUsage]
+        )
         apply_dynamic_iterable_bool_reduction_effects = (
-            self._apply_dynamic_iterable_bool_reduction_effects
-        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            self._apply_dynamic_iterable_bool_reduction_effects  # pyright: ignore[reportPrivateUsage]
+        )
         if iterable.type_set.is_top:
             return env.invalidate_value_fields(iterable, preserve_possible=True)
         if iterable.lazy_iterator_effects:
@@ -361,15 +421,26 @@ class IterableConsumptionEffects:
         *,
         stop_iteration_only: bool = False,
     ) -> TypeEnv:
-        dynamic_iterable_bool_reduction_items = self._dynamic_iterable_bool_reduction_items  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        dynamic_iterable_bool_reduction_items = (
+            # 跨职责 host contract。
+            self._dynamic_iterable_bool_reduction_items  # pyright: ignore[reportPrivateUsage]
+        )
         iterable_consumption_may_raise_stop_iteration = (
-            self._iterable_consumption_may_raise_stop_iteration
-        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_iterable_consumption_effects = self._apply_iterable_consumption_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            self._iterable_consumption_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
+        )
+        apply_iterable_consumption_effects = (
+            # 跨职责 host contract。
+            self._apply_iterable_consumption_effects  # pyright: ignore[reportPrivateUsage]
+        )
         dunder_backed_builtin_value_may_raise_stop_iteration = (
-            self._dunder_backed_builtin_value_may_raise_stop_iteration
-        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_bool_like_value_effects = self._apply_bool_like_value_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            self._dunder_backed_builtin_value_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
+        )
+        apply_bool_like_value_effects = (
+            # 跨职责 host contract。
+            self._apply_bool_like_value_effects  # pyright: ignore[reportPrivateUsage]
+        )
         items = dynamic_iterable_bool_reduction_items(name, iterable, env)
         if stop_iteration_only:
             branch = TypeEnv.unreachable()
@@ -413,14 +484,38 @@ class IterableConsumptionEffects:
         iterable: AbstractValue,
         env: TypeEnv,
     ) -> tuple[AbstractValue, ...]:
-        is_ref_like_type = self._is_ref_like_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        read_ref_like_value = self._read_ref_like_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        dynamic_iterable_bool_reduction_items = self._dynamic_iterable_bool_reduction_items  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        is_builtin_iterable_type = self._is_builtin_iterable_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        iter_element_value_from_storage = self._iter_element_value_from_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_sequence_getitem = self._infer_sequence_getitem  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        iterator_protocol_iter_value = self._iterator_protocol_iter_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_iterator_next_value = self._infer_iterator_next_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        is_ref_like_type = (
+            # 跨职责 host contract。
+            self._is_ref_like_type  # pyright: ignore[reportPrivateUsage]
+        )
+        read_ref_like_value = (
+            # 跨职责 host contract。
+            self._read_ref_like_value  # pyright: ignore[reportPrivateUsage]
+        )
+        dynamic_iterable_bool_reduction_items = (
+            # 跨职责 host contract。
+            self._dynamic_iterable_bool_reduction_items  # pyright: ignore[reportPrivateUsage]
+        )
+        is_builtin_iterable_type = (
+            # 跨职责 host contract。
+            self._is_builtin_iterable_type  # pyright: ignore[reportPrivateUsage]
+        )
+        iter_element_value_from_storage = (
+            # 跨职责 host contract。
+            self._iter_element_value_from_storage  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_sequence_getitem = (
+            # 跨职责 host contract。
+            self._infer_sequence_getitem  # pyright: ignore[reportPrivateUsage]
+        )
+        iterator_protocol_iter_value = (
+            # 跨职责 host contract。
+            self._iterator_protocol_iter_value  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_iterator_next_value = (
+            # 跨职责 host contract。
+            self._infer_iterator_next_value  # pyright: ignore[reportPrivateUsage]
+        )
         if iterable.type_set.is_top:
             return ()
         items: list[AbstractValue] = []

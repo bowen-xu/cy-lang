@@ -123,13 +123,34 @@ class IteratorValues:
     def _static_enumerate_iter_const(
         self: _IteratorValuesHost, value: AbstractValue, start: AbstractValue
     ) -> object:
-        iterable_entries = self._static_iterable_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        enumerate_entry = self._static_enumerate_entry  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        prefix_entries_fn = self._static_iterable_prefix_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        prefix_facts = self._static_iterable_prefix_tail_child_facts  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        iter_prefix_const = self._iter_prefix_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        dynamic_entries_fn = self._dynamic_entries_from_sized_iterable  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        iterable_len = self._static_iterable_len  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        iterable_entries = (
+            # 跨职责 host contract。
+            self._static_iterable_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        enumerate_entry = (
+            # 跨职责 host contract。
+            self._static_enumerate_entry  # pyright: ignore[reportPrivateUsage]
+        )
+        prefix_entries_fn = (
+            # 跨职责 host contract。
+            self._static_iterable_prefix_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        prefix_facts = (
+            # 跨职责 host contract。
+            self._static_iterable_prefix_tail_child_facts  # pyright: ignore[reportPrivateUsage]
+        )
+        iter_prefix_const = (
+            # 跨职责 host contract。
+            self._iter_prefix_const  # pyright: ignore[reportPrivateUsage]
+        )
+        dynamic_entries_fn = (
+            # 跨职责 host contract。
+            self._dynamic_entries_from_sized_iterable  # pyright: ignore[reportPrivateUsage]
+        )
+        iterable_len = (
+            # 跨职责 host contract。
+            self._static_iterable_len  # pyright: ignore[reportPrivateUsage]
+        )
         static_start = (
             start.const_value
             if isinstance(start.const_value, int) and not isinstance(start.const_value, bool)
@@ -173,8 +194,14 @@ class IteratorValues:
         entry: AbstractValue,
         static_start: int | None,
     ) -> AbstractValue:
-        tuple_const = self._tuple_const_from_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        contained_ids = self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        tuple_const = (
+            # 跨职责 host contract。
+            self._tuple_const_from_values  # pyright: ignore[reportPrivateUsage]
+        )
+        contained_ids = (
+            # 跨职责 host contract。
+            self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage]
+        )
         index_value = AbstractValue.of_type(
             "int64",
             const_value=static_start + index if static_start is not None else UNKNOWN_CONST,
@@ -195,12 +222,30 @@ class IteratorValues:
     def _static_zip_iter_const(
         self: _IteratorValuesHost, values: list[AbstractValue], env: TypeEnv
     ) -> object:
-        iterable_len = self._static_iterable_len  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        iterable_entries = self._static_iterable_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        prefix_entries_fn = self._static_iterable_prefix_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        zip_entries = self._static_zip_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        zip_tail_facts = self._static_zip_tail_child_facts  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        iter_prefix_const = self._iter_prefix_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        iterable_len = (
+            # 跨职责 host contract。
+            self._static_iterable_len  # pyright: ignore[reportPrivateUsage]
+        )
+        iterable_entries = (
+            # 跨职责 host contract。
+            self._static_iterable_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        prefix_entries_fn = (
+            # 跨职责 host contract。
+            self._static_iterable_prefix_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        zip_entries = (
+            # 跨职责 host contract。
+            self._static_zip_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        zip_tail_facts = (
+            # 跨职责 host contract。
+            self._static_zip_tail_child_facts  # pyright: ignore[reportPrivateUsage]
+        )
+        iter_prefix_const = (
+            # 跨职责 host contract。
+            self._iter_prefix_const  # pyright: ignore[reportPrivateUsage]
+        )
         if not values:
             return ("iter_static", ())
         lengths = [iterable_len(value) for value in values]
@@ -251,7 +296,10 @@ class IteratorValues:
         consumed_prefix_count: int,
         env: TypeEnv,
     ) -> tuple[frozenset[str], frozenset[str]]:
-        child_facts = self._static_iterable_child_facts_after_prefix  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        child_facts = (
+            # 跨职责 host contract。
+            self._static_iterable_child_facts_after_prefix  # pyright: ignore[reportPrivateUsage]
+        )
         local_refs: set[str] = set()
         object_ids: set[str] = set()
         for value, prefix_entries in zip(values, prefix_sets, strict=True):
@@ -271,11 +319,26 @@ class IteratorValues:
         const_value: object,
         env: TypeEnv,
     ) -> tuple[frozenset[str], frozenset[str]]:
-        local_refs = self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        contained_ids = self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        tail_facts_fn = self._iter_prefix_tail_child_facts_from_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        iter_local_refs = self._iter_element_local_ref_targets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        iter_contained_ids = self._iter_element_contained_object_ids  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        local_refs = (
+            # 跨职责 host contract。
+            self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage]
+        )
+        contained_ids = (
+            # 跨职责 host contract。
+            self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage]
+        )
+        tail_facts_fn = (
+            # 跨职责 host contract。
+            self._iter_prefix_tail_child_facts_from_const  # pyright: ignore[reportPrivateUsage]
+        )
+        iter_local_refs = (
+            # 跨职责 host contract。
+            self._iter_element_local_ref_targets  # pyright: ignore[reportPrivateUsage]
+        )
+        iter_contained_ids = (
+            # 跨职责 host contract。
+            self._iter_element_contained_object_ids  # pyright: ignore[reportPrivateUsage]
+        )
         if isinstance(const_value, tuple):
             const_tuple = cast(tuple[object, ...], const_value)
             if len(const_tuple) not in {2, 4}:
@@ -311,8 +374,14 @@ class IteratorValues:
         entry_sets: list[tuple[AbstractValue, ...]],
         limit: int | None,
     ) -> tuple[AbstractValue, ...]:
-        contained_ids = self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        tuple_const = self._tuple_const_from_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        contained_ids = (
+            # 跨职责 host contract。
+            self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage]
+        )
+        tuple_const = (
+            # 跨职责 host contract。
+            self._tuple_const_from_values  # pyright: ignore[reportPrivateUsage]
+        )
         groups = cast(
             Iterable[tuple[AbstractValue, ...]],
             zip(*(entries[:limit] if limit is not None else entries for entries in entry_sets)),
@@ -334,9 +403,18 @@ class IteratorValues:
     def _zip_lazy_iterator_effects(
         self: _IteratorValuesHost, values: list[AbstractValue]
     ) -> tuple[LazyIteratorEffect, ...]:
-        iterable_len = self._static_iterable_len  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        prefix_entries_fn = self._static_iterable_prefix_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        limit_effects = self._limit_lazy_iterator_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        iterable_len = (
+            # 跨职责 host contract。
+            self._static_iterable_len  # pyright: ignore[reportPrivateUsage]
+        )
+        prefix_entries_fn = (
+            # 跨职责 host contract。
+            self._static_iterable_prefix_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        limit_effects = (
+            # 跨职责 host contract。
+            self._limit_lazy_iterator_effects  # pyright: ignore[reportPrivateUsage]
+        )
         if not values:
             return ()
         lengths = [iterable_len(value) for value in values]
@@ -483,7 +561,10 @@ class IteratorValues:
         self: _IteratorValuesHost,
         value: AbstractValue,
     ) -> tuple[frozenset[str], frozenset[str]] | None:
-        tail_facts = self._iter_prefix_tail_child_facts_from_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        tail_facts = (
+            # 跨职责 host contract。
+            self._iter_prefix_tail_child_facts_from_const  # pyright: ignore[reportPrivateUsage]
+        )
         return tail_facts(value.const_value)
 
     def _iter_prefix_tail_child_facts_from_const(
@@ -512,10 +593,22 @@ class IteratorValues:
         lazy_iterator_effects: tuple[LazyIteratorEffect, ...] | None = None,
     ) -> AbstractValue:
         prefix = tuple(entries)
-        prefix_tail_facts = self._static_iter_prefix_tail_child_facts  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        iter_prefix_const = self._iter_prefix_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        local_refs = self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        contained_ids = self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        prefix_tail_facts = (
+            # 跨职责 host contract。
+            self._static_iter_prefix_tail_child_facts  # pyright: ignore[reportPrivateUsage]
+        )
+        iter_prefix_const = (
+            # 跨职责 host contract。
+            self._iter_prefix_const  # pyright: ignore[reportPrivateUsage]
+        )
+        local_refs = (
+            # 跨职责 host contract。
+            self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage]
+        )
+        contained_ids = (
+            # 跨职责 host contract。
+            self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage]
+        )
         tail_facts = prefix_tail_facts(iterator)
         if tail_facts is None:
             tail_facts = (
@@ -541,9 +634,18 @@ class IteratorValues:
     def _static_iterable_prefix_entries(
         self: _IteratorValuesHost, value: AbstractValue
     ) -> tuple[AbstractValue, ...] | None:
-        iterable_entries = self._static_iterable_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        iter_prefix_entries = self._static_iter_prefix_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        list_prefix_entries = self._static_list_prefix_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        iterable_entries = (
+            # 跨职责 host contract。
+            self._static_iterable_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        iter_prefix_entries = (
+            # 跨职责 host contract。
+            self._static_iter_prefix_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        list_prefix_entries = (
+            # 跨职责 host contract。
+            self._static_list_prefix_entries  # pyright: ignore[reportPrivateUsage]
+        )
         entries = iterable_entries(value)
         if entries is not None:
             return entries
@@ -556,6 +658,12 @@ class IteratorValues:
         self: _IteratorValuesHost,
         value: AbstractValue,
     ) -> tuple[frozenset[str], frozenset[str]] | None:
-        iter_tail_facts = self._static_iter_prefix_tail_child_facts  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        list_tail_facts = self._static_list_prefix_tail_child_facts  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        iter_tail_facts = (
+            # 跨职责 host contract。
+            self._static_iter_prefix_tail_child_facts  # pyright: ignore[reportPrivateUsage]
+        )
+        list_tail_facts = (
+            # 跨职责 host contract。
+            self._static_list_prefix_tail_child_facts  # pyright: ignore[reportPrivateUsage]
+        )
         return iter_tail_facts(value) or list_tail_facts(value)

@@ -96,15 +96,42 @@ class AggregateBuiltins:
     ) -> AbstractValue:
         """推导单 iterable 形式的 min/max，并处理 prefix/tail。"""
 
-        static_iterable_entries = self._static_iterable_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_min_max_value = self._static_min_max_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_iterable_prefix_entries = self._static_iterable_prefix_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        iter_element_value_from_storage = self._iter_element_value_from_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_static_callable_item = self._infer_static_callable_item  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        check_higher_order_callable_accepts_all = self._check_higher_order_callable_accepts_all  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_invoke_with_values = self._infer_invoke_with_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        check_orderable_candidates = self._check_orderable_candidates  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_iterable_len = self._static_iterable_len  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_iterable_entries = (
+            # 跨职责 host contract。
+            self._static_iterable_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        static_min_max_value = (
+            # 跨职责 host contract。
+            self._static_min_max_value  # pyright: ignore[reportPrivateUsage]
+        )
+        static_iterable_prefix_entries = (
+            # 跨职责 host contract。
+            self._static_iterable_prefix_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        iter_element_value_from_storage = (
+            # 跨职责 host contract。
+            self._iter_element_value_from_storage  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_static_callable_item = (
+            # 跨职责 host contract。
+            self._infer_static_callable_item  # pyright: ignore[reportPrivateUsage]
+        )
+        check_higher_order_callable_accepts_all = (
+            # 跨职责 host contract。
+            self._check_higher_order_callable_accepts_all  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_invoke_with_values = (
+            # 跨职责 host contract。
+            self._infer_invoke_with_values  # pyright: ignore[reportPrivateUsage]
+        )
+        check_orderable_candidates = (
+            # 跨职责 host contract。
+            self._check_orderable_candidates  # pyright: ignore[reportPrivateUsage]
+        )
+        static_iterable_len = (
+            # 跨职责 host contract。
+            self._static_iterable_len  # pyright: ignore[reportPrivateUsage]
+        )
         entries = static_iterable_entries(iterable)
         if entries is not None:
             if not entries:
@@ -190,7 +217,10 @@ class AggregateBuiltins:
         pending_arg_groups: tuple[tuple[AbstractValue, ...], ...] = (),
         stop_arg_groups: tuple[tuple[AbstractValue, ...], ...] = (),
     ) -> LazyIteratorEffect:
-        stable_lazy_iterator_source_expr = self._stable_lazy_iterator_source_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        stable_lazy_iterator_source_expr = (
+            # 跨职责 host contract。
+            self._stable_lazy_iterator_source_expr  # pyright: ignore[reportPrivateUsage]
+        )
         return LazyIteratorEffect(
             kind=kind,
             callback=callback,
@@ -220,9 +250,18 @@ class AggregateBuiltins:
         *,
         call_site: str | None,
     ) -> None:
-        filter_predicate_is_none = self._filter_predicate_is_none  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        check_bool_like = self._check_bool_like  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_invoke_with_values = self._infer_invoke_with_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        filter_predicate_is_none = (
+            # 跨职责 host contract。
+            self._filter_predicate_is_none  # pyright: ignore[reportPrivateUsage]
+        )
+        check_bool_like = (
+            # 跨职责 host contract。
+            self._check_bool_like  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_invoke_with_values = (
+            # 跨职责 host contract。
+            self._infer_invoke_with_values  # pyright: ignore[reportPrivateUsage]
+        )
         if filter_predicate_is_none(predicate):
             check_bool_like(item, "filter(...) item")
             return
@@ -243,14 +282,38 @@ class AggregateBuiltins:
         *,
         call_site: str | None,
     ) -> object:
-        static_iterable_entries = self._static_iterable_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_iterable_prefix_entries = self._static_iterable_prefix_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        filter_predicate_is_none = self._filter_predicate_is_none  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        check_bool_like = self._check_bool_like  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_bool_like_value_truth = self._static_bool_like_value_truth  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_iterable_child_facts_after_prefix = self._static_iterable_child_facts_after_prefix  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        iter_prefix_const = self._iter_prefix_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_static_callable_item = self._infer_static_callable_item  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_iterable_entries = (
+            # 跨职责 host contract。
+            self._static_iterable_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        static_iterable_prefix_entries = (
+            # 跨职责 host contract。
+            self._static_iterable_prefix_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        filter_predicate_is_none = (
+            # 跨职责 host contract。
+            self._filter_predicate_is_none  # pyright: ignore[reportPrivateUsage]
+        )
+        check_bool_like = (
+            # 跨职责 host contract。
+            self._check_bool_like  # pyright: ignore[reportPrivateUsage]
+        )
+        static_bool_like_value_truth = (
+            # 跨职责 host contract。
+            self._static_bool_like_value_truth  # pyright: ignore[reportPrivateUsage]
+        )
+        static_iterable_child_facts_after_prefix = (
+            # 跨职责 host contract。
+            self._static_iterable_child_facts_after_prefix  # pyright: ignore[reportPrivateUsage]
+        )
+        iter_prefix_const = (
+            # 跨职责 host contract。
+            self._iter_prefix_const  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_static_callable_item = (
+            # 跨职责 host contract。
+            self._infer_static_callable_item  # pyright: ignore[reportPrivateUsage]
+        )
         entries = static_iterable_entries(iterable)
         exact_entries = entries is not None
         if entries is None:
@@ -330,8 +393,14 @@ class AggregateBuiltins:
         *,
         call_site: str | None,
     ) -> AbstractValue:
-        infer_invoke_with_values = self._infer_invoke_with_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_callable_const_depth = self._static_callable_const_depth  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_invoke_with_values = (
+            # 跨职责 host contract。
+            self._infer_invoke_with_values  # pyright: ignore[reportPrivateUsage]
+        )
+        static_callable_const_depth = (
+            # 跨职责 host contract。
+            self._static_callable_const_depth  # pyright: ignore[reportPrivateUsage]
+        )
         object.__setattr__(
             self,
             "_static_callable_const_depth",
@@ -353,10 +422,22 @@ class AggregateBuiltins:
             )
 
     def _infer_abs_call(self: _AggregateBuiltinsHost, args: list[AbstractValue]) -> AbstractValue:
-        binop_candidate_types = self._binop_candidate_types  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        primitive_is_numeric = self._primitive_is_numeric  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_unary_const = self._static_unary_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_class_unary_overload = self._infer_class_unary_overload  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        binop_candidate_types = (
+            # 跨职责 host contract。
+            self._binop_candidate_types  # pyright: ignore[reportPrivateUsage]
+        )
+        primitive_is_numeric = (
+            # 跨职责 host contract。
+            self._primitive_is_numeric  # pyright: ignore[reportPrivateUsage]
+        )
+        static_unary_const = (
+            # 跨职责 host contract。
+            self._static_unary_const  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_class_unary_overload = (
+            # 跨职责 host contract。
+            self._infer_class_unary_overload  # pyright: ignore[reportPrivateUsage]
+        )
         if len(args) != 1:
             raise TypeFlowError("abs(...) expects 1 argument")
         value = args[0]
@@ -386,10 +467,22 @@ class AggregateBuiltins:
         return result if not result.type_set.is_bottom else AbstractValue.bottom()
 
     def _infer_round_call(self: _AggregateBuiltinsHost, args: list[AbstractValue]) -> AbstractValue:
-        type_set_assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        primitive_is_numeric = self._primitive_is_numeric  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        round_result_type = self._round_result_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_round_const = self._static_round_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_set_assignable_to = (
+            # 跨职责 host contract。
+            self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage]
+        )
+        primitive_is_numeric = (
+            # 跨职责 host contract。
+            self._primitive_is_numeric  # pyright: ignore[reportPrivateUsage]
+        )
+        round_result_type = (
+            # 跨职责 host contract。
+            self._round_result_type  # pyright: ignore[reportPrivateUsage]
+        )
+        static_round_const = (
+            # 跨职责 host contract。
+            self._static_round_const  # pyright: ignore[reportPrivateUsage]
+        )
         if len(args) not in {1, 2}:
             raise TypeFlowError("round(...) expects 1 or 2 arguments")
         value = args[0]
@@ -437,9 +530,18 @@ class AggregateBuiltins:
         ndigits: AbstractValue | None,
         result_type: str,
     ) -> object:
-        is_static_numeric_const = self._is_static_numeric_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        is_static_int_const = self._is_static_int_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        const_value_fits_type = self._const_value_fits_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        is_static_numeric_const = (
+            # 跨职责 host contract。
+            self._is_static_numeric_const  # pyright: ignore[reportPrivateUsage]
+        )
+        is_static_int_const = (
+            # 跨职责 host contract。
+            self._is_static_int_const  # pyright: ignore[reportPrivateUsage]
+        )
+        const_value_fits_type = (
+            # 跨职责 host contract。
+            self._const_value_fits_type  # pyright: ignore[reportPrivateUsage]
+        )
         if value.const_value is UNKNOWN_CONST:
             return UNKNOWN_CONST
         if ndigits is not None and ndigits.const_value is UNKNOWN_CONST:
@@ -474,8 +576,14 @@ class AggregateBuiltins:
     def _infer_min_max_call(
         self: _AggregateBuiltinsHost, name: str, args: list[AbstractValue]
     ) -> AbstractValue:
-        min_max_call_parts = self._min_max_call_parts  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_min_max_value = self._static_min_max_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        min_max_call_parts = (
+            # 跨职责 host contract。
+            self._min_max_call_parts  # pyright: ignore[reportPrivateUsage]
+        )
+        static_min_max_value = (
+            # 跨职责 host contract。
+            self._static_min_max_value  # pyright: ignore[reportPrivateUsage]
+        )
         infer_single_iterable = (
             self._infer_single_iterable_min_max_call  # pyright: ignore[reportPrivateUsage] 窄职责协作者
         )
@@ -493,8 +601,14 @@ class AggregateBuiltins:
         name: str,
         args: list[AbstractValue],
     ) -> tuple[list[AbstractValue], AbstractValue | None, AbstractValue | None, bool]:
-        min_max_marker_value = self._min_max_marker_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        value_is_none = self._value_is_none  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        min_max_marker_value = (
+            # 跨职责 host contract。
+            self._min_max_marker_value  # pyright: ignore[reportPrivateUsage]
+        )
+        value_is_none = (
+            # 跨职责 host contract。
+            self._value_is_none  # pyright: ignore[reportPrivateUsage]
+        )
         key: AbstractValue | None = None
         default: AbstractValue | None = None
         candidates = list(args)

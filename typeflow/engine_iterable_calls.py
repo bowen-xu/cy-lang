@@ -181,7 +181,10 @@ class IterableCalls:
     def _zip_call_parts(
         self: _IterableCallsHost, args: list[AbstractValue]
     ) -> tuple[list[AbstractValue], AbstractValue | None]:
-        zip_strict_marker_value = self._zip_strict_marker_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        zip_strict_marker_value = (
+            # 跨职责 host contract。
+            self._zip_strict_marker_value  # pyright: ignore[reportPrivateUsage]
+        )
         if args:
             strict = zip_strict_marker_value(args[-1])
             if strict is not None:
@@ -217,7 +220,10 @@ class IterableCalls:
     def _print_call_parts(
         self: _IterableCallsHost, args: list[AbstractValue]
     ) -> tuple[list[AbstractValue], AbstractValue | None, AbstractValue | None]:
-        print_keyword_marker_value = self._print_keyword_marker_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        print_keyword_marker_value = (
+            # 跨职责 host contract。
+            self._print_keyword_marker_value  # pyright: ignore[reportPrivateUsage]
+        )
         values = [*args]
         sep = None
         end = None
@@ -238,15 +244,42 @@ class IterableCalls:
         *,
         call_site: str | None,
     ) -> AbstractValue:
-        sorted_key_reverse_args = self._sorted_key_reverse_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        check_bool_like = self._check_bool_like  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        iter_element_type_set = self._iter_element_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        iter_element_storage_type = self._iter_element_storage_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        iter_element_contained_object_ids = self._iter_element_contained_object_ids  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        iter_element_value_from_storage = self._iter_element_value_from_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        check_higher_order_callable_accepts_all = self._check_higher_order_callable_accepts_all  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_invoke_with_values = self._infer_invoke_with_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        check_orderable_candidates = self._check_orderable_candidates  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        sorted_key_reverse_args = (
+            # 跨职责 host contract。
+            self._sorted_key_reverse_args  # pyright: ignore[reportPrivateUsage]
+        )
+        check_bool_like = (
+            # 跨职责 host contract。
+            self._check_bool_like  # pyright: ignore[reportPrivateUsage]
+        )
+        iter_element_type_set = (
+            # 跨职责 host contract。
+            self._iter_element_type_set  # pyright: ignore[reportPrivateUsage]
+        )
+        iter_element_storage_type = (
+            # 跨职责 host contract。
+            self._iter_element_storage_type  # pyright: ignore[reportPrivateUsage]
+        )
+        iter_element_contained_object_ids = (
+            # 跨职责 host contract。
+            self._iter_element_contained_object_ids  # pyright: ignore[reportPrivateUsage]
+        )
+        iter_element_value_from_storage = (
+            # 跨职责 host contract。
+            self._iter_element_value_from_storage  # pyright: ignore[reportPrivateUsage]
+        )
+        check_higher_order_callable_accepts_all = (
+            # 跨职责 host contract。
+            self._check_higher_order_callable_accepts_all  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_invoke_with_values = (
+            # 跨职责 host contract。
+            self._infer_invoke_with_values  # pyright: ignore[reportPrivateUsage]
+        )
+        check_orderable_candidates = (
+            # 跨职责 host contract。
+            self._check_orderable_candidates  # pyright: ignore[reportPrivateUsage]
+        )
         if name == "sorted":
             iterable, key, reverse_arg = sorted_key_reverse_args(args)
             reverse = False
@@ -293,10 +326,22 @@ class IterableCalls:
         )
 
     def _infer_next_call(self: _IterableCallsHost, args: list[AbstractValue]) -> AbstractValue:
-        iterator_next_type_set = self._iterator_next_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_iter_entries = self._static_iter_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_iter_prefix_entries = self._static_iter_prefix_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_iter_len_value = self._static_iter_len_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        iterator_next_type_set = (
+            # 跨职责 host contract。
+            self._iterator_next_type_set  # pyright: ignore[reportPrivateUsage]
+        )
+        static_iter_entries = (
+            # 跨职责 host contract。
+            self._static_iter_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        static_iter_prefix_entries = (
+            # 跨职责 host contract。
+            self._static_iter_prefix_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        static_iter_len_value = (
+            # 跨职责 host contract。
+            self._static_iter_len_value  # pyright: ignore[reportPrivateUsage]
+        )
         if len(args) not in {1, 2}:
             raise TypeFlowError("next(...) expects 1 or 2 arguments")
         iterator = args[0]
@@ -370,11 +415,26 @@ class IterableCalls:
         source: AbstractValue,
         const_value: object,
     ) -> tuple[frozenset[str], frozenset[str]]:
-        values_local_ref_targets = self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        values_contained_object_ids = self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_iterable_prefix_tail_child_facts = self._static_iterable_prefix_tail_child_facts  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        iter_element_local_ref_targets = self._iter_element_local_ref_targets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        iter_element_contained_object_ids = self._iter_element_contained_object_ids  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        values_local_ref_targets = (
+            # 跨职责 host contract。
+            self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage]
+        )
+        values_contained_object_ids = (
+            # 跨职责 host contract。
+            self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage]
+        )
+        static_iterable_prefix_tail_child_facts = (
+            # 跨职责 host contract。
+            self._static_iterable_prefix_tail_child_facts  # pyright: ignore[reportPrivateUsage]
+        )
+        iter_element_local_ref_targets = (
+            # 跨职责 host contract。
+            self._iter_element_local_ref_targets  # pyright: ignore[reportPrivateUsage]
+        )
+        iter_element_contained_object_ids = (
+            # 跨职责 host contract。
+            self._iter_element_contained_object_ids  # pyright: ignore[reportPrivateUsage]
+        )
         const_tuple = (
             cast(tuple[object, ...], const_value) if isinstance(const_value, tuple) else None
         )
@@ -410,13 +470,34 @@ class IterableCalls:
         args: list[AbstractValue],
         env: TypeEnv | None = None,
     ) -> AbstractValue:
-        static_iterable_entries = self._static_iterable_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        check_bool_like = self._check_bool_like  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_bool_like_value_truth = self._static_bool_like_value_truth  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_iterable_len = self._static_iterable_len  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_iterable_prefix_entries = self._static_iterable_prefix_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        dynamic_iterable_bool_reduction_items = self._dynamic_iterable_bool_reduction_items  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        iter_element_value_from_storage = self._iter_element_value_from_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_iterable_entries = (
+            # 跨职责 host contract。
+            self._static_iterable_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        check_bool_like = (
+            # 跨职责 host contract。
+            self._check_bool_like  # pyright: ignore[reportPrivateUsage]
+        )
+        static_bool_like_value_truth = (
+            # 跨职责 host contract。
+            self._static_bool_like_value_truth  # pyright: ignore[reportPrivateUsage]
+        )
+        static_iterable_len = (
+            # 跨职责 host contract。
+            self._static_iterable_len  # pyright: ignore[reportPrivateUsage]
+        )
+        static_iterable_prefix_entries = (
+            # 跨职责 host contract。
+            self._static_iterable_prefix_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        dynamic_iterable_bool_reduction_items = (
+            # 跨职责 host contract。
+            self._dynamic_iterable_bool_reduction_items  # pyright: ignore[reportPrivateUsage]
+        )
+        iter_element_value_from_storage = (
+            # 跨职责 host contract。
+            self._iter_element_value_from_storage  # pyright: ignore[reportPrivateUsage]
+        )
         if len(args) != 1:
             raise TypeFlowError(f"{name}(...) expects 1 argument")
         entries = static_iterable_entries(args[0])
@@ -464,12 +545,30 @@ class IterableCalls:
     def _infer_iterable_sum_call(
         self: _IterableCallsHost, args: list[AbstractValue]
     ) -> AbstractValue:
-        check_numeric_like = self._check_numeric_like  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_iterable_entries = self._static_iterable_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_binop = self._infer_binop  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_iterable_prefix_entries = self._static_iterable_prefix_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        iter_element_value_from_storage = self._iter_element_value_from_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_iterable_len = self._static_iterable_len  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        check_numeric_like = (
+            # 跨职责 host contract。
+            self._check_numeric_like  # pyright: ignore[reportPrivateUsage]
+        )
+        static_iterable_entries = (
+            # 跨职责 host contract。
+            self._static_iterable_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_binop = (
+            # 跨职责 host contract。
+            self._infer_binop  # pyright: ignore[reportPrivateUsage]
+        )
+        static_iterable_prefix_entries = (
+            # 跨职责 host contract。
+            self._static_iterable_prefix_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        iter_element_value_from_storage = (
+            # 跨职责 host contract。
+            self._iter_element_value_from_storage  # pyright: ignore[reportPrivateUsage]
+        )
+        static_iterable_len = (
+            # 跨职责 host contract。
+            self._static_iterable_len  # pyright: ignore[reportPrivateUsage]
+        )
         if len(args) not in {1, 2}:
             raise TypeFlowError("sum(...) expects 1 or 2 arguments")
         start = (

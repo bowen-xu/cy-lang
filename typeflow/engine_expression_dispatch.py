@@ -329,25 +329,82 @@ class ExpressionDispatch:
     def _infer_access_expression(
         self: _ExpressionDispatchHost, expr: Expr, env: TypeEnv
     ) -> AbstractValue | None:
-        infer_call_args = self._infer_call_args_and_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_kwarg_unpacks = self._infer_kwarg_unpacks  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        kwarg_unpack_exprs = self._kwarg_unpack_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_new_object = self._infer_new_object_with_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_placement_new = self._infer_placement_new  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_placement_array = self._infer_placement_array  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_field_access = self._infer_field_access  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_method_call = self._infer_method_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_index_access = self._infer_index_access  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_slice = self._infer_slice_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_invoke = self._infer_invoke  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_ref_of = self._infer_ref_of  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_deref = self._infer_deref  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_function_value = self._static_function_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        reject_deallocated = self._reject_deallocated_region_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_type_of = self._infer_type_of  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        resolve_annotation = self._resolve_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        check_type_visible = self._check_type_visible  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        closed_type_name = self._closed_type_literal_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_call_args = (
+            # 跨职责 host contract。
+            self._infer_call_args_and_exprs  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_kwarg_unpacks = (
+            # 跨职责 host contract。
+            self._infer_kwarg_unpacks  # pyright: ignore[reportPrivateUsage]
+        )
+        kwarg_unpack_exprs = (
+            # 跨职责 host contract。
+            self._kwarg_unpack_exprs  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_new_object = (
+            # 跨职责 host contract。
+            self._infer_new_object_with_values  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_placement_new = (
+            # 跨职责 host contract。
+            self._infer_placement_new  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_placement_array = (
+            # 跨职责 host contract。
+            self._infer_placement_array  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_field_access = (
+            # 跨职责 host contract。
+            self._infer_field_access  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_method_call = (
+            # 跨职责 host contract。
+            self._infer_method_call  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_index_access = (
+            # 跨职责 host contract。
+            self._infer_index_access  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_slice = (
+            # 跨职责 host contract。
+            self._infer_slice_expr  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_invoke = (
+            # 跨职责 host contract。
+            self._infer_invoke  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_ref_of = (
+            # 跨职责 host contract。
+            self._infer_ref_of  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_deref = (
+            # 跨职责 host contract。
+            self._infer_deref  # pyright: ignore[reportPrivateUsage]
+        )
+        static_function_value = (
+            # 跨职责 host contract。
+            self._static_function_value  # pyright: ignore[reportPrivateUsage]
+        )
+        reject_deallocated = (
+            # 跨职责 host contract。
+            self._reject_deallocated_region_value  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_type_of = (
+            # 跨职责 host contract。
+            self._infer_type_of  # pyright: ignore[reportPrivateUsage]
+        )
+        resolve_annotation = (
+            # 跨职责 host contract。
+            self._resolve_annotation  # pyright: ignore[reportPrivateUsage]
+        )
+        check_type_visible = (
+            # 跨职责 host contract。
+            self._check_type_visible  # pyright: ignore[reportPrivateUsage]
+        )
+        closed_type_name = (
+            # 跨职责 host contract。
+            self._closed_type_literal_name  # pyright: ignore[reportPrivateUsage]
+        )
         if isinstance(expr, NewObject):
             return _infer_new_object_expression(
                 expr,
@@ -398,18 +455,54 @@ class ExpressionDispatch:
 
     def infer_expr(self: _ExpressionDispatchHost, expr: Expr, env: TypeEnv) -> AbstractValue:
         """提供 TypeFlow 的 infer_expr 操作。"""
-        infer_variant = self._infer_variant_cons  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_unsafe_cast = self._infer_unsafe_cast  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_type_is = self._infer_type_is_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_has_attr = self._infer_has_attr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_isinstance = self._infer_isinstance_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_short_circuit = self._infer_short_circuit_boolop  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        read_cref = self._read_cref_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        read_ref_like = self._read_ref_like_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_binop = self._infer_binop  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_unary = self._infer_unaryop  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_conditional = self._infer_conditional_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_call_named = self._infer_call_named  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_variant = (
+            # 跨职责 host contract。
+            self._infer_variant_cons  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_unsafe_cast = (
+            # 跨职责 host contract。
+            self._infer_unsafe_cast  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_type_is = (
+            # 跨职责 host contract。
+            self._infer_type_is_expr  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_has_attr = (
+            # 跨职责 host contract。
+            self._infer_has_attr  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_isinstance = (
+            # 跨职责 host contract。
+            self._infer_isinstance_expr  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_short_circuit = (
+            # 跨职责 host contract。
+            self._infer_short_circuit_boolop  # pyright: ignore[reportPrivateUsage]
+        )
+        read_cref = (
+            # 跨职责 host contract。
+            self._read_cref_value  # pyright: ignore[reportPrivateUsage]
+        )
+        read_ref_like = (
+            # 跨职责 host contract。
+            self._read_ref_like_value  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_binop = (
+            # 跨职责 host contract。
+            self._infer_binop  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_unary = (
+            # 跨职责 host contract。
+            self._infer_unaryop  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_conditional = (
+            # 跨职责 host contract。
+            self._infer_conditional_expr  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_call_named = (
+            # 跨职责 host contract。
+            self._infer_call_named  # pyright: ignore[reportPrivateUsage]
+        )
         if not env.reachable:
             return AbstractValue.bottom()
         literal_or_pattern = _infer_literal_or_pattern_expression(
