@@ -15,7 +15,10 @@ from cyc.mir.dict_view_membership_contract import DictViewMembershipBlocks
 from cyc.mir.function_host import FunctionLoweringHost
 from cyc.mir.ir import MirBasicBlock, MirInstr, MirOperand, MirVar, Opcode
 
-__all__: list[str] = ["DictViewMembershipLoweringMixin"]
+__all__: list[str] = [
+    "DictViewMembershipLoweringMixin",
+    "lower_dict_view_membership",
+]
 
 
 def _set_current_block(host: FunctionLoweringHost, block: MirBasicBlock) -> None:
@@ -24,24 +27,32 @@ def _set_current_block(host: FunctionLoweringHost, block: MirBasicBlock) -> None
     host._set_current_block(block)
 
 
+def lower_dict_view_membership(
+    host: FunctionLoweringHost,
+    expr: HirExpression,
+    needle_expr: HirExpression,
+) -> MirVar:
+    """通过显式 host lower dict.values/dict.items membership。"""
+
+    view_type = cast(HirUnresolvedType, host._canonical_type(expr.resolved_type))
+    if not host._is_dict_view_type(view_type):
+        raise NotImplementedError(f"membership lowering not implemented for {view_type}")
+    if view_type.name == "dict.values":
+        needle_var, _ = host._lower_expr(needle_expr)
+        return host._lower_dict_values_membership(expr, needle_var)
+    if view_type.name == "dict.items":
+        return host._lower_dict_items_membership(expr, needle_expr)
+    raise NotImplementedError(f"membership lowering not implemented for {view_type}")
+
+
 class DictViewMembershipLoweringMixin:
     """Lower membership over borrowed dict views without runtime view objects."""
 
     def _lower_dict_view_membership(
-        self: FunctionLoweringHost, expr: HirExpression, needle_expr: HirExpression
+        self: object, expr: HirExpression, needle_expr: HirExpression
     ) -> MirVar:
-        view_type = cast(HirUnresolvedType, self._canonical_type(expr.resolved_type))
-        if not self._is_dict_view_type(view_type):
-            raise NotImplementedError(
-                f"membership lowering not implemented for {view_type}"
-            )
-        if view_type.name == "dict.values":
-            needle_var, _ = self._lower_expr(needle_expr)
-            return self._lower_dict_values_membership(expr, needle_var)
-        if view_type.name == "dict.items":
-            return self._lower_dict_items_membership(expr, needle_expr)
-        raise NotImplementedError(
-            f"membership lowering not implemented for {view_type}"
+        return lower_dict_view_membership(
+            cast(FunctionLoweringHost, self), expr, needle_expr
         )
 
     def _lower_dict_values_membership(

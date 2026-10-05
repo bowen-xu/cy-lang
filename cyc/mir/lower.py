@@ -71,7 +71,10 @@ from cyc.mir.contains_calls import (
     lower_hash_container_contains,
 )
 from cyc.mir.control_flow import ControlFlowLoweringMixin
-from cyc.mir.dict_view_membership import DictViewMembershipLoweringMixin
+from cyc.mir.dict_view_membership import (
+    DictViewMembershipLoweringMixin,
+    lower_dict_view_membership,
+)
 from cyc.mir.dict_views import DictViewLoweringMixin
 from cyc.mir.exceptions import ExceptionLoweringMixin
 from cyc.mir.expr_utils import ExpressionHelperMixin
@@ -212,6 +215,17 @@ class MirLowerer(
 
         host = cast(ListMembershipLoweringHost, cast(object, self))
         return lower_list_membership(host, list_expr, needle_expr, list_type)
+
+    @override
+    def _lower_dict_view_membership(
+        self,
+        expr: HirExpression,
+        needle_expr: HirExpression,
+    ) -> MirVar:
+        """通过显式 dict-view collaborator lower membership。"""
+
+        host = cast(FunctionLoweringHost, cast(object, self))
+        return lower_dict_view_membership(host, expr, needle_expr)
 
     @override
     def _lower_membership_expr(
