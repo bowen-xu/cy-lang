@@ -6700,6 +6700,12 @@ grounding metadata smoke test 与 `test_support_runtime_policy.py`（`24 passed 
 类型表达与生成源一致性，不改变 primitive opcode、grounding registry、ABI 或运行时行为；剩余 `cyc/` 类型债务与
 PRE-013 最终门禁仍未完成。
 
+2026-10-05 PRE-002 HIR builder contract cleanup：为 `HirBuilder` 及 expression/statement/type builder 补齐实际
+visitor override 标注与实例属性类型，收窄 suite visitor 的语句列表边界，并移除一个已由 visitor contract 排除的
+冗余运行时类型分支。目标文件 compileall、Ruff 通过，BasedPyright error 为 0；`test_scope_overloader_integration.py`
+通过 `112 passed`。未改变 ANTLR 解析、HIR 节点构造顺序或语义行为；builder 余下 Unknown 警告、MIR composition-root
+迁移和 PRE-013 最终门禁仍未完成。
+
 2026-10-05 PRE-002 MIR tuple host-contract typing repair：补齐 `tuple_index_loops` 对 scope/body lowering 能力的显式
 TYPE_CHECKING contract，并移除不成立的 `@override` 标注；动态 tuple subscript 在消费 callable-storage metadata 前
 显式要求已解析结果类型。该批次未改变 tuple loop/subscript CFG、payload ownership、cleanup 或 MIR/LLVM ABI；目标文件

@@ -4804,3 +4804,9 @@ opcode、grounding registry、ABI 或运行时行为；余下 `cyc/` 类型债�
 动态 tuple subscript 的 callable-storage 分析前拒绝未解析结果类型。该修复仅强化语法单元之间的输入契约，保留 tuple
 loop/subscript 的 CFG、cleanup、payload ownership 和 ABI 边界；compileall、Ruff、目标 BasedPyright error gate 与
 `171 passed / 21 subtests` 的 MIR 精准回归通过。全仓类型债务、composition-root 完整 session 迁移和最终运行时门禁仍记录为未完成。
+
+2026-10-05 PRE-002 HIR builder contract cleanup：为 `HirBuilder` 及 expression/statement/type builder 补齐实际 visitor
+override 和实例属性类型，收窄 suite visitor 的语句列表边界，并移除一个由 visitor contract 排除的冗余运行时类型分支。
+目标文件 compileall、Ruff 通过，BasedPyright error 为 0；`test_scope_overloader_integration.py` `112 passed`。该批不改变
+ANTLR 解析、HIR 节点构造顺序或语义行为；builder 的 Unknown 警告、MIR composition-root/session 迁移和 PRE-013 最终门禁
+仍未完成。

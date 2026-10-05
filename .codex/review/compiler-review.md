@@ -4358,3 +4358,10 @@ BasedPyright 均通过，grounding smoke test 与 `test_support_runtime_policy.p
 callable-storage metadata 分析前显式检查解析结果类型。compileall、Ruff、目标 BasedPyright error gate 通过，MIR
 lower/lvalue/EH 精准回归 `171 passed / 21 subtests`。该批只收窄静态 contract 与无效状态边界，不改变 tuple CFG、payload
 ownership、cleanup、MIR/LLVM ABI 或 LLJIT/native IR；完整 composition-root/session 迁移和 PRE-013 最终门禁仍未完成。
+
+### 2026-10-05 PRE-002 HIR builder contract cleanup
+
+为 `HirBuilder` 及 expression/statement/type builder 补齐实际 visitor override 和实例属性类型，收窄 suite visitor 的
+语句列表边界，并移除一个由 visitor contract 排除的冗余运行时类型分支。四个目标文件 compileall、Ruff 通过，
+BasedPyright error 为 0；`test_scope_overloader_integration.py` `112 passed`。该批不改变 ANTLR 解析、HIR 节点构造顺序
+或语义行为；builder 的 Unknown 警告、MIR composition-root/session 迁移和 PRE-013 最终门禁仍未完成。
