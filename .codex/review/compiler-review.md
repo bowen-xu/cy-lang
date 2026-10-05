@@ -4489,3 +4489,8 @@ BasedPyright error gate 通过，heap-lifecycle 与 scope 相关精准回归 `46
 cleanup 与 zero-cost EH 生命周期语义。compileall、Ruff、BasedPyright 均通过（相对基线无新增 warning），相关 scope/container/
 reflection/EH 精准回归 `605 passed`。这只完成 control-flow 的入口 seam，不代表 cleanup/EH/callable/ownership 的完整
 composition-root/session 迁移已完成。
+### 2026-10-06 PRE-001 MIR override warning closure
+
+为 `MirLowerer` 的 `del`、`new` 和变量声明 dispatch wrapper 补齐实际 `@override`，并将 variable mixin 窄 host contract 的
+类型诊断限制在带中文原因的局部 pyright suppression。目标文件 compileall、Ruff、BasedPyright 均为 0；MIR 全目录 warning 从
+`1618` 降至 `1615`，剩余 protected-use/unused-parameter 属于尚未完成的 root/session 架构库存。
