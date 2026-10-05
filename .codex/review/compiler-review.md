@@ -4002,6 +4002,10 @@ declaration orchestrator 和 feature analyzers；root 保留兼容包装，唯�
 `_infer_stmt`。目标 compileall、Ruff、BasedPyright `0/0/0`，semantic declaration/host/call structure `26 passed /
 50 subtests`；该 root 项关闭，MirLowerer/LLVMCodeGen 与全仓类型债务仍列为未完成。
 
+2026-10-05 PRE-011 tools gate lifecycle closure：reader、prepare/verify/workspace/finish steps、schema runtime/schema
+modules 与 combine facade 的职责边界已复核；facade 只显式编排，缺失/重复/schema/evidence 仍 fail-closed。tools
+compileall、Ruff、BasedPyright `0/0/0`，gate lifecycle 结构 `9 passed / 74 subtests`；最终全量 compiler gate 仍未执行。
+
 ### 2026-10-05 PRE-010 TypeFlow summary/builtin long-method closure
 
 对 `typeflow` 中 summary/builtin/method/call/StopIteration 相关路径重新执行 AST 长函数审计；超过 100 行的剩余函数仅为

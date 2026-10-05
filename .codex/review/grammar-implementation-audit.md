@@ -4545,6 +4545,10 @@ codegen values/structure 回归 `16 passed / 18 subtests`。最终全量门禁�
 compileall、Ruff、BasedPyright `0/0/0`，semantic declaration/host/call structure `26 passed / 50 subtests`。剩余
 composition-root 与最终全量门禁仍需继续。
 
+2026-10-05 PRE-011 tools gate lifecycle closure：工具门禁的 reader、prepare/verify/workspace/finish、schema 与 combine
+边界保持单向，未改变编译器行为或 exception/ABI 证据；缺失/重复/schema/evidence 仍 fail-closed。tools compileall、Ruff、
+BasedPyright `0/0/0`，gate lifecycle 结构 `9 passed / 74 subtests`。最终全量门禁仍需执行。
+
 2026-10-05 PRE-002 vref dispatch builder-result boundary：static/constructor/result-layout dispatch 中未使用的 IR
 builder/var-binding 返回值已显式消费；语法、HIR/MIR lowering、zero-cost EH、owned-result cleanup 与 LLVM ABI 均未改变。
 目标 compileall、Ruff、BasedPyright `0/0/0`，vref table structure `8 passed / 22 subtests`。最终全量门禁仍未执行。

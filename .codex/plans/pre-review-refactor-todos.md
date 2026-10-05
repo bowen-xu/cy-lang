@@ -664,7 +664,8 @@ composition-root 收口重新纳入待办；先以窄类型边界和结构门禁
 - [ ] 每个真实闭包迁为公开职责名；跨职责只依赖 contract/state，不以 facade `self` 互调。（已恢复，按职责闭包分批）
 - [x] fixture facade↔fragment 反向依赖已清除；`FixtureOutcome` 迁入中性 model，fixture 精准测试通过。
 - [x] cy_bridge 类型转换/报告分片改为直接依赖 owner 模块；保留 bridge facade 的公开 contract。
-- [ ] tools gate fragments 按 reader、prepare、verify、schema、workspace lifecycle 等职责重命名；保留 fail-closed 证据。
+- [x] tools gate fragments 已按 reader、prepare、verify、schema、workspace lifecycle 与 finish 职责分区；facade
+  只做显式编排，保留 fail-closed schema/evidence 判定。
 - [x] tools runtime gate facade 已删除开放式 `globals()/setattr` 注入，改为显式兼容导出和显式 summary 类型边界；结构测试通过，完整旧 gate 单测中的 callable/primitive 失败记录为既有基线。
 - [x] `compiler_gate_evidence.py` 的阶段输出已统一为 `GateEvidence` TypedDict，明确 guard、matrix、missing/uncategorized
   checks 与 completion 字段；保持 gate JSON 结构和 fail-closed 判定。
@@ -6275,6 +6276,11 @@ codegen facade 解耦和全仓类型债务仍未完成。
 class-assign、constructor analyzer；`TypeInferrer` 仅保留 root 兼容入口，表达式/语句分别由唯一 `_infer_expr`/`_infer_stmt`
 分派入口负责。目标文件 compileall、Ruff、BasedPyright `0/0/0`，semantic declaration/host/call structure `26 passed /
 50 subtests`，该宏观待办现已关闭；MirLowerer、LLVMCodeGen 和 `cyc/` 全仓类型债务仍未完成。
+
+2026-10-05 PRE-011 tools gate lifecycle closure：复核 `compiler_gate_sources` reader、`compiler_gate_steps` 的
+prepare/verify/workspace/finish 分片、schema runtime/schema modules 与 combine facade 的单向依赖；保留缺失/重复/schema
+错误 fail-closed 和 evidence 阻断语义。tools compileall、Ruff、BasedPyright `0/0/0`，gate lifecycle 结构 `9 passed /
+74 subtests`；该待办关闭，最终全量 compiler gate 仍待 PRE-013 执行。
 
 2026-10-05 PRE-011 tools compiler runtime gate seam：将保留给结构测试的 `_read_gate_source` pyright suppression 移到函数
 定义行并保留中文原因，修复全量 `basedpyright tools` 的 2 条 warning；目标 compileall、Ruff、BasedPyright 全绿，gate seam
