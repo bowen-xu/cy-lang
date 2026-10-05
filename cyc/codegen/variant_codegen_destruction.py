@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
-from typing import TYPE_CHECKING, Protocol
+from typing import override
 
 from cyc.codegen.container_runtime_contracts import ContainerIRValueLike
 from cyc.codegen.variant_codegen_contracts import (
@@ -17,142 +16,15 @@ from cyc.codegen.variant_codegen_host import VariantCodegenHost
 from cyc.hir.nodes import HirType, HirUnresolvedType
 from cyc.mir.callable_storage_abi import CallableStorageAbi
 
-if TYPE_CHECKING:
-    class _VariantCodegenHostBase:
-        pass
-else:
-    _VariantCodegenHostBase = VariantCodegenHost
-
 __all__: list[str] = ["VariantCodegenDestructionMixin"]
-
-
-class _VariantDestroyHost(Protocol):
-    """声明 variant tag 分派析构所需的最小控制流能力。"""
-
-    _class_types: dict[str, object]
-
-    def _variant_contains_runtime_callable_storage(
-        self,
-        variant_type: HirType,
-    ) -> bool: ...
-    def _variant_member_type_needs_cleanup(self, member_type: HirType) -> bool: ...
-    def _gep(
-        self,
-        pointer: object,
-        indices: Iterable[object],
-        *,
-        name: str = "",
-    ) -> ContainerIRValueLike: ...
-    def _const_i32(self, value: int) -> ContainerIRValueLike: ...
-    def _const_i64(self, value: int) -> ContainerIRValueLike: ...
-    def _load(
-        self,
-        pointer: object,
-        *,
-        name: str = "",
-    ) -> ContainerIRValueLike: ...
-    def _append_basic_block(self, function: object, name: str) -> object: ...
-    def _current_function(self) -> object: ...
-    def _current_block(self) -> object: ...
-    def _position_at_end(self, block: object) -> None: ...
-    def _icmp_signed(
-        self,
-        operator: str,
-        left: object,
-        right: object,
-        *,
-        name: str = "",
-    ) -> ContainerIRValueLike: ...
-    def _cbranch(
-        self,
-        condition: object,
-        true_block: object,
-        false_block: object,
-    ) -> object: ...
-    def _emit_variant_member_destructor(
-        self,
-        variant_ptr: ContainerIRValueLike,
-        class_name: str,
-    ) -> None: ...
-    def _block_is_terminated(self, block: object | None = None) -> bool: ...
-    def _branch(self, block: object) -> object: ...
-    def _emit_variant_owned_member_cleanup(
-        self,
-        variant_ptr: ContainerIRValueLike,
-        member_type: HirType,
-        *,
-        callable_storage_abi: CallableStorageAbi | None = None,
-    ) -> None: ...
-
-
-class _VariantMemberDestructorHost(Protocol):
-    """声明 class variant member destructor 调用所需的地址与 call 能力。"""
-
-    _class_types: dict[str, object]
-
-    def _class_destructor_function(self, class_name: str) -> object | None: ...
-    def _gep(
-        self,
-        pointer: object,
-        indices: Iterable[object],
-        *,
-        name: str = "",
-    ) -> ContainerIRValueLike: ...
-    def _const_i32(self, value: int) -> ContainerIRValueLike: ...
-    def _bitcast(
-        self,
-        value: object,
-        target_type: object,
-        *,
-        name: str = "",
-    ) -> ContainerIRValueLike: ...
-    def _ptr_to(self, typ: object) -> object: ...
-    def _call(
-        self,
-        function: object,
-        args: Iterable[object],
-        *,
-        name: str = "",
-    ) -> ContainerIRValueLike: ...
-
-
-class _VariantOwnedCleanupHost(Protocol):
-    """声明非 class variant member cleanup 所需的 storage 能力。"""
-
-    def _gep(
-        self,
-        pointer: object,
-        indices: Iterable[object],
-        *,
-        name: str = "",
-    ) -> ContainerIRValueLike: ...
-    def _const_i32(self, value: int) -> ContainerIRValueLike: ...
-    def _llvm_variant_member_value_type_from_storage_abi(
-        self,
-        value_type: HirType,
-        callable_storage_abi: CallableStorageAbi | None,
-    ) -> object: ...
-    def _bitcast(
-        self,
-        value: object,
-        target_type: object,
-        *,
-        name: str = "",
-    ) -> ContainerIRValueLike: ...
-    def _ptr_to(self, typ: object) -> object: ...
-    def _emit_owned_value_cleanup_from_ptr_with_meta(
-        self,
-        typed_ptr: ContainerIRValueLike,
-        member_type: HirType,
-        metadata: VariantInstructionMetadata,
-    ) -> None: ...
-
-
-class VariantCodegenDestructionMixin(_VariantCodegenHostBase):
+class VariantCodegenDestructionMixin(  # pyright: ignore[reportImplicitAbstractClass]  # 宿主
+    VariantCodegenHost,
+):
     """实现 variant 按 tag 选择 class 或递归资源析构分支。"""
 
+    @override
     def _emit_variant_destroy_for_ptr(
-        self: _VariantDestroyHost,
+        self,
         variant_ptr: ContainerIRValueLike,
         variant_type: HirType,
         *,
@@ -269,8 +141,9 @@ class VariantCodegenDestructionMixin(_VariantCodegenHostBase):
             _ = self._branch(end_block)
         self._position_at_end(end_block)
 
+    @override
     def _emit_variant_member_destructor(
-        self: _VariantMemberDestructorHost,
+        self,
         variant_ptr: ContainerIRValueLike,
         class_name: str,
     ) -> None:
@@ -291,8 +164,9 @@ class VariantCodegenDestructionMixin(_VariantCodegenHostBase):
         )
         _ = self._call(destructor, [class_ptr])
 
+    @override
     def _emit_variant_owned_member_cleanup(
-        self: _VariantOwnedCleanupHost,
+        self,
         variant_ptr: ContainerIRValueLike,
         member_type: HirType,
         *,

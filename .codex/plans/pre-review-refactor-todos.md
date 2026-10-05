@@ -6463,3 +6463,7 @@ payload 类型保证的 4 处冗余 object cast；保留 payload mapping/type �
 Protocol，直接消费公开 `ContainerRuntimeHost`，并收窄 optional destructor/override 边界；目标 compileall、Ruff、
 BasedPyright `0/0/0`，container runtime/cleanup/list/dict/set structure `36 passed / 65 subtests`。该 feature boundary
 已收口，完整 codegen facade/session 仍待完成。
+
+2026-10-05 PRE-004 variant destruction host contract：`variant_codegen_destruction.py` 删除重复局部 Protocol，直接
+消费公开 `VariantCodegenHost`，并补齐析构职责 override；目标 compileall、Ruff、BasedPyright `0/0/0`，variant/container
+structure `16 passed / 31 subtests`。variant cleanup boundary 已收口，完整 codegen facade/session 仍待完成。

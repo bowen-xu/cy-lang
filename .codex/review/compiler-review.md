@@ -4055,3 +4055,10 @@ BasedPyright `0/0/0`，EH structure `4 passed`，完整 codegen EH 回归 `854 p
 callable-storage projection、hash/equality callback 选择、cleanup callback 与 class index 查询行为保持不变；目标
 compileall、Ruff、BasedPyright `0/0/0`，container runtime/cleanup/list/dict/set structure `36 passed / 65 subtests`。
 该批收口一个完整 container runtime feature boundary，但三大 facade/session 仍未全部完成。
+
+### 2026-10-05 PRE-004 variant destruction host contract
+
+`variant_codegen_destruction.py` 删除重复的 tag/member/owned-cleanup 局部 Protocol，直接消费公开
+`VariantCodegenHost`，并补齐三个析构职责的 override 标注。variant tag dispatch、class destructor 调用、recursive
+owned cleanup、callable-storage metadata 与 zero-cost cleanup 顺序保持不变；目标 compileall、Ruff、BasedPyright
+`0/0/0`，variant/container structure `16 passed / 31 subtests`。

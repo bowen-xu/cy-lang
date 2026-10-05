@@ -4584,3 +4584,8 @@ Ruff、BasedPyright `0/0/0`，function structure `6 passed / 7 subtests`。
 使用公开 `ContainerRuntimeHost`，并对 hash/lifecycle/storage helper 补齐 override 与 optional destructor 类型边界；未
 修改 container ABI、callable-storage projection、cleanup 或 hash/equality 行为。目标 compileall、Ruff、BasedPyright
 `0/0/0`，container runtime/cleanup/list/dict/set structure `36 passed / 65 subtests`。
+
+2026-10-05 PRE-004 variant destruction host contract：variant destruction fragment 删除重复的 tag/member/owned
+cleanup Protocol，直接使用公开 `VariantCodegenHost`；未修改 variant tag dispatch、class destructor、recursive owned
+cleanup、callable-storage metadata 或 zero-cost cleanup 顺序。目标 compileall、Ruff、BasedPyright `0/0/0`，
+variant/container structure `16 passed / 31 subtests`。
