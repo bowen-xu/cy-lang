@@ -6763,3 +6763,7 @@ protected-use 库存、完整 composition-root/session 迁移和 PRE-013 最终�
 > 2026-10-06 residual static contracts：grounding、legacy LLVM shim、CLI facade 和 codegen abstract boundary 的剩余静态
 > 诊断已修复，相关回归 `40 passed / 8 subtests`，coding-standard 仍 `1008 / 0`。该批仅关闭非 MIR 规范/类型余项，不改变
 > MirLowerer 完整职责迁移与最终全量门禁待办。
+> 2026-10-06 dispatch seam batch：module-global、lifetime (`del/new`) 与 variable-declaration 入口均增加显式 orchestrator
+> dispatch；旧 mixin 作为兼容内核保留，未把这三项误报为完整 composition-root 解耦。scope/container/reflection `462 passed`、
+> heap-lifecycle/scope `46 passed`、scope/container `82 passed`；strict coding `1008 / 0`、dependency `613 / 2321 / 0 SCC`、
+> feature ownership 通过，MIR `0 errors / 1618 warnings`（protected-use/unused parameter 库存仍记录为未完成）。
