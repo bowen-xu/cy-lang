@@ -3765,3 +3765,10 @@ protected-use warning 和全仓 BasedPyright 债务仍未完成。
 fragment 的未标注 class attribute/implicit override 静态诊断；仅补充类型边界，不改变 ternary、subscript、cleanup 或
 MIR/LLVM 行为。compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes` 与 container integration `127 passed`
 通过，提交 `a359412f`；其余 MIR fragment contract warning、lowering session 和 composition-root 解耦仍未完成。
+
+### 2026-10-05 PRE-002 MIR list-membership override contract
+
+为 `MirLowerer._lower_list_membership` 补充显式 `@override`，收口 root wrapper 对 `ListMembershipLoweringMixin` 的
+静态 contract 诊断；不改变 collaborator 路由、membership 语义或 ABI。compileall、Ruff、BasedPyright `0 errors / 0 warnings /
+0 notes` 与 container integration `127 passed` 通过，提交 `9122bec9`；其余 MIR fragment contract warning、lowering
+session 和 composition-root 解耦仍未完成。

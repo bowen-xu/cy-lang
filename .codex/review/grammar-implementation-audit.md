@@ -4393,3 +4393,7 @@ assignment orchestration 的 3 个跨职责 host 边界已显式标注原因并�
 `expression_ternary_subscript.py` 的 `_current_block` 补充显式 property contract 和 `@override`，消除该 fragment 的
 静态类型诊断；compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes` 与 container integration `127 passed`
 通过，提交 `a359412f`。该项仅收口静态 contract，不代表 MIR lowering session 或 composition-root 完成。
+
+2026-10-05 PRE-002 MIR list-membership override contract：为 `MirLowerer._lower_list_membership` 补充 `@override`，
+消除 root wrapper 的静态 contract 诊断；compileall、Ruff、BasedPyright 全绿，container integration `127 passed`，提交
+`9122bec9`。该项不代表 MIR lowering session 或 composition-root 完成。

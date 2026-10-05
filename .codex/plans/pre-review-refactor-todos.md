@@ -6250,3 +6250,7 @@ protected-use 补充窄范围中文 pyright 原因，保留 assignment host cont
 `expression_ternary_subscript.py` 补充 `_current_block` 的 property host contract 与 `@override`，目标 compileall、Ruff、
 BasedPyright 全绿，container integration `127 passed`，提交 `a359412f`。其余 MIR fragment contract warning、lowering
 session 和 composition-root 解耦仍列为未完成。
+
+2026-10-05 PRE-002 MIR list-membership override contract：为 `MirLowerer._lower_list_membership` 补充 `@override`，目标
+compileall、Ruff、BasedPyright 全绿，container integration `127 passed`，提交 `9122bec9`。其余 MIR fragment contract
+warning、lowering session 和 composition-root 解耦仍列为未完成。
