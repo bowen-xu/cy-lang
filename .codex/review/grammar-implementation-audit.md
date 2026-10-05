@@ -4856,3 +4856,7 @@ ANTLR 解析、HIR 节点构造顺序或语义行为；builder 的 Unknown 警�
 2026-10-06 PRE-001 final strict snapshot：reflection orchestrator 公开入口补齐中文 Docstring，HIR builder 诊断字符串按
 规范折行；全仓 coding-standard strict `1008 modules / 0 findings`，Ruff/compileall 通过。未改变语法单元行为、MIR/LLVM ABI
 或 LLJIT/native IR 边界。
+2026-10-06 PRE-004 reflection inheritance removal：`MirLowerer` 已不再直接继承 `ReflectionLoweringMixin`，reflection
+行为只经显式 orchestrator/root wrapper 进入；vref clean-ABI host contract 与 expression stub 参数名同步收窄。compileall、
+Ruff、coding-standard strict、dependency/ownership gate 全绿，MIR/reflection 精准回归 `133 passed / 54 subtests`。其余
+lowering family 的 session/collaborator 迁移仍未完成。

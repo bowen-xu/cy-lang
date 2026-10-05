@@ -6757,3 +6757,6 @@ protected-use 库存、完整 composition-root/session 迁移和 PRE-013 最终�
 > 解耦”完成项，原有五项未完成状态保持不变。
 > 2026-10-06 strict snapshot repair：补齐新增 reflection orchestrator 公开入口 Docstring，并拆分一条 HIR builder 长诊断；
 > 全仓 coding-standard strict 回到 `1008 modules / 0 findings`。该规范收口不改变剩余五项架构/最终门禁待办状态。
+> 2026-10-06 reflection root closure：在 orchestrator 回归通过后，已从 `MirLowerer` MRO 移除 `ReflectionLoweringMixin`，
+> root 仅保留显式 `isinstance`/`type`/`hasattr` dispatch。MIR `0 errors`、精准回归 `133 passed / 54 subtests`；这只关闭
+> reflection family 的直接继承，cleanup/EH/callable/ownership 等其余 lowering family 仍属于 `MirLowerer` 完整迁移待办。

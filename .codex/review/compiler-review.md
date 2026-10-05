@@ -4435,3 +4435,9 @@ cleanup/EH 精准回归 `37 passed / 54 subtests`，reflection integration `96 p
 补齐 reflection orchestrator 三个公开入口的中文 Google Style Docstring，并拆分 HIR builder 一条真实超长诊断字符串；
 未改变 builder 错误语义或 reflection lowering 行为。全仓 coding-standard strict 恢复为 `1008 modules / 0 findings`，
 目标 Ruff/compileall 通过。
+### 2026-10-06 PRE-004 reflection inheritance removal
+
+在显式 `ReflectionLoweringOrchestrator` 已通过行为回归后，进一步从 `MirLowerer` 直接继承链移除
+`ReflectionLoweringMixin`，root 仅保留三个公开 reflection dispatch wrapper。同步收窄 vref clean-ABI 方法的实际
+`HirFunction` contract，并对齐 expression host stub 参数名，使 MIR BasedPyright 保持 `0 errors`。compileall、Ruff、
+coding-standard strict、compiler dependency/feature ownership 均通过；MIR 精准集成 `133 passed / 54 subtests`。
