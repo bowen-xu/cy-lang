@@ -557,9 +557,9 @@ composition-root 收口重新纳入待办；先以窄类型边界和结构门禁
 
 | composition root | 直接 bases | runtime MRO | `self` 状态字段 | 单文件 BasedPyright |
 | --- | ---: | ---: | ---: | ---: |
-| `TypeInferrer` | 21 | 73 | 34 | 0 errors / 0 warnings（direct file） |
-| `MirLowerer` | 33 | 195 | 54 | 0 errors / 0 warnings（direct file） |
-| `LLVMCodeGen` | 15 | 119 | 46 | 0 errors / 0 warnings（direct file） |
+| `TypeInferrer` | 17 | 79 | 34 | 0 errors / 0 warnings（direct file） |
+| `MirLowerer` | 20 | 195 | 54 | 0 errors / 0 warnings（direct file） |
+| `LLVMCodeGen` | 14 | 119 | 46 | 0 errors / 0 warnings（direct file） |
 
 - [x] `TypeInferrer` 已改为显式 semantic session + feature analyzer/service；保留唯一表达式分派入口
   `ExpressionInferenceMixin._infer_expr` 与唯一语句分派入口 `StatementInferenceMixin._infer_stmt`。
