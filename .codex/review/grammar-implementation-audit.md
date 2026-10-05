@@ -4900,3 +4900,9 @@ catch/payload 其余 fragments 与完整 session owner 仍列为未完成。
 2026-10-06 cleanup-scope dispatch seam：scope enter/leave、pending destructor、loop metadata 与 loop-exit cleanup 已由
 `CleanupScopeLoweringOrchestrator` 显式转发，cleanup entries/scope/loop 状态仍由 session/context 持有；相关回归 `664 passed /
 35 subtests`。析构、container/callable ownership kernel 与完整 session owner 迁移继续列为未完成。
+
+2026-10-06 PRE-001 MIR setter/lifetime warning closure：修复 16 个属性 setter 的静态未使用参数告警，并收窄 lifetime
+`del/new` dispatch 的 host contract 与未知成员诊断；目标 compileall、Ruff、BasedPyright 全部通过。手写源码快照为
+`1026 files / 0 errors / 1597 warnings`，其中 `1595` 条 protected-use 仍是 MirLowerer composition-root/session 架构债务，
+生成 Unicode 数据的 `2` 条 Unknown 明确排除；scope/heap-lifecycle 回归 `282 passed`。本批不改变语法单元行为、zero-cost EH、
+cleanup、payload ownership 或 MIR/LLVM ABI。

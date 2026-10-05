@@ -6799,3 +6799,7 @@ protected-use 库存、完整 composition-root/session 迁移和 PRE-013 最终�
 > 增加 `CleanupScopeLoweringOrchestrator`，root 仅显式 forwarding；cleanup entries、scope stack、loop state 仍由 session/context
 > 单一持有，析构/ownership kernel 未改写。目标 compileall、Ruff、BasedPyright error gate 通过，MIR EH/exception/scope 回归
 > `664 passed / 35 subtests`；class/container/callable ownership kernel 与完整 session migration 仍未完成。
+> 2026-10-06 PRE-001 MIR setter/lifetime warning closure：16 个 host-contract setter 的 unused-parameter 诊断已以继承兼容的
+> 窄规则收口，lifetime `del/new` 入口的 Unknown member/return 边界已收窄。compileall、Ruff、BasedPyright 目标检查通过；全量
+> 手写源码 `1026 files / 0 errors / 1597 warnings`，其中 `1595` 条 protected-use 仍属于 root/session 解耦债务，生成 Unicode
+> 数据 2 条 Unknown 不计入人工类型债务；scope/heap-lifecycle `282 passed`。因此完整 session/collaborator 和最终全量门禁仍未完成。

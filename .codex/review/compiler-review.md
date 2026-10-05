@@ -4525,3 +4525,11 @@ session owner 与剩余 payload/catch fragments 仍未完成。
 显式 forwarding；cleanup entries、scope stack、loop state 仍由 session/context 单一持有，析构与 ownership kernel 未改写。
 目标 compileall、Ruff、BasedPyright error gate 通过，MIR EH/exception/scope 回归 `664 passed / 35 subtests`。class/container/
 callable ownership kernel 与完整 session migration 仍未完成。
+
+### 2026-10-06 PRE-001 MIR setter/lifetime warning closure
+
+收口 16 个 MIR host-contract 属性 setter 的未使用参数诊断，保留继承属性 setter 所要求的 `value` 参数名，并以逐处、带中文原因的
+窄规则记录该静态 contract；同时为 lifetime `del/new` 公开入口补齐窄 host 类型和未知成员/返回值边界。目标文件
+compileall、Ruff、BasedPyright 均通过；全量手写源码 BasedPyright 达到 `1026 files / 0 errors / 1597 warnings`，剩余
+`1595` 条为 root/session protected-use 架构库存，另有生成 Unicode 数据的 `2` 条 Unknown（按规则不计入手写类型债务）。
+scope 与 heap-lifecycle 精准回归 `282 passed`；未改变 lifetime construction、zero-cost cleanup、payload ownership 或 ABI。
