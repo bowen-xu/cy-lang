@@ -384,8 +384,9 @@ class ExpressionInferenceMixin(_ExpressionInferenceHostBase):
                 and expr.op == "-"
             ):
                 if self._resolve_type(left_type.inner) != self._resolve_type(right_type.inner):
+                    message = "Cannot subtract refs with different element types: "
                     raise self._type_error_cls(
-                        f"Cannot subtract refs with different element types: {left_type} - {right_type}"
+                        f"{message}{left_type} - {right_type}"
                     )
                 return HirPrimitiveType(kind=PrimitiveKind.INT64)
             raise self._type_error_cls(

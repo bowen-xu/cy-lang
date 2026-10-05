@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Protocol, TypedDict, cast
+from typing import TYPE_CHECKING, Protocol, TypedDict, cast, override
 
 from cyc.hir.nodes import (
     HirExpression,
@@ -41,9 +41,11 @@ if TYPE_CHECKING:
 
         _current_func: MirFunction
         @property
+        @override
         def _current_block(self) -> MirBasicBlock: ...
         @_current_block.setter
         def _current_block(self, value: MirBasicBlock) -> None: ...
+        def _set_current_block(self, block: MirBasicBlock) -> None: ...
 
         def _zero_value(self, function: object, value_type: HirType | None) -> MirVar: ...
         def _alloc_zeroed_membership_slot(self, name: str, typ: HirType) -> MirVar: ...
@@ -90,6 +92,12 @@ else:
 _ListMembershipHost = ListMembershipLoweringHost
 
 
+def _set_current_block(host: ListMembershipLoweringHost, block: MirBasicBlock) -> None:
+    """通过 lowering host 切换当前 block。"""
+
+    host._set_current_block(block)
+
+
 def lower_list_membership(
     host: ListMembershipLoweringHost,
     list_expr: HirExpression,
@@ -116,7 +124,7 @@ def lower_list_membership(
     )
     host._lower_list_membership_found(result_alloc, bool_type, blocks)
     host._lower_list_membership_step(idx_alloc, blocks["cond"].label, blocks)
-    host._current_block = blocks["merge"]
+    _set_current_block(host, blocks["merge"])
     return host._load_list_membership_result(result_alloc, bool_type)
 
 
