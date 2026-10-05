@@ -4219,3 +4219,10 @@ lazy bool-reduction 的普通 plan 已迁为显式 helper，原入口只负责�
 bool 顺序、prefix/exhaustion、dynamic tail、lazy effect advancement 与 ownership metadata 保持一致。compileall、
 Ruff、BasedPyright `0 errors / 0 warnings / 0 notes` 与 TypeFlow `2129 passed / 383 subtests` 通过；其余 TypeFlow
 大方法和三大 composition root 仍未全部完成。
+
+### 2026-10-05 MIR constructor-call collaborator boundary
+
+constructor call 的解析、参数 lower、ABI symbol、call/invoke 与 owned-argument cleanup 已迁为显式 collaborator
+functions，root 仅保留兼容 wrapper；generic unwrap、class alias、keyword 补全、unwind/cleanup 与 MIR/LLVM ABI
+保持一致。compileall、Ruff、BasedPyright、compiler strict、feature ownership、scope constructor 与 exception
+constructor 回归均通过；三大 composition root 仍未完全收口。

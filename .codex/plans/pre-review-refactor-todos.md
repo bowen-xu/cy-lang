@@ -6134,6 +6134,14 @@ arg groups 顺序、reachable branch join、source 传播与 stop-only 语义。
 `0 errors / 0 warnings / 0 notes`（文件既有 contract warning 保持不变）与完整 TypeFlow `2129 passed / 383 subtests`
 通过；PRE-010 summary/builtin 剩余大方法和 composition-root 解耦仍未完成。
 
+2026-10-05 PRE-004 MIR constructor-call collaborator boundary：将 `ConstructorCallLoweringMixin` 的构造器解析、
+参数 lower、ABI symbol、call/invoke 和 zero-cost owned-argument cleanup 迁为显式
+`ConstructorCallLoweringHost` functions；`MirLowerer` 移除该 mixin 继承，仅保留窄兼容 wrappers。保持 generic
+constructor unwrap、class alias、keyword 参数补全、cleanup/unwind 与 MIR/LLVM ABI 不变。compileall、Ruff、目标
+BasedPyright `0 errors / 0 warnings / 0 notes`、compiler strict `613 modules / 0 findings`、feature ownership
+`0 findings`、scope constructor `8 passed` 与 exception constructor `44 passed` 通过；其余 lowering mixin/session
+与 composition-root 解耦仍未完成。
+
 2026-10-05 PRE-004 MIR contains collaborator boundary：将 `ContainsCallLoweringMixin` 的 contains 分派与
 dict/set lowering 迁为显式 `ContainsCallLoweringHost`、`lower_builtin_contains_method_call` 和
 `lower_hash_container_contains`；`MirLowerer` 移除该 mixin 继承，仅保留 root-owned 窄 wrapper。保持 list/array/

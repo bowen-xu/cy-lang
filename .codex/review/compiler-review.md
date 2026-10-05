@@ -3592,6 +3592,13 @@ groups 顺序、reachable branch join、source 传播与 stop-only 语义保持�
 interface constraint 顺序保持不变。compileall、Ruff、目标 BasedPyright 无新增错误，完整 TypeFlow
 `2129 passed / 383 subtests`；剩余 summary/builtin 长方法和 composition-root/session 解耦仍未关闭。
 
+### 2026-10-05 MIR constructor-call collaborator boundary
+
+constructor call 的解析、参数 lower、ABI symbol、call/invoke 与 owned-argument cleanup 已迁为显式 collaborator
+functions，`MirLowerer` 移除 `ConstructorCallLoweringMixin` 继承并保留窄 wrappers。generic unwrap、class alias、
+keyword 补全、unwind/cleanup 与 MIR/LLVM ABI 保持不变。compiler strict、feature ownership 全绿；scope constructor
+`8 passed`、exception constructor `44 passed`，其余 lowering mixin/session 解耦仍未关闭。
+
 ### 2026-10-05 TypeFlow lazy bool-reduction plan
 
 `engine_bool_reduction_effects.py::_apply_lazy_iterator_static_bool_reduction_effect` 的普通 plan 执行、pending

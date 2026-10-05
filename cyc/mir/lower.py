@@ -23,6 +23,7 @@ from cyc.hir.nodes import (
     HirArrayType,
     HirBinOp,
     HirCall,
+    HirClass,
     HirDictType,
     HirExpression,
     HirFunction,
@@ -53,7 +54,16 @@ from cyc.mir.class_assign import (
 )
 from cyc.mir.cleanup import CleanupLoweringMixin
 from cyc.mir.cleanup_contract import CleanupEntry
-from cyc.mir.constructors import ConstructorCallLoweringMixin
+from cyc.mir.constructors import (
+    ConstructorCallLoweringHost,
+    constructor_call_needs_owned_arg_cleanup,
+    constructor_class_for_call,
+    constructor_name,
+    direct_constructor_call,
+    emit_constructor_call,
+    lower_constructor_arg_exprs,
+    resolved_constructor_for_call,
+)
 from cyc.mir.contains_calls import (
     ContainsCallLoweringHost,
     lower_builtin_contains_method_call,
@@ -127,7 +137,6 @@ class MirLowerer(
     AssignmentLoweringMixin,
     CleanupLoweringMixin,
     ControlFlowLoweringMixin,
-    ConstructorCallLoweringMixin,
     DictViewMembershipLoweringMixin,
     DictViewLoweringMixin,
     ExceptionLoweringMixin,
@@ -198,6 +207,74 @@ class MirLowerer(
         return lower_hash_container_contains(
             host, obj, needle_expr, collection_type, result_type
         )
+
+    @override
+    def _direct_constructor_call(
+        self, expr: HirExpression | None
+    ) -> HirCall | None:
+        """通过显式 constructor collaborator 解析 direct constructor call。"""
+
+        host = cast(ConstructorCallLoweringHost, cast(object, self))
+        return direct_constructor_call(host, expr)
+
+    @override
+    def _resolved_constructor_for_call(self, call: HirCall) -> HirFunction | None:
+        """通过显式 constructor collaborator 解析构造器。"""
+
+        host = cast(ConstructorCallLoweringHost, cast(object, self))
+        return resolved_constructor_for_call(host, call)
+
+    @override
+    def _constructor_class_for_call(self, call: HirCall) -> HirClass | None:
+        """通过显式 constructor collaborator 解析静态 class。"""
+
+        host = cast(ConstructorCallLoweringHost, cast(object, self))
+        return constructor_class_for_call(host, call)
+
+    @override
+    def _constructor_name(self, class_name: str, ctor: HirFunction | None) -> str:
+        """通过显式 constructor collaborator 生成 ABI symbol 名。"""
+
+        host = cast(ConstructorCallLoweringHost, cast(object, self))
+        return constructor_name(host, class_name, ctor)
+
+    @override
+    def _lower_constructor_arg_exprs(
+        self, ctor: HirFunction | None, call: HirCall
+    ) -> list[MirVar]:
+        """通过显式 constructor collaborator lower 构造参数。"""
+
+        host = cast(ConstructorCallLoweringHost, cast(object, self))
+        return lower_constructor_arg_exprs(host, ctor, call)
+
+    @override
+    def _emit_constructor_call(
+        self,
+        *,
+        class_name: str | None,
+        self_var: MirVar,
+        ctor: HirFunction | None,
+        args: list[MirVar],
+        unwind_label: str | None = None,
+    ) -> None:
+        """通过显式 constructor collaborator emit call/invoke。"""
+
+        host = cast(ConstructorCallLoweringHost, cast(object, self))
+        emit_constructor_call(
+            host,
+            class_name=cast(str, class_name),
+            self_var=self_var,
+            ctor=ctor,
+            args=args,
+            unwind_label=unwind_label,
+        )
+
+    @override
+    def _constructor_call_needs_owned_arg_cleanup(self) -> bool:
+        """通过显式 constructor collaborator 查询 owned-argument cleanup。"""
+
+        host = cast(ConstructorCallLoweringHost, cast(object, self))
+        return constructor_call_needs_owned_arg_cleanup(host)
 
     def _lower_array_membership_elem(
         self,
