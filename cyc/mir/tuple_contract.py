@@ -3,25 +3,40 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import TYPE_CHECKING, Protocol, override
+from typing import Protocol, overload
 
-from cyc.hir.nodes import HirExpression, HirTupleType, HirType
+from cyc.hir.nodes import HirBinOp, HirExpression, HirSubscript, HirTupleType, HirType
 from cyc.mir.callable_storage_abi import CallableStorageAbi
+from cyc.mir.expression_contract import ExpressionLoweringResult
 from cyc.mir.expression_helper_contract import CallableStorageMetadata
-from cyc.mir.ir import MirBasicBlock, MirVar
-
-if TYPE_CHECKING:
-    from cyc.mir.lower_host import LoweringHost
-else:
-
-    class LoweringHost(Protocol):
-        """运行时不实例化的静态宿主占位。"""
+from cyc.mir.ir import MirBasicBlock, MirFunction, MirVar, Opcode
 
 __all__: list[str] = ["TupleLoweringHost"]
 
 
-class TupleLoweringHost(LoweringHost, Protocol):
-    """声明 tuple comparison/subscript lowering 所需的额外查询能力。"""
+class TupleLoweringHost(Protocol):
+    """声明 tuple comparison/subscript lowering 所需的窄能力。"""
+
+    @property
+    def _current_func(self) -> MirFunction: ...
+
+    @property
+    def _current_block(self) -> MirBasicBlock: ...
+
+    @_current_block.setter
+    def _current_block(self, value: MirBasicBlock) -> None: ...
+
+    @overload
+    def _canonical_type(self, typ: None) -> None: ...
+
+    @overload
+    def _canonical_type(self, typ: HirType) -> HirType: ...
+
+    def _canonical_type(self, typ: HirType | None) -> HirType | None: ...
+
+    def _lower_expr(self, expression: HirExpression) -> ExpressionLoweringResult: ...
+
+    def _copy_callable_storage_abi(self, target: MirVar, source: MirVar) -> None: ...
 
     def _is_lowerable_lvalue_expr(self, expr: HirExpression) -> bool: ...
 
@@ -50,7 +65,6 @@ class TupleLoweringHost(LoweringHost, Protocol):
         tuple_callable_storage_abi: CallableStorageAbi | None,
     ) -> CallableStorageMetadata: ...
 
-    @override
     def _apply_projected_callable_storage_metadata(
         self,
         target: MirVar,
@@ -77,17 +91,17 @@ class TupleLoweringHost(LoweringHost, Protocol):
     ) -> HirType | None: ...
 
     def _lower_static_tuple_subscript_value(
-        self, expr: object, tuple_type: HirTupleType, index: int
+        self, expr: HirSubscript, tuple_type: HirTupleType, index: int
     ) -> tuple[MirVar, HirType | None]: ...
 
     def _lower_dynamic_tuple_subscript_value(
-        self, expr: object, tuple_type: HirTupleType
+        self, expr: HirSubscript, tuple_type: HirTupleType
     ) -> tuple[MirVar, HirType | None]: ...
 
-    def _tuple_subscript_source_addr(self, expr: object) -> MirVar: ...
+    def _tuple_subscript_source_addr(self, expr: HirSubscript) -> MirVar: ...
 
     def _dynamic_tuple_subscript_callable_storage_abi(
-        self, tuple_ptr: MirVar, tuple_type: HirTupleType, result_type: HirType | None
+        self, tuple_ptr: MirVar, tuple_type: HirTupleType, result_type: HirType
     ) -> CallableStorageAbi | None: ...
 
     def _project_dynamic_tuple_subscript_metadata(
@@ -98,10 +112,12 @@ class TupleLoweringHost(LoweringHost, Protocol):
         self, index_var: MirVar, cases: list[MirBasicBlock], trap_block: MirBasicBlock
     ) -> None: ...
 
-    def _lower_empty_tuple_comparison(self, expr: object) -> tuple[MirVar, HirType | None]: ...
+    def _lower_empty_tuple_comparison(
+        self, expr: HirBinOp
+    ) -> tuple[MirVar, HirType | None]: ...
 
     def _lower_tuple_comparison_expr(
-        self, expr: object
+        self, expr: HirBinOp
     ) -> tuple[MirVar, HirType | None]: ...
 
     def _lower_tuple_operand_addr(self, expr: HirExpression) -> MirVar: ...
@@ -129,17 +145,10 @@ class TupleLoweringHost(LoweringHost, Protocol):
         left_elem_type: HirType,
         right_elem_type: HirType,
         index: int,
-        opcode: object,
+        opcode: Opcode,
         name: str,
     ) -> MirVar: ...
 
     def _load_tuple_equality_elem(
         self, addr: MirVar, typ: HirType, name: str
     ) -> MirVar: ...
-
-    @property
-    @override
-    def _current_block(self) -> MirBasicBlock: ...
-    @_current_block.setter
-    @override
-    def _current_block(self, value: MirBasicBlock) -> None: ...

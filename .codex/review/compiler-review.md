@@ -4177,3 +4177,12 @@ loop/lifecycle 与其他 lowering family 仍列为未完成。
 不改变 MIR opcode 分派顺序、TRAP/THROW/BITCAST、vref fallback、zero-cost EH、container 或 native ABI。
 验证：目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`；相关 codegen/EH/ABI 回归
 `212 passed / 3 subtests`。其余 LLVMCodeGen session/collaborator 迁移仍列为未完成。
+
+### 2026-10-05 PRE-004 tuple lowering direct-MRO closure
+
+`TupleLoweringMixin` 已从 `MirLowerer` 的直接继承链移出，改由显式 `TupleLoweringOrchestrator(host)` 持有 tuple
+comparison/subscript 实现；root 仅保留 comparison、value/dynamic-lvalue subscript 与 tuple-element address 的窄
+wrapper。未修改 tuple comparison CFG、dynamic index trap、callable-storage metadata、ownership 或 ABI。验证：
+lower root/tuple contract BasedPyright `0 errors / 0 warnings / 0 notes`，Ruff/compileall 通过，MIR lower/EH/dependency
+回归 `174 passed / 96 subtests`；tuple fragment 既有 protected-use warning 仍归入全仓 warning 收口，其余
+composition-root 迁移继续列为未完成。

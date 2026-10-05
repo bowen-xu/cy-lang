@@ -9,6 +9,11 @@
 > zero-cost EH、container/vref/native ABI 行为不变。目标 compileall、Ruff、BasedPyright `0/0/0`，相关 codegen/EH/ABI
 > 回归 `212 passed / 3 subtests`。这关闭了 instruction-dispatch 的直接 MRO 耦合，但不等价于三大 composition root 全量迁移。
 
+> 随后将 `TupleLoweringMixin` 从 `MirLowerer` 直接继承链移出，改由显式 `TupleLoweringOrchestrator(host)` 持有 tuple
+> comparison/subscript 实现；root 只保留 comparison、value/dynamic-lvalue subscript 与 tuple-element address 的窄 wrapper。
+> lower root/tuple contract BasedPyright 均为 `0/0/0`，MIR lower/EH/dependency 回归 `174 passed / 96 subtests`；tuple
+> fragment 中既有 protected-use warning 仍登记到全仓 warning 收口，不改变 tuple ABI、callable-storage metadata 或 CFG。
+
 > 本批完成 `MirExceptionLoweringState` 的 session ownership 与 facade/property contract 对齐；MIR/EH 相关单测
 > `201 passed / 84 subtests`，exception integration `288 passed / 39 subtests`，目标 compileall、Ruff、BasedPyright
 > 均为 `0/0/0`。未改变 raise/catch/finally、zero-cost EH、payload ownership、cleanup 或 ABI；完整 MirLowerer
@@ -599,6 +604,9 @@ composition-root 收口重新纳入待办；先以窄类型边界和结构门禁
   `cyc/codegen/llvm_instruction_dispatch.py`；root 持有显式 `LLVMInstructionDispatchOrchestrator` 并仅保留
   `_translate_instr` wrapper，移除 `LLVMInstructionDispatchMixin` 直接 MRO 耦合；zero-cost EH、container、vref 与
   native ABI 行为保持不变。
+- [x] `MirLowerer` tuple comparison/subscript 增量：由 `TupleLoweringOrchestrator(host)` 持有 tuple 实现，root 仅保留
+  窄 wrapper；tuple element address、dynamic lvalue、callable-storage metadata 与 comparison CFG 行为保持不变，结构门禁
+  验证旧 `TupleLoweringMixin` 不再进入 root MRO。
 - [x] codegen memory `SLICE_NEW` metadata 已将动态 operand 收窄为 `MirVar`，并显式消费 MIR binding 返回值；目标 BasedPyright、Ruff、compileall 通过，memory/native structure 回归 `18 passed / 8 subtests`，提交 `59cf7d39`。
 - [x] vref wrapper codegen 的 `_ret_void`、`_ret` 与 `_store` 结果已显式消费；目标 BasedPyright、Ruff、compileall 通过，vref wrapper/table structure 回归 `16 passed / 38 subtests`，提交 `07564aa3`。
 - [x] codegen closure capture 与 callable thunk 的 `_store`/`_ret` 返回结果已显式消费；目标 BasedPyright、Ruff、compileall 通过，call-codegen/callable-storage 回归 `210 passed / 36 subtests`，提交 `daa63236`。

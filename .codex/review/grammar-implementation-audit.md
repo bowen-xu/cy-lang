@@ -4680,3 +4680,9 @@ cleanup 或 ABI metadata。目标 compileall、Ruff、BasedPyright `0 errors / 0
 继承；MIR opcode 顺序、TRAP/THROW/BITCAST、vref fallback、zero-cost EH、container 与 native ABI 边界保持不变。目标
 compileall、Ruff、BasedPyright `0/0/0`，相关 codegen/EH/ABI 回归 `212 passed / 3 subtests`。剩余
 LLVMCodeGen session/collaborator 全量迁移仍列为未完成。
+
+2026-10-05 PRE-004 tuple lowering direct-MRO closure：`TupleLoweringMixin` 已从 `MirLowerer` 直接继承链移出，改由
+`TupleLoweringOrchestrator(host)` 持有 tuple comparison/subscript 实现；root 只保留 comparison、value/dynamic-lvalue
+subscript 与 tuple-element address 窄 wrapper。未修改 tuple CFG、dynamic index trap、callable-storage metadata、ownership
+或 ABI。lower root/tuple contract BasedPyright `0/0/0`，Ruff/compileall 通过，MIR lower/EH/dependency 回归
+`174 passed / 96 subtests`；tuple fragment 的既有 protected-use warning 仍列入全仓 warning 收口。

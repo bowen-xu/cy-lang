@@ -32,6 +32,7 @@ from cyc.hir.nodes import (
     HirReturn,
     HirSetType,
     HirStatement,
+    HirSubscript,
     HirTupleType,
     HirType,
     HirVarDecl,
@@ -129,13 +130,14 @@ from cyc.mir.sequence_membership import (
     SequenceMembershipLoweringHost,
     lower_sequence_protocol_membership,
 )
+from cyc.mir.tuple_contract import TupleLoweringHost
 from cyc.mir.tuple_membership import (
     TupleMembershipLoweringHost,
     lower_tuple_membership,
     lower_tuple_membership_elem,
     tuple_membership_elem_comparable,
 )
-from cyc.mir.tuples import TupleLoweringMixin
+from cyc.mir.tuples import TupleLoweringOrchestrator
 from cyc.mir.type_helpers import MirTypeHelperMixin
 from cyc.mir.variables import VariableLoweringMixin
 from cyc.mir.variants import VariantLoweringMixin
@@ -160,7 +162,6 @@ class MirLowerer(
     LoopLoweringMixin,
     LvalueLoweringMixin,
     ReflectionLoweringMixin,
-    TupleLoweringMixin,
     VariableLoweringMixin,
     VariantLoweringMixin,
     MirTypeHelperMixin,
@@ -182,6 +183,7 @@ class MirLowerer(
     _function_param_orchestrator: FunctionParamLoweringOrchestrator
     _list_membership_orchestrator: ListMembershipLoweringOrchestrator
     _dict_view_membership_orchestrator: DictViewMembershipLoweringOrchestrator
+    _tuple_orchestrator: TupleLoweringOrchestrator
 
     def _lower_array_membership(
         self,
@@ -240,6 +242,65 @@ class MirLowerer(
 
         host = cast(MembershipExpressionLoweringHost, cast(object, self))
         return lower_positive_membership_expr(host, expr)
+
+    @override
+    def _is_tuple_comparison_expr(self, expr: HirBinOp) -> bool:
+        """通过显式 tuple collaborator 判定 comparison 分派。"""
+
+        return self._tuple_orchestrator.is_comparison(expr)
+
+    @override
+    def _lower_tuple_comparison_expr(
+        self,
+        expr: HirBinOp,
+    ) -> tuple[MirVar, HirType | None]:
+        """通过显式 tuple collaborator lower comparison。"""
+
+        return self._tuple_orchestrator.lower_comparison(expr)
+
+    @override
+    def _lower_tuple_subscript_value(
+        self,
+        expr: HirSubscript,
+        tuple_type: HirTupleType,
+    ) -> tuple[MirVar, HirType | None]:
+        """通过显式 tuple collaborator lower value subscript。"""
+
+        return self._tuple_orchestrator.lower_subscript_value(expr, tuple_type)
+
+    def _lower_dynamic_tuple_subscript_addr(
+        self,
+        expr: HirSubscript,
+        tuple_type: HirTupleType,
+    ) -> MirVar:
+        """通过显式 tuple collaborator lower dynamic lvalue subscript。"""
+
+        return self._tuple_orchestrator.lower_dynamic_subscript_addr(expr, tuple_type)
+
+    @override
+    def _tuple_elem_addr(
+        self,
+        tuple_ptr: MirVar,
+        elem_type: HirType,
+        index: int,
+        name: str,
+    ) -> MirVar:
+        """通过显式 tuple collaborator 投影元素地址。"""
+
+        return self._tuple_orchestrator.tuple_elem_addr(
+            tuple_ptr,
+            elem_type,
+            index,
+            name,
+        )
+
+    def _homogeneous_tuple_lvalue_type(
+        self,
+        tuple_type: HirTupleType,
+    ) -> HirType | None:
+        """通过显式 tuple collaborator 查询同构 lvalue 元素类型。"""
+
+        return self._tuple_orchestrator.homogeneous_lvalue_type(tuple_type)
 
     def _lower_hash_container_contains(
         self,
@@ -564,6 +625,9 @@ class MirLowerer(
         )
         self._dict_view_membership_orchestrator = DictViewMembershipLoweringOrchestrator(
             cast(FunctionLoweringHost, cast(object, self))
+        )
+        self._tuple_orchestrator = TupleLoweringOrchestrator(
+            cast(TupleLoweringHost, cast(object, self))
         )
         # HIR 已完成语义解析后 effect 不再变化；按 function identity 缓存根查询，
         # 避免 eligibility 与各 lowering consumer 重复遍历同一调用图。

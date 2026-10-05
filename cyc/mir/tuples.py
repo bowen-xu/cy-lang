@@ -2,20 +2,27 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+from dataclasses import dataclass
+from typing import overload
+
 from cyc.hir.nodes import (
     HirBinOp,
     HirExpression,
     HirPrimitiveType,
+    HirSubscript,
     HirTupleType,
     HirType,
     PrimitiveKind,
 )
+from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.expression_contract import ExpressionLoweringResult
-from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
+from cyc.mir.expression_helper_contract import CallableStorageMetadata
+from cyc.mir.ir import MirBasicBlock, MirFunction, MirInstr, MirOperand, MirVar, Opcode
 from cyc.mir.tuple_contract import TupleLoweringHost
 from cyc.mir.tuple_subscripts import TupleSubscriptLoweringMixin
 
-__all__: list[str] = ["TupleLoweringMixin"]
+__all__: list[str] = ["TupleLoweringMixin", "TupleLoweringOrchestrator"]
 
 
 class TupleLoweringMixin(TupleSubscriptLoweringMixin):
@@ -337,3 +344,146 @@ class TupleLoweringMixin(TupleSubscriptLoweringMixin):
             if not self._types_match(elem_type, other_type):
                 return None
         return elem_type
+
+
+@dataclass(slots=True)
+class TupleLoweringOrchestrator(TupleLoweringMixin):
+    """拥有 tuple comparison/subscript lowering，并转发窄 host 能力。"""
+
+    host: TupleLoweringHost
+
+    @property
+    def _current_func(self) -> MirFunction:
+        return self.host._current_func
+
+    @property
+    def _current_block(self) -> MirBasicBlock:
+        return self.host._current_block
+
+    @_current_block.setter
+    def _current_block(self, value: MirBasicBlock) -> None:
+        self.host._current_block = value
+
+    @overload
+    def _canonical_type(self, typ: None) -> None: ...
+
+    @overload
+    def _canonical_type(self, typ: HirType) -> HirType: ...
+
+    def _canonical_type(self, typ: HirType | None) -> HirType | None:
+        return self.host._canonical_type(typ)
+
+    def _is_lowerable_lvalue_expr(self, expr: HirExpression) -> bool:
+        return self.host._is_lowerable_lvalue_expr(expr)
+
+    def _lower_lvalue_addr(self, expression: HirExpression) -> MirVar:
+        return self.host._lower_lvalue_addr(expression)
+
+    def _match_narrowed_expr_var(self, expr: HirExpression) -> MirVar | None:
+        return self.host._match_narrowed_expr_var(expr)
+
+    def _types_match(self, left: HirType, right: HirType) -> bool:
+        return self.host._types_match(left, right)
+
+    def _callable_storage_has_child_coverage(
+        self,
+        abi: CallableStorageAbi,
+        kind: str,
+        count: int,
+    ) -> bool:
+        return self.host._callable_storage_has_child_coverage(abi, kind, count)
+
+    def _tuple_child_callable_storage_abi(
+        self,
+        abi: CallableStorageAbi,
+        index: int,
+    ) -> CallableStorageAbi | None:
+        return self.host._tuple_child_callable_storage_abi(abi, index)
+
+    def _coerce_tuple_iter_value(
+        self,
+        value: MirVar,
+        value_type: HirType,
+        target_type: HirType | None,
+    ) -> MirVar:
+        return self.host._coerce_tuple_iter_value(value, value_type, target_type)
+
+    def _project_tuple_element_callable_metadata(
+        self,
+        tuple_ptr: MirVar,
+        index: int,
+        tuple_callable_storage_abi: CallableStorageAbi | None,
+    ) -> CallableStorageMetadata:
+        return self.host._project_tuple_element_callable_metadata(
+            tuple_ptr,
+            index,
+            tuple_callable_storage_abi,
+        )
+
+    def _apply_projected_callable_storage_metadata(
+        self,
+        target: MirVar,
+        target_type: HirType | None,
+        metadata: Mapping[str, object],
+    ) -> None:
+        self.host._apply_projected_callable_storage_metadata(
+            target,
+            target_type,
+            metadata,
+        )
+
+    def _lower_expr(
+        self,
+        expression: HirExpression,
+    ) -> ExpressionLoweringResult:
+        return self.host._lower_expr(expression)
+
+    def _copy_callable_storage_abi(self, target: MirVar, source: MirVar) -> None:
+        self.host._copy_callable_storage_abi(target, source)
+
+    def is_comparison(self, expr: HirBinOp) -> bool:
+        """判断表达式是否应由 tuple comparison lowering 处理。"""
+
+        return self._is_tuple_comparison_expr(expr)
+
+    def lower_comparison(self, expr: HirBinOp) -> ExpressionLoweringResult:
+        """降低 tuple comparison。"""
+
+        return self._lower_tuple_comparison_expr(expr)
+
+    def lower_subscript_value(
+        self,
+        expr: HirSubscript,
+        tuple_type: HirTupleType,
+    ) -> ExpressionLoweringResult:
+        """降低 tuple value subscript。"""
+
+        return self._lower_tuple_subscript_value(expr, tuple_type)
+
+    def lower_dynamic_subscript_addr(
+        self,
+        expr: HirSubscript,
+        tuple_type: HirTupleType,
+    ) -> MirVar:
+        """降低 tuple dynamic lvalue subscript。"""
+
+        return self._lower_dynamic_tuple_subscript_addr(expr, tuple_type)
+
+    def tuple_elem_addr(
+        self,
+        tuple_ptr: MirVar,
+        elem_type: HirType,
+        index: int,
+        name: str,
+    ) -> MirVar:
+        """投影 tuple 元素地址。"""
+
+        return self._tuple_elem_addr(tuple_ptr, elem_type, index, name)
+
+    def homogeneous_lvalue_type(
+        self,
+        tuple_type: HirTupleType,
+    ) -> HirType | None:
+        """返回 dynamic lvalue subscript 可用的同构元素类型。"""
+
+        return self._homogeneous_tuple_lvalue_type(tuple_type)

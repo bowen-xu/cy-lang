@@ -17,6 +17,7 @@ from cyc.mir.lower import MirLowerer
 from cyc.mir.lower_host import LoweringHost
 from cyc.mir.lowering_module_session import MirLoweringModuleSession
 from cyc.mir.lowering_session import MirLoweringSession
+from cyc.mir.tuples import TupleLoweringMixin, TupleLoweringOrchestrator
 from tools.compiler_dependency_audit import audit_compiler_dependencies
 from tools.python_coding_standard_audit import audit_python_coding_standard
 
@@ -167,6 +168,16 @@ class MirLowerDependencyTests(unittest.TestCase):
         self.assertIsInstance(
             lowerer._dict_view_membership_orchestrator,  # pyright: ignore[reportPrivateUsage]  # owner contract
             DictViewMembershipLoweringOrchestrator,
+        )
+
+    def test_tuple_lowering_is_owned_by_explicit_orchestrator(self) -> None:
+        """tuple comparison/subscript lowering 不应继续进入 root MRO。"""
+
+        lowerer = cast(Callable[[], MirLowerer], MirLowerer)()
+        self.assertNotIn(TupleLoweringMixin, MirLowerer.__mro__)
+        self.assertIsInstance(
+            lowerer._tuple_orchestrator,  # pyright: ignore[reportPrivateUsage]  # owner contract
+            TupleLoweringOrchestrator,
         )
 
     def test_module_declaration_indexes_are_owned_by_session(self) -> None:
