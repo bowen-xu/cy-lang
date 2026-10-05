@@ -75,9 +75,18 @@ class AccessConditions:
         target: TypeSet,
         env: TypeEnv,
     ) -> tuple[TypeEnv, TypeEnv] | None:
-        field_access_with_value = self._field_access_with_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        isinstance_refined_type_sets = self._isinstance_refined_type_sets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        refine_field_access_env = self._refine_field_access_env  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        field_access_with_value = (
+            # 跨职责 host contract。
+            self._field_access_with_value  # pyright: ignore[reportPrivateUsage]
+        )
+        isinstance_refined_type_sets = (
+            # 跨职责 host contract。
+            self._isinstance_refined_type_sets  # pyright: ignore[reportPrivateUsage]
+        )
+        refine_field_access_env = (
+            # 跨职责 host contract。
+            self._refine_field_access_env  # pyright: ignore[reportPrivateUsage]
+        )
         receiver = self.infer_expr(expr.receiver, env)
         current = field_access_with_value(expr, receiver, env)
         true_set, false_set = isinstance_refined_type_sets(current, target, env)
@@ -95,9 +104,16 @@ class AccessConditions:
         target: TypeSet,
         env: TypeEnv,
     ) -> tuple[TypeEnv, TypeEnv] | None:
-        deref_value = self._deref_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        isinstance_refined_type_sets = self._isinstance_refined_type_sets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        refine_deref_access_env = self._refine_deref_access_env  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        # 跨职责 host contract。
+        deref_value = self._deref_value  # pyright: ignore[reportPrivateUsage]
+        isinstance_refined_type_sets = (
+            # 跨职责 host contract。
+            self._isinstance_refined_type_sets  # pyright: ignore[reportPrivateUsage]
+        )
+        refine_deref_access_env = (
+            # 跨职责 host contract。
+            self._refine_deref_access_env  # pyright: ignore[reportPrivateUsage]
+        )
         ref_value = self.infer_expr(expr.ref, env)
         current = deref_value(ref_value, env)
         true_set, false_set = isinstance_refined_type_sets(current, target, env)
@@ -112,13 +128,34 @@ class AccessConditions:
     def _refine_isinstance_condition(
         self: _AccessConditionsHost, expr: IsInstance, env: TypeEnv
     ) -> tuple[TypeEnv, TypeEnv] | None:
-        annotation_members = self._annotation_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        expand_target_type_set = self._expand_target_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        refine_deref_isinstance_condition = self._refine_deref_isinstance_condition  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        refine_field_access_isinstance_condition = self._refine_field_access_isinstance_condition  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        refine_index_access_isinstance_condition = self._refine_index_access_isinstance_condition  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        isinstance_refined_type_sets = self._isinstance_refined_type_sets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        refine_binding = self._refine_binding  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        annotation_members = (
+            # 跨职责 host contract。
+            self._annotation_members  # pyright: ignore[reportPrivateUsage]
+        )
+        expand_target_type_set = (
+            # 跨职责 host contract。
+            self._expand_target_type_set  # pyright: ignore[reportPrivateUsage]
+        )
+        refine_deref_isinstance_condition = (
+            # 跨职责 host contract。
+            self._refine_deref_isinstance_condition  # pyright: ignore[reportPrivateUsage]
+        )
+        refine_field_access_isinstance_condition = (
+            # 跨职责 host contract。
+            self._refine_field_access_isinstance_condition  # pyright: ignore[reportPrivateUsage]
+        )
+        refine_index_access_isinstance_condition = (
+            # 跨职责 host contract。
+            self._refine_index_access_isinstance_condition  # pyright: ignore[reportPrivateUsage]
+        )
+        isinstance_refined_type_sets = (
+            # 跨职责 host contract。
+            self._isinstance_refined_type_sets  # pyright: ignore[reportPrivateUsage]
+        )
+        refine_binding = (
+            # 跨职责 host contract。
+            self._refine_binding  # pyright: ignore[reportPrivateUsage]
+        )
         target = TypeSet.from_iterable(annotation_members(expr.type_name))
         target = expand_target_type_set(target)
         if isinstance(expr.expr, Deref):
@@ -140,13 +177,32 @@ class AccessConditions:
     def _refine_type_is_condition(
         self: _AccessConditionsHost, expr: TypeIs, env: TypeEnv
     ) -> tuple[TypeEnv, TypeEnv] | None:
-        annotation_members = self._annotation_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        deref_value = self._deref_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        type_is_refined_type_sets = self._type_is_refined_type_sets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        refine_deref_access_env = self._refine_deref_access_env  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        refine_type_is_field_access_condition = self._refine_type_is_field_access_condition  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        refine_type_is_index_access_condition = self._refine_type_is_index_access_condition  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        refine_binding = self._refine_binding  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        annotation_members = (
+            # 跨职责 host contract。
+            self._annotation_members  # pyright: ignore[reportPrivateUsage]
+        )
+        # 跨职责 host contract。
+        deref_value = self._deref_value  # pyright: ignore[reportPrivateUsage]
+        type_is_refined_type_sets = (
+            # 跨职责 host contract。
+            self._type_is_refined_type_sets  # pyright: ignore[reportPrivateUsage]
+        )
+        refine_deref_access_env = (
+            # 跨职责 host contract。
+            self._refine_deref_access_env  # pyright: ignore[reportPrivateUsage]
+        )
+        refine_type_is_field_access_condition = (
+            # 跨职责 host contract。
+            self._refine_type_is_field_access_condition  # pyright: ignore[reportPrivateUsage]
+        )
+        refine_type_is_index_access_condition = (
+            # 跨职责 host contract。
+            self._refine_type_is_index_access_condition  # pyright: ignore[reportPrivateUsage]
+        )
+        refine_binding = (
+            # 跨职责 host contract。
+            self._refine_binding  # pyright: ignore[reportPrivateUsage]
+        )
         target = TypeSet.from_iterable(annotation_members(expr.type_name))
         if isinstance(expr.expr, Deref):
             ref_value = self.infer_expr(expr.expr.ref, env)
@@ -190,10 +246,22 @@ class AccessConditions:
         env: TypeEnv,
         type_name: str,
     ) -> tuple[TypeEnv, TypeEnv] | None:
-        index_refinement_receiver = self._index_refinement_receiver  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        index_access_with_values = self._index_access_with_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        type_is_refined_type_sets = self._type_is_refined_type_sets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        refine_static_index_access_env = self._refine_static_index_access_env  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        index_refinement_receiver = (
+            # 跨职责 host contract。
+            self._index_refinement_receiver  # pyright: ignore[reportPrivateUsage]
+        )
+        index_access_with_values = (
+            # 跨职责 host contract。
+            self._index_access_with_values  # pyright: ignore[reportPrivateUsage]
+        )
+        type_is_refined_type_sets = (
+            # 跨职责 host contract。
+            self._type_is_refined_type_sets  # pyright: ignore[reportPrivateUsage]
+        )
+        refine_static_index_access_env = (
+            # 跨职责 host contract。
+            self._refine_static_index_access_env  # pyright: ignore[reportPrivateUsage]
+        )
         receiver_expr, receiver = index_refinement_receiver(expr.receiver, env)
         if receiver_expr is None or receiver is None:
             return None
@@ -227,9 +295,18 @@ class AccessConditions:
         env: TypeEnv,
         type_name: str,
     ) -> tuple[TypeEnv, TypeEnv] | None:
-        field_access_with_value = self._field_access_with_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        type_is_refined_type_sets = self._type_is_refined_type_sets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        refine_field_access_env = self._refine_field_access_env  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        field_access_with_value = (
+            # 跨职责 host contract。
+            self._field_access_with_value  # pyright: ignore[reportPrivateUsage]
+        )
+        type_is_refined_type_sets = (
+            # 跨职责 host contract。
+            self._type_is_refined_type_sets  # pyright: ignore[reportPrivateUsage]
+        )
+        refine_field_access_env = (
+            # 跨职责 host contract。
+            self._refine_field_access_env  # pyright: ignore[reportPrivateUsage]
+        )
         receiver = self.infer_expr(expr.receiver, env)
         current = field_access_with_value(expr, receiver, env)
         true_set, false_set = type_is_refined_type_sets(current, target, env)
@@ -244,9 +321,16 @@ class AccessConditions:
     def _index_refinement_receiver(
         self: _AccessConditionsHost, receiver_expr: Expr, env: TypeEnv
     ) -> tuple[Expr | None, AbstractValue | None]:
-        has_derefable_ref_type = self._has_derefable_ref_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        read_ref_like_value = self._read_ref_like_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        deref_value = self._deref_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        has_derefable_ref_type = (
+            # 跨职责 host contract。
+            self._has_derefable_ref_type  # pyright: ignore[reportPrivateUsage]
+        )
+        read_ref_like_value = (
+            # 跨职责 host contract。
+            self._read_ref_like_value  # pyright: ignore[reportPrivateUsage]
+        )
+        # 跨职责 host contract。
+        deref_value = self._deref_value  # pyright: ignore[reportPrivateUsage]
         if isinstance(receiver_expr, Name):
             binding = env.lookup(receiver_expr.name)
             if binding is None or not binding.initialized:
@@ -280,8 +364,14 @@ class AccessConditions:
         *,
         const_value: object = UNKNOWN_CONST,
     ) -> TypeEnv:
-        static_list_index_value = self._static_list_index_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        update_static_index_fact = self._update_static_index_fact  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_list_index_value = (
+            # 跨职责 host contract。
+            self._static_list_index_value  # pyright: ignore[reportPrivateUsage]
+        )
+        update_static_index_fact = (
+            # 跨职责 host contract。
+            self._update_static_index_fact  # pyright: ignore[reportPrivateUsage]
+        )
         if refined_set.is_bottom:
             return TypeEnv.unreachable()
         refined_value = current.with_type_set(refined_set, origin=origin)
@@ -302,7 +392,10 @@ class AccessConditions:
         *,
         const_value: object = UNKNOWN_CONST,
     ) -> TypeEnv:
-        assign_ref_lvalue_target = self._assign_ref_lvalue_target  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        assign_ref_lvalue_target = (
+            # 跨职责 host contract。
+            self._assign_ref_lvalue_target  # pyright: ignore[reportPrivateUsage]
+        )
         if refined_set.is_bottom:
             return TypeEnv.unreachable()
         refined_value = current.with_type_set(refined_set, origin=origin)
@@ -364,11 +457,26 @@ class AccessConditions:
     def _refine_hasattr_condition(
         self: _AccessConditionsHost, subject: Expr, attr_name: str, env: TypeEnv
     ) -> tuple[TypeEnv, TypeEnv] | None:
-        refine_hasattr_deref_condition = self._refine_hasattr_deref_condition  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        refine_hasattr_field_access_condition = self._refine_hasattr_field_access_condition  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        refine_hasattr_index_access_condition = self._refine_hasattr_index_access_condition  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        hasattr_refined_type_sets = self._hasattr_refined_type_sets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        refine_binding = self._refine_binding  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refine_hasattr_deref_condition = (
+            # 跨职责 host contract。
+            self._refine_hasattr_deref_condition  # pyright: ignore[reportPrivateUsage]
+        )
+        refine_hasattr_field_access_condition = (
+            # 跨职责 host contract。
+            self._refine_hasattr_field_access_condition  # pyright: ignore[reportPrivateUsage]
+        )
+        refine_hasattr_index_access_condition = (
+            # 跨职责 host contract。
+            self._refine_hasattr_index_access_condition  # pyright: ignore[reportPrivateUsage]
+        )
+        hasattr_refined_type_sets = (
+            # 跨职责 host contract。
+            self._hasattr_refined_type_sets  # pyright: ignore[reportPrivateUsage]
+        )
+        refine_binding = (
+            # 跨职责 host contract。
+            self._refine_binding  # pyright: ignore[reportPrivateUsage]
+        )
         if isinstance(subject, Deref):
             return refine_hasattr_deref_condition(subject, attr_name, env)
         if isinstance(subject, FieldAccess):
@@ -391,9 +499,16 @@ class AccessConditions:
         attr_name: str,
         env: TypeEnv,
     ) -> tuple[TypeEnv, TypeEnv] | None:
-        deref_value = self._deref_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        hasattr_refined_type_sets = self._hasattr_refined_type_sets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        refine_deref_access_env = self._refine_deref_access_env  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        # 跨职责 host contract。
+        deref_value = self._deref_value  # pyright: ignore[reportPrivateUsage]
+        hasattr_refined_type_sets = (
+            # 跨职责 host contract。
+            self._hasattr_refined_type_sets  # pyright: ignore[reportPrivateUsage]
+        )
+        refine_deref_access_env = (
+            # 跨职责 host contract。
+            self._refine_deref_access_env  # pyright: ignore[reportPrivateUsage]
+        )
         ref_value = self.infer_expr(expr.ref, env)
         current = deref_value(ref_value, env)
         true_set, false_set = hasattr_refined_type_sets(current, attr_name)
@@ -411,10 +526,22 @@ class AccessConditions:
         attr_name: str,
         env: TypeEnv,
     ) -> tuple[TypeEnv, TypeEnv] | None:
-        index_refinement_receiver = self._index_refinement_receiver  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        index_access_with_values = self._index_access_with_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        hasattr_refined_type_sets = self._hasattr_refined_type_sets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        refine_static_index_access_env = self._refine_static_index_access_env  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        index_refinement_receiver = (
+            # 跨职责 host contract。
+            self._index_refinement_receiver  # pyright: ignore[reportPrivateUsage]
+        )
+        index_access_with_values = (
+            # 跨职责 host contract。
+            self._index_access_with_values  # pyright: ignore[reportPrivateUsage]
+        )
+        hasattr_refined_type_sets = (
+            # 跨职责 host contract。
+            self._hasattr_refined_type_sets  # pyright: ignore[reportPrivateUsage]
+        )
+        refine_static_index_access_env = (
+            # 跨职责 host contract。
+            self._refine_static_index_access_env  # pyright: ignore[reportPrivateUsage]
+        )
         receiver_expr, receiver = index_refinement_receiver(expr.receiver, env)
         if receiver_expr is None or receiver is None:
             return None
@@ -447,9 +574,18 @@ class AccessConditions:
         attr_name: str,
         env: TypeEnv,
     ) -> tuple[TypeEnv, TypeEnv] | None:
-        field_access_with_value = self._field_access_with_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        hasattr_refined_type_sets = self._hasattr_refined_type_sets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        refine_field_access_env = self._refine_field_access_env  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        field_access_with_value = (
+            # 跨职责 host contract。
+            self._field_access_with_value  # pyright: ignore[reportPrivateUsage]
+        )
+        hasattr_refined_type_sets = (
+            # 跨职责 host contract。
+            self._hasattr_refined_type_sets  # pyright: ignore[reportPrivateUsage]
+        )
+        refine_field_access_env = (
+            # 跨职责 host contract。
+            self._refine_field_access_env  # pyright: ignore[reportPrivateUsage]
+        )
         receiver = self.infer_expr(expr.receiver, env)
         current = field_access_with_value(expr, receiver, env)
         true_set, false_set = hasattr_refined_type_sets(current, attr_name)
@@ -464,7 +600,10 @@ class AccessConditions:
     def _refine_hasattr_call_condition(
         self: _AccessConditionsHost, expr: Call, env: TypeEnv
     ) -> tuple[TypeEnv, TypeEnv] | None:
-        refine_hasattr_condition = self._refine_hasattr_condition  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refine_hasattr_condition = (
+            # 跨职责 host contract。
+            self._refine_hasattr_condition  # pyright: ignore[reportPrivateUsage]
+        )
         if expr.kwargs or expr.kwarg_unpacks or len(expr.args) != 2:
             return None
         subject, attr_expr = expr.args
@@ -477,15 +616,40 @@ class AccessConditions:
     def _refine_callable_call_condition(
         self: _AccessConditionsHost, expr: Call, env: TypeEnv
     ) -> tuple[TypeEnv, TypeEnv] | None:
-        deref_value = self._deref_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        callable_refined_type_sets = self._callable_refined_type_sets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        refine_deref_access_env = self._refine_deref_access_env  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        field_access_with_value = self._field_access_with_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        refine_field_access_env = self._refine_field_access_env  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        index_refinement_receiver = self._index_refinement_receiver  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        index_access_with_values = self._index_access_with_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        refine_static_index_access_env = self._refine_static_index_access_env  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        refine_binding = self._refine_binding  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        # 跨职责 host contract。
+        deref_value = self._deref_value  # pyright: ignore[reportPrivateUsage]
+        callable_refined_type_sets = (
+            # 跨职责 host contract。
+            self._callable_refined_type_sets  # pyright: ignore[reportPrivateUsage]
+        )
+        refine_deref_access_env = (
+            # 跨职责 host contract。
+            self._refine_deref_access_env  # pyright: ignore[reportPrivateUsage]
+        )
+        field_access_with_value = (
+            # 跨职责 host contract。
+            self._field_access_with_value  # pyright: ignore[reportPrivateUsage]
+        )
+        refine_field_access_env = (
+            # 跨职责 host contract。
+            self._refine_field_access_env  # pyright: ignore[reportPrivateUsage]
+        )
+        index_refinement_receiver = (
+            # 跨职责 host contract。
+            self._index_refinement_receiver  # pyright: ignore[reportPrivateUsage]
+        )
+        index_access_with_values = (
+            # 跨职责 host contract。
+            self._index_access_with_values  # pyright: ignore[reportPrivateUsage]
+        )
+        refine_static_index_access_env = (
+            # 跨职责 host contract。
+            self._refine_static_index_access_env  # pyright: ignore[reportPrivateUsage]
+        )
+        refine_binding = (
+            # 跨职责 host contract。
+            self._refine_binding  # pyright: ignore[reportPrivateUsage]
+        )
         if expr.kwargs or expr.kwarg_unpacks or len(expr.args) != 1:
             return None
         subject = expr.args[0]

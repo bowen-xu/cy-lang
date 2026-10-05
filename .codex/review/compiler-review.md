@@ -4186,3 +4186,11 @@ wrapper。未修改 tuple comparison CFG、dynamic index trap、callable-storage
 lower/tuple/tuple-contract BasedPyright `0 errors / 0 warnings / 0 notes`，Ruff/compileall 通过，MIR lower/EH/dependency
 回归 `174 passed / 96 subtests`；tuple host forwarding 通过显式 TYPE_CHECKING contract 表达，未添加宽泛 warning 忽略。
 其余 composition-root 迁移继续列为未完成。
+
+### 2026-10-05 PRE-001 TypeFlow access-condition line-length batch
+
+`typeflow/engine_access_conditions.py` 的跨职责 host-contract 赋值统一改为窄的括号折行，保留每处
+`reportPrivateUsage` 的中文原因；同时修复 `cyc/support_artifacts.py` 与 `tools/typeflow_report_summary.py` 的长行。
+未改变 access refinement、deref/field/index/hasattr/type-is 的分派和环境 join。验证：目标 Ruff、compileall、BasedPyright
+`0 errors / 0 warnings / 0 notes`，TypeFlow 精准回归 `73 passed / 13 subtests`；全仓 strict 发现从 `4,740` 降至
+`4,685`。其余 typeflow/tools 长行继续分批处理。

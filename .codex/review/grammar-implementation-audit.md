@@ -4686,3 +4686,8 @@ LLVMCodeGen session/collaborator 全量迁移仍列为未完成。
 subscript 与 tuple-element address 窄 wrapper。未修改 tuple CFG、dynamic index trap、callable-storage metadata、ownership
 或 ABI。lower/tuple/tuple-contract BasedPyright `0/0/0`，Ruff/compileall 通过，MIR lower/EH/dependency 回归
 `174 passed / 96 subtests`；tuple host forwarding 通过显式 TYPE_CHECKING contract 表达，未添加宽泛 warning 忽略。
+
+2026-10-05 PRE-001 TypeFlow access-condition line-length batch：`engine_access_conditions.py` 的跨职责 host-contract
+赋值已按括号折行，逐处保留中文 `reportPrivateUsage` 原因；同时收口 support artifact 与 TypeFlow report summary 的
+长行。未改变 refinement 分支、deref/field/index/hasattr/type-is 环境 join。目标 Ruff/compileall/BasedPyright `0/0/0`，
+精准回归 `73 passed / 13 subtests`；全仓 strict 发现由 `4,740` 降至 `4,685`。

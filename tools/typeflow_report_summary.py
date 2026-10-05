@@ -485,6 +485,9 @@ def print_summary_report(summary: dict[str, object]) -> None:
                 continue
             print(
                 "  enforcement "
-                + f"{decision_map['path']} {decision_map['label']}: {decision_map['enforcement_status']} "
+                + (
+                    f"{decision_map['path']} {decision_map['label']}: "
+                    f"{decision_map['enforcement_status']} "
+                )
                 + f"current={decision_map['current_type']} typeflow={decision_map['typeflow_type']}"
             )

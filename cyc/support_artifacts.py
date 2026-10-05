@@ -221,7 +221,8 @@ def _materialization_inputs(
     linkable_interface_abi_ir_modules: list[str] | tuple[str, ...] | None,
 ) -> list[str]:
     """读取 support facade 的兼容 ABI 输入转口。"""
-    return support._interface_abi_materialization_inputs(  # pyright: ignore[reportPrivateUsage] 跨模块契约
+    # 跨模块 facade contract。
+    return support._interface_abi_materialization_inputs(  # pyright: ignore[reportPrivateUsage]
         interface_abi_materialization_ir_modules=interface_abi_materialization_ir_modules,
         linkable_interface_abi_ir_modules=linkable_interface_abi_ir_modules,
     )

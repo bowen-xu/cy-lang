@@ -15,6 +15,11 @@
 > tuple host forwarding 收窄为显式 TYPE_CHECKING contract，未用宽泛忽略掩盖 protected-use，不改变 tuple ABI、
 > callable-storage metadata 或 CFG。
 
+> 规范批次开始处理此前保留的 typeflow/tools 长行库存：`typeflow/engine_access_conditions.py` 的 host-contract 赋值已
+> 机械折行并保留逐行中文原因，同时收口 `cyc/support_artifacts.py` 与 `tools/typeflow_report_summary.py` 的长行。目标
+> Ruff、compileall、BasedPyright 均通过，TypeFlow 精准回归 `73 passed / 13 subtests`；全仓 strict 发现从 `4,740` 降至
+> `4,685`。生成 Unicode 数据仍按约束排除，不计入手写重构。
+
 > 本批完成 `MirExceptionLoweringState` 的 session ownership 与 facade/property contract 对齐；MIR/EH 相关单测
 > `201 passed / 84 subtests`，exception integration `288 passed / 39 subtests`，目标 compileall、Ruff、BasedPyright
 > 均为 `0/0/0`。未改变 raise/catch/finally、zero-cost EH、payload ownership、cleanup 或 ABI；完整 MirLowerer
