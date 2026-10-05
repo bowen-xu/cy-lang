@@ -298,31 +298,40 @@ def run(state: _CallableStorageVerifyState) -> object:
 
     Returns:
         更新后的 gate 状态。"""
-    if "cy_alloc" not in state.layout_codegen._llvm_module.globals:  # pyright: ignore[reportPrivateUsage]  # gate 跨对象契约
-        state.ll.create_function(  # pyright: ignore[reportUnusedCallResult]  # gate 跨对象契约
-            state.layout_codegen._llvm_module,  # pyright: ignore[reportPrivateUsage]  # gate 跨对象契约
+    # gate 跨对象契约
+    if "cy_alloc" not in state.layout_codegen._llvm_module.globals:  # pyright: ignore[reportPrivateUsage]
+        # gate 跨对象契约
+        state.ll.create_function(  # pyright: ignore[reportUnusedCallResult]
+            # gate 跨对象契约
+            state.layout_codegen._llvm_module,  # pyright: ignore[reportPrivateUsage]
             state.ll.create_function_type(
                 state.ll.create_pointer_type(
-                    state.layout_codegen._int8,  # pyright: ignore[reportPrivateUsage]  # gate 跨对象契约
+                    # gate 跨对象契约
+                    state.layout_codegen._int8,  # pyright: ignore[reportPrivateUsage]
                 ),
                 [
-                    state.layout_codegen._int64,  # pyright: ignore[reportPrivateUsage]  # gate 跨对象契约
-                    state.layout_codegen._int64,  # pyright: ignore[reportPrivateUsage]  # gate 跨对象契约
+                    # gate 跨对象契约
+                    state.layout_codegen._int64,  # pyright: ignore[reportPrivateUsage]
+                    # gate 跨对象契约
+                    state.layout_codegen._int64,  # pyright: ignore[reportPrivateUsage]
                 ],
             ),
             "cy_alloc",
         )
     if state.abis["ref_variant"] is not None:
-        state.layout_codegen._llvm_type_for_callable_storage_abi(  # pyright: ignore[reportPrivateUsage, reportUnusedCallResult]  # gate 跨对象契约
+        # gate 跨对象契约
+        state.layout_codegen._llvm_type_for_callable_storage_abi(  # pyright: ignore[reportPrivateUsage, reportUnusedCallResult]
             state.ref_variant_type, state.abis["ref_variant"]
         )
     if state.abis["tuple_variant"] is not None:
-        state.layout_codegen._llvm_tuple_type_for_abi(  # pyright: ignore[reportPrivateUsage, reportUnusedCallResult]  # gate 跨对象契约
+        # gate 跨对象契约
+        state.layout_codegen._llvm_tuple_type_for_abi(  # pyright: ignore[reportPrivateUsage, reportUnusedCallResult]
             state.tuple_variant_type, callable_storage_abi=state.abis["tuple_variant"]
         )
     state.array_callable_layout = (
         str(
-            state.layout_codegen._llvm_type_for_callable_storage_abi(  # pyright: ignore[reportPrivateUsage]  # gate 跨对象契约
+            # gate 跨对象契约
+            state.layout_codegen._llvm_type_for_callable_storage_abi(  # pyright: ignore[reportPrivateUsage]
                 state.array_callable_type, state.abis["array_callable"]
             )
         )
@@ -340,9 +349,11 @@ def run(state: _CallableStorageVerifyState) -> object:
     state.array_lifecycle_seen_offset = len(state.seen_array_layout_abis)
     if state.abis["array_callable"] is not None:
         state.array_lifecycle_fn = state.ll.create_function(
-            state.layout_codegen._llvm_module,  # pyright: ignore[reportPrivateUsage]  # gate 跨对象契约
+            # gate 跨对象契约
+            state.layout_codegen._llvm_module,  # pyright: ignore[reportPrivateUsage]
             state.ll.create_function_type(
-                state.layout_codegen._void,  # pyright: ignore[reportPrivateUsage]  # gate 跨对象契约
+                # gate 跨对象契约
+                state.layout_codegen._void,  # pyright: ignore[reportPrivateUsage]
                 [],
             ),
             "callable_storage_abi_gate_array_lifecycle",
@@ -357,7 +368,8 @@ def run(state: _CallableStorageVerifyState) -> object:
         state.new_array_dest = state.MirVar(
             name="%array_lifecycle_new", type=state.array_callable_type
         )
-        state.layout_codegen._emit_new_array(  # pyright: ignore[reportPrivateUsage]  # gate 跨对象契约
+        # gate 跨对象契约
+        state.layout_codegen._emit_new_array(  # pyright: ignore[reportPrivateUsage]
             state.MirInstr(
                 opcode=state.Opcode.NEW_ARRAY,
                 dest=state.new_array_dest,
@@ -367,23 +379,28 @@ def run(state: _CallableStorageVerifyState) -> object:
         state.placement_dest = state.MirVar(
             name="%array_lifecycle_placement", type=state.array_callable_type
         )
-        state.placement_type = state.layout_codegen._llvm_type_for_callable_storage_abi(  # pyright: ignore[reportPrivateUsage]  # gate 跨对象契约
+        # gate 跨对象契约
+        state.placement_type = state.layout_codegen._llvm_type_for_callable_storage_abi(  # pyright: ignore[reportPrivateUsage]
             state.array_callable_type, state.abis["array_callable"]
         )
-        state.layout_codegen._bind_mir_var(  # pyright: ignore[reportPrivateUsage, reportUnusedCallResult]  # gate 跨对象契约
+        # gate 跨对象契约
+        state.layout_codegen._bind_mir_var(  # pyright: ignore[reportPrivateUsage, reportUnusedCallResult]
             state.placement_dest,
-            state.layout_codegen._builder.alloca(  # pyright: ignore[reportPrivateUsage]  # gate 跨对象契约
+            # gate 跨对象契约
+            state.layout_codegen._builder.alloca(  # pyright: ignore[reportPrivateUsage]
                 state.placement_type, name="array_lifecycle_placement"
             ),
         )
-        state.layout_codegen._emit_placement_array(  # pyright: ignore[reportPrivateUsage]  # gate 跨对象契约
+        # gate 跨对象契约
+        state.layout_codegen._emit_placement_array(  # pyright: ignore[reportPrivateUsage]
             state.MirInstr(
                 opcode=state.Opcode.PLACEMENT_ARRAY,
                 lhs=state.MirOperand(kind="var", value=state.placement_dest),
                 rhs=state.MirOperand(kind="const", value=state.array_meta),
             )
         )
-        state.layout_codegen._builder.ret_void()  # pyright: ignore[reportPrivateUsage, reportUnusedCallResult]  # gate 跨对象契约
+        # gate 跨对象契约
+        state.layout_codegen._builder.ret_void()  # pyright: ignore[reportPrivateUsage, reportUnusedCallResult]
     state.array_lifecycle_abis = state.seen_array_layout_abis[state.array_lifecycle_seen_offset :]
     state.array_iterator_layout_seen_offset = len(state.seen_array_layout_abis)
     state.array_iterator_layout_type = state.HirUnresolvedType(name="array.iterator.storage")
@@ -397,7 +414,8 @@ def run(state: _CallableStorageVerifyState) -> object:
     state.array_iterator_layout_var.callable_storage_abi = state.abis["array_callable"]
     state.array_iterator_layout = (
         str(
-            state.layout_codegen._llvm_type_for_mir_var(  # pyright: ignore[reportPrivateUsage]  # gate 跨对象契约
+            # gate 跨对象契约
+            state.layout_codegen._llvm_type_for_mir_var(  # pyright: ignore[reportPrivateUsage]
                 state.array_iterator_layout_var
             )
         )

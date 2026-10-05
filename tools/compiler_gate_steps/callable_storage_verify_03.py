@@ -391,7 +391,8 @@ def run(state: _CallableStorageVerifyState) -> object:
             body=[state.HirReturn(value=state.dispatch_zero)],
         )
         state.dynamic_lowerer = state.MirLowerer()
-        state.dynamic_lowerer._update_vref_callable_param_abi_metadata(  # pyright: ignore[reportPrivateUsage]  # gate 跨对象契约
+        # gate 跨对象契约
+        state.dynamic_lowerer._update_vref_callable_param_abi_metadata(  # pyright: ignore[reportPrivateUsage]
             state.interface_method, [state.actual_method]
         )
         state.type_object_requirement = state.HirFunction(
@@ -407,7 +408,8 @@ def run(state: _CallableStorageVerifyState) -> object:
             body=[state.HirReturn(value=state.dispatch_zero)],
         )
         state.type_object_indices = (
-            state.dynamic_lowerer._type_object_static_clean_callable_param_indices(  # pyright: ignore[reportPrivateUsage]  # gate 跨对象契约
+            # gate 跨对象契约
+            state.dynamic_lowerer._type_object_static_clean_callable_param_indices(  # pyright: ignore[reportPrivateUsage]
                 state.type_object_requirement,
                 [
                     (
@@ -418,7 +420,8 @@ def run(state: _CallableStorageVerifyState) -> object:
             )
         )
         state.dynamic_dispatch_array_param_ok = (
-            state.dynamic_lowerer._vref_method_param_uses_clean_callable_abi(  # pyright: ignore[reportPrivateUsage]  # gate 跨对象契约
+            # gate 跨对象契约
+            state.dynamic_lowerer._vref_method_param_uses_clean_callable_abi(  # pyright: ignore[reportPrivateUsage]
                 state.interface_method,
                 1,
             )
@@ -430,7 +433,8 @@ def run(state: _CallableStorageVerifyState) -> object:
             + f"{type(exc).__name__}: {exc}"
         )
     state.constructor_result_seen_offset = len(state.seen_layout_variant_abis)
-    state.layout_codegen._llvm_type_object_constructor_result_type(  # pyright: ignore[reportPrivateUsage, reportUnusedCallResult]  # gate 跨对象契约
+    # gate 跨对象契约
+    state.layout_codegen._llvm_type_object_constructor_result_type(  # pyright: ignore[reportPrivateUsage, reportUnusedCallResult]
         state.variant_type
     )
     state.constructor_result_variant_abis = state.seen_layout_variant_abis[
@@ -443,46 +447,60 @@ def run(state: _CallableStorageVerifyState) -> object:
         state.ctor_helper_type = state.ll.create_function_type(
             state.ll.create_void_type(),
             [
-                state.ll.create_pointer_type(state.layout_codegen._int64),  # pyright: ignore[reportPrivateUsage]  # gate 跨对象契约
-                state.ll.create_pointer_type(state.layout_codegen._int8),  # pyright: ignore[reportPrivateUsage]  # gate 跨对象契约
-                state.layout_codegen._int64,  # pyright: ignore[reportPrivateUsage]  # gate 跨对象契约
+                # gate 跨对象契约
+                state.ll.create_pointer_type(state.layout_codegen._int64),  # pyright: ignore[reportPrivateUsage]
+                # gate 跨对象契约
+                state.ll.create_pointer_type(state.layout_codegen._int8),  # pyright: ignore[reportPrivateUsage]
+                # gate 跨对象契约
+                state.layout_codegen._int64,  # pyright: ignore[reportPrivateUsage]
             ],
         )
         state.ctor_helper = state.ll.create_function(
-            state.layout_codegen._llvm_module,  # pyright: ignore[reportPrivateUsage]  # gate 跨对象契约
+            # gate 跨对象契约
+            state.layout_codegen._llvm_module,  # pyright: ignore[reportPrivateUsage]
             state.ctor_helper_type,
             "callable_storage_abi_gate_type_object_ctor_helper",
         )
         state.ctor_helper_block = state.ctor_helper.append_basic_block("entry")
-        state.saved_builder = state.layout_codegen._builder  # pyright: ignore[reportPrivateUsage]  # gate 跨对象契约
+        # gate 跨对象契约
+        state.saved_builder = state.layout_codegen._builder  # pyright: ignore[reportPrivateUsage]
         state.layout_codegen.set_codegen_builder(
             state.ll.create_ir_builder_at(state.ctor_helper_block)
         )
-        state.layout_codegen._builder.ret_void()  # pyright: ignore[reportPrivateUsage, reportUnusedCallResult]  # gate 跨对象契约
+        # gate 跨对象契约
+        state.layout_codegen._builder.ret_void()  # pyright: ignore[reportPrivateUsage, reportUnusedCallResult]
         state.layout_codegen.set_codegen_builder(state.saved_builder)
         state.ctor_table_symbol = "callable_storage_abi_gate_type_object_ctor_table"
-        state.layout_codegen._emit_type_object_dispatch_table_globals(  # pyright: ignore[reportPrivateUsage]  # gate 跨对象契约
+        # gate 跨对象契约
+        state.layout_codegen._emit_type_object_dispatch_table_globals(  # pyright: ignore[reportPrivateUsage]
             symbol=state.ctor_table_symbol,
             abi_version=state.TYPE_OBJECT_CONSTRUCTOR_TABLE_ABI_VERSION,
             target_key="CallableStorageAbiGateConstructed",
             member_key=None,
-            entry_type=state.layout_codegen._type_object_constructor_entry_type,  # pyright: ignore[reportPrivateUsage]  # gate 跨对象契约
+            # gate 跨对象契约
+            entry_type=state.layout_codegen._type_object_constructor_entry_type,  # pyright: ignore[reportPrivateUsage]
             entries=[
                 state.ll.create_constant(
-                    state.layout_codegen._type_object_constructor_entry_type,  # pyright: ignore[reportPrivateUsage]  # gate 跨对象契约
+                    # gate 跨对象契约
+                    state.layout_codegen._type_object_constructor_entry_type,  # pyright: ignore[reportPrivateUsage]
                     [
-                        state.ll.create_constant(state.layout_codegen._int64, 1),  # pyright: ignore[reportPrivateUsage]  # gate 跨对象契约
-                        state.ll.create_constant(state.layout_codegen._int64, 0),  # pyright: ignore[reportPrivateUsage]  # gate 跨对象契约
+                        # gate 跨对象契约
+                        state.ll.create_constant(state.layout_codegen._int64, 1),  # pyright: ignore[reportPrivateUsage]
+                        # gate 跨对象契约
+                        state.ll.create_constant(state.layout_codegen._int64, 0),  # pyright: ignore[reportPrivateUsage]
                         state.ctor_helper.bitcast(
-                            state.ll.create_pointer_type(state.layout_codegen._int8)  # pyright: ignore[reportPrivateUsage]  # gate 跨对象契约
+                            # gate 跨对象契约
+                            state.ll.create_pointer_type(state.layout_codegen._int8)  # pyright: ignore[reportPrivateUsage]
                         ),
                     ],
                 )
             ],
         )
         state.ctor_call_fn = state.ll.create_function(
-            state.layout_codegen._llvm_module,  # pyright: ignore[reportPrivateUsage]  # gate 跨对象契约
-            state.ll.create_function_type(state.layout_codegen._void, []),  # pyright: ignore[reportPrivateUsage]  # gate 跨对象契约
+            # gate 跨对象契约
+            state.layout_codegen._llvm_module,  # pyright: ignore[reportPrivateUsage]
+            # gate 跨对象契约
+            state.ll.create_function_type(state.layout_codegen._void, []),  # pyright: ignore[reportPrivateUsage]
             "callable_storage_abi_gate_type_object_ctor_call",
         )
         state.block = state.ctor_call_fn.append_basic_block("entry")
@@ -491,7 +509,8 @@ def run(state: _CallableStorageVerifyState) -> object:
             name="%type_object_ctor_recursive_result", type=state.variant_type
         )
         state.ctor_result.callable_storage_abi = state.abis["variant"]
-        state.layout_codegen._emit_type_object_constructor_call(  # pyright: ignore[reportPrivateUsage]  # gate 跨对象契约
+        # gate 跨对象契约
+        state.layout_codegen._emit_type_object_constructor_call(  # pyright: ignore[reportPrivateUsage]
             state.MirInstr(
                 opcode=state.Opcode.TYPE_OBJECT_CONSTRUCTOR_CALL,
                 dest=state.ctor_result,
@@ -513,8 +532,10 @@ def run(state: _CallableStorageVerifyState) -> object:
                 ),
             )
         )
-        if not state.layout_codegen._builder.block.is_terminated:  # pyright: ignore[reportPrivateUsage]  # gate 跨对象契约
-            state.layout_codegen._builder.ret_void()  # pyright: ignore[reportPrivateUsage, reportUnusedCallResult]  # gate 跨对象契约
+        # gate 跨对象契约
+        if not state.layout_codegen._builder.block.is_terminated:  # pyright: ignore[reportPrivateUsage]
+            # gate 跨对象契约
+            state.layout_codegen._builder.ret_void()  # pyright: ignore[reportPrivateUsage, reportUnusedCallResult]
     state.type_object_constructor_result_bindings = (
         state.seen_type_object_constructor_result_bindings[
             state.constructor_call_result_binding_seen_offset :
@@ -522,7 +543,8 @@ def run(state: _CallableStorageVerifyState) -> object:
     )
     state.type_object_static_return_seen_offset = len(state.seen_layout_variant_abis)
     if state.abis["variant"] is not None:
-        state.layout_codegen._llvm_type_object_static_return_type(  # pyright: ignore[reportPrivateUsage, reportUnusedCallResult]  # gate 跨对象契约
+        # gate 跨对象契约
+        state.layout_codegen._llvm_type_object_static_return_type(  # pyright: ignore[reportPrivateUsage, reportUnusedCallResult]
             state.variant_type, state.abis["variant"]
         )
     state.type_object_static_return_variant_abis = state.seen_layout_variant_abis[
@@ -530,7 +552,8 @@ def run(state: _CallableStorageVerifyState) -> object:
     ]
     state.variant_ref_member_seen_offset = len(state.seen_layout_variant_abis)
     if state.abis["ref_nested_variant"] is not None:
-        state.layout_codegen._llvm_variant_member_value_type(  # pyright: ignore[reportPrivateUsage, reportUnusedCallResult]  # gate 跨对象契约
+        # gate 跨对象契约
+        state.layout_codegen._llvm_variant_member_value_type(  # pyright: ignore[reportPrivateUsage, reportUnusedCallResult]
             state.ref_nested_variant_type,
             callable_storage_abi=state.abis["ref_nested_variant"],
         )
@@ -544,7 +567,8 @@ def run(state: _CallableStorageVerifyState) -> object:
         return_type=state.variant_type,
         body=[],
     )
-    state.layout_codegen._vref_clean_wrapper_function_type(  # pyright: ignore[reportPrivateUsage, reportUnusedCallResult]  # gate 跨对象契约
+    # gate 跨对象契约
+    state.layout_codegen._vref_clean_wrapper_function_type(  # pyright: ignore[reportPrivateUsage, reportUnusedCallResult]
         state.method
     )
     state.vref_wrapper_variant_abis = state.seen_layout_variant_abis[
@@ -554,8 +578,10 @@ def run(state: _CallableStorageVerifyState) -> object:
     state.callable_thunk_return_member_seen_offset = len(state.seen_variant_member_value_abis)
     if state.abis["variant"] is not None:
         state.thunk_return_fn = state.ll.create_function(
-            state.layout_codegen._llvm_module,  # pyright: ignore[reportPrivateUsage]  # gate 跨对象契约
-            state.ll.create_function_type(state.layout_codegen._void, []),  # pyright: ignore[reportPrivateUsage]  # gate 跨对象契约
+            # gate 跨对象契约
+            state.layout_codegen._llvm_module,  # pyright: ignore[reportPrivateUsage]
+            # gate 跨对象契约
+            state.ll.create_function_type(state.layout_codegen._void, []),  # pyright: ignore[reportPrivateUsage]
             "callable_storage_abi_gate_callable_thunk_variant_return",
         )
         state.block = state.thunk_return_fn.append_basic_block("entry")
@@ -563,7 +589,8 @@ def run(state: _CallableStorageVerifyState) -> object:
         state.source_return = state.variant_type.members[0]
         state.source_abi = state.clean_callable_storage_abi_for_type(state.source_return)
         state.value = state.ll.create_constant(
-            state.layout_codegen._llvm_tuple_type_for_abi(  # pyright: ignore[reportPrivateUsage]  # gate 跨对象契约
+            # gate 跨对象契约
+            state.layout_codegen._llvm_tuple_type_for_abi(  # pyright: ignore[reportPrivateUsage]
                 state.source_return, callable_storage_abi=state.source_abi
             ),
             None,
@@ -575,10 +602,12 @@ def run(state: _CallableStorageVerifyState) -> object:
             body=[],
         )
         state.target_callable_type = state.HirFuncType(params=[], return_type=state.variant_type)
-        state.layout_codegen._adapt_callable_thunk_return(  # pyright: ignore[reportPrivateUsage, reportUnusedCallResult]  # gate 跨对象契约
+        # gate 跨对象契约
+        state.layout_codegen._adapt_callable_thunk_return(  # pyright: ignore[reportPrivateUsage, reportUnusedCallResult]
             state.value, state.source_func, state.target_callable_type
         )
-        state.layout_codegen._builder.ret_void()  # pyright: ignore[reportPrivateUsage, reportUnusedCallResult]  # gate 跨对象契约
+        # gate 跨对象契约
+        state.layout_codegen._builder.ret_void()  # pyright: ignore[reportPrivateUsage, reportUnusedCallResult]
     state.callable_thunk_return_layout_member_abis = state.seen_layout_variant_member_abis[
         state.callable_thunk_return_layout_seen_offset :
     ]
@@ -595,7 +624,8 @@ def run(state: _CallableStorageVerifyState) -> object:
             return_type=state.variant_type,
         )
         state.variant_func.return_callable_storage_abi = state.abis["variant"]
-        state.layout_codegen._declare_function(state.variant_func)  # pyright: ignore[reportPrivateUsage]  # gate 跨对象契约
+        # gate 跨对象契约
+        state.layout_codegen._declare_function(state.variant_func)  # pyright: ignore[reportPrivateUsage]
     state.function_variant_signature_abis = state.seen_layout_variant_abis[
         state.function_signature_seen_offset :
     ]
@@ -613,14 +643,17 @@ def run(state: _CallableStorageVerifyState) -> object:
             return_type=state.union_signature_type,
         )
         state.union_func.return_callable_storage_abi = state.union_signature_abi
-        state.layout_codegen._declare_function(state.union_func)  # pyright: ignore[reportPrivateUsage]  # gate 跨对象契约
+        # gate 跨对象契约
+        state.layout_codegen._declare_function(state.union_func)  # pyright: ignore[reportPrivateUsage]
     state.function_union_signature_abis = state.seen_layout_variant_abis[
         state.function_union_signature_seen_offset :
     ]
     state.support_probe = state.MirLowerer()
-    state.union_support_fast_path_ok = state.support_probe._type_supports_zero_cost_fast_path(  # pyright: ignore[reportPrivateUsage]  # gate 跨对象契约
+    # gate 跨对象契约
+    state.union_support_fast_path_ok = state.support_probe._type_supports_zero_cost_fast_path(  # pyright: ignore[reportPrivateUsage]
         state.union_signature_type
-    ) and state.support_probe._runtime_container_element_supports_zero_cost_fast_path(  # pyright: ignore[reportPrivateUsage]  # gate 跨对象契约
+    # gate 跨对象契约
+    ) and state.support_probe._runtime_container_element_supports_zero_cost_fast_path(  # pyright: ignore[reportPrivateUsage]
         state.union_signature_type
     )
     state.dict_values_view_type = state.HirUnresolvedType(name="dict.values")

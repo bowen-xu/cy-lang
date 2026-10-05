@@ -6657,3 +6657,7 @@ type-object methods、initialization、summary、named call 或 callable/index �
 `reportPrivateUsage` 注释放到上一行，保留同一窄规则与原因；另修复 `summary_index_field_writes` 两处括号式 contract
 位置。未改变任何推导、effect、iterator、call 或 summary 语义。全量 TypeFlow Ruff/BasedPyright `0/0/0`，TypeFlow
 全量单元 `2129 passed / 383 subtests`；全仓 strict 发现降至 `557`。剩余主要是长调用/属性表达式与 tools gate 脚本。
+
+2026-10-05 PRE-001 tools callable-storage gate reason-comment batch：`tools/compiler_gate_steps/callable_storage_verify_01..11.py`
+统一 gate 跨对象 contract 的 pyright 原因注释位置，未引入动态访问或改变 gate 状态流。tools gate Ruff/BasedPyright `0/0/0`，
+相关 gate 精准回归 `9 passed / 52 subtests`；全仓 strict 发现由 `557` 降至 `506`。

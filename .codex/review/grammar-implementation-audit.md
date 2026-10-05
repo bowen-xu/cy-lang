@@ -4762,3 +4762,6 @@ strict 发现降至 `669`。
 2026-10-05 PRE-001 TypeFlow cross-module reason-comment normalization：剩余 TypeFlow 手写模块的中文
 `reportPrivateUsage` 原因注释已统一到上一行，并修复两处 summary contract 位置；全量 Ruff/BasedPyright `0/0/0`、
 TypeFlow `2129 passed / 383 subtests`，全仓 strict 发现降至 `557`。剩余主要是长调用/属性表达式与 tools gate 脚本。
+
+2026-10-05 PRE-001 tools callable-storage gate reason-comment batch：gate step 的跨对象 pyright 原因注释已统一，相关
+Ruff/BasedPyright `0/0/0`、精准回归 `9 passed / 52 subtests`；全仓 strict 发现降至 `506`。
