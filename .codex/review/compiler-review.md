@@ -3887,6 +3887,19 @@ BasedPyright 将同一 suppression 判为 unnecessary。目标 compileall、Ruff
 compiler coding-standard `613 modules / 0 findings`，HIR/module structure 回归 `30 passed / 62 subtests`，提交 `f868f36c`。
 该批次只收口 semantic root 入口，`cyc/` 全仓签名/Unknown 债务继续列为未完成。
 
+### 2026-10-05 PRE-002 compiler semantic-root construction boundary
+
+将 `NameResolver`/`TypeInferrer` 的 Protocol-composed root 工厂提升到
+`cyc.hir.semantic_analysis`，供模块加载和 compiler post-inference 共同使用，消除重复的 abstract-class
+静态 workaround。compiler composition root 新增窄 `_new_mir_lowerer`/`_new_llvm_codegen` 工厂，集中保留
+运行时 MRO 的构造边界，同时保留 `cyc.compiler.MirLowerer`、`cyc.compiler.LLVMCodeGen` 的既有 patch seam。
+`_attach_typeflow_report_modules` 直接消费已收窄的 `tuple[HirModule, ...]`，module class 名称集合和 provider
+cache-key 输入也补齐类型边界；不改变 HIR→MIR→LLVM 顺序、provider cache 语义或 ABI。
+
+目标 compileall、Ruff、BasedPyright 均为 `0 errors / 0 warnings / 0 notes`；HIR/module structure 回归
+`30 passed / 62 subtests`，IR backend provider 回归 `6 passed`，提交 `91e075d5`。这只收口 root construction
+和当前静态类型问题，TypeInferrer/MirLowerer/LLVMCodeGen 的完整 feature-session 解耦与全仓最终 PRE-013 门禁仍未完成。
+
 ### 2026-10-05 PRE-010 TypeFlow summary/builtin long-method closure
 
 对 `typeflow` 中 summary/builtin/method/call/StopIteration 相关路径重新执行 AST 长函数审计；超过 100 行的剩余函数仅为

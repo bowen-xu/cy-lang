@@ -4473,3 +4473,9 @@ Unknown 诊断，不改变 name/type inference 顺序。compiler coding-standard
 2026-10-05 PRE-010 TypeFlow summary/builtin long-method closure：重新审计 summary/builtin/method/call/StopIteration
 相关模块后，未发现未拆分的多职责长总控；剩余超过 100 行函数均为已有单一职责 helper。TypeFlow 全量回归 `2147 passed /
 587 subtests`，该宏观长方法项已收口；composition-root 与全仓 BasedPyright 继续列为未完成。
+
+2026-10-05 PRE-002 semantic-root construction boundary：名称解析与类型推断 root 工厂统一置于
+`cyc.hir.semantic_analysis`；compiler 只通过窄 `_new_mir_lowerer`/`_new_llvm_codegen` 工厂创建 MIR/codegen
+composition root，并保留既有 `cyc.compiler` patch seam。该批次目标 compileall、Ruff、BasedPyright 均为 `0/0/0`，
+HIR/module structure `30 passed / 62 subtests`，IR backend provider `6 passed`，提交 `91e075d5`。这证明 root
+构造边界的静态类型问题已收口，但不将三大 facade 的完整职责 session 解耦误报为完成。

@@ -1,5 +1,13 @@
 # 人工 Review 前重构待办
 
+> 当前核对快照（2026-10-05，semantic-root typing batch 后）：实际勾选条目 `306 / 313`
+> （约 `97.8%`），剩余 7 项集中在 `cyc/` 余下签名/Unknown、TypeInferrer/MirLowerer/LLVMCodeGen
+> 的完整职责闭包、facade 自调用边界、tools lifecycle 拆分和手写 Python 全量 BasedPyright 门禁。
+> 本批将 NameResolver/TypeInferrer root 构造集中到 semantic-analysis factory，并在 compiler composition root
+> 集中 MIR/codegen 构造，同时保留 `cyc.compiler.MirLowerer`/`LLVMCodeGen` patch seam；目标 compileall、Ruff、
+> BasedPyright 均为 `0/0/0`，HIR/module structure `30 passed / 62 subtests`，IR backend provider `6 passed`，
+> 提交 `91e075d5`。全仓最终门禁仍未宣称完成。
+
 > 当前快照（2026-10-05）：实际勾选条目 `305 / 313`（约 `97.4%`）；本轮新增 summary iteration、type-object method
 > effects、user-method StopIteration、type-object identity refinement 与 tools gate seam 批次。TypeFlow 相关回归已全量
 > `2147 passed / 587 subtests`，`basedpyright tools` 为 `0 errors / 0 warnings / 0 notes`。剩余 8 项宏观架构/全仓类型门禁
