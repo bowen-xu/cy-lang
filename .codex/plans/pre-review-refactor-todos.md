@@ -6490,3 +6490,8 @@ facade/session 仍待完成。
 查询、lifecycle、metadata wrapper 与 dict cleanup 的重复 Protocol，直接消费公开 `VariantCodegenHost`，并补齐五个 cleanup
 职责 override；目标 compileall、Ruff、BasedPyright `0/0/0`，variant/MIR cleanup structure `25 passed / 51 subtests`。
 variant owned cleanup boundary 已收口，完整 codegen facade/session 仍待完成。
+
+2026-10-05 PRE-004 container runtime variant lifecycle host contract：`container_runtime_variant_lifecycle.py` 删除 variant
+destructor wrapper 的重复局部 Protocol，直接消费公开 `ContainerRuntimeHost`，并补齐 lifecycle/fallback override；目标
+compileall、Ruff、BasedPyright `0/0/0`，container/variant structure `17 passed / 31 subtests`。container variant lifecycle
+boundary 已收口，完整 codegen facade/session 仍待完成。

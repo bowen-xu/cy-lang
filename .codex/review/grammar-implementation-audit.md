@@ -4610,3 +4610,8 @@ class layout adjustment。目标 compileall、Ruff、BasedPyright `0/0/0`，memo
 lifecycle、metadata wrapper 与 dict cleanup 的重复局部 Protocol，直接使用公开 `VariantCodegenHost`；未修改 variant/class/
 container/tuple/array recursive ownership cleanup、callable metadata 投影或 destructor 顺序。目标 compileall、Ruff、
 BasedPyright `0/0/0`，variant/MIR cleanup structure `25 passed / 51 subtests`。
+
+2026-10-05 PRE-004 container runtime variant lifecycle host contract：container runtime variant lifecycle fragment 删除
+variant destructor wrapper 的重复局部 Protocol，直接使用公开 `ContainerRuntimeHost`；未修改 variant callback、byte fallback、
+ABI storage projection 或 builder restoration。目标 compileall、Ruff、BasedPyright `0/0/0`，container/variant structure
+`17 passed / 31 subtests`。

@@ -4097,3 +4097,10 @@ memory/storage structure `12 passed / 8 subtests`。
 Protocol，直接消费公开 `VariantCodegenHost`，并补齐五个 cleanup 职责的 override。variant/class/container/tuple/array
 递归 ownership cleanup、callable metadata 投影与 destructor 调用顺序保持不变；目标 compileall、Ruff、BasedPyright
 `0/0/0`，variant/MIR cleanup structure `25 passed / 51 subtests`。
+
+### 2026-10-05 PRE-004 container runtime variant lifecycle host contract
+
+`container_runtime_variant_lifecycle.py` 删除 variant destructor wrapper 构造所需的重复局部 Protocol，直接消费公开
+`ContainerRuntimeHost`，并补齐 dtor wrapper、tag/member pointer、hash/equality fallback 与 FNV byte-loop 职责的 override。
+variant callback、byte fallback、ABI storage projection 与 builder restoration 行为保持不变；目标 compileall、Ruff、
+BasedPyright `0/0/0`，container/variant structure `17 passed / 31 subtests`。

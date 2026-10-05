@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Protocol, cast
+from typing import cast, override
 
 from cyc.codegen.container_runtime_contracts import (
     ContainerIRFunctionLike,
@@ -25,65 +25,14 @@ from cyc.mir.callable_storage_abi import CallableStorageAbi
 __all__: list[str] = ["ContainerRuntimeVariantLifecycleMixin"]
 
 
-class _VariantDestructorWrapperHost(Protocol):
-    """声明 variant destructor wrapper 构造所需的 IR 与 cleanup 能力。"""
-
-    _builder: object
-    _func_cache: dict[str, object]
-    _int8: object
-    _void: object
-
-    def _variant_member_abi_suffix(
-        self,
-        member_callable_storage_abis: tuple[CallableStorageAbi | None, ...] | None,
-    ) -> str: ...
-    def _hash_type_key(self, hir_type: HirType) -> str: ...
-    def _ptr_to(self, typ: object) -> object: ...
-    def _fn_type(self, return_type: object, argument_types: list[object]) -> object: ...
-    def _create_function_from_type(
-        self,
-        name: str,
-        function_type: object,
-    ) -> ContainerIRFunctionLike: ...
-    def _set_linkage(self, value: object, linkage: str) -> None: ...
-    def _append_basic_block(self, function: object, name: str) -> object: ...
-    def _set_codegen_builder(self, builder: object) -> None: ...
-    def _ir_builder_at(self, block: object) -> object: ...
-    def _function_args(
-        self,
-        function: object,
-    ) -> tuple[ContainerIRValueLike, ...]: ...
-    def _llvm_variant_type(
-        self,
-        hir_type: HirType,
-        *,
-        member_callable_storage_abis: tuple[CallableStorageAbi | None, ...]
-        | None = None,
-    ) -> object: ...
-    def _bitcast(
-        self,
-        value: object,
-        target_type: object,
-        *,
-        name: str = "",
-    ) -> ContainerIRValueLike: ...
-    def _emit_variant_destroy_for_ptr(
-        self,
-        variant_ptr: ContainerIRValueLike,
-        variant_type: HirType,
-        *,
-        member_callable_storage_abis: tuple[CallableStorageAbi | None, ...]
-        | None = None,
-    ) -> None: ...
-    def _block_is_terminated(self, block: object | None = None) -> bool: ...
-    def _ret_void(self) -> object: ...
-
-
-class ContainerRuntimeVariantLifecycleMixin:
+class ContainerRuntimeVariantLifecycleMixin(  # pyright: ignore[reportImplicitAbstractClass]  # 宿主
+    ContainerRuntimeHost,
+):
     """生成 variant-family lifecycle callback 与 byte fallback。"""
 
+    @override
     def _dtor_wrapper_for_variant(
-        self: _VariantDestructorWrapperHost,
+        self,
         variant_type: HirVariantType | HirUnionType,
         *,
         member_callable_storage_abis: tuple[CallableStorageAbi | None, ...]
@@ -133,8 +82,9 @@ class ContainerRuntimeVariantLifecycleMixin:
         self._set_codegen_builder(saved_builder)
         return wrapper
 
+    @override
     def _load_variant_tag(
-        self: ContainerRuntimeHost,
+        self,
         variant_ptr: object,
         name: str,
     ) -> ContainerIRValueLike:
@@ -147,8 +97,9 @@ class ContainerRuntimeVariantLifecycleMixin:
         )
         return self._load(tag_ptr, name=name)
 
+    @override
     def _variant_member_i8_ptr(
-        self: ContainerRuntimeHost,
+        self,
         variant_ptr: object,
         member_type: HirType,
         name: str,
@@ -173,8 +124,9 @@ class ContainerRuntimeVariantLifecycleMixin:
         )
         return self._bitcast(member_ptr, self._ptr_to(self._int8), name=f"{name}_i8")
 
+    @override
     def _emit_hash_from_i8_ptr(
-        self: ContainerRuntimeHost,
+        self,
         raw_ptr: object,
         hir_type: HirType,
         name: str,
@@ -209,8 +161,9 @@ class ContainerRuntimeVariantLifecycleMixin:
             name,
         )
 
+    @override
     def _emit_eq_from_i8_ptr(
-        self: ContainerRuntimeHost,
+        self,
         left_raw: object,
         right_raw: object,
         hir_type: HirType,
@@ -250,8 +203,9 @@ class ContainerRuntimeVariantLifecycleMixin:
             name,
         )
 
+    @override
     def _emit_fnv_hash_bytes(
-        self: ContainerRuntimeHost,
+        self,
         data: object,
         length: object,
         name: str,
