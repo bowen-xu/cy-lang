@@ -6254,3 +6254,8 @@ session 和 composition-root 解耦仍列为未完成。
 2026-10-05 PRE-002 MIR list-membership override contract：为 `MirLowerer._lower_list_membership` 补充 `@override`，目标
 compileall、Ruff、BasedPyright 全绿，container integration `127 passed`，提交 `9122bec9`。其余 MIR fragment contract
 warning、lowering session 和 composition-root 解耦仍列为未完成。
+
+2026-10-05 PRE-002 MIR call/dependency host contracts：为 callable tracking、call expression 与 external dependency
+fragment 补充显式 host contract/override 和最小 protected-use 原因，目标 compileall、Ruff、BasedPyright 全绿，相关结构与
+container 回归 `144 passed / 117 subtests`，提交 `c0384c4f`。其余 MIR warning、lowering session 和 composition-root 解耦
+仍列为未完成。

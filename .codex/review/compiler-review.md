@@ -3772,3 +3772,10 @@ MIR/LLVM 行为。compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 no
 静态 contract 诊断；不改变 collaborator 路由、membership 语义或 ABI。compileall、Ruff、BasedPyright `0 errors / 0 warnings /
 0 notes` 与 container integration `127 passed` 通过，提交 `9122bec9`；其余 MIR fragment contract warning、lowering
 session 和 composition-root 解耦仍未完成。
+
+### 2026-10-05 PRE-002 MIR call/dependency host contracts
+
+为 `callable_tracking.py`、`expression_calls.py` 与 `function_external_dependency_types.py` 补充窄范围 host contract
+property/override 与跨职责 protected-use 原因，消除 5 条静态 warning；不改变 call/invoke、clean callable storage 或
+external dependency 分析语义。目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，相关结构与 container
+回归 `144 passed / 117 subtests` 通过，提交 `c0384c4f`；其余 MIR warning、lowering session 和 composition-root 解耦仍未完成。

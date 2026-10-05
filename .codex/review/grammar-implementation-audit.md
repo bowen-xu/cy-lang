@@ -4397,3 +4397,8 @@ assignment orchestration 的 3 个跨职责 host 边界已显式标注原因并�
 2026-10-05 PRE-002 MIR list-membership override contract：为 `MirLowerer._lower_list_membership` 补充 `@override`，
 消除 root wrapper 的静态 contract 诊断；compileall、Ruff、BasedPyright 全绿，container integration `127 passed`，提交
 `9122bec9`。该项不代表 MIR lowering session 或 composition-root 完成。
+
+2026-10-05 PRE-002 MIR call/dependency host contracts：为 callable tracking、call expression 和 external dependency
+fragment 补充显式 host contract/override 与最小 protected-use 原因，消除 5 条静态 warning；compileall、Ruff、BasedPyright
+全绿，相关结构与 container 回归 `144 passed / 117 subtests`，提交 `c0384c4f`。其余 MIR warning、lowering session 和
+composition-root 解耦继续列为未完成。
