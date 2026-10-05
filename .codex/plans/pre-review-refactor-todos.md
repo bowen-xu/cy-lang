@@ -9,6 +9,9 @@
 > 均为 `0/0/0`。未改变 raise/catch/finally、zero-cost EH、payload ownership、cleanup 或 ABI；完整 MirLowerer
 > collaborator 迁移与 PRE-013 全量门禁仍保持未完成。
 
+> 随后将 cleanup-range property 写回限定为单行静态 contract 例外；`basedpyright cyc/mir` 的真实 error 已降为 0，
+> 但该目录仍有既有 protected-use warning 库存，不能据此宣称全仓 BasedPyright 完成。
+
 > 当前核对快照（2026-10-05，semantic-root typing batch 后）：实际勾选条目 `306 / 313`
 > （约 `97.8%`），剩余 7 项集中在 `cyc/` 余下签名/Unknown、TypeInferrer/MirLowerer/LLVMCodeGen
 > 的完整职责闭包、facade 自调用边界、tools lifecycle 拆分和手写 Python 全量 BasedPyright 门禁。

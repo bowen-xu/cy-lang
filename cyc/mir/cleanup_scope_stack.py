@@ -104,7 +104,12 @@ class CleanupScopeStackLoweringMixin:
             if self._cleanup_owner_moved(entry.kind, allocation):
                 continue
             previous_context = self._active_cleanup_range_context
-            self._active_cleanup_range_context = (start, index)
+            # Protocol property is implemented by the session facade; this write
+            # temporarily narrows the cleanup range for recursive emission.
+            self._active_cleanup_range_context = (  # pyright: ignore[reportUninitializedInstanceVariable]
+                start,
+                index,
+            )
             try:
                 self._emit_cleanup_entry(entry)
             finally:
