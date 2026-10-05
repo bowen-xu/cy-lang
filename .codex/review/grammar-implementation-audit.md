@@ -20,6 +20,11 @@
 - `cyc/mir/membership.py` 新增显式 `MembershipExpressionLoweringHost`、`lower_membership_expr` 与 `lower_positive_membership_expr`；`MirLowerer` 移除 `MembershipExpressionLoweringMixin` 继承并保留窄 wrapper，兼容 mixin 不再参与 root MRO。
 - 目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`、compiler strict `613 modules / 0 findings`、feature ownership `0 findings`，MIR membership 精准回归 `1 passed`；not-in 反转及所有容器分派顺序保持不变，提交 `26a32e62`。
 
+### 2026-10-05 PRE-010 TypeFlow index assignability seam
+
+- `typeflow/engine_reference_assignment.py` 将 `_check_index_assignable` 的单一 receiver 类型分支抽为 `_check_index_assignable_for_type`；保留 slice、list/array/ref-like、cref、dict、set、tuple 与用户协议 fallback 的错误边界和顺序。
+- 目标 compileall、Ruff、BasedPyright 均通过，index/slice/tuple assignment 精准回归 `32 passed`，TypeFlow 全量 `2129 passed / 383 subtests`；本批次不改变 assignment、hashability 或 lvalue summary 语义，改动尚待独立提交。
+
 ### 2026-10-05 PRE-004 dict-view cleanup seam
 
 - `cyc/mir/dict_views.py` 将循环栈 cleanup 返回值显式消费，并用命名区分不参与 lowering 的 view type 参数；保留 dict view 借用、ownership、callable metadata 与 loop merge 顺序。

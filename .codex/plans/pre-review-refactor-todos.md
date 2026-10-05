@@ -20,6 +20,8 @@
 
 > 追加快照（2026-10-05）：MIR membership expression dispatch 已从 `MirLowerer` 继承链移为显式 `lower_membership_expr(host, ...)` 与 `lower_positive_membership_expr`，保留 not-in 反转和 array/list/tuple/dict-view/hash/sequence protocol 分派；compiler strict `613 modules / 0 findings`、feature ownership `0 findings`、MIR membership 精准回归 `1 passed`，提交 `26a32e62`，整体待办仍为 `302 / 310`。
 
+> 追加快照（2026-10-05）：TypeFlow `ReferenceAssignment._check_index_assignable` 已将单一 receiver 类型的 slice/sequence/dict/set/tuple 判定抽为 `_check_index_assignable_for_type`，保留协议 fallback、错误类型与判定顺序；目标 compileall、Ruff、BasedPyright 通过，精准回归 `32 passed`，TypeFlow 全量 `2129 passed / 383 subtests`，整体待办仍为 `302 / 310`。
+
 > 收口修正（2026-10-05）：调用展开计数器已改为显式 host collaborator，移除一处 pyright suppression；TypeFlow 方法依赖测试已对齐解耦后的非空图契约。两项精准回归 `12 passed / 42 subtests`，但最终全量门禁仍未完成。
 
 > MIR 批次进展（2026-10-05）：`MirLowerer` 已将四个已有 orchestrator 从兼容 mixin 继承链中提升为稳定协作者，root 仅保留显式 dispatch；MIR 全族 `281 passed / 247 subtests`，但 cleanup/EH/callable 等其余 lowering mixin 仍未完成全面迁移。
