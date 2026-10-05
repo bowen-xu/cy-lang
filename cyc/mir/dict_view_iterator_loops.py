@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Protocol, cast
+from typing import TYPE_CHECKING, Protocol, cast, override
 
 from cyc.hir.nodes import (
     HirCall,
@@ -40,6 +40,7 @@ if TYPE_CHECKING:
 
         _current_func: MirFunction
         @property
+        @override
         def _current_block(self) -> MirBasicBlock: ...
         @_current_block.setter
         def _current_block(self, value: MirBasicBlock) -> None: ...
@@ -54,6 +55,7 @@ if TYPE_CHECKING:
             value_type: HirType,
             error_message: str,
         ) -> list[tuple[str, HirType, str]]: ...
+        @override
         def _project_dict_value_callable_metadata(
             self,
             dict_var: MirVar | None,

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Protocol, cast
+from typing import TYPE_CHECKING, Protocol, cast, override
 
 from cyc.hir.nodes import (
     HirCall,
@@ -45,6 +45,7 @@ if TYPE_CHECKING:
 
         _loop_stack: list[CleanupLoopInfo]
         @property
+        @override
         def _current_block(self) -> MirBasicBlock: ...
         @_current_block.setter
         def _current_block(self, value: MirBasicBlock) -> None: ...

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Protocol, TypedDict
+from typing import TYPE_CHECKING, Protocol, TypedDict, override
 
 from cyc.hir.nodes import (
     HirArrayType,
@@ -46,6 +46,7 @@ class LifetimeArrayAllocationHost(LoweringHost, Protocol):
     """声明 array allocation lowering 所需的宿主能力。"""
 
     @property
+    @override
     def _current_block(self) -> MirBasicBlock: ...
     @_current_block.setter
     def _current_block(self, value: MirBasicBlock) -> None: ...

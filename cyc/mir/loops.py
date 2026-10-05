@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Protocol
+from typing import TYPE_CHECKING, Protocol, override
 
 from cyc.hir.nodes import (
     HirArrayType,
@@ -43,6 +43,7 @@ if TYPE_CHECKING:
 
         _current_func: MirFunction
         @property
+        @override
         def _current_block(self) -> MirBasicBlock: ...
         @_current_block.setter
         def _current_block(self, value: MirBasicBlock) -> None: ...

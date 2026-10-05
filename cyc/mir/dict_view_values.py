@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Protocol
+from typing import TYPE_CHECKING, Protocol, override
 
 from cyc.hir.nodes import HirDictType, HirType, HirUnresolvedType
 from cyc.mir.callable_storage_abi import CallableStorageAbi
@@ -23,6 +23,7 @@ class DictViewValueLoweringHost(LoweringHost, Protocol):
     """声明 dict view 元素物化所需的宿主能力。"""
 
     @property
+    @override
     def _current_block(self) -> MirBasicBlock: ...
     @_current_block.setter
     def _current_block(self, value: MirBasicBlock) -> None: ...
@@ -37,6 +38,7 @@ class DictViewValueLoweringHost(LoweringHost, Protocol):
         dict_callable_storage_abi: CallableStorageAbi | None,
     ) -> CallableStorageAbi | None: ...
 
+    @override
     def _project_dict_value_callable_metadata(
         self,
         dict_var: MirVar | None,
