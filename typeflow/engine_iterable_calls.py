@@ -67,6 +67,76 @@ class _IterableCallsHost(Protocol):
     _print_keyword_marker_value: Callable[..., AbstractValue | None]
 
 
+def _materialize_iterable_to_list_entries(
+    host: _IterableCallsHost,
+    name: str,
+    iterable: AbstractValue,
+    result: AbstractValue,
+    key: AbstractValue | None,
+    reverse: bool | None,
+    call_site: str | None,
+) -> AbstractValue:
+    """Materialize sorted/reversed iterable entries and ownership facts."""
+
+    static_entries = host._static_iterable_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    dynamic_entries_from_sized_iterable = host._dynamic_entries_from_sized_iterable  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    values_local_ref_targets = host._values_local_ref_targets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    values_contained_object_ids = host._values_contained_object_ids  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    static_list_sort_entries_by_key = host._static_list_sort_entries_by_key  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    static_list_sort_entries = host._static_list_sort_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    entries = static_entries(iterable)
+    if entries is None:
+        dynamic_entries = dynamic_entries_from_sized_iterable(iterable, name)
+        if dynamic_entries is not None:
+            return replace(
+                result,
+                local_ref_targets=values_local_ref_targets(dynamic_entries),
+                contained_object_ids=values_contained_object_ids(dynamic_entries),
+                const_value=dynamic_entries,
+            )
+        return result
+    original_entries = entries
+    if name == "reversed":
+        entries = tuple(reversed(entries))
+    elif reverse is None:
+        return replace(
+            result,
+            local_ref_targets=values_local_ref_targets(entries),
+            contained_object_ids=values_contained_object_ids(entries),
+            const_value=UNKNOWN_CONST,
+        )
+    elif key is not None:
+        entries = static_list_sort_entries_by_key(
+            entries,
+            key,
+            TypeEnv(),
+            reverse=reverse,
+            call_site=call_site,
+        )
+        if entries is None:
+            return replace(
+                result,
+                local_ref_targets=values_local_ref_targets(original_entries),
+                contained_object_ids=values_contained_object_ids(original_entries),
+                const_value=UNKNOWN_CONST,
+            )
+    else:
+        entries = static_list_sort_entries(entries, reverse=reverse)
+        if entries is None:
+            return replace(
+                result,
+                local_ref_targets=values_local_ref_targets(original_entries),
+                contained_object_ids=values_contained_object_ids(original_entries),
+                const_value=UNKNOWN_CONST,
+            )
+    return replace(
+        result,
+        local_ref_targets=values_local_ref_targets(entries),
+        contained_object_ids=values_contained_object_ids(entries),
+        const_value=entries,
+    )
+
+
 class IterableCalls:
     """推导 iterable-to-list、next、bool reduction 和 sum。"""
 
@@ -177,12 +247,6 @@ class IterableCalls:
         check_higher_order_callable_accepts_all = self._check_higher_order_callable_accepts_all  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         infer_invoke_with_values = self._infer_invoke_with_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         check_orderable_candidates = self._check_orderable_candidates  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_iterable_entries = self._static_iterable_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        dynamic_entries_from_sized_iterable = self._dynamic_entries_from_sized_iterable  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        values_local_ref_targets = self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        values_contained_object_ids = self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_list_sort_entries_by_key = self._static_list_sort_entries_by_key  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_list_sort_entries = self._static_list_sort_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if name == "sorted":
             iterable, key, reverse_arg = sorted_key_reverse_args(args)
             reverse = False
@@ -218,57 +282,14 @@ class IterableCalls:
                 call_site=f"{call_site or name}:key",
             )
             check_orderable_candidates(f"{name} key", (key_value,))
-        entries = static_iterable_entries(iterable)
-        if entries is None:
-            dynamic_entries = dynamic_entries_from_sized_iterable(iterable, name)
-            if dynamic_entries is not None:
-                return replace(
-                    result,
-                    local_ref_targets=values_local_ref_targets(dynamic_entries),
-                    contained_object_ids=values_contained_object_ids(dynamic_entries),
-                    const_value=dynamic_entries,
-                )
-            return result
-        if name == "reversed":
-            entries = tuple(reversed(entries))
-        elif reverse is None:
-            return replace(
-                result,
-                local_ref_targets=values_local_ref_targets(entries),
-                contained_object_ids=values_contained_object_ids(entries),
-                const_value=UNKNOWN_CONST,
-            )
-        elif key is not None:
-            sorted_entries = static_list_sort_entries_by_key(
-                entries,
-                key,
-                TypeEnv(),
-                reverse=reverse,
-                call_site=call_site,
-            )
-            if sorted_entries is None:
-                return replace(
-                    result,
-                    local_ref_targets=values_local_ref_targets(entries),
-                    contained_object_ids=values_contained_object_ids(entries),
-                    const_value=UNKNOWN_CONST,
-                )
-            entries = sorted_entries
-        else:
-            sorted_entries = static_list_sort_entries(entries, reverse=reverse)
-            if sorted_entries is None:
-                return replace(
-                    result,
-                    local_ref_targets=values_local_ref_targets(entries),
-                    contained_object_ids=values_contained_object_ids(entries),
-                    const_value=UNKNOWN_CONST,
-                )
-            entries = sorted_entries
-        return replace(
+        return _materialize_iterable_to_list_entries(
+            self,
+            name,
+            iterable,
             result,
-            local_ref_targets=values_local_ref_targets(entries),
-            contained_object_ids=values_contained_object_ids(entries),
-            const_value=entries,
+            key,
+            reverse,
+            call_site,
         )
 
     def _infer_next_call(self: _IterableCallsHost, args: list[AbstractValue]) -> AbstractValue:

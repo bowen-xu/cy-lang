@@ -3560,3 +3560,11 @@ ownership `0 findings`；其余 lowering mixin/session 解耦仍未完成。
 `_MultiSourceDictState` 与 `_merge_multi_source_dict_source`，入口由 105 行降至 25 行；保持 source fail-closed、
 hashability、dynamic-key 不可匹配判断、静态覆盖顺序与 `UNKNOWN_CONST` fallback。目标 compileall、Ruff、BasedPyright
 `0 errors / 0 warnings / 0 notes`，完整 TypeFlow `2129 passed / 383 subtests`；summary/builtin 其余大方法仍未全部收口。
+
+### 2026-10-05 PRE-010 TypeFlow iterable-to-list materialization
+
+`engine_iterable_calls.py::_infer_iterable_to_list_call` 中的静态 entries、sized-iterable fallback、
+reversed/sorted/key 排序与 ownership facts 已迁入 `_materialize_iterable_to_list_entries`，入口由 109 行降至 60 行；
+保持 `sorted` 参数校验、key invoke、orderable 检查、动态长度 fallback 与 unknown const 语义。目标 compileall、Ruff、
+BasedPyright `0 errors / 0 warnings / 0 notes`，完整 TypeFlow `2129 passed / 383 subtests`；summary/builtin 其余
+大方法仍未全部收口。

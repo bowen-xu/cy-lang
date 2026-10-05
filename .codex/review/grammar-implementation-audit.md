@@ -4181,3 +4181,9 @@ compiler strict 与 feature ownership 全绿；其余 lowering mixin/session 解
 多 source dict 构造器的 type join、ownership 事实、静态 prefix/dynamic key 合并已迁入显式状态对象与 source helper，
 入口由 105 行降至 25 行；source fail-closed、hashability、dynamic-key 不可匹配、静态覆盖顺序和 `UNKNOWN_CONST`
 fallback 保持不变。目标静态检查与完整 TypeFlow `2129 passed / 383 subtests` 通过；summary/builtin 其余大方法仍待处理。
+
+### 2026-10-05 TypeFlow iterable-to-list materialization
+
+iterable-to-list builtin 的静态 entries、sized-iterable fallback、reversed/sorted/key 排序和 ownership facts 已抽为
+独立 materialization helper，入口由 109 行降至 60 行；参数校验、key invoke、orderable 检查和 unknown const 行为
+保持不变。目标静态检查与完整 TypeFlow `2129 passed / 383 subtests` 通过；summary/builtin 其余大方法仍待处理。

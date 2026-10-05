@@ -6101,6 +6101,12 @@ PRE-010 summary/builtin 其余大方法仍未全部收口。
 目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，完整 TypeFlow `2129 passed / 383 subtests`；
 PRE-010 summary/builtin 其余大方法仍未全部收口。
 
+2026-10-05 PRE-010 TypeFlow iterable-to-list materialization：将 `engine_iterable_calls.py::_infer_iterable_to_list_call`
+中的静态 entries、sized-iterable fallback、reversed/sorted/key 排序与 ownership facts 迁入
+`_materialize_iterable_to_list_entries`，入口由 109 行降至 60 行；保持 `sorted` 参数校验、key invoke、orderable
+检查、动态长度 fallback 与 unknown const 语义。目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，
+完整 TypeFlow `2129 passed / 383 subtests`；PRE-010 summary/builtin 其余大方法仍未全部收口。
+
 2026-10-05 PRE-004 MIR tuple-membership collaborator boundary：将 tuple membership 的扫描、单元素比较与可比较性
 判断迁为显式 `TupleMembershipLoweringHost` functions；`MirLowerer` 移除 `TupleMembershipLoweringMixin` 继承并仅
 保留窄 wrappers，兼容 mixin 导出继续委托。保持异质 tuple 跳过规则、tuple element metadata、比较顺序与 MIR/LLVM
