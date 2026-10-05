@@ -141,23 +141,9 @@ class ExpressionNameResolutionMixin(_ExpressionNameResolutionHostBase):
             for element in expr.elements:
                 self._resolve_expr(element)
         elif isinstance(expr, HirGenericClassConsExpr):
-            target = self._current_scope.lookup(expr.class_name)
-            if target:
-                expr.resolved_def = target
-            for type_arg in expr.type_args:
-                self._resolve_type_exprs(type_arg)
-            for arg in expr.args:
-                self._resolve_expr(arg)
-            for arg in expr.kwargs.values():
-                self._resolve_expr(arg)
-            for arg in expr.kw_unpack_args:
-                self._resolve_expr(arg)
+            self._resolve_generic_class_cons_expr(expr)
         elif isinstance(expr, HirGenericClassTypeObjectExpr):
-            target = self._current_scope.lookup(expr.class_name)
-            if target:
-                expr.resolved_def = target
-            for type_arg in expr.type_args:
-                self._resolve_type_exprs(type_arg)
+            self._resolve_generic_class_type_object_expr(expr)
         elif isinstance(expr, HirLiteral):
             pass
         elif isinstance(expr, HirTernary):
@@ -192,19 +178,50 @@ class ExpressionNameResolutionMixin(_ExpressionNameResolutionHostBase):
             self._resolve_type_exprs(expr.target_type)
             self._resolve_expr(expr.value)
         elif isinstance(expr, HirNewExpr):
-            self._resolve_type_exprs(expr.target_type)
-            if expr.placement is not None:
-                self._resolve_expr(expr.placement)
-            for arg in expr.args:
-                self._resolve_expr(arg)
-            for arg in expr.kwargs.values():
-                self._resolve_expr(arg)
-            for arg in expr.kw_unpack_args:
-                self._resolve_expr(arg)
+            self._resolve_new_expr(expr)
         elif isinstance(expr, (HirIsinstance, HirTypeExpr)):
             self._resolve_expr(expr.expr)
         elif isinstance(expr, HirHasattr):
             self._resolve_expr(expr.obj)
+
+    def _resolve_generic_class_cons_expr(self, expr: HirGenericClassConsExpr) -> None:
+        """解析泛型 class constructor 的名称、类型参数和实参。"""
+
+        target = self._current_scope.lookup(expr.class_name)
+        if target:
+            expr.resolved_def = target
+        for type_arg in expr.type_args:
+            self._resolve_type_exprs(type_arg)
+        for arg in expr.args:
+            self._resolve_expr(arg)
+        for arg in expr.kwargs.values():
+            self._resolve_expr(arg)
+        for arg in expr.kw_unpack_args:
+            self._resolve_expr(arg)
+
+    def _resolve_generic_class_type_object_expr(
+        self, expr: HirGenericClassTypeObjectExpr
+    ) -> None:
+        """解析泛型 class type-object 的名称和类型参数。"""
+
+        target = self._current_scope.lookup(expr.class_name)
+        if target:
+            expr.resolved_def = target
+        for type_arg in expr.type_args:
+            self._resolve_type_exprs(type_arg)
+
+    def _resolve_new_expr(self, expr: HirNewExpr) -> None:
+        """解析 new 表达式的目标类型、placement 和调用参数。"""
+
+        self._resolve_type_exprs(expr.target_type)
+        if expr.placement is not None:
+            self._resolve_expr(expr.placement)
+        for arg in expr.args:
+            self._resolve_expr(arg)
+        for arg in expr.kwargs.values():
+            self._resolve_expr(arg)
+        for arg in expr.kw_unpack_args:
+            self._resolve_expr(arg)
 
     def _resolve_type_exprs(self, typ: HirType | None) -> None:
         if typ is None:
