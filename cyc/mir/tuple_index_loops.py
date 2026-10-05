@@ -300,7 +300,7 @@ class TupleIndexLoopLoweringMixin:
             )
         ):
             return None
-        child_abis = []
+        child_abis: list[CallableStorageAbi | None] = []
         for index, elem_type in enumerate(tuple_type.elements):
             if not self._types_match(elem_type, target_type):
                 return None
