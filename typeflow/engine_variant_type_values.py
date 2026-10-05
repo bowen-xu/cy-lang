@@ -42,6 +42,7 @@ class _VariantTypeValuesHost(Protocol):
     _substitute_declared_write_annotations: Callable[..., dict[object, str]]
     _substitute_declared_return_field_specs: Callable[..., dict[str, object]]
     _substitute_declared_global_write_annotations: Callable[..., dict[str, str]]
+    _substitute_function_write_annotations: Callable[..., FunctionDef]
     _is_ref_like_type: Callable[..., bool]
     _class_type_arg_bindings: Callable[..., dict[str, str]]
     _resolve_import_alias_name: Callable[..., str]
@@ -157,6 +158,29 @@ class VariantTypeValues:
             return function
         substitute_annotation = self._substitute_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         substitute_ir_type_annotations = self._substitute_ir_type_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        substituted = replace(
+            function,
+            params=tuple(
+                replace(
+                    param,
+                    annotation=substitute_annotation(param.annotation, bindings),
+                )
+                for param in function.params
+            ),
+            body=tuple(substitute_ir_type_annotations(stmt, bindings) for stmt in function.body),
+            return_annotation=substitute_annotation(function.return_annotation, bindings),
+            generic_bindings={**function.generic_bindings, **bindings},
+        )
+        substitute_function_write_annotations = (
+            self._substitute_function_write_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        )
+        return substitute_function_write_annotations(substituted, bindings)
+
+    def _substitute_function_write_annotations(
+        self: _VariantTypeValuesHost,
+        function: FunctionDef,
+        bindings: dict[str, str],
+    ) -> FunctionDef:
         substitute_declared_field_write_annotations = (
             self._substitute_declared_field_write_annotations
         )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
@@ -170,16 +194,6 @@ class VariantTypeValues:
         )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         return replace(
             function,
-            params=tuple(
-                replace(
-                    param,
-                    annotation=substitute_annotation(param.annotation, bindings),
-                )
-                for param in function.params
-            ),
-            body=tuple(substitute_ir_type_annotations(stmt, bindings) for stmt in function.body),
-            return_annotation=substitute_annotation(function.return_annotation, bindings),
-            generic_bindings={**function.generic_bindings, **bindings},
             declared_param_field_writes=substitute_declared_field_write_annotations(
                 function.declared_param_field_writes,
                 bindings,
