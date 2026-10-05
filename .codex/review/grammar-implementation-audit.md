@@ -4708,3 +4708,5 @@ compileall、Ruff、BasedPyright `0/0/0`，TypeFlow 全量单元 `2129 passed / 
 2026-10-05 PRE-001 TypeFlow callable/expected stop-iteration/primitive batch：三个 TypeFlow 模块的 host-contract 长
 赋值已按职责边界折行；未改变 callable/StopIteration、expected-expression 或 primitive method 分派。目标 compileall、Ruff、
 BasedPyright `0/0/0`，TypeFlow 全量单元 `2129 passed / 383 subtests`；全仓 strict 发现降至 `3,879`。
+
+该批次已提交为 `2165c36c`；剩余 TypeFlow/tools 长行与 composition-root 解耦仍未完成。

@@ -6594,3 +6594,6 @@ facade/session 仍待完成。
 `engine_expression_stop_iteration.py` 与 `engine_primitive_methods.py` 的跨职责 host-contract 赋值完成括号折行；未改变
 callable/StopIteration、expected-expression 或 primitive method 分派。目标模块 compileall、Ruff、BasedPyright `0/0/0`，
 TypeFlow 全量单元 `2129 passed / 383 subtests`；全仓 strict 发现由 `4042` 降至 `3879`。
+
+2026-10-05 PRE-001 TypeFlow callable/expected stop-iteration/primitive batch 已完成并验证；本条记录对应提交
+`2165c36c`，其余 TypeFlow/tools 长行与 composition-root 解耦继续保留为未完成项。
