@@ -3967,6 +3967,14 @@ BasedPyright 全绿，set structure 回归 `6 passed / 6 subtests`，提交 `724
 `reportUnusedCallResult`，不改变 dict element/value metadata、ownership、runtime opcode 分派或 ABI。目标 compileall、
 Ruff、BasedPyright 全绿，dict structure 回归 `6 passed / 8 subtests`，提交 `33202d12`。
 
+### 2026-10-05 PRE-011 compiler gate completion assembly
+
+`tools/compiler_gate_combine.py` 将输入 aggregation、mainline evidence verification、completion assessment 和 command
+payload serialization 拆为独立 helper；`combine_gate_summary` 只保留 orchestration，保持 fail-closed 缺失/重复/schema
+判定、remaining-track evidence、full-goal 字段和 JSON 结构不变。目标 compileall、Ruff、BasedPyright 全绿，combine gate
+精准回归 `31 passed / 20 subtests`，提交 `4ea4e315`。tools gate 其他 reader/prepare/verify/schema/workspace lifecycle
+分片仍需继续审计。
+
 ### 2026-10-05 PRE-010 TypeFlow summary/builtin long-method closure
 
 对 `typeflow` 中 summary/builtin/method/call/StopIteration 相关路径重新执行 AST 长函数审计；超过 100 行的剩余函数仅为

@@ -45,6 +45,11 @@
 > 返回值，保持 set metadata/ownership 和 runtime dispatch 不变；set structure 回归 `6 passed / 6 subtests`，compileall、
 > Ruff、BasedPyright `0/0/0`，提交 `724aef77`。
 
+> 追加快照（2026-10-05）：`tools/compiler_gate_combine.py` 将 gate aggregation、mainline evidence、completion
+> assessment 和 command payload 组装拆为独立职责 helper，保留 fail-closed 字段和 full-goal 判定；目标 compileall、
+> Ruff、BasedPyright `0/0/0`，combine gate 精准回归 `31 passed / 20 subtests`，提交 `4ea4e315`。tools 其余
+> lifecycle fragments 仍待完整复核。
+
 > 追加快照（2026-10-05）：`cyc/codegen/dict_container_instruction_dispatch.py` 显式消费 6 个 MIR binding helper
 > 返回值，保持 dict metadata/ownership 和 runtime dispatch 不变；dict structure 回归 `6 passed / 8 subtests`，compileall、
 > Ruff、BasedPyright `0/0/0`，提交 `33202d12`。

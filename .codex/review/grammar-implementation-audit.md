@@ -4519,3 +4519,7 @@ Protocol 并清除 5 条 protected-use warning；compileall、Ruff、BasedPyrigh
 2026-10-05 PRE-002 dict codegen result-consumption boundary：显式消费 6 个 dict binding helper 返回值，清除同数
 `reportUnusedCallResult`；compileall、Ruff、BasedPyright `0/0/0`，dict structure 回归 `6 passed / 8 subtests`，提交
 `33202d12`。
+
+2026-10-05 PRE-011 compiler gate completion assembly：combine gate 的 aggregation、evidence、completion assessment 和
+command payload 已按职责拆分，保留 fail-closed 证据结构；compileall、Ruff、BasedPyright `0/0/0`，精准回归
+`31 passed / 20 subtests`，提交 `4ea4e315`。tools 其他 lifecycle fragments 仍列为未完成。
