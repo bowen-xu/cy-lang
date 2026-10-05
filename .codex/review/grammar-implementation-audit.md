@@ -4888,3 +4888,6 @@ destructure、target storage、overwrite cleanup 与 callable metadata 行为；
 2026-10-06 MIR override warning closure：`MirLowerer` 的 `del`、`new`、变量声明入口已具备准确 override 标注，variable
 host contract 的单处静态兼容诊断保留窄规则与中文原因；目标文件 BasedPyright/Ruff/compileall 全绿。MIR 全目录仍有
 `1615` 条 protected-use/unused-parameter warning，属于结构性 root/session 待办，未宣称规范债务全部完成。
+2026-10-06 for-loop dispatch seam：`for` 入口已由 `LoopLoweringOrchestrator` 显式转发，使用公开 `LoopLoweringHost` contract；
+range、容器、iterator、sequence protocol 与 cleanup 行为保持，相关回归 `573 passed / 4 subtests`。具体 loop fragments 仍依赖
+兼容 mixin，完整 session/state owner 迁移继续列为未完成。

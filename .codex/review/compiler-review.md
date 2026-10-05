@@ -4500,3 +4500,10 @@ compileall、Ruff、目标 BasedPyright error gate 通过，scope/container 回�
 为 `MirLowerer` 的 `del`、`new` 和变量声明 dispatch wrapper 补齐实际 `@override`，并将 variable mixin 窄 host contract 的
 类型诊断限制在带中文原因的局部 pyright suppression。目标文件 compileall、Ruff、BasedPyright 均为 0；MIR 全目录 warning 从
 `1618` 降至 `1615`，剩余 protected-use/unused-parameter 属于尚未完成的 root/session 架构库存。
+
+### 2026-10-06 PRE-004 for-loop dispatch seam
+
+为 `for` 语法单元增加 `LoopLoweringOrchestrator` 和公开 `LoopLoweringHost` contract，`MirLowerer` 仅通过 `_lower_for` 显式
+forwarding；range、容器、iterator、sequence protocol 的具体 lowering kernel 保持不变。compileall、Ruff、目标 BasedPyright
+error gate 通过，scope/container/vref 回归 `573 passed / 4 subtests`；该入口 seam 不等同于 loop fragments 或完整
+MirLowerer session migration 已完成。

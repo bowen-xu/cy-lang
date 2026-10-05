@@ -6783,3 +6783,7 @@ protected-use 库存、完整 composition-root/session 迁移和 PRE-013 最终�
 > `@override`，并将 variable mixin 的窄 host contract warning 收窄为带中文原因的局部 pyright 规则。目标文件
 > compileall、Ruff、BasedPyright `0/0/0`；MIR 全目录 warning 由 `1618` 降至 `1615`，剩余主要是 protected-use/unused
 > parameter 架构库存，未将其误报为已清零。
+> 2026-10-06 PRE-004 for-loop dispatch seam：为 `for` 语法单元增加 `LoopLoweringOrchestrator` 与公开
+> `LoopLoweringHost` contract，root 只负责显式 `_lower_for` forwarding；range、list/array/dict/set/tuple、iterator 与
+> sequence-protocol 内核保持原有分派、scope、cleanup 和 loop-state 语义。目标 compileall、Ruff、BasedPyright error gate 通过，
+> scope/container/vref 回归 `573 passed / 4 subtests`；完整 loop fragment 拆分与 MirLowerer session migration 仍未完成。
