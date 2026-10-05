@@ -6146,3 +6146,10 @@ integration `127 passed` 通过；其余 lowering mixin/session 与 composition-
 reference、ExceptionRecord 与顺序分派；保持 storage variance、soft interface、interface constraint 和递归
 assignability 语义。compileall、Ruff、目标 BasedPyright 无新增错误，完整 TypeFlow `2129 passed / 383 subtests`
 通过；PRE-010 summary/builtin 剩余大方法和 composition-root 解耦仍未完成。
+
+2026-10-05 PRE-010 TypeFlow lazy bool-reduction plan：将 `_apply_lazy_iterator_static_bool_reduction_effect` 的
+普通 plan 执行、pending tail、cursor 更新与 ownership facts 装配迁为 `_apply_lazy_iterator_static_bool_reduction_plan`；
+入口保留 effect 批次收集、StopIteration-only 分支与 plan join。保持 bool evaluation 顺序、exhaustion/prefix 语义、
+lazy effect advancement、动态 tail 与 iterator replacement 行为。compileall、Ruff、BasedPyright `0 errors / 0 warnings /
+0 notes` 与完整 TypeFlow `2129 passed / 383 subtests` 通过；PRE-010 summary/builtin 剩余大方法和 composition-root
+解耦仍未完成。

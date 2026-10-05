@@ -4212,3 +4212,10 @@ ownership、contains 精准回归和 container integration 全部通过；三大
 type assignability 入口已按 variant/union、直接 shape、named class/interface 三类职责拆分；storage variance、
 soft interface、interface constraint 和递归 assignability 行为保持一致。compileall、Ruff、BasedPyright 无新增
 错误，TypeFlow `2129 passed / 383 subtests` 通过；该批次不代表 TypeFlow 全部大方法或三大 composition root 已完成。
+
+### 2026-10-05 TypeFlow lazy bool-reduction plan
+
+lazy bool-reduction 的普通 plan 已迁为显式 helper，原入口只负责批次收集、StopIteration-only 分支和 branch join；
+bool 顺序、prefix/exhaustion、dynamic tail、lazy effect advancement 与 ownership metadata 保持一致。compileall、
+Ruff、BasedPyright `0 errors / 0 warnings / 0 notes` 与 TypeFlow `2129 passed / 383 subtests` 通过；其余 TypeFlow
+大方法和三大 composition root 仍未全部完成。

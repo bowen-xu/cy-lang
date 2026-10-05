@@ -4,6 +4,7 @@ from __future__ import annotations
 
 __all__ = ["BoolReductionEffects"]
 
+from collections.abc import Callable
 from dataclasses import replace
 from typing import Protocol
 
@@ -93,6 +94,103 @@ class _BoolReductionEffectsHost(Protocol):
     def _advance_lazy_iterator_effects_by_count(
         self, *args: object, **kwargs: object
     ) -> tuple[LazyIteratorEffect, ...]: ...
+
+
+def _apply_lazy_iterator_static_bool_reduction_plan(
+    *,
+    name: str,
+    iterator_expr: Expr,
+    iterator: AbstractValue,
+    effect: LazyIteratorEffect,
+    env: TypeEnv,
+    entries: tuple[AbstractValue, ...],
+    batches: tuple[tuple[tuple[AbstractValue, ...], ...], ...],
+    count: int,
+    include_exhaustion: bool,
+    prefix_mode: bool,
+    apply_batch: Callable[..., TypeEnv],
+    apply_bool: Callable[..., TypeEnv],
+    apply_effect: Callable[..., TypeEnv],
+    after_pending: Callable[..., LazyIteratorEffect],
+    element_type_set: Callable[..., TypeSet],
+    advance_by_count: Callable[..., tuple[LazyIteratorEffect, ...]],
+    replace_prefix: Callable[..., AbstractValue],
+    local_refs: Callable[..., frozenset[str]],
+    contained_ids: Callable[..., frozenset[str]],
+    assign_static: Callable[..., TypeEnv],
+) -> TypeEnv:
+    """应用一个普通 bool-reduction plan 并更新 iterator cursor。"""
+
+    current = env
+    for index, batch in enumerate(batches[:count]):
+        current = apply_batch(
+            iterator_expr,
+            effect,
+            current,
+            batch,
+            next_source=True,
+        )
+        current = apply_bool(
+            Literal(index),
+            entries[index],
+            current,
+            call_site=f"lazy:{effect.kind}:bool-reduction{index}",
+        )
+    if include_exhaustion and effect.stop_arg_groups:
+        current = apply_batch(
+            iterator_expr,
+            effect,
+            current,
+            effect.stop_arg_groups,
+            next_source=True,
+        )
+    if include_exhaustion and prefix_mode and effect.pending_arg_groups:
+        current = apply_batch(
+            iterator_expr,
+            effect,
+            current,
+            effect.pending_arg_groups,
+            next_source=True,
+        )
+        current = apply_effect(
+            iterator_expr,
+            after_pending(effect),
+            current,
+            next_source=True,
+        )
+        dynamic_item = AbstractValue.from_type_set(
+            element_type_set(iterator),
+            origin=f"{name} dynamic tail item",
+        )
+        current = apply_bool(
+            Literal(len(entries)),
+            dynamic_item,
+            current,
+            call_site=f"lazy:{effect.kind}:bool-reduction-dynamic",
+        )
+    consumed = len(entries) if include_exhaustion else count
+    remaining = entries[consumed:]
+    lazy_iterator_effects = advance_by_count(iterator.lazy_iterator_effects, consumed)
+    if include_exhaustion and prefix_mode:
+        lazy_iterator_effects = tuple(
+            after_pending(lazy_effect) for lazy_effect in lazy_iterator_effects
+        )
+    updated_iterator = (
+        replace_prefix(
+            iterator,
+            remaining,
+            lazy_iterator_effects=lazy_iterator_effects if prefix_mode or remaining else (),
+        )
+        if prefix_mode
+        else replace(
+            iterator,
+            const_value=("iter_static", remaining),
+            local_ref_targets=local_refs(remaining),
+            contained_object_ids=contained_ids(remaining),
+            lazy_iterator_effects=lazy_iterator_effects if remaining else (),
+        )
+    )
+    return assign_static(iterator_expr, updated_iterator, current)
 
 
 class BoolReductionEffects:
@@ -333,79 +431,28 @@ class BoolReductionEffects:
                 )
                 branch = branch.join(stopped, max_members=self.max_variant_members)
                 continue
-            current = env
-            for index, batch in enumerate(batches[:count]):
-                current = apply_batch(
-                    iterator_expr,
-                    effect,
-                    current,
-                    batch,
-                    next_source=True,
-                )
-                current = apply_bool(
-                    Literal(index),
-                    entries[index],
-                    current,
-                    call_site=f"lazy:{effect.kind}:bool-reduction{index}",
-                )
-            if include_exhaustion and effect.stop_arg_groups:
-                current = apply_batch(
-                    iterator_expr,
-                    effect,
-                    current,
-                    effect.stop_arg_groups,
-                    next_source=True,
-                )
-            if include_exhaustion and prefix_mode and effect.pending_arg_groups:
-                current = apply_batch(
-                    iterator_expr,
-                    effect,
-                    current,
-                    effect.pending_arg_groups,
-                    next_source=True,
-                )
-                current = apply_effect(
-                    iterator_expr,
-                    after_pending(effect),
-                    current,
-                    next_source=True,
-                )
-                dynamic_item = AbstractValue.from_type_set(
-                    element_type_set(iterator),
-                    origin=f"{name} dynamic tail item",
-                )
-                current = apply_bool(
-                    Literal(len(entries)),
-                    dynamic_item,
-                    current,
-                    call_site=f"lazy:{effect.kind}:bool-reduction-dynamic",
-                )
-            consumed = len(entries) if include_exhaustion else count
-            remaining = entries[consumed:]
-            lazy_iterator_effects = advance_by_count(
-                iterator.lazy_iterator_effects,
-                consumed,
+            current = _apply_lazy_iterator_static_bool_reduction_plan(
+                name=name,
+                iterator_expr=iterator_expr,
+                iterator=iterator,
+                effect=effect,
+                env=env,
+                entries=entries,
+                batches=batches,
+                count=count,
+                include_exhaustion=include_exhaustion,
+                prefix_mode=prefix_mode,
+                apply_batch=apply_batch,
+                apply_bool=apply_bool,
+                apply_effect=apply_effect,
+                after_pending=after_pending,
+                element_type_set=element_type_set,
+                advance_by_count=advance_by_count,
+                replace_prefix=replace_prefix,
+                local_refs=local_refs,
+                contained_ids=contained_ids,
+                assign_static=assign_static,
             )
-            if include_exhaustion and prefix_mode:
-                lazy_iterator_effects = tuple(
-                    after_pending(lazy_effect) for lazy_effect in lazy_iterator_effects
-                )
-            updated_iterator = (
-                replace_prefix(
-                    iterator,
-                    remaining,
-                    lazy_iterator_effects=lazy_iterator_effects if prefix_mode or remaining else (),
-                )
-                if prefix_mode
-                else replace(
-                    iterator,
-                    const_value=("iter_static", remaining),
-                    local_ref_targets=local_refs(remaining),
-                    contained_object_ids=contained_ids(remaining),
-                    lazy_iterator_effects=lazy_iterator_effects if remaining else (),
-                )
-            )
-            current = assign_static(iterator_expr, updated_iterator, current)
             branch = branch.join(current, max_members=self.max_variant_members)
         return branch
 
