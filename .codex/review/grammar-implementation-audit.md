@@ -4785,3 +4785,8 @@ session/collaborator 迁移和最终全量门禁仍记录为未完成。
 2026-10-05 PRE-013 relevant regression snapshot：compileall、dependency/feature/ownership gate 均通过，MIR EH、exception、
 container、vref、ABI 与 LLJIT backend 回归 `1090 passed / 146 subtests`；全量 unit 收集 `4580` 项但因长期无输出而中止，
 未将其误报为全绿。该证据不改变 composition-root/session 与最终长测的未完成状态。
+
+2026-10-05 PRE-004 tuple dispatch contract repair：MIR lower 结构门禁发现 root 对 tuple collaborator 的五处私有调用，已改为
+`TupleLoweringOrchestrator` 的公开职责入口并删除 root 内的 pyright suppression。compileall、Ruff、BasedPyright、strict audit
+均通过，MIR lower dependency/capability `15 passed / 11 subtests`；不改变 tuple 语义、cleanup/ownership 或 ABI。全量 unit 首次
+长跑的失败项已定位并修复，完整重跑仍待执行。

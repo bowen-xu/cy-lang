@@ -4,6 +4,12 @@
 > （98.4%），剩余 5 项仍是 `cyc/` 签名/Unknown、MirLowerer 完整 session、composition-root facade、职责闭包边界和
 > 手写 Python 全量 BasedPyright 门禁。手写 codegen 当前为 `0 errors / 0 warnings`；生成 Unicode 数据的两条提示不计入。
 
+> 追加验证快照（2026-10-05）：全量 `tests/unit` 首次长跑在 `1922 passed / 1367 subtests` 后，命中
+> `test_mir_lower_dependencies` 对 `cyc/mir/lower.py` 中五处 tuple collaborator 私有调用的结构门禁；已将这些调用提升为
+> `TupleLoweringOrchestrator` 的公开职责方法，移除 root 中的 pyright suppression。目标 compileall、Ruff、BasedPyright、
+> Python strict 均为 0；MIR lower dependency/capability 回归 `15 passed / 11 subtests`。全量 unit 尚需从该修复点重新验证，
+> 不把首次长跑误记为全绿。
+
 > 本轮进一步将 `LLVMInstructionDispatchMixin` 从 `LLVMCodeGen` 直接继承链移出：root 现在持有
 > `LLVMInstructionDispatchOrchestrator` 并保留一个显式 `_translate_instr` wrapper；opcode 顺序、feature host 分派、
 > zero-cost EH、container/vref/native ABI 行为不变。目标 compileall、Ruff、BasedPyright `0/0/0`，相关 codegen/EH/ABI

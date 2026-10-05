@@ -4330,3 +4330,11 @@ collaborator 迁移与 PRE-013 最终门禁仍未完成。
 静态 compileall、dependency/feature/ownership gate 均通过；相关 MIR EH、exception、container、vref、ABI 与 LLJIT backend
 回归 `1090 passed / 146 subtests`。全量 `tests/unit` 收集到 `4580` 项，但直接运行长期无输出后中止，因此不宣称
 全量 unit 全绿；三大 composition root 完整迁移与最终长测仍保持未完成状态。
+
+### 2026-10-05 PRE-004 tuple dispatch contract repair
+
+全量 unit 长跑在 `1922 passed / 1367 subtests` 后命中 MIR lower 结构门禁：root 通过 `pyright` 注释调用 tuple collaborator
+的私有方法。已将布尔组合、tuple operand 地址和 equality element 加载提升为 `TupleLoweringOrchestrator` 的公开职责方法，
+root 改为公开 dispatch，移除五处 suppression。目标 compileall、Ruff、BasedPyright 与 strict coding-standard 均为 0；MIR
+lower dependency/capability 回归 `15 passed / 11 subtests`。该批次只修正职责边界，未改变 tuple comparison CFG、ownership、
+MIR/LLVM ABI 或 LLJIT/native IR；全量 unit 需从修复点重新验证。
