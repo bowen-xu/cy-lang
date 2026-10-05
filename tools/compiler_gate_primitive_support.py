@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import runpy
 import tempfile
+from collections.abc import Callable
 from pathlib import Path
 from typing import Protocol, cast
 
@@ -28,6 +29,26 @@ class _LLJITRuntime(Protocol):
     def cy_support_runtime_symbols(self) -> dict[str, int]:
         """返回 native support runtime 导出的符号表。"""
         ...
+
+
+def _run_primitive_probe(
+    probe: Callable[[], dict[str, object]],
+    *,
+    fallback: dict[str, object],
+    failure_prefix: str,
+    errors: list[str],
+) -> dict[str, object]:
+    """Run one verify probe and preserve fail-closed evidence on probe failure."""
+
+    try:
+        return probe()
+    except compiler_gate_probe_errors() as exc:  # pragma: no cover - 环境探针失败
+        failure = f"{failure_prefix}: {type(exc).__name__}: {exc}"
+        result = dict(fallback)
+        result_errors = [*object_items(result.get("errors")), failure]
+        result["errors"] = result_errors
+        errors.extend(str(error) for error in result_errors)
+        return result
 
 
 def native_runtime_inline_primitive_exports(
@@ -101,78 +122,59 @@ def primitive_support_guard_summary() -> dict[str, object]:
             "checked_in_bytes": 0,
         }
         errors.append(f"primitive registry generation failed: {type(exc).__name__}: {exc}")
-    lookup_index: dict[str, object]
-    try:
-        lookup_index = primitive_grounding_lookup_index_summary(root=ROOT)
-    except compiler_gate_probe_errors() as exc:  # pragma: no cover - 环境探针失败
-        lookup_index = {
-            "passed": False,
-            "checks": {},
-            "errors": [
-                (f"primitive grounding lookup index check failed: {type(exc).__name__}: {exc}")
-            ],
-        }
-        errors.extend(str(error) for error in object_items(lookup_index.get("errors")))
-    mir_grounding: dict[str, object]
-    try:
-        mir_grounding = primitive_operator_mir_grounding_summary(root=ROOT)
-    except compiler_gate_probe_errors() as exc:  # pragma: no cover - 环境探针失败
-        mir_grounding = {
+    lookup_index = _run_primitive_probe(
+        lambda: primitive_grounding_lookup_index_summary(root=ROOT),
+        fallback={"passed": False, "checks": {}, "errors": []},
+        failure_prefix="primitive grounding lookup index check failed",
+        errors=errors,
+    )
+    mir_grounding = _run_primitive_probe(
+        lambda: primitive_operator_mir_grounding_summary(root=ROOT),
+        fallback={
             "passed": False,
             "checked_functions": {},
             "numeric_opcode_leaks": {},
-            "errors": [f"primitive MIR grounding check failed: {type(exc).__name__}: {exc}"],
-        }
-        errors.extend(str(error) for error in object_items(mir_grounding.get("errors")))
-    o0_inline_body: dict[str, object]
-    try:
-        o0_inline_body = primitive_operator_o0_inline_body_summary(root=ROOT)
-    except compiler_gate_probe_errors() as exc:  # pragma: no cover - 环境探针失败
-        o0_inline_body = {
+            "errors": [],
+        },
+        failure_prefix="primitive MIR grounding check failed",
+        errors=errors,
+    )
+    o0_inline_body = _run_primitive_probe(
+        lambda: primitive_operator_o0_inline_body_summary(root=ROOT),
+        fallback={
             "passed": False,
             "expected_symbols": [],
             "used_inline_primitive_symbols": [],
             "missing_expected_symbols": [],
             "o0_body_checks": {},
-            "errors": [f"primitive O0 inline body check failed: {type(exc).__name__}: {exc}"],
-        }
-        errors.extend(str(error) for error in object_items(o0_inline_body.get("errors")))
-    optimized_residual: dict[str, object]
-    try:
-        optimized_residual = primitive_operator_optimized_residual_summary(root=ROOT)
-    except compiler_gate_probe_errors() as exc:  # pragma: no cover - 环境探针失败
-        optimized_residual = {
+            "errors": [],
+        },
+        failure_prefix="primitive O0 inline body check failed",
+        errors=errors,
+    )
+    optimized_residual = _run_primitive_probe(
+        lambda: primitive_operator_optimized_residual_summary(root=ROOT),
+        fallback={
             "passed": False,
             "inline_primitive_symbol_count": 0,
             "checks": [],
-            "errors": [f"primitive optimized residual check failed: {type(exc).__name__}: {exc}"],
-        }
-        errors.extend(str(error) for error in object_items(optimized_residual.get("errors")))
-    conversion_ir: dict[str, object]
-    try:
-        conversion_ir = primitive_conversion_ir_summary(root=ROOT)
-    except compiler_gate_probe_errors() as exc:  # pragma: no cover - 环境探针失败
-        conversion_ir = {
-            "passed": False,
-            "checks": {},
-            "errors": [f"primitive conversion IR check failed: {type(exc).__name__}: {exc}"],
-        }
-        errors.extend(str(error) for error in object_items(conversion_ir.get("errors")))
-    fallback_guard: dict[str, object]
-    try:
-        fallback_guard = primitive_numeric_opcode_fallback_guard_summary(root=ROOT)
-    except compiler_gate_probe_errors() as exc:  # pragma: no cover - 环境探针失败
-        fallback_guard = {
-            "passed": False,
-            "checks": {},
-            "errors": [
-                (
-                    f"primitive numeric opcode fallback guard check failed: "
-                    f"{type(exc).__name__}: {exc}"
-                )
-            ],
-        }
-        errors.extend(str(error) for error in object_items(fallback_guard.get("errors")))
+            "errors": [],
+        },
+        failure_prefix="primitive optimized residual check failed",
+        errors=errors,
+    )
+    conversion_ir = _run_primitive_probe(
+        lambda: primitive_conversion_ir_summary(root=ROOT),
+        fallback={"passed": False, "checks": {}, "errors": []},
+        failure_prefix="primitive conversion IR check failed",
+        errors=errors,
+    )
+    fallback_guard = _run_primitive_probe(
+        lambda: primitive_numeric_opcode_fallback_guard_summary(root=ROOT),
+        fallback={"passed": False, "checks": {}, "errors": []},
+        failure_prefix="primitive numeric opcode fallback guard check failed",
+        errors=errors,
+    )
     return {
         "passed": (
             bool(inline_primitives)
