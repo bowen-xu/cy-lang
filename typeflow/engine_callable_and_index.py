@@ -102,8 +102,14 @@ class CallableAndIndex:
         arg_expr: Expr | None,
         env: TypeEnv | None,
     ) -> AbstractValue | None:
-        callable_generic_name = self._callable_generic_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_ref_of = self._infer_ref_of  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        callable_generic_name = (
+            # 跨职责 host contract。
+            self._callable_generic_name  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_ref_of = (
+            # 跨职责 host contract。
+            self._infer_ref_of  # pyright: ignore[reportPrivateUsage]
+        )
         if env is None or arg_expr is None or arg.type_set.is_top:
             return None
         if param_type.kind != TypeKind.CREF or not param_type.args:
@@ -173,7 +179,10 @@ class CallableAndIndex:
     def _callable_signature_members(
         self: _CallableAndIndexHost, callable_value: AbstractValue
     ) -> tuple[TypeKey, ...]:
-        resolve_callable_signature_type = self._resolve_callable_signature_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        resolve_callable_signature_type = (
+            # 跨职责 host contract。
+            self._resolve_callable_signature_type  # pyright: ignore[reportPrivateUsage]
+        )
         members: list[TypeKey] = []
         for typ in callable_value.type_set.members:
             if typ.kind in {TypeKind.VARIANT, TypeKind.UNION_CONSTRAINT}:
@@ -189,7 +198,10 @@ class CallableAndIndex:
         return tuple(members)
 
     def _resolve_callable_signature_type(self: _CallableAndIndexHost, typ: TypeKey) -> TypeKey:
-        resolve_import_alias_type = self._resolve_import_alias_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        resolve_import_alias_type = (
+            # 跨职责 host contract。
+            self._resolve_import_alias_type  # pyright: ignore[reportPrivateUsage]
+        )
         aliased = resolve_import_alias_type(typ)
         resolved = self.type_resolver.resolve(aliased, module=self.current_module)
         resolved = resolve_import_alias_type(resolved)
@@ -209,8 +221,14 @@ class CallableAndIndex:
         bindings: dict[str, TypeSet],
         invariant_bindings: set[str] | None = None,
     ) -> bool:
-        generic_actual_members = self._generic_actual_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        bind_callable_generic_member = self._bind_callable_generic_member  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        generic_actual_members = (
+            # 跨职责 host contract。
+            self._generic_actual_members  # pyright: ignore[reportPrivateUsage]
+        )
+        bind_callable_generic_member = (
+            # 跨职责 host contract。
+            self._bind_callable_generic_member  # pyright: ignore[reportPrivateUsage]
+        )
         if actual.is_bottom or actual.is_top:
             return True
         merged = dict(bindings)
@@ -247,9 +265,18 @@ class CallableAndIndex:
         invariant_context: bool,
         invariant_bindings: set[str] | None = None,
     ) -> bool:
-        callable_generic_name = self._callable_generic_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        bind_callable_generic_member = self._bind_callable_generic_member  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        type_assignable_to = self._type_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        callable_generic_name = (
+            # 跨职责 host contract。
+            self._callable_generic_name  # pyright: ignore[reportPrivateUsage]
+        )
+        bind_callable_generic_member = (
+            # 跨职责 host contract。
+            self._bind_callable_generic_member  # pyright: ignore[reportPrivateUsage]
+        )
+        type_assignable_to = (
+            # 跨职责 host contract。
+            self._type_assignable_to  # pyright: ignore[reportPrivateUsage]
+        )
         generic_name = callable_generic_name(pattern)
         if generic_name is not None:
             value = TypeSet.of(actual)
@@ -313,8 +340,14 @@ class CallableAndIndex:
     def _substitute_callable_type_key(
         self: _CallableAndIndexHost, typ: TypeKey, bindings: dict[str, str]
     ) -> TypeKey:
-        callable_generic_name = self._callable_generic_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        substitute_callable_type_key = self._substitute_callable_type_key  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        callable_generic_name = (
+            # 跨职责 host contract。
+            self._callable_generic_name  # pyright: ignore[reportPrivateUsage]
+        )
+        substitute_callable_type_key = (
+            # 跨职责 host contract。
+            self._substitute_callable_type_key  # pyright: ignore[reportPrivateUsage]
+        )
         generic_name = callable_generic_name(typ)
         if generic_name is not None:
             return (
@@ -334,8 +367,14 @@ class CallableAndIndex:
     def _infer_slice_expr(
         self: _CallableAndIndexHost, expr: SliceExpr, env: TypeEnv
     ) -> AbstractValue:
-        check_int_index = self._check_int_index  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        slice_has_constant_bounds = self._slice_has_constant_bounds  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        check_int_index = (
+            # 跨职责 host contract。
+            self._check_int_index  # pyright: ignore[reportPrivateUsage]
+        )
+        slice_has_constant_bounds = (
+            # 跨职责 host contract。
+            self._slice_has_constant_bounds  # pyright: ignore[reportPrivateUsage]
+        )
         for part_name, part in (
             ("start", expr.start),
             ("stop", expr.stop),
@@ -354,8 +393,14 @@ class CallableAndIndex:
     def _infer_index_access(
         self: _CallableAndIndexHost, expr: IndexAccess, env: TypeEnv
     ) -> AbstractValue:
-        index_access_with_values = self._index_access_with_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        reject_deallocated_region_value = self._reject_deallocated_region_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        index_access_with_values = (
+            # 跨职责 host contract。
+            self._index_access_with_values  # pyright: ignore[reportPrivateUsage]
+        )
+        reject_deallocated_region_value = (
+            # 跨职责 host contract。
+            self._reject_deallocated_region_value  # pyright: ignore[reportPrivateUsage]
+        )
         receiver = self.infer_expr(expr.receiver, env)
         index = self.infer_expr(expr.index, env)
         value = index_access_with_values(expr, receiver, index, env)

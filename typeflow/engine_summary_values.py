@@ -127,7 +127,10 @@ class SummaryValues:
     ) -> TypeEnv:
         if receiver.const_value is UNKNOWN_CONST:
             return env
-        replace_static_container_facts = self._replace_static_container_facts  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        replace_static_container_facts = (
+            # 跨职责 host contract。
+            self._replace_static_container_facts  # pyright: ignore[reportPrivateUsage]
+        )
         return replace_static_container_facts(receiver_expr, receiver, receiver.const_value, env)
 
     def _mark_possible_index_field_values_maybe_deleted(
@@ -138,8 +141,14 @@ class SummaryValues:
         *,
         lookup_env: TypeEnv | None = None,
     ) -> TypeEnv:
-        possible_static_index_values = self._possible_static_index_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        lookup_value_field_path = self._lookup_value_field_path  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        possible_static_index_values = (
+            # 跨职责 host contract。
+            self._possible_static_index_values  # pyright: ignore[reportPrivateUsage]
+        )
+        lookup_value_field_path = (
+            # 跨职责 host contract。
+            self._lookup_value_field_path  # pyright: ignore[reportPrivateUsage]
+        )
         current = env
         source_env = lookup_env if lookup_env is not None else env
         for owner_value in possible_static_index_values(receiver):
@@ -157,9 +166,18 @@ class SummaryValues:
         *,
         lookup_env: TypeEnv | None = None,
     ) -> TypeEnv:
-        possible_static_index_values = self._possible_static_index_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        lookup_value_field_path = self._lookup_value_field_path  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        assign_value_field_path = self._assign_value_field_path  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        possible_static_index_values = (
+            # 跨职责 host contract。
+            self._possible_static_index_values  # pyright: ignore[reportPrivateUsage]
+        )
+        lookup_value_field_path = (
+            # 跨职责 host contract。
+            self._lookup_value_field_path  # pyright: ignore[reportPrivateUsage]
+        )
+        assign_value_field_path = (
+            # 跨职责 host contract。
+            self._assign_value_field_path  # pyright: ignore[reportPrivateUsage]
+        )
         current = env
         source_env = lookup_env if lookup_env is not None else env
         for owner_value in possible_static_index_values(receiver):
@@ -175,10 +193,22 @@ class SummaryValues:
     def _possible_static_index_values(
         self: _SummaryValuesHost, receiver: AbstractValue
     ) -> tuple[AbstractValue, ...]:
-        static_list_entries = self._static_list_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_list_prefix_entries = self._static_list_prefix_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_tuple_entries = self._static_tuple_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_dict_entries = self._static_dict_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_list_entries = (
+            # 跨职责 host contract。
+            self._static_list_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        static_list_prefix_entries = (
+            # 跨职责 host contract。
+            self._static_list_prefix_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        static_tuple_entries = (
+            # 跨职责 host contract。
+            self._static_tuple_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        static_dict_entries = (
+            # 跨职责 host contract。
+            self._static_dict_entries  # pyright: ignore[reportPrivateUsage]
+        )
         entries = static_list_entries(receiver)
         if entries is not None:
             return entries
@@ -198,9 +228,18 @@ class SummaryValues:
         receiver: AbstractValue,
         index: AbstractValue,
     ) -> AbstractValue | None:
-        static_list_index_value = self._static_list_index_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_tuple_index_value = self._static_tuple_index_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_dict_key_value = self._static_dict_key_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_list_index_value = (
+            # 跨职责 host contract。
+            self._static_list_index_value  # pyright: ignore[reportPrivateUsage]
+        )
+        static_tuple_index_value = (
+            # 跨职责 host contract。
+            self._static_tuple_index_value  # pyright: ignore[reportPrivateUsage]
+        )
+        static_dict_key_value = (
+            # 跨职责 host contract。
+            self._static_dict_key_value  # pyright: ignore[reportPrivateUsage]
+        )
         if receiver.type_set.is_top or receiver.type_set.is_bottom:
             return None
         result = AbstractValue.bottom()
@@ -238,12 +277,21 @@ class SummaryValues:
         env: TypeEnv | None = None,
         materialization_site: str | None = None,
     ) -> AbstractValue:
-        materialize_summary_param_ref_read = self._materialize_summary_param_ref_read  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        materialize_summary_const_value = self._materialize_summary_const_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        materialize_summary_param_ref_read = (
+            # 跨职责 host contract。
+            self._materialize_summary_param_ref_read  # pyright: ignore[reportPrivateUsage]
+        )
+        materialize_summary_const_value = (
+            # 跨职责 host contract。
+            self._materialize_summary_const_value  # pyright: ignore[reportPrivateUsage]
+        )
         param_read = materialize_summary_param_ref_read(value, key, args, env)
         if param_read is not None:
             return param_read
-        summaries = self._summaries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        summaries = (
+            # 跨职责 host contract。
+            self._summaries  # pyright: ignore[reportPrivateUsage]
+        )
         summary = summaries.get(key)
         param_names = summary.param_names if summary is not None else ()
         mapped_ids, mapped_contained_object_ids, changed = map_summary_object_ids(
@@ -298,7 +346,10 @@ class SummaryValues:
         env: TypeEnv | None = None,
         materialization_site: str | None = None,
     ) -> object:
-        materialize_summary_return = self._materialize_summary_return  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        materialize_summary_return = (
+            # 跨职责 host contract。
+            self._materialize_summary_return  # pyright: ignore[reportPrivateUsage]
+        )
         return materialize_summary_const_value(
             const_value,
             lambda value: materialize_summary_return(

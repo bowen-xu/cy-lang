@@ -122,20 +122,62 @@ class TypeObjectMethodValues:
         *,
         call_site: str | None = None,
     ) -> AbstractValue:
-        type_object_value_members = self._type_object_value_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        is_interface_type = self._is_interface_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        interface_type_has_method = self._interface_type_has_method  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        type_object_dispatch_classes_for_target = self._type_object_dispatch_classes_for_target  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        lookup_method_layers = self._lookup_method_layers  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        substitute_method_for_receiver_type = self._substitute_method_for_receiver_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        method_expects_receiver = self._method_expects_receiver  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        complete_call_args = self._complete_call_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        complete_call_exprs = self._complete_call_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        function_call_narrowed_candidates = self._function_call_narrowed_candidates  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        specialize_function = self._specialize_function  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        record_generic_specialization = self._record_generic_specialization  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        method_specialization_owner = self._method_specialization_owner  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        solve_static_method_summary = self._solve_static_method_summary  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_object_value_members = (
+            # 跨职责 host contract。
+            self._type_object_value_members  # pyright: ignore[reportPrivateUsage]
+        )
+        is_interface_type = (
+            # 跨职责 host contract。
+            self._is_interface_type  # pyright: ignore[reportPrivateUsage]
+        )
+        interface_type_has_method = (
+            # 跨职责 host contract。
+            self._interface_type_has_method  # pyright: ignore[reportPrivateUsage]
+        )
+        type_object_dispatch_classes_for_target = (
+            # 跨职责 host contract。
+            self._type_object_dispatch_classes_for_target  # pyright: ignore[reportPrivateUsage]
+        )
+        lookup_method_layers = (
+            # 跨职责 host contract。
+            self._lookup_method_layers  # pyright: ignore[reportPrivateUsage]
+        )
+        substitute_method_for_receiver_type = (
+            # 跨职责 host contract。
+            self._substitute_method_for_receiver_type  # pyright: ignore[reportPrivateUsage]
+        )
+        method_expects_receiver = (
+            # 跨职责 host contract。
+            self._method_expects_receiver  # pyright: ignore[reportPrivateUsage]
+        )
+        complete_call_args = (
+            # 跨职责 host contract。
+            self._complete_call_args  # pyright: ignore[reportPrivateUsage]
+        )
+        complete_call_exprs = (
+            # 跨职责 host contract。
+            self._complete_call_exprs  # pyright: ignore[reportPrivateUsage]
+        )
+        function_call_narrowed_candidates = (
+            # 跨职责 host contract。
+            self._function_call_narrowed_candidates  # pyright: ignore[reportPrivateUsage]
+        )
+        specialize_function = (
+            # 跨职责 host contract。
+            self._specialize_function  # pyright: ignore[reportPrivateUsage]
+        )
+        record_generic_specialization = (
+            # 跨职责 host contract。
+            self._record_generic_specialization  # pyright: ignore[reportPrivateUsage]
+        )
+        method_specialization_owner = (
+            # 跨职责 host contract。
+            self._method_specialization_owner  # pyright: ignore[reportPrivateUsage]
+        )
+        solve_static_method_summary = (
+            # 跨职责 host contract。
+            self._solve_static_method_summary  # pyright: ignore[reportPrivateUsage]
+        )
         result = AbstractValue.bottom()
         invalid: list[TypeKey] = []
         for typ in type_object_value_members(receiver_value):
@@ -202,9 +244,18 @@ class TypeObjectMethodValues:
     def _type_object_dispatch_classes_for_target(
         self: _TypeObjectMethodValuesHost, target: TypeKey
     ) -> tuple[ClassDef, ...]:
-        is_interface_type = self._is_interface_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        dispatch_classes_for_type = self._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        lookup_class_by_name = self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        is_interface_type = (
+            # 跨职责 host contract。
+            self._is_interface_type  # pyright: ignore[reportPrivateUsage]
+        )
+        dispatch_classes_for_type = (
+            # 跨职责 host contract。
+            self._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage]
+        )
+        lookup_class_by_name = (
+            # 跨职责 host contract。
+            self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage]
+        )
         if is_interface_type(target):
             return dispatch_classes_for_type(target)
         class_def = lookup_class_by_name(str(target))

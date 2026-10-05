@@ -6647,3 +6647,8 @@ TypeFlow 全量单元 `2129 passed / 383 subtests`；全仓 strict 发现由 `15
 折行，并修复 7 处既有括号式 pyright 注释归属；未改变 static facts、generic/binding、callable、method expected、literal、
 sequence、string 或 call completion 分派。目标模块 compileall、Ruff、BasedPyright `0/0/0`，TypeFlow 全量单元
 `2129 passed / 383 subtests`；全仓 strict 发现由 `931` 降至 `758`。
+
+2026-10-05 PRE-001 TypeFlow expected/iterator/static-membership batch：十个 TypeFlow 模块的 host-contract 赋值统一为规范
+折行，并修复 10 处既有括号式 pyright 注释归属；未改变 expected types、lazy iterator、static membership effects、
+type-object methods、initialization、summary、named call 或 callable/index 分派。目标模块 compileall、Ruff、BasedPyright
+`0/0/0`，TypeFlow 全量单元 `2129 passed / 383 subtests`；全仓 strict 发现由 `758` 降至 `669`。

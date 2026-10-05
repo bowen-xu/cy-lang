@@ -4753,3 +4753,8 @@ compileall、Ruff、BasedPyright `0/0/0`，TypeFlow 全量单元 `2129 passed / 
 2026-10-05 PRE-001 TypeFlow static-facts/callable/string batch：十个 TypeFlow 模块的 host-contract 长赋值已按职责边界折行，
 并修复 7 处 pyright 注释归属；未改变 static-facts/generic/binding/callable/method/literal/sequence/string/call 分派。目标
 compileall、Ruff、BasedPyright `0/0/0`，TypeFlow 全量单元 `2129 passed / 383 subtests`；全仓 strict 发现降至 `758`。
+
+2026-10-05 PRE-001 TypeFlow expected/iterator/static-membership batch：十个 TypeFlow 模块的 host-contract 长赋值已按职责
+边界折行并修复 10 处 pyright 注释归属；未改变 expected/iterator/static-membership/type-object/initialization/summary/named-call/
+callable/index 分派。目标 compileall、Ruff、BasedPyright `0/0/0`，TypeFlow 全量单元 `2129 passed / 383 subtests`；全仓
+strict 发现降至 `669`。

@@ -216,7 +216,10 @@ class EngineInitialization:
             self._validate_type_aliases  # pyright: ignore[reportPrivateUsage]
         )
         # 跨职责 host contract。
-        class_defs = self._class_defs  # pyright: ignore[reportPrivateUsage]
+        class_defs = (
+            # 跨职责 host contract。
+            self._class_defs  # pyright: ignore[reportPrivateUsage]
+        )
         register_function = (
             # 跨职责 host contract。
             self._register_function  # pyright: ignore[reportPrivateUsage]
@@ -592,7 +595,10 @@ class EngineInitialization:
 
     def _validate_definition_storage_annotations(self: _EngineInitializationHost) -> None:
         # 跨职责 host contract。
-        class_defs = self._class_defs  # pyright: ignore[reportPrivateUsage]
+        class_defs = (
+            # 跨职责 host contract。
+            self._class_defs  # pyright: ignore[reportPrivateUsage]
+        )
         validate_class_storage_annotations = (
             # 跨职责 host contract。
             self._validate_class_storage_annotations  # pyright: ignore[reportPrivateUsage]

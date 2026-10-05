@@ -102,11 +102,26 @@ class LazyIteratorConsumption:
         iterator: AbstractValue,
         env: TypeEnv,
     ) -> TypeEnv:
-        lazy_iterator_all_arg_group_batches = self._lazy_iterator_all_arg_group_batches  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_lazy_iterator_effect_batch = self._apply_lazy_iterator_effect_batch  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_lazy_iterator_effect = self._apply_lazy_iterator_effect  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        lazy_iterator_effect_after_pending_groups = self._lazy_iterator_effect_after_pending_groups  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_lazy_iterator_next_effects = self._apply_lazy_iterator_next_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lazy_iterator_all_arg_group_batches = (
+            # 跨职责 host contract。
+            self._lazy_iterator_all_arg_group_batches  # pyright: ignore[reportPrivateUsage]
+        )
+        apply_lazy_iterator_effect_batch = (
+            # 跨职责 host contract。
+            self._apply_lazy_iterator_effect_batch  # pyright: ignore[reportPrivateUsage]
+        )
+        apply_lazy_iterator_effect = (
+            # 跨职责 host contract。
+            self._apply_lazy_iterator_effect  # pyright: ignore[reportPrivateUsage]
+        )
+        lazy_iterator_effect_after_pending_groups = (
+            # 跨职责 host contract。
+            self._lazy_iterator_effect_after_pending_groups  # pyright: ignore[reportPrivateUsage]
+        )
+        apply_lazy_iterator_next_effects = (
+            # 跨职责 host contract。
+            self._apply_lazy_iterator_next_effects  # pyright: ignore[reportPrivateUsage]
+        )
         branch = TypeEnv.unreachable()
         saw_static_cursor = False
         for effect in iterator.lazy_iterator_effects:
@@ -197,13 +212,26 @@ class LazyIteratorConsumption:
         next_source: bool,
         stop_iteration_only: bool = False,
     ) -> TypeEnv:
-        lazy_iterator_source_exprs = self._lazy_iterator_source_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        lazy_iterator_source_may_stop = self._lazy_iterator_source_may_stop  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_lazy_iterator_source_effects = self._apply_lazy_iterator_source_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lazy_iterator_source_exprs = (
+            # 跨职责 host contract。
+            self._lazy_iterator_source_exprs  # pyright: ignore[reportPrivateUsage]
+        )
+        lazy_iterator_source_may_stop = (
+            # 跨职责 host contract。
+            self._lazy_iterator_source_may_stop  # pyright: ignore[reportPrivateUsage]
+        )
+        apply_lazy_iterator_source_effects = (
+            # 跨职责 host contract。
+            self._apply_lazy_iterator_source_effects  # pyright: ignore[reportPrivateUsage]
+        )
         lazy_iterator_callback_may_raise_stop_iteration = (
-            self._lazy_iterator_callback_may_raise_stop_iteration
-        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_lazy_iterator_callback_effect = self._apply_lazy_iterator_callback_effect  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            self._lazy_iterator_callback_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
+        )
+        apply_lazy_iterator_callback_effect = (
+            # 跨职责 host contract。
+            self._apply_lazy_iterator_callback_effect  # pyright: ignore[reportPrivateUsage]
+        )
         if not batch:
             return env
         if stop_iteration_only:
@@ -294,7 +322,10 @@ class LazyIteratorConsumption:
         receiver: AbstractValue,
         args: list[AbstractValue],
     ) -> tuple[int, ...]:
-        dict_type_object_has_builtin_method = self._dict_type_object_has_builtin_method  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        dict_type_object_has_builtin_method = (
+            # 跨职责 host contract。
+            self._dict_type_object_has_builtin_method  # pyright: ignore[reportPrivateUsage]
+        )
         if receiver.type_set.is_top:
             return ()
         consumed: set[int] = set()
@@ -356,10 +387,14 @@ class LazyIteratorConsumption:
         *,
         stop_iteration_only: bool = False,
     ) -> TypeEnv:
-        apply_membership_effects = self._apply_membership_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_membership_effects = (
+            # 跨职责 host contract。
+            self._apply_membership_effects  # pyright: ignore[reportPrivateUsage]
+        )
         apply_builtin_method_iterable_consumption_effects = (
-            self._apply_builtin_method_iterable_consumption_effects
-        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            self._apply_builtin_method_iterable_consumption_effects  # pyright: ignore[reportPrivateUsage]
+        )
         current = env
         if method_name == "contains" and len(args) == 1:
             item_expr = arg_exprs[0] if arg_exprs else Literal(0)
@@ -390,12 +425,22 @@ class LazyIteratorConsumption:
         *,
         stop_iteration_only: bool = False,
     ) -> TypeEnv:
-        builtin_method_consumed_iterable_indices = self._builtin_method_consumed_iterable_indices  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        builtin_method_consumed_iterable_indices = (
+            # 跨职责 host contract。
+            self._builtin_method_consumed_iterable_indices  # pyright: ignore[reportPrivateUsage]
+        )
         apply_iterable_consumption_stop_prefix_and_normal_effects = (
-            self._apply_iterable_consumption_stop_prefix_and_normal_effects
-        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        read_ref_like_value = self._read_ref_like_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_iterable_consumption_effects = self._apply_iterable_consumption_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            self._apply_iterable_consumption_stop_prefix_and_normal_effects  # pyright: ignore[reportPrivateUsage]
+        )
+        read_ref_like_value = (
+            # 跨职责 host contract。
+            self._read_ref_like_value  # pyright: ignore[reportPrivateUsage]
+        )
+        apply_iterable_consumption_effects = (
+            # 跨职责 host contract。
+            self._apply_iterable_consumption_effects  # pyright: ignore[reportPrivateUsage]
+        )
         current = env
         if stop_iteration_only:
             branch = TypeEnv.unreachable()
@@ -430,20 +475,38 @@ class LazyIteratorConsumption:
         env: TypeEnv | None,
         arg_exprs: tuple[Expr, ...] = (),
     ) -> bool:
-        list_sort_key_reverse_args = self._list_sort_key_reverse_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        list_sort_key_reverse_args = (
+            # 跨职责 host contract。
+            self._list_sort_key_reverse_args  # pyright: ignore[reportPrivateUsage]
+        )
         dunder_backed_builtin_value_may_raise_stop_iteration = (
-            self._dunder_backed_builtin_value_may_raise_stop_iteration
-        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_bool_like_value_effects = self._apply_bool_like_value_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            self._dunder_backed_builtin_value_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
+        )
+        apply_bool_like_value_effects = (
+            # 跨职责 host contract。
+            self._apply_bool_like_value_effects  # pyright: ignore[reportPrivateUsage]
+        )
         sort_key_callback_may_raise_stop_iteration = (
-            self._sort_key_callback_may_raise_stop_iteration
-        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        builtin_method_consumed_iterable_indices = self._builtin_method_consumed_iterable_indices  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        read_ref_like_value = self._read_ref_like_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            self._sort_key_callback_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
+        )
+        builtin_method_consumed_iterable_indices = (
+            # 跨职责 host contract。
+            self._builtin_method_consumed_iterable_indices  # pyright: ignore[reportPrivateUsage]
+        )
+        read_ref_like_value = (
+            # 跨职责 host contract。
+            self._read_ref_like_value  # pyright: ignore[reportPrivateUsage]
+        )
         iterable_consumption_may_raise_stop_iteration = (
-            self._iterable_consumption_may_raise_stop_iteration
-        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_iterable_consumption_effects = self._apply_iterable_consumption_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            self._iterable_consumption_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
+        )
+        apply_iterable_consumption_effects = (
+            # 跨职责 host contract。
+            self._apply_iterable_consumption_effects  # pyright: ignore[reportPrivateUsage]
+        )
         current = env or TypeEnv()
         if method_name == "sort":
             key, reverse = list_sort_key_reverse_args(args)
