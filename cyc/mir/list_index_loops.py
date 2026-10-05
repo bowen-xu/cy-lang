@@ -263,7 +263,7 @@ class ListIndexLoopLoweringMixin:
         self._emit_list_index_loop_step(step_block, cond_block, idx_alloc, int64_type)
 
         self._current_block = merge_block
-        self._loop_stack.pop()
+        _ = self._loop_stack.pop()
         for target_name, old_binding in reversed(state.old_bindings):
             self._restore_loop_target(target_name, old_binding)
 

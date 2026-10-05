@@ -281,7 +281,7 @@ class HashIteratorLoopLoweringMixin:
         )
 
         self._current_block = merge_block
-        self._loop_stack.pop()
+        _ = self._loop_stack.pop()
         for target_name, old_binding in reversed(old_bindings):
             self._restore_loop_target(target_name, old_binding)
 

@@ -261,7 +261,7 @@ class HashLoopLoweringMixin:
             )
 
         self._current_block = step_block
-        self._advance_hash_index(
+        _ = self._advance_hash_index(
             mf=mf,
             value_prefix=value_prefix,
             int64_type=int64_type,
@@ -273,7 +273,7 @@ class HashLoopLoweringMixin:
         )
 
         self._current_block = merge_block
-        self._loop_stack.pop()
+        _ = self._loop_stack.pop()
         for target_name, old_binding in reversed(old_bindings):
             self._restore_loop_target(target_name, old_binding)
 

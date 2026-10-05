@@ -251,7 +251,7 @@ class ArrayIteratorLoopLoweringMixin:
 
         elem_addr = mf.new_var("array_iter_elem")
         elem_addr.type = elem_type
-        self._apply_array_element_callable_storage_metadata(
+        _ = self._apply_array_element_callable_storage_metadata(
             elem_addr,
             elem_type,
             array_var,
@@ -266,7 +266,7 @@ class ArrayIteratorLoopLoweringMixin:
         )
         elem_val = mf.new_var("array_iter_value")
         elem_val.type = elem_type
-        self._apply_array_element_callable_storage_metadata(
+        _ = self._apply_array_element_callable_storage_metadata(
             elem_val,
             elem_type,
             array_var,
@@ -300,7 +300,7 @@ class ArrayIteratorLoopLoweringMixin:
         )
 
         self._current_block = merge_block
-        self._loop_stack.pop()
+        _ = self._loop_stack.pop()
         for target_name, old_binding in reversed(old_bindings):
             self._restore_loop_target(target_name, old_binding)
 

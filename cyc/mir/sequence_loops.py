@@ -333,7 +333,7 @@ class SequenceLoopLoweringMixin(CleanVrefInvokeMixin):
         )
 
         self._current_block = merge_block
-        self._loop_stack.pop()
+        _ = self._loop_stack.pop()
         for target_name, old_binding in reversed(old_bindings):
             self._restore_loop_target(target_name, old_binding)
 
@@ -448,7 +448,7 @@ class SequenceLoopLoweringMixin(CleanVrefInvokeMixin):
             )
         lowered_args = [obj_var, *args]
         mangled = self._mangle_method_name(method)
-        self._emit_call_or_invoke(
+        _ = self._emit_call_or_invoke(
             callee=MirOperand(kind="const", value=mangled),
             args=lowered_args,
             dest=result,

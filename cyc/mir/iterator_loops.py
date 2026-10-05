@@ -390,7 +390,7 @@ class IteratorLoopLoweringMixin(CleanVrefInvokeMixin):
         )
 
         self._current_block = merge_block
-        self._loop_stack.pop()
+        _ = self._loop_stack.pop()
         for target_name, old_binding in reversed(old_bindings):
             self._restore_loop_target(target_name, old_binding)
 
@@ -481,7 +481,7 @@ class IteratorLoopLoweringMixin(CleanVrefInvokeMixin):
             return
         lowered_args = [iter_obj]
         mangled = self._mangle_method_name(next_method)
-        self._emit_call_or_invoke(
+        _ = self._emit_call_or_invoke(
             callee=MirOperand(kind="const", value=mangled),
             args=lowered_args,
             dest=value_var,
@@ -528,7 +528,7 @@ class IteratorLoopLoweringMixin(CleanVrefInvokeMixin):
                 ),
             )
         )
-        self._emit_zero_cost_invoke_call(
+        _ = self._emit_zero_cost_invoke_call(
             callee=MirOperand(kind="var", value=fn_var),
             args=[raw_obj],
             dest=value_var,
@@ -588,7 +588,7 @@ class IteratorLoopLoweringMixin(CleanVrefInvokeMixin):
                 f"{name}: unsupported clean iterator protocol helper in legacy "
                 + "exception ABI function"
             )
-        self._emit_call_or_invoke(
+        _ = self._emit_call_or_invoke(
             callee=MirOperand(kind="const", value=mangled),
             args=lowered_args,
             dest=result,

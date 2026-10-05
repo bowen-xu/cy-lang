@@ -179,5 +179,5 @@ class RangeLoopLoweringMixin:
         )
 
         self._current_block = merge_block
-        self._loop_stack.pop()
+        _ = self._loop_stack.pop()
         self._restore_loop_target(loop_var, old_binding)

@@ -264,7 +264,7 @@ class LoopLoweringMixin(
         self: _LoopHost, name: str, old_binding: MirVar | None
     ) -> None:
         if old_binding is None:
-            self._var_map.pop(name, None)
+            _ = self._var_map.pop(name, None)
         else:
             self._var_map[name] = old_binding
 
