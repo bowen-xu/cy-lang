@@ -4461,3 +4461,10 @@ reflection 的 variant tag 合并能力公开给 match condition collaborator，
 目标 compileall、Ruff、BasedPyright 均为 0，scope/container/reflection integration `462 passed`。本批保持全局初始化顺序、
 zero-cost cleanup、payload ownership 和 ABI 不变；`MirLowerer` 对旧 global mixin 的兼容继承仍保留，完整 composition-root
 session 迁移和 PRE-013 最终门禁仍未完成。
+
+### 2026-10-06 PRE-004 lifetime dispatch seam
+
+为 `del` 与 `new` 语法单元增加 `LifetimeLoweringOrchestrator` 公开入口，root 仅负责 dispatch；旧 lifetime mixin 作为
+兼容内核保留，避免改变 array/object placement、constructor unwind 与 zero-cost cleanup 顺序。目标 compileall、Ruff、
+BasedPyright error gate 通过，heap-lifecycle 与 scope 相关精准回归 `46 passed`；完整 composition-root 继承迁移和 PRE-013
+最终门禁仍未完成。

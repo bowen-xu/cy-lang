@@ -4869,3 +4869,6 @@ MIR composition-root/session 解耦或 PRE-013 最终门禁已完成。
 2026-10-06 PRE-004 module-global dispatch seam：新增模块全局 lowering 的显式 dispatch 协作者，并为 match condition 暴露
 reflection variant-tag 合并 contract；scope/container/reflection integration `462 passed`，compileall/Ruff/BasedPyright 全绿。
 该批仍保留旧 global mixin 继承作为兼容层，不能计为 `MirLowerer` 完整 session/collaborator 解耦。
+2026-10-06 PRE-004 lifetime dispatch seam：`del/new` 入口经显式 lifetime orchestrator dispatch，兼容 mixin 保留；heap
+lifecycle/scope 精准回归 `46 passed`，compileall/Ruff/BasedPyright error gate 全绿。array/object construction、placement、
+constructor unwind 与 zero-cost cleanup 行为未改变，完整 root 迁移仍未完成。
