@@ -4507,3 +4507,7 @@ Protocol 并清除 5 条 protected-use warning；compileall、Ruff、BasedPyrigh
 2026-10-05 PRE-002 container cleanup free-dispatch host contract：cleanup free helper 直接使用既有 host contract，删除
 重复局部 Protocol 并清除 7 条 protected-use warning；compileall、Ruff、BasedPyright `0/0/0`，cleanup/container 回归
 `16 passed / 33 subtests`，提交 `1df982ef`。
+
+2026-10-05 PRE-002 cleanup destructor host contract：外部 class destructor helper 直接使用既有 host contract，删除
+重复局部 Protocol 并清除 7 条 protected-use warning；compileall、Ruff、BasedPyright `0/0/0`，cleanup/container 回归
+`16 passed / 33 subtests`，提交 `a1689687`。

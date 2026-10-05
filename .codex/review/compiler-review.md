@@ -3948,6 +3948,13 @@ lookup、coercion、pointer 和 call contract，删除重复 `_ContainerFreeHost
 runtime symbol 和 ABI 均不变。目标 compileall、Ruff、BasedPyright 全绿，cleanup/container 回归 `16 passed / 33 subtests`，
 提交 `1df982ef`。
 
+### 2026-10-05 PRE-002 cleanup destructor host contract
+
+`cyc/codegen/container_cleanup_element_destructors.py` 直接消费 `ContainerCleanupHost` 已声明的 external dependency
+metadata、function cache、LLVM type 和 function factory contract，删除重复 `_ExternalClassDestructorHost` 局部协议；
+list/dict destructor loop、外部 ABI symbol 命名和 cleanup 顺序均不变。目标 compileall、Ruff、BasedPyright 全绿，
+cleanup/container 回归 `16 passed / 33 subtests`，提交 `a1689687`。
+
 ### 2026-10-05 PRE-010 TypeFlow summary/builtin long-method closure
 
 对 `typeflow` 中 summary/builtin/method/call/StopIteration 相关路径重新执行 AST 长函数审计；超过 100 行的剩余函数仅为
