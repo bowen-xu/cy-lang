@@ -96,7 +96,10 @@ class CallableLiterals:
         entries: Iterable[tuple[object, AbstractValue]],
         env: TypeEnv | None = None,
     ) -> frozenset[str]:
-        values_contained_object_ids = self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        values_contained_object_ids = (
+            # 跨职责 host contract。
+            self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage]
+        )
         if name == "keys":
             return frozenset()
         return values_contained_object_ids((value for _, value in entries), env)
@@ -113,7 +116,10 @@ class CallableLiterals:
     def _tuple_const_from_values(
         self: _CallableLiteralsHost, values: Iterable[AbstractValue]
     ) -> object:
-        value_needs_static_tuple_fact = self._value_needs_static_tuple_fact  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        value_needs_static_tuple_fact = (
+            # 跨职责 host contract。
+            self._value_needs_static_tuple_fact  # pyright: ignore[reportPrivateUsage]
+        )
         element_values = tuple(values)
         runtime_const = tuple(value.const_value for value in element_values)
         has_unknown_const = any(value is UNKNOWN_CONST for value in runtime_const)
@@ -126,8 +132,14 @@ class CallableLiterals:
         return runtime_const
 
     def _container_site_id(self: _CallableLiteralsHost, expr: Expr, prefix: str) -> str:
-        container_sites = self._container_sites  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        next_container_site = self._next_container_site  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        container_sites = (
+            # 跨职责 host contract。
+            self._container_sites  # pyright: ignore[reportPrivateUsage]
+        )
+        next_container_site = (
+            # 跨职责 host contract。
+            self._next_container_site  # pyright: ignore[reportPrivateUsage]
+        )
         site_key = id(expr)
         object_id = container_sites.get(site_key)
         if object_id is None:
@@ -142,16 +154,46 @@ class CallableLiterals:
         env: TypeEnv,
         expected_callable: TypeKey | None = None,
     ) -> AbstractValue:
-        lambda_sites = self._lambda_sites  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        next_lambda_site = self._next_lambda_site  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        callable_params_with_expected = self._callable_params_with_expected  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        callable_return_annotation_with_expected = self._callable_return_annotation_with_expected  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        lambda_defs = self._lambda_defs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        lambda_captures = self._lambda_captures  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        lambda_capture_names = self._lambda_capture_names  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        resolve_annotation = self._resolve_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        lambda_local_capture_targets = self._lambda_local_capture_targets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        lambda_contained_object_ids = self._lambda_contained_object_ids  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lambda_sites = (
+            # 跨职责 host contract。
+            self._lambda_sites  # pyright: ignore[reportPrivateUsage]
+        )
+        next_lambda_site = (
+            # 跨职责 host contract。
+            self._next_lambda_site  # pyright: ignore[reportPrivateUsage]
+        )
+        callable_params_with_expected = (
+            # 跨职责 host contract。
+            self._callable_params_with_expected  # pyright: ignore[reportPrivateUsage]
+        )
+        callable_return_annotation_with_expected = (
+            # 跨职责 host contract。
+            self._callable_return_annotation_with_expected  # pyright: ignore[reportPrivateUsage]
+        )
+        lambda_defs = (
+            # 跨职责 host contract。
+            self._lambda_defs  # pyright: ignore[reportPrivateUsage]
+        )
+        lambda_captures = (
+            # 跨职责 host contract。
+            self._lambda_captures  # pyright: ignore[reportPrivateUsage]
+        )
+        lambda_capture_names = (
+            # 跨职责 host contract。
+            self._lambda_capture_names  # pyright: ignore[reportPrivateUsage]
+        )
+        resolve_annotation = (
+            # 跨职责 host contract。
+            self._resolve_annotation  # pyright: ignore[reportPrivateUsage]
+        )
+        lambda_local_capture_targets = (
+            # 跨职责 host contract。
+            self._lambda_local_capture_targets  # pyright: ignore[reportPrivateUsage]
+        )
+        lambda_contained_object_ids = (
+            # 跨职责 host contract。
+            self._lambda_contained_object_ids  # pyright: ignore[reportPrivateUsage]
+        )
         site_key = id(expr)
         callable_id = lambda_sites.get(site_key)
         if callable_id is None:
@@ -194,16 +236,46 @@ class CallableLiterals:
         env: TypeEnv,
         expected_callable: TypeKey | None = None,
     ) -> AbstractValue:
-        lambda_sites = self._lambda_sites  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        next_lambda_site = self._next_lambda_site  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        callable_params_with_expected = self._callable_params_with_expected  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        callable_return_annotation_with_expected = self._callable_return_annotation_with_expected  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        resolve_annotation = self._resolve_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        lambda_local_capture_targets = self._lambda_local_capture_targets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        lambda_contained_object_ids = self._lambda_contained_object_ids  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        lambda_defs = self._lambda_defs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        lambda_captures = self._lambda_captures  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        local_function_capture_names = self._local_function_capture_names  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lambda_sites = (
+            # 跨职责 host contract。
+            self._lambda_sites  # pyright: ignore[reportPrivateUsage]
+        )
+        next_lambda_site = (
+            # 跨职责 host contract。
+            self._next_lambda_site  # pyright: ignore[reportPrivateUsage]
+        )
+        callable_params_with_expected = (
+            # 跨职责 host contract。
+            self._callable_params_with_expected  # pyright: ignore[reportPrivateUsage]
+        )
+        callable_return_annotation_with_expected = (
+            # 跨职责 host contract。
+            self._callable_return_annotation_with_expected  # pyright: ignore[reportPrivateUsage]
+        )
+        resolve_annotation = (
+            # 跨职责 host contract。
+            self._resolve_annotation  # pyright: ignore[reportPrivateUsage]
+        )
+        lambda_local_capture_targets = (
+            # 跨职责 host contract。
+            self._lambda_local_capture_targets  # pyright: ignore[reportPrivateUsage]
+        )
+        lambda_contained_object_ids = (
+            # 跨职责 host contract。
+            self._lambda_contained_object_ids  # pyright: ignore[reportPrivateUsage]
+        )
+        lambda_defs = (
+            # 跨职责 host contract。
+            self._lambda_defs  # pyright: ignore[reportPrivateUsage]
+        )
+        lambda_captures = (
+            # 跨职责 host contract。
+            self._lambda_captures  # pyright: ignore[reportPrivateUsage]
+        )
+        local_function_capture_names = (
+            # 跨职责 host contract。
+            self._local_function_capture_names  # pyright: ignore[reportPrivateUsage]
+        )
         site_key = expr.site_key if isinstance(expr.site_key, int) else id(expr)
         callable_id = lambda_sites.get(site_key)
         if callable_id is None:

@@ -147,17 +147,50 @@ def _user_method_type_layers_may_raise_stop_iteration(
 ) -> tuple[bool, bool]:
     """扫描单个 receiver type 的用户 method layers。"""
 
-    dispatch_classes_for_type = host._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    lookup_method_layers = host._lookup_method_layers  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    substitute_method_for_receiver_type = host._substitute_method_for_receiver_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    method_expects_receiver = host._method_expects_receiver  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    complete_call_args = host._complete_call_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    complete_call_exprs = host._complete_call_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    function_call_narrowed_candidates = host._function_call_narrowed_candidates  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    specialize_function = host._specialize_function  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    function_may_raise_stop_iteration = host._function_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    is_interface_type = host._is_interface_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    prepare_method_call_candidates = host._prepare_method_call_candidates  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    dispatch_classes_for_type = (
+        # 跨职责 host contract。
+        host._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage]
+    )
+    lookup_method_layers = (
+        # 跨职责 host contract。
+        host._lookup_method_layers  # pyright: ignore[reportPrivateUsage]
+    )
+    substitute_method_for_receiver_type = (
+        # 跨职责 host contract。
+        host._substitute_method_for_receiver_type  # pyright: ignore[reportPrivateUsage]
+    )
+    method_expects_receiver = (
+        # 跨职责 host contract。
+        host._method_expects_receiver  # pyright: ignore[reportPrivateUsage]
+    )
+    complete_call_args = (
+        # 跨职责 host contract。
+        host._complete_call_args  # pyright: ignore[reportPrivateUsage]
+    )
+    complete_call_exprs = (
+        # 跨职责 host contract。
+        host._complete_call_exprs  # pyright: ignore[reportPrivateUsage]
+    )
+    function_call_narrowed_candidates = (
+        # 跨职责 host contract。
+        host._function_call_narrowed_candidates  # pyright: ignore[reportPrivateUsage]
+    )
+    specialize_function = (
+        # 跨职责 host contract。
+        host._specialize_function  # pyright: ignore[reportPrivateUsage]
+    )
+    function_may_raise_stop_iteration = (
+        # 跨职责 host contract。
+        host._function_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
+    )
+    is_interface_type = (
+        # 跨职责 host contract。
+        host._is_interface_type  # pyright: ignore[reportPrivateUsage]
+    )
+    prepare_method_call_candidates = (
+        # 跨职责 host contract。
+        host._prepare_method_call_candidates  # pyright: ignore[reportPrivateUsage]
+    )
     saw_applicable = False
     for class_def in dispatch_classes_for_type(typ):
         for method_owner, methods in lookup_method_layers(class_def, expr.method_name):

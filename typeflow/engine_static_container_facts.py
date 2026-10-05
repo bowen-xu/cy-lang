@@ -174,7 +174,10 @@ def _static_tuple_iterable_entries(
     static_entries_within_limit = (
         host._static_entries_within_limit  # pyright: ignore[reportPrivateUsage] 跨职责
     )
-    tuple_runtime_const = host._tuple_runtime_const  # pyright: ignore[reportPrivateUsage] 跨职责
+    tuple_runtime_const = (
+        # 跨职责
+        host._tuple_runtime_const  # pyright: ignore[reportPrivateUsage]
+    )
     entries = static_tuple_entries(value)
     if entries is not None:
         return entries if static_entries_within_limit(entries) else None
@@ -266,7 +269,10 @@ def _static_range_iterable_entries(
 ) -> tuple[AbstractValue, ...] | None:
     """将静态 range 边界投影为有限的整数迭代元素。"""
 
-    static_range_bounds = host._static_range_bounds  # pyright: ignore[reportPrivateUsage] 跨职责
+    static_range_bounds = (
+        # 跨职责
+        host._static_range_bounds  # pyright: ignore[reportPrivateUsage]
+    )
     bounds = static_range_bounds(value)
     if bounds is None:
         return None
@@ -289,12 +295,30 @@ class StaticContainerFacts:
         consumed_prefix_count: int,
         env: TypeEnv | None = None,
     ) -> tuple[frozenset[str], frozenset[str]]:
-        values_local_ref_targets = self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        values_contained_object_ids = self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_iterable_entries = self._static_iterable_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_iterable_prefix_tail_child_facts = self._static_iterable_prefix_tail_child_facts  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        iter_element_local_ref_targets = self._iter_element_local_ref_targets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        iter_element_contained_object_ids = self._iter_element_contained_object_ids  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        values_local_ref_targets = (
+            # 跨职责 host contract。
+            self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage]
+        )
+        values_contained_object_ids = (
+            # 跨职责 host contract。
+            self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage]
+        )
+        static_iterable_entries = (
+            # 跨职责 host contract。
+            self._static_iterable_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        static_iterable_prefix_tail_child_facts = (
+            # 跨职责 host contract。
+            self._static_iterable_prefix_tail_child_facts  # pyright: ignore[reportPrivateUsage]
+        )
+        iter_element_local_ref_targets = (
+            # 跨职责 host contract。
+            self._iter_element_local_ref_targets  # pyright: ignore[reportPrivateUsage]
+        )
+        iter_element_contained_object_ids = (
+            # 跨职责 host contract。
+            self._iter_element_contained_object_ids  # pyright: ignore[reportPrivateUsage]
+        )
         tail_entries = prefix_entries[consumed_prefix_count:]
         local_refs = set(values_local_ref_targets(tail_entries, env))
         object_ids = set(values_contained_object_ids(tail_entries, env))
@@ -312,7 +336,10 @@ class StaticContainerFacts:
         return frozenset(local_refs), frozenset(object_ids)
 
     def _static_iterable_len(self: _StaticContainerFactsHost, value: AbstractValue) -> int | None:
-        static_len_value = self._static_len_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_len_value = (
+            # 跨职责 host contract。
+            self._static_len_value  # pyright: ignore[reportPrivateUsage]
+        )
         if value.type_set.is_top or value.type_set.is_bottom:
             return None
         lengths: list[int] = []
@@ -328,7 +355,10 @@ class StaticContainerFacts:
     def _static_iterable_nonempty(
         self: _StaticContainerFactsHost, expr: Expr, env: TypeEnv
     ) -> bool | None:
-        static_iterable_len = self._static_iterable_len  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_iterable_len = (
+            # 跨职责 host contract。
+            self._static_iterable_len  # pyright: ignore[reportPrivateUsage]
+        )
         value = self.infer_expr(expr, env)
         length = static_iterable_len(value)
         if length is None:
@@ -338,9 +368,18 @@ class StaticContainerFacts:
     def _static_iterable_entries(
         self: _StaticContainerFactsHost, value: AbstractValue
     ) -> tuple[AbstractValue, ...] | None:
-        static_iter_entries = self._static_iter_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_list_entries = self._static_list_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_entries_within_limit = self._static_entries_within_limit  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_iter_entries = (
+            # 跨职责 host contract。
+            self._static_iter_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        static_list_entries = (
+            # 跨职责 host contract。
+            self._static_list_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        static_entries_within_limit = (
+            # 跨职责 host contract。
+            self._static_entries_within_limit  # pyright: ignore[reportPrivateUsage]
+        )
         if value.type_set.is_top or value.type_set.is_bottom or len(value.type_set.members) != 1:
             return None
         typ = next(iter(value.type_set.members))
@@ -387,7 +426,10 @@ class StaticContainerFacts:
     def _static_dict_remove_marker_may_affect_entry(
         self: _StaticContainerFactsHost, marker_key: object, entry_key: object
     ) -> bool:
-        type_sets_may_overlap = self._type_sets_may_overlap  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_sets_may_overlap = (
+            # 跨职责 host contract。
+            self._type_sets_may_overlap  # pyright: ignore[reportPrivateUsage]
+        )
         if not is_dynamic_dict_remove_key_marker(marker_key):
             return False
         marker_static_key = dynamic_dict_marker_static_key(marker_key)
@@ -493,7 +535,10 @@ class StaticContainerFacts:
         static_dict_entries_have_dynamic_remove_marker = (
             self._static_dict_entries_have_dynamic_remove_marker  # pyright: ignore[reportPrivateUsage] 跨职责
         )
-        type_sets_may_overlap = self._type_sets_may_overlap  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_sets_may_overlap = (
+            # 跨职责 host contract。
+            self._type_sets_may_overlap  # pyright: ignore[reportPrivateUsage]
+        )
         if not static_dict_entries_have_dynamic_remove_marker(update_entries):
             updated = target_entries
             for update_key, update_value in update_entries:
@@ -609,8 +654,14 @@ class StaticContainerFacts:
         receiver: AbstractValue,
         target: AbstractValue,
     ) -> int | object | None:
-        static_range_bounds = self._static_range_bounds  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        type_set_assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_range_bounds = (
+            # 跨职责 host contract。
+            self._static_range_bounds  # pyright: ignore[reportPrivateUsage]
+        )
+        type_set_assignable_to = (
+            # 跨职责 host contract。
+            self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage]
+        )
         bounds = static_range_bounds(receiver)
         if bounds is None:
             return None
@@ -646,17 +697,35 @@ class StaticContainerFacts:
             return None
         entry_values = cast(tuple[tuple[object, AbstractValue], ...], entries)
         pseudo_dict = replace(value, const_value=entry_values)
-        static_dict_entries = self._static_dict_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_dict_entries = (
+            # 跨职责 host contract。
+            self._static_dict_entries  # pyright: ignore[reportPrivateUsage]
+        )
         return static_dict_entries(pseudo_dict)
 
     def _infer_sequence_len(
         self: _StaticContainerFactsHost, receiver: AbstractValue, receiver_type: TypeKey
     ) -> AbstractValue | None:
-        dispatch_classes_for_type = self._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        lookup_method = self._lookup_method  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        narrow_args_for_params = self._narrow_args_for_params  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        solve_method_summary = self._solve_method_summary  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        type_set_assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        dispatch_classes_for_type = (
+            # 跨职责 host contract。
+            self._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage]
+        )
+        lookup_method = (
+            # 跨职责 host contract。
+            self._lookup_method  # pyright: ignore[reportPrivateUsage]
+        )
+        narrow_args_for_params = (
+            # 跨职责 host contract。
+            self._narrow_args_for_params  # pyright: ignore[reportPrivateUsage]
+        )
+        solve_method_summary = (
+            # 跨职责 host contract。
+            self._solve_method_summary  # pyright: ignore[reportPrivateUsage]
+        )
+        type_set_assignable_to = (
+            # 跨职责 host contract。
+            self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage]
+        )
         result = AbstractValue.bottom()
         matched = False
         narrowed_receiver = receiver.with_type_set(

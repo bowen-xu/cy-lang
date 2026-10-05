@@ -60,17 +60,50 @@ def _apply_static_method_effects(
 ) -> tuple[TypeEnv, bool]:
     """应用不接收 receiver 的静态方法 summary effects。"""
 
-    complete_call_args = host._complete_call_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    complete_call_exprs = host._complete_call_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    narrowed_candidates = host._function_call_narrowed_candidates  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    specialize_function = host._specialize_function  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    record_specialization = host._record_generic_specialization  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    specialization_owner = host._method_specialization_owner  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    method_key = host._method_key  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    summaries = host._summaries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    may_raise_stop_iteration = host._function_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    solve_summary = host._solve_static_method_summary  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    apply_summary_effects = host._apply_summary_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    complete_call_args = (
+        # 跨职责 host contract。
+        host._complete_call_args  # pyright: ignore[reportPrivateUsage]
+    )
+    complete_call_exprs = (
+        # 跨职责 host contract。
+        host._complete_call_exprs  # pyright: ignore[reportPrivateUsage]
+    )
+    narrowed_candidates = (
+        # 跨职责 host contract。
+        host._function_call_narrowed_candidates  # pyright: ignore[reportPrivateUsage]
+    )
+    specialize_function = (
+        # 跨职责 host contract。
+        host._specialize_function  # pyright: ignore[reportPrivateUsage]
+    )
+    record_specialization = (
+        # 跨职责 host contract。
+        host._record_generic_specialization  # pyright: ignore[reportPrivateUsage]
+    )
+    specialization_owner = (
+        # 跨职责 host contract。
+        host._method_specialization_owner  # pyright: ignore[reportPrivateUsage]
+    )
+    method_key = (
+        # 跨职责 host contract。
+        host._method_key  # pyright: ignore[reportPrivateUsage]
+    )
+    summaries = (
+        # 跨职责 host contract。
+        host._summaries  # pyright: ignore[reportPrivateUsage]
+    )
+    may_raise_stop_iteration = (
+        # 跨职责 host contract。
+        host._function_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
+    )
+    solve_summary = (
+        # 跨职责 host contract。
+        host._solve_static_method_summary  # pyright: ignore[reportPrivateUsage]
+    )
+    apply_summary_effects = (
+        # 跨职责 host contract。
+        host._apply_summary_effects  # pyright: ignore[reportPrivateUsage]
+    )
     ordered = complete_call_args(method.params, args, kwargs, env)
     ordered_exprs = complete_call_exprs(method.params, positional_exprs, kwarg_exprs)
     if ordered is None or ordered_exprs is None:
@@ -125,15 +158,42 @@ def _apply_instance_method_effects(
 ) -> tuple[TypeEnv, bool]:
     """应用接收 receiver 的实例方法 summary effects。"""
 
-    complete_call_args = host._complete_call_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    complete_call_exprs = host._complete_call_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    is_interface_type = host._is_interface_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    prepare_candidates = host._prepare_method_call_candidates  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    arg_storage_signature = host._arg_storage_signature  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    summaries = host._summaries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    may_raise_stop_iteration = host._function_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    solve_summary = host._solve_method_summary  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    apply_summary_effects = host._apply_summary_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    complete_call_args = (
+        # 跨职责 host contract。
+        host._complete_call_args  # pyright: ignore[reportPrivateUsage]
+    )
+    complete_call_exprs = (
+        # 跨职责 host contract。
+        host._complete_call_exprs  # pyright: ignore[reportPrivateUsage]
+    )
+    is_interface_type = (
+        # 跨职责 host contract。
+        host._is_interface_type  # pyright: ignore[reportPrivateUsage]
+    )
+    prepare_candidates = (
+        # 跨职责 host contract。
+        host._prepare_method_call_candidates  # pyright: ignore[reportPrivateUsage]
+    )
+    arg_storage_signature = (
+        # 跨职责 host contract。
+        host._arg_storage_signature  # pyright: ignore[reportPrivateUsage]
+    )
+    summaries = (
+        # 跨职责 host contract。
+        host._summaries  # pyright: ignore[reportPrivateUsage]
+    )
+    may_raise_stop_iteration = (
+        # 跨职责 host contract。
+        host._function_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
+    )
+    solve_summary = (
+        # 跨职责 host contract。
+        host._solve_method_summary  # pyright: ignore[reportPrivateUsage]
+    )
+    apply_summary_effects = (
+        # 跨职责 host contract。
+        host._apply_summary_effects  # pyright: ignore[reportPrivateUsage]
+    )
     ordered_tail = complete_call_args(method.params[1:], args, kwargs, env)
     ordered_tail_exprs = complete_call_exprs(method.params[1:], positional_exprs, kwarg_exprs)
     if ordered_tail is None or ordered_tail_exprs is None:
@@ -203,10 +263,22 @@ def apply_named_custom_type_effects(
 ) -> tuple[TypeEnv, bool]:
     """应用单一 receiver type 的用户方法 summary effects。"""
 
-    dispatch_classes_for_type = host._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    lookup_method_layers = host._lookup_method_layers  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    substitute_method_for_receiver_type = host._substitute_method_for_receiver_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    method_expects_receiver = host._method_expects_receiver  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    dispatch_classes_for_type = (
+        # 跨职责 host contract。
+        host._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage]
+    )
+    lookup_method_layers = (
+        # 跨职责 host contract。
+        host._lookup_method_layers  # pyright: ignore[reportPrivateUsage]
+    )
+    substitute_method_for_receiver_type = (
+        # 跨职责 host contract。
+        host._substitute_method_for_receiver_type  # pyright: ignore[reportPrivateUsage]
+    )
+    method_expects_receiver = (
+        # 跨职责 host contract。
+        host._method_expects_receiver  # pyright: ignore[reportPrivateUsage]
+    )
     current = TypeEnv.unreachable()
     matched = False
     for class_def in dispatch_classes_for_type(typ):

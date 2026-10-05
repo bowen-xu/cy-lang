@@ -145,11 +145,26 @@ class StringMethods:
         args: list[AbstractValue],
         call_expr: MethodCall | None,
     ) -> AbstractValue:
-        infer_str_scalar_method = self._infer_str_scalar_method  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_str_search_method = self._infer_str_search_method  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_str_transform_method = self._infer_str_transform_method  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_str_trim_method = self._infer_str_trim_method  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_str_collection_method = self._infer_str_collection_method  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_str_scalar_method = (
+            # 跨职责 host contract。
+            self._infer_str_scalar_method  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_str_search_method = (
+            # 跨职责 host contract。
+            self._infer_str_search_method  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_str_transform_method = (
+            # 跨职责 host contract。
+            self._infer_str_transform_method  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_str_trim_method = (
+            # 跨职责 host contract。
+            self._infer_str_trim_method  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_str_collection_method = (
+            # 跨职责 host contract。
+            self._infer_str_collection_method  # pyright: ignore[reportPrivateUsage]
+        )
         scalar_result = infer_str_scalar_method(name, receiver, args)
         if scalar_result is not None:
             return scalar_result
@@ -182,8 +197,14 @@ class StringMethods:
         args: list[AbstractValue],
     ) -> AbstractValue | None:
         """推导字符串替换、大小写、对齐和制表符转换方法。"""
-        check_str_argument = self._check_str_argument  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        check_int_index = self._check_int_index  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        check_str_argument = (
+            # 跨职责 host contract。
+            self._check_str_argument  # pyright: ignore[reportPrivateUsage]
+        )
+        check_int_index = (
+            # 跨职责 host contract。
+            self._check_int_index  # pyright: ignore[reportPrivateUsage]
+        )
         if name == "replace":
             if len(args) not in {2, 3}:
                 raise TypeFlowError("str.replace expects 2 or 3 arguments")
@@ -273,7 +294,10 @@ class StringMethods:
         args: list[AbstractValue],
     ) -> AbstractValue | None:
         """推导字符串 trim 与 prefix/suffix removal 方法。"""
-        check_str_argument = self._check_str_argument  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        check_str_argument = (
+            # 跨职责 host contract。
+            self._check_str_argument  # pyright: ignore[reportPrivateUsage]
+        )
         if name in {"strip", "lstrip", "rstrip"}:
             if len(args) > 1:
                 raise TypeFlowError(f"str.{name} expects 0 or 1 argument")
@@ -348,8 +372,14 @@ class StringMethods:
         check_non_empty = (
             self._check_non_empty_static_str_argument  # pyright: ignore[reportPrivateUsage] 跨
         )
-        check_int_index = self._check_int_index  # pyright: ignore[reportPrivateUsage] 跨 host
-        container_site_id = self._container_site_id  # pyright: ignore[reportPrivateUsage] 跨 host
+        check_int_index = (
+            # 跨 host
+            self._check_int_index  # pyright: ignore[reportPrivateUsage]
+        )
+        container_site_id = (
+            # 跨 host
+            self._container_site_id  # pyright: ignore[reportPrivateUsage]
+        )
         if len(args) > 2:
             raise TypeFlowError(f"str.{name} expects 0 to 2 arguments")
         if args:
@@ -413,11 +443,17 @@ class StringMethods:
     ) -> AbstractValue:
         """推导 splitlines，并登记 list allocation site。"""
 
-        check_bool_like = self._check_bool_like  # pyright: ignore[reportPrivateUsage] 跨 host
+        check_bool_like = (
+            # 跨 host
+            self._check_bool_like  # pyright: ignore[reportPrivateUsage]
+        )
         static_result = (
             self._static_str_splitlines_result  # pyright: ignore[reportPrivateUsage] 跨 host
         )
-        container_site_id = self._container_site_id  # pyright: ignore[reportPrivateUsage] 跨 host
+        container_site_id = (
+            # 跨 host
+            self._container_site_id  # pyright: ignore[reportPrivateUsage]
+        )
         if len(args) > 1:
             raise TypeFlowError("str.splitlines expects 0 or 1 argument")
         if args:
@@ -489,7 +525,10 @@ class StringMethods:
         type_set_assignable_to = (
             self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨 host
         )
-        static_join = self._static_str_join_result  # pyright: ignore[reportPrivateUsage] 跨 host
+        static_join = (
+            # 跨 host
+            self._static_str_join_result  # pyright: ignore[reportPrivateUsage]
+        )
         if len(args) != 1:
             raise TypeFlowError("str.join expects 1 argument")
         item = iter_element(args[0], "str.join item")
@@ -529,11 +568,26 @@ class StringMethods:
         args: list[AbstractValue],
     ) -> AbstractValue | None:
         """推导字符串的标量、字节和码点查询方法。"""
-        check_int_index = self._check_int_index  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_str_byte_at = self._static_str_byte_at  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_str_byte_slice = self._static_str_byte_slice  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_str_codepoint_at = self._static_str_codepoint_at  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_ascii_grapheme_len = self._static_ascii_grapheme_len  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        check_int_index = (
+            # 跨职责 host contract。
+            self._check_int_index  # pyright: ignore[reportPrivateUsage]
+        )
+        static_str_byte_at = (
+            # 跨职责 host contract。
+            self._static_str_byte_at  # pyright: ignore[reportPrivateUsage]
+        )
+        static_str_byte_slice = (
+            # 跨职责 host contract。
+            self._static_str_byte_slice  # pyright: ignore[reportPrivateUsage]
+        )
+        static_str_codepoint_at = (
+            # 跨职责 host contract。
+            self._static_str_codepoint_at  # pyright: ignore[reportPrivateUsage]
+        )
+        static_ascii_grapheme_len = (
+            # 跨职责 host contract。
+            self._static_ascii_grapheme_len  # pyright: ignore[reportPrivateUsage]
+        )
         if name == "__str__":
             if args:
                 raise TypeFlowError("str.__str__ expects 0 arguments")
@@ -599,9 +653,18 @@ class StringMethods:
         args: list[AbstractValue],
     ) -> AbstractValue | None:
         """推导 starts/ends/find/index/count 搜索方法及其静态结果。"""
-        check_str_argument = self._check_str_argument  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        check_optional_str_bounds = self._check_optional_str_bounds  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_str_bounds = self._static_str_bounds  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        check_str_argument = (
+            # 跨职责 host contract。
+            self._check_str_argument  # pyright: ignore[reportPrivateUsage]
+        )
+        check_optional_str_bounds = (
+            # 跨职责 host contract。
+            self._check_optional_str_bounds  # pyright: ignore[reportPrivateUsage]
+        )
+        static_str_bounds = (
+            # 跨职责 host contract。
+            self._static_str_bounds  # pyright: ignore[reportPrivateUsage]
+        )
         if name not in {
             "startswith",
             "endswith",
@@ -726,8 +789,14 @@ class StringMethods:
     ) -> str | None:
         if not isinstance(receiver.const_value, str):
             return None
-        static_iterable_entries = self._static_iterable_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_iterable_len = self._static_iterable_len  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_iterable_entries = (
+            # 跨职责 host contract。
+            self._static_iterable_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        static_iterable_len = (
+            # 跨职责 host contract。
+            self._static_iterable_len  # pyright: ignore[reportPrivateUsage]
+        )
         entries = static_iterable_entries(iterable)
         if entries is None:
             length = static_iterable_len(iterable)
@@ -742,7 +811,10 @@ class StringMethods:
         return receiver.const_value.join(parts)
 
     def _check_str_argument(self: _StringMethodsHost, value: AbstractValue, context: str) -> None:
-        type_set_assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_set_assignable_to = (
+            # 跨职责 host contract。
+            self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage]
+        )
         if not type_set_assignable_to(value.type_set, "str"):
             raise TypeFlowError(
                 f"{context} cannot accept {value.type_set.to_storage_type()} for str argument"
@@ -757,7 +829,10 @@ class StringMethods:
     def _check_optional_str_bounds(
         self: _StringMethodsHost, args: Sequence[AbstractValue], context: str
     ) -> None:
-        check_int_index = self._check_int_index  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        check_int_index = (
+            # 跨职责 host contract。
+            self._check_int_index  # pyright: ignore[reportPrivateUsage]
+        )
         for index, arg in enumerate(args):
             check_int_index(arg, f"{context} {'start' if index == 0 else 'end'}")
 

@@ -94,10 +94,14 @@ class BindingFacts:
             return TypeSet.bottom(), value.type_set
         equal_set = TypeSet.bottom()
         not_equal_set = TypeSet.bottom()
-        runtime_storage_candidate_members = self._runtime_storage_candidate_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        runtime_storage_candidate_members = (
+            # 跨职责 host contract。
+            self._runtime_storage_candidate_members  # pyright: ignore[reportPrivateUsage]
+        )
         type_of_storage_member_reflection_type_set = (
-            self._type_of_storage_member_reflection_type_set
-        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            self._type_of_storage_member_reflection_type_set  # pyright: ignore[reportPrivateUsage]
+        )
         candidates = runtime_storage_candidate_members(value.type_set)
         for member in candidates:
             reflected = type_of_storage_member_reflection_type_set(value, member, env)
@@ -133,10 +137,14 @@ class BindingFacts:
             return TypeSet.bottom(), value.type_set
         true_set = TypeSet.bottom()
         false_set = TypeSet.bottom()
-        runtime_storage_candidate_members = self._runtime_storage_candidate_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        runtime_storage_candidate_members = (
+            # 跨职责 host contract。
+            self._runtime_storage_candidate_members  # pyright: ignore[reportPrivateUsage]
+        )
         type_of_storage_member_reflection_type_set = (
-            self._type_of_storage_member_reflection_type_set
-        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            self._type_of_storage_member_reflection_type_set  # pyright: ignore[reportPrivateUsage]
+        )
         candidates = runtime_storage_candidate_members(value.type_set)
         for member in candidates:
             reflected = type_of_storage_member_reflection_type_set(value, member, env)
@@ -159,8 +167,14 @@ class BindingFacts:
             return TypeSet.bottom(), TypeSet.bottom()
         true_set = TypeSet.bottom()
         false_set = TypeSet.bottom()
-        runtime_storage_candidate_members = self._runtime_storage_candidate_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        type_has_attr_state = self._type_has_attr_state  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        runtime_storage_candidate_members = (
+            # 跨职责 host contract。
+            self._runtime_storage_candidate_members  # pyright: ignore[reportPrivateUsage]
+        )
+        type_has_attr_state = (
+            # 跨职责 host contract。
+            self._type_has_attr_state  # pyright: ignore[reportPrivateUsage]
+        )
         for member in runtime_storage_candidate_members(value.type_set):
             state = type_has_attr_state(member, attr_name)
             if state in {True, None}:
@@ -193,7 +207,10 @@ class BindingFacts:
         if member.kind in {TypeKind.REF, TypeKind.CREF} and member.args:
             return TypeSet.of(member.args[0])
         if member.kind == TypeKind.VREF and member.args:
-            vref_runtime_target_type_set = self._vref_runtime_target_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            vref_runtime_target_type_set = (
+                # 跨职责 host contract。
+                self._vref_runtime_target_type_set  # pyright: ignore[reportPrivateUsage]
+            )
             return vref_runtime_target_type_set(value, env) or TypeSet.of(member.args[0])
         return TypeSet.of(member)
 
@@ -231,7 +248,10 @@ class BindingFacts:
         return env.with_binding(refined)
 
     def _record_param_mutation(self: _BindingFactsHost, name: str) -> None:
-        effect_stack = self._effect_stack  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        effect_stack = (
+            # 跨职责 host contract。
+            self._effect_stack  # pyright: ignore[reportPrivateUsage]
+        )
         if effect_stack:
             effect_stack[-1].record_mutation(name)
 
@@ -243,9 +263,18 @@ class BindingFacts:
         value: AbstractValue,
         env: TypeEnv,
     ) -> TypeEnv:
-        effect_stack = self._effect_stack  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        record_param_field_index_write_fact = self._record_param_field_index_write_fact  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        param_index_write_marker = self._param_index_write_marker  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        effect_stack = (
+            # 跨职责 host contract。
+            self._effect_stack  # pyright: ignore[reportPrivateUsage]
+        )
+        record_param_field_index_write_fact = (
+            # 跨职责 host contract。
+            self._record_param_field_index_write_fact  # pyright: ignore[reportPrivateUsage]
+        )
+        param_index_write_marker = (
+            # 跨职责 host contract。
+            self._param_index_write_marker  # pyright: ignore[reportPrivateUsage]
+        )
         if not effect_stack or not isinstance(receiver_expr, Name):
             return record_param_field_index_write_fact(
                 receiver_expr, index_expr, index_value, value, env
@@ -265,9 +294,18 @@ class BindingFacts:
         value: AbstractValue,
         env: TypeEnv,
     ) -> TypeEnv:
-        effect_stack = self._effect_stack  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        field_access_path = self._field_access_path  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        param_index_write_marker = self._param_index_write_marker  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        effect_stack = (
+            # 跨职责 host contract。
+            self._effect_stack  # pyright: ignore[reportPrivateUsage]
+        )
+        field_access_path = (
+            # 跨职责 host contract。
+            self._field_access_path  # pyright: ignore[reportPrivateUsage]
+        )
+        param_index_write_marker = (
+            # 跨职责 host contract。
+            self._param_index_write_marker  # pyright: ignore[reportPrivateUsage]
+        )
         if not effect_stack:
             return env
         root, field_path = field_access_path(receiver_expr)
@@ -285,14 +323,38 @@ class BindingFacts:
         value: AbstractValue,
         env: TypeEnv,
     ) -> TypeEnv:
-        effect_stack = self._effect_stack  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        field_index_param_field_access_path = self._field_index_param_field_access_path  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        field_index_field_access_path = self._field_index_field_access_path  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        index_param_field_access_path = self._index_param_field_access_path  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        index_field_access_path = self._index_field_access_path  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        field_access_path = self._field_access_path  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        param_child_delete_index_marker = self._param_child_delete_index_marker  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        param_index_write_marker = self._param_index_write_marker  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        effect_stack = (
+            # 跨职责 host contract。
+            self._effect_stack  # pyright: ignore[reportPrivateUsage]
+        )
+        field_index_param_field_access_path = (
+            # 跨职责 host contract。
+            self._field_index_param_field_access_path  # pyright: ignore[reportPrivateUsage]
+        )
+        field_index_field_access_path = (
+            # 跨职责 host contract。
+            self._field_index_field_access_path  # pyright: ignore[reportPrivateUsage]
+        )
+        index_param_field_access_path = (
+            # 跨职责 host contract。
+            self._index_param_field_access_path  # pyright: ignore[reportPrivateUsage]
+        )
+        index_field_access_path = (
+            # 跨职责 host contract。
+            self._index_field_access_path  # pyright: ignore[reportPrivateUsage]
+        )
+        field_access_path = (
+            # 跨职责 host contract。
+            self._field_access_path  # pyright: ignore[reportPrivateUsage]
+        )
+        param_child_delete_index_marker = (
+            # 跨职责 host contract。
+            self._param_child_delete_index_marker  # pyright: ignore[reportPrivateUsage]
+        )
+        param_index_write_marker = (
+            # 跨职责 host contract。
+            self._param_index_write_marker  # pyright: ignore[reportPrivateUsage]
+        )
         if not effect_stack:
             return env
         root, container_path, index_param_name, field_path = field_index_param_field_access_path(
@@ -371,7 +433,10 @@ class BindingFacts:
     def _param_index_write_marker(
         self: _BindingFactsHost, index_expr: Expr, index_value: AbstractValue
     ) -> object | None:
-        effect_stack = self._effect_stack  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        effect_stack = (
+            # 跨职责 host contract。
+            self._effect_stack  # pyright: ignore[reportPrivateUsage]
+        )
         if (
             isinstance(index_expr, Name)
             and effect_stack
@@ -389,28 +454,58 @@ class BindingFacts:
         return index_value.const_value
 
     def _record_param_escape(self: _BindingFactsHost, name: str) -> None:
-        effect_stack = self._effect_stack  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        effect_stack = (
+            # 跨职责 host contract。
+            self._effect_stack  # pyright: ignore[reportPrivateUsage]
+        )
         if effect_stack:
             effect_stack[-1].record_escape(name)
 
     def _record_param_consume(self: _BindingFactsHost, name: str) -> None:
-        effect_stack = self._effect_stack  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        effect_stack = (
+            # 跨职责 host contract。
+            self._effect_stack  # pyright: ignore[reportPrivateUsage]
+        )
         if effect_stack:
             effect_stack[-1].record_consume(name)
 
     def _record_param_delete(self: _BindingFactsHost, name: str) -> None:
-        effect_stack = self._effect_stack  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        effect_stack = (
+            # 跨职责 host contract。
+            self._effect_stack  # pyright: ignore[reportPrivateUsage]
+        )
         if effect_stack:
             effect_stack[-1].record_delete(name)
 
     def _record_param_child_delete(self: _BindingFactsHost, expr: Expr) -> None:
-        effect_stack = self._effect_stack  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        field_index_param_field_access_path = self._field_index_param_field_access_path  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        field_index_field_access_path = self._field_index_field_access_path  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        index_param_field_access_path = self._index_param_field_access_path  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        index_field_access_path = self._index_field_access_path  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        field_access_path = self._field_access_path  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        param_child_delete_index_marker = self._param_child_delete_index_marker  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        effect_stack = (
+            # 跨职责 host contract。
+            self._effect_stack  # pyright: ignore[reportPrivateUsage]
+        )
+        field_index_param_field_access_path = (
+            # 跨职责 host contract。
+            self._field_index_param_field_access_path  # pyright: ignore[reportPrivateUsage]
+        )
+        field_index_field_access_path = (
+            # 跨职责 host contract。
+            self._field_index_field_access_path  # pyright: ignore[reportPrivateUsage]
+        )
+        index_param_field_access_path = (
+            # 跨职责 host contract。
+            self._index_param_field_access_path  # pyright: ignore[reportPrivateUsage]
+        )
+        index_field_access_path = (
+            # 跨职责 host contract。
+            self._index_field_access_path  # pyright: ignore[reportPrivateUsage]
+        )
+        field_access_path = (
+            # 跨职责 host contract。
+            self._field_access_path  # pyright: ignore[reportPrivateUsage]
+        )
+        param_child_delete_index_marker = (
+            # 跨职责 host contract。
+            self._param_child_delete_index_marker  # pyright: ignore[reportPrivateUsage]
+        )
         if not effect_stack:
             return
         if isinstance(expr, FieldAccess):
@@ -478,7 +573,10 @@ class BindingFacts:
                 effect_stack[-1].record_field_index_delete(root.name, field_path, expr.index.value)
 
     def _param_child_delete_index_marker(self: _BindingFactsHost, name: str) -> Name | None:
-        effect_stack = self._effect_stack  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        effect_stack = (
+            # 跨职责 host contract。
+            self._effect_stack  # pyright: ignore[reportPrivateUsage]
+        )
         if not effect_stack:
             return None
         if name not in effect_stack[-1].param_indices:
@@ -486,8 +584,14 @@ class BindingFacts:
         return Name(name)
 
     def _mark_param_child_delete_fact(self: _BindingFactsHost, expr: Expr, env: TypeEnv) -> TypeEnv:
-        effect_stack = self._effect_stack  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        param_child_delete_path = self._param_child_delete_path  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        effect_stack = (
+            # 跨职责 host contract。
+            self._effect_stack  # pyright: ignore[reportPrivateUsage]
+        )
+        param_child_delete_path = (
+            # 跨职责 host contract。
+            self._param_child_delete_path  # pyright: ignore[reportPrivateUsage]
+        )
         if not effect_stack:
             return env
         path = param_child_delete_path(expr)

@@ -88,11 +88,26 @@ class CallCompletion:
         kwargs: tuple[tuple[str, AbstractValue], ...],
         env: TypeEnv,
     ) -> list[AbstractValue] | None:
-        complete_variadic_call_args = self._complete_variadic_call_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        record_dynamic_kwargs_overlap = self._record_dynamic_kwargs_overlap  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        record_multiple_dynamic_kwargs = self._record_multiple_dynamic_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        join_dynamic_kwargs = self._join_dynamic_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        default_param_value = self._default_param_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        complete_variadic_call_args = (
+            # 跨职责 host contract。
+            self._complete_variadic_call_args  # pyright: ignore[reportPrivateUsage]
+        )
+        record_dynamic_kwargs_overlap = (
+            # 跨职责 host contract。
+            self._record_dynamic_kwargs_overlap  # pyright: ignore[reportPrivateUsage]
+        )
+        record_multiple_dynamic_kwargs = (
+            # 跨职责 host contract。
+            self._record_multiple_dynamic_kwargs  # pyright: ignore[reportPrivateUsage]
+        )
+        join_dynamic_kwargs = (
+            # 跨职责 host contract。
+            self._join_dynamic_kwargs  # pyright: ignore[reportPrivateUsage]
+        )
+        default_param_value = (
+            # 跨职责 host contract。
+            self._default_param_value  # pyright: ignore[reportPrivateUsage]
+        )
         if any(param.is_args or param.is_kwargs for param in params):
             return complete_variadic_call_args(params, positional, kwargs, env)
         if len(positional) > len(params):
@@ -143,12 +158,30 @@ class CallCompletion:
         kwargs: tuple[tuple[str, AbstractValue], ...],
         env: TypeEnv,
     ) -> list[AbstractValue] | None:
-        variadic_args_value = self._variadic_args_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        variadic_kwargs_value = self._variadic_kwargs_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        record_dynamic_kwargs_overlap = self._record_dynamic_kwargs_overlap  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        record_multiple_dynamic_kwargs = self._record_multiple_dynamic_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        join_dynamic_kwargs = self._join_dynamic_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        default_param_value = self._default_param_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        variadic_args_value = (
+            # 跨职责 host contract。
+            self._variadic_args_value  # pyright: ignore[reportPrivateUsage]
+        )
+        variadic_kwargs_value = (
+            # 跨职责 host contract。
+            self._variadic_kwargs_value  # pyright: ignore[reportPrivateUsage]
+        )
+        record_dynamic_kwargs_overlap = (
+            # 跨职责 host contract。
+            self._record_dynamic_kwargs_overlap  # pyright: ignore[reportPrivateUsage]
+        )
+        record_multiple_dynamic_kwargs = (
+            # 跨职责 host contract。
+            self._record_multiple_dynamic_kwargs  # pyright: ignore[reportPrivateUsage]
+        )
+        join_dynamic_kwargs = (
+            # 跨职责 host contract。
+            self._join_dynamic_kwargs  # pyright: ignore[reportPrivateUsage]
+        )
+        default_param_value = (
+            # 跨职责 host contract。
+            self._default_param_value  # pyright: ignore[reportPrivateUsage]
+        )
         args_index = next((index for index, param in enumerate(params) if param.is_args), None)
         kwargs_index = next((index for index, param in enumerate(params) if param.is_kwargs), None)
         if any(param.is_args for param in params[(args_index or 0) + 1 :]) or any(
@@ -240,10 +273,22 @@ class CallCompletion:
         param: FunctionParam,
         values: tuple[AbstractValue, ...],
     ) -> AbstractValue:
-        variadic_args_annotation = self._variadic_args_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        tuple_const_from_values = self._tuple_const_from_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        values_local_ref_targets = self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        values_contained_object_ids = self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        variadic_args_annotation = (
+            # 跨职责 host contract。
+            self._variadic_args_annotation  # pyright: ignore[reportPrivateUsage]
+        )
+        tuple_const_from_values = (
+            # 跨职责 host contract。
+            self._tuple_const_from_values  # pyright: ignore[reportPrivateUsage]
+        )
+        values_local_ref_targets = (
+            # 跨职责 host contract。
+            self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage]
+        )
+        values_contained_object_ids = (
+            # 跨职责 host contract。
+            self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage]
+        )
         annotation = param.annotation or variadic_args_annotation(values)
         if not annotation.startswith("tuple["):
             annotation = variadic_args_annotation(values)
@@ -269,9 +314,18 @@ class CallCompletion:
         param: FunctionParam,
         entries: tuple[tuple[str, AbstractValue], ...],
     ) -> AbstractValue:
-        variadic_kwargs_annotation = self._variadic_kwargs_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        values_local_ref_targets = self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        values_contained_object_ids = self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        variadic_kwargs_annotation = (
+            # 跨职责 host contract。
+            self._variadic_kwargs_annotation  # pyright: ignore[reportPrivateUsage]
+        )
+        values_local_ref_targets = (
+            # 跨职责 host contract。
+            self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage]
+        )
+        values_contained_object_ids = (
+            # 跨职责 host contract。
+            self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage]
+        )
         if not entries and param.annotation is not None:
             annotation = (
                 param.annotation
@@ -350,7 +404,10 @@ class CallCompletion:
     def _default_param_value(
         self: _CallCompletionHost, param: FunctionParam, env: TypeEnv
     ) -> AbstractValue:
-        narrow_type_set_to_annotation = self._narrow_type_set_to_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        narrow_type_set_to_annotation = (
+            # 跨职责 host contract。
+            self._narrow_type_set_to_annotation  # pyright: ignore[reportPrivateUsage]
+        )
         if param.default is None:
             raise TypeFlowError(f"parameter '{param.name}' has no default value")
         default_value = self.infer_expr(param.default, env)

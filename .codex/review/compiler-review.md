@@ -4278,3 +4278,9 @@ container/static membership、analysis、specialization、iterator、operator、
 十个高密度 TypeFlow 模块的 host-contract 赋值统一为规范折行，并修复 4 处既有括号式 pyright 注释归属；未改变
 scalar/operator/method/summary/unary/coercion/effect/invoke 分派。目标 compileall/Ruff/BasedPyright `0/0/0`，TypeFlow
 全量单元 `2129 passed / 383 subtests`；全仓 strict 发现降至 `931`。
+
+### 2026-10-05 PRE-001 TypeFlow static-facts/callable/string batch
+
+十个高密度 TypeFlow 模块的 host-contract 赋值统一为规范折行，并修复 7 处既有括号式 pyright 注释归属；未改变
+static facts、generic/binding、callable、method expected、literal、sequence、string 或 call completion 分派。目标
+compileall/Ruff/BasedPyright `0/0/0`，TypeFlow 全量单元 `2129 passed / 383 subtests`；全仓 strict 发现降至 `758`。
