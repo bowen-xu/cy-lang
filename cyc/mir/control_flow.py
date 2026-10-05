@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import cast, override
+from typing import TYPE_CHECKING, cast, override
 
 from cyc.hir.const_eval import ConstEvalError, eval_const_expr
 from cyc.hir.match_narrowing import match_narrowing_key
@@ -14,7 +14,6 @@ from cyc.hir.nodes import (
     HirStatement,
     HirType,
     HirUnaryOp,
-    HirVarDecl,
     HirVariantType,
     HirWhile,
 )
@@ -34,6 +33,15 @@ __all__: list[str] = ["ControlFlowLoweringMixin"]
 
 class ControlFlowLoweringMixin(MatchLoweringMixin):
     """Lower if/elif/else, while, and loop control statements."""
+
+    if TYPE_CHECKING:
+
+        @property
+        @override
+        def _current_block(self) -> MirBasicBlock: ...
+
+        @_current_block.setter
+        def _current_block(self, value: MirBasicBlock) -> None: ...
 
     @override
     def _ensure_i1(self: MatchControlFlowHost, val: MirVar) -> MirVar:
@@ -71,7 +79,7 @@ class ControlFlowLoweringMixin(MatchLoweringMixin):
 
         branch_specs = [(stmt.cond, stmt.then_body), *stmt.elif_clauses]
         static_branch_selected = False
-        failed_conditions = []
+        failed_conditions: list[HirExpression] = []
         for i, (cond, body) in enumerate(branch_specs):
             if self._current_block.terminator is not None:
                 break
@@ -340,7 +348,7 @@ class ControlFlowLoweringMixin(MatchLoweringMixin):
         self: MatchControlFlowHost, expr: HirExpression
     ) -> None:
         try:
-            eval_const_expr(expr)
+            _ = eval_const_expr(expr)
             return
         except ConstEvalError as exc:
             _ = exc
@@ -361,9 +369,9 @@ class ControlFlowLoweringMixin(MatchLoweringMixin):
                 self._lower_static_condition_effects(expr.right)
             return
         if isinstance(expr, HirIsinstance):
-            self._lower_expr(expr.expr)
+            _ = self._lower_expr(expr.expr)
             return
-        self._lower_expr(expr)
+        _ = self._lower_expr(expr)
 
     @override
     def _static_isinstance_bool(
@@ -386,7 +394,7 @@ class ControlFlowLoweringMixin(MatchLoweringMixin):
         self: MatchControlFlowHost, stmt: HirStatement
     ) -> None:
         for decl in predeclared_variant_union_decls(stmt):
-            if not isinstance(decl, HirVarDecl) or decl.name in self._var_map:
+            if decl.name in self._var_map:
                 continue
             decl_type = decl.resolved_type or decl.type_annotation
             if decl_type is None:
@@ -448,7 +456,7 @@ class ControlFlowLoweringMixin(MatchLoweringMixin):
             )
 
         self._current_block = merge_block
-        self._loop_stack.pop()
+        _ = self._loop_stack.pop()
 
     @override
     def _lower_static_true_while(
@@ -488,7 +496,7 @@ class ControlFlowLoweringMixin(MatchLoweringMixin):
                 lhs=MirOperand(kind="const", value=cond_block.label),
             )
 
-        self._loop_stack.pop()
+        _ = self._loop_stack.pop()
         if not loop_info["break_emitted"]:
             merge_block.terminator = MirInstr(opcode=Opcode.TRAP)
         self._current_block = merge_block
