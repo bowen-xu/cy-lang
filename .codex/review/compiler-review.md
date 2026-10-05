@@ -4069,3 +4069,10 @@ owned cleanup、callable-storage metadata 与 zero-cost cleanup 顺序保持不�
 补齐 retained-boundary 与 copy-loop 两个职责的 override。dict ownership move、per-entry key/value retain、callable-
 storage metadata、runtime iteration 与 dict ABI 均保持不变；目标 compileall、Ruff、BasedPyright `0/0/0`，dict/runtime
 structure `14 passed / 23 subtests`。
+
+### 2026-10-05 PRE-004 set retain/copy host contract
+
+`set_container_retain_and_copy.py` 删除重复的 retain/copy 局部 Protocol，直接消费公开 `SetContainerHost`，并补齐
+retained-boundary 与 copy-loop 两个职责的 override。set ownership move、per-element retain、callable-storage metadata、
+runtime iteration 与 set ABI 均保持不变；目标 compileall、Ruff、BasedPyright `0/0/0`，set/runtime structure `14 passed /
+21 subtests`。

@@ -6471,3 +6471,7 @@ structure `16 passed / 31 subtests`。variant cleanup boundary 已收口，完�
 2026-10-05 PRE-004 dict retain/copy host contract：`dict_container_retain_and_copy.py` 删除重复 retain/copy Protocol，
 直接消费公开 `DictContainerHost`，并补齐两个职责 override；目标 compileall、Ruff、BasedPyright `0/0/0`，dict/runtime
 structure `14 passed / 23 subtests`。dict ownership/copy boundary 已收口，完整 codegen facade/session 仍待完成。
+
+2026-10-05 PRE-004 set retain/copy host contract：`set_container_retain_and_copy.py` 删除重复 retain/copy Protocol，
+直接消费公开 `SetContainerHost`，并补齐两个职责 override；目标 compileall、Ruff、BasedPyright `0/0/0`，set/runtime
+structure `14 passed / 21 subtests`。set ownership/copy boundary 已收口，完整 codegen facade/session 仍待完成。
