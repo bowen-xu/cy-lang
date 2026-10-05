@@ -90,7 +90,7 @@ class EHTerminatorDispatchMixin:
             ),
         )
         if terminator.dest is not None:
-            self._bind_mir_var(terminator.dest, result)
+            _ = self._bind_mir_var(terminator.dest, result)
             self._mark_unsigned(result, mir_var_type(terminator.dest))
 
     def _invoke_callable_type(
@@ -99,7 +99,7 @@ class EHTerminatorDispatchMixin:
     ) -> HirFuncType | None:
         if terminator.callee.kind != "var":
             return None
-        value = cast(object, terminator.callee.value)
+        value = terminator.callee.value
         if not isinstance(value, MirVar):
             return None
         value_type = mir_var_type(value)
@@ -139,7 +139,7 @@ class EHTerminatorDispatchMixin:
         exception_object = self._erased_exception_pointer(exception_object)
         if terminator.unwind_label is None:
             _ = self._call(throw, [exception_object])
-            self._unreachable()
+            _ = self._unreachable()
             return
         normal_block = (
             self._block_cache[terminator.normal_label]
@@ -153,9 +153,9 @@ class EHTerminatorDispatchMixin:
         _ = self._invoke(throw, [exception_object], normal_block, unwind_block)
         # Builder 的生命周期由顶层 codegen 在 invoke normal edge 上接管。
         builder = self._ir_builder_at(normal_block)
-        self._builder = builder  # pyright: ignore[reportUninitializedInstanceVariable]  # 初始化
+        self._builder: object = builder  # pyright: ignore[reportUninitializedInstanceVariable]  # builder installed by caller
         if not self._block_is_terminated(normal_block):
-            self._unreachable()
+            _ = self._unreachable()
 
     def _emit_rethrow_invoke(
         self: EHCodegenHost, terminator: MirRethrowTerminator
@@ -166,7 +166,7 @@ class EHTerminatorDispatchMixin:
         )
         if terminator.unwind_label is None:
             _ = self._call(rethrow, [caught_exception])
-            self._unreachable()
+            _ = self._unreachable()
             return
         normal_block = (
             self._block_cache[terminator.normal_label]
@@ -180,7 +180,7 @@ class EHTerminatorDispatchMixin:
         _ = self._invoke(rethrow, [caught_exception], normal_block, unwind_block)
         self._builder = self._ir_builder_at(normal_block)
         if not self._block_is_terminated(normal_block):
-            self._unreachable()
+            _ = self._unreachable()
 
     def _erased_exception_pointer(
         self: EHCodegenHost,
@@ -219,7 +219,7 @@ class EHTerminatorDispatchMixin:
         self: EHCodegenHost, terminator: MirResumeTerminator
     ) -> bool:
         landing_value = self._lookup_mir_var(terminator.landing_pad)
-        self._resume(landing_value)
+        _ = self._resume(landing_value)
         return True
 
     def _emit_throw(
@@ -228,4 +228,4 @@ class EHTerminatorDispatchMixin:
         throw = self._get_global(EH_THROW_SYMBOL)
         erased_exception = self._erased_exception_pointer(exception_object)
         _ = self._call(throw, [erased_exception])
-        self._unreachable()
+        _ = self._unreachable()

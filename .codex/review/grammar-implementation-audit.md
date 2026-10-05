@@ -4570,3 +4570,8 @@ vref/callable-storage 精准回归 `210 passed / 25 subtests`。LLVMCodeGen 全�
 2026-10-05 PRE-002 vref payload contract cast cleanup：移除 vref table payload reader 中 4 处冗余 object cast，保留
 mapping 形状校验与 TypeObject payload contract；未修改 grammar、HIR/MIR lowering、vref ABI 或 table layout。目标
 compileall、Ruff、BasedPyright `0/0/0`，vref table structure `8 passed / 22 subtests`。
+
+2026-10-05 PRE-002 EH terminator result boundary：EH terminator dispatch 的 invoke/bind/unreachable/resume 返回值已
+显式消费，并移除 operand value 上冗余 cast；未修改 zero-cost EH、catch dispatch、throw/rethrow、landing resume 或
+runtime ABI。目标 compileall、Ruff、BasedPyright `0/0/0`，EH structure `4 passed`，完整 codegen EH `854 passed /
+50 subtests`。

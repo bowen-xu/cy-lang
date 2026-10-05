@@ -4037,3 +4037,8 @@ adjustment 语义保持不变；目标 compileall、Ruff、BasedPyright `0/0/0`�
 `object` 边界上的冗余转换，保留 mapping/type contract 的运行时校验与 payload cast；type-object dispatch/static/
 constructor payload 形状、vref ABI 和 table layout 不变。目标 compileall、Ruff、BasedPyright `0/0/0`，vref table
 structure `8 passed / 22 subtests`。
+
+2026-10-05 PRE-002 EH terminator result boundary：`eh_terminator_dispatch.py` 显式消费 invoke/bind/unreachable/resume
+builder 返回值，删除已由 `MirOperand.value` 保证的冗余 cast，并保留 invoke normal-edge builder 的显式生命周期注释。
+zero-cost EH terminator、catch dispatch、throw/rethrow、landing resume 和 runtime ABI 均保持不变；目标 compileall、Ruff、
+BasedPyright `0/0/0`，EH structure `4 passed`，完整 codegen EH 回归 `854 passed / 50 subtests`。

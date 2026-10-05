@@ -6450,3 +6450,7 @@ vref feature boundary 已收口，但 LLVMCodeGen 完整 facade/session 与职�
 2026-10-05 PRE-002 vref payload contract cast cleanup：删除 `vref_table_codegen_contracts.py` 中已由 `MirOperand`
 payload 类型保证的 4 处冗余 object cast；保留 payload mapping/type 运行时收窄。目标 compileall、Ruff、BasedPyright
 `0/0/0`，vref table structure `8 passed / 22 subtests`。
+
+2026-10-05 PRE-002 EH terminator result boundary：`eh_terminator_dispatch.py` 的 invoke/bind/unreachable/resume 返回值
+已显式消费，并删除 operand value 上冗余 cast；目标 compileall、Ruff、BasedPyright `0/0/0`，EH structure `4 passed`，
+完整 codegen EH 回归 `854 passed / 50 subtests`。zero-cost EH 行为、landing edge 和 runtime ABI 保持不变。
