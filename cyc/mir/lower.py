@@ -70,7 +70,12 @@ from cyc.mir.class_assign import (
     emit_class_assign_from_vars,
 )
 from cyc.mir.cleanup import CleanupLoweringMixin
-from cyc.mir.cleanup_contract import CleanupEntry
+from cyc.mir.cleanup_contract import (
+    CleanupEntry,
+    CleanupLoopInfo,
+    CleanupLoweringContext,
+)
+from cyc.mir.cleanup_scope_stack import CleanupScopeLoweringOrchestrator
 from cyc.mir.constructors import (
     ConstructorCallLoweringHost,
     constructor_call_needs_owned_arg_cleanup,
@@ -221,6 +226,7 @@ class MirLowerer(
     _assignment_orchestrator: AssignmentLoweringOrchestrator
     _loop_orchestrator: LoopLoweringOrchestrator
     _exception_orchestrator: ExceptionLoweringOrchestrator
+    _cleanup_scope_orchestrator: CleanupScopeLoweringOrchestrator
 
     def _lower_array_membership(
         self,
@@ -427,6 +433,43 @@ class MirLowerer(
         """通过显式 exception collaborator lower raise。"""
 
         self._exception_orchestrator.lower_raise(stmt)
+
+    @override
+    def _emit_pending_destructors(self) -> None:
+        """通过显式 cleanup-scope collaborator 发射函数尾 cleanup。"""
+
+        self._cleanup_scope_orchestrator.emit_pending_destructors()
+
+    @override
+    def _enter_scope(self) -> None:
+        """通过显式 cleanup-scope collaborator 进入 lexical scope。"""
+
+        self._cleanup_scope_orchestrator.enter_scope()
+
+    @override
+    def _leave_scope(self) -> None:
+        """通过显式 cleanup-scope collaborator 离开 lexical scope。"""
+
+        self._cleanup_scope_orchestrator.leave_scope()
+
+    @override
+    def _loop_info(
+        self,
+        merge_label: str,
+        continue_label: str,
+    ) -> CleanupLoopInfo:
+        """通过显式 cleanup-scope collaborator 创建 loop metadata。"""
+
+        return self._cleanup_scope_orchestrator.loop_info(
+            merge_label,
+            continue_label,
+        )
+
+    @override
+    def _emit_control_flow_cleanup(self, loop_info: CleanupLoopInfo) -> None:
+        """通过显式 cleanup-scope collaborator 发射 loop-exit cleanup。"""
+
+        self._cleanup_scope_orchestrator.emit_control_flow_cleanup(loop_info)
 
     @override
     def _lower_if(self, stmt: HirIf) -> None:
@@ -861,6 +904,9 @@ class MirLowerer(
         )
         self._exception_orchestrator = ExceptionLoweringOrchestrator(
             cast(ExceptionLoweringHost, cast(object, self))
+        )
+        self._cleanup_scope_orchestrator = CleanupScopeLoweringOrchestrator(
+            cast(CleanupLoweringContext, cast(object, self))
         )
         # HIR 已完成语义解析后 effect 不再变化；按 function identity 缓存根查询，
         # 避免 eligibility 与各 lowering consumer 重复遍历同一调用图。

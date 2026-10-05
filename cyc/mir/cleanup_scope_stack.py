@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, cast
 
 from cyc.hir.nodes import (
@@ -24,7 +25,10 @@ from cyc.mir.cleanup_contract import (
 )
 from cyc.mir.ir import MirBasicBlock, MirFunction, MirVar
 
-__all__: list[str] = ["CleanupScopeStackLoweringMixin"]
+__all__: list[str] = [
+    "CleanupScopeLoweringOrchestrator",
+    "CleanupScopeStackLoweringMixin",
+]
 
 
 def _required_cleanup_type(entry: CleanupEntry) -> HirType:
@@ -33,6 +37,57 @@ def _required_cleanup_type(entry: CleanupEntry) -> HirType:
     if isinstance(entry.metadata, HirType):
         return entry.metadata
     raise TypeError(f"{entry.kind} cleanup requires HIR type metadata")
+
+
+@dataclass(slots=True)
+class CleanupScopeLoweringOrchestrator:
+    """拥有 cleanup scope 与 loop-exit cleanup 的显式入口。"""
+
+    host: CleanupLoweringContext
+
+    def emit_pending_destructors(self) -> None:
+        """发射并清空当前函数剩余的 ownership cleanup。"""
+
+        CleanupScopeStackLoweringMixin._emit_pending_destructors(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportPrivateUsage]  # 兼容 cleanup mixin 的窄 host contract
+            self.host
+        )
+
+    def enter_scope(self) -> None:
+        """记录新 lexical scope 的 cleanup 起点。"""
+
+        CleanupScopeStackLoweringMixin._enter_scope(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportPrivateUsage]  # 兼容 cleanup mixin 的窄 host contract
+            self.host
+        )
+
+    def leave_scope(self) -> None:
+        """离开 lexical scope 并逆序发射其 ownership cleanup。"""
+
+        CleanupScopeStackLoweringMixin._leave_scope(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportPrivateUsage]  # 兼容 cleanup mixin 的窄 host contract
+            self.host
+        )
+
+    def loop_info(
+        self,
+        merge_label: str,
+        continue_label: str,
+    ) -> CleanupLoopInfo:
+        """创建携带 cleanup 起点的 loop control-flow metadata。"""
+
+        return cast(
+            CleanupLoopInfo,
+            CleanupScopeStackLoweringMixin._loop_info(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportPrivateUsage]  # 兼容 cleanup mixin 的窄 host contract
+                self.host,
+                merge_label,
+                continue_label,
+            ),
+        )
+
+    def emit_control_flow_cleanup(self, loop_info: CleanupLoopInfo) -> None:
+        """在 break/continue 边界发射离开 loop 所需的 cleanup。"""
+
+        CleanupScopeStackLoweringMixin._emit_control_flow_cleanup(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportPrivateUsage]  # 兼容 cleanup mixin 的窄 host contract
+            self.host, loop_info
+        )
 
 
 class CleanupScopeStackLoweringMixin:
