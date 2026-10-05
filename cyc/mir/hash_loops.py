@@ -91,7 +91,7 @@ class HashLoopLoweringMixin:
         @property
         def _current_block(self) -> MirBasicBlock: ...
         @_current_block.setter
-        def _current_block(self, value: MirBasicBlock) -> None: ...
+        def _current_block(self, value: MirBasicBlock) -> None: ...  # pyright: ignore[reportUnusedParameter]  # 兼容属性 setter contract 的参数名
 
     def _lower_for_dict(
         self: _HashLoopHost, stmt: HirFor, dict_type: HirDictType

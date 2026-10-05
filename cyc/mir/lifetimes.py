@@ -184,16 +184,16 @@ class LifetimeLoweringMixin(LifetimeArrayAllocationMixin):
     def lower_del(self, stmt: HirDel) -> None:
         """通过公开职责入口降低 ``del`` 语句。"""
 
-        host = cast(LifetimeLoweringHost, cast(object, self))
-        LifetimeLoweringMixin._lower_del(  # pyright: ignore[reportAttributeAccessIssue]  # 兼容 mixin 的窄 host contract
+        host: LifetimeLoweringHost = cast(LifetimeLoweringHost, cast(object, self))
+        LifetimeLoweringMixin._lower_del(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType]  # 兼容 mixin 的窄 host contract
             host, stmt
         )
 
     def lower_new_expr(self, expr: HirNewExpr) -> ExpressionLoweringResult:
         """通过公开职责入口降低 ``new`` 表达式。"""
 
-        host = cast(LifetimeLoweringHost, cast(object, self))
-        return LifetimeLoweringMixin._lower_new_expr(  # pyright: ignore[reportAttributeAccessIssue]  # 兼容 mixin 的窄 host contract
+        host: LifetimeLoweringHost = cast(LifetimeLoweringHost, cast(object, self))
+        return LifetimeLoweringMixin._lower_new_expr(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportUnknownVariableType]  # 兼容 mixin 的窄 host contract
             host, expr
         )
 
@@ -201,7 +201,7 @@ class LifetimeLoweringMixin(LifetimeArrayAllocationMixin):
         @property
         def _current_block(self) -> MirBasicBlock: ...
         @_current_block.setter
-        def _current_block(self, value: MirBasicBlock) -> None: ...
+        def _current_block(self, value: MirBasicBlock) -> None: ...  # pyright: ignore[reportUnusedParameter]  # 兼容属性 setter contract 的参数名
 
     def _lower_del(self: LifetimeLoweringHost, stmt: HirDel) -> None:
         target_var, _ = self._lower_expr(stmt.target)
