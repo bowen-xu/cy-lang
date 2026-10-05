@@ -225,11 +225,12 @@ class VrefTableCodegenTypeObjectTablesMixin:
         saved_builder = self._builder
         entry_block = self._append_basic_block(helper, "entry")
         builder = self._ir_builder_at(entry_block)
-        self._builder = builder  # pyright: ignore[reportUninitializedInstanceVariable]  # 初始化
+        # 该 mixin 由组合宿主初始化 builder。
+        self._builder: object = builder  # pyright: ignore[reportUninitializedInstanceVariable]
         tag_ptr, data_ptr, result_index, *constructor_args = self._function_args(helper)
-        self._store(result_index, tag_ptr)
+        _ = self._store(result_index, tag_ptr)
         obj_slot = self._alloca(struct_type, name="type_object_ctor_box_obj")
-        self._store(self._null(struct_type), obj_slot)
+        _ = self._store(self._null(struct_type), obj_slot)
         constructor_name = entry.constructor_name
         if constructor_name is not None:
             ctor = self._func_cache.get(constructor_name)
@@ -251,8 +252,8 @@ class VrefTableCodegenTypeObjectTablesMixin:
             name="type_object_ctor_box_data",
         )
         value = self._load(obj_slot, name="type_object_ctor_box_value")
-        self._store(value, typed_data_ptr)
-        self._ret_void()
+        _ = self._store(value, typed_data_ptr)
+        _ = self._ret_void()
         self._builder = saved_builder
         return helper
 
@@ -349,7 +350,7 @@ class VrefTableCodegenTypeObjectTablesMixin:
                 name="type_object_result_drop_ptr",
             )
             _ = self._call(dtor, [typed_ptr])
-        self._ret_void()
+        _ = self._ret_void()
         self._builder = saved_builder
         return helper
 
