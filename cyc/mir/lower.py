@@ -205,6 +205,7 @@ class MirLowerer(
         host = cast(ContainsCallLoweringHost, cast(object, self))
         return lower_builtin_contains_method_call(host, expr)
 
+    @override
     def _lower_list_membership(
         self,
         list_expr: HirExpression,
