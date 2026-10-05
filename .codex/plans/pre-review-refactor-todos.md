@@ -11,8 +11,9 @@
 
 > 随后将 `TupleLoweringMixin` 从 `MirLowerer` 直接继承链移出，改由显式 `TupleLoweringOrchestrator(host)` 持有 tuple
 > comparison/subscript 实现；root 只保留 comparison、value/dynamic-lvalue subscript 与 tuple-element address 的窄 wrapper。
-> lower root/tuple contract BasedPyright 均为 `0/0/0`，MIR lower/EH/dependency 回归 `174 passed / 96 subtests`；tuple
-> fragment 中既有 protected-use warning 仍登记到全仓 warning 收口，不改变 tuple ABI、callable-storage metadata 或 CFG。
+> lower/tuple/tuple-contract BasedPyright 均为 `0/0/0`，MIR lower/EH/dependency 回归 `174 passed / 96 subtests`；本批将
+> tuple host forwarding 收窄为显式 TYPE_CHECKING contract，未用宽泛忽略掩盖 protected-use，不改变 tuple ABI、
+> callable-storage metadata 或 CFG。
 
 > 本批完成 `MirExceptionLoweringState` 的 session ownership 与 facade/property contract 对齐；MIR/EH 相关单测
 > `201 passed / 84 subtests`，exception integration `288 passed / 39 subtests`，目标 compileall、Ruff、BasedPyright

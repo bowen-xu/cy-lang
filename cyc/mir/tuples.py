@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import overload
+from typing import TYPE_CHECKING, overload, override
 
 from cyc.hir.nodes import (
     HirBinOp,
@@ -28,7 +28,64 @@ __all__: list[str] = ["TupleLoweringMixin", "TupleLoweringOrchestrator"]
 class TupleLoweringMixin(TupleSubscriptLoweringMixin):
     """Lower tuple operations that need tuple-aware control flow."""
 
-    def _is_tuple_comparison_expr(self: TupleLoweringHost, expr: HirBinOp) -> bool:
+    if TYPE_CHECKING:
+        @property
+        def _current_func(self) -> MirFunction: ...
+        @property
+        @override
+        def _current_block(self) -> MirBasicBlock: ...
+        @_current_block.setter
+        @override
+        def _current_block(self, value: MirBasicBlock) -> None: ...
+
+        @overload
+        def _canonical_type(self, typ: None) -> None: ...
+        @overload
+        def _canonical_type(self, typ: HirType) -> HirType: ...
+        def _canonical_type(self, typ: HirType | None) -> HirType | None:
+            _ = typ
+            ...
+
+        def _lower_expr(
+            self, expression: HirExpression
+        ) -> ExpressionLoweringResult:
+            _ = expression
+            raise NotImplementedError
+        def _copy_callable_storage_abi(
+            self, target: MirVar, source: MirVar
+        ) -> None:
+            _ = (target, source)
+        def _is_lowerable_lvalue_expr(self, expr: HirExpression) -> bool:
+            _ = expr
+            raise NotImplementedError
+        def _lower_lvalue_addr(self, expression: HirExpression) -> MirVar:
+            _ = expression
+            raise NotImplementedError
+        def _tuple_child_callable_storage_abi(
+            self, abi: CallableStorageAbi, index: int
+        ) -> CallableStorageAbi | None:
+            _ = (abi, index)
+            ...
+        def _project_tuple_element_callable_metadata(
+            self,
+            tuple_ptr: MirVar,
+            index: int,
+            tuple_callable_storage_abi: CallableStorageAbi | None,
+        ) -> CallableStorageMetadata:
+            _ = (tuple_ptr, index, tuple_callable_storage_abi)
+            raise NotImplementedError
+        def _apply_projected_callable_storage_metadata(
+            self,
+            target: MirVar,
+            target_type: HirType | None,
+            metadata: Mapping[str, object],
+        ) -> None:
+            _ = (target, target_type, metadata)
+        def _types_match(self, left: HirType, right: HirType) -> bool:
+            _ = (left, right)
+            raise NotImplementedError
+
+    def _is_tuple_comparison_expr(self, expr: HirBinOp) -> bool:
         return expr.op in ("==", "!=", "<", "<=", ">", ">=") and (
             isinstance(
                 self._canonical_type(expr.left.resolved_type),
@@ -41,7 +98,7 @@ class TupleLoweringMixin(TupleSubscriptLoweringMixin):
         )
 
     def _lower_tuple_comparison_expr(
-        self: TupleLoweringHost, expr: HirBinOp
+        self, expr: HirBinOp
     ) -> ExpressionLoweringResult:
         left_type = self._canonical_type(expr.left.resolved_type)
         right_type = self._canonical_type(expr.right.resolved_type)
@@ -84,19 +141,19 @@ class TupleLoweringMixin(TupleSubscriptLoweringMixin):
         return self._or_bool_vars(greater, equal, "tuple_ge"), expr.resolved_type
 
     def _lower_tuple_equality_expr(
-        self: TupleLoweringHost, expr: HirBinOp
+        self, expr: HirBinOp
     ) -> ExpressionLoweringResult:
         return self._lower_tuple_comparison_expr(expr)
 
     def _lower_empty_tuple_comparison(
-        self: TupleLoweringHost, expr: HirBinOp
+        self, expr: HirBinOp
     ) -> ExpressionLoweringResult:
         if expr.op in ("==", "<=", ">="):
             return self._const_bool_var(True, "tuple_cmp"), expr.resolved_type
         return self._const_bool_var(False, "tuple_cmp"), expr.resolved_type
 
     def _lower_tuple_all_equal(
-        self: TupleLoweringHost,
+        self,
         left_ptr: MirVar,
         right_ptr: MirVar,
         left_type: HirTupleType,
@@ -125,7 +182,7 @@ class TupleLoweringMixin(TupleSubscriptLoweringMixin):
         return equal
 
     def _lower_tuple_less_than(
-        self: TupleLoweringHost,
+        self,
         left_ptr: MirVar,
         right_ptr: MirVar,
         left_type: HirTupleType,
@@ -164,7 +221,7 @@ class TupleLoweringMixin(TupleSubscriptLoweringMixin):
         return result
 
     def _lower_tuple_operand_addr(
-        self: TupleLoweringHost, expr: HirExpression
+        self, expr: HirExpression
     ) -> MirVar:
         if self._is_lowerable_lvalue_expr(expr):
             return self._lower_lvalue_addr(expr)
@@ -172,7 +229,7 @@ class TupleLoweringMixin(TupleSubscriptLoweringMixin):
         return value
 
     def _lower_tuple_elem_equality(
-        self: TupleLoweringHost,
+        self,
         left_ptr: MirVar,
         right_ptr: MirVar,
         left_elem_type: HirType,
@@ -190,7 +247,7 @@ class TupleLoweringMixin(TupleSubscriptLoweringMixin):
         )
 
     def _lower_tuple_elem_comparison(
-        self: TupleLoweringHost,
+        self,
         left_ptr: MirVar,
         right_ptr: MirVar,
         left_elem_type: HirType,
@@ -224,7 +281,7 @@ class TupleLoweringMixin(TupleSubscriptLoweringMixin):
         return elem_result
 
     def _load_tuple_equality_elem(
-        self: TupleLoweringHost, addr: MirVar, typ: HirType, name: str
+        self, addr: MirVar, typ: HirType, name: str
     ) -> MirVar:
         value = self._current_func.new_var(name)
         value.type = typ
@@ -238,7 +295,7 @@ class TupleLoweringMixin(TupleSubscriptLoweringMixin):
         return value
 
     def _and_bool_vars(
-        self: TupleLoweringHost, left: MirVar, right: MirVar, name: str
+        self, left: MirVar, right: MirVar, name: str
     ) -> MirVar:
         result = self._current_func.new_var(name)
         result.type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
@@ -253,7 +310,7 @@ class TupleLoweringMixin(TupleSubscriptLoweringMixin):
         return result
 
     def _or_bool_vars(
-        self: TupleLoweringHost, left: MirVar, right: MirVar, name: str
+        self, left: MirVar, right: MirVar, name: str
     ) -> MirVar:
         result = self._current_func.new_var(name)
         result.type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
@@ -268,7 +325,7 @@ class TupleLoweringMixin(TupleSubscriptLoweringMixin):
         return result
 
     def _not_bool_var(
-        self: TupleLoweringHost,
+        self,
         value: MirVar,
         result_type: HirType | None,
         name: str,
@@ -289,7 +346,7 @@ class TupleLoweringMixin(TupleSubscriptLoweringMixin):
         )
         return result
 
-    def _const_bool_var(self: TupleLoweringHost, value: bool, name: str) -> MirVar:
+    def _const_bool_var(self, value: bool, name: str) -> MirVar:
         bool_type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
         result = self._current_func.new_var(name)
         result.type = bool_type
@@ -304,7 +361,7 @@ class TupleLoweringMixin(TupleSubscriptLoweringMixin):
         return result
 
     def _tuple_elem_addr(
-        self: TupleLoweringHost,
+        self,
         tuple_ptr: MirVar,
         elem_type: HirType,
         index: int,
@@ -335,7 +392,7 @@ class TupleLoweringMixin(TupleSubscriptLoweringMixin):
         return elem_addr
 
     def _homogeneous_tuple_lvalue_type(
-        self: TupleLoweringHost, tuple_type: HirTupleType
+        self, tuple_type: HirTupleType
     ) -> HirType | None:
         if not tuple_type.elements:
             return None
@@ -353,16 +410,19 @@ class TupleLoweringOrchestrator(TupleLoweringMixin):
     host: TupleLoweringHost
 
     @property
+    @override
     def _current_func(self) -> MirFunction:
-        return self.host._current_func
+        return self.host._current_func  # pyright: ignore[reportPrivateUsage]  # 窄 host contract
 
     @property
+    @override
     def _current_block(self) -> MirBasicBlock:
-        return self.host._current_block
+        return self.host._current_block  # pyright: ignore[reportPrivateUsage]  # 窄 host contract
 
     @_current_block.setter
+    @override
     def _current_block(self, value: MirBasicBlock) -> None:
-        self.host._current_block = value
+        self.host._current_block = value  # pyright: ignore[reportPrivateUsage]  # 窄 host contract
 
     @overload
     def _canonical_type(self, typ: None) -> None: ...
@@ -370,20 +430,34 @@ class TupleLoweringOrchestrator(TupleLoweringMixin):
     @overload
     def _canonical_type(self, typ: HirType) -> HirType: ...
 
+    @override
     def _canonical_type(self, typ: HirType | None) -> HirType | None:
-        return self.host._canonical_type(typ)
+        return self.host._canonical_type(  # pyright: ignore[reportPrivateUsage]  # 窄 host contract
+            typ
+        )
 
+    @override
     def _is_lowerable_lvalue_expr(self, expr: HirExpression) -> bool:
-        return self.host._is_lowerable_lvalue_expr(expr)
+        return self.host._is_lowerable_lvalue_expr(  # pyright: ignore[reportPrivateUsage]  # 窄 host contract
+            expr
+        )
 
+    @override
     def _lower_lvalue_addr(self, expression: HirExpression) -> MirVar:
-        return self.host._lower_lvalue_addr(expression)
+        return self.host._lower_lvalue_addr(  # pyright: ignore[reportPrivateUsage]  # 窄 host contract
+            expression
+        )
 
     def _match_narrowed_expr_var(self, expr: HirExpression) -> MirVar | None:
-        return self.host._match_narrowed_expr_var(expr)
+        return self.host._match_narrowed_expr_var(  # pyright: ignore[reportPrivateUsage]  # 窄 host contract
+            expr
+        )
 
+    @override
     def _types_match(self, left: HirType, right: HirType) -> bool:
-        return self.host._types_match(left, right)
+        return self.host._types_match(  # pyright: ignore[reportPrivateUsage]  # 窄 host contract
+            left, right
+        )
 
     def _callable_storage_has_child_coverage(
         self,
@@ -391,14 +465,19 @@ class TupleLoweringOrchestrator(TupleLoweringMixin):
         kind: str,
         count: int,
     ) -> bool:
-        return self.host._callable_storage_has_child_coverage(abi, kind, count)
+        return self.host._callable_storage_has_child_coverage(  # pyright: ignore[reportPrivateUsage]  # 窄 host contract
+            abi, kind, count
+        )
 
+    @override
     def _tuple_child_callable_storage_abi(
         self,
         abi: CallableStorageAbi,
         index: int,
     ) -> CallableStorageAbi | None:
-        return self.host._tuple_child_callable_storage_abi(abi, index)
+        return self.host._tuple_child_callable_storage_abi(  # pyright: ignore[reportPrivateUsage]  # 窄 host contract
+            abi, index
+        )
 
     def _coerce_tuple_iter_value(
         self,
@@ -406,40 +485,50 @@ class TupleLoweringOrchestrator(TupleLoweringMixin):
         value_type: HirType,
         target_type: HirType | None,
     ) -> MirVar:
-        return self.host._coerce_tuple_iter_value(value, value_type, target_type)
+        return self.host._coerce_tuple_iter_value(  # pyright: ignore[reportPrivateUsage]  # 窄 host contract
+            value, value_type, target_type
+        )
 
+    @override
     def _project_tuple_element_callable_metadata(
         self,
         tuple_ptr: MirVar,
         index: int,
         tuple_callable_storage_abi: CallableStorageAbi | None,
     ) -> CallableStorageMetadata:
-        return self.host._project_tuple_element_callable_metadata(
+        return self.host._project_tuple_element_callable_metadata(  # pyright: ignore[reportPrivateUsage]  # 窄 host contract
             tuple_ptr,
             index,
             tuple_callable_storage_abi,
         )
 
+    @override
     def _apply_projected_callable_storage_metadata(
         self,
         target: MirVar,
         target_type: HirType | None,
         metadata: Mapping[str, object],
     ) -> None:
-        self.host._apply_projected_callable_storage_metadata(
+        self.host._apply_projected_callable_storage_metadata(  # pyright: ignore[reportPrivateUsage]  # 窄 host contract
             target,
             target_type,
             metadata,
         )
 
+    @override
     def _lower_expr(
         self,
         expression: HirExpression,
     ) -> ExpressionLoweringResult:
-        return self.host._lower_expr(expression)
+        return self.host._lower_expr(  # pyright: ignore[reportPrivateUsage]  # 窄 host contract
+            expression
+        )
 
+    @override
     def _copy_callable_storage_abi(self, target: MirVar, source: MirVar) -> None:
-        self.host._copy_callable_storage_abi(target, source)
+        self.host._copy_callable_storage_abi(  # pyright: ignore[reportPrivateUsage]  # 窄 host contract
+            target, source
+        )
 
     def is_comparison(self, expr: HirBinOp) -> bool:
         """判断表达式是否应由 tuple comparison lowering 处理。"""

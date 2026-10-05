@@ -4684,5 +4684,5 @@ LLVMCodeGen session/collaborator 全量迁移仍列为未完成。
 2026-10-05 PRE-004 tuple lowering direct-MRO closure：`TupleLoweringMixin` 已从 `MirLowerer` 直接继承链移出，改由
 `TupleLoweringOrchestrator(host)` 持有 tuple comparison/subscript 实现；root 只保留 comparison、value/dynamic-lvalue
 subscript 与 tuple-element address 窄 wrapper。未修改 tuple CFG、dynamic index trap、callable-storage metadata、ownership
-或 ABI。lower root/tuple contract BasedPyright `0/0/0`，Ruff/compileall 通过，MIR lower/EH/dependency 回归
-`174 passed / 96 subtests`；tuple fragment 的既有 protected-use warning 仍列入全仓 warning 收口。
+或 ABI。lower/tuple/tuple-contract BasedPyright `0/0/0`，Ruff/compileall 通过，MIR lower/EH/dependency 回归
+`174 passed / 96 subtests`；tuple host forwarding 通过显式 TYPE_CHECKING contract 表达，未添加宽泛 warning 忽略。
