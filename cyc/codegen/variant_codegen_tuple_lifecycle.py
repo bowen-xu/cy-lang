@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import Protocol
-
 from cyc.codegen.container_runtime_contracts import ContainerIRValueLike
 from cyc.codegen.variant_codegen_contracts import (
     bind_variant_tuple_metadata,
@@ -31,16 +29,6 @@ from cyc.mir.ir import MirInstr
 __all__: list[str] = ["VariantCodegenTupleLifecycleMixin"]
 
 _NestedCallableAbis = tuple[tuple[str | None, ...] | None, ...]
-
-
-class _TupleCleanupQueryHost(Protocol):
-    """声明 tuple cleanup 递归查询所需的最小类型能力。"""
-
-    _class_types: dict[str, object]
-
-    def _tuple_member_needs_callable_cleanup(self, member_type: HirType) -> bool: ...
-    def _tuple_member_needs_owned_cleanup(self, member_type: HirType) -> bool: ...
-    def _variant_member_type_needs_cleanup(self, member_type: HirType) -> bool: ...
 
 
 class VariantCodegenTupleLifecycleMixin:
@@ -156,7 +144,7 @@ class VariantCodegenTupleLifecycleMixin:
             )
 
     def _tuple_member_needs_callable_cleanup(
-        self: _TupleCleanupQueryHost, member_type: HirType
+        self: VariantCodegenHost, member_type: HirType
     ) -> bool:
         """判断 tuple 成员是否递归包含 callable cleanup。"""
 
@@ -170,7 +158,7 @@ class VariantCodegenTupleLifecycleMixin:
         return False
 
     def _tuple_member_needs_owned_cleanup(
-        self: _TupleCleanupQueryHost, member_type: HirType
+        self: VariantCodegenHost, member_type: HirType
     ) -> bool:
         """判断 tuple 成员是否拥有需要销毁的递归资源。"""
 
