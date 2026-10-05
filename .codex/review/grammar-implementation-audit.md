@@ -4488,3 +4488,7 @@ aggregation 和 symbol qualification 现在使用显式容器类型，并复用 
 2026-10-05 PRE-011 syntax highlighting typing boundary：`cyc/tools/highlight.py` 的 listener override、ANTLR node
 容器和 CLI JSON payload 已显式收窄；compileall、Ruff、BasedPyright 为 `0/0/0`，高亮回归 `1 passed`，提交 `c8611fc2`。
 该局部规范修复不改变高亮 token、符号索引或错误响应契约，tools gate lifecycle 与全仓 Python 门禁仍列为未完成。
+
+2026-10-05 PRE-002 function codegen contract cast cleanup：移除 function terminator payload 上 4 处冗余对象转换，
+保留 tuple/list 形状检查与 ABI contract；compileall、Ruff、BasedPyright `0/0/0`，feature ownership `2 passed`，提交
+`462a780b`。剩余 codegen/MIR feature family 的类型债务继续按批次处理。

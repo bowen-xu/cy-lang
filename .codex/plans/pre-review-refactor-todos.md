@@ -17,6 +17,10 @@
 > Symbol listener 属性和 CLI JSON 输入校验，行为回归 `1 passed`；compileall、Ruff、BasedPyright 为 `0/0/0`，
 > 提交 `c8611fc2`。该局部收口不改变高亮输出契约，也不代表全仓类型门禁完成。
 
+> 追加快照（2026-10-05）：`cyc/codegen/function_codegen_contracts.py` 移除 4 处冗余 `cast(object, ...)`，保持
+> terminator payload 收窄和 ABI contract 不变；compileall、Ruff、BasedPyright `0/0/0`，feature ownership 回归
+> `2 passed`，提交 `462a780b`。
+
 > 当前快照（2026-10-05）：实际勾选条目 `305 / 313`（约 `97.4%`）；本轮新增 summary iteration、type-object method
 > effects、user-method StopIteration、type-object identity refinement 与 tools gate seam 批次。TypeFlow 相关回归已全量
 > `2147 passed / 587 subtests`，`basedpyright tools` 为 `0 errors / 0 warnings / 0 notes`。剩余 8 项宏观架构/全仓类型门禁
