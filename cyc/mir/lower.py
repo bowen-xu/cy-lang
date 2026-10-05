@@ -24,6 +24,7 @@ from cyc.hir.nodes import (
     HirBinOp,
     HirCall,
     HirClass,
+    HirDel,
     HirDictType,
     HirExpression,
     HirFunction,
@@ -31,6 +32,7 @@ from cyc.hir.nodes import (
     HirIsinstance,
     HirListType,
     HirModule,
+    HirNewExpr,
     HirParam,
     HirReturn,
     HirSetType,
@@ -108,7 +110,7 @@ from cyc.mir.ir import (
     MirGlobalVar,
     MirVar,
 )
-from cyc.mir.lifetimes import LifetimeLoweringMixin
+from cyc.mir.lifetimes import LifetimeLoweringMixin, LifetimeLoweringOrchestrator
 from cyc.mir.list_membership import (
     ListMembershipLoweringHost,
     ListMembershipLoweringOrchestrator,
@@ -194,6 +196,7 @@ class MirLowerer(
     _tuple_orchestrator: TupleLoweringOrchestrator
     _reflection_orchestrator: ReflectionLoweringOrchestrator
     _global_variable_orchestrator: GlobalVariableLoweringOrchestrator
+    _lifetime_orchestrator: LifetimeLoweringOrchestrator
 
     def _lower_array_membership(
         self,
@@ -356,6 +359,18 @@ class MirLowerer(
             target_indexes,
             result_type,
         )
+
+    def _lower_del(self, stmt: HirDel) -> None:
+        """通过显式 lifetime collaborator lower ``del``。"""
+
+        self._lifetime_orchestrator.lower_del(stmt)
+
+    def _lower_new_expr(
+        self, expr: HirNewExpr
+    ) -> tuple[MirVar, HirType | None]:
+        """通过显式 lifetime collaborator lower ``new``。"""
+
+        return self._lifetime_orchestrator.lower_new_expr(expr)
 
     @override
     def _collect_module_globals(self, hir_module: HirModule) -> list[MirGlobalVar]:
@@ -741,6 +756,9 @@ class MirLowerer(
             cast(ExpressionLoweringContext, cast(object, self))
         )
         self._global_variable_orchestrator = GlobalVariableLoweringOrchestrator(
+            cast(FunctionLoweringHost, cast(object, self))
+        )
+        self._lifetime_orchestrator = LifetimeLoweringOrchestrator(
             cast(FunctionLoweringHost, cast(object, self))
         )
         # HIR 已完成语义解析后 effect 不再变化；按 function identity 缓存根查询，

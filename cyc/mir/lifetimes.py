@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol, cast, overload, override
 
 from cyc.hir.nodes import (
@@ -36,6 +37,7 @@ from cyc.mir.exception_abi import (
     exception_object_values,
 )
 from cyc.mir.expression_contract import ExpressionLoweringResult
+from cyc.mir.function_host import FunctionLoweringHost
 from cyc.mir.ir import MirBasicBlock, MirFunction, MirInstr, MirOperand, MirVar, Opcode
 from cyc.mir.lifetime_array_allocations import (
     LifetimeArrayAllocationHost,
@@ -43,7 +45,7 @@ from cyc.mir.lifetime_array_allocations import (
     NewArrayMetadata,
 )
 
-__all__: list[str] = ["LifetimeLoweringMixin"]
+__all__: list[str] = ["LifetimeLoweringMixin", "LifetimeLoweringOrchestrator"]
 
 
 if TYPE_CHECKING:
@@ -178,6 +180,22 @@ else:
 
 class LifetimeLoweringMixin(LifetimeArrayAllocationMixin):
     """Lower ``new`` and ``del`` into lifetime-specific MIR opcodes."""
+
+    def lower_del(self, stmt: HirDel) -> None:
+        """通过公开职责入口降低 ``del`` 语句。"""
+
+        host = cast(LifetimeLoweringHost, cast(object, self))
+        LifetimeLoweringMixin._lower_del(  # pyright: ignore[reportAttributeAccessIssue]  # 兼容 mixin 的窄 host contract
+            host, stmt
+        )
+
+    def lower_new_expr(self, expr: HirNewExpr) -> ExpressionLoweringResult:
+        """通过公开职责入口降低 ``new`` 表达式。"""
+
+        host = cast(LifetimeLoweringHost, cast(object, self))
+        return LifetimeLoweringMixin._lower_new_expr(  # pyright: ignore[reportAttributeAccessIssue]  # 兼容 mixin 的窄 host contract
+            host, expr
+        )
 
     if TYPE_CHECKING:
         @property
@@ -592,3 +610,22 @@ class LifetimeLoweringMixin(LifetimeArrayAllocationMixin):
             )
         )
         return var, expr.resolved_type
+
+
+@dataclass(slots=True)
+class LifetimeLoweringOrchestrator:
+    """拥有生命周期语法单元入口的显式 dispatch 协作者。"""
+
+    host: FunctionLoweringHost
+
+    def lower_del(self, stmt: HirDel) -> None:
+        """降低 ``del`` 语句并保留旧 lifetime 实现作为兼容内核。"""
+
+        host = cast(LifetimeLoweringMixin, cast(object, self.host))
+        host.lower_del(stmt)
+
+    def lower_new_expr(self, expr: HirNewExpr) -> ExpressionLoweringResult:
+        """降低 ``new`` 表达式并保留旧 lifetime 实现作为兼容内核。"""
+
+        host = cast(LifetimeLoweringMixin, cast(object, self.host))
+        return host.lower_new_expr(expr)
