@@ -54,7 +54,7 @@ class VrefTableCodegenResultLayoutMixin:
             name=f"{result_name}_slot",
         )
         index_slot = self._alloca(self._int64, name="type_object_result_layout_index")
-        self._store(self._const_i64(0), index_slot)
+        _ = self._store(self._const_i64(0), index_slot)
 
         entry_ptr_type = self._ptr_to(self._type_object_result_layout_descriptor_type)
         layouts_ptr = self._bitcast(
@@ -63,7 +63,7 @@ class VrefTableCodegenResultLayoutMixin:
             name="type_object_result_layouts",
         )
         layout_count = self._load(count_global, name="type_object_result_layout_count")
-        self._branch(cond_block)
+        _ = self._branch(cond_block)
 
         self._position_at_end(cond_block)
         index = self._load(index_slot, name="type_object_result_layout_index_value")
@@ -73,7 +73,7 @@ class VrefTableCodegenResultLayoutMixin:
             layout_count,
             name="type_object_result_layout_has_entry",
         )
-        self._cbranch(has_entry, check_block, trap_block)
+        _ = self._cbranch(has_entry, check_block, trap_block)
 
         self._position_at_end(check_block)
         layout_ptr_ptr = self._gep(
@@ -102,7 +102,7 @@ class VrefTableCodegenResultLayoutMixin:
             actual_type_id,
             name="type_object_result_layout_match",
         )
-        self._cbranch(is_match, found_block, next_block)
+        _ = self._cbranch(is_match, found_block, next_block)
 
         self._position_at_end(next_block)
         next_index = self._add(
@@ -110,17 +110,17 @@ class VrefTableCodegenResultLayoutMixin:
             self._const_i64(1),
             name="type_object_result_layout_next_index",
         )
-        self._store(next_index, index_slot)
-        self._branch(cond_block)
+        _ = self._store(next_index, index_slot)
+        _ = self._branch(cond_block)
 
         self._position_at_end(found_block)
-        self._store(layout_ptr, result_slot)
-        self._branch(done_block)
+        _ = self._store(layout_ptr, result_slot)
+        _ = self._branch(done_block)
 
         self._position_at_end(trap_block)
         panic = self._get_global("cy_panic_null_ref")
         _ = self._call(panic, [])
-        self._unreachable()
+        _ = self._unreachable()
 
         self._position_at_end(done_block)
         return self._load(result_slot, name=result_name)
@@ -136,7 +136,7 @@ class VrefTableCodegenResultLayoutMixin:
             type_id,
             name=destination.name.strip("%"),
         )
-        self._bind_mir_var(destination, result)
+        _ = self._bind_mir_var(destination, result)
 
     def _emit_type_object_owned_result_field(
         self: VrefTableCodegenHost, instr: MirInstr
@@ -151,7 +151,7 @@ class VrefTableCodegenResultLayoutMixin:
             field,
             name=destination.name.strip("%"),
         )
-        self._bind_mir_var(destination, result)
+        _ = self._bind_mir_var(destination, result)
 
     def _type_object_owned_result_field_value(
         self: VrefTableCodegenHost,
@@ -198,7 +198,7 @@ class VrefTableCodegenResultLayoutMixin:
             value = self._coerce_value_to_type(
                 value, self._type_object_owned_result_type
             )
-            self._store(value, slot)
+            _ = self._store(value, slot)
             value = slot
         destroy_fn = self._get_global(TYPE_OBJECT_OWNED_RESULT_DESTROY_SYMBOL)
         _ = self._call(destroy_fn, [value])

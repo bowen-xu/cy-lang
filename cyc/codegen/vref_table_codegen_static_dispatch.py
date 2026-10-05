@@ -114,7 +114,7 @@ class VrefTableCodegenStaticDispatchMixin:
                 actual_type_id,
                 name=f"type_object_dispatch_match{index}",
             )
-            self._cbranch(is_match, self._block_cache[case_label], next_block)
+            _ = self._cbranch(is_match, self._block_cache[case_label], next_block)
             if index + 1 < len(case_labels):
                 self._position_at_end(next_block)
 
@@ -200,7 +200,7 @@ class VrefTableCodegenStaticDispatchMixin:
             name="type_object_dispatch_entries",
         )
         index_slot = self._alloca(self._int64, name="type_object_dispatch_index")
-        self._store(self._const_i64(0), index_slot)
+        _ = self._store(self._const_i64(0), index_slot)
         cond_block = self._append_basic_block(
             current_func,
             f"{destination.name.strip('%')}_scan",
@@ -217,7 +217,7 @@ class VrefTableCodegenStaticDispatchMixin:
             current_func,
             f"{destination.name.strip('%')}_case",
         )
-        self._branch(cond_block)
+        _ = self._branch(cond_block)
 
         self._position_at_end(cond_block)
         index = self._load(index_slot, name="type_object_dispatch_index_value")
@@ -227,7 +227,7 @@ class VrefTableCodegenStaticDispatchMixin:
             entry_count,
             name="type_object_dispatch_has_entry",
         )
-        self._cbranch(has_entry, check_block, trap_block)
+        _ = self._cbranch(has_entry, check_block, trap_block)
 
         self._position_at_end(check_block)
         entry_ptr = self._gep(
@@ -250,7 +250,7 @@ class VrefTableCodegenStaticDispatchMixin:
             actual_type_id,
             name="type_object_dispatch_match",
         )
-        self._cbranch(is_match, call_block, next_block)
+        _ = self._cbranch(is_match, call_block, next_block)
 
         self._position_at_end(next_block)
         next_index = self._add(
@@ -258,8 +258,8 @@ class VrefTableCodegenStaticDispatchMixin:
             self._const_i64(1),
             name="type_object_dispatch_next_index",
         )
-        self._store(next_index, index_slot)
-        self._branch(cond_block)
+        _ = self._store(next_index, index_slot)
+        _ = self._branch(cond_block)
 
         self._position_at_end(call_block)
         fn_ptr = self._bitcast(
@@ -312,25 +312,25 @@ class VrefTableCodegenStaticDispatchMixin:
                     name="type_object_static_call_result",
                 )
                 self._position_at_end(normal_block)
-                self._store(
+                _ = self._store(
                     self._coerce_value_to_type(result, fn_return_type), result_slot
                 )
         elif self._is_void_type(fn_return_type):
             _ = self._call(fn_ptr, args)
         else:
             result = self._call(fn_ptr, args, name="type_object_static_call_result")
-            self._store(self._coerce_value_to_type(result, fn_return_type), result_slot)
-        self._branch(done_block)
+            _ = self._store(self._coerce_value_to_type(result, fn_return_type), result_slot)
+        _ = self._branch(done_block)
 
         self._position_at_end(trap_block)
         panic = self._get_global("cy_panic_null_ref")
         _ = self._call(panic, [])
-        self._unreachable()
+        _ = self._unreachable()
 
         self._position_at_end(done_block)
         if result_slot is not None:
             result = self._load(result_slot, name=destination.name.strip("%"))
-            self._bind_mir_var(destination, result)
+            _ = self._bind_mir_var(destination, result)
 
     def _type_object_dispatch_arg_value(
         self: VrefTableCodegenHost,

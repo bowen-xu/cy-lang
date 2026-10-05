@@ -58,7 +58,7 @@ class VrefTableCodegenConstructorDispatchMixin:
             result_slot = self._get_operand(
                 MirOperand(kind="var", value=result_address)
             )
-            self._store(self._null(result_type), result_slot)
+            _ = self._store(self._null(result_type), result_slot)
         else:
             result_slot = self._alloca(result_type, name=f"{result_name}_slot")
         current_func = self._current_function()
@@ -82,12 +82,12 @@ class VrefTableCodegenConstructorDispatchMixin:
             name="type_object_dispatch_entries",
         )
         index_slot = self._alloca(self._int64, name="type_object_dispatch_index")
-        self._store(self._const_i64(0), index_slot)
+        _ = self._store(self._const_i64(0), index_slot)
         cond_block = self._append_basic_block(current_func, f"{result_name}_scan")
         check_block = self._append_basic_block(current_func, f"{result_name}_check")
         next_block = self._append_basic_block(current_func, f"{result_name}_next")
         call_block = self._append_basic_block(current_func, f"{result_name}_case")
-        self._branch(cond_block)
+        _ = self._branch(cond_block)
 
         self._position_at_end(cond_block)
         index = self._load(index_slot, name="type_object_dispatch_index_value")
@@ -97,7 +97,7 @@ class VrefTableCodegenConstructorDispatchMixin:
             entry_count,
             name="type_object_dispatch_has_entry",
         )
-        self._cbranch(has_entry, check_block, trap_block)
+        _ = self._cbranch(has_entry, check_block, trap_block)
 
         self._position_at_end(check_block)
         entry_ptr = self._gep(
@@ -127,7 +127,7 @@ class VrefTableCodegenConstructorDispatchMixin:
             actual_type_id,
             name="type_object_dispatch_match",
         )
-        self._cbranch(is_match, call_block, next_block)
+        _ = self._cbranch(is_match, call_block, next_block)
 
         self._position_at_end(next_block)
         next_index = self._add(
@@ -135,8 +135,8 @@ class VrefTableCodegenConstructorDispatchMixin:
             self._const_i64(1),
             name="type_object_dispatch_next_index",
         )
-        self._store(next_index, index_slot)
-        self._branch(cond_block)
+        _ = self._store(next_index, index_slot)
+        _ = self._branch(cond_block)
 
         self._position_at_end(call_block)
         if owned_result:
@@ -160,7 +160,7 @@ class VrefTableCodegenConstructorDispatchMixin:
                 self._null(self._ptr_to(self._int8)),
                 name="type_object_owned_ctor_alloc_failed",
             )
-            self._cbranch(alloc_failed, trap_block, alloc_ok_block)
+            _ = self._cbranch(alloc_failed, trap_block, alloc_ok_block)
             self._position_at_end(alloc_ok_block)
             tag_ptr = self._alloca(
                 self._int64, name="type_object_owned_ctor_scratch_tag"
@@ -255,14 +255,14 @@ class VrefTableCodegenConstructorDispatchMixin:
                 [self._const_i32(0), self._const_i32(0)],
                 name="type_object_owned_ctor_actual_type_id",
             )
-            self._store(actual_type_id, actual_type_id_ptr)
-        self._branch(done_block)
+            _ = self._store(actual_type_id, actual_type_id_ptr)
+        _ = self._branch(done_block)
 
         self._position_at_end(trap_block)
         panic = self._get_global("cy_panic_null_ref")
         _ = self._call(panic, [])
-        self._unreachable()
+        _ = self._unreachable()
 
         self._position_at_end(done_block)
         result = self._load(result_slot, name=destination.name.strip("%"))
-        self._bind_mir_var(destination, result)
+        _ = self._bind_mir_var(destination, result)
