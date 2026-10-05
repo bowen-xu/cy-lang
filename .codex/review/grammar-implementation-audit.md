@@ -4282,6 +4282,12 @@ numeric/type-object/ilist/ref upcast、owned/ref、callable/generic-callable、u
 目标静态检查全绿，精准回归 `335 passed / 232 subtests`、完整 TypeFlow `2129 passed / 383 subtests`，提交 `c18fd274`。
 TypeFlow 剩余 summary/builtin 大方法和三大 composition root 仍未全部收口。
 
+### 2026-10-05 PRE-011 compiler gate blocker evidence
+
+gate blocker evidence 已拆为 track-spec preparation 与单 track materialization 两个显式职责，公开入口降至 23 行；
+blocker status/label、missing-pattern 和 completion matrix 语义保持不变。目标静态检查全绿，combine gate 精准回归
+`31 passed / 20 subtests`，提交 `35696061`；tools gate 的生命周期分层仍未全部收口。
+
 ### 2026-10-05 PRE-011 compiler gate aggregation
 
 compiler gate combine facade 已将 command reader/schema aggregation 与 mainline evidence verification 分为显式职责，

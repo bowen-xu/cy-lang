@@ -38,6 +38,8 @@
 
 > 追加快照（2026-10-05）：`tools/compiler_gate_combine.py` 已将 gate command reader/duplicate/schema aggregation 抽为 `_prepare_gate_aggregation`，并将 exception/Fibonacci mainline evidence verification 抽为 `_build_mainline_evidence`；`combine_gate_summary` 降至 102 行，保持 fail-closed completion JSON 与主线证据字段。目标 compileall、Ruff、BasedPyright `0/0/0`，combine 精准回归 `31 passed / 20 subtests`，提交 `94476b02`。tools gate fragments 仍需继续按 lifecycle 复核，整体待办仍为 `302 / 310`。
 
+> 追加快照（2026-10-05）：`tools/compiler_gate_blockers.py` 已将剩余 track 的 evidence preparation 与单 track blocker materialization 分为 `_build_remaining_track_specs`、`_build_track_evidence`；公开 `build_remaining_track_evidence` 降至 23 行，保持 blocker status/label、missing-pattern 和 completion matrix 语义。目标 compileall、Ruff、BasedPyright `0/0/0`，与 combine gate 精准回归 `31 passed / 20 subtests`，提交 `35696061`。tools gate lifecycle 分层仍需继续复核，整体待办仍为 `302 / 310`。
+
 > 收口修正（2026-10-05）：调用展开计数器已改为显式 host collaborator，移除一处 pyright suppression；TypeFlow 方法依赖测试已对齐解耦后的非空图契约。两项精准回归 `12 passed / 42 subtests`，但最终全量门禁仍未完成。
 
 > MIR 批次进展（2026-10-05）：`MirLowerer` 已将四个已有 orchestrator 从兼容 mixin 继承链中提升为稳定协作者，root 仅保留显式 dispatch；MIR 全族 `281 passed / 247 subtests`，但 cleanup/EH/callable 等其余 lowering mixin 仍未完成全面迁移。

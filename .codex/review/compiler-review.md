@@ -3663,3 +3663,10 @@ composition-root 解耦仍未完成。
 并将 exception/Fibonacci mainline evidence verification 抽为 `_build_mainline_evidence`；`combine_gate_summary` 降至 102 行，
 保持 fail-closed completion JSON 与主线证据字段。目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，
 combine 精准回归 `31 passed / 20 subtests`，提交 `94476b02`；tools gate fragments 仍需继续按 lifecycle 复核。
+
+### 2026-10-05 PRE-011 compiler gate blocker evidence
+
+`tools/compiler_gate_blockers.py` 已将 remaining-track evidence preparation 与单 track blocker materialization 分为
+`_build_remaining_track_specs`、`_build_track_evidence`；公开 `build_remaining_track_evidence` 降至 23 行，保持 blocker
+status/label、missing-pattern 和 completion matrix 语义。目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，
+combine gate 精准回归 `31 passed / 20 subtests`，提交 `35696061`；tools gate lifecycle 分层仍需继续复核。
