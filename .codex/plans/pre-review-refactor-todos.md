@@ -15,6 +15,12 @@
 > 另完成一项 MIR state owner 收口：`externalize_imported_dependencies` 迁入 `MirLoweringSession`，目标静态检查 `0/0/0`，
 > MIR EH/variant/capability 回归 `153 passed / 17 subtests`；MirLowerer 完整职责闭包仍未完成。
 
+> compiler contract 收尾批次已移除 `LLVMCodeGen` composition root 不再需要的 variable-override ignore：function-entry
+> cache/block/unsigned 状态通过 `FunctionCodegenBodyMixin` 的静态 property contract 写入 session facade；MIR cleanup range
+> 也改为显式 setter contract。compiler coding-standard strict 恢复为 `613 modules / 0 findings`，目标 codegen BasedPyright
+> 为 `0 errors / 0 warnings / 0 notes`，受影响 codegen/MIR cleanup/EH 回归 `1022 passed / 90 subtests`。剩余 5 个宏观
+> 条目及 `308 / 313` 完成率不变。
+
 > 当前核对快照（2026-10-05，semantic-root typing batch 后）：实际勾选条目 `306 / 313`
 > （约 `97.8%`），剩余 7 项集中在 `cyc/` 余下签名/Unknown、TypeInferrer/MirLowerer/LLVMCodeGen
 > 的完整职责闭包、facade 自调用边界、tools lifecycle 拆分和手写 Python 全量 BasedPyright 门禁。

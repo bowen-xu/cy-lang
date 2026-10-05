@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import cast
+from typing import TYPE_CHECKING, cast
 
 from cyc.hir.nodes import (
     HirArrayType,
@@ -21,6 +21,7 @@ from cyc.mir.cleanup_contract import (
     CleanupKind,
     CleanupLoopInfo,
     CleanupLoweringContext,
+    CleanupRangeContext,
     required_class_cleanup_metadata,
 )
 from cyc.mir.ir import MirBasicBlock, MirFunction, MirVar
@@ -38,6 +39,23 @@ def _required_cleanup_type(entry: CleanupEntry) -> HirType:
 
 class CleanupScopeStackLoweringMixin:
     """维护作用域 cleanup 栈并按所有权状态逆序发出清理。"""
+
+    if TYPE_CHECKING:
+
+        @property
+        def _active_cleanup_range_context(self) -> CleanupRangeContext | None: ...
+
+        @_active_cleanup_range_context.setter
+        def _active_cleanup_range_context(
+            self, value: CleanupRangeContext | None
+        ) -> None: ...
+
+    def _set_active_cleanup_range_context(
+        self, value: CleanupRangeContext | None
+    ) -> None:
+        """安装递归 cleanup emission 的当前范围。"""
+
+        self._active_cleanup_range_context = value
 
     def _emit_pending_destructors(self: CleanupLoweringContext) -> None:
         current_func = cast(MirFunction | None, self._current_func)
@@ -106,14 +124,12 @@ class CleanupScopeStackLoweringMixin:
             previous_context = self._active_cleanup_range_context
             # Protocol property is implemented by the session facade; this write
             # temporarily narrows the cleanup range for recursive emission.
-            self._active_cleanup_range_context = (  # pyright: ignore[reportUninitializedInstanceVariable]
-                start,
-                index,
-            )
+            context = (start, index)
+            self._set_active_cleanup_range_context(context)
             try:
                 self._emit_cleanup_entry(entry)
             finally:
-                self._active_cleanup_range_context = previous_context
+                self._set_active_cleanup_range_context(previous_context)
 
     def _emit_cleanup_entry(self: CleanupLoweringContext, entry: CleanupEntry) -> None:
         if entry.kind == "class":

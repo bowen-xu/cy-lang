@@ -47,6 +47,9 @@ if TYPE_CHECKING:
         def _active_cleanup_range_context(
             self, value: CleanupRangeContext | None
         ) -> None: ...
+        def _set_active_cleanup_range_context(
+            self, value: CleanupRangeContext | None
+        ) -> None: ...
         @property
         def _emitting_zero_cost_cleanup_landing(self) -> bool: ...
         @_emitting_zero_cost_cleanup_landing.setter

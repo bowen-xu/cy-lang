@@ -51,6 +51,19 @@ class _VrefInstructionHost(Protocol):
     def _emit_vref_instr(self, instr: MirInstr) -> bool: ...
 
 
+def _try_emit_vref_instr(
+    host: LLVMInstructionDispatchHost,
+    instr: MirInstr,
+) -> bool:
+    """通过窄 vref host contract 尝试消费 instruction。"""
+
+    vref_host = cast(_VrefInstructionHost, cast(object, host))
+    # vref dispatch 通过显式宿主契约。
+    return vref_host._emit_vref_instr(  # pyright: ignore[reportPrivateUsage]
+        instr
+    )
+
+
 @dataclass(slots=True)
 class LLVMInstructionDispatchOrchestrator:
     """拥有 MIR instruction 到 codegen feature host 的分派。"""
@@ -96,7 +109,8 @@ class LLVMInstructionDispatchOrchestrator:
         elif instr.opcode == Opcode.DELETE_ARRAY:
             cast(ObjectLifecycleCodegenHost, cast(object, host))._emit_delete_array(instr)
 
-        elif host._emit_container_instr(  # pyright: ignore[reportPrivateUsage]  # dispatch 使用显式 host contract
+        # dispatch 使用显式 host contract。
+        elif host._emit_container_instr(  # pyright: ignore[reportPrivateUsage]
             instr
         ):
             pass
@@ -138,19 +152,23 @@ class LLVMInstructionDispatchOrchestrator:
             cast(VariantCodegenHost, cast(object, host))._emit_tuple_destroy(instr)
 
         elif instr.opcode == Opcode.TRAP:
-            panic = host._get_global(  # pyright: ignore[reportPrivateUsage]  # dispatch 使用显式 host contract
+            # dispatch 使用显式 host contract。
+            panic = host._get_global(  # pyright: ignore[reportPrivateUsage]
                 "cy_panic_null_ref"
             )
-            _ = host._call(  # pyright: ignore[reportPrivateUsage]  # dispatch 使用显式 host contract
+            # dispatch 使用显式 host contract。
+            _ = host._call(  # pyright: ignore[reportPrivateUsage]
                 panic, []
             )
-            _ = host._unreachable()  # pyright: ignore[reportPrivateUsage]  # dispatch 使用显式 host contract
+            # dispatch 使用显式 host contract。
+            _ = host._unreachable()  # pyright: ignore[reportPrivateUsage]
 
         elif instr.opcode == Opcode.THROW:
             exception_object = (
                 cast(
                     EHIRValueLike,
-                    host._get_operand(  # pyright: ignore[reportPrivateUsage]  # dispatch 使用显式 host contract
+                    # dispatch 使用显式 host contract。
+                    host._get_operand(  # pyright: ignore[reportPrivateUsage]
                         instr.lhs
                     ),
                 )
@@ -166,10 +184,12 @@ class LLVMInstructionDispatchOrchestrator:
             target_hir_type = instr.rhs.value
             if target_hir_type is not None and not isinstance(target_hir_type, HirType):
                 raise TypeError("BITCAST target type must be HIR type metadata")
-            target_type = host._llvm_type(  # pyright: ignore[reportPrivateUsage]  # dispatch 使用显式 host contract
+            # dispatch 使用显式 host contract。
+            target_type = host._llvm_type(  # pyright: ignore[reportPrivateUsage]
                 target_hir_type
             )
-            result = host._coerce_value_to_type(  # pyright: ignore[reportPrivateUsage]  # dispatch 使用显式 host contract
+            # dispatch 使用显式 host contract。
+            result = host._coerce_value_to_type(  # pyright: ignore[reportPrivateUsage]
                 value,
                 target_type,
                 target_unsigned=cast(
@@ -202,11 +222,7 @@ class LLVMInstructionDispatchOrchestrator:
 
         elif (
             cast(CallCodegenHost, cast(object, host))._emit_call_instr(instr)
-            or cast(
-                _VrefInstructionHost, cast(object, host)
-            )._emit_vref_instr(  # pyright: ignore[reportPrivateUsage]  # dispatch 使用显式 host contract
-                instr
-            )
+            or _try_emit_vref_instr(host, instr)
         ):
             pass
 

@@ -4656,3 +4656,9 @@ tests `210 passed / 36 subtests`。
 2026-10-05 PRE-004 LLVM instruction dispatch host boundary：instruction dispatch 继续通过显式 host/context 分派，protected
 capability 仅在窄 contract 位置保留中文说明的最小忽略；未修改 opcode 顺序、feature host 分派、TRAP/THROW/BITCAST 或
 vref fallback。目标 compileall、Ruff、BasedPyright `0/0/0`，EH dispatch structure `4 passed`。
+
+2026-10-05 PRE-004 function-entry 与 cleanup property contract 收尾：function-entry cache/block/unsigned 状态改用
+`FunctionCodegenBodyMixin` 静态 property contract 对接唯一 `CodegenModuleState`，移除 composition root 不再需要的
+variable-override ignore；cleanup range 写回改用显式 setter contract。未修改语法、HIR/MIR 形状、zero-cost EH、payload
+ownership、cleanup 顺序或 LLVM ABI。compiler coding-standard strict 为 `613 modules / 0 findings`，目标 codegen
+BasedPyright `0 errors / 0 warnings / 0 notes`，受影响 codegen/MIR cleanup/EH 回归 `1022 passed / 90 subtests`。

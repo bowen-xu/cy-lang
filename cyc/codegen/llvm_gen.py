@@ -69,7 +69,8 @@ __all__: list[str] = ["LLVMCodeGen"]
 
 
 # 组合根提供 host；function-entry state 的属性由 session facade 暂存。
-class LLVMCodeGen(  # pyright: ignore[reportIncompatibleMethodOverride, reportIncompatibleVariableOverride]
+# method override 诊断来自 feature host `.pyi` 的兼容交集。
+class LLVMCodeGen(  # pyright: ignore[reportIncompatibleMethodOverride]
     CodegenSessionFacade,
     ABC,
     LLVMInstructionDispatchMixin,

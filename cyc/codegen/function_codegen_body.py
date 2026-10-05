@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import cast
+from typing import TYPE_CHECKING, cast
 
 from cyc.codegen.function_codegen_contracts import (
     FunctionIRFunctionLike,
@@ -18,13 +18,35 @@ __all__: list[str] = ["FunctionCodegenBodyMixin"]
 
 type _LandingBlocks = dict[str, MirLandingPad]
 type _Function = MirFunction | None
-type _Cache = dict[str, object]
-type _M = dict[int, object]
-type _S = set[str]
-
 
 class FunctionCodegenBodyMixin:
     """建立逐 function 状态并按 MIR block 顺序生成 backend IR。"""
+
+    if TYPE_CHECKING:
+
+        @property
+        def _var_cache(self) -> dict[str, object]: ...
+
+        @_var_cache.setter
+        def _var_cache(self, _value: dict[str, object]) -> None: ...
+
+        @property
+        def _mir_var_cache(self) -> dict[int, object]: ...
+
+        @_mir_var_cache.setter
+        def _mir_var_cache(self, _value: dict[int, object]) -> None: ...
+
+        @property
+        def _unsigned_values(self) -> set[str]: ...
+
+        @_unsigned_values.setter
+        def _unsigned_values(self, _value: set[str]) -> None: ...
+
+        @property
+        def _block_cache(self) -> dict[str, object]: ...
+
+        @_block_cache.setter
+        def _block_cache(self, _value: dict[str, object]) -> None: ...
 
     # 这些字段由 function entry 统一初始化。
     _current_landing_blocks: (  # pyright: ignore[reportUninitializedInstanceVariable]  # 初始化
@@ -49,17 +71,15 @@ class FunctionCodegenBodyMixin:
         self._builder: object = (  # pyright: ignore[reportUninitializedInstanceVariable]
             self._ir_builder_at(entry_block)
         )
-        self._var_cache: _Cache = {}  # pyright: ignore[reportUninitializedInstanceVariable]  # 初始化
-        self._mir_var_cache: _M = {}  # pyright: ignore[reportUninitializedInstanceVariable]  # 初始化
-        self._unsigned_values: _S = (  # pyright: ignore[reportUninitializedInstanceVariable]  # 初始化
-            set()
-        )
+        self._var_cache = {}
+        self._mir_var_cache = {}
+        self._unsigned_values = set()
         self._current_landing_blocks = (
             function_landing_blocks(function)
         )
         self._current_mir_function = function
         self._seed_function_globals()
-        self._block_cache: _Cache = {  # pyright: ignore[reportUninitializedInstanceVariable]  # 初始化
+        self._block_cache = {
             "entry": entry_block
         }
 

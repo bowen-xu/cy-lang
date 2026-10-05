@@ -4144,3 +4144,12 @@ composition root 对 function-entry per-function state 的单一、带中文原�
 `0/0/0`，codegen structure `65 passed / 129 subtests`。
 全量 codegen scan 仅剩生成的 `unicode_grapheme_data.py` 两条未知数据类型提示，按仓库约束不修改生成文件；手写 codegen
 模块为 `0 errors / 0 warnings`。
+
+### 2026-10-05 PRE-004 function-entry 与 cleanup property contract 收尾
+
+`FunctionCodegenBodyMixin` 以静态 property contract 表达逐 function 的 var/MIR-var/block cache 与 unsigned 状态，运行时仍由
+`CodegenSessionFacade` 写入唯一 `CodegenModuleState`；因此删除 composition root 已不需要的 variable-override ignore，仅保留
+feature host 方法交集的窄 method-override 边界。MIR cleanup range 写回同时改为显式 setter contract，避免 fragment 直接依赖
+facade property 实现细节。未修改 block 顺序、zero-cost EH、payload ownership、cleanup 或 LLVM ABI。compiler coding-standard
+strict 为 `613 modules / 0 findings`，目标 codegen BasedPyright `0 errors / 0 warnings / 0 notes`，codegen/MIR cleanup/EH 回归
+`1022 passed / 90 subtests`。完整三大 composition root collaborator 迁移仍保留为未完成项。

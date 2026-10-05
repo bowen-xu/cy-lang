@@ -153,7 +153,8 @@ class EHTerminatorDispatchMixin:
         _ = self._invoke(throw, [exception_object], normal_block, unwind_block)
         # Builder 的生命周期由顶层 codegen 在 invoke normal edge 上接管。
         builder = self._ir_builder_at(normal_block)
-        self._builder: object = builder  # pyright: ignore[reportUninitializedInstanceVariable]  # builder installed by caller
+        # builder 由调用方安装，生命周期由顶层 codegen 管理。
+        self._builder: object = builder  # pyright: ignore[reportUninitializedInstanceVariable]
         if not self._block_is_terminated(normal_block):
             _ = self._unreachable()
 

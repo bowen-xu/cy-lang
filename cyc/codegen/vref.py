@@ -154,6 +154,7 @@ def _vref_call_arguments(meta: dict[str, object]) -> tuple[MirVar, ...]:
     return cast(tuple[MirVar, ...], values)
 
 
+# vref 宿主由组合根提供完整实现。
 class VrefCodegenMixin(  # pyright: ignore[reportImplicitAbstractClass]
     VrefTableCodegenMixin,
     _VrefCodegenHostBase,
