@@ -4450,3 +4450,8 @@ specialization、summary materialization 和 StopIteration-only 过滤已迁入�
 interface receiver 修正与 specialization 风险查询已迁入显式 helper；builtin fallback 和 union applicable 汇总留在入口，
 短路语义不变。compileall、Ruff、BasedPyright 全绿，StopIteration/method/callable/summary 回归 `540 passed / 303 subtests`，
 提交 `6e35a66b`；TypeFlow 其余 builtin 大方法与 composition-root 解耦仍未完成。
+
+2026-10-05 PRE-010 TypeFlow type-object identity refinement：四类 subject identity refinement 已迁入显式 helper，入口
+保留 operand target 解析与 `is`/`is not` 分支交换，字段/索引/deref/name 的收窄及初始化诊断行为不变。compileall、Ruff、
+BasedPyright 全绿，membership/type-object/identity 回归 `195 passed / 8 subtests`，提交 `4f93f22a`；TypeFlow 其余 builtin
+大方法与 composition-root 解耦仍未完成。

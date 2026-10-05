@@ -3857,3 +3857,11 @@ composition-root 解耦继续列为未完成。
 receiver 修正与 specialization 查询隔离为显式 helper；union member 的 builtin fallback、applicable 汇总和首个可抛出候选
 短路顺序保持不变。目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，StopIteration/method/callable/
 summary 精准回归 `540 passed / 303 subtests`，提交 `6e35a66b`。TypeFlow 其余 builtin 大方法和 composition-root 解耦继续列为未完成。
+
+### 2026-10-05 PRE-010 TypeFlow type-object identity refinement
+
+`_refine_type_object_identity_condition` 的 FieldAccess、IndexAccess、Deref、Name 四类 subject refinement 已隔离到
+`_refine_type_object_identity_subject`；入口只负责左右 operand 的静态 target 解析和 `is`/`is not` 分支交换，保留
+初始化错误、字段/索引/引用写回和 type-set join 语义。目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，
+membership/type-object/identity 精准回归 `195 passed / 8 subtests`，提交 `4f93f22a`。TypeFlow 其余 builtin 大方法和
+composition-root 解耦继续列为未完成。

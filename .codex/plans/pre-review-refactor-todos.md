@@ -737,6 +737,9 @@ AST 审计发现 254 个函数/方法超过 100 行。先处理同时具有多�
   保持 layer short-circuit、StopIteration-only 过滤和环境 join 顺序。
 - [x] `typeflow/engine_callable_stop_iteration.py::_user_method_layers_may_raise_stop_iteration` 已将单个 receiver type 的
   用户 method layer 扫描抽为显式 helper；保留 builtin 失败回落、interface receiver 修正、候选特化和首个可抛出候选短路。
+- [x] `typeflow/engine_membership_conditions.py::_refine_type_object_identity_condition` 已将 FieldAccess、IndexAccess、
+  Deref、Name 四类 subject 的 identity refinement 抽为显式 helper；入口仅负责左右 operand target 解析和 `is`/`is not`
+  分支交换。
 - [x] `engine_summary_solver.py` 的 summary orchestration 与 `engine_lvalue_cleanup.py` 的 assignment/delete/escape/for-binding 协作者已改为显式局部 contract；对应单文件 BasedPyright `0/0`，精准回归分别为 `169 passed / 54 subtests` 与 `197 passed`。
 - [x] `engine_binding_facts.py` 的 type/object/hasattr refinement、parameter write/delete/escape effect 协作者已改为显式局部 contract；单文件 BasedPyright `0/0`，精准回归 `107 passed / 8 subtests`。
 - [x] `typeflow/fixture_writes.py` 的 effect/delete/return-field payload 已改为显式 `dict[str, object]` mapping 边界；单文件 BasedPyright `0/0`，fixture summary/effect 精准回归 `158 passed / 54 subtests`。
@@ -6180,6 +6183,12 @@ constructor unwrap、class alias、keyword 参数补全、cleanup/unwind 与 MIR
 BasedPyright `0 errors / 0 warnings / 0 notes`、compiler strict `613 modules / 0 findings`、feature ownership
 `0 findings`、scope constructor `8 passed` 与 exception constructor `44 passed` 通过；其余 lowering mixin/session
 与 composition-root 解耦仍未完成。
+
+2026-10-05 PRE-010 TypeFlow type-object identity refinement：将 `_refine_type_object_identity_condition` 的 FieldAccess、
+IndexAccess、Deref、Name 四类 subject 分支迁入 `_refine_type_object_identity_subject`；保留左右 operand target 解析、
+`is`/`is not` 分支交换与初始化错误语义。目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，
+membership/type-object/identity 精准回归 `195 passed / 8 subtests`，提交 `4f93f22a`。TypeFlow 其余 builtin 大方法与
+composition-root 解耦仍未完成。
 
 2026-10-05 PRE-004 MIR contains collaborator boundary：将 `ContainsCallLoweringMixin` 的 contains 分派与
 dict/set lowering 迁为显式 `ContainsCallLoweringHost`、`lower_builtin_contains_method_call` 和
