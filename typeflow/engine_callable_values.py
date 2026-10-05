@@ -75,10 +75,70 @@ class _CallableValuesHost(Protocol):
     _prepare_callable_storage_args: Callable[
         ..., tuple[list[AbstractValue], dict[str, TypeSet]] | None
     ]
+    _apply_callable_id_invoke_effects: Callable[..., tuple[TypeEnv, bool]]
 
 
 class CallableValues:
     """推导 callable candidate、storage 和 type-object value。"""
+
+    def _apply_callable_id_invoke_effects(
+        self: _CallableValuesHost,
+        callable_value: AbstractValue,
+        arg_exprs: tuple[Expr, ...],
+        args: list[AbstractValue],
+        env: TypeEnv,
+        kwargs: tuple[tuple[str, AbstractValue], ...],
+        kwarg_exprs: tuple[tuple[str, Expr], ...],
+        *,
+        call_site: str | None,
+        stop_iteration_only: bool,
+    ) -> tuple[TypeEnv, bool]:
+        """应用 lambda/candidate summary effects，并报告缺失 callable definition。"""
+
+        lambda_defs = self._lambda_defs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        complete_call_args = self._complete_call_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        complete_call_exprs = self._complete_call_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        narrow_or_bind_args_for_params = self._narrow_or_bind_args_for_params  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        specialize_function = self._specialize_function  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        record_generic_specialization = self._record_generic_specialization  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        function_may_raise_stop_iteration = self._function_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        function_key = self._function_key  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        summaries = self._summaries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_callable_candidate = self._infer_callable_candidate  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_summary_effects = self._apply_summary_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        current = env
+        missing_definition = False
+        for callable_id in sorted(callable_value.callable_ids):
+            lambda_def = lambda_defs.get(callable_id)
+            if lambda_def is None:
+                missing_definition = True
+                continue
+            function, captured_env = lambda_def
+            ordered = complete_call_args(function.params, args, kwargs, env)
+            ordered_exprs = complete_call_exprs(function.params, arg_exprs, kwarg_exprs)
+            if ordered is None or ordered_exprs is None:
+                continue
+            narrowed_args = narrow_or_bind_args_for_params(function, ordered, ordered_exprs, env)
+            if narrowed_args is None:
+                continue
+            specialized = specialize_function(function, narrowed_args)
+            record_generic_specialization(function, specialized, narrowed_args)
+            if stop_iteration_only and not function_may_raise_stop_iteration(specialized):
+                continue
+            key = function_key(specialized, narrowed_args)
+            summary = summaries.get(key)
+            if summary is None:
+                _ = infer_callable_candidate(function, captured_env, ordered, ordered_exprs, env)
+                summary = summaries.get(key)
+            if summary is not None:
+                current = apply_summary_effects(
+                    summary,
+                    ordered_exprs,
+                    narrowed_args,
+                    current,
+                    materialization_site=call_site,
+                )
+        return current, missing_definition
 
     def _apply_invoke_effects(
         self: _CallableValuesHost,
@@ -97,17 +157,6 @@ class CallableValues:
         type_object_value_name = self._type_object_value_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         apply_unknown_external_call_effects = self._apply_unknown_external_call_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         apply_mixed_type_object_invoke_effects = self._apply_mixed_type_object_invoke_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        lambda_defs = self._lambda_defs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        complete_call_args = self._complete_call_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        complete_call_exprs = self._complete_call_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        narrow_or_bind_args_for_params = self._narrow_or_bind_args_for_params  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        specialize_function = self._specialize_function  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        record_generic_specialization = self._record_generic_specialization  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        function_may_raise_stop_iteration = self._function_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        function_key = self._function_key  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        summaries = self._summaries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_callable_candidate = self._infer_callable_candidate  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_summary_effects = self._apply_summary_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         apply_callable_storage_effects = self._apply_callable_storage_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         current = env
         if is_type_object_value(callable_value):
@@ -140,37 +189,17 @@ class CallableValues:
             call_site=call_site,
             stop_iteration_only=stop_iteration_only,
         )
-        missing_definition = False
-        for callable_id in sorted(callable_value.callable_ids):
-            lambda_def = lambda_defs.get(callable_id)
-            if lambda_def is None:
-                missing_definition = True
-                continue
-            function, captured_env = lambda_def
-            ordered = complete_call_args(function.params, args, kwargs, env)
-            ordered_exprs = complete_call_exprs(function.params, arg_exprs, kwarg_exprs)
-            if ordered is None or ordered_exprs is None:
-                continue
-            narrowed_args = narrow_or_bind_args_for_params(function, ordered, ordered_exprs, env)
-            if narrowed_args is None:
-                continue
-            specialized = specialize_function(function, narrowed_args)
-            record_generic_specialization(function, specialized, narrowed_args)
-            if stop_iteration_only and not function_may_raise_stop_iteration(specialized):
-                continue
-            key = function_key(specialized, narrowed_args)
-            summary = summaries.get(key)
-            if summary is None:
-                _ = infer_callable_candidate(function, captured_env, ordered, ordered_exprs, env)
-                summary = summaries.get(key)
-            if summary is not None:
-                current = apply_summary_effects(
-                    summary,
-                    ordered_exprs,
-                    narrowed_args,
-                    current,
-                    materialization_site=call_site,
-                )
+        apply_callable_id_invoke_effects = self._apply_callable_id_invoke_effects  # pyright: ignore[reportPrivateUsage] 窄职责协作者
+        current, missing_definition = apply_callable_id_invoke_effects(
+            callable_value,
+            arg_exprs,
+            args,
+            env,
+            kwargs,
+            kwarg_exprs,
+            call_site=call_site,
+            stop_iteration_only=stop_iteration_only,
+        )
         if missing_definition and not kwargs:
             current = apply_callable_storage_effects(
                 callable_value,
@@ -420,8 +449,8 @@ class CallableValues:
         autobind_cref_type_arg = self._autobind_cref_type_arg  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         narrow_type_set_to_annotation = self._narrow_type_set_to_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         coerce_numeric_value_to_declared_primitive = (
-            self._coerce_numeric_value_to_declared_primitive
-        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            self._coerce_numeric_value_to_declared_primitive  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        )
         if typ.kind != TypeKind.CALLABLE or not typ.args:
             return None
         params = typ.args[:-1]
