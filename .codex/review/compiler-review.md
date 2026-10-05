@@ -3814,3 +3814,10 @@ warning、lowering session 和 composition-root 解耦仍未完成。
 contract 说明，并显式消费 metadata/cleanup 返回值，消除 19 条静态 warning；不改变 fixed-array iteration、callable-storage
 metadata 或 cleanup 语义。compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，container/lowering 回归
 `137 passed / 11 subtests` 通过，提交 `c35a2140`；其余 MIR warning、lowering session 和 composition-root 解耦仍未完成。
+
+### 2026-10-05 PRE-002 MIR guarded-class cleanup host edges
+
+为 `cleanup_guarded_class.py` 的 cleanup registry、initialized flag、destructor guard 与 block/function context 操作补充
+最小范围的跨职责 host contract 说明，消除 19 条静态 warning；不改变 class cleanup ownership、覆盖写入或 zero-cost EH 语义。
+compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，cleanup/EH 回归 `158 passed / 30 subtests` 通过，提交
+`a4ee7713`；其余 MIR warning、lowering session 和 composition-root 解耦仍未完成。

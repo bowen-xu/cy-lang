@@ -6279,3 +6279,7 @@ lowering session 和 composition-root 解耦仍列为未完成。
 2026-10-05 PRE-002 MIR array-index loop host edges：为 fixed-array loop fragment 补充 target/block/metadata/cleanup 的最小
 跨职责 contract 说明，目标 compileall、Ruff、BasedPyright 全绿，container/lowering 回归 `137 passed / 11 subtests`，提交
 `c35a2140`。其余 MIR warning、lowering session 和 composition-root 解耦仍列为未完成。
+
+2026-10-05 PRE-002 MIR guarded-class cleanup host edges：为 class cleanup registry、initialized flag、destructor guard 与
+context 操作补充最小跨职责 contract 说明，目标 compileall、Ruff、BasedPyright 全绿，cleanup/EH 回归 `158 passed / 30 subtests`，
+提交 `a4ee7713`。其余 MIR warning、lowering session 和 composition-root 解耦仍列为未完成。

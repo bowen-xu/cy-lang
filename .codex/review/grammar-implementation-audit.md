@@ -4422,3 +4422,7 @@ contract 说明，消除 6 条 protected-use warning；compileall、Ruff、Based
 2026-10-05 PRE-002 MIR array-index loop host edges：为 fixed-array loop 的 target binding、block、metadata 与 cleanup 操作
 补充窄范围跨职责 contract 说明，消除 19 条 warning；compileall、Ruff、BasedPyright 全绿，container/lowering 回归
 `137 passed / 11 subtests`，提交 `c35a2140`。其余 MIR warning、lowering session 和 composition-root 解耦继续列为未完成。
+
+2026-10-05 PRE-002 MIR guarded-class cleanup host edges：为 cleanup registry、initialized flag、destructor guard 与
+block/function context 补充窄范围跨职责 contract 说明，消除 19 条 warning；compileall、Ruff、BasedPyright 全绿，cleanup/EH
+回归 `158 passed / 30 subtests`，提交 `a4ee7713`。其余 MIR warning、lowering session 和 composition-root 解耦继续列为未完成。
