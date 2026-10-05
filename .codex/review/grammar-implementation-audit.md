@@ -4200,3 +4200,9 @@ range 边界行为保持一致。compileall、Ruff、BasedPyright `0 errors / 0 
 lazy iterator 静态消费入口已按 StopIteration-only 与普通批次应用拆分为两个显式职责 helper；保留 pending/stop
 参数组顺序、分支可达性 join、source 传播和 stop-only 行为。compileall、Ruff、BasedPyright 无新增错误，TypeFlow
 `2129 passed / 383 subtests` 通过；该批次不代表 TypeFlow 全部大方法或三大 composition root 已完成。
+
+### 2026-10-05 TypeFlow assignability dispatch
+
+type assignability 入口已按 variant/union、直接 shape、named class/interface 三类职责拆分；storage variance、
+soft interface、interface constraint 和递归 assignability 行为保持一致。compileall、Ruff、BasedPyright 无新增
+错误，TypeFlow `2129 passed / 383 subtests` 通过；该批次不代表 TypeFlow 全部大方法或三大 composition root 已完成。

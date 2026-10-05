@@ -62,6 +62,108 @@ class _TypeAssignabilityHost(Protocol):
     _validate_interface_constraint_keys: Callable[..., None]
 
 
+def _type_assignable_to_union_target(
+    actual_type: TypeKey,
+    expected_type: TypeKey,
+    *,
+    allow_storage_container_variance: bool,
+    type_assignable_to: Callable[..., bool],
+    type_assignable_to_any: Callable[..., bool],
+) -> bool | None:
+    """处理 expected type 为 variant/union constraint 的递归可赋值判断。"""
+
+    if expected_type.kind not in {TypeKind.UNION_CONSTRAINT, TypeKind.VARIANT}:
+        return None
+    if actual_type.kind in {TypeKind.VARIANT, TypeKind.UNION_CONSTRAINT}:
+        return all(
+            type_assignable_to(
+                member,
+                expected_type,
+                allow_storage_container_variance=allow_storage_container_variance,
+            )
+            for member in actual_type.args
+        )
+    return type_assignable_to_any(
+        actual_type,
+        expected_type.args,
+        allow_storage_container_variance=allow_storage_container_variance,
+    )
+
+
+def _type_assignable_to_shape_target(
+    actual_type: TypeKey,
+    expected_type: TypeKey,
+    *,
+    allow_storage_container_variance: bool,
+    type_object_assignable_to: Callable[..., bool],
+    callable_assignable_to: Callable[..., bool],
+    generic_type_args_assignable: Callable[..., bool],
+) -> bool | None:
+    """处理 type object、array、callable 和同形泛型的直接 shape 判断。"""
+
+    if actual_type.kind == TypeKind.TYPE_OBJECT and expected_type.kind == TypeKind.TYPE_OBJECT:
+        return type_object_assignable_to(actual_type, expected_type)
+    if (
+        actual_type.kind == TypeKind.ARRAY
+        and expected_type.kind == TypeKind.ARRAY
+        and expected_type.name not in {None, "..."}
+        and actual_type.name != expected_type.name
+    ):
+        return False
+    if actual_type.kind == TypeKind.CALLABLE and expected_type.kind == TypeKind.CALLABLE:
+        return callable_assignable_to(actual_type, expected_type)
+    if (
+        actual_type.kind == expected_type.kind
+        and actual_type.args
+        and len(actual_type.args) == len(expected_type.args)
+    ):
+        return generic_type_args_assignable(
+            actual_type,
+            expected_type,
+            allow_storage_container_variance=allow_storage_container_variance,
+        )
+    return None
+
+
+def _type_assignable_to_named_target(
+    actual_type: TypeKey,
+    expected_type: TypeKey,
+    *,
+    class_is_subclass: Callable[..., bool],
+    lookup_class_by_name: Callable[..., ClassDef | None],
+    is_soft_interface_class: Callable[..., bool],
+    class_satisfies_soft_interface: Callable[..., bool],
+    interface_constraint: Callable[..., tuple[str, dict[str, str]]],
+    lookup_interface_by_name: Callable[..., InterfaceDef | None],
+    validate_interface_constraint_keys: Callable[..., None],
+    class_satisfies_interface: Callable[..., bool],
+) -> bool:
+    """处理普通 class 名称、soft interface 和 interface constraint。"""
+
+    expected_name = str(expected_type)
+    expected_class = lookup_class_by_name(expected_name)
+    if expected_class is not None:
+        if class_is_subclass(str(actual_type), expected_name):
+            return True
+        actual_class = lookup_class_by_name(str(actual_type))
+        if (
+            actual_class is not None
+            and is_soft_interface_class(expected_class)
+            and class_satisfies_soft_interface(actual_class, expected_class, expected_name, {})
+        ):
+            return True
+    interface_name, _ = interface_constraint(expected_name)
+    if lookup_interface_by_name(interface_name) is not None:
+        validate_interface_constraint_keys(expected_name)
+        class_def = lookup_class_by_name(str(actual_type))
+        if class_def is not None and class_satisfies_interface(
+            class_def, expected_name, class_name=str(actual_type)
+        ):
+            return True
+        return str(actual_type) == expected_name
+    return False
+
+
 class TypeAssignability:
     """处理 type identity、callable variance 和结构化类型可赋值性。"""
 
@@ -118,79 +220,37 @@ class TypeAssignability:
                 TypeKind.VREF,
                 TypeKind.UREF,
             }
-        if expected_type.kind == TypeKind.UNION_CONSTRAINT:
-            if actual_type.kind in {TypeKind.VARIANT, TypeKind.UNION_CONSTRAINT}:
-                return all(
-                    type_assignable_to(
-                        member,
-                        expected_type,
-                        allow_storage_container_variance=allow_storage_container_variance,
-                    )
-                    for member in actual_type.args
-                )
-            return type_assignable_to_any(
-                actual_type,
-                expected_type.args,
-                allow_storage_container_variance=allow_storage_container_variance,
-            )
-        if expected_type.kind == TypeKind.VARIANT:
-            if actual_type.kind in {TypeKind.VARIANT, TypeKind.UNION_CONSTRAINT}:
-                return all(
-                    type_assignable_to(
-                        member,
-                        expected_type,
-                        allow_storage_container_variance=allow_storage_container_variance,
-                    )
-                    for member in actual_type.args
-                )
-            return type_assignable_to_any(
-                actual_type,
-                expected_type.args,
-                allow_storage_container_variance=allow_storage_container_variance,
-            )
-        if actual_type.kind == TypeKind.TYPE_OBJECT and expected_type.kind == TypeKind.TYPE_OBJECT:
-            return type_object_assignable_to(actual_type, expected_type)
-        if (
-            actual_type.kind == TypeKind.ARRAY
-            and expected_type.kind == TypeKind.ARRAY
-            and expected_type.name not in {None, "..."}
-            and actual_type.name != expected_type.name
-        ):
-            return False
-        if actual_type.kind == TypeKind.CALLABLE and expected_type.kind == TypeKind.CALLABLE:
-            return callable_assignable_to(actual_type, expected_type)
-        if (
-            actual_type.kind == expected_type.kind
-            and actual_type.args
-            and len(actual_type.args) == len(expected_type.args)
-        ):
-            return generic_type_args_assignable(
-                actual_type,
-                expected_type,
-                allow_storage_container_variance=allow_storage_container_variance,
-            )
-        expected_name = str(expected_type)
-        expected_class = lookup_class_by_name(expected_name)
-        if expected_class is not None:
-            if class_is_subclass(str(actual_type), expected_name):
-                return True
-            actual_class = lookup_class_by_name(str(actual_type))
-            if (
-                actual_class is not None
-                and is_soft_interface_class(expected_class)
-                and class_satisfies_soft_interface(actual_class, expected_class, expected_name, {})
-            ):
-                return True
-        interface_name, _ = interface_constraint(expected_name)
-        if lookup_interface_by_name(interface_name) is not None:
-            validate_interface_constraint_keys(expected_name)
-            class_def = lookup_class_by_name(str(actual_type))
-            if class_def is not None and class_satisfies_interface(
-                class_def, expected_name, class_name=str(actual_type)
-            ):
-                return True
-            return str(actual_type) == expected_name
-        return False
+        union_result = _type_assignable_to_union_target(
+            actual_type,
+            expected_type,
+            allow_storage_container_variance=allow_storage_container_variance,
+            type_assignable_to=type_assignable_to,
+            type_assignable_to_any=type_assignable_to_any,
+        )
+        if union_result is not None:
+            return union_result
+        shape_result = _type_assignable_to_shape_target(
+            actual_type,
+            expected_type,
+            allow_storage_container_variance=allow_storage_container_variance,
+            type_object_assignable_to=type_object_assignable_to,
+            callable_assignable_to=callable_assignable_to,
+            generic_type_args_assignable=generic_type_args_assignable,
+        )
+        if shape_result is not None:
+            return shape_result
+        return _type_assignable_to_named_target(
+            actual_type,
+            expected_type,
+            class_is_subclass=class_is_subclass,
+            lookup_class_by_name=lookup_class_by_name,
+            is_soft_interface_class=is_soft_interface_class,
+            class_satisfies_soft_interface=class_satisfies_soft_interface,
+            interface_constraint=interface_constraint,
+            lookup_interface_by_name=lookup_interface_by_name,
+            validate_interface_constraint_keys=validate_interface_constraint_keys,
+            class_satisfies_interface=class_satisfies_interface,
+        )
 
     def _type_object_assignable_to(
         self: _TypeAssignabilityHost, actual_type: TypeKey, expected_type: TypeKey

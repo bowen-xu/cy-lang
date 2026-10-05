@@ -6133,3 +6133,9 @@ StopIteration-only 分支与普通 effect 批次应用分别迁为 `_apply_lazy_
 arg groups 顺序、reachable branch join、source 传播与 stop-only 语义。compileall、Ruff、目标 BasedPyright
 `0 errors / 0 warnings / 0 notes`（文件既有 contract warning 保持不变）与完整 TypeFlow `2129 passed / 383 subtests`
 通过；PRE-010 summary/builtin 剩余大方法和 composition-root 解耦仍未完成。
+
+2026-10-05 PRE-010 TypeFlow assignability dispatch：将 `_type_assignable_to` 的 variant/union、直接 shape
+（type object/array/callable/泛型）与 named class/interface 判断分别迁为显式 helper，入口保留原有 identity、None/
+reference、ExceptionRecord 与顺序分派；保持 storage variance、soft interface、interface constraint 和递归
+assignability 语义。compileall、Ruff、目标 BasedPyright 无新增错误，完整 TypeFlow `2129 passed / 383 subtests`
+通过；PRE-010 summary/builtin 剩余大方法和 composition-root 解耦仍未完成。
