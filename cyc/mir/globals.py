@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Generator, Iterable, Iterator
 from contextlib import contextmanager
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, cast, override
 
 from cyc.hir.nodes import (
@@ -36,11 +37,36 @@ else:
         pass
 
 
-__all__: list[str] = ["GlobalVariableLoweringMixin"]
+__all__: list[str] = [
+    "GlobalVariableLoweringMixin",
+    "GlobalVariableLoweringOrchestrator",
+]
 
 
 class GlobalVariableLoweringMixin(_GlobalVariableHostBase):
     """Collect module globals and emit current-module initialization stores."""
+
+    def collect_module_globals(self, hir_module: HirModule) -> list[MirGlobalVar]:
+        """通过公开职责入口收集当前模块的全局声明。"""
+
+        return GlobalVariableLoweringMixin._collect_module_globals(self, hir_module)
+
+    def collect_module_global_decls(
+        self, hir_module: HirModule
+    ) -> list[HirVarDecl]:
+        """通过公开职责入口收集模块全局依赖闭包。"""
+
+        return GlobalVariableLoweringMixin._collect_module_global_decls(self, hir_module)
+
+    def emit_module_global_initializers(self) -> None:
+        """通过公开职责入口发射模块全局初始化。"""
+
+        GlobalVariableLoweringMixin._emit_module_global_initializers(self)
+
+    def emit_module_global_finalizers(self) -> None:
+        """通过公开职责入口发射模块全局终结 cleanup。"""
+
+        GlobalVariableLoweringMixin._emit_module_global_finalizers(self)
 
     @property
     def _global_var_map(self) -> dict[tuple[str | None, str], MirVar]: ...
@@ -427,3 +453,36 @@ class GlobalVariableLoweringMixin(_GlobalVariableHostBase):
             if isinstance(target, HirVarDecl) and target.is_global:
                 refs.append(target)
         return refs
+
+
+@dataclass(slots=True)
+class GlobalVariableLoweringOrchestrator:
+    """拥有模块全局 lowering 入口的显式 dispatch 协作者。"""
+
+    host: FunctionLoweringHost
+
+    def collect_module_globals(self, hir_module: HirModule) -> list[MirGlobalVar]:
+        """收集当前模块需要 materialize 的全局声明。"""
+
+        host = cast(GlobalVariableLoweringMixin, cast(object, self.host))
+        return host.collect_module_globals(hir_module)
+
+    def collect_module_global_decls(
+        self, hir_module: HirModule
+    ) -> list[HirVarDecl]:
+        """收集模块全局声明及其初始化依赖闭包。"""
+
+        host = cast(GlobalVariableLoweringMixin, cast(object, self.host))
+        return host.collect_module_global_decls(hir_module)
+
+    def emit_module_global_initializers(self) -> None:
+        """发射模块全局初始化路径。"""
+
+        host = cast(GlobalVariableLoweringMixin, cast(object, self.host))
+        host.emit_module_global_initializers()
+
+    def emit_module_global_finalizers(self) -> None:
+        """发射模块全局终结 cleanup 路径。"""
+
+        host = cast(GlobalVariableLoweringMixin, cast(object, self.host))
+        host.emit_module_global_finalizers()

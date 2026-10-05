@@ -30,6 +30,7 @@ from cyc.hir.nodes import (
     HirHasattr,
     HirIsinstance,
     HirListType,
+    HirModule,
     HirParam,
     HirReturn,
     HirSetType,
@@ -97,10 +98,14 @@ from cyc.mir.function_contract import (
 from cyc.mir.function_host import FunctionLoweringHost
 from cyc.mir.function_params import FunctionParamLoweringOrchestrator
 from cyc.mir.functions import FunctionLoweringMixin
-from cyc.mir.globals import GlobalVariableLoweringMixin
+from cyc.mir.globals import (
+    GlobalVariableLoweringMixin,
+    GlobalVariableLoweringOrchestrator,
+)
 from cyc.mir.ir import (
     MirBasicBlock,
     MirFunction,
+    MirGlobalVar,
     MirVar,
 )
 from cyc.mir.lifetimes import LifetimeLoweringMixin
@@ -188,6 +193,7 @@ class MirLowerer(
     _dict_view_membership_orchestrator: DictViewMembershipLoweringOrchestrator
     _tuple_orchestrator: TupleLoweringOrchestrator
     _reflection_orchestrator: ReflectionLoweringOrchestrator
+    _global_variable_orchestrator: GlobalVariableLoweringOrchestrator
 
     def _lower_array_membership(
         self,
@@ -336,6 +342,48 @@ class MirLowerer(
         """通过显式 reflection collaborator lower ``hasattr``。"""
 
         return self._reflection_orchestrator.lower_hasattr_expr(expr)
+
+    def _combine_variant_tag_matches(
+        self,
+        tag_var: MirVar,
+        target_indexes: list[int],
+        result_type: HirType | None,
+    ) -> MirVar:
+        """通过显式 reflection collaborator 合并 variant tag 条件。"""
+
+        return self._reflection_orchestrator.combine_variant_tag_matches(
+            tag_var,
+            target_indexes,
+            result_type,
+        )
+
+    @override
+    def _collect_module_globals(self, hir_module: HirModule) -> list[MirGlobalVar]:
+        """通过显式 module-global collaborator 收集全局声明。"""
+
+        return self._global_variable_orchestrator.collect_module_globals(hir_module)
+
+    @override
+    def _collect_module_global_decls(
+        self, hir_module: HirModule
+    ) -> list[HirVarDecl]:
+        """通过显式 module-global collaborator 收集声明闭包。"""
+
+        return self._global_variable_orchestrator.collect_module_global_decls(
+            hir_module
+        )
+
+    @override
+    def _emit_module_global_initializers(self) -> None:
+        """通过显式 module-global collaborator 发射初始化。"""
+
+        self._global_variable_orchestrator.emit_module_global_initializers()
+
+    @override
+    def _emit_module_global_finalizers(self) -> None:
+        """通过显式 module-global collaborator 发射终结 cleanup。"""
+
+        self._global_variable_orchestrator.emit_module_global_finalizers()
 
     @override
     def _tuple_elem_addr(
@@ -691,6 +739,9 @@ class MirLowerer(
         )
         self._reflection_orchestrator = ReflectionLoweringOrchestrator(
             cast(ExpressionLoweringContext, cast(object, self))
+        )
+        self._global_variable_orchestrator = GlobalVariableLoweringOrchestrator(
+            cast(FunctionLoweringHost, cast(object, self))
         )
         # HIR 已完成语义解析后 effect 不再变化；按 function identity 缓存根查询，
         # 避免 eligibility 与各 lowering consumer 重复遍历同一调用图。

@@ -430,6 +430,16 @@ class ReflectionLoweringOrchestrator(ReflectionLoweringMixin):
 
         return self._lower_hasattr_expr(expr)
 
+    def combine_variant_tag_matches(
+        self,
+        tag_var: MirVar,
+        target_indexes: list[int],
+        result_type: HirType | None,
+    ) -> MirVar:
+        """Combine variant tag comparisons used by match condition lowering."""
+
+        return self._combine_variant_tag_matches(tag_var, target_indexes, result_type)
+
     @property
     @override
     def _current_func(self) -> MirFunction:
