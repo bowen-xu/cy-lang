@@ -134,6 +134,79 @@ def _builtin_method_call_may_raise_stop_iteration(
         raise TypeFlowError(str(exc)) from exc
 
 
+def _user_method_type_layers_may_raise_stop_iteration(
+    host: _CallableStopIterationHost,
+    expr: MethodCall,
+    receiver_value: AbstractValue,
+    typ: TypeKey,
+    args: list[AbstractValue],
+    arg_exprs: list[Expr],
+    kwargs: tuple[tuple[str, AbstractValue], ...],
+    kwarg_exprs: tuple[tuple[str, Expr], ...],
+    current: TypeEnv,
+) -> tuple[bool, bool]:
+    """扫描单个 receiver type 的用户 method layers。"""
+
+    dispatch_classes_for_type = host._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    lookup_method_layers = host._lookup_method_layers  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    substitute_method_for_receiver_type = host._substitute_method_for_receiver_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    method_expects_receiver = host._method_expects_receiver  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    complete_call_args = host._complete_call_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    complete_call_exprs = host._complete_call_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    function_call_narrowed_candidates = host._function_call_narrowed_candidates  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    specialize_function = host._specialize_function  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    function_may_raise_stop_iteration = host._function_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    is_interface_type = host._is_interface_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    prepare_method_call_candidates = host._prepare_method_call_candidates  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    saw_applicable = False
+    for class_def in dispatch_classes_for_type(typ):
+        for method_owner, methods in lookup_method_layers(class_def, expr.method_name):
+            for method in methods:
+                method = substitute_method_for_receiver_type(method, typ, method_owner)
+                if not method_expects_receiver(method):
+                    ordered = complete_call_args(method.params, args, kwargs, current)
+                    ordered_exprs = complete_call_exprs(
+                        method.params, tuple(arg_exprs), kwarg_exprs
+                    )
+                    if ordered is None or ordered_exprs is None:
+                        continue
+                    for narrowed_args in function_call_narrowed_candidates(
+                        method, ordered, ordered_exprs, current
+                    ):
+                        saw_applicable = True
+                        specialized = specialize_function(method, narrowed_args)
+                        if function_may_raise_stop_iteration(specialized):
+                            return True, True
+                    continue
+                ordered = complete_call_args(method.params[1:], args, kwargs, current)
+                ordered_exprs = complete_call_exprs(
+                    method.params[1:], tuple(arg_exprs), kwarg_exprs
+                )
+                if ordered is None or ordered_exprs is None:
+                    continue
+                dispatch_receiver = receiver_value.with_type_set(
+                    TypeSet.of(typ), origin=f"method dispatch {typ}"
+                )
+                if is_interface_type(typ):
+                    dispatch_receiver = receiver_value.with_type_set(
+                        TypeSet.of(class_def.name),
+                        origin=f"interface dispatch {typ}",
+                    )
+                prepared_candidates = prepare_method_call_candidates(
+                    method,
+                    dispatch_receiver,
+                    ordered,
+                    ordered_exprs,
+                    current,
+                    class_def=method_owner,
+                )
+                for specialized, _, _ in prepared_candidates:
+                    saw_applicable = True
+                    if function_may_raise_stop_iteration(specialized):
+                        return True, True
+    return False, saw_applicable
+
+
 class CallableStopIteration:
     """判断 method/invoke/callable value 的 StopIteration 风险。"""
 
@@ -156,17 +229,6 @@ class CallableStopIteration:
         builtin_iterable_consumption_may_raise = (
             self._builtin_method_iterable_consumption_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         )
-        dispatch_classes_for_type = self._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        lookup_method_layers = self._lookup_method_layers  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        substitute_method_for_receiver_type = self._substitute_method_for_receiver_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        method_expects_receiver = self._method_expects_receiver  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        complete_call_args = self._complete_call_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        complete_call_exprs = self._complete_call_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        function_call_narrowed_candidates = self._function_call_narrowed_candidates  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        specialize_function = self._specialize_function  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        function_may_raise_stop_iteration = self._function_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        is_interface_type = self._is_interface_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        prepare_method_call_candidates = self._prepare_method_call_candidates  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         saw_applicable = False
         for typ in receiver_value.type_set.members:
             member_receiver = receiver_value.with_type_set(
@@ -209,51 +271,20 @@ class CallableStopIteration:
             except TypeFlowError:
                 # builtin 形状不适用时继续尝试用户定义方法分派。
                 _ = None
-            for class_def in dispatch_classes_for_type(typ):
-                for method_owner, methods in lookup_method_layers(class_def, expr.method_name):
-                    for method in methods:
-                        method = substitute_method_for_receiver_type(method, typ, method_owner)
-                        if not method_expects_receiver(method):
-                            ordered = complete_call_args(method.params, args, kwargs, current)
-                            ordered_exprs = complete_call_exprs(
-                                method.params, tuple(arg_exprs), kwarg_exprs
-                            )
-                            if ordered is None or ordered_exprs is None:
-                                continue
-                            for narrowed_args in function_call_narrowed_candidates(
-                                method, ordered, ordered_exprs, current
-                            ):
-                                saw_applicable = True
-                                specialized = specialize_function(method, narrowed_args)
-                                if function_may_raise_stop_iteration(specialized):
-                                    return True, True
-                            continue
-                        ordered = complete_call_args(method.params[1:], args, kwargs, current)
-                        ordered_exprs = complete_call_exprs(
-                            method.params[1:], tuple(arg_exprs), kwarg_exprs
-                        )
-                        if ordered is None or ordered_exprs is None:
-                            continue
-                        dispatch_receiver = receiver_value.with_type_set(
-                            TypeSet.of(typ), origin=f"method dispatch {typ}"
-                        )
-                        if is_interface_type(typ):
-                            dispatch_receiver = receiver_value.with_type_set(
-                                TypeSet.of(class_def.name),
-                                origin=f"interface dispatch {typ}",
-                            )
-                        prepared_candidates = prepare_method_call_candidates(
-                            method,
-                            dispatch_receiver,
-                            ordered,
-                            ordered_exprs,
-                            current,
-                            class_def=method_owner,
-                        )
-                        for specialized, _, _ in prepared_candidates:
-                            saw_applicable = True
-                            if function_may_raise_stop_iteration(specialized):
-                                return True, True
+            may_raise, member_applicable = _user_method_type_layers_may_raise_stop_iteration(
+                self,
+                expr,
+                receiver_value,
+                typ,
+                args,
+                arg_exprs,
+                kwargs,
+                kwarg_exprs,
+                current,
+            )
+            saw_applicable = saw_applicable or member_applicable
+            if may_raise:
+                return True, True
         return False, saw_applicable
 
     def _method_call_may_raise_stop_iteration(
