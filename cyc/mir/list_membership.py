@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from typing import TYPE_CHECKING, Protocol, TypedDict, cast
 
 from cyc.hir.nodes import (
@@ -98,11 +97,27 @@ def lower_list_membership(
     list_type: HirListType,
 ) -> MirVar:
     """通过显式 host lower list membership。"""
-    lower_impl = cast(
-        Callable[..., MirVar],
-        ListMembershipLoweringMixin._lower_list_membership,
+
+    bool_type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
+    int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
+    list_var, _ = host._lower_expr(list_expr)
+    needle_var, _ = host._lower_expr(needle_expr)
+    result_alloc = host._alloc_zeroed_membership_slot("list_contains_addr", bool_type)
+    idx_alloc = host._alloc_zeroed_membership_slot("list_contains_idx_addr", int64_type)
+    len_var = host._lower_list_membership_len(list_var)
+    blocks = host._new_list_membership_blocks()
+    host._current_block.terminator = MirInstr(
+        opcode=Opcode.BR,
+        lhs=MirOperand(kind="const", value=blocks["cond"].label),
     )
-    return lower_impl(host, list_expr, needle_expr, list_type)
+    idx_val = host._lower_list_membership_cond(idx_alloc, len_var, bool_type, blocks)
+    host._lower_list_membership_body(
+        list_var, list_type, idx_val, needle_var, bool_type, blocks
+    )
+    host._lower_list_membership_found(result_alloc, bool_type, blocks)
+    host._lower_list_membership_step(idx_alloc, blocks["cond"].label, blocks)
+    host._current_block = blocks["merge"]
+    return host._load_list_membership_result(result_alloc, bool_type)
 
 
 class ListMembershipLoweringMixin:

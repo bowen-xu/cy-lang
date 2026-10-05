@@ -98,6 +98,7 @@ from cyc.mir.ir import (
 from cyc.mir.lifetimes import LifetimeLoweringMixin
 from cyc.mir.list_membership import (
     ListMembershipLoweringHost,
+    ListMembershipLoweringMixin,
     lower_list_membership,
 )
 from cyc.mir.loops import LoopLoweringMixin
@@ -154,6 +155,7 @@ class MirLowerer(
     ExpressionLoweringMixin,
     FunctionLoweringMixin,
     GlobalVariableLoweringMixin,
+    ListMembershipLoweringMixin,
     LifetimeLoweringMixin,
     LoopLoweringMixin,
     LvalueLoweringMixin,
