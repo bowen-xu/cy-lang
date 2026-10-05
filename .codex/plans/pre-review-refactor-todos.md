@@ -6795,3 +6795,7 @@ protected-use 库存、完整 composition-root/session 迁移和 PRE-013 最终�
 > try 快路径的 desugared recursion 改为直接调用 exception kernel，避免 root wrapper 递归。zero-cost EH、payload ownership、
 > catch/finally cleanup 和 unwind ABI 保持不变。目标 compileall、Ruff、BasedPyright `0/0/0`，EH/exception/vref/heap 回归
 > `675 passed / 39 subtests`；catch/payload 的完整 session owner 与其余 exception fragments 仍未完成。
+> 2026-10-06 PRE-004 cleanup-scope dispatch seam：为 enter/leave scope、pending destructors、loop metadata 与 loop-exit cleanup
+> 增加 `CleanupScopeLoweringOrchestrator`，root 仅显式 forwarding；cleanup entries、scope stack、loop state 仍由 session/context
+> 单一持有，析构/ownership kernel 未改写。目标 compileall、Ruff、BasedPyright error gate 通过，MIR EH/exception/scope 回归
+> `664 passed / 35 subtests`；class/container/callable ownership kernel 与完整 session migration 仍未完成。

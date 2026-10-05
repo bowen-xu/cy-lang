@@ -4897,3 +4897,6 @@ exception、vref、heap 回归 `975 passed / 47 subtests`；BasedPyright `1025 f
 2026-10-06 exception dispatch seam：`try`/`raise` 已由 `ExceptionLoweringOrchestrator` 显式转发，try desugared recursion
 直接落到 kernel；zero-cost EH、payload、catch/finally cleanup 与 unwind ABI 保持，相关回归 `675 passed / 39 subtests`。
 catch/payload 其余 fragments 与完整 session owner 仍列为未完成。
+2026-10-06 cleanup-scope dispatch seam：scope enter/leave、pending destructor、loop metadata 与 loop-exit cleanup 已由
+`CleanupScopeLoweringOrchestrator` 显式转发，cleanup entries/scope/loop 状态仍由 session/context 持有；相关回归 `664 passed /
+35 subtests`。析构、container/callable ownership kernel 与完整 session owner 迁移继续列为未完成。

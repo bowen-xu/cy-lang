@@ -4519,3 +4519,9 @@ LLJIT/native provider、callable storage、MIR EH、exception、vref、heap 相�
 exception kernel，避免 root wrapper 递归。zero-cost EH、payload ownership、catch/finally cleanup 与 unwind ABI 保持不变。
 目标 compileall、Ruff、BasedPyright `0/0/0`，EH/exception/vref/heap 回归 `675 passed / 39 subtests`。完整 exception
 session owner 与剩余 payload/catch fragments 仍未完成。
+### 2026-10-06 PRE-004 cleanup-scope dispatch seam
+
+为 enter/leave scope、pending destructors、loop metadata 与 loop-exit cleanup 增加 `CleanupScopeLoweringOrchestrator`，root 仅
+显式 forwarding；cleanup entries、scope stack、loop state 仍由 session/context 单一持有，析构与 ownership kernel 未改写。
+目标 compileall、Ruff、BasedPyright error gate 通过，MIR EH/exception/scope 回归 `664 passed / 35 subtests`。class/container/
+callable ownership kernel 与完整 session migration 仍未完成。
