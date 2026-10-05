@@ -6226,3 +6226,7 @@ membership 主扫描实现放入 `lower_list_membership(host, ...)`，root 保�
 泛型 type-object 与 `new` 表达式解析分别提取为三个职责 helper；保持 scope、resolved_def、type-argument、placement、
 keyword/unpack 参数的遍历顺序。目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，全部 HIR 单元
 `34 passed / 36 subtests`，提交 `6e9e9376`。TypeInferrer 完整 semantic session 和剩余大方法仍未完成。
+2026-10-05 PRE-010 HIR builtin loop inference：将 `_infer_for_iterable_family` 的 list/dict/set/array/tuple 及其 iterator
+view target inference 提取为 `_infer_builtin_iterable_family`，保留 range、enumerate、sequence/iterator protocol 和错误
+fallback 顺序。目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，loop/HIR 精准回归 `174 passed`，提交
+`f6078614`。TypeInferrer semantic session 与剩余大方法仍未完成。

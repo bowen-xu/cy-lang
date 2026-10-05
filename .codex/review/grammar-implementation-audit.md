@@ -4365,3 +4365,7 @@ dict.values/dict.items membership 的入口已隔离为显式 host collaborator�
 泛型 class constructor、泛型 type-object 与 `new` 的名称/类型/参数解析已从通用表达式入口隔离为三个 helper，保留原有
 scope 与 resolved_def 传播。目标静态检查全绿，HIR 单元 `34 passed / 36 subtests`，提交 `6e9e9376`；其余 HIR facade
 和 composition-root 解耦仍需继续。
+### 2026-10-05 PRE-010 HIR builtin loop inference
+
+内置容器及 iterator view 的 loop target inference 已从通用 family dispatcher 隔离为独立职责，保留 protocol fallback、
+target arity 与错误语义。目标静态检查全绿，相关回归 `174 passed`，提交 `f6078614`；HIR/TypeInferrer 剩余解耦继续列为未完成。

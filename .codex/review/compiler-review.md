@@ -3733,3 +3733,8 @@ integration `127 passed` 通过，提交 `acd3caae`。
 `_resolve_expr` 中泛型 class constructor、泛型 type-object 和 `new` 的解析已分别提取为职责 helper；scope、resolved_def、
 类型参数、placement、keyword/unpack 参数顺序保持不变。目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，
 全部 HIR 单元 `34 passed / 36 subtests`，提交 `6e9e9376`；TypeInferrer semantic session 解耦仍未完成。
+### 2026-10-05 PRE-010 HIR builtin loop inference
+
+`_infer_for_iterable_family` 已将 builtin list/dict/set/array/tuple 及 iterator view 的 target inference 提取为显式 helper；
+range、enumerate、sequence/iterator protocol 与错误 fallback 顺序保持不变。目标 compileall、Ruff、BasedPyright 全绿，
+loop/HIR 精准回归 `174 passed`，提交 `f6078614`；TypeInferrer semantic session 解耦仍未完成。
