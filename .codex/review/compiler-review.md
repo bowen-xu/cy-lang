@@ -3491,3 +3491,7 @@ comment/error-text 排版；compiler strict 仍为 `612 modules / 0 findings`，
 ### 2026-10-05 PRE-001 callable-storage gate comment cleanup
 
 批量收短 `callable_storage_verify_01..08.py` 中 275 处重复跨对象 contract 注释，仅改变注释排版；gate evidence、fail-closed 判定、payload ownership、zero-cost EH 与 native ABI 均未改变。Ruff/compileall 通过，callable-storage/gate 精准回归 `211 passed / 86 deselected / 36 subtests`；全手写 strict 由 `4753` 降至 `4693`，剩余发现仍全部为 `line-too-long`。
+
+### 2026-10-05 PRE-010 TypeFlow string collection dispatch
+
+`typeflow/engine_string_methods.py::_infer_str_collection_method` 已按 split/rsplit、splitlines、partition/rpartition、join 四个真实职责拆分，入口保留原有顺序；静态常量折叠、container site、参数检查和动态 unknown 行为不变。compileall、Ruff、目标 BasedPyright `0 errors / 0 warnings / 0 notes` 与精准回归 `9 passed` 通过；全手写 strict 当前为 `4684`，剩余仍为 `line-too-long`。

@@ -75,6 +75,34 @@ class _StringMethodsHost(Protocol):
         call_expr: MethodCall | None,
     ) -> AbstractValue | None: ...
 
+    def _infer_str_split_method(
+        self,
+        name: str,
+        receiver: AbstractValue,
+        args: list[AbstractValue],
+        call_expr: MethodCall | None,
+    ) -> AbstractValue: ...
+
+    def _infer_str_splitlines_method(
+        self,
+        receiver: AbstractValue,
+        args: list[AbstractValue],
+        call_expr: MethodCall | None,
+    ) -> AbstractValue: ...
+
+    def _infer_str_partition_method(
+        self,
+        name: str,
+        receiver: AbstractValue,
+        args: list[AbstractValue],
+    ) -> AbstractValue: ...
+
+    def _infer_str_join_method(
+        self,
+        receiver: AbstractValue,
+        args: list[AbstractValue],
+    ) -> AbstractValue: ...
+
     def _check_str_argument(self, value: AbstractValue, context: str) -> None: ...
 
     def _check_non_empty_static_str_argument(self, value: AbstractValue, context: str) -> None: ...
@@ -287,94 +315,190 @@ class StringMethods:
         call_expr: MethodCall | None,
     ) -> AbstractValue | None:
         """推导字符串 split、partition 与 join 的集合结果。"""
-        check_str_argument = self._check_str_argument  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        check_non_empty_static_str_argument = self._check_non_empty_static_str_argument  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        check_int_index = self._check_int_index  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        container_site_id = self._container_site_id  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        check_bool_like = self._check_bool_like  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_str_splitlines_result = self._static_str_splitlines_result  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        iter_element_value_from_storage = self._iter_element_value_from_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        type_set_assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_str_join_result = self._static_str_join_result  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if name in {"split", "rsplit"}:
-            if len(args) > 2:
-                raise TypeFlowError(f"str.{name} expects 0 to 2 arguments")
-            if args:
-                check_str_argument(args[0], f"str.{name}")
-                check_non_empty_static_str_argument(args[0], f"str.{name} separator")
-            if len(args) == 2:
-                check_int_index(args[1], f"str.{name} maxsplit")
-            split_result: object = UNKNOWN_CONST
-            if (
-                isinstance(receiver.const_value, str)
-                and (not args or isinstance(args[0].const_value, str))
-                and (len(args) < 2 or isinstance(args[1].const_value, int))
-            ):
-                if not args:
-                    split = cast(Callable[[], list[str]], getattr(receiver.const_value, name))
-                    parts = split()
-                elif len(args) == 1:
-                    split = cast(Callable[[str], list[str]], getattr(receiver.const_value, name))
-                    parts = split(cast(str, args[0].const_value))
-                else:
-                    split = cast(
-                        Callable[[str, int], list[str]], getattr(receiver.const_value, name)
-                    )
-                    parts = split(cast(str, args[0].const_value), cast(int, args[1].const_value))
-                split_result = tuple(
-                    AbstractValue.of_type("str", const_value=part, origin=f"str.{name} item")
-                    for part in parts
-                )
-            object_ids = (container_site_id(call_expr, "list"),) if call_expr is not None else ()
-            return AbstractValue.of_type(
-                "list[str]",
-                object_ids=object_ids,
-                const_value=split_result,
-                origin=f"str.{name}",
+            return self._infer_str_split_method(  # pyright: ignore[reportPrivateUsage] 跨 host
+                name, receiver, args, call_expr
             )
         if name == "splitlines":
-            if len(args) > 1:
-                raise TypeFlowError("str.splitlines expects 0 or 1 argument")
-            if args:
-                check_bool_like(args[0], "str.splitlines keepends")
-            const_value = static_str_splitlines_result(receiver, args)
-            object_ids = (container_site_id(call_expr, "list"),) if call_expr is not None else ()
-            return AbstractValue.of_type(
-                "list[str]",
-                object_ids=object_ids,
-                const_value=const_value,
-                origin="str.splitlines",
+            return self._infer_str_splitlines_method(  # pyright: ignore[reportPrivateUsage] 跨
+                receiver, args, call_expr
             )
         if name in {"partition", "rpartition"}:
-            if len(args) != 1:
-                raise TypeFlowError(f"str.{name} expects 1 argument")
-            check_str_argument(args[0], f"str.{name}")
-            check_non_empty_static_str_argument(args[0], f"str.{name} separator")
-            const_value: object = UNKNOWN_CONST
-            if isinstance(receiver.const_value, str) and isinstance(args[0].const_value, str):
-                parts = (
-                    receiver.const_value.partition(args[0].const_value)
-                    if name == "partition"
-                    else receiver.const_value.rpartition(args[0].const_value)
-                )
-                const_value = tuple(
-                    AbstractValue.of_type("str", const_value=part, origin=f"str.{name} item")
-                    for part in parts
-                )
-            return AbstractValue.of_type(
-                "tuple[str, str, str]", const_value=const_value, origin=f"str.{name}"
+            return self._infer_str_partition_method(  # pyright: ignore[reportPrivateUsage] 跨 host
+                name, receiver, args
             )
-        if name != "join":
-            return None
+        if name == "join":
+            return self._infer_str_join_method(  # pyright: ignore[reportPrivateUsage] 跨 host
+                receiver, args
+            )
+        return None
+
+    def _infer_str_split_method(
+        self: _StringMethodsHost,
+        name: str,
+        receiver: AbstractValue,
+        args: list[AbstractValue],
+        call_expr: MethodCall | None,
+    ) -> AbstractValue:
+        """推导 split/rsplit，并保留可用的静态元素值。"""
+
+        check_str_argument = (
+            self._check_str_argument  # pyright: ignore[reportPrivateUsage] 跨 host
+        )
+        check_non_empty = (
+            self._check_non_empty_static_str_argument  # pyright: ignore[reportPrivateUsage] 跨
+        )
+        check_int_index = self._check_int_index  # pyright: ignore[reportPrivateUsage] 跨 host
+        container_site_id = self._container_site_id  # pyright: ignore[reportPrivateUsage] 跨 host
+        if len(args) > 2:
+            raise TypeFlowError(f"str.{name} expects 0 to 2 arguments")
+        if args:
+            check_str_argument(args[0], f"str.{name}")
+            check_non_empty(args[0], f"str.{name} separator")
+        if len(args) == 2:
+            check_int_index(args[1], f"str.{name} maxsplit")
+
+        split_result: object = UNKNOWN_CONST
+        if (
+            isinstance(receiver.const_value, str)
+            and (not args or isinstance(args[0].const_value, str))
+            and (len(args) < 2 or isinstance(args[1].const_value, int))
+        ):
+            if not args:
+                split = cast(
+                    Callable[[], list[str]],
+                    getattr(receiver.const_value, name),
+                )
+                parts = split()
+            elif len(args) == 1:
+                split = cast(
+                    Callable[[str], list[str]],
+                    getattr(receiver.const_value, name),
+                )
+                parts = split(cast(str, args[0].const_value))
+            else:
+                split = cast(
+                    Callable[[str, int], list[str]],
+                    getattr(receiver.const_value, name),
+                )
+                parts = split(
+                    cast(str, args[0].const_value),
+                    cast(int, args[1].const_value),
+                )
+            split_result = tuple(
+                AbstractValue.of_type(
+                    "str",
+                    const_value=part,
+                    origin=f"str.{name} item",
+                )
+                for part in parts
+            )
+        object_ids = (
+            (container_site_id(call_expr, "list"),)
+            if call_expr is not None
+            else ()
+        )
+        return AbstractValue.of_type(
+            "list[str]",
+            object_ids=object_ids,
+            const_value=split_result,
+            origin=f"str.{name}",
+        )
+
+    def _infer_str_splitlines_method(
+        self: _StringMethodsHost,
+        receiver: AbstractValue,
+        args: list[AbstractValue],
+        call_expr: MethodCall | None,
+    ) -> AbstractValue:
+        """推导 splitlines，并登记 list allocation site。"""
+
+        check_bool_like = self._check_bool_like  # pyright: ignore[reportPrivateUsage] 跨 host
+        static_result = (
+            self._static_str_splitlines_result  # pyright: ignore[reportPrivateUsage] 跨 host
+        )
+        container_site_id = self._container_site_id  # pyright: ignore[reportPrivateUsage] 跨 host
+        if len(args) > 1:
+            raise TypeFlowError("str.splitlines expects 0 or 1 argument")
+        if args:
+            check_bool_like(args[0], "str.splitlines keepends")
+        object_ids = (
+            (container_site_id(call_expr, "list"),)
+            if call_expr is not None
+            else ()
+        )
+        return AbstractValue.of_type(
+            "list[str]",
+            object_ids=object_ids,
+            const_value=static_result(receiver, args),
+            origin="str.splitlines",
+        )
+
+    def _infer_str_partition_method(
+        self: _StringMethodsHost,
+        name: str,
+        receiver: AbstractValue,
+        args: list[AbstractValue],
+    ) -> AbstractValue:
+        """推导 partition/rpartition 的三元组结果。"""
+
+        check_str_argument = (
+            self._check_str_argument  # pyright: ignore[reportPrivateUsage] 跨 host
+        )
+        check_non_empty = (
+            self._check_non_empty_static_str_argument  # pyright: ignore[reportPrivateUsage] 跨宿主
+        )
+        if len(args) != 1:
+            raise TypeFlowError(f"str.{name} expects 1 argument")
+        check_str_argument(args[0], f"str.{name}")
+        check_non_empty(args[0], f"str.{name} separator")
+        const_value: object = UNKNOWN_CONST
+        if isinstance(receiver.const_value, str) and isinstance(
+            args[0].const_value,
+            str,
+        ):
+            parts = (
+                receiver.const_value.partition(args[0].const_value)
+                if name == "partition"
+                else receiver.const_value.rpartition(args[0].const_value)
+            )
+            const_value = tuple(
+                AbstractValue.of_type(
+                    "str",
+                    const_value=part,
+                    origin=f"str.{name} item",
+                )
+                for part in parts
+            )
+        return AbstractValue.of_type(
+            "tuple[str, str, str]",
+            const_value=const_value,
+            origin=f"str.{name}",
+        )
+
+    def _infer_str_join_method(
+        self: _StringMethodsHost,
+        receiver: AbstractValue,
+        args: list[AbstractValue],
+    ) -> AbstractValue:
+        """推导 join 的元素约束和静态字符串结果。"""
+
+        iter_element = (
+            self._iter_element_value_from_storage  # pyright: ignore[reportPrivateUsage] 跨 host
+        )
+        type_set_assignable_to = (
+            self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨 host
+        )
+        static_join = self._static_str_join_result  # pyright: ignore[reportPrivateUsage] 跨 host
         if len(args) != 1:
             raise TypeFlowError("str.join expects 1 argument")
-        item = iter_element_value_from_storage(args[0], "str.join item")
+        item = iter_element(args[0], "str.join item")
         if not type_set_assignable_to(item.type_set, "str"):
             raise TypeFlowError(
                 f"str.join cannot accept element type {item.type_set.to_storage_type()} "
                 + "for str iterable"
             )
-        const_value = static_str_join_result(receiver, args[0])
+        const_value = static_join(receiver, args[0])
         return (
             AbstractValue.of_type("str", const_value=const_value, origin="str.join")
             if const_value is not None
