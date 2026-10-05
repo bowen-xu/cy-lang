@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Protocol, cast
+from typing import cast, override
 
 from cyc.codegen.container_runtime_contracts import ContainerIRValueLike
 from cyc.codegen.memory_contracts import (
@@ -33,43 +33,14 @@ from cyc.mir.ir import MirInstr, MirVar
 __all__: list[str] = ["MemoryCodegenLoadAndPointersMixin"]
 
 
-class _StoreValueHost(Protocol):
-    """声明 aggregate store coercion 消费的基础 IR 能力。"""
-
-    _vref_type: object
-
-    def _is_pointer_type(self, typ: object) -> bool: ...
-    def _llvm_types_equivalent(self, left: object, right: object) -> bool: ...
-    def _load(self, pointer: object, *, name: str = "") -> IRValueLike: ...
-    def _is_array_type(self, typ: object) -> bool: ...
-    def _is_literal_struct_type(self, typ: object) -> bool: ...
-    def _bitcast(
-        self, value: object, target_type: object, *, name: str = ""
-    ) -> IRValueLike: ...
-    def _ptr_to(self, typ: object) -> object: ...
-    def _is_int_type(self, typ: object) -> bool: ...
-    def _null(self, typ: object) -> IRValueLike: ...
-    def _ptrtoint(
-        self, value: object, target_type: object, *, name: str = ""
-    ) -> IRValueLike: ...
-    def _inttoptr(
-        self, value: object, target_type: object, *, name: str = ""
-    ) -> IRValueLike: ...
-    def _coerce_value_to_type(
-        self,
-        value: object,
-        target_type: object,
-        *,
-        target_unsigned: bool = False,
-    ) -> IRValueLike: ...
-    def _is_unsigned_type(self, hir_type: HirType | None) -> bool: ...
-
-
-class MemoryCodegenLoadAndPointersMixin:
+class MemoryCodegenLoadAndPointersMixin(  # pyright: ignore[reportImplicitAbstractClass]  # 宿主
+    MemoryCodegenMixinBase,
+):
     """负责 load、pointer arithmetic、raw allocation 与 pointer metadata。"""
 
+    @override
     def _coerce_store_value(
-        self: _StoreValueHost,
+        self,
         source: IRValueLike,
         destination_pointee: object,
         destination_hir_type: HirType | None = None,
@@ -140,8 +111,9 @@ class MemoryCodegenLoadAndPointersMixin:
             )
         return cast(ContainerIRValueLike, source)
 
+    @override
     def _emit_load(
-        self: MemoryCodegenMixinBase,
+        self,
         instruction: MirInstr,
     ) -> None:
         destination = required_dest(instruction)
@@ -161,10 +133,11 @@ class MemoryCodegenLoadAndPointersMixin:
         result = self._annotate_pointer_from_hir_type(result, destination)
         destination_type = cast(HirType | None, destination.type)
         self._mark_unsigned(result, destination_type)
-        self._bind_mir_var(destination, result)
+        _ = self._bind_mir_var(destination, result)
 
+    @override
     def _annotate_pointer_from_hir_type(
-        self: MemoryCodegenMixinBase,
+        self,
         value: IRValueLike,
         variable: MirVar | None,
     ) -> IRValueLike:
@@ -199,8 +172,9 @@ class MemoryCodegenLoadAndPointersMixin:
             name=f"{pointer_name}_typed",
         )
 
+    @override
     def _emit_ptr_add(
-        self: MemoryCodegenMixinBase,
+        self,
         instruction: MirInstr,
     ) -> None:
         destination = required_dest(instruction)
@@ -227,10 +201,11 @@ class MemoryCodegenLoadAndPointersMixin:
         if ir_integer_width(offset_type) != ir_integer_width(self._int64):
             offset = self._coerce_value_to_type(offset, self._int64)
         result = self._gep(pointer, [offset], name=destination.name.strip("%"))
-        self._bind_mir_var(destination, result)
+        _ = self._bind_mir_var(destination, result)
 
+    @override
     def _emit_ptr_diff(
-        self: MemoryCodegenMixinBase,
+        self,
         instruction: MirInstr,
     ) -> None:
         destination = required_dest(instruction)
@@ -268,10 +243,11 @@ class MemoryCodegenLoadAndPointersMixin:
             self._const_i64(element_size),
             name=value_name,
         )
-        self._bind_mir_var(destination, result)
+        _ = self._bind_mir_var(destination, result)
 
+    @override
     def _emit_raw_alloc(
-        self: MemoryCodegenMixinBase,
+        self,
         instruction: MirInstr,
     ) -> None:
         destination = required_dest(instruction)
@@ -282,7 +258,7 @@ class MemoryCodegenLoadAndPointersMixin:
         if ir_integer_width(count_type) != ir_integer_width(self._int64):
             count = self._coerce_value_to_type(count, self._int64)
         raw_element_type = (
-            cast(object, instruction.rhs.value) if instruction.rhs is not None else None
+            instruction.rhs.value if instruction.rhs is not None else None
         )
         element_type = (
             raw_element_type if isinstance(raw_element_type, HirType) else None
@@ -305,10 +281,11 @@ class MemoryCodegenLoadAndPointersMixin:
             result_type,
             name=destination.name.strip("%"),
         )
-        self._bind_mir_var(destination, result)
+        _ = self._bind_mir_var(destination, result)
 
+    @override
     def _emit_raw_dealloc(
-        self: MemoryCodegenMixinBase,
+        self,
         instruction: MirInstr,
     ) -> None:
         pointer = self._get_operand(required_lhs(instruction))
@@ -328,8 +305,9 @@ class MemoryCodegenLoadAndPointersMixin:
         )
         _ = self._call(self._get_global("cy_dealloc"), [raw_pointer])
 
+    @override
     def _emit_gep(
-        self: MemoryCodegenMixinBase,
+        self,
         instruction: MirInstr,
     ) -> None:
         destination = required_dest(instruction)
@@ -353,10 +331,11 @@ class MemoryCodegenLoadAndPointersMixin:
             [self._const_i32(0), index],
             name=destination.name.strip("%"),
         )
-        self._bind_mir_var(destination, result)
+        _ = self._bind_mir_var(destination, result)
 
+    @override
     def _emit_class_base_addr(
-        self: MemoryCodegenMixinBase,
+        self,
         instruction: MirInstr,
     ) -> None:
         destination = required_dest(instruction)
@@ -371,4 +350,4 @@ class MemoryCodegenLoadAndPointersMixin:
         if not self._is_pointer_type(target_type):
             target_type = self._ptr_to(target_type)
         adjusted = self._coerce_value_to_type(adjusted, target_type)
-        self._bind_mir_var(destination, adjusted)
+        _ = self._bind_mir_var(destination, adjusted)

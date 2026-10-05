@@ -4083,3 +4083,10 @@ runtime iteration 与 set ABI 均保持不变；目标 compileall、Ruff、Based
 补齐 callable copy/free、间接调用及 closure environment 生命周期职责的 override。clean callable ABI、环境 copy/release、
 MIR ownership 标记与间接调用参数适配保持不变；目标 compileall、Ruff、BasedPyright `0/0/0`，calls/callable ABI tests
 `210 passed / 36 subtests`。
+
+### 2026-10-05 PRE-004 memory load/pointer host contract
+
+`memory_load_and_pointers.py` 删除 aggregate store coercion 的重复局部 Protocol，直接消费公开 `MemoryCodegenMixinBase`，
+并补齐 load、pointer arithmetic、raw allocation、GEP 与 class-base-address 职责的 override；pointer metadata、null trap、
+raw allocation/deallocation 与 class layout adjustment 行为保持不变。目标 compileall、Ruff、BasedPyright `0/0/0`，
+memory/storage structure `12 passed / 8 subtests`。
