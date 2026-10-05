@@ -6134,6 +6134,13 @@ arg groups 顺序、reachable branch join、source 传播与 stop-only 语义。
 `0 errors / 0 warnings / 0 notes`（文件既有 contract warning 保持不变）与完整 TypeFlow `2129 passed / 383 subtests`
 通过；PRE-010 summary/builtin 剩余大方法和 composition-root 解耦仍未完成。
 
+2026-10-05 PRE-004 MIR contains collaborator boundary：将 `ContainsCallLoweringMixin` 的 contains 分派与
+dict/set lowering 迁为显式 `ContainsCallLoweringHost`、`lower_builtin_contains_method_call` 和
+`lower_hash_container_contains`；`MirLowerer` 移除该 mixin 继承，仅保留 root-owned 窄 wrapper。保持 list/array/
+tuple/hash membership 分派、callable-storage metadata、MIR opcode 与 ABI 不变。compileall、Ruff、BasedPyright
+`0 errors / 0 warnings / 0 notes`、feature ownership `0 findings`、contains 精准 `4 passed` 与完整 container
+integration `127 passed` 通过；其余 lowering mixin/session 与 composition-root 解耦仍未完成。
+
 2026-10-05 PRE-010 TypeFlow assignability dispatch：将 `_type_assignable_to` 的 variant/union、直接 shape
 （type object/array/callable/泛型）与 named class/interface 判断分别迁为显式 helper，入口保留原有 identity、None/
 reference、ExceptionRecord 与顺序分派；保持 storage variance、soft interface、interface constraint 和递归

@@ -22,10 +22,13 @@ from cyc.hir.class_assignment import ClassAssignmentOwner
 from cyc.hir.nodes import (
     HirArrayType,
     HirBinOp,
+    HirCall,
+    HirDictType,
     HirExpression,
     HirFunction,
     HirParam,
     HirReturn,
+    HirSetType,
     HirStatement,
     HirTupleType,
     HirType,
@@ -51,7 +54,11 @@ from cyc.mir.class_assign import (
 from cyc.mir.cleanup import CleanupLoweringMixin
 from cyc.mir.cleanup_contract import CleanupEntry
 from cyc.mir.constructors import ConstructorCallLoweringMixin
-from cyc.mir.contains_calls import ContainsCallLoweringMixin
+from cyc.mir.contains_calls import (
+    ContainsCallLoweringHost,
+    lower_builtin_contains_method_call,
+    lower_hash_container_contains,
+)
 from cyc.mir.control_flow import ControlFlowLoweringMixin
 from cyc.mir.dict_view_membership import DictViewMembershipLoweringMixin
 from cyc.mir.dict_views import DictViewLoweringMixin
@@ -119,7 +126,6 @@ class MirLowerer(
     MirLoweringSessionFacade,
     AssignmentLoweringMixin,
     CleanupLoweringMixin,
-    ContainsCallLoweringMixin,
     ControlFlowLoweringMixin,
     ConstructorCallLoweringMixin,
     DictViewMembershipLoweringMixin,
@@ -168,6 +174,30 @@ class MirLowerer(
 
         host = cast(ArrayMembershipLoweringHost, cast(object, self))
         return lower_array_membership(host, array_expr, needle_expr, array_type)
+
+    @override
+    def _lower_builtin_contains_method_call(
+        self,
+        expr: HirCall,
+    ) -> tuple[MirVar, HirType] | None:
+        """通过显式 contains collaborator 分派容器 contains 调用。"""
+
+        host = cast(ContainsCallLoweringHost, cast(object, self))
+        return lower_builtin_contains_method_call(host, expr)
+
+    def _lower_hash_container_contains(
+        self,
+        obj: HirExpression,
+        needle_expr: HirExpression,
+        collection_type: HirDictType | HirSetType,
+        result_type: HirType,
+    ) -> MirVar:
+        """通过显式 contains collaborator lower dict/set membership。"""
+
+        host = cast(ContainsCallLoweringHost, cast(object, self))
+        return lower_hash_container_contains(
+            host, obj, needle_expr, collection_type, result_type
+        )
 
     def _lower_array_membership_elem(
         self,

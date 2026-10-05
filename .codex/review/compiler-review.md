@@ -3591,3 +3591,9 @@ groups 顺序、reachable branch join、source 传播与 stop-only 语义保持�
 三类判断提取为显式 helper；identity、None/reference、ExceptionRecord、storage variance、soft interface 与
 interface constraint 顺序保持不变。compileall、Ruff、目标 BasedPyright 无新增错误，完整 TypeFlow
 `2129 passed / 383 subtests`；剩余 summary/builtin 长方法和 composition-root/session 解耦仍未关闭。
+
+### 2026-10-05 MIR contains collaborator boundary
+
+`ContainsCallLoweringMixin` 已拆为显式 host/functions，`MirLowerer` 移除该 mixin 继承并保留窄 wrapper；contains
+的 list/array/tuple/hash 分派、callable-storage metadata、MIR opcode 与 ABI 保持不变。目标静态检查与 feature
+ownership 全绿，contains 精准 `4 passed`、container integration `127 passed`；其余 lowering mixin/session 解耦仍未关闭。

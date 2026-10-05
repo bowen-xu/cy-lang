@@ -4201,6 +4201,12 @@ lazy iterator 静态消费入口已按 StopIteration-only 与普通批次应用�
 参数组顺序、分支可达性 join、source 传播和 stop-only 行为。compileall、Ruff、BasedPyright 无新增错误，TypeFlow
 `2129 passed / 383 subtests` 通过；该批次不代表 TypeFlow 全部大方法或三大 composition root 已完成。
 
+### 2026-10-05 MIR contains collaborator boundary
+
+contains method lowering 已由 mixin 继承链迁为显式 collaborator functions，root 只负责窄 dispatch wrapper；容器
+membership 分派、callable-storage metadata、MIR opcode 与 ABI 保持一致。compileall、Ruff、BasedPyright、feature
+ownership、contains 精准回归和 container integration 全部通过；三大 composition root 仍未完全收口。
+
 ### 2026-10-05 TypeFlow assignability dispatch
 
 type assignability 入口已按 variant/union、直接 shape、named class/interface 三类职责拆分；storage variance、
