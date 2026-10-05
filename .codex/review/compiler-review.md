@@ -4447,3 +4447,9 @@ coding-standard strict、compiler dependency/feature ownership 均通过；MIR �
 将 CLI facade 的动态 global 返回值收窄为 `object`，并移除 `LLVMCodeGen` 已无实际作用的 `ABC`/abstract-instantiation
 suppression。相关 compiler/grounding/CLI/codegen 目标 compileall、Ruff、BasedPyright 均为 0；支持 runtime、backend provider、
 codegen type identity、lljit-status 回归 `40 passed / 8 subtests`。全仓 coding-standard 仍为 `1008 modules / 0 findings`。
+
+### 2026-10-06 PRE-001 tools static warning closure
+
+修复 `tools/generate_unicode_grapheme_data.py` 中一处隐式字符串拼接，保持 grapheme-break 失败信息的文本内容不变。
+该工具文件通过 compileall、Ruff 与 BasedPyright；`tools/` 当前快照达到 `128 files / 0 errors / 0 warnings`。这只收口
+外围工具的静态规范债务，不改变 Unicode 数据生成逻辑；`cyc/` MIR protected-use 架构债务与 PRE-013 最终门禁仍未完成。
