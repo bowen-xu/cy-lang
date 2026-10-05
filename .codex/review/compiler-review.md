@@ -3850,3 +3850,10 @@ scope、外部函数分派、iteration lifecycle、收敛判断和状态安装�
 layer short-circuit、summary key 和环境 join 顺序。目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，
 named/type-object/summary 精准回归 `458 passed / 64 subtests`，提交 `f56f0f43`。TypeFlow 其余 builtin 大方法和
 composition-root 解耦继续列为未完成。
+
+### 2026-10-05 PRE-010 TypeFlow user method StopIteration layers
+
+`_user_method_layers_may_raise_stop_iteration` 已将单个 receiver type 的用户 method layer 遍历、参数补全、interface
+receiver 修正与 specialization 查询隔离为显式 helper；union member 的 builtin fallback、applicable 汇总和首个可抛出候选
+短路顺序保持不变。目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，StopIteration/method/callable/
+summary 精准回归 `540 passed / 303 subtests`，提交 `6e35a66b`。TypeFlow 其余 builtin 大方法和 composition-root 解耦继续列为未完成。

@@ -735,6 +735,8 @@ AST 审计发现 254 个函数/方法超过 100 行。先处理同时具有多�
 - [x] `typeflow/engine_named_call_effects.py::_apply_type_object_method_call_effects` 已将 type-object static method layer 遍历、
   泛型特化与 summary effect materialization 抽为显式 host collaborator；入口仅保留 builtin method normalization/fallback，
   保持 layer short-circuit、StopIteration-only 过滤和环境 join 顺序。
+- [x] `typeflow/engine_callable_stop_iteration.py::_user_method_layers_may_raise_stop_iteration` 已将单个 receiver type 的
+  用户 method layer 扫描抽为显式 helper；保留 builtin 失败回落、interface receiver 修正、候选特化和首个可抛出候选短路。
 - [x] `engine_summary_solver.py` 的 summary orchestration 与 `engine_lvalue_cleanup.py` 的 assignment/delete/escape/for-binding 协作者已改为显式局部 contract；对应单文件 BasedPyright `0/0`，精准回归分别为 `169 passed / 54 subtests` 与 `197 passed`。
 - [x] `engine_binding_facts.py` 的 type/object/hasattr refinement、parameter write/delete/escape effect 协作者已改为显式局部 contract；单文件 BasedPyright `0/0`，精准回归 `107 passed / 8 subtests`。
 - [x] `typeflow/fixture_writes.py` 的 effect/delete/return-field payload 已改为显式 `dict[str, object]` mapping 边界；单文件 BasedPyright `0/0`，fixture summary/effect 精准回归 `158 passed / 54 subtests`。
@@ -6306,3 +6308,9 @@ static method layer 遍历、参数补全、泛型特化、summary materializati
 `_apply_type_object_static_method_layers`；入口仅保留 builtin normalization/fallback。目标 compileall、Ruff、BasedPyright
 `0 errors / 0 warnings / 0 notes`，named/type-object/summary 精准回归 `458 passed / 64 subtests`，提交 `f56f0f43`。
 TypeFlow 其余 builtin 大方法与 composition-root 解耦仍未完成。
+
+2026-10-05 PRE-010 TypeFlow user method StopIteration layers：将 `_user_method_layers_may_raise_stop_iteration` 的单
+receiver type 用户 method layer 遍历、参数补全、interface receiver 修正与 specialization 查询迁入显式 helper；入口继续
+负责 union member/builtin fallback 和 applicable 汇总。目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，
+StopIteration/method/callable/summary 精准回归 `540 passed / 303 subtests`，提交 `6e35a66b`。TypeFlow 其余 builtin 大方法
+与 composition-root 解耦仍未完成。

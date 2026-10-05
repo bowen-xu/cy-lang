@@ -4445,3 +4445,8 @@ effect 合并和 next-summary 构造已收敛到 `summary_iteration.py::compose_
 specialization、summary materialization 和 StopIteration-only 过滤已迁入显式 helper；builtin normalization/fallback 仍由
 入口负责，layer short-circuit 与环境 join 顺序不变。compileall、Ruff、BasedPyright 全绿，named/type-object/summary 回归
 `458 passed / 64 subtests`，提交 `f56f0f43`；TypeFlow 其余 builtin 大方法与 composition-root 解耦仍未完成。
+
+2026-10-05 PRE-010 TypeFlow user method StopIteration layers：单 receiver type 的用户 method layer lookup、参数补全、
+interface receiver 修正与 specialization 风险查询已迁入显式 helper；builtin fallback 和 union applicable 汇总留在入口，
+短路语义不变。compileall、Ruff、BasedPyright 全绿，StopIteration/method/callable/summary 回归 `540 passed / 303 subtests`，
+提交 `6e35a66b`；TypeFlow 其余 builtin 大方法与 composition-root 解耦仍未完成。
