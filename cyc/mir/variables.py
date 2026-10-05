@@ -38,8 +38,8 @@ class VariableLoweringMixin:
     def lower_var_decl(self, decl: HirVarDecl) -> None:
         """通过公开职责入口降低变量声明。"""
 
-        host = cast(FunctionLoweringHost, cast(object, self))
-        VariableLoweringMixin._lower_var_decl(  # pyright: ignore[reportAttributeAccessIssue]  # 兼容 mixin 的窄 host contract
+        host: FunctionLoweringHost = cast(FunctionLoweringHost, cast(object, self))
+        VariableLoweringMixin._lower_var_decl(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType]  # 兼容 mixin 的窄 host contract
             host, decl
         )
 

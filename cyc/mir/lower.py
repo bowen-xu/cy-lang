@@ -369,11 +369,13 @@ class MirLowerer(
             result_type,
         )
 
+    @override
     def _lower_del(self, stmt: HirDel) -> None:
         """通过显式 lifetime collaborator lower ``del``。"""
 
         self._lifetime_orchestrator.lower_del(stmt)
 
+    @override
     def _lower_new_expr(
         self, expr: HirNewExpr
     ) -> tuple[MirVar, HirType | None]:
@@ -381,6 +383,7 @@ class MirLowerer(
 
         return self._lifetime_orchestrator.lower_new_expr(expr)
 
+    @override
     def _lower_var_decl(self, decl: HirVarDecl) -> None:
         """通过显式 variable collaborator lower 变量声明。"""
 
