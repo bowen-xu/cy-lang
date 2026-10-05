@@ -3524,6 +3524,13 @@ subject/type 参数投影与 expected annotation 推导已迁为独立 `_builtin
 BasedPyright `0 errors / 0 warnings / 0 notes`，完整 TypeFlow `2129 passed / 383 subtests`；PRE-010 其余
 summary/builtin 大方法仍未全部收口。
 
+### 2026-10-05 PRE-010 TypeFlow builtin repr dispatch
+
+`repr/ascii` 的 object 参数 expected annotation 分支已迁为独立 `_builtin_repr_expected_annotations` 职责函数，
+builtin 总入口由 102 行降至 93 行；保持 string-return gate、单参数 layout、required-count 检查与 fallback 顺序。
+目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，完整 TypeFlow `2129 passed / 383 subtests`；
+summary/builtin 其余大方法仍未全部收口。
+
 ### 2026-10-05 PRE-004 MIR tuple-membership collaborator boundary
 
 tuple membership 的扫描、单元素比较与可比较性判断已迁为显式 `TupleMembershipLoweringHost` functions；

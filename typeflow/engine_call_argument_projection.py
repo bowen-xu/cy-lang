@@ -136,6 +136,25 @@ def _builtin_type_predicate_expected_annotations(
     return tuple(positional_expected), keyword_expected
 
 
+def _builtin_repr_expected_annotations(
+    host: _CallArgumentProjectionHost,
+    expr: Call,
+    expected_return: str,
+) -> _ExpectedAnnotations:
+    """推导 repr/ascii 的单参数 object 期望类型。"""
+
+    expected_accepts_type = host._expected_accepts_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    if not expected_accepts_type(expected_return, "str"):
+        return None
+    fixed_builtin_param_expected = host._fixed_builtin_param_expected_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    return fixed_builtin_param_expected(
+        expr,
+        ("obj",),
+        {"obj": None},
+        required_count=1,
+    )
+
+
 class CallArgumentProjection:
     """投影 positional/keyword/star 参数及其期望类型。"""
 
@@ -338,8 +357,6 @@ class CallArgumentProjection:
         hasattr_expected = self._hasattr_call_expected_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         print_expected = self._print_call_expected_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         str_expected = self._str_call_expected_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        expected_accepts_type = self._expected_accepts_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        fixed_builtin_param_expected = self._fixed_builtin_param_expected_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         round_expected = self._round_call_expected_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         pow_expected = self._pow_call_expected_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         divmod_expected = self._divmod_call_expected_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
@@ -380,14 +397,7 @@ class CallArgumentProjection:
         if expr.name == "str":
             return str_expected(expr, expected_return)
         if expr.name in {"repr", "ascii"}:
-            if not expected_accepts_type(expected_return, "str"):
-                return None
-            return fixed_builtin_param_expected(
-                expr,
-                ("obj",),
-                {"obj": None},
-                required_count=1,
-            )
+            return _builtin_repr_expected_annotations(self, expr, expected_return)
         if expr.name == "round":
             return round_expected(expr, expected_return)
         if expr.name == "pow":

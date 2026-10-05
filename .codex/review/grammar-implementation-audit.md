@@ -4150,6 +4150,12 @@ callable-storage metadata 保持不变。目标静态检查通过，MIR EH `143 
 推导抽为独立职责函数；保留 positional/keyword 冲突、`env` 传播、subject identity 与 bool-return gate 语义。
 目标静态检查与完整 TypeFlow `2129 passed / 383 subtests` 通过；summary/builtin 其余大方法仍在待办中。
 
+### 2026-10-05 TypeFlow builtin repr dispatch
+
+`repr/ascii` 的 object 参数 expected annotation 分支已抽为独立职责函数，builtin 入口由 102 行降至 93 行；
+string-return gate、单参数 layout、required-count 检查与 fallback 顺序保持不变。目标静态检查与完整 TypeFlow
+`2129 passed / 383 subtests` 通过；summary/builtin 其余大方法仍是待办项。
+
 ### 2026-10-05 MIR tuple-membership collaborator boundary
 
 tuple membership 的扫描、单元素比较与可比较性判断已从 `MirLowerer` 的 mixin 继承链迁为显式 host functions；

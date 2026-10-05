@@ -6084,6 +6084,11 @@ error text，并收短 `tools.compiler_runtime_optimization_gate` 的 compatibil
 identity 判断与 bool-return gate 顺序。目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，完整
 TypeFlow `2129 passed / 383 subtests`；PRE-010 的其余 summary/builtin 大方法仍未全部收口。
 
+2026-10-05 PRE-010 TypeFlow builtin repr dispatch：将 `repr/ascii` 的 object 参数 expected annotation 分支迁为
+独立 `_builtin_repr_expected_annotations` 职责函数，builtin 总入口由 102 行降至 93 行；保持 string-return gate、
+单参数 layout、required-count 检查与 fallback 顺序。目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，
+完整 TypeFlow `2129 passed / 383 subtests`；summary/builtin 其余大方法仍未全部收口。
+
 2026-10-05 PRE-004 MIR tuple-membership collaborator boundary：将 tuple membership 的扫描、单元素比较与可比较性
 判断迁为显式 `TupleMembershipLoweringHost` functions；`MirLowerer` 移除 `TupleMembershipLoweringMixin` 继承并仅
 保留窄 wrappers，兼容 mixin 导出继续委托。保持异质 tuple 跳过规则、tuple element metadata、比较顺序与 MIR/LLVM
