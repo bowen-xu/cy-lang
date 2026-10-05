@@ -3503,3 +3503,7 @@ comment/error-text 排版；compiler strict 仍为 `612 modules / 0 findings`，
 ### 2026-10-05 PRE-010 TypeFlow primitive len dispatch
 
 `typeflow/engine_primitive_methods.py::_infer_call` 的 len 静态长度、协议长度与 variant join 已迁入 `_infer_len_call`；主入口保留 constructor/iterator/builtin 顺序及错误 fallback，top type、constant length、非法类型诊断和 unknown-call 行为不变。compileall、Ruff、目标 BasedPyright `0 errors / 0 warnings / 0 notes` 与完整 TypeFlow `2129 passed / 383 subtests` 通过；全手写 strict 保持 `4684`。
+
+### 2026-10-05 PRE-004 MIR class-assignment collaborator boundary
+
+`ClassAssignLoweringMixin` 的五个职责已迁为显式 host functions；`MirLowerer` 移除该 mixin 继承，仅提供窄 wrappers，旧 mixin 导出仍委托到同一实现。保持 `__assign__` overload、module-global cleanup EH、call/invoke 与 lowered symbol 顺序。compileall、Ruff、目标 BasedPyright `0/0`、compiler strict `612 modules / 0 findings`、feature ownership `0 findings`、class-assign/cleanup `43 passed / 131 deselected` 与 MIR EH `143 passed` 通过；全手写 strict 保持 `4684`。

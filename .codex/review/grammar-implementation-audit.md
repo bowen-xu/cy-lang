@@ -4132,3 +4132,7 @@ compileall、compiler strict 与 gate 精准回归通过，全仓 strict 当前 
 ### 2026-10-05 TypeFlow primitive len dispatch
 
 primitive call 的 len 静态长度、协议长度与 variant join 已抽为独立 helper；保留 top type、constant length、非法类型诊断和 unknown-call fallback。目标 compileall/Ruff/BasedPyright 0/0、完整 TypeFlow `2129 passed / 383 subtests`；全手写 strict 当前 `4684` 条，剩余均为 `line-too-long`。
+
+### 2026-10-05 MIR class-assignment collaborator boundary
+
+class assignment 的声明、目标、参数源、call/invoke 与 symbol-name 五项职责已从 `MirLowerer` 的 mixin 继承链迁为显式 host functions；兼容 mixin 继续委托，module-global cleanup EH 和 `__assign__` ownership 顺序保持不变。目标静态门禁全绿，class-assign/cleanup `43 passed`、MIR EH `143 passed`；全手写 strict 当前 `4684` 条。

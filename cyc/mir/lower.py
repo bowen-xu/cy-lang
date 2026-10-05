@@ -18,6 +18,7 @@ from abc import ABC
 from typing import cast, override
 
 from cyc.grounding.grounding_space import GroundingSpace
+from cyc.hir.class_assignment import ClassAssignmentOwner
 from cyc.hir.nodes import (
     HirExpression,
     HirFunction,
@@ -25,10 +26,18 @@ from cyc.hir.nodes import (
     HirReturn,
     HirStatement,
     HirType,
+    HirVarDecl,
 )
 from cyc.mir.array_membership import ArrayMembershipLoweringMixin
 from cyc.mir.assignments import AssignmentLoweringMixin
-from cyc.mir.class_assign import ClassAssignLoweringMixin
+from cyc.mir.class_assign import (
+    ClassAssignLoweringHost,
+    class_assign_callee,
+    emit_class_assign,
+    emit_class_assign_call,
+    emit_class_assign_for_decl,
+    emit_class_assign_from_vars,
+)
 from cyc.mir.cleanup import CleanupLoweringMixin
 from cyc.mir.cleanup_contract import CleanupEntry
 from cyc.mir.constructors import ConstructorCallLoweringMixin
@@ -92,7 +101,6 @@ class MirLowerer(
     MirLoweringSessionFacade,
     ArrayMembershipLoweringMixin,
     AssignmentLoweringMixin,
-    ClassAssignLoweringMixin,
     CleanupLoweringMixin,
     ContainsCallLoweringMixin,
     ControlFlowLoweringMixin,
@@ -134,6 +142,48 @@ class MirLowerer(
     _container_return_orchestrator: ContainerReturnLoweringOrchestrator
     _aggregate_return_orchestrator: AggregateReturnLoweringOrchestrator
     _function_param_orchestrator: FunctionParamLoweringOrchestrator
+
+    @override
+    def _emit_class_assign_for_decl(self, decl: HirVarDecl, target: MirVar) -> bool:
+        """通过 class-assignment collaborator 处理声明初始化。"""
+
+        host = cast(ClassAssignLoweringHost, cast(object, self))
+        return emit_class_assign_for_decl(host, decl, target)
+
+    @override
+    def _emit_class_assign(
+        self, owner: ClassAssignmentOwner, target: MirVar
+    ) -> bool:
+        """通过 class-assignment collaborator 发出 assignment hook。"""
+
+        host = cast(ClassAssignLoweringHost, cast(object, self))
+        return emit_class_assign(host, owner, target)
+
+    @override
+    def _emit_class_assign_from_vars(
+        self,
+        owner: ClassAssignmentOwner,
+        target: MirVar,
+        sources: list[MirVar],
+    ) -> bool:
+        """通过 class-assignment collaborator 使用已 lower 的源变量。"""
+
+        host = cast(ClassAssignLoweringHost, cast(object, self))
+        return emit_class_assign_from_vars(host, owner, target, sources)
+
+    def _emit_class_assign_call(
+        self, assign_func: HirFunction, args: list[MirVar]
+    ) -> bool:
+        """通过 class-assignment collaborator 发出 call/invoke。"""
+
+        host = cast(ClassAssignLoweringHost, cast(object, self))
+        return emit_class_assign_call(host, assign_func, args)
+
+    def _class_assign_callee(self, func: HirFunction) -> str:
+        """返回 class assignment lowered symbol。"""
+
+        host = cast(ClassAssignLoweringHost, cast(object, self))
+        return class_assign_callee(host, func)
 
     @property
     @override
