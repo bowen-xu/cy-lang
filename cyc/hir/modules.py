@@ -64,6 +64,18 @@ BUILTINS_DIR = os.path.join(PROJECT_ROOT, "builtins")
 BUILTINS_HIR: dict[str, list[HirNode]] = {}
 
 
+def _new_name_resolver() -> NameResolver:
+    """构造由多个 Protocol fragment 组合的名称解析 root。"""
+
+    return NameResolver()  # pyright: ignore[reportAbstractUsage] fragment root 提供完整实现
+
+
+def _new_type_inferrer() -> TypeInferrer:
+    """构造由多个 Protocol fragment 组合的类型推断 root。"""
+
+    return TypeInferrer()  # pyright: ignore[reportAbstractUsage] fragment root 提供完整实现
+
+
 class _CompilerProfiler(Protocol):
     """声明模块加载编排依赖的 profiler 能力。"""
 
@@ -156,12 +168,12 @@ def compile_builtins() -> None:
         if not isinstance(hir_module, HirModule):
             continue
         try:
-            hir_module = NameResolver().resolve(hir_module)
+            hir_module = _new_name_resolver().resolve(hir_module)
         except NameResolutionError:
             continue
 
         try:
-            hir_module = TypeInferrer().infer(hir_module)
+            hir_module = _new_type_inferrer().infer(hir_module)
         except TypeInferError:
             continue
 
@@ -295,7 +307,7 @@ def load_semantic_hir(
     try:
         # 执行名称绑定、作用域链接和重载解析。
         with profiler.stage("name_resolution", module=module_name):
-            hir_module = NameResolver().resolve(hir_module)
+            hir_module = _new_name_resolver().resolve(hir_module)
         profiler.snapshot(
             "hir.after_name_resolution",
             hir_module,
@@ -303,7 +315,7 @@ def load_semantic_hir(
             meta={"module": module_name},
         )
     except NameResolutionError as e:
-        compiled.pop(cache_key, None)
+        _ = compiled.pop(cache_key, None)
         raise ModuleLoadError(f"Name resolution error in {filepath}: {e}") from e
 
     try:
@@ -317,7 +329,7 @@ def load_semantic_hir(
                     strict=typeflow_return_bootstrap_strict,
                 )
         with profiler.stage("type_inference", module=module_name):
-            hir_module = TypeInferrer().infer(hir_module)
+            hir_module = _new_type_inferrer().infer(hir_module)
         profiler.snapshot(
             "hir.after_type_inference",
             hir_module,
@@ -325,7 +337,7 @@ def load_semantic_hir(
             meta={"module": module_name},
         )
     except TypeInferError as e:
-        compiled.pop(cache_key, None)
+        _ = compiled.pop(cache_key, None)
         raise ModuleLoadError(f"Type error in {filepath}: {e}") from e
 
     try:
@@ -336,7 +348,7 @@ def load_semantic_hir(
             "hir.after_const_eval", hir_module, kind="hir", meta={"module": module_name}
         )
     except ConstEvalError as e:
-        compiled.pop(cache_key, None)
+        _ = compiled.pop(cache_key, None)
         raise ModuleLoadError(f"Const eval error in {filepath}: {e}") from e
     # import、名称绑定、类型和常量均就绪后，检查全局初始化循环。
     with profiler.stage("global_init_cycle_check", module=module_name):
@@ -448,8 +460,8 @@ def _resolve_imports(
     - 模块名使用 import 路径，而不是简单文件名。
     """
     profiler = context.profiler
-    imported_modules = []
-    resolved_import_modules = []
+    imported_modules: list[HirModule] = []
+    resolved_import_modules: list[HirModule] = []
     for imp in list(hir_module.imports):
         module_file = find_module(imp.module, context.search_paths)
         if not module_file:
