@@ -105,6 +105,19 @@ class _AssignabilityHost(Protocol):
 
     def _value_assignable_to_storage(self, actual: AbstractValue, expected: str) -> bool: ...
 
+    def _declared_storage_value(
+        self, expected: str, actual: AbstractValue, expected_members: tuple[TypeKey, ...], *,
+        origin: str, preserve_const: bool, include_callable_ids: bool = True,
+    ) -> AbstractValue: ...
+
+    def _coerce_declared_storage_fast_paths(
+        self, expected: str, actual: AbstractValue, expected_members: tuple[TypeKey, ...]
+    ) -> AbstractValue | None: ...
+
+    def _coerce_declared_storage_fallback(
+        self, expected: str, actual: AbstractValue, expected_members: tuple[TypeKey, ...]
+    ) -> AbstractValue: ...
+
 
 class Assignability:
     """处理泛型绑定、storage assignability 和值强制转换。"""
@@ -361,36 +374,51 @@ class Assignability:
         element_value = iter_element_value_from_storage(actual, "iterable item")
         return value_assignable_to_storage(element_value, expected_element)
 
-    def _coerce_value_for_declared_storage(
-        self: _AssignabilityHost, expected: str, actual: AbstractValue
+    def _declared_storage_value(
+        self: _AssignabilityHost,
+        expected: str,
+        actual: AbstractValue,
+        expected_members: tuple[TypeKey, ...],
+        *,
+        origin: str,
+        preserve_const: bool,
+        include_callable_ids: bool = True,
     ) -> AbstractValue:
+        coerced = AbstractValue.from_type_set(
+            TypeSet.from_iterable(expected_members),
+            storage_type=expected,
+            object_ids=actual.object_ids,
+            contained_object_ids=actual.contained_object_ids,
+            ref_targets=actual.ref_targets,
+            borrow_targets=actual.borrow_targets,
+            lvalue_targets=actual.lvalue_targets,
+            local_ref_targets=actual.local_ref_targets,
+            param_ref_targets=actual.param_ref_targets,
+            callable_ids=actual.callable_ids if include_callable_ids else frozenset(),
+            origin=origin,
+        )
+        return replace(coerced, const_value=actual.const_value) if preserve_const else coerced
+
+    def _coerce_declared_storage_fast_paths(
+        self: _AssignabilityHost,
+        expected: str,
+        actual: AbstractValue,
+        expected_members: tuple[TypeKey, ...],
+    ) -> AbstractValue | None:
         empty_container_assignable_to = self._empty_container_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        annotation_members = self._annotation_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         coerce_numeric_value = self._coerce_numeric_value_to_declared_primitive  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         coerce_type_object = self._coerce_type_object_to_declared_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         coerce_ilist_list_storage = self._coerce_ilist_list_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         coerce_ref_like_storage_upcast = self._coerce_ref_like_storage_upcast  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        owned_value_assignable_to_ref = self._owned_value_assignable_to_ref  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        callable_value_assignable_to_expected = self._callable_value_assignable_to_expected  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        callable_generic_name = self._callable_generic_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        callable_signature_members = self._callable_signature_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        type_set_assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        declared_storage_value = self._declared_storage_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if empty_container_assignable_to(actual, expected):
-            coerced = AbstractValue.from_type_set(
-                TypeSet.from_iterable(annotation_members(expected)),
-                storage_type=expected,
-                object_ids=actual.object_ids,
-                contained_object_ids=actual.contained_object_ids,
-                ref_targets=actual.ref_targets,
-                borrow_targets=actual.borrow_targets,
-                lvalue_targets=actual.lvalue_targets,
-                local_ref_targets=actual.local_ref_targets,
-                param_ref_targets=actual.param_ref_targets,
-                callable_ids=actual.callable_ids,
+            return declared_storage_value(
+                expected,
+                actual,
+                expected_members,
                 origin=f"declared storage {expected}",
+                preserve_const=True,
             )
-            return replace(coerced, const_value=actual.const_value)
-        expected_members = annotation_members(expected)
         primitive = coerce_numeric_value(expected_members, actual)
         if primitive is not None:
             return primitive
@@ -400,39 +428,36 @@ class Assignability:
         ilist = coerce_ilist_list_storage(expected, actual)
         if ilist is not None:
             return ilist
-        ref_upcast = coerce_ref_like_storage_upcast(actual, expected)
-        if ref_upcast is not None:
-            return ref_upcast
+        return coerce_ref_like_storage_upcast(actual, expected)
+
+    def _coerce_declared_storage_fallback(
+        self: _AssignabilityHost,
+        expected: str,
+        actual: AbstractValue,
+        expected_members: tuple[TypeKey, ...],
+    ) -> AbstractValue:
+        owned_value_assignable_to_ref = self._owned_value_assignable_to_ref  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        callable_value_assignable_to_expected = self._callable_value_assignable_to_expected  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        callable_generic_name = self._callable_generic_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        callable_signature_members = self._callable_signature_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_set_assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        declared_storage_value = self._declared_storage_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if owned_value_assignable_to_ref(expected, actual):
-            coerced = AbstractValue.from_type_set(
-                TypeSet.from_iterable(expected_members),
-                storage_type=expected,
-                object_ids=actual.object_ids,
-                contained_object_ids=actual.contained_object_ids,
-                ref_targets=actual.ref_targets,
-                borrow_targets=actual.borrow_targets,
-                lvalue_targets=actual.lvalue_targets,
-                local_ref_targets=actual.local_ref_targets,
-                param_ref_targets=actual.param_ref_targets,
-                callable_ids=actual.callable_ids,
+            return declared_storage_value(
+                expected,
+                actual,
+                expected_members,
                 origin=f"declared storage {expected}",
+                preserve_const=True,
             )
-            return replace(coerced, const_value=actual.const_value)
         if callable_value_assignable_to_expected(actual, expected):
-            coerced = AbstractValue.from_type_set(
-                TypeSet.from_iterable(expected_members),
-                storage_type=expected,
-                object_ids=actual.object_ids,
-                contained_object_ids=actual.contained_object_ids,
-                ref_targets=actual.ref_targets,
-                borrow_targets=actual.borrow_targets,
-                lvalue_targets=actual.lvalue_targets,
-                local_ref_targets=actual.local_ref_targets,
-                param_ref_targets=actual.param_ref_targets,
-                callable_ids=actual.callable_ids,
+            return declared_storage_value(
+                expected,
+                actual,
+                expected_members,
                 origin=f"declared callable storage {expected}",
+                preserve_const=True,
             )
-            return replace(coerced, const_value=actual.const_value)
         if (
             expected_members
             and all(member.kind == TypeKind.CALLABLE for member in expected_members)
@@ -443,20 +468,13 @@ class Assignability:
             )
             and type_set_assignable_to(actual.type_set, expected)
         ):
-            coerced = AbstractValue.from_type_set(
-                TypeSet.from_iterable(expected_members),
-                storage_type=expected,
-                object_ids=actual.object_ids,
-                contained_object_ids=actual.contained_object_ids,
-                ref_targets=actual.ref_targets,
-                borrow_targets=actual.borrow_targets,
-                lvalue_targets=actual.lvalue_targets,
-                local_ref_targets=actual.local_ref_targets,
-                param_ref_targets=actual.param_ref_targets,
-                callable_ids=actual.callable_ids,
+            return declared_storage_value(
+                expected,
+                actual,
+                expected_members,
                 origin=f"declared callable storage {expected}",
+                preserve_const=True,
             )
-            return replace(coerced, const_value=actual.const_value)
         if not expected_members or not all(
             member.kind == TypeKind.VREF for member in expected_members
         ):
@@ -478,19 +496,25 @@ class Assignability:
                     origin="declared storage uref",
                 )
             return actual
-        return AbstractValue.from_type_set(
-            TypeSet.from_iterable(expected_members),
-            storage_type=expected,
-            object_ids=actual.object_ids,
-            contained_object_ids=actual.contained_object_ids,
-            ref_targets=actual.ref_targets,
-            borrow_targets=actual.borrow_targets,
-            lvalue_targets=actual.lvalue_targets,
-            local_ref_targets=actual.local_ref_targets,
-            param_ref_targets=actual.param_ref_targets,
-            callable_ids=actual.callable_ids,
+        return declared_storage_value(
+            expected,
+            actual,
+            expected_members,
             origin=f"declared storage {expected}",
+            preserve_const=False,
         )
+
+    def _coerce_value_for_declared_storage(
+        self: _AssignabilityHost, expected: str, actual: AbstractValue
+    ) -> AbstractValue:
+        annotation_members = self._annotation_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        coerce_declared_storage_fast_paths = self._coerce_declared_storage_fast_paths  # pyright: ignore[reportPrivateUsage] 窄职责协作者
+        coerce_declared_storage_fallback = self._coerce_declared_storage_fallback  # pyright: ignore[reportPrivateUsage] 窄职责协作者
+        expected_members = annotation_members(expected)
+        fast_path = coerce_declared_storage_fast_paths(expected, actual, expected_members)
+        if fast_path is not None:
+            return fast_path
+        return coerce_declared_storage_fallback(expected, actual, expected_members)
 
     def _coerce_ref_like_storage_upcast(
         self: _AssignabilityHost, actual: AbstractValue, expected: str
