@@ -13,6 +13,7 @@ from cyc.mir.dict_view_membership import (
     DictViewMembershipLoweringMixin,
     DictViewMembershipLoweringOrchestrator,
 )
+from cyc.mir.lifetime_array_allocations import LifetimeArrayAllocationMixin
 from cyc.mir.lifetimes import LifetimeLoweringMixin
 from cyc.mir.lower import MirLowerer
 from cyc.mir.lower_host import LoweringHost
@@ -192,6 +193,7 @@ class MirLowerDependencyTests(unittest.TestCase):
         """lifetime 语法单元入口不得重新挂回兼容 mixin。"""
 
         self.assertNotIn(LifetimeLoweringMixin, MirLowerer.__mro__)
+        self.assertNotIn(LifetimeArrayAllocationMixin, MirLowerer.__mro__)
 
     def test_module_declaration_indexes_are_owned_by_session(self) -> None:
         """模块声明索引应通过显式 session 暴露给 feature fragments。"""

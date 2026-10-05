@@ -130,7 +130,7 @@ from cyc.mir.ir import (
     MirVar,
 )
 from cyc.mir.lifetime_array_allocations import (
-    LifetimeArrayAllocationMixin,
+    LifetimeArrayAllocationKernel,
     NewArrayMetadata,
 )
 from cyc.mir.lifetimes import (
@@ -213,7 +213,6 @@ class MirLowerer(
     ExpressionHelperMixin,
     ExpressionLoweringMixin,
     FunctionLoweringMixin,
-    LifetimeArrayAllocationMixin,
     LoopLoweringMixin,
     LvalueLoweringMixin,
     VariantLoweringMixin,
@@ -420,6 +419,72 @@ class MirLowerer(
         """通过显式 lifetime collaborator lower ``new``。"""
 
         return self._lifetime_orchestrator.lower_new_expr(expr)
+
+    def _lower_new_array_expr(
+        self, expr: HirNewExpr, target_type: HirArrayType
+    ) -> tuple[MirVar, HirType | None]:
+        """通过 array-allocation kernel lower owning array construction。"""
+
+        return LifetimeArrayAllocationKernel.lower_new_array_expr(
+            cast(LifetimeLoweringHost, cast(object, self)), expr, target_type
+        )
+
+    def _lower_placement_new_array_expr(
+        self, expr: HirNewExpr, target_type: HirArrayType
+    ) -> tuple[MirVar, HirType | None]:
+        """通过 array-allocation kernel lower placement array construction。"""
+
+        return LifetimeArrayAllocationKernel.lower_placement_new_array_expr(
+            cast(LifetimeLoweringHost, cast(object, self)), expr, target_type
+        )
+
+    def _new_array_meta(
+        self,
+        expr: HirNewExpr,
+        target_type: HirArrayType,
+        *,
+        _owns_storage: bool,
+    ) -> NewArrayMetadata:
+        """通过 array-allocation kernel 构造 array metadata。"""
+
+        return LifetimeArrayAllocationKernel.new_array_meta(
+            cast(LifetimeLoweringHost, cast(object, self)),
+            expr,
+            target_type,
+            owns_storage=_owns_storage,
+        )
+
+    def _array_default_ctors_use_zero_cost(self, meta: NewArrayMetadata) -> bool:
+        """通过 array-allocation kernel 判断 zero-cost array constructors。"""
+
+        return LifetimeArrayAllocationKernel.array_default_ctors_use_zero_cost(
+            cast(LifetimeLoweringHost, cast(object, self)), meta
+        )
+
+    @override
+    def _array_static_size_value(self, array_type: HirArrayType) -> int:
+        """通过 array-allocation kernel 读取静态 array size。"""
+
+        return LifetimeArrayAllocationKernel.array_static_size_value(
+            cast(LifetimeLoweringHost, cast(object, self)), array_type
+        )
+
+    def _emit_array_element_addr(
+        self,
+        array_var: MirVar,
+        array_type: HirArrayType,
+        index: int,
+        array_callable_storage_abi: CallableStorageAbi | None = None,
+    ) -> MirVar:
+        """通过 array-allocation kernel 发射 element address。"""
+
+        return LifetimeArrayAllocationKernel.emit_array_element_addr(
+            cast(LifetimeLoweringHost, cast(object, self)),
+            array_var,
+            array_type,
+            index,
+            array_callable_storage_abi,
+        )
 
     def _emit_delete(self, target_var: MirVar, inner_type: HirType | None) -> None:
         """通过 lifetime kernel 发射 delete。"""

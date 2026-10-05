@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Protocol, TypedDict, override
+from typing import TYPE_CHECKING, Protocol, TypedDict, cast, override
 
 from cyc.hir.nodes import (
     HirArrayType,
@@ -28,7 +28,11 @@ else:
     class LoweringHost(Protocol):
         """运行时不实例化的静态宿主占位。"""
 
-__all__: list[str] = ["LifetimeArrayAllocationMixin", "NewArrayMetadata"]
+__all__: list[str] = [
+    "LifetimeArrayAllocationKernel",
+    "LifetimeArrayAllocationMixin",
+    "NewArrayMetadata",
+]
 
 
 class NewArrayMetadata(TypedDict):
@@ -325,3 +329,86 @@ class LifetimeArrayAllocationMixin:
             )
         )
         return elem_addr
+
+
+class LifetimeArrayAllocationKernel:
+    """为 composition root 提供显式 array-allocation kernel facade。"""
+
+    @staticmethod
+    def lower_new_array_expr(
+        host: LifetimeArrayAllocationHost,
+        expr: HirNewExpr,
+        target_type: HirArrayType,
+    ) -> ExpressionLoweringResult:
+        """降低拥有 storage 的 array construction。"""
+
+        return LifetimeArrayAllocationMixin._lower_new_array_expr(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportUnknownVariableType, reportPrivateUsage]  # kernel facade 调用内部实现
+            cast(LifetimeArrayAllocationMixin, cast(object, host)), expr, target_type
+        )
+
+    @staticmethod
+    def lower_placement_new_array_expr(
+        host: LifetimeArrayAllocationHost,
+        expr: HirNewExpr,
+        target_type: HirArrayType,
+    ) -> ExpressionLoweringResult:
+        """降低 placement array construction。"""
+
+        return LifetimeArrayAllocationMixin._lower_placement_new_array_expr(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportUnknownVariableType, reportPrivateUsage]  # kernel facade 调用内部实现
+            cast(LifetimeArrayAllocationMixin, cast(object, host)), expr, target_type
+        )
+
+    @staticmethod
+    def new_array_meta(
+        host: LifetimeArrayAllocationHost,
+        expr: HirNewExpr,
+        target_type: HirArrayType,
+        *,
+        owns_storage: bool,
+    ) -> NewArrayMetadata:
+        """构造 array allocation metadata。"""
+
+        return LifetimeArrayAllocationMixin._new_array_meta(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportUnknownVariableType, reportPrivateUsage]  # kernel facade 调用内部实现
+            cast(LifetimeArrayAllocationMixin, cast(object, host)),
+            expr,
+            target_type,
+            _owns_storage=owns_storage,
+        )
+
+    @staticmethod
+    def array_default_ctors_use_zero_cost(
+        host: LifetimeArrayAllocationHost, meta: NewArrayMetadata
+    ) -> bool:
+        """判断 array default constructor 是否走 zero-cost EH。"""
+
+        return LifetimeArrayAllocationMixin._array_default_ctors_use_zero_cost(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportUnknownVariableType, reportPrivateUsage]  # kernel facade 调用内部实现
+            cast(LifetimeArrayAllocationMixin, cast(object, host)), meta
+        )
+
+    @staticmethod
+    def array_static_size_value(
+        host: LifetimeArrayAllocationHost, array_type: HirArrayType
+    ) -> int:
+        """读取静态 array size。"""
+
+        return LifetimeArrayAllocationMixin._array_static_size_value(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportUnknownVariableType, reportPrivateUsage]  # kernel facade 调用内部实现
+            cast(LifetimeArrayAllocationMixin, cast(object, host)), array_type
+        )
+
+    @staticmethod
+    def emit_array_element_addr(
+        host: LifetimeArrayAllocationHost,
+        array_var: MirVar,
+        array_type: HirArrayType,
+        index: int,
+        array_callable_storage_abi: CallableStorageAbi | None = None,
+    ) -> MirVar:
+        """发射 array element address。"""
+
+        return LifetimeArrayAllocationMixin._emit_array_element_addr(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportUnknownVariableType, reportPrivateUsage]  # kernel facade 调用内部实现
+            cast(LifetimeArrayAllocationMixin, cast(object, host)),
+            array_var,
+            array_type,
+            index,
+            array_callable_storage_abi,
+        )

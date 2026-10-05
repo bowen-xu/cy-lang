@@ -4933,3 +4933,10 @@ session/collaborator 迁移仍是未完成项。
 `21 passed / 23 subtests`、scope/heap `302 passed / 23 subtests`，compileall、Ruff、目标 BasedPyright error gate 通过；行为、
 zero-cost EH、payload ownership 与 ABI 约束保持。该记录只覆盖 lifetime root seam，不关闭剩余 cleanup/EH/callable/ownership
 session migration、全仓 protected-use warning 或 LLJIT/native 最终门禁。
+
+### 2026-10-06 PRE-004 array-allocation root isolation
+
+`MirLowerer` 不再直接继承 `LifetimeArrayAllocationMixin`；array ownership、placement、metadata、静态 size 与 element
+address 由 `LifetimeArrayAllocationKernel` 显式转发。结构/cleanup 与 scope/heap `303 passed / 23 subtests`，compileall、Ruff、
+BasedPyright error gate 通过；行为、zero-cost constructor cleanup、payload ownership 和 ABI 保持。该项只关闭 array-allocation
+直接 MRO，不关闭 cleanup/EH/callable/ownership 的完整职责闭包与最终全量门禁。

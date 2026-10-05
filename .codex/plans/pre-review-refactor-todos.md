@@ -6836,3 +6836,8 @@ protected-use 库存、完整 composition-root/session 迁移和 PRE-013 最终�
 > 作为兼容内核。compileall、Ruff、目标 BasedPyright error gate、结构/cleanup `21 passed / 23 subtests` 与
 > scope/heap `302 passed / 23 subtests` 通过；全手写 BasedPyright 保持 `1026 files / 0 errors / 1597 warnings`。该批关闭
 > lifetime 直接 MRO，不代表 cleanup/EH/callable/ownership 的完整 session/collaborator 迁移或 PRE-013 全量门禁已完成。
+
+> 2026-10-06 PRE-004 array-allocation root isolation：`MirLowerer` 已移除 `LifetimeArrayAllocationMixin` 直接继承；array
+> ownership、placement、metadata、静态 size 与 element-address kernel 通过 `LifetimeArrayAllocationKernel` 和 root 窄 wrapper
+> 转发。compileall、Ruff、全手写 BasedPyright `1026 / 0 / 1597`、结构/cleanup 与 scope/heap `303 passed / 23 subtests` 通过；
+> array construction、zero-cost constructor cleanup、payload ownership 与 ABI 保持不变。完整 lifetime/cleanup/EH session 迁移仍未完成。

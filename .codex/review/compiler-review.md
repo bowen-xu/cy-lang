@@ -4591,3 +4591,10 @@ feature ownership 全绿；scope `239 passed`、heap/结构门禁 `74 passed / 9
 gate、结构/cleanup `21 passed / 23 subtests` 与 scope/heap `302 passed / 23 subtests` 通过；全手写 BasedPyright 保持
 `1026 / 0 / 1597`。array/object construction、constructor unwind、zero-cost cleanup、payload ownership 与 MIR/LLVM ABI 未改变；
 完整 cleanup/EH/callable/ownership session migration 和 PRE-013 最终门禁仍未完成。
+
+### 2026-10-06 PRE-004 array-allocation root isolation
+
+`MirLowerer` 已移除 `LifetimeArrayAllocationMixin` 直接继承；array ownership/placement、metadata、静态 size 与
+element-address 通过 `LifetimeArrayAllocationKernel` 和 root 窄 wrapper 转发。compileall、Ruff、全手写 BasedPyright 保持
+`1026 / 0 / 1597`，结构/cleanup 与 scope/heap 回归 `303 passed / 23 subtests`；array construction、zero-cost constructor
+cleanup、payload ownership 与 ABI 未改变。完整 lifetime/cleanup/EH session migration 仍未完成。
