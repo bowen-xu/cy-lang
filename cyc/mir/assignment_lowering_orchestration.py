@@ -37,14 +37,18 @@ class AssignmentOrchestrationMixin:
 
     def _lower_assign(self: AssignmentLoweringHost, stmt: HirAssign) -> None:
         is_constructor_field_initializer = (
-            self._mark_constructor_self_field_initializer(stmt)
+            self._mark_constructor_self_field_initializer(stmt)  # pyright: ignore[reportPrivateUsage] assignment host contract
         )
         if not (
             isinstance(stmt.target, HirSubscript)
             and resolved_sequence_setitem(stmt.target) is not None
         ) and resolved_class_assign_function(stmt) is not None:
-            target_addr = self._assignment_target_addr(stmt.target)
-            if target_addr is not None and self._emit_class_assign(stmt, target_addr):
+            target_addr = self._assignment_target_addr(  # pyright: ignore[reportPrivateUsage] assignment host contract
+                stmt.target
+            )
+            if target_addr is not None and self._emit_class_assign(  # pyright: ignore[reportPrivateUsage] assignment host contract
+                stmt, target_addr
+            ):
                 return
 
         if self._emit_constructor_assignment_to_target(
