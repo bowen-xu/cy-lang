@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import override
+
 from cyc.codegen.call_codegen_contracts import (
     ClosureCaptureMetadata,
     HirFunction,
@@ -24,11 +26,14 @@ from cyc.hir.callable_dispatch import CallableUnionDispatch, CallableUnionDispat
 __all__: list[str] = ["CallCodegenUnionThunkDispatchMixin"]
 
 
-class CallCodegenUnionThunkDispatchMixin:
+class CallCodegenUnionThunkDispatchMixin(  # pyright: ignore[reportImplicitAbstractClass]  # 宿主
+    CallCodegenHost,
+):
     """封装 callable_thunks 相关的 LLVM 调用生成。"""
 
+    @override
     def _emit_callable_union_dispatch_thunk(
-        self: CallCodegenHost,
+        self,
         thunk: ContainerIRFunctionLike,
         dispatch: CallableUnionDispatch[HirFunction, HirType],
         func_type: HirFuncType,
@@ -84,7 +89,7 @@ class CallCodegenUnionThunkDispatchMixin:
                 )
             if is_case is None:
                 is_case = self._const_i1(1)
-            self._cbranch(is_case, call_block, next_block)
+            _ = self._cbranch(is_case, call_block, next_block)
 
             self._position_at_end(call_block)
             result = self._emit_callable_union_case_call(
@@ -97,7 +102,7 @@ class CallCodegenUnionThunkDispatchMixin:
             )
             case_end = self._current_block()
             if not self._block_is_terminated(case_end):
-                self._branch(end_block)
+                _ = self._branch(end_block)
             if not self._is_void_type(ret_type):
                 result_incomings.append(
                     (self._coerce_value_to_type(result, ret_type), case_end)
@@ -107,19 +112,20 @@ class CallCodegenUnionThunkDispatchMixin:
         self._position_at_end(current_block)
         panic = self._get_global("cy_panic_null_ref")
         _ = self._call(panic, [])
-        self._unreachable()
+        _ = self._unreachable()
 
         self._position_at_end(end_block)
         if self._is_void_type(ret_type):
-            self._ret_void()
+            _ = self._ret_void()
         else:
             result_phi = self._phi(ret_type, name="callable_union_result")
             for value, block in result_incomings:
                 result_phi.add_incoming(value, block)
-            self._ret(result_phi)
+            _ = self._ret(result_phi)
 
+    @override
     def _emit_callable_union_case_call(
-        self: CallCodegenHost,
+        self,
         thunk: ContainerIRFunctionLike,
         case: CallableUnionDispatchCase[HirFunction, HirType],
         func_type: HirFuncType,
@@ -196,8 +202,9 @@ class CallCodegenUnionThunkDispatchMixin:
             args.append(arg)
         return self._call(real_fn, args)
 
+    @override
     def _coerce_callable_union_arg(
-        self: CallCodegenHost,
+        self,
         arg: ContainerIRValueLike,
         target_type: object,
     ) -> ContainerIRValueLike:
@@ -211,12 +218,13 @@ class CallCodegenUnionThunkDispatchMixin:
             and self._llvm_types_equivalent(arg_type, target_pointee)
         ):
             slot = self._alloca(arg_type, name="callable_union_class_arg")
-            self._store(arg, slot)
+            _ = self._store(arg, slot)
             return slot
         return self._coerce_value_to_type(arg, target_type)
 
+    @override
     def _extract_callable_union_arg(
-        self: CallCodegenHost,
+        self,
         variant_value: ContainerIRValueLike,
         member_type: HirType,
     ) -> ContainerIRValueLike:
@@ -236,7 +244,7 @@ class CallCodegenUnionThunkDispatchMixin:
             ir_value_type(data),
             name="callable_union_data_slot",
         )
-        self._store(data, data_slot)
+        _ = self._store(data, data_slot)
         typed_ptr = self._bitcast(
             data_slot, self._ptr_to(llvm_member_type), name="callable_union_arg_ptr"
         )

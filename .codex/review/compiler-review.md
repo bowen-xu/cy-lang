@@ -4118,3 +4118,10 @@ variant storage metadata、ownership move、recursive copy 与 ABI projection �
 `ContainerRuntimeHost`，并补齐 bytes equality、hash/eq/dtor wrapper、overload 查询与 destructor lookup 的 override。
 class callback ABI、zero-cost callback 参数检查、外部 symbol qualification 与 builder restoration 行为保持不变；目标
 compileall、Ruff、BasedPyright `0/0/0`，container runtime structure `9 passed / 15 subtests`。
+
+### 2026-10-05 PRE-004 callable union thunk host contract
+
+`call_codegen_union_thunk_dispatch.py` 将 union thunk tag dispatch、case call、argument coercion 与 payload extraction
+直接绑定到公开 `CallCodegenHost`，补齐四个 callable-union 职责的 override，并显式消费 branch/return/store builder 结果。
+callable union tag decision、capture layout、class-value address adaptation 与 clean callable ABI 保持不变；目标 compileall、
+Ruff、BasedPyright `0/0/0`，calls/callable ABI tests `210 passed / 36 subtests`。

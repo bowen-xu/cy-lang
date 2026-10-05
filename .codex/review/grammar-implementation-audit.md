@@ -4625,3 +4625,8 @@ recursive copy 或 ABI projection。目标 compileall、Ruff、BasedPyright `0/0
 Protocol，直接使用公开 `ContainerRuntimeHost`；未修改 class callback ABI、zero-cost callback 参数检查、外部 symbol
 qualification 或 builder restoration。目标 compileall、Ruff、BasedPyright `0/0/0`，container runtime structure
 `9 passed / 15 subtests`。
+
+2026-10-05 PRE-004 callable union thunk host contract：callable union thunk fragment 直接使用公开 `CallCodegenHost`，并
+补齐 tag dispatch/case call/argument coercion/payload extraction override；未修改 union tag decision、capture layout、
+class-value address adaptation 或 clean callable ABI。目标 compileall、Ruff、BasedPyright `0/0/0`，calls/callable ABI
+tests `210 passed / 36 subtests`。
