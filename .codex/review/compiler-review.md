@@ -15,6 +15,7 @@
 
 - 最近更新：2026-10-05
 - 当前阶段：全仓手写 Python coding-standard strict 已绿；TypeFlow engine/context/summary/fixture payload 边界已收口；HIR declaration、MIR session 继续按职责闭包收口；最终 PRE-013 长测仍待执行
+- TypeFlow sequence setitem stop-prefix effect 已拆为显式 `_apply_protocol_setitem_stop_effects` 协作者，保持 `__setitem__`/`__getitem__` fallback、StopIteration 过滤、materialization site 与环境合并；目标 compileall、Ruff、BasedPyright 均通过，TypeFlow `2129 passed / 383 subtests`，compiler strict `613 modules / 0 findings`。本批次不改变 sequence assignment、protocol dispatch 或 TypeFlow effect 语义；改动尚待独立提交。
 - `support_artifacts.py` 已以 `_SupportFacade`、`_LinkerCapability` 和 `_LLJITArtifactModule` 明确 support/native artifact 边界，并将 ABI materialization 转口集中到单一 helper；目标 compileall、Ruff、BasedPyright 均为 0，build/backend/native artifact 窄回归 `57 passed`，提交 `3c0b7c62`。未改变 in-process linker、静态 archive、object emission 或 LLJIT/native ABI 行为。
 - `support.py` 与 `support_runtime_policy.py` 已将 LLJIT linking/runtime-symbol 表及 Tier A/B/C policy payload 收窄为显式 Protocol/类型边界；目标 compileall、Ruff、BasedPyright 均为 0，support policy `24 passed / 8 subtests`、build emit `12 passed`，提交 `fd67cf2f`。全量 `cyc` warnings 由 `7,917` 降至 `7,889`；native symbol policy 与 LLJIT ABI 行为不变。
 - `jit_backend.py` 与 `optimization.py` 已将 LLJIT facade、runtime metadata、EH probe 和优化诊断边界收窄为显式 Protocol/typed payload；目标 compileall、Ruff、BasedPyright 均为 0，JIT/optimization 回归 `47 passed / 5 subtests`，提交 `006a1da5`。全量 `cyc` warnings 由 `7,889` 降至 `7,870`，不改变 run/link/EH 或 optimization level 语义。

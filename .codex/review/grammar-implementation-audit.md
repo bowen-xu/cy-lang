@@ -1,5 +1,10 @@
 # Cy 语法设计实现审计
 
+### 2026-10-05 PRE-010 TypeFlow sequence setitem stop-prefix seam
+
+- `typeflow/engine_slice_values.py` 将 sequence setitem 的用户协议处理抽为显式 `_apply_protocol_setitem_stop_effects` 协作者；保留 `__setitem__` 命中、`__getitem__` fallback、StopIteration 过滤、materialization site 字符串与环境合并顺序。
+- 目标 compileall、Ruff、BasedPyright 均通过，TypeFlow 单元回归 `2129 passed / 383 subtests`，compiler coding-standard strict `613 modules / 0 findings`；本批次不改变 sequence assignment、协议分派或 effect 传播语义，改动尚待独立提交。
+
 ### 2026-10-05 PRE-004 dict-view cleanup seam
 
 - `cyc/mir/dict_views.py` 将循环栈 cleanup 返回值显式消费，并用命名区分不参与 lowering 的 view type 参数；保留 dict view 借用、ownership、callable metadata 与 loop merge 顺序。

@@ -91,6 +91,79 @@ class _SliceValuesHost(Protocol):
     ) -> tuple[AbstractValue, ...] | None: ...
 
 
+def _apply_protocol_setitem_stop_effects(
+    *,
+    receiver_expr: Expr,
+    receiver: AbstractValue,
+    index_expr: Expr,
+    index: AbstractValue,
+    value_expr: Expr,
+    value: AbstractValue,
+    current: TypeEnv,
+    receiver_type: TypeKey,
+    dispatch_classes_for_type: Callable[..., tuple[ClassDef, ...]],
+    lookup_methods: Callable[..., tuple[FunctionDef, ...]],
+    prepare_method_call: Callable[..., tuple[FunctionDef, AbstractValue, list[AbstractValue]] | None],
+    function_may_raise_stop_iteration: Callable[..., bool],
+    apply_protocol_effects: Callable[..., TypeEnv],
+) -> TypeEnv:
+    """应用用户定义 sequence ``__setitem__``/``__getitem__`` 的 stop effect。"""
+
+    receiver_value = receiver.with_type_set(
+        TypeSet.of(receiver_type), origin="sequence __setitem__ receiver"
+    )
+    for class_def in dispatch_classes_for_type(receiver_type):
+        matched_setitem = False
+        for method in lookup_methods(class_def, "__setitem__"):
+            prepared = prepare_method_call(
+                method,
+                receiver_value,
+                [index, value],
+                (index_expr, value_expr),
+                current,
+                class_def=class_def,
+            )
+            if prepared is None:
+                continue
+            matched_setitem = True
+            specialized, narrowed_receiver, narrowed_tail = prepared
+            if not function_may_raise_stop_iteration(specialized):
+                continue
+            current = apply_protocol_effects(
+                class_def,
+                specialized,
+                [narrowed_receiver, *narrowed_tail],
+                (receiver_expr, index_expr, value_expr),
+                current,
+                materialization_site=f"setitem:stop:{id(receiver_expr)}:{id(index_expr)}:{id(value_expr)}",
+            )
+        if matched_setitem:
+            continue
+        for method in lookup_methods(class_def, "__getitem__"):
+            prepared = prepare_method_call(
+                method,
+                receiver_value,
+                [index],
+                (index_expr,),
+                current,
+                class_def=class_def,
+            )
+            if prepared is None:
+                continue
+            specialized, narrowed_receiver, narrowed_tail = prepared
+            if not function_may_raise_stop_iteration(specialized):
+                continue
+            current = apply_protocol_effects(
+                class_def,
+                specialized,
+                [narrowed_receiver, *narrowed_tail],
+                (receiver_expr, index_expr),
+                current,
+                materialization_site=f"getitem:setitem:stop:{id(receiver_expr)}:{id(index_expr)}",
+            )
+    return current
+
+
 class SliceValues:
     """推导 slice access、sequence protocol 和静态 slice values。"""
 
@@ -142,62 +215,21 @@ class SliceValues:
                     current,
                 )
                 continue
-            receiver_value = receiver.with_type_set(
-                TypeSet.of(receiver_type), origin="sequence __setitem__ receiver"
+            current = _apply_protocol_setitem_stop_effects(
+                receiver_expr=receiver_expr,
+                receiver=receiver,
+                index_expr=index_expr,
+                index=index,
+                value_expr=value_expr,
+                value=value,
+                current=current,
+                receiver_type=receiver_type,
+                dispatch_classes_for_type=dispatch_classes_for_type,
+                lookup_methods=lookup_methods,
+                prepare_method_call=prepare_method_call,
+                function_may_raise_stop_iteration=function_may_raise_stop_iteration,
+                apply_protocol_effects=apply_protocol_effects,
             )
-            for class_def in dispatch_classes_for_type(receiver_type):
-                matched_setitem = False
-                for method in lookup_methods(class_def, "__setitem__"):
-                    prepared = prepare_method_call(
-                        method,
-                        receiver_value,
-                        [index, value],
-                        (index_expr, value_expr),
-                        current,
-                        class_def=class_def,
-                    )
-                    if prepared is None:
-                        continue
-                    matched_setitem = True
-                    specialized, narrowed_receiver, narrowed_tail = prepared
-                    if not function_may_raise_stop_iteration(specialized):
-                        continue
-                    current = apply_protocol_effects(
-                        class_def,
-                        specialized,
-                        [narrowed_receiver, *narrowed_tail],
-                        (receiver_expr, index_expr, value_expr),
-                        current,
-                        materialization_site=(
-                            f"setitem:stop:{id(receiver_expr)}:{id(index_expr)}:{id(value_expr)}"
-                        ),
-                    )
-                if matched_setitem:
-                    continue
-                for method in lookup_methods(class_def, "__getitem__"):
-                    prepared = prepare_method_call(
-                        method,
-                        receiver_value,
-                        [index],
-                        (index_expr,),
-                        current,
-                        class_def=class_def,
-                    )
-                    if prepared is None:
-                        continue
-                    specialized, narrowed_receiver, narrowed_tail = prepared
-                    if not function_may_raise_stop_iteration(specialized):
-                        continue
-                    current = apply_protocol_effects(
-                        class_def,
-                        specialized,
-                        [narrowed_receiver, *narrowed_tail],
-                        (receiver_expr, index_expr),
-                        current,
-                        materialization_site=(
-                            f"getitem:setitem:stop:{id(receiver_expr)}:{id(index_expr)}"
-                        ),
-                    )
         return current
 
     def _apply_prepared_protocol_method_effects(
