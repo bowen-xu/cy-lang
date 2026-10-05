@@ -131,8 +131,8 @@ class CallCodegenStringBuiltinsMixin:
         count_slot = self._alloca(
             self._int64, name=f"{instr.dest.name.strip('%')}_count_slot"
         )
-        self._store(self._const_i64(0), index_slot)
-        self._store(self._const_i64(0), count_slot)
+        _ = self._store(self._const_i64(0), index_slot)
+        _ = self._store(self._const_i64(0), count_slot)
 
         current_func = self._current_function()
         cond_block = self._append_basic_block(
@@ -144,14 +144,14 @@ class CallCodegenStringBuiltinsMixin:
         done_block = self._append_basic_block(
             current_func, f"{instr.dest.name.strip('%')}_cp_len_done"
         )
-        self._branch(cond_block)
+        _ = self._branch(cond_block)
 
         self._position_at_end(cond_block)
         index = self._load(index_slot, name=f"{instr.dest.name.strip('%')}_idx")
         has_next = self._icmp_signed(
             "<", index, length, name=f"{instr.dest.name.strip('%')}_has_next"
         )
-        self._cbranch(has_next, body_block, done_block)
+        _ = self._cbranch(has_next, body_block, done_block)
 
         self._position_at_end(body_block)
         _codepoint, width = self._decode_utf8_codepoint(
@@ -164,9 +164,9 @@ class CallCodegenStringBuiltinsMixin:
         next_count = self._add(
             count, self._const_i64(1), name=f"{instr.dest.name.strip('%')}_next_count"
         )
-        self._store(next_index, index_slot)
-        self._store(next_count, count_slot)
-        self._branch(cond_block)
+        _ = self._store(next_index, index_slot)
+        _ = self._store(next_count, count_slot)
+        _ = self._branch(cond_block)
 
         self._position_at_end(done_block)
         result = self._load(count_slot, name=name)
@@ -210,16 +210,16 @@ class CallCodegenStringBuiltinsMixin:
         incb_slot = self._alloca(
             self._int64, name=f"{instr.dest.name.strip('%')}_incb_slot"
         )
-        self._store(self._const_i64(0), index_slot)
-        self._store(self._const_i64(0), count_slot)
-        self._store(self._const_i1(0), prev_zwj_ep_slot)
-        self._store(self._const_i1(0), cluster_ep_slot)
-        self._store(self._const_i1(0), ri_odd_slot)
-        self._store(self._const_i1(0), prev_cr_slot)
-        self._store(self._const_i1(0), prev_control_slot)
-        self._store(self._const_i64(0), hangul_slot)
-        self._store(self._const_i1(0), prepend_slot)
-        self._store(self._const_i64(0), incb_slot)
+        _ = self._store(self._const_i64(0), index_slot)
+        _ = self._store(self._const_i64(0), count_slot)
+        _ = self._store(self._const_i1(0), prev_zwj_ep_slot)
+        _ = self._store(self._const_i1(0), cluster_ep_slot)
+        _ = self._store(self._const_i1(0), ri_odd_slot)
+        _ = self._store(self._const_i1(0), prev_cr_slot)
+        _ = self._store(self._const_i1(0), prev_control_slot)
+        _ = self._store(self._const_i64(0), hangul_slot)
+        _ = self._store(self._const_i1(0), prepend_slot)
+        _ = self._store(self._const_i64(0), incb_slot)
 
         current_func = self._current_function()
         cond_block = self._append_basic_block(
@@ -237,14 +237,14 @@ class CallCodegenStringBuiltinsMixin:
         done_block = self._append_basic_block(
             current_func, f"{instr.dest.name.strip('%')}_gr_len_done"
         )
-        self._branch(cond_block)
+        _ = self._branch(cond_block)
 
         self._position_at_end(cond_block)
         index = self._load(index_slot, name=f"{instr.dest.name.strip('%')}_idx")
         has_next = self._icmp_signed(
             "<", index, length, name=f"{instr.dest.name.strip('%')}_has_next"
         )
-        self._cbranch(has_next, body_block, done_block)
+        _ = self._cbranch(has_next, body_block, done_block)
 
         self._position_at_end(body_block)
         codepoint, width = self._decode_utf8_codepoint(
@@ -415,20 +415,20 @@ class CallCodegenStringBuiltinsMixin:
         should_inc = self._or_(
             is_first, starts_cluster, name=f"{instr.dest.name.strip('%')}_should_inc"
         )
-        self._cbranch(should_inc, inc_block, next_block)
+        _ = self._cbranch(should_inc, inc_block, next_block)
 
         self._position_at_end(inc_block)
         inc_count = self._add(
             count, self._const_i64(1), name=f"{instr.dest.name.strip('%')}_inc_count"
         )
-        self._store(inc_count, count_slot)
-        self._branch(next_block)
+        _ = self._store(inc_count, count_slot)
+        _ = self._branch(next_block)
 
         self._position_at_end(next_block)
         next_index = self._add(
             index, width, name=f"{instr.dest.name.strip('%')}_next_idx"
         )
-        self._store(next_index, index_slot)
+        _ = self._store(next_index, index_slot)
         inherited_cluster_ep = self._or_(
             cluster_ep, is_ep, name=f"{instr.dest.name.strip('%')}_cluster_ep_inherit"
         )
@@ -438,8 +438,8 @@ class CallCodegenStringBuiltinsMixin:
             inherited_cluster_ep,
             name=f"{instr.dest.name.strip('%')}_next_cluster_ep",
         )
-        self._store(next_cluster_ep, cluster_ep_slot)
-        self._store(
+        _ = self._store(next_cluster_ep, cluster_ep_slot)
+        _ = self._store(
             self._and_(
                 is_zwj,
                 next_cluster_ep,
@@ -452,12 +452,12 @@ class CallCodegenStringBuiltinsMixin:
             self._not_(ri_odd, name=f"{instr.dest.name.strip('%')}_ri_even_before"),
             name=f"{instr.dest.name.strip('%')}_next_ri_odd",
         )
-        self._store(next_ri_odd, ri_odd_slot)
-        self._store(is_cr, prev_cr_slot)
-        self._store(is_boundary_control, prev_control_slot)
-        self._store(hangul_category, hangul_slot)
-        self._store(is_prepend, prepend_slot)
-        self._store(
+        _ = self._store(next_ri_odd, ri_odd_slot)
+        _ = self._store(is_cr, prev_cr_slot)
+        _ = self._store(is_boundary_control, prev_control_slot)
+        _ = self._store(hangul_category, hangul_slot)
+        _ = self._store(is_prepend, prepend_slot)
+        _ = self._store(
             self._next_grapheme_incb_state(
                 prev_incb,
                 is_incb_consonant,
@@ -468,7 +468,7 @@ class CallCodegenStringBuiltinsMixin:
             ),
             incb_slot,
         )
-        self._branch(cond_block)
+        _ = self._branch(cond_block)
 
         self._position_at_end(done_block)
         result = self._load(count_slot, name=instr.dest.name.strip("%"))
