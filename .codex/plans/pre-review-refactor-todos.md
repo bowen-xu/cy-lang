@@ -6215,3 +6215,7 @@ materialization 与环境 join 迁为 `_apply_resolved_function_call_effects_nam
 type-object 与 unknown external 边界。目标 compileall、Ruff、BasedPyright 无新增 warning，call/method 精准回归 `560 passed /
 259 subtests`，完整 TypeFlow `2129 passed / 383 subtests`，提交 `143b1586`。其余 TypeFlow summary/builtin 大方法、
 composition root 解耦和 PRE-013 最终门禁仍未完成。
+2026-10-05 PRE-004 MIR list membership host routing correction：修复既有 collaborator 迁移中的递归入口回归，将 list
+membership 主扫描实现放入 `lower_list_membership(host, ...)`，root 保留窄 wrapper；block helper 仍由兼容 mixin 提供，
+因此不将该批次误记为完整 MRO 解耦。compileall、Ruff、目标 BasedPyright `0 errors` 与 container integration `127 passed`
+通过，提交 `834d5358`。

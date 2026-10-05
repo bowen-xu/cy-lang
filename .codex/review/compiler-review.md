@@ -3718,3 +3718,8 @@ named-call 的已解析函数候选、泛型特化、summary materialization 与
 external 边界。目标 compileall、Ruff、BasedPyright 无新增 warning，call/method 精准回归 `560 passed / 259 subtests`，
 完整 TypeFlow `2129 passed / 383 subtests`，提交 `143b1586`；剩余 TypeFlow 大方法、composition root 解耦和 PRE-013
 最终门禁仍未完成。
+### 2026-10-05 PRE-004 MIR list membership host routing correction
+
+修复既有 list membership collaborator 迁移的递归入口回归：主扫描逻辑现在由
+`lower_list_membership(host, ...)` 承担，`MirLowerer` 仅保留窄 wrapper；block helper 暂留兼容 mixin，故不宣称完整
+MRO 解耦。compileall、Ruff、BasedPyright `0 errors` 与 container integration `127 passed` 通过，提交 `834d5358`。

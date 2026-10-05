@@ -4351,3 +4351,8 @@ builtin/named 精准回归 `429 passed / 244 subtests`、完整 TypeFlow `2129 p
 type-object、unknown external 与 keyword normalization 边界。目标静态检查通过，call/method 精准回归 `560 passed /
 259 subtests`、完整 TypeFlow `2129 passed / 383 subtests` 通过，提交 `143b1586`。该批次不代表剩余 TypeFlow 大方法
 或 composition-root 解耦完成。
+### 2026-10-05 PRE-004 MIR list membership host routing correction
+
+list membership 的主扫描入口已改为显式 `lower_list_membership(host, ...)`，修复递归 wrapper 并保持 list/array/tuple
+membership 行为与 ABI；内部 block helper 仍由兼容 mixin 提供，完整 composition-root MRO 迁移继续列为未完成。目标静态
+检查通过，container integration `127 passed`，提交 `834d5358`。
