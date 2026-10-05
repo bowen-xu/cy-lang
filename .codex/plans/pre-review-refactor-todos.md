@@ -1,6 +1,6 @@
 # 人工 Review 前重构待办
 
-> 最新核对快照（2026-10-05，MIR exception session-state batch 后）：实际勾选条目 `308 / 313`
+> 最新核对快照（2026-10-06，reflection root 与 residual static contract 收口后）：实际勾选条目 `309 / 314`
 > （98.4%），剩余 5 项仍是 `cyc/` 签名/Unknown、MirLowerer 完整 session、composition-root facade、职责闭包边界和
 > 手写 Python 全量 BasedPyright 门禁。手写 codegen 当前为 `0 errors / 0 warnings`；生成 Unicode 数据的两条提示不计入。
 
