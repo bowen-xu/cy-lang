@@ -95,6 +95,7 @@ class _PrimitiveMethodsHost(Protocol):
     _primitive_supports_binary_operator: Callable[..., bool]
     _infer_iterator_constructor_call: Callable[..., AbstractValue | None]
     _infer_len_call: Callable[..., AbstractValue | None]
+    _infer_range_or_len_call: Callable[..., AbstractValue | None]
 
     _is_dict_type_object_target: Callable[..., bool]
     _is_dict_type_object_value: Callable[..., bool]
@@ -376,8 +377,6 @@ class PrimitiveMethods:
         infer_ord_call = self._infer_ord_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         infer_chr_call = self._infer_chr_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         infer_print_call = self._infer_print_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        type_set_assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_range_const = self._static_range_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         primitive_constructor = direct_primitive_constructor_type(name)
         if primitive_constructor is not None:
             return infer_direct_primitive_constructor_call(primitive_constructor, args)
@@ -420,10 +419,26 @@ class PrimitiveMethods:
             return infer_chr_call(args)
         if name == "print":
             return infer_print_call(args)
+        range_or_len = self._infer_range_or_len_call(name, args)  # pyright: ignore[reportPrivateUsage] 窄职责协作者
+        if range_or_len is not None:
+            return range_or_len
+        if self.policy.unknown_external_calls == "allow":
+            return AbstractValue.unknown(origin=f"external call {name}")
+        raise TypeFlowError(f"unknown call target '{name}'")
+
+    def _infer_range_or_len_call(
+        self: _PrimitiveMethodsHost,
+        name: str,
+        args: list[AbstractValue],
+    ) -> AbstractValue | None:
+        """处理 range 参数校验及 len 静态长度分派。"""
+
+        type_set_assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_range_const = self._static_range_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if name == "range":
             if len(args) not in {1, 2, 3}:
                 raise TypeFlowError("range(...) expects 1 to 3 arguments")
-            range_invalid: list[str] = [
+            range_invalid = [
                 str(arg.type_set.to_storage_type())
                 for arg in args
                 if not type_set_assignable_to(arg.type_set, "int64")
@@ -438,15 +453,9 @@ class PrimitiveMethods:
                 "range", const_value=static_range_const(args), origin="range"
             )
         if name == "len":
-            infer_len_call = (
-                self._infer_len_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-            )
-            length_result = infer_len_call(args)
-            if length_result is not None:
-                return length_result
-        if self.policy.unknown_external_calls == "allow":
-            return AbstractValue.unknown(origin=f"external call {name}")
-        raise TypeFlowError(f"unknown call target '{name}'")
+            infer_len_call = self._infer_len_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            return infer_len_call(args)
+        return None
 
     def _infer_len_call(
         self: _PrimitiveMethodsHost,
