@@ -112,7 +112,38 @@ class LoopInferenceMixin(_LoopInferenceHostBase):
             self._infer_range_for(stmt, target_decls)
         elif self._is_enumerate_call(stmt.iterable):
             self._infer_enumerate_for(stmt, target_decls)
-        elif isinstance(iter_type, HirListType):
+        elif self._infer_builtin_iterable_family(stmt, target_decls, iter_type):
+            return
+        else:
+            sequence_methods = self._sequence_protocol_methods(iter_type)
+            if sequence_methods:
+                self._infer_sequence_protocol_for(stmt, target_decls, sequence_methods)
+            else:
+                iterator_methods = self._iterator_protocol_methods(iter_type)
+                if iterator_methods:
+                    self._infer_iterator_protocol_for(
+                        stmt, target_decls, iterator_methods
+                    )
+                else:
+                    if len(stmt.targets) != 1:
+                        raise self._type_error_cls(
+                            "generic for currently expects one target"
+                        )
+                    raise self._type_error_cls(
+                        "for currently supports list[T], array[T, N], tuple[...], "
+                        + "dict[K, V], dict views, set[T], sequence protocol objects, "
+                        + "and iterator protocol objects"
+                    )
+
+    def _infer_builtin_iterable_family(
+        self,
+        stmt: HirFor,
+        target_decls: list[HirVarDecl],
+        iter_type: HirType,
+    ) -> bool:
+        """Infer targets for builtin containers and their iterator views."""
+
+        if isinstance(iter_type, HirListType):
             self._infer_value_targets_for(
                 stmt,
                 target_decls,
@@ -187,25 +218,8 @@ class LoopInferenceMixin(_LoopInferenceHostBase):
                 "for over tuple iterator expects one target",
             )
         else:
-            sequence_methods = self._sequence_protocol_methods(iter_type)
-            if sequence_methods:
-                self._infer_sequence_protocol_for(stmt, target_decls, sequence_methods)
-            else:
-                iterator_methods = self._iterator_protocol_methods(iter_type)
-                if iterator_methods:
-                    self._infer_iterator_protocol_for(
-                        stmt, target_decls, iterator_methods
-                    )
-                else:
-                    if len(stmt.targets) != 1:
-                        raise self._type_error_cls(
-                            "generic for currently expects one target"
-                        )
-                    raise self._type_error_cls(
-                        "for currently supports list[T], array[T, N], tuple[...], "
-                        + "dict[K, V], dict views, set[T], sequence protocol objects, "
-                        + "and iterator protocol objects"
-                    )
+            return False
+        return True
 
     def _loop_target_decls(self, stmt: HirFor) -> list[HirVarDecl]:
         if stmt.target_declarations:
