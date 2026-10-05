@@ -3685,3 +3685,10 @@ unreachable、literal/pattern、new/access/ref、operator、call 分派顺序。
 `_run_primitive_probe`，保留 native/export、registry、MIR/O0/optimized/conversion/fallback 证据字段；
 `primitive_support_guard_summary` 降至 119 行。目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，
 primitive gate 精准回归 `24 passed / 5 subtests`，提交 `2e62b912`；tools gate lifecycle 分层仍需继续复核。
+
+### 2026-10-05 PRE-010 TypeFlow primitive range/len dispatch
+
+primitive builtin dispatcher 已将 `range` 参数校验/静态构造与 `len` 结果分派抽为 `_infer_range_or_len_call`，
+`_infer_call` 降至 77 行；保持其他 builtin 顺序、unknown external fallback 和错误边界。目标 compileall、Ruff、
+BasedPyright `0 errors / 0 warnings / 0 notes`，精准回归 `488 passed / 113 subtests`，完整 TypeFlow `2129 passed /
+383 subtests`，提交 `af3da4a7`；summary/builtin 总项和 composition-root 解耦仍未完成。

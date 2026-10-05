@@ -44,6 +44,8 @@
 
 > 追加快照（2026-10-05）：`tools/compiler_gate_primitive_support.py` 已将 6 个 primitive verify probe 的执行与 fail-closed fallback 抽为 `_run_primitive_probe`，保留 native/export、registry、MIR/O0/optimized/conversion/fallback 证据字段；`primitive_support_guard_summary` 降至 119 行。目标 compileall、Ruff、BasedPyright `0/0/0`，primitive gate 精准回归 `24 passed / 5 subtests`，提交 `2e62b912`。tools gate lifecycle 分层仍需继续复核，整体待办仍为 `302 / 310`。
 
+> 追加快照（2026-10-05）：TypeFlow primitive builtin dispatcher 已将 `range` 参数校验/静态构造与 `len` 结果分派抽为 `_infer_range_or_len_call`，`_infer_call` 降至 77 行；保持所有其他 builtin 顺序、unknown external fallback 和错误边界。目标 compileall、Ruff、BasedPyright `0/0/0`，精准回归 `488 passed / 113 subtests`，TypeFlow 全量 `2129 passed / 383 subtests`，提交 `af3da4a7`。TypeFlow summary/builtin 总项仍未全部关闭，整体待办仍为 `302 / 310`。
+
 > 收口修正（2026-10-05）：调用展开计数器已改为显式 host collaborator，移除一处 pyright suppression；TypeFlow 方法依赖测试已对齐解耦后的非空图契约。两项精准回归 `12 passed / 42 subtests`，但最终全量门禁仍未完成。
 
 > MIR 批次进展（2026-10-05）：`MirLowerer` 已将四个已有 orchestrator 从兼容 mixin 继承链中提升为稳定协作者，root 仅保留显式 dispatch；MIR 全族 `281 passed / 247 subtests`，但 cleanup/EH/callable 等其余 lowering mixin 仍未完成全面迁移。

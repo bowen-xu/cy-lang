@@ -4282,6 +4282,12 @@ numeric/type-object/ilist/ref upcast、owned/ref、callable/generic-callable、u
 目标静态检查全绿，精准回归 `335 passed / 232 subtests`、完整 TypeFlow `2129 passed / 383 subtests`，提交 `c18fd274`。
 TypeFlow 剩余 summary/builtin 大方法和三大 composition root 仍未全部收口。
 
+### 2026-10-05 PRE-010 TypeFlow primitive range/len dispatch
+
+primitive builtin dispatch 已将 range/len 的独立参数与静态结果职责迁入显式协作者，其他 builtin 顺序、unknown fallback
+和错误边界保持不变。目标静态检查全绿，精准回归 `488 passed / 113 subtests`、完整 TypeFlow `2129 passed / 383 subtests`，
+提交 `af3da4a7`。TypeFlow 剩余 summary/builtin 大方法和三大 composition root 仍未全部收口。
+
 ### 2026-10-05 PRE-010 TypeFlow expression dispatch families
 
 expression dispatch 主入口已保留唯一 `infer_expr`，并把 literal/pattern 与 access/name/type-literal 分派迁入显式职责
