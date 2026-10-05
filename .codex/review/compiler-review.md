@@ -3753,3 +3753,8 @@ fallback、函数返回类型和 undefined-name 诊断。目标 compileall、Ruf
 `isinstance`、`type`、`hasattr` 的 subject、reflection metadata 和结果类型推导已隔离为 `_infer_reflection_expr`，并保持
 `hasattr` 不产生 exception reflection metadata。目标 compileall、Ruff、BasedPyright 全绿，HIR/adapter 回归 `183 passed /
 31 subtests`，提交 `1565c2a4`；TypeInferrer semantic session 解耦仍未完成。
+### 2026-10-05 PRE-002 MIR assignment host contract edges
+
+`assignment_lowering_orchestration.py` 的 3 个最外层 fragment contract protected-use 已加窄范围中文 pyright 原因，
+不改变 assignment lowering 行为。class-assignment/tuple integration `85 passed`，提交 `71b1c59f`；文件内其余历史
+protected-use warning 和全仓 BasedPyright 债务仍未完成。

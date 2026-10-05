@@ -6242,3 +6242,6 @@ undefined-name 诊断语义。目标 compileall、Ruff、BasedPyright `0 errors 
 结果类型推导提取为 `_infer_reflection_expr`，明确 `hasattr` 不写入 exception reflection metadata。目标 compileall、Ruff、
 BasedPyright `0 errors / 0 warnings / 0 notes`，HIR/adapter 回归 `183 passed / 31 subtests`，提交 `1565c2a4`。HIR/TypeInferrer
 完整 semantic session 与剩余 dispatcher 大方法仍未完成。
+2026-10-05 PRE-002 MIR assignment host contract edges：为 `assignment_lowering_orchestration.py` 最外层 3 个跨 fragment
+protected-use 补充窄范围中文 pyright 原因，保留 assignment host contract 语义；class-assignment/tuple integration `85 passed`，
+提交 `71b1c59f`。该文件其余 protected-use warning 仍保留，不能视为全仓 BasedPyright 收口。
