@@ -4540,3 +4540,10 @@ scope 与 heap-lifecycle 精准回归 `282 passed`；未改变 lifetime construc
 `lower_del/lower_new_expr` 反向回跳；root 仍只负责语法单元入口 dispatch，兼容 mixin 保留以承载 array/object cleanup kernel。
 compileall、Ruff、BasedPyright error gate 通过，scope/heap-lifecycle 回归 `282 passed`；未改变 placement construction、
 constructor unwind、zero-cost cleanup、payload ownership 或 MIR/LLVM ABI。
+
+### 2026-10-06 PRE-004 module-global/variable kernel dispatch tightening
+
+`GlobalVariableLoweringOrchestrator` 与 `VariableLoweringOrchestrator` 改为直接调用具体 kernel 的窄 host contract，避免
+经 root 的公开 mixin 入口反向回跳；兼容 mixin 仍保留以承载其内部 cleanup、constructor 和依赖闭包算法。目标 compileall、Ruff、
+BasedPyright error gate 通过，scope/heap-lifecycle 回归 `282 passed`；全量静态快照保持 `1026 files / 0 errors / 1597 warnings`，
+未改变全局初始化顺序、变量 ownership、zero-cost cleanup 或 ABI。

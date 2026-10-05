@@ -6806,3 +6806,6 @@ protected-use 库存、完整 composition-root/session 迁移和 PRE-013 最终�
 > 2026-10-06 PRE-004 lifetime kernel dispatch tightening：`LifetimeLoweringOrchestrator` 已改为直接调用窄 host contract 的
 > `del/new` kernel，避免 root 公开入口反向回跳；兼容 lifetime mixin 仍保留，未将此批误报为完整 composition-root/session
 > 迁移。目标 compileall、Ruff、BasedPyright error gate 与 scope/heap-lifecycle `282 passed` 通过。
+> 2026-10-06 PRE-004 module-global/variable kernel dispatch tightening：global 与 variable orchestrator 已直接调用窄 host
+> contract 的 kernel，避免 root 公开入口反向回跳；兼容 mixin 仍保留，未将此批误报为完整 composition-root/session 迁移。目标
+> compileall、Ruff、BasedPyright error gate 与 scope/heap-lifecycle `282 passed` 通过；静态快照保持 `1026 / 0 / 1597`。
