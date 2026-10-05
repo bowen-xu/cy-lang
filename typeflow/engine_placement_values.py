@@ -112,20 +112,62 @@ class PlacementValues:
         kwarg_exprs: tuple[tuple[str, Expr], ...] = (),
         allocation_site_key: object | None = None,
     ) -> AbstractValue:
-        resolve_import_alias_name = self._resolve_import_alias_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        check_type_visible = self._check_type_visible  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        lookup_class_by_name = self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        canonical_class_value_name = self._canonical_class_value_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        class_type_arg_bindings = self._class_type_arg_bindings  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        closed_class_value_name = self._closed_class_value_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        lookup_methods = self._lookup_methods  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        substitute_function_annotations = self._substitute_function_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        complete_call_args = self._complete_call_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        complete_call_exprs = self._complete_call_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        prepare_method_call_candidates = self._prepare_method_call_candidates  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        solve_method_summary = self._solve_method_summary  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        allocation_sites = self._allocation_sites  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        next_allocation_site = self._next_allocation_site  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        resolve_import_alias_name = (
+            # 跨职责 host contract。
+            self._resolve_import_alias_name  # pyright: ignore[reportPrivateUsage]
+        )
+        check_type_visible = (
+            # 跨职责 host contract。
+            self._check_type_visible  # pyright: ignore[reportPrivateUsage]
+        )
+        lookup_class_by_name = (
+            # 跨职责 host contract。
+            self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage]
+        )
+        canonical_class_value_name = (
+            # 跨职责 host contract。
+            self._canonical_class_value_name  # pyright: ignore[reportPrivateUsage]
+        )
+        class_type_arg_bindings = (
+            # 跨职责 host contract。
+            self._class_type_arg_bindings  # pyright: ignore[reportPrivateUsage]
+        )
+        closed_class_value_name = (
+            # 跨职责 host contract。
+            self._closed_class_value_name  # pyright: ignore[reportPrivateUsage]
+        )
+        lookup_methods = (
+            # 跨职责 host contract。
+            self._lookup_methods  # pyright: ignore[reportPrivateUsage]
+        )
+        substitute_function_annotations = (
+            # 跨职责 host contract。
+            self._substitute_function_annotations  # pyright: ignore[reportPrivateUsage]
+        )
+        complete_call_args = (
+            # 跨职责 host contract。
+            self._complete_call_args  # pyright: ignore[reportPrivateUsage]
+        )
+        complete_call_exprs = (
+            # 跨职责 host contract。
+            self._complete_call_exprs  # pyright: ignore[reportPrivateUsage]
+        )
+        prepare_method_call_candidates = (
+            # 跨职责 host contract。
+            self._prepare_method_call_candidates  # pyright: ignore[reportPrivateUsage]
+        )
+        solve_method_summary = (
+            # 跨职责 host contract。
+            self._solve_method_summary  # pyright: ignore[reportPrivateUsage]
+        )
+        allocation_sites = (
+            # 跨职责 host contract。
+            self._allocation_sites  # pyright: ignore[reportPrivateUsage]
+        )
+        next_allocation_site = (
+            # 跨职责 host contract。
+            self._next_allocation_site  # pyright: ignore[reportPrivateUsage]
+        )
         class_name = resolve_import_alias_name(expr.class_name)
         check_type_visible(parse_type(class_name))
         class_def = lookup_class_by_name(class_name)
@@ -199,11 +241,26 @@ class PlacementValues:
         self: _PlacementValuesHost, expr: PlacementNew, env: TypeEnv
     ) -> AbstractValue:
         current = env
-        infer_call_args_and_exprs = self._infer_call_args_and_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_kwarg_unpacks = self._infer_kwarg_unpacks  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        kwarg_unpack_exprs = self._kwarg_unpack_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_new_object_with_values = self._infer_new_object_with_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        placement_new_ref_value = self._placement_new_ref_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_call_args_and_exprs = (
+            # 跨职责 host contract。
+            self._infer_call_args_and_exprs  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_kwarg_unpacks = (
+            # 跨职责 host contract。
+            self._infer_kwarg_unpacks  # pyright: ignore[reportPrivateUsage]
+        )
+        kwarg_unpack_exprs = (
+            # 跨职责 host contract。
+            self._kwarg_unpack_exprs  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_new_object_with_values = (
+            # 跨职责 host contract。
+            self._infer_new_object_with_values  # pyright: ignore[reportPrivateUsage]
+        )
+        placement_new_ref_value = (
+            # 跨职责 host contract。
+            self._placement_new_ref_value  # pyright: ignore[reportPrivateUsage]
+        )
         args, arg_exprs = infer_call_args_and_exprs(expr.args, current)
         kwargs = tuple((name, self.infer_expr(value, current)) for name, value in expr.kwargs)
         kwarg_exprs = tuple(expr.kwargs)
@@ -228,14 +285,38 @@ class PlacementValues:
         self: _PlacementValuesHost, expr: PlacementNew, env: TypeEnv
     ) -> tuple[AbstractValue, TypeEnv]:
         current = env
-        infer_call_arg_for_statement = self._infer_call_arg_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_call_kwarg_for_statement = self._infer_call_kwarg_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_kwarg_unpack_for_statement = self._infer_kwarg_unpack_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_new_object_with_values = self._infer_new_object_with_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_constructor_effects = self._apply_constructor_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_placement_target_for_statement = self._infer_placement_target_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        assign_placement_target_value = self._assign_placement_target_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        placement_new_ref_value_from_target = self._placement_new_ref_value_from_target  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_call_arg_for_statement = (
+            # 跨职责 host contract。
+            self._infer_call_arg_for_statement  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_call_kwarg_for_statement = (
+            # 跨职责 host contract。
+            self._infer_call_kwarg_for_statement  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_kwarg_unpack_for_statement = (
+            # 跨职责 host contract。
+            self._infer_kwarg_unpack_for_statement  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_new_object_with_values = (
+            # 跨职责 host contract。
+            self._infer_new_object_with_values  # pyright: ignore[reportPrivateUsage]
+        )
+        apply_constructor_effects = (
+            # 跨职责 host contract。
+            self._apply_constructor_effects  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_placement_target_for_statement = (
+            # 跨职责 host contract。
+            self._infer_placement_target_for_statement  # pyright: ignore[reportPrivateUsage]
+        )
+        assign_placement_target_value = (
+            # 跨职责 host contract。
+            self._assign_placement_target_value  # pyright: ignore[reportPrivateUsage]
+        )
+        placement_new_ref_value_from_target = (
+            # 跨职责 host contract。
+            self._placement_new_ref_value_from_target  # pyright: ignore[reportPrivateUsage]
+        )
         args: list[AbstractValue] = []
         arg_exprs: list[Expr] = []
         for arg_expr in expr.args:
@@ -288,8 +369,14 @@ class PlacementValues:
     def _assign_placement_new_target(
         self: _PlacementValuesHost, expr: PlacementNew, value: AbstractValue, env: TypeEnv
     ) -> TypeEnv:
-        lvalue_owner_target_for_expr = self._lvalue_owner_target_for_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        assign_placement_target_value = self._assign_placement_target_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lvalue_owner_target_for_expr = (
+            # 跨职责 host contract。
+            self._lvalue_owner_target_for_expr  # pyright: ignore[reportPrivateUsage]
+        )
+        assign_placement_target_value = (
+            # 跨职责 host contract。
+            self._assign_placement_target_value  # pyright: ignore[reportPrivateUsage]
+        )
         placement_value = self.infer_expr(expr.placement, env)
         root_name = lvalue_expression_root_name(expr.placement)
         lvalue_target = lvalue_owner_target_for_expr(expr.placement, env)
@@ -300,8 +387,14 @@ class PlacementValues:
     def _placement_new_ref_value(
         self: _PlacementValuesHost, expr: PlacementNew, env: TypeEnv
     ) -> AbstractValue:
-        lvalue_owner_target_for_expr = self._lvalue_owner_target_for_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        placement_new_ref_value_from_target = self._placement_new_ref_value_from_target  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lvalue_owner_target_for_expr = (
+            # 跨职责 host contract。
+            self._lvalue_owner_target_for_expr  # pyright: ignore[reportPrivateUsage]
+        )
+        placement_new_ref_value_from_target = (
+            # 跨职责 host contract。
+            self._placement_new_ref_value_from_target  # pyright: ignore[reportPrivateUsage]
+        )
         placement_value = self.infer_expr(expr.placement, env)
         root_name = lvalue_expression_root_name(expr.placement)
         lvalue_target = lvalue_owner_target_for_expr(expr.placement, env)
@@ -317,8 +410,14 @@ class PlacementValues:
         lvalue_target: str | tuple[object, ...] | None,
         env: TypeEnv,
     ) -> AbstractValue:
-        resolve_import_alias_name = self._resolve_import_alias_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        placement_ref_value_from_target = self._placement_ref_value_from_target  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        resolve_import_alias_name = (
+            # 跨职责 host contract。
+            self._resolve_import_alias_name  # pyright: ignore[reportPrivateUsage]
+        )
+        placement_ref_value_from_target = (
+            # 跨职责 host contract。
+            self._placement_ref_value_from_target  # pyright: ignore[reportPrivateUsage]
+        )
         class_name = resolve_import_alias_name(expr.class_name)
         return placement_ref_value_from_target(
             expr.placement,
@@ -332,7 +431,10 @@ class PlacementValues:
         )
 
     def _placement_target_is_ref_value(self: _PlacementValuesHost, value: AbstractValue) -> bool:
-        is_ref_like_type = self._is_ref_like_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        is_ref_like_type = (
+            # 跨职责 host contract。
+            self._is_ref_like_type  # pyright: ignore[reportPrivateUsage]
+        )
         if value.type_set.is_top or value.type_set.is_bottom:
             return False
         if not any(is_ref_like_type(member) for member in value.type_set.members):
@@ -348,7 +450,10 @@ class PlacementValues:
         target: Expr,
         env: TypeEnv,
     ) -> tuple[AbstractValue, TypeEnv, str | None, str | tuple[object, ...] | None]:
-        infer_lvalue_expr_for_statement = self._infer_lvalue_expr_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_lvalue_expr_for_statement = (
+            # 跨职责 host contract。
+            self._infer_lvalue_expr_for_statement  # pyright: ignore[reportPrivateUsage]
+        )
         return infer_lvalue_expr_for_statement(target, env)
 
     def _assign_placement_target_value(
@@ -360,13 +465,34 @@ class PlacementValues:
         value: AbstractValue,
         env: TypeEnv,
     ) -> TypeEnv:
-        placement_target_is_ref_value = self._placement_target_is_ref_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        record_param_mutation = self._record_param_mutation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        is_current_effect_param = self._is_current_effect_param  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        assign_known_ref_value = self._assign_known_ref_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        assign_lvalue_expr_value = self._assign_lvalue_expr_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        assign_ref_lvalue_target = self._assign_ref_lvalue_target  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        assign_value_to_target = self._assign_value_to_target  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        placement_target_is_ref_value = (
+            # 跨职责 host contract。
+            self._placement_target_is_ref_value  # pyright: ignore[reportPrivateUsage]
+        )
+        record_param_mutation = (
+            # 跨职责 host contract。
+            self._record_param_mutation  # pyright: ignore[reportPrivateUsage]
+        )
+        is_current_effect_param = (
+            # 跨职责 host contract。
+            self._is_current_effect_param  # pyright: ignore[reportPrivateUsage]
+        )
+        assign_known_ref_value = (
+            # 跨职责 host contract。
+            self._assign_known_ref_value  # pyright: ignore[reportPrivateUsage]
+        )
+        assign_lvalue_expr_value = (
+            # 跨职责 host contract。
+            self._assign_lvalue_expr_value  # pyright: ignore[reportPrivateUsage]
+        )
+        assign_ref_lvalue_target = (
+            # 跨职责 host contract。
+            self._assign_ref_lvalue_target  # pyright: ignore[reportPrivateUsage]
+        )
+        assign_value_to_target = (
+            # 跨职责 host contract。
+            self._assign_value_to_target  # pyright: ignore[reportPrivateUsage]
+        )
         if placement_target_is_ref_value(placement_value):
             if not placement_value.ref_targets and not placement_value.lvalue_targets:
                 for target_name in sorted(placement_value.param_ref_targets):
@@ -393,9 +519,18 @@ class PlacementValues:
         origin: str,
         error_message: str,
     ) -> AbstractValue:
-        placement_target_is_ref_value = self._placement_target_is_ref_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        check_assignable = self._check_assignable  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        ref_value_for_lvalue = self._ref_value_for_lvalue  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        placement_target_is_ref_value = (
+            # 跨职责 host contract。
+            self._placement_target_is_ref_value  # pyright: ignore[reportPrivateUsage]
+        )
+        check_assignable = (
+            # 跨职责 host contract。
+            self._check_assignable  # pyright: ignore[reportPrivateUsage]
+        )
+        ref_value_for_lvalue = (
+            # 跨职责 host contract。
+            self._ref_value_for_lvalue  # pyright: ignore[reportPrivateUsage]
+        )
         if placement_target_is_ref_value(placement_value):
             check_assignable(f"ref[{target_type}]", placement_value)
             return placement_value.with_type_set(TypeSet.of(f"ref[{target_type}]"), origin=origin)
@@ -435,18 +570,36 @@ class PlacementValues:
     def _infer_placement_array(
         self: _PlacementValuesHost, expr: PlacementArray, env: TypeEnv
     ) -> AbstractValue:
-        infer_array_literal = self._infer_array_literal  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        placement_array_ref_value = self._placement_array_ref_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_array_literal = (
+            # 跨职责 host contract。
+            self._infer_array_literal  # pyright: ignore[reportPrivateUsage]
+        )
+        placement_array_ref_value = (
+            # 跨职责 host contract。
+            self._placement_array_ref_value  # pyright: ignore[reportPrivateUsage]
+        )
         array_value = infer_array_literal(expr.array, env)
         return placement_array_ref_value(expr, array_value, env)
 
     def _infer_placement_array_for_statement(
         self: _PlacementValuesHost, expr: PlacementArray, env: TypeEnv
     ) -> tuple[AbstractValue, TypeEnv]:
-        infer_expr_for_statement = self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_placement_target_for_statement = self._infer_placement_target_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        assign_placement_target_value = self._assign_placement_target_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        placement_array_ref_value_from_target = self._placement_array_ref_value_from_target  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_expr_for_statement = (
+            # 跨职责 host contract。
+            self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_placement_target_for_statement = (
+            # 跨职责 host contract。
+            self._infer_placement_target_for_statement  # pyright: ignore[reportPrivateUsage]
+        )
+        assign_placement_target_value = (
+            # 跨职责 host contract。
+            self._assign_placement_target_value  # pyright: ignore[reportPrivateUsage]
+        )
+        placement_array_ref_value_from_target = (
+            # 跨职责 host contract。
+            self._placement_array_ref_value_from_target  # pyright: ignore[reportPrivateUsage]
+        )
         array_value, current = infer_expr_for_statement(expr.array, env)
         placement_value, current, root_name, lvalue_target = infer_placement_target_for_statement(
             expr.placement, current
@@ -466,8 +619,14 @@ class PlacementValues:
     def _assign_placement_array_target(
         self: _PlacementValuesHost, expr: PlacementArray, value: AbstractValue, env: TypeEnv
     ) -> TypeEnv:
-        lvalue_owner_target_for_expr = self._lvalue_owner_target_for_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        assign_placement_target_value = self._assign_placement_target_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lvalue_owner_target_for_expr = (
+            # 跨职责 host contract。
+            self._lvalue_owner_target_for_expr  # pyright: ignore[reportPrivateUsage]
+        )
+        assign_placement_target_value = (
+            # 跨职责 host contract。
+            self._assign_placement_target_value  # pyright: ignore[reportPrivateUsage]
+        )
         placement_value = self.infer_expr(expr.placement, env)
         root_name = lvalue_expression_root_name(expr.placement)
         lvalue_target = lvalue_owner_target_for_expr(expr.placement, env)
@@ -478,8 +637,14 @@ class PlacementValues:
     def _placement_array_ref_value(
         self: _PlacementValuesHost, expr: PlacementArray, value: AbstractValue, env: TypeEnv
     ) -> AbstractValue:
-        lvalue_owner_target_for_expr = self._lvalue_owner_target_for_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        placement_array_ref_value_from_target = self._placement_array_ref_value_from_target  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lvalue_owner_target_for_expr = (
+            # 跨职责 host contract。
+            self._lvalue_owner_target_for_expr  # pyright: ignore[reportPrivateUsage]
+        )
+        placement_array_ref_value_from_target = (
+            # 跨职责 host contract。
+            self._placement_array_ref_value_from_target  # pyright: ignore[reportPrivateUsage]
+        )
         placement_value = self.infer_expr(expr.placement, env)
         root_name = lvalue_expression_root_name(expr.placement)
         lvalue_target = lvalue_owner_target_for_expr(expr.placement, env)
@@ -497,7 +662,10 @@ class PlacementValues:
         env: TypeEnv,
     ) -> AbstractValue:
         array_type = value.storage_type or value.type_set.to_storage_type()
-        placement_ref_value_from_target = self._placement_ref_value_from_target  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        placement_ref_value_from_target = (
+            # 跨职责 host contract。
+            self._placement_ref_value_from_target  # pyright: ignore[reportPrivateUsage]
+        )
         return placement_ref_value_from_target(
             expr.placement,
             placement_value,
@@ -514,12 +682,30 @@ class PlacementValues:
     def _class_type_arg_bindings(
         self: _PlacementValuesHost, class_name: str, class_def: ClassDef
     ) -> dict[str, str]:
-        class_type_base_matches = self._class_type_base_matches  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        split_constraint_items = self._split_constraint_items  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        split_mangled_class_type_args = self._split_mangled_class_type_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        resolve_annotation = self._resolve_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        substitute_annotation = self._substitute_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        check_class_type_arg_bounds = self._check_class_type_arg_bounds  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        class_type_base_matches = (
+            # 跨职责 host contract。
+            self._class_type_base_matches  # pyright: ignore[reportPrivateUsage]
+        )
+        split_constraint_items = (
+            # 跨职责 host contract。
+            self._split_constraint_items  # pyright: ignore[reportPrivateUsage]
+        )
+        split_mangled_class_type_args = (
+            # 跨职责 host contract。
+            self._split_mangled_class_type_args  # pyright: ignore[reportPrivateUsage]
+        )
+        resolve_annotation = (
+            # 跨职责 host contract。
+            self._resolve_annotation  # pyright: ignore[reportPrivateUsage]
+        )
+        substitute_annotation = (
+            # 跨职责 host contract。
+            self._substitute_annotation  # pyright: ignore[reportPrivateUsage]
+        )
+        check_class_type_arg_bounds = (
+            # 跨职责 host contract。
+            self._check_class_type_arg_bounds  # pyright: ignore[reportPrivateUsage]
+        )
         if not class_def.type_params:
             return {}
         args: tuple[str, ...] = ()
@@ -554,10 +740,22 @@ class PlacementValues:
         return bindings
 
     def _closed_type_literal_name(self: _PlacementValuesHost, type_name: str) -> str:
-        lookup_class_by_name = self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        canonical_class_value_name = self._canonical_class_value_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        class_type_arg_bindings = self._class_type_arg_bindings  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        closed_class_value_name = self._closed_class_value_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_class_by_name = (
+            # 跨职责 host contract。
+            self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage]
+        )
+        canonical_class_value_name = (
+            # 跨职责 host contract。
+            self._canonical_class_value_name  # pyright: ignore[reportPrivateUsage]
+        )
+        class_type_arg_bindings = (
+            # 跨职责 host contract。
+            self._class_type_arg_bindings  # pyright: ignore[reportPrivateUsage]
+        )
+        closed_class_value_name = (
+            # 跨职责 host contract。
+            self._closed_class_value_name  # pyright: ignore[reportPrivateUsage]
+        )
         typ = parse_type(type_name)
         if typ.kind != TypeKind.CLASS or not typ.name:
             return type_name
@@ -576,7 +774,10 @@ class PlacementValues:
     ) -> str:
         if not class_def.type_params or len(bindings) != len(class_def.type_params):
             return class_name
-        qualified_class_name = self._qualified_class_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        qualified_class_name = (
+            # 跨职责 host contract。
+            self._qualified_class_name  # pyright: ignore[reportPrivateUsage]
+        )
         qualified = qualified_class_name(class_def)
         args = ", ".join(bindings[name] for name in class_def.type_params)
         return f"{qualified}[{args}]"

@@ -4209,3 +4209,10 @@ dispatch 或 summary/refinement 语义。验证：三个模块 Ruff/compileall/B
 初始化、numeric builtin 或 expected-annotation 分派。三个模块 compileall/Ruff/BasedPyright `0/0/0`，TypeFlow 全量
 单元 `2129 passed / 383 subtests`；全仓 strict 发现降至 `4,228`。剩余 typeflow/tools 长行与生成 Unicode 数据继续
 按既定范围记录。
+
+### 2026-10-05 PRE-001 TypeFlow stop-iteration/expected-expression/placement batch
+
+`engine_stop_iteration_calls.py`、`engine_expected_expression.py` 与 `engine_placement_values.py` 的跨职责
+host-contract 赋值完成括号折行，保留窄的中文 protected-capability 说明；未改变 StopIteration、expected-expression
+或 placement 分派。目标模块 compileall/Ruff/BasedPyright `0/0/0`，TypeFlow 全量单元 `2129 passed / 383 subtests`；
+全仓 strict 发现降至 `4,042`。剩余少量超长属性访问行与其他 typeflow/tools 长行继续按既定范围记录。

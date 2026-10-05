@@ -159,20 +159,62 @@ class ExpectedExpressionAnalysis:
     ) -> tuple[AbstractValue, TypeEnv] | None:
         """处理 lambda、引用、deref、typeof 与带期望类型的构造特殊形态。"""
 
-        infer_lambda = self._infer_lambda  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        expected_callable_type = self._expected_callable_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_local_function = self._infer_local_function  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_invoke_for_statement = self._infer_invoke_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        new_object_expr_with_expected_class = self._new_object_expr_with_expected_class  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_new_object_for_statement = self._infer_new_object_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        resolve_annotation = self._resolve_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        ref_of_target_expected_annotation = self._ref_of_target_expected_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_expr_for_statement_with_expected = self._infer_expr_for_statement_with_expected  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_rvalue_ref_of_with_value = self._infer_rvalue_ref_of_with_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        deref_ref_expected_annotation = self._deref_ref_expected_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        deref_value = self._deref_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        typeof_subject_expected_annotation = self._typeof_subject_expected_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        type_of_value = self._type_of_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_lambda = (
+            # 跨职责 host contract。
+            self._infer_lambda  # pyright: ignore[reportPrivateUsage]
+        )
+        expected_callable_type = (
+            # 跨职责 host contract。
+            self._expected_callable_type  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_local_function = (
+            # 跨职责 host contract。
+            self._infer_local_function  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_invoke_for_statement = (
+            # 跨职责 host contract。
+            self._infer_invoke_for_statement  # pyright: ignore[reportPrivateUsage]
+        )
+        new_object_expr_with_expected_class = (
+            # 跨职责 host contract。
+            self._new_object_expr_with_expected_class  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_new_object_for_statement = (
+            # 跨职责 host contract。
+            self._infer_new_object_for_statement  # pyright: ignore[reportPrivateUsage]
+        )
+        resolve_annotation = (
+            # 跨职责 host contract。
+            self._resolve_annotation  # pyright: ignore[reportPrivateUsage]
+        )
+        ref_of_target_expected_annotation = (
+            # 跨职责 host contract。
+            self._ref_of_target_expected_annotation  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_expr_for_statement_with_expected = (
+            # 跨职责 host contract。
+            self._infer_expr_for_statement_with_expected  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_rvalue_ref_of_with_value = (
+            # 跨职责 host contract。
+            self._infer_rvalue_ref_of_with_value  # pyright: ignore[reportPrivateUsage]
+        )
+        deref_ref_expected_annotation = (
+            # 跨职责 host contract。
+            self._deref_ref_expected_annotation  # pyright: ignore[reportPrivateUsage]
+        )
+        deref_value = (
+            # 跨职责 host contract。
+            self._deref_value  # pyright: ignore[reportPrivateUsage]
+        )
+        typeof_subject_expected_annotation = (
+            # 跨职责 host contract。
+            self._typeof_subject_expected_annotation  # pyright: ignore[reportPrivateUsage]
+        )
+        type_of_value = (
+            # 跨职责 host contract。
+            self._type_of_value  # pyright: ignore[reportPrivateUsage]
+        )
         if isinstance(expr, LambdaExpr):
             return infer_lambda(expr, env, expected_callable_type(expected)), env
         if isinstance(expr, LocalFunctionExpr):
@@ -228,17 +270,50 @@ class ExpectedExpressionAnalysis:
         env: TypeEnv,
         expected: str,
     ) -> tuple[AbstractValue, TypeEnv] | None:
-        unary_operand_expected_annotation = self._unary_operand_expected_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_expr_for_statement_with_expected = self._infer_expr_for_statement_with_expected  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        read_cref_value = self._read_cref_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_unaryop = self._infer_unaryop  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_unaryop_effects = self._apply_unaryop_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_typeof_comparison = self._infer_typeof_comparison_for_statement_with_expected  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_binop = self._infer_binop_for_statement_with_expected  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        variant_cons_value_expected_annotation = self._variant_cons_value_expected_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_variant_cons = self._infer_variant_cons  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        resolve_annotation = self._resolve_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_unsafe_cast = self._infer_unsafe_cast  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        unary_operand_expected_annotation = (
+            # 跨职责 host contract。
+            self._unary_operand_expected_annotation  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_expr_for_statement_with_expected = (
+            # 跨职责 host contract。
+            self._infer_expr_for_statement_with_expected  # pyright: ignore[reportPrivateUsage]
+        )
+        read_cref_value = (
+            # 跨职责 host contract。
+            self._read_cref_value  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_unaryop = (
+            # 跨职责 host contract。
+            self._infer_unaryop  # pyright: ignore[reportPrivateUsage]
+        )
+        apply_unaryop_effects = (
+            # 跨职责 host contract。
+            self._apply_unaryop_effects  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_typeof_comparison = (
+            # 跨职责 host contract。
+            self._infer_typeof_comparison_for_statement_with_expected  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_binop = (
+            # 跨职责 host contract。
+            self._infer_binop_for_statement_with_expected  # pyright: ignore[reportPrivateUsage]
+        )
+        variant_cons_value_expected_annotation = (
+            # 跨职责 host contract。
+            self._variant_cons_value_expected_annotation  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_variant_cons = (
+            # 跨职责 host contract。
+            self._infer_variant_cons  # pyright: ignore[reportPrivateUsage]
+        )
+        resolve_annotation = (
+            # 跨职责 host contract。
+            self._resolve_annotation  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_unsafe_cast = (
+            # 跨职责 host contract。
+            self._infer_unsafe_cast  # pyright: ignore[reportPrivateUsage]
+        )
         if isinstance(expr, UnaryOp):
             operand_expected = unary_operand_expected_annotation(expr.op, expected)
             if operand_expected is not None:
@@ -280,36 +355,60 @@ class ExpectedExpressionAnalysis:
         env: TypeEnv,
         expected: str,
     ) -> tuple[AbstractValue, TypeEnv]:
-        infer_call_for_statement_with_expected = self._infer_call_for_statement_with_expected  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_call_for_statement_with_expected = (
+            # 跨职责 host contract。
+            self._infer_call_for_statement_with_expected  # pyright: ignore[reportPrivateUsage]
+        )
         infer_method_call_for_statement_with_expected = (
-            self._infer_method_call_for_statement_with_expected  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            self._infer_method_call_for_statement_with_expected  # pyright: ignore[reportPrivateUsage]
         )
         infer_field_access_for_statement_with_expected = (
-            self._infer_field_access_for_statement_with_expected  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            self._infer_field_access_for_statement_with_expected  # pyright: ignore[reportPrivateUsage]
         )
         infer_isinstance_for_statement_with_expected = (
-            self._infer_isinstance_for_statement_with_expected  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            self._infer_isinstance_for_statement_with_expected  # pyright: ignore[reportPrivateUsage]
         )
-        infer_type_is_for_statement_with_expected = self._infer_type_is_for_statement_with_expected  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_type_is_for_statement_with_expected = (
+            # 跨职责 host contract。
+            self._infer_type_is_for_statement_with_expected  # pyright: ignore[reportPrivateUsage]
+        )
         infer_literal_pattern_match_for_statement_with_expected = (
-            self._infer_literal_pattern_match_for_statement_with_expected  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            self._infer_literal_pattern_match_for_statement_with_expected  # pyright: ignore[reportPrivateUsage]
         )
         infer_tuple_pattern_match_for_statement_with_expected = (
-            self._infer_tuple_pattern_match_for_statement_with_expected  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            self._infer_tuple_pattern_match_for_statement_with_expected  # pyright: ignore[reportPrivateUsage]
         )
         infer_class_pattern_match_for_statement_with_expected = (
-            self._infer_class_pattern_match_for_statement_with_expected  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            self._infer_class_pattern_match_for_statement_with_expected  # pyright: ignore[reportPrivateUsage]
         )
         infer_conditional_expr_for_statement_with_expected = (
-            self._infer_conditional_expr_for_statement_with_expected  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            self._infer_conditional_expr_for_statement_with_expected  # pyright: ignore[reportPrivateUsage]
         )
         infer_static_index_access_for_statement_with_expected = (
-            self._infer_static_index_access_for_statement_with_expected  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            self._infer_static_index_access_for_statement_with_expected  # pyright: ignore[reportPrivateUsage]
         )
-        infer_expected_collection_literal = self._infer_expected_collection_literal  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_expr_for_statement = self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_expected_operator_or_cast = self._infer_expected_operator_or_cast  # pyright: ignore[reportPrivateUsage] 窄职责协作者
-        special = self._infer_expected_special_form(  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_expected_collection_literal = (
+            # 跨职责 host contract。
+            self._infer_expected_collection_literal  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_expr_for_statement = (
+            # 跨职责 host contract。
+            self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_expected_operator_or_cast = (
+            # 窄职责协作者
+            self._infer_expected_operator_or_cast  # pyright: ignore[reportPrivateUsage]
+        )
+        # 跨职责 host contract。
+        special = self._infer_expected_special_form(  # pyright: ignore[reportPrivateUsage]
             expr, env, expected
         )
         if special is not None:
@@ -367,15 +466,42 @@ class ExpectedExpressionAnalysis:
         expected: str,
     ) -> tuple[AbstractValue, TypeEnv] | None:
         """按期望类型推导 tuple/list/array/set/dict literal。"""
-        expected_tuple_element_annotations = self._expected_tuple_element_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_expr_for_statement_with_expected = self._infer_expr_for_statement_with_expected  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        tuple_literal_from_values = self._tuple_literal_from_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        expected_container_element_annotation = self._expected_container_element_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        list_literal_from_values = self._list_literal_from_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        array_literal_from_values = self._array_literal_from_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        set_literal_from_values = self._set_literal_from_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        expected_dict_entry_annotations = self._expected_dict_entry_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        dict_literal_from_values = self._dict_literal_from_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        expected_tuple_element_annotations = (
+            # 跨职责 host contract。
+            self._expected_tuple_element_annotations  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_expr_for_statement_with_expected = (
+            # 跨职责 host contract。
+            self._infer_expr_for_statement_with_expected  # pyright: ignore[reportPrivateUsage]
+        )
+        tuple_literal_from_values = (
+            # 跨职责 host contract。
+            self._tuple_literal_from_values  # pyright: ignore[reportPrivateUsage]
+        )
+        expected_container_element_annotation = (
+            # 跨职责 host contract。
+            self._expected_container_element_annotation  # pyright: ignore[reportPrivateUsage]
+        )
+        list_literal_from_values = (
+            # 跨职责 host contract。
+            self._list_literal_from_values  # pyright: ignore[reportPrivateUsage]
+        )
+        array_literal_from_values = (
+            # 跨职责 host contract。
+            self._array_literal_from_values  # pyright: ignore[reportPrivateUsage]
+        )
+        set_literal_from_values = (
+            # 跨职责 host contract。
+            self._set_literal_from_values  # pyright: ignore[reportPrivateUsage]
+        )
+        expected_dict_entry_annotations = (
+            # 跨职责 host contract。
+            self._expected_dict_entry_annotations  # pyright: ignore[reportPrivateUsage]
+        )
+        dict_literal_from_values = (
+            # 跨职责 host contract。
+            self._dict_literal_from_values  # pyright: ignore[reportPrivateUsage]
+        )
         if isinstance(expr, TupleLiteral):
             element_expected = expected_tuple_element_annotations(expected, len(expr.elements))
             if element_expected is None:
@@ -434,7 +560,10 @@ class ExpectedExpressionAnalysis:
         return dict_literal_from_values(expr, entries, env=current), current
 
     def _expected_callable_type(self: _ExpectedExpressionHost, expected: str) -> TypeKey | None:
-        annotation_members = self._annotation_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        annotation_members = (
+            # 跨职责 host contract。
+            self._annotation_members  # pyright: ignore[reportPrivateUsage]
+        )
         try:
             members = annotation_members(expected)
         except TypeFlowError:
@@ -450,10 +579,22 @@ class ExpectedExpressionAnalysis:
         env: TypeEnv,
         expected: str,
     ) -> tuple[AbstractValue, TypeEnv]:
-        infer_expr_for_statement = self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        check_bool_like = self._check_bool_like  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        refine_condition_after_statement = self._refine_condition_after_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_expr_for_statement_with_expected = self._infer_expr_for_statement_with_expected  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_expr_for_statement = (
+            # 跨职责 host contract。
+            self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage]
+        )
+        check_bool_like = (
+            # 跨职责 host contract。
+            self._check_bool_like  # pyright: ignore[reportPrivateUsage]
+        )
+        refine_condition_after_statement = (
+            # 跨职责 host contract。
+            self._refine_condition_after_statement  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_expr_for_statement_with_expected = (
+            # 跨职责 host contract。
+            self._infer_expr_for_statement_with_expected  # pyright: ignore[reportPrivateUsage]
+        )
         condition_value, condition_env = infer_expr_for_statement(expr.condition, env)
         check_bool_like(condition_value, "conditional expression")
         true_env, false_env = refine_condition_after_statement(
@@ -475,9 +616,18 @@ class ExpectedExpressionAnalysis:
         env: TypeEnv,
         expected: str,
     ) -> tuple[AbstractValue, TypeEnv] | None:
-        field_access_receiver_expected_annotation = self._field_access_receiver_expected_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_expr_for_statement_with_expected = self._infer_expr_for_statement_with_expected  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        field_access_with_value = self._field_access_with_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        field_access_receiver_expected_annotation = (
+            # 跨职责 host contract。
+            self._field_access_receiver_expected_annotation  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_expr_for_statement_with_expected = (
+            # 跨职责 host contract。
+            self._infer_expr_for_statement_with_expected  # pyright: ignore[reportPrivateUsage]
+        )
+        field_access_with_value = (
+            # 跨职责 host contract。
+            self._field_access_with_value  # pyright: ignore[reportPrivateUsage]
+        )
         receiver_expected = field_access_receiver_expected_annotation(expr, env, expected)
         if receiver_expected is None:
             return None
@@ -493,17 +643,50 @@ class ExpectedExpressionAnalysis:
         env: TypeEnv,
         expected: str,
     ) -> str | None:
-        constructor_receiver_candidate_class_name = self._constructor_receiver_candidate_class_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        lookup_class_by_name = self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        class_type_name_has_explicit_args = self._class_type_name_has_explicit_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        lookup_field = self._lookup_field  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        annotation_contains_generic = self._annotation_contains_generic  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        annotation_members = self._annotation_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        resolve_import_alias_type = self._resolve_import_alias_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        bind_generic_annotation = self._bind_generic_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        check_class_type_arg_bounds = self._check_class_type_arg_bounds  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        closed_class_value_name = self._closed_class_value_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        canonical_class_value_name = self._canonical_class_value_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        constructor_receiver_candidate_class_name = (
+            # 跨职责 host contract。
+            self._constructor_receiver_candidate_class_name  # pyright: ignore[reportPrivateUsage]
+        )
+        lookup_class_by_name = (
+            # 跨职责 host contract。
+            self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage]
+        )
+        class_type_name_has_explicit_args = (
+            # 跨职责 host contract。
+            self._class_type_name_has_explicit_args  # pyright: ignore[reportPrivateUsage]
+        )
+        lookup_field = (
+            # 跨职责 host contract。
+            self._lookup_field  # pyright: ignore[reportPrivateUsage]
+        )
+        annotation_contains_generic = (
+            # 跨职责 host contract。
+            self._annotation_contains_generic  # pyright: ignore[reportPrivateUsage]
+        )
+        annotation_members = (
+            # 跨职责 host contract。
+            self._annotation_members  # pyright: ignore[reportPrivateUsage]
+        )
+        resolve_import_alias_type = (
+            # 跨职责 host contract。
+            self._resolve_import_alias_type  # pyright: ignore[reportPrivateUsage]
+        )
+        bind_generic_annotation = (
+            # 跨职责 host contract。
+            self._bind_generic_annotation  # pyright: ignore[reportPrivateUsage]
+        )
+        check_class_type_arg_bounds = (
+            # 跨职责 host contract。
+            self._check_class_type_arg_bounds  # pyright: ignore[reportPrivateUsage]
+        )
+        closed_class_value_name = (
+            # 跨职责 host contract。
+            self._closed_class_value_name  # pyright: ignore[reportPrivateUsage]
+        )
+        canonical_class_value_name = (
+            # 跨职责 host contract。
+            self._canonical_class_value_name  # pyright: ignore[reportPrivateUsage]
+        )
         class_name = constructor_receiver_candidate_class_name(expr.receiver, env)
         if class_name is None:
             return None
@@ -558,12 +741,30 @@ class ExpectedExpressionAnalysis:
     def _constructor_receiver_candidate_class_name(
         self: _ExpectedExpressionHost, receiver: Expr, env: TypeEnv
     ) -> str | None:
-        resolve_import_alias_name = self._resolve_import_alias_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        type_object_call_target = self._type_object_call_target  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        type_object_constructible_class_names = self._type_object_constructible_class_names  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_expected_binding_value_for_expr = self._static_expected_binding_value_for_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        is_type_object_value = self._is_type_object_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        type_object_value_name = self._type_object_value_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        resolve_import_alias_name = (
+            # 跨职责 host contract。
+            self._resolve_import_alias_name  # pyright: ignore[reportPrivateUsage]
+        )
+        type_object_call_target = (
+            # 跨职责 host contract。
+            self._type_object_call_target  # pyright: ignore[reportPrivateUsage]
+        )
+        type_object_constructible_class_names = (
+            # 跨职责 host contract。
+            self._type_object_constructible_class_names  # pyright: ignore[reportPrivateUsage]
+        )
+        static_expected_binding_value_for_expr = (
+            # 跨职责 host contract。
+            self._static_expected_binding_value_for_expr  # pyright: ignore[reportPrivateUsage]
+        )
+        is_type_object_value = (
+            # 跨职责 host contract。
+            self._is_type_object_value  # pyright: ignore[reportPrivateUsage]
+        )
+        type_object_value_name = (
+            # 跨职责 host contract。
+            self._type_object_value_name  # pyright: ignore[reportPrivateUsage]
+        )
         if isinstance(receiver, NewObject):
             return resolve_import_alias_name(receiver.class_name)
         if isinstance(receiver, Call):

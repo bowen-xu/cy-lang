@@ -6584,3 +6584,8 @@ variant address/copy boundary 已收口，完整 codegen facade/session 仍待�
 重复 Protocol，直接消费公开 `ContainerRuntimeHost`，并补齐 callback/overload/lookup override；目标 compileall、Ruff、
 BasedPyright `0/0/0`，container runtime structure `9 passed / 15 subtests`。class callback boundary 已收口，完整 codegen
 facade/session 仍待完成。
+
+2026-10-05 PRE-001 TypeFlow stop-iteration/expected-expression/placement batch：三个 TypeFlow 模块的跨职责 host-contract
+赋值统一为括号折行，保留窄的中文 protected-capability 说明；未改变 StopIteration、expected-expression 或 placement
+分派。目标模块 compileall、Ruff、BasedPyright `0/0/0`，TypeFlow 全量单元 `2129 passed / 383 subtests`；全仓 strict
+发现由 `4228` 降至 `4042`。剩余少量超长属性访问行与其他 typeflow/tools 长行按既定范围继续记录。

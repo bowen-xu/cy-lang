@@ -4700,3 +4700,7 @@ subscript 与 tuple-element address 窄 wrapper。未修改 tuple CFG、dynamic 
 2026-10-05 PRE-001 TypeFlow stop-iteration/initialization/numeric batch：三个 TypeFlow 模块的 host-contract 长赋值已
 按职责边界折行，并修复批量转换的注释位置；语义、StopIteration/初始化/numeric builtin 分派保持不变。目标
 compileall、Ruff、BasedPyright `0/0/0`，TypeFlow 全量单元 `2129 passed / 383 subtests`；全仓 strict 发现降至 `4,228`。
+
+2026-10-05 PRE-001 TypeFlow stop-iteration/expected-expression/placement batch：三个 TypeFlow 模块的 host-contract
+长赋值已按职责边界折行；未改变 StopIteration、expected-expression 或 placement 分派。目标 compileall、Ruff、BasedPyright
+`0/0/0`，TypeFlow 全量单元 `2129 passed / 383 subtests`；全仓 strict 发现降至 `4,042`。
