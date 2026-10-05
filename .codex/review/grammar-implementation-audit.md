@@ -15,6 +15,11 @@
 - `cyc/mir/list_membership.py` 新增显式 `ListMembershipLoweringHost` 与 `lower_list_membership(host, ...)`，`MirLowerer` 移除 `ListMembershipLoweringMixin` 继承并保留窄 wrapper；旧 mixin 只作为兼容入口，不再参与 composition-root MRO。
 - 目标 compileall、Ruff 与 compiler strict `613 modules / 0 findings` 通过，MIR membership 精准回归 `1 passed`，提交 `89596d62`；list scan 的 block、operand、terminator 和 list element compare 顺序保持不变。其余 lowering family 的完整迁移仍未完成。
 
+### 2026-10-05 PRE-002 MIR membership dispatch collaborator seam
+
+- `cyc/mir/membership.py` 新增显式 `MembershipExpressionLoweringHost`、`lower_membership_expr` 与 `lower_positive_membership_expr`；`MirLowerer` 移除 `MembershipExpressionLoweringMixin` 继承并保留窄 wrapper，兼容 mixin 不再参与 root MRO。
+- 目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`、compiler strict `613 modules / 0 findings`、feature ownership `0 findings`，MIR membership 精准回归 `1 passed`；not-in 反转及所有容器分派顺序保持不变，提交尚待独立登记。
+
 ### 2026-10-05 PRE-004 dict-view cleanup seam
 
 - `cyc/mir/dict_views.py` 将循环栈 cleanup 返回值显式消费，并用命名区分不参与 lowering 的 view type 参数；保留 dict view 借用、ownership、callable metadata 与 loop merge 顺序。

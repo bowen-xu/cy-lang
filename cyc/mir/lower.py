@@ -116,7 +116,11 @@ from cyc.mir.lowering_module_session import MirLoweringModuleSession
 from cyc.mir.lowering_session import MirLoweringSession
 from cyc.mir.lowering_session_facade import MirLoweringSessionFacade
 from cyc.mir.lvalues import LvalueLoweringMixin
-from cyc.mir.membership import MembershipExpressionLoweringMixin
+from cyc.mir.membership import (
+    MembershipExpressionLoweringHost,
+    lower_membership_expr,
+    lower_positive_membership_expr,
+)
 from cyc.mir.reflection import ReflectionLoweringMixin
 from cyc.mir.sequence_membership import (
     SequenceMembershipLoweringHost,
@@ -150,7 +154,6 @@ class MirLowerer(
     ExpressionLoweringMixin,
     FunctionLoweringMixin,
     GlobalVariableLoweringMixin,
-    MembershipExpressionLoweringMixin,
     LifetimeLoweringMixin,
     LoopLoweringMixin,
     LvalueLoweringMixin,
@@ -207,6 +210,21 @@ class MirLowerer(
 
         host = cast(ListMembershipLoweringHost, cast(object, self))
         return lower_list_membership(host, list_expr, needle_expr, list_type)
+
+    @override
+    def _lower_membership_expr(
+        self, expr: HirBinOp
+    ) -> tuple[MirVar, HirType]:
+        """通过显式 membership collaborator 分派 in/not-in。"""
+
+        host = cast(MembershipExpressionLoweringHost, cast(object, self))
+        return lower_membership_expr(host, expr)
+
+    def _lower_positive_membership_expr(self, expr: HirBinOp) -> MirVar:
+        """通过显式 membership collaborator lower 未取反分支。"""
+
+        host = cast(MembershipExpressionLoweringHost, cast(object, self))
+        return lower_positive_membership_expr(host, expr)
 
     def _lower_hash_container_contains(
         self,
