@@ -81,6 +81,94 @@ class _NamedCallEffectsHost(Protocol):
     _apply_type_object_method_call_effects: Callable[..., TypeEnv]
 
 
+def _apply_type_object_static_method_layers(
+    host: _NamedCallEffectsHost,
+    method_name: str,
+    receiver: AbstractValue,
+    positional_exprs: tuple[Expr, ...],
+    kwarg_exprs: tuple[tuple[str, Expr], ...],
+    args: list[AbstractValue],
+    kwargs: tuple[tuple[str, AbstractValue], ...],
+    env: TypeEnv,
+    *,
+    call_site: str | None,
+    stop_iteration_only: bool,
+) -> TypeEnv:
+    """遍历 type-object 的静态 method layers 并合并 summary effects。"""
+
+    type_object_value_members = host._type_object_value_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    type_object_dispatch_classes_for_target = host._type_object_dispatch_classes_for_target  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    lookup_method_layers = host._lookup_method_layers  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    substitute_method_for_receiver_type = host._substitute_method_for_receiver_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    method_expects_receiver = host._method_expects_receiver  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    complete_call_args = host._complete_call_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    complete_call_exprs = host._complete_call_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    function_call_narrowed_candidates = host._function_call_narrowed_candidates  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    specialize_function = host._specialize_function  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    record_generic_specialization = host._record_generic_specialization  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    method_specialization_owner = host._method_specialization_owner  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    method_key = host._method_key  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    function_may_raise_stop_iteration = host._function_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    solve_static_method_summary = host._solve_static_method_summary  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    apply_summary_effects = host._apply_summary_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    summaries = host._summaries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    current = TypeEnv.unreachable()
+    matched = False
+    for typ in type_object_value_members(receiver):
+        if typ.kind != TypeKind.TYPE_OBJECT or not typ.args:
+            continue
+        target = typ.args[0]
+        for class_def in type_object_dispatch_classes_for_target(target):
+            for method_owner, methods in lookup_method_layers(class_def, method_name):
+                layer_matched = False
+                for method in methods:
+                    method = substitute_method_for_receiver_type(method, target, method_owner)
+                    if method_expects_receiver(method):
+                        continue
+                    ordered = complete_call_args(method.params, args, kwargs, env)
+                    ordered_exprs = complete_call_exprs(
+                        method.params, positional_exprs, kwarg_exprs
+                    )
+                    if ordered is None or ordered_exprs is None:
+                        continue
+                    for narrowed_args in function_call_narrowed_candidates(
+                        method, ordered, ordered_exprs, env
+                    ):
+                        specialized = specialize_function(method, narrowed_args)
+                        record_generic_specialization(
+                            method,
+                            specialized,
+                            narrowed_args,
+                            owner_name=method_specialization_owner(method_owner, method),
+                        )
+                        key = method_key(method_owner, specialized, narrowed_args)
+                        summary = summaries.get(key)
+                        if stop_iteration_only and not function_may_raise_stop_iteration(
+                            specialized
+                        ):
+                            continue
+                        if summary is None:
+                            _ = solve_static_method_summary(
+                                method_owner, specialized, narrowed_args
+                            )
+                            summary = summaries.get(key)
+                        if summary is None:
+                            continue
+                        branch = apply_summary_effects(
+                            summary,
+                            ordered_exprs,
+                            narrowed_args,
+                            env,
+                            materialization_site=call_site,
+                        )
+                        current = current.join(branch, max_members=host.max_variant_members)
+                        matched = True
+                        layer_matched = True
+                if layer_matched:
+                    break
+    return current if matched else env
+
+
 class NamedCallEffects:
     """应用 named、external 和 type-object call effects。"""
 
@@ -406,24 +494,8 @@ class NamedCallEffects:
         infer_builtin_method = self._infer_builtin_method  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         normalize_builtin_method_expr_kwargs = self._normalize_builtin_method_expr_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         apply_builtin_method_iterable_consumption_effects = (
-            self._apply_builtin_method_iterable_consumption_effects
-        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        type_object_value_members = self._type_object_value_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        type_object_dispatch_classes_for_target = self._type_object_dispatch_classes_for_target  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        lookup_method_layers = self._lookup_method_layers  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        substitute_method_for_receiver_type = self._substitute_method_for_receiver_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        method_expects_receiver = self._method_expects_receiver  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        complete_call_args = self._complete_call_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        complete_call_exprs = self._complete_call_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        function_call_narrowed_candidates = self._function_call_narrowed_candidates  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        specialize_function = self._specialize_function  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        record_generic_specialization = self._record_generic_specialization  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        method_specialization_owner = self._method_specialization_owner  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        method_key = self._method_key  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        function_may_raise_stop_iteration = self._function_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        solve_static_method_summary = self._solve_static_method_summary  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_summary_effects = self._apply_summary_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        summaries = self._summaries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            self._apply_builtin_method_iterable_consumption_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        )
         try:
             builtin_args = normalize_builtin_method_kwargs(method_name, receiver, args, kwargs)
             if builtin_args is not None:
@@ -447,58 +519,15 @@ class NamedCallEffects:
                     )
         except TypeFlowError:
             return env
-        current = TypeEnv.unreachable()
-        matched = False
-        for typ in type_object_value_members(receiver):
-            if typ.kind != TypeKind.TYPE_OBJECT or not typ.args:
-                continue
-            target = typ.args[0]
-            for class_def in type_object_dispatch_classes_for_target(target):
-                for method_owner, methods in lookup_method_layers(class_def, method_name):
-                    layer_matched = False
-                    for method in methods:
-                        method = substitute_method_for_receiver_type(method, target, method_owner)
-                        if method_expects_receiver(method):
-                            continue
-                        ordered = complete_call_args(method.params, args, kwargs, env)
-                        ordered_exprs = complete_call_exprs(
-                            method.params, positional_exprs, kwarg_exprs
-                        )
-                        if ordered is None or ordered_exprs is None:
-                            continue
-                        for narrowed_args in function_call_narrowed_candidates(
-                            method, ordered, ordered_exprs, env
-                        ):
-                            specialized = specialize_function(method, narrowed_args)
-                            record_generic_specialization(
-                                method,
-                                specialized,
-                                narrowed_args,
-                                owner_name=method_specialization_owner(method_owner, method),
-                            )
-                            key = method_key(method_owner, specialized, narrowed_args)
-                            summary = summaries.get(key)
-                            if stop_iteration_only and not function_may_raise_stop_iteration(
-                                specialized
-                            ):
-                                continue
-                            if summary is None:
-                                _ = solve_static_method_summary(
-                                    method_owner, specialized, narrowed_args
-                                )
-                                summary = summaries.get(key)
-                            if summary is None:
-                                continue
-                            branch = apply_summary_effects(
-                                summary,
-                                ordered_exprs,
-                                narrowed_args,
-                                env,
-                                materialization_site=call_site,
-                            )
-                            current = current.join(branch, max_members=self.max_variant_members)
-                            matched = True
-                            layer_matched = True
-                    if layer_matched:
-                        break
-        return current if matched else env
+        return _apply_type_object_static_method_layers(
+            self,
+            method_name,
+            receiver,
+            positional_exprs,
+            kwarg_exprs,
+            args,
+            kwargs,
+            env,
+            call_site=call_site,
+            stop_iteration_only=stop_iteration_only,
+        )
