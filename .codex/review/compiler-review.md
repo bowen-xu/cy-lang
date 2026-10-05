@@ -4169,3 +4169,11 @@ compileall、Ruff 通过，MIR lower dependency/EH/expression 回归 `160 passed
 dict view 的 block CFG、key/value comparison、tuple address materialization、cleanup 与 ABI metadata 行为保持不变。目标
 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，membership/TypeFlow 精准回归 `86 passed`。dict-view
 loop/lifecycle 与其他 lowering family 仍列为未完成。
+
+### 2026-10-05 PRE-004 LLVM instruction-dispatch direct-MRO closure
+
+`LLVMInstructionDispatchOrchestrator` 现在由 `LLVMCodeGen` 显式持有，root 仅保留窄的 `_translate_instr` wrapper，
+并移除 `LLVMInstructionDispatchMixin` 直接继承。这样 instruction dispatch 的状态/行为边界由显式 collaborator 表达，
+不改变 MIR opcode 分派顺序、TRAP/THROW/BITCAST、vref fallback、zero-cost EH、container 或 native ABI。
+验证：目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`；相关 codegen/EH/ABI 回归
+`212 passed / 3 subtests`。其余 LLVMCodeGen session/collaborator 迁移仍列为未完成。

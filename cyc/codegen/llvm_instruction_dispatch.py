@@ -22,7 +22,6 @@ from cyc.mir.ir import MirInstr, Opcode
 
 __all__: list[str] = [
     "LLVMInstructionDispatchHost",
-    "LLVMInstructionDispatchMixin",
     "LLVMInstructionDispatchOrchestrator",
 ]
 
@@ -259,13 +258,3 @@ class LLVMInstructionDispatchOrchestrator:
             raise NotImplementedError(
                 f"Unsupported MIR opcode during LLVM codegen: {instr.opcode}"
             )
-
-
-class LLVMInstructionDispatchMixin:
-    """兼容 façade，委托 instruction dispatch 协作者。"""
-
-    def _translate_instr(
-        self: LLVMInstructionDispatchHost,
-        instr: MirInstr,
-    ) -> None:
-        LLVMInstructionDispatchOrchestrator(self).translate_instr(instr)

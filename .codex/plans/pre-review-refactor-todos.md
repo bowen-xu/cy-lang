@@ -4,6 +4,11 @@
 > （98.4%），剩余 5 项仍是 `cyc/` 签名/Unknown、MirLowerer 完整 session、composition-root facade、职责闭包边界和
 > 手写 Python 全量 BasedPyright 门禁。手写 codegen 当前为 `0 errors / 0 warnings`；生成 Unicode 数据的两条提示不计入。
 
+> 本轮进一步将 `LLVMInstructionDispatchMixin` 从 `LLVMCodeGen` 直接继承链移出：root 现在持有
+> `LLVMInstructionDispatchOrchestrator` 并保留一个显式 `_translate_instr` wrapper；opcode 顺序、feature host 分派、
+> zero-cost EH、container/vref/native ABI 行为不变。目标 compileall、Ruff、BasedPyright `0/0/0`，相关 codegen/EH/ABI
+> 回归 `212 passed / 3 subtests`。这关闭了 instruction-dispatch 的直接 MRO 耦合，但不等价于三大 composition root 全量迁移。
+
 > 本批完成 `MirExceptionLoweringState` 的 session ownership 与 facade/property contract 对齐；MIR/EH 相关单测
 > `201 passed / 84 subtests`，exception integration `288 passed / 39 subtests`，目标 compileall、Ruff、BasedPyright
 > 均为 `0/0/0`。未改变 raise/catch/finally、zero-cost EH、payload ownership、cleanup 或 ABI；完整 MirLowerer
@@ -591,7 +596,8 @@ composition-root 收口重新纳入待办；先以窄类型边界和结构门禁
 - [x] `LLVMCodeGen` module orchestration 增量：将 MIR metadata/声明准备与 module-level ABI index/manifest 发射拆为
   `_prepare_module_declarations`、`_emit_module_abi_indexes`；`generate()` 仅保留声明、body、index 三阶段顺序。
 - [x] `LLVMCodeGen` instruction dispatch 增量：将 MIR opcode 到 feature host 的委派迁入
-  `cyc/codegen/llvm_instruction_dispatch.py`；root 仅保留 session/module 编排，zero-cost EH、container、vref 与
+  `cyc/codegen/llvm_instruction_dispatch.py`；root 持有显式 `LLVMInstructionDispatchOrchestrator` 并仅保留
+  `_translate_instr` wrapper，移除 `LLVMInstructionDispatchMixin` 直接 MRO 耦合；zero-cost EH、container、vref 与
   native ABI 行为保持不变。
 - [x] codegen memory `SLICE_NEW` metadata 已将动态 operand 收窄为 `MirVar`，并显式消费 MIR binding 返回值；目标 BasedPyright、Ruff、compileall 通过，memory/native structure 回归 `18 passed / 8 subtests`，提交 `59cf7d39`。
 - [x] vref wrapper codegen 的 `_ret_void`、`_ret` 与 `_store` 结果已显式消费；目标 BasedPyright、Ruff、compileall 通过，vref wrapper/table structure 回归 `16 passed / 38 subtests`，提交 `07564aa3`。

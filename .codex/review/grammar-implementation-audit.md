@@ -4674,3 +4674,9 @@ BasedPyright `0 errors / 0 warnings / 0 notes`，受影响 codegen/MIR cleanup/E
 窄 wrapper，并补充 MRO/owner 结构门禁。未修改 dict-view block CFG、key/value comparison、tuple address materialization、
 cleanup 或 ABI metadata。目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，membership/TypeFlow 精准
 回归 `86 passed`。
+
+2026-10-05 PRE-004 LLVM instruction-dispatch direct-MRO closure：`LLVMCodeGen` 现在显式持有
+`LLVMInstructionDispatchOrchestrator`，仅保留 `_translate_instr` wrapper，并移除 `LLVMInstructionDispatchMixin` 直接
+继承；MIR opcode 顺序、TRAP/THROW/BITCAST、vref fallback、zero-cost EH、container 与 native ABI 边界保持不变。目标
+compileall、Ruff、BasedPyright `0/0/0`，相关 codegen/EH/ABI 回归 `212 passed / 3 subtests`。剩余
+LLVMCodeGen session/collaborator 全量迁移仍列为未完成。

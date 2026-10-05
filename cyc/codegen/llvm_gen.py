@@ -40,7 +40,10 @@ from cyc.codegen.global_codegen import (
 from cyc.codegen.global_codegen_host import GlobalCodegenHost
 from cyc.codegen.inline_builtins import InlineBuiltinCodegenMixin
 from cyc.codegen.ir_backend_provider import IRBackendProvider
-from cyc.codegen.llvm_instruction_dispatch import LLVMInstructionDispatchMixin
+from cyc.codegen.llvm_instruction_dispatch import (
+    LLVMInstructionDispatchHost,
+    LLVMInstructionDispatchOrchestrator,
+)
 from cyc.codegen.memory import MemoryCodegenMixin
 from cyc.codegen.module_orchestration import CodegenModuleOrchestrator
 from cyc.codegen.numeric import NumericCodegenMixin
@@ -60,6 +63,7 @@ from cyc.hir.nodes import HirClass, HirProtocol, HirType
 from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.ir import (
     MirGlobalVar,
+    MirInstr,
     MirModule,
 )
 from cyc.mir.module_abi import ClassCallableFieldStorageMetadata
@@ -73,7 +77,6 @@ __all__: list[str] = ["LLVMCodeGen"]
 class LLVMCodeGen(  # pyright: ignore[reportIncompatibleMethodOverride]
     CodegenSessionFacade,
     ABC,
-    LLVMInstructionDispatchMixin,
     CallCodegenMixin,
     ContainerCodegenMixin,
     ContainerCleanupCodegenMixin,
@@ -99,6 +102,7 @@ class LLVMCodeGen(  # pyright: ignore[reportIncompatibleMethodOverride]
     _llvm_module: object
     _session: CodegenSession
     _module_orchestrator: CodegenModuleOrchestrator
+    _instruction_dispatch_orchestrator: LLVMInstructionDispatchOrchestrator
     _int64: object
     _int32: object
     _int16: object
@@ -142,6 +146,9 @@ class LLVMCodeGen(  # pyright: ignore[reportIncompatibleMethodOverride]
             self,
             cast(FunctionCodegenHost, cast(object, self)),
         )
+        self._instruction_dispatch_orchestrator = LLVMInstructionDispatchOrchestrator(
+            cast(LLVMInstructionDispatchHost, cast(object, self))
+        )
 
         # 第二步：先创建 primitive 类型作为 runtime ABI 叶节点。
         self._initialize_primitive_types()
@@ -155,6 +162,11 @@ class LLVMCodeGen(  # pyright: ignore[reportIncompatibleMethodOverride]
         """通过 runtime extern collaborator 声明 ABI symbols。"""
 
         declare_externs(cast(ExternDeclCodegenHost, cast(object, self)))
+
+    def _translate_instr(self, instr: MirInstr) -> None:
+        """通过显式 instruction-dispatch collaborator 翻译一条 MIR 指令。"""
+
+        self._instruction_dispatch_orchestrator.translate_instr(instr)
 
     def _llvm_type_name(self, name: str) -> object:
         """返回 grounded type 对应的 LLVM 类型。"""
