@@ -299,33 +299,9 @@ class ExpressionInferenceMixin(_ExpressionInferenceHostBase):
         if expr.op in ("and", "or"):
             return HirPrimitiveType(kind=PrimitiveKind.BOOL)
 
-        if isinstance(lt, HirRefType) or isinstance(rt, HirRefType):
-            if (
-                isinstance(lt, HirRefType)
-                and isinstance(rt, HirPrimitiveType)
-                and rt.kind == PrimitiveKind.INT64
-                and expr.op in ("+", "-")
-            ):
-                return lt
-            if (
-                isinstance(lt, HirRefType)
-                and isinstance(rt, HirRefType)
-                and expr.op == "-"
-            ):
-                if self._resolve_type(lt.inner) != self._resolve_type(rt.inner):
-                    raise self._type_error_cls(
-                        f"Cannot subtract refs with different element types: {lt} - {rt}"
-                    )
-                return HirPrimitiveType(kind=PrimitiveKind.INT64)
-            raise self._type_error_cls(
-                f"Unsupported ref pointer operator {lt} {expr.op} {rt}"
-            )
-        if isinstance(lt, (HirCrefType, HirVrefType)) or isinstance(
-            rt, (HirCrefType, HirVrefType)
-        ):
-            raise self._type_error_cls(
-                f"Unsupported pointer operator {lt} {expr.op} {rt}"
-            )
+        pointer_type = self._pointer_binop_type(expr, lt, rt)
+        if pointer_type is not None:
+            return pointer_type
 
         resolved_left = self._resolve_type(lt)
         resolved_right = self._resolve_type(rt)
@@ -382,6 +358,40 @@ class ExpressionInferenceMixin(_ExpressionInferenceHostBase):
 
         # Fallback: return left type
         return lt
+
+    def _pointer_binop_type(
+        self, expr: HirBinOp, left_type: HirType, right_type: HirType
+    ) -> HirType | None:
+        """解析 ref/cref/vref 二元运算并隔离指针错误边界。"""
+
+        if isinstance(left_type, HirRefType) or isinstance(right_type, HirRefType):
+            if (
+                isinstance(left_type, HirRefType)
+                and isinstance(right_type, HirPrimitiveType)
+                and right_type.kind == PrimitiveKind.INT64
+                and expr.op in ("+", "-")
+            ):
+                return left_type
+            if (
+                isinstance(left_type, HirRefType)
+                and isinstance(right_type, HirRefType)
+                and expr.op == "-"
+            ):
+                if self._resolve_type(left_type.inner) != self._resolve_type(right_type.inner):
+                    raise self._type_error_cls(
+                        f"Cannot subtract refs with different element types: {left_type} - {right_type}"
+                    )
+                return HirPrimitiveType(kind=PrimitiveKind.INT64)
+            raise self._type_error_cls(
+                f"Unsupported ref pointer operator {left_type} {expr.op} {right_type}"
+            )
+        if isinstance(left_type, (HirCrefType, HirVrefType)) or isinstance(
+            right_type, (HirCrefType, HirVrefType)
+        ):
+            raise self._type_error_cls(
+                f"Unsupported pointer operator {left_type} {expr.op} {right_type}"
+            )
+        return None
 
     @override
     def _comparison_binop_type(
