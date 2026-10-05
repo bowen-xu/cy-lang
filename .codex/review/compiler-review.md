@@ -4338,3 +4338,9 @@ collaborator 迁移与 PRE-013 最终门禁仍未完成。
 root 改为公开 dispatch，移除五处 suppression。目标 compileall、Ruff、BasedPyright 与 strict coding-standard 均为 0；MIR
 lower dependency/capability 回归 `15 passed / 11 subtests`。该批次只修正职责边界，未改变 tuple comparison CFG、ownership、
 MIR/LLVM ABI 或 LLJIT/native IR；全量 unit 需从修复点重新验证。
+
+### 2026-10-05 PRE-013 unit tail compatibility repair
+
+后半段 unit 在结构门禁修复后发现旧测试通过 `cyc.hir.modules.TypeInferrer` 注入 patch seam；semantic-analysis 迁移已保留该模块级
+兼容导出，单项复现与后半段重跑均通过，最终结果为 `2660 passed / 790 subtests`。该别名只恢复公共测试/扩展注入边界，不改变
+`new_type_inferrer()` 工厂、推导顺序或 HIR 行为；统一入口全量 unit 与 PRE-013 ABI/LLJIT/native 仍待最终重跑。

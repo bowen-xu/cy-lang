@@ -4790,3 +4790,7 @@ container、vref、ABI 与 LLJIT backend 回归 `1090 passed / 146 subtests`；�
 `TupleLoweringOrchestrator` 的公开职责入口并删除 root 内的 pyright suppression。compileall、Ruff、BasedPyright、strict audit
 均通过，MIR lower dependency/capability `15 passed / 11 subtests`；不改变 tuple 语义、cleanup/ownership 或 ABI。全量 unit 首次
 长跑的失败项已定位并修复，完整重跑仍待执行。
+
+2026-10-05 PRE-013 unit tail compatibility repair：后半段 unit 重跑 `2660 passed / 790 subtests`。期间定位到
+`cyc.hir.modules.TypeInferrer` 旧 patch seam 缺失，已恢复兼容导出；不改变 semantic-analysis factory、HIR 推导顺序或语法单元
+行为。前半段与后半段证据均已记录，但统一入口全量 unit 和最终 ABI/LLJIT/native 门禁仍未宣称完成。

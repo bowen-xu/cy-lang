@@ -10,6 +10,10 @@
 > Python strict 均为 0；MIR lower dependency/capability 回归 `15 passed / 11 subtests`。全量 unit 尚需从该修复点重新验证，
 > 不把首次长跑误记为全绿。
 
+> 追加验证快照（2026-10-05）：修复旧 `cyc.hir.modules.TypeInferrer` patch seam 后，从 MIR lower 失败点起的后半段
+> unit `2660 passed / 790 subtests`；保留 TypeInferrer 兼容导出，不改变 semantic-analysis factory 或推导顺序。前半段
+> 首次长跑已有 `1922 passed / 1367 subtests` 证据，仍需一次统一入口全量重跑作为最终 PRE-013 证据。
+
 > 本轮进一步将 `LLVMInstructionDispatchMixin` 从 `LLVMCodeGen` 直接继承链移出：root 现在持有
 > `LLVMInstructionDispatchOrchestrator` 并保留一个显式 `_translate_instr` wrapper；opcode 顺序、feature host 分派、
 > zero-cost EH、container/vref/native ABI 行为不变。目标 compileall、Ruff、BasedPyright `0/0/0`，相关 codegen/EH/ABI
