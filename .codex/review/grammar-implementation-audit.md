@@ -33,7 +33,7 @@
 ### 2026-10-05 PRE-010 TypeFlow callable StopIteration method seam
 
 - `typeflow/engine_callable_stop_iteration.py` 将 union receiver 上的 builtin fallback 与用户 method-layer dispatch 抽为 `_user_method_layers_may_raise_stop_iteration`；外层保留表达式/参数推导、type-object fast path 和统一结果判定。
-- 目标 compileall、Ruff、BasedPyright 均通过，method/type-object StopIteration 精准回归 `13 passed / 38 subtests`，TypeFlow 全量 `2129 passed / 383 subtests`；本批次不改变 overload applicability、interface receiver 或 StopIteration effect 传播，改动尚待独立提交。
+- 目标 compileall、Ruff、BasedPyright 均通过，method/type-object StopIteration 精准回归 `13 passed / 38 subtests`，TypeFlow 全量 `2129 passed / 383 subtests`；本批次不改变 overload applicability、interface receiver 或 StopIteration effect 传播，提交 `516b4668`。
 
 ### 2026-10-05 PRE-004 dict-view cleanup seam
 

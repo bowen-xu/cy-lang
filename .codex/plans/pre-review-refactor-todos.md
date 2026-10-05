@@ -24,7 +24,7 @@
 
 > 追加快照（2026-10-05）：TypeFlow aggregate builtin 的单 iterable `min/max` 分支已抽为 `_infer_single_iterable_min_max_call`，保留静态 entries、prefix/tail、key/default、orderability 和 empty iterable 错误边界；目标 compileall、Ruff、BasedPyright 通过，精准回归 `3 passed / 12 subtests`，TypeFlow 全量 `2129 passed / 383 subtests`，提交 `a758d6f4`，整体待办仍为 `302 / 310`。
 
-> 追加快照（2026-10-05）：TypeFlow callable StopIteration 的 union method dispatch 已抽为 `_user_method_layers_may_raise_stop_iteration`，保留 builtin fallback、readonly/iterable consumption、static/receiver method、interface receiver、narrowing 与 StopIteration 短路；目标 compileall、Ruff、BasedPyright 通过，精准回归 `13 passed / 38 subtests`，TypeFlow 全量 `2129 passed / 383 subtests`，整体待办仍为 `302 / 310`。
+> 追加快照（2026-10-05）：TypeFlow callable StopIteration 的 union method dispatch 已抽为 `_user_method_layers_may_raise_stop_iteration`，保留 builtin fallback、readonly/iterable consumption、static/receiver method、interface receiver、narrowing 与 StopIteration 短路；目标 compileall、Ruff、BasedPyright 通过，精准回归 `13 passed / 38 subtests`，TypeFlow 全量 `2129 passed / 383 subtests`，提交 `516b4668`，整体待办仍为 `302 / 310`。
 
 > 收口修正（2026-10-05）：调用展开计数器已改为显式 host collaborator，移除一处 pyright suppression；TypeFlow 方法依赖测试已对齐解耦后的非空图契约。两项精准回归 `12 passed / 42 subtests`，但最终全量门禁仍未完成。
 
