@@ -3800,3 +3800,10 @@ external dependency 分析语义。目标 compileall、Ruff、BasedPyright `0 er
 host contract 说明，消除 14 条 protected-use warning；不改变静态 `isinstance`、variant narrowing 或运行时接口判断语义。
 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，MIR/EH/control-flow 回归 `152 passed / 2 subtests` 通过，
 提交 `be8cf382`；其余 MIR warning、lowering session 和 composition-root 解耦仍未完成。
+
+### 2026-10-05 PRE-002 MIR destructure/reference host edges
+
+为 `assignment_destructure_and_refs.py` 的 tuple temporary、target storage、store 与 ref GEP 写入补充最小范围的跨职责
+host contract 说明，消除 17 条 protected-use warning；不改变 tuple ownership、引用算术或 assignment ABI。compileall、Ruff、
+BasedPyright `0 errors / 0 warnings / 0 notes` 与 assignment/lvalue 结构测试 `9 passed` 通过，提交 `331e11eb`；其余 MIR
+warning、lowering session 和 composition-root 解耦仍未完成。
