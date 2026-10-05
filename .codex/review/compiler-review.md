@@ -4547,3 +4547,9 @@ constructor unwind、zero-cost cleanup、payload ownership 或 MIR/LLVM ABI。
 经 root 的公开 mixin 入口反向回跳；兼容 mixin 仍保留以承载其内部 cleanup、constructor 和依赖闭包算法。目标 compileall、Ruff、
 BasedPyright error gate 通过，scope/heap-lifecycle 回归 `282 passed`；全量静态快照保持 `1026 files / 0 errors / 1597 warnings`，
 未改变全局初始化顺序、变量 ownership、zero-cost cleanup 或 ABI。
+
+### 2026-10-06 PRE-013 full-unit gate observation
+
+重新启动统一入口 `tests/unit` 全量门禁；进程保持运行约 3 分钟但无任何 pytest 输出，按既有无输出长测风险主动中止，结果记为
+未验证而非通过。随后结构门禁子集通过 `24 passed / 11 subtests`，scope/heap-lifecycle 相关回归通过 `282 passed`；因此最终
+全量 unit 绿证据、完整 integration/ABI/LLJIT-native 快照仍保持未完成状态。
