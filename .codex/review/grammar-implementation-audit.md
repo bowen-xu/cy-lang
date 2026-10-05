@@ -4339,3 +4339,9 @@ callable-id/lambda invoke 的候选遍历、参数补全、specialization、summ
 generic bindings、IR annotation、field/index/global/return-field write metadata 的替换顺序保持不变。目标静态检查通过，
 variant/generic 精准回归 `234 passed / 225 subtests`、完整 TypeFlow `2129 passed / 383 subtests` 通过，提交 `697a5e2d`。
 该批次不代表剩余 TypeFlow 大方法或 composition-root 解耦完成。
+### 2026-10-05 PRE-010 TypeFlow builtin call dispatch
+
+无关键字 builtin 的 type/hasattr/isinstance/issubclass/callable/hash/repr/len/map/filter 分派已迁为显式协作者；
+`_infer_call_named` 保留 user function、type-object、keyword normalization 和 unknown external 边界。目标静态检查通过，
+builtin/named 精准回归 `429 passed / 244 subtests`、完整 TypeFlow `2129 passed / 383 subtests` 通过，提交 `5ae6895f`。
+该批次不代表剩余 TypeFlow 大方法或 composition-root 解耦完成。

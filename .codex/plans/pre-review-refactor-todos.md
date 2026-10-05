@@ -6205,3 +6205,8 @@ PRE-010 其余 summary/builtin 大方法、三大 composition root 解耦和 PRE
 global/return-field write metadata 的替换顺序。目标 compileall、Ruff、BasedPyright 无新增 warning，variant/generic 精准回归
 `234 passed / 225 subtests`，完整 TypeFlow `2129 passed / 383 subtests`，提交 `697a5e2d`。其余 TypeFlow summary/builtin
 大方法、composition root 解耦和 PRE-013 最终门禁仍未完成。
+2026-10-05 PRE-010 TypeFlow builtin call dispatch：将 `_infer_call_named` 的无关键字 builtin 分派抽为
+`_infer_builtin_call_without_kwargs`，入口保留 user function、type-object、keyword normalization 与 unknown external
+边界，保持 type/hasattr/isinstance/issubclass/callable/hash/repr/len/map/filter 的检查和 fallback 顺序。目标 compileall、
+Ruff、BasedPyright 无新增 warning，builtin/named 精准回归 `429 passed / 244 subtests`，完整 TypeFlow `2129 passed /
+383 subtests`，提交 `5ae6895f`。其余 TypeFlow summary/builtin 大方法、composition root 解耦和 PRE-013 最终门禁仍未完成。

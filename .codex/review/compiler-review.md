@@ -3705,3 +3705,9 @@ callable-storage fallback 与最终环境合并，未改变调用顺序或所有
 保持 generic bindings、IR annotation、field/index/global/return-field write metadata 的顺序和结果。目标 compileall、Ruff、
 BasedPyright 无新增 warning，variant/generic 精准回归 `234 passed / 225 subtests`，完整 TypeFlow `2129 passed / 383 subtests`，
 提交 `697a5e2d`；TypeFlow 其他 summary/builtin 大方法、composition root 解耦和 PRE-013 最终门禁仍未完成。
+### 2026-10-05 PRE-010 TypeFlow builtin call dispatch
+
+`_infer_call_named` 的无关键字 builtin 分派已隔离为 `_infer_builtin_call_without_kwargs`，入口保留 user function、
+type-object、keyword normalization 与 unknown external 边界，检查和 fallback 顺序不变。目标 compileall、Ruff、BasedPyright
+无新增 warning，builtin/named 精准回归 `429 passed / 244 subtests`，完整 TypeFlow `2129 passed / 383 subtests`，提交
+`5ae6895f`；其余 TypeFlow 大方法、composition root 解耦和 PRE-013 最终门禁仍未完成。
