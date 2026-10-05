@@ -4441,3 +4441,9 @@ cleanup/EH 精准回归 `37 passed / 54 subtests`，reflection integration `96 p
 `ReflectionLoweringMixin`，root 仅保留三个公开 reflection dispatch wrapper。同步收窄 vref clean-ABI 方法的实际
 `HirFunction` contract，并对齐 expression host stub 参数名，使 MIR BasedPyright 保持 `0 errors`。compileall、Ruff、
 coding-standard strict、compiler dependency/feature ownership 均通过；MIR 精准集成 `133 passed / 54 subtests`。
+### 2026-10-06 PRE-001 residual compiler contract cleanup
+
+收口 grounding registry 的显式集合/属性类型与无返回值注册调用，给 legacy LLVM cleanup shim 增加窄 engine-like Protocol，
+将 CLI facade 的动态 global 返回值收窄为 `object`，并移除 `LLVMCodeGen` 已无实际作用的 `ABC`/abstract-instantiation
+suppression。相关 compiler/grounding/CLI/codegen 目标 compileall、Ruff、BasedPyright 均为 0；支持 runtime、backend provider、
+codegen type identity、lljit-status 回归 `40 passed / 8 subtests`。全仓 coding-standard 仍为 `1008 modules / 0 findings`。

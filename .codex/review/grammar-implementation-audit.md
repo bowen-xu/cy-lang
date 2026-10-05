@@ -4860,3 +4860,6 @@ ANTLR 解析、HIR 节点构造顺序或语义行为；builder 的 Unknown 警�
 行为只经显式 orchestrator/root wrapper 进入；vref clean-ABI host contract 与 expression stub 参数名同步收窄。compileall、
 Ruff、coding-standard strict、dependency/ownership gate 全绿，MIR/reflection 精准回归 `133 passed / 54 subtests`。其余
 lowering family 的 session/collaborator 迁移仍未完成。
+2026-10-06 PRE-001 residual compiler contracts：grounding/legacy shim/CLI/codegen 的剩余非 MIR 静态诊断已收口，未改变
+primitive registry、legacy cleanup、CLI schema 或 LLVM/native ABI。目标 BasedPyright/Ruff/compileall 全绿，相关回归
+`40 passed / 8 subtests`；MIR protected-use 库存仍单独记录为架构债务。
