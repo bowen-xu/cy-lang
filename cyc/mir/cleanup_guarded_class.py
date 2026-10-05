@@ -23,17 +23,25 @@ class CleanupGuardedClassLoweringMixin:
         self: CleanupLoweringContext,
         variable_name: str,
     ) -> MirVar | None:
-        for index in range(len(self._cleanup_vars) - 1, -1, -1):
-            entry = self._cleanup_vars[index]
+        # 跨职责 host contract。
+        cleanup_vars = self._cleanup_vars  # pyright: ignore[reportPrivateUsage]
+        for index in range(len(cleanup_vars) - 1, -1, -1):
+            entry = cleanup_vars[index]
             if entry.kind != "class" or entry.variable_name != variable_name:
                 continue
             metadata = required_class_cleanup_metadata(entry)
             if metadata.initialized_flag is not None:
                 return metadata.initialized_flag
 
-            flag = self._alloc_bool(f"{variable_name}_initialized")
-            self._store_class_cleanup_initialized_flag(flag, True)
-            self._cleanup_vars[index] = CleanupEntry(
+            # 跨职责 host contract。
+            flag = self._alloc_bool(  # pyright: ignore[reportPrivateUsage]
+                f"{variable_name}_initialized"
+            )
+            # 跨职责 host contract。
+            self._store_class_cleanup_initialized_flag(  # pyright: ignore[reportPrivateUsage]
+                flag, True
+            )
+            cleanup_vars[index] = CleanupEntry(
                 kind="class",
                 variable_name=variable_name,
                 metadata=ClassCleanupMetadata(
@@ -48,26 +56,42 @@ class CleanupGuardedClassLoweringMixin:
         self: CleanupLoweringContext,
         variable_name: str,
     ) -> MirVar | None:
-        for entry in reversed(self._cleanup_vars):
+        # 跨职责 host contract。
+        cleanup_vars = self._cleanup_vars  # pyright: ignore[reportPrivateUsage]
+        for entry in reversed(cleanup_vars):
             if entry.variable_name != variable_name:
                 continue
-            allocation = self._alloc_for_name(variable_name)
-            if self._cleanup_owner_moved(entry.kind, allocation):
+            # 跨职责 host contract。
+            allocation = self._alloc_for_name(  # pyright: ignore[reportPrivateUsage]
+                variable_name
+            )
+            # 跨职责 host contract。
+            if self._cleanup_owner_moved(  # pyright: ignore[reportPrivateUsage]
+                entry.kind, allocation
+            ):
                 return None
             if entry.kind != "class":
-                self._emit_cleanup_entry(entry)
+                # 跨职责 host contract。
+                self._emit_cleanup_entry(  # pyright: ignore[reportPrivateUsage]
+                    entry
+                )
                 return None
 
             metadata = required_class_cleanup_metadata(entry)
             if metadata.initialized_flag is None:
-                self._emit_class_destructor(variable_name, metadata.class_name)
+                # 跨职责 host contract。
+                self._emit_class_destructor(  # pyright: ignore[reportPrivateUsage]
+                    variable_name, metadata.class_name
+                )
                 return None
-            self._emit_guarded_class_destructor(
+            # 跨职责 host contract。
+            self._emit_guarded_class_destructor(  # pyright: ignore[reportPrivateUsage]
                 variable_name,
                 metadata.class_name,
                 metadata.initialized_flag,
             )
-            self._store_class_cleanup_initialized_flag(
+            # 跨职责 host contract。
+            self._store_class_cleanup_initialized_flag(  # pyright: ignore[reportPrivateUsage]
                 metadata.initialized_flag,
                 False,
             )
@@ -75,7 +99,10 @@ class CleanupGuardedClassLoweringMixin:
         return None
 
     def _mark_cleanup_owner_reinitialized(self: CleanupLoweringContext, variable_name: str) -> None:
-        allocation = self._alloc_for_name(variable_name)
+        # 跨职责 host contract。
+        allocation = self._alloc_for_name(  # pyright: ignore[reportPrivateUsage]
+            variable_name
+        )
         if allocation is not None:
             allocation.reset_cleanup_ownership_transfers()
 
@@ -86,7 +113,9 @@ class CleanupGuardedClassLoweringMixin:
     ) -> None:
         if flag is None:
             return
-        current_block = required_current_block(self._current_block)
+        current_block = required_current_block(
+            self._current_block  # pyright: ignore[reportPrivateUsage]  # 跨职责 host contract
+        )
         current_block.instructions.append(
             MirInstr(
                 opcode=Opcode.STORE,
@@ -107,8 +136,12 @@ class CleanupGuardedClassLoweringMixin:
     ) -> None:
         if class_name is None:
             return
-        current_function = required_current_function(self._current_func)
-        current_block = required_current_block(self._current_block)
+        current_function = required_current_function(
+            self._current_func  # pyright: ignore[reportPrivateUsage]  # 跨职责 host contract
+        )
+        current_block = required_current_block(
+            self._current_block  # pyright: ignore[reportPrivateUsage]  # 跨职责 host contract
+        )
         flag_value = current_function.new_var(f"{variable_name}_cleanup_initialized")
         flag_value.type = mir_hir_type(initialized_flag)
         current_block.instructions.append(
@@ -130,10 +163,17 @@ class CleanupGuardedClassLoweringMixin:
             ),
         )
 
-        self._set_current_block(cleanup_block)
-        self._emit_class_destructor(variable_name, class_name)
+        self._set_current_block(  # pyright: ignore[reportPrivateUsage]  # 跨职责 host contract
+            cleanup_block
+        )
+        # 跨职责 host contract。
+        self._emit_class_destructor(  # pyright: ignore[reportPrivateUsage]
+            variable_name, class_name
+        )
         cleanup_block.terminator = MirInstr(
             opcode=Opcode.BR,
             lhs=MirOperand(kind="const", value=next_block.label),
         )
-        self._set_current_block(next_block)
+        self._set_current_block(  # pyright: ignore[reportPrivateUsage]  # 跨职责 host contract
+            next_block
+        )
