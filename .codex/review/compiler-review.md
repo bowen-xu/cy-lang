@@ -4574,3 +4574,9 @@ cleanup ownership 与 constructor unwind 行为保持不变。目标 compileall�
 `1026 files / 0 errors / 1597 warnings`，coding-standard `1009 modules / 0 findings`、dependency `614 / 2334 / 0 SCC`、
 feature ownership 全绿；scope `239 passed`、heap/结构门禁 `74 passed / 98 subtests`。该批只关闭 variable root 直接继承，
 剩余 cleanup/EH/callable/ownership session migration 与 PRE-013 全量最终门禁仍未完成。
+
+### 2026-10-06 PRE-013 observable full-unit retry
+
+以可观测终端会话重新启动 `conda run -n cylang python -m pytest -q tests/unit`，约 150 秒仍无任何 pytest 输出；已主动中止，
+仍记为未验证而非通过。该结果不影响已通过的 scope/heap/结构精准门禁，也不改变 full unit、ABI、LLJIT/native 最终门禁未完成
+的结论。
