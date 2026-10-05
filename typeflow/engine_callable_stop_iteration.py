@@ -222,10 +222,22 @@ class CallableStopIteration:
     ) -> tuple[bool, bool]:
         """分析 union 成员上的 builtin fallback 与用户方法层。"""
 
-        normalize_builtin_method_kwargs = self._normalize_builtin_method_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_builtin_method = self._infer_builtin_method  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        normalize_builtin_method_expr_kwargs = self._normalize_builtin_method_expr_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        builtin_readonly_may_raise = self._builtin_readonly_method_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        normalize_builtin_method_kwargs = (
+            # 跨职责 host contract。
+            self._normalize_builtin_method_kwargs  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_builtin_method = (
+            # 跨职责 host contract。
+            self._infer_builtin_method  # pyright: ignore[reportPrivateUsage]
+        )
+        normalize_builtin_method_expr_kwargs = (
+            # 跨职责 host contract。
+            self._normalize_builtin_method_expr_kwargs  # pyright: ignore[reportPrivateUsage]
+        )
+        builtin_readonly_may_raise = (
+            # 跨职责 host contract。
+            self._builtin_readonly_method_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
+        )
         builtin_iterable_consumption_may_raise = (
             self._builtin_method_iterable_consumption_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         )
@@ -292,10 +304,22 @@ class CallableStopIteration:
         expr: MethodCall,
         env: TypeEnv | None = None,
     ) -> bool:
-        infer_expr_for_statement = self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_call_parts_for_statement = self._infer_call_parts_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        is_type_object_value = self._is_type_object_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        type_object_method_may_raise = self._type_object_method_call_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_expr_for_statement = (
+            # 跨职责 host contract。
+            self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_call_parts_for_statement = (
+            # 跨职责 host contract。
+            self._infer_call_parts_for_statement  # pyright: ignore[reportPrivateUsage]
+        )
+        is_type_object_value = (
+            # 跨职责 host contract。
+            self._is_type_object_value  # pyright: ignore[reportPrivateUsage]
+        )
+        type_object_method_may_raise = (
+            # 跨职责 host contract。
+            self._type_object_method_call_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
+        )
         current = env or TypeEnv()
         try:
             receiver_value, current = infer_expr_for_statement(expr.receiver, current)
@@ -362,22 +386,61 @@ class CallableStopIteration:
         current: TypeEnv,
         original_env: TypeEnv | None,
     ) -> bool:
-        normalize_builtin_method_kwargs = self._normalize_builtin_method_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_builtin_method = self._infer_builtin_method  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        normalize_builtin_method_expr_kwargs = self._normalize_builtin_method_expr_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        normalize_builtin_method_kwargs = (
+            # 跨职责 host contract。
+            self._normalize_builtin_method_kwargs  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_builtin_method = (
+            # 跨职责 host contract。
+            self._infer_builtin_method  # pyright: ignore[reportPrivateUsage]
+        )
+        normalize_builtin_method_expr_kwargs = (
+            # 跨职责 host contract。
+            self._normalize_builtin_method_expr_kwargs  # pyright: ignore[reportPrivateUsage]
+        )
         builtin_iterable_consumption_may_raise = (
             self._builtin_method_iterable_consumption_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         )
-        type_object_value_members = self._type_object_value_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        type_object_dispatch_classes_for_target = self._type_object_dispatch_classes_for_target  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        lookup_method_layers = self._lookup_method_layers  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        substitute_method_for_receiver_type = self._substitute_method_for_receiver_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        method_expects_receiver = self._method_expects_receiver  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        complete_call_args = self._complete_call_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        complete_call_exprs = self._complete_call_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        function_call_narrowed_candidates = self._function_call_narrowed_candidates  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        specialize_function = self._specialize_function  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        function_may_raise_stop_iteration = self._function_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_object_value_members = (
+            # 跨职责 host contract。
+            self._type_object_value_members  # pyright: ignore[reportPrivateUsage]
+        )
+        type_object_dispatch_classes_for_target = (
+            # 跨职责 host contract。
+            self._type_object_dispatch_classes_for_target  # pyright: ignore[reportPrivateUsage]
+        )
+        lookup_method_layers = (
+            # 跨职责 host contract。
+            self._lookup_method_layers  # pyright: ignore[reportPrivateUsage]
+        )
+        substitute_method_for_receiver_type = (
+            # 跨职责 host contract。
+            self._substitute_method_for_receiver_type  # pyright: ignore[reportPrivateUsage]
+        )
+        method_expects_receiver = (
+            # 跨职责 host contract。
+            self._method_expects_receiver  # pyright: ignore[reportPrivateUsage]
+        )
+        complete_call_args = (
+            # 跨职责 host contract。
+            self._complete_call_args  # pyright: ignore[reportPrivateUsage]
+        )
+        complete_call_exprs = (
+            # 跨职责 host contract。
+            self._complete_call_exprs  # pyright: ignore[reportPrivateUsage]
+        )
+        function_call_narrowed_candidates = (
+            # 跨职责 host contract。
+            self._function_call_narrowed_candidates  # pyright: ignore[reportPrivateUsage]
+        )
+        specialize_function = (
+            # 跨职责 host contract。
+            self._specialize_function  # pyright: ignore[reportPrivateUsage]
+        )
+        function_may_raise_stop_iteration = (
+            # 跨职责 host contract。
+            self._function_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
+        )
         try:
             builtin_args = normalize_builtin_method_kwargs(
                 method_name, receiver_value, args, kwargs
@@ -431,9 +494,18 @@ class CallableStopIteration:
     def _invoke_may_raise_stop_iteration(
         self: _CallableStopIterationHost, expr: Invoke, env: TypeEnv | None = None
     ) -> bool:
-        infer_expr_for_statement = self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_call_parts_for_statement = self._infer_call_parts_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        callable_value_may_raise = self._callable_value_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_expr_for_statement = (
+            # 跨职责 host contract。
+            self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_call_parts_for_statement = (
+            # 跨职责 host contract。
+            self._infer_call_parts_for_statement  # pyright: ignore[reportPrivateUsage]
+        )
+        callable_value_may_raise = (
+            # 跨职责 host contract。
+            self._callable_value_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
+        )
         current = env or TypeEnv()
         try:
             callable_value, current = infer_expr_for_statement(expr.callable_expr, current)
@@ -468,17 +540,50 @@ class CallableStopIteration:
         kwarg_exprs: tuple[tuple[str, Expr], ...] = (),
         original_env: TypeEnv | None = None,
     ) -> bool:
-        is_type_object_value = self._is_type_object_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        type_object_value_call_may_raise = self._type_object_value_call_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        lambda_defs = self._lambda_defs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        complete_call_args = self._complete_call_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        complete_call_exprs = self._complete_call_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        narrow_or_bind_args_for_params = self._narrow_or_bind_args_for_params  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        specialize_function = self._specialize_function  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        function_may_raise_stop_iteration = self._function_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        callable_signature_members = self._callable_signature_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        prepare_callable_storage_args = self._prepare_callable_storage_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        callable_effects = self._callable_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        is_type_object_value = (
+            # 跨职责 host contract。
+            self._is_type_object_value  # pyright: ignore[reportPrivateUsage]
+        )
+        type_object_value_call_may_raise = (
+            # 跨职责 host contract。
+            self._type_object_value_call_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
+        )
+        lambda_defs = (
+            # 跨职责 host contract。
+            self._lambda_defs  # pyright: ignore[reportPrivateUsage]
+        )
+        complete_call_args = (
+            # 跨职责 host contract。
+            self._complete_call_args  # pyright: ignore[reportPrivateUsage]
+        )
+        complete_call_exprs = (
+            # 跨职责 host contract。
+            self._complete_call_exprs  # pyright: ignore[reportPrivateUsage]
+        )
+        narrow_or_bind_args_for_params = (
+            # 跨职责 host contract。
+            self._narrow_or_bind_args_for_params  # pyright: ignore[reportPrivateUsage]
+        )
+        specialize_function = (
+            # 跨职责 host contract。
+            self._specialize_function  # pyright: ignore[reportPrivateUsage]
+        )
+        function_may_raise_stop_iteration = (
+            # 跨职责 host contract。
+            self._function_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
+        )
+        callable_signature_members = (
+            # 跨职责 host contract。
+            self._callable_signature_members  # pyright: ignore[reportPrivateUsage]
+        )
+        prepare_callable_storage_args = (
+            # 跨职责 host contract。
+            self._prepare_callable_storage_args  # pyright: ignore[reportPrivateUsage]
+        )
+        callable_effects = (
+            # 跨职责 host contract。
+            self._callable_effects  # pyright: ignore[reportPrivateUsage]
+        )
         current = env or TypeEnv()
         if callable_value.type_set.is_top:
             return True
@@ -533,17 +638,50 @@ class CallableStopIteration:
         env: TypeEnv,
         original_env: TypeEnv | None,
     ) -> bool:
-        type_object_constructible_class_names = self._type_object_constructible_class_names  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        type_object_value_name = self._type_object_value_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        lookup_class_by_name = self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        lookup_methods = self._lookup_methods  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        canonical_class_value_name = self._canonical_class_value_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        class_type_arg_bindings = self._class_type_arg_bindings  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        substitute_function_annotations = self._substitute_function_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        complete_call_args = self._complete_call_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        complete_call_exprs = self._complete_call_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        prepare_method_call_candidates = self._prepare_method_call_candidates  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        function_may_raise_stop_iteration = self._function_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_object_constructible_class_names = (
+            # 跨职责 host contract。
+            self._type_object_constructible_class_names  # pyright: ignore[reportPrivateUsage]
+        )
+        type_object_value_name = (
+            # 跨职责 host contract。
+            self._type_object_value_name  # pyright: ignore[reportPrivateUsage]
+        )
+        lookup_class_by_name = (
+            # 跨职责 host contract。
+            self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage]
+        )
+        lookup_methods = (
+            # 跨职责 host contract。
+            self._lookup_methods  # pyright: ignore[reportPrivateUsage]
+        )
+        canonical_class_value_name = (
+            # 跨职责 host contract。
+            self._canonical_class_value_name  # pyright: ignore[reportPrivateUsage]
+        )
+        class_type_arg_bindings = (
+            # 跨职责 host contract。
+            self._class_type_arg_bindings  # pyright: ignore[reportPrivateUsage]
+        )
+        substitute_function_annotations = (
+            # 跨职责 host contract。
+            self._substitute_function_annotations  # pyright: ignore[reportPrivateUsage]
+        )
+        complete_call_args = (
+            # 跨职责 host contract。
+            self._complete_call_args  # pyright: ignore[reportPrivateUsage]
+        )
+        complete_call_exprs = (
+            # 跨职责 host contract。
+            self._complete_call_exprs  # pyright: ignore[reportPrivateUsage]
+        )
+        prepare_method_call_candidates = (
+            # 跨职责 host contract。
+            self._prepare_method_call_candidates  # pyright: ignore[reportPrivateUsage]
+        )
+        function_may_raise_stop_iteration = (
+            # 跨职责 host contract。
+            self._function_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
+        )
         try:
             class_names = type_object_constructible_class_names(
                 type_object_value_name(callable_value),
@@ -590,8 +728,14 @@ class CallableStopIteration:
     def _function_may_raise_stop_iteration(
         self: _CallableStopIterationHost, function: FunctionDef
     ) -> bool:
-        stop_iteration_effect_stack = self._stop_iteration_effect_stack  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        stmts_contain_stop_iteration_raise = self._stmts_contain_stop_iteration_raise  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        stop_iteration_effect_stack = (
+            # 跨职责 host contract。
+            self._stop_iteration_effect_stack  # pyright: ignore[reportPrivateUsage]
+        )
+        stmts_contain_stop_iteration_raise = (
+            # 跨职责 host contract。
+            self._stmts_contain_stop_iteration_raise  # pyright: ignore[reportPrivateUsage]
+        )
         if (
             function.declared_effects is not None
             and function.declared_effects.raises_stop_iteration

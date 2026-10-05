@@ -4216,3 +4216,9 @@ dispatch 或 summary/refinement 语义。验证：三个模块 Ruff/compileall/B
 host-contract 赋值完成括号折行，保留窄的中文 protected-capability 说明；未改变 StopIteration、expected-expression
 或 placement 分派。目标模块 compileall/Ruff/BasedPyright `0/0/0`，TypeFlow 全量单元 `2129 passed / 383 subtests`；
 全仓 strict 发现降至 `4,042`。剩余少量超长属性访问行与其他 typeflow/tools 长行继续按既定范围记录。
+
+### 2026-10-05 PRE-001 TypeFlow callable/expected stop-iteration/primitive batch
+
+`engine_callable_stop_iteration.py`、`engine_expression_stop_iteration.py` 与 `engine_primitive_methods.py` 的跨职责
+host-contract 赋值完成括号折行；未改变 callable/StopIteration、expected-expression 或 primitive method 分派。目标模块
+compileall/Ruff/BasedPyright `0/0/0`，TypeFlow 全量单元 `2129 passed / 383 subtests`；全仓 strict 发现降至 `3,879`。
