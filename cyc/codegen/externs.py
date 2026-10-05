@@ -65,7 +65,7 @@ class ExternDeclCodegenMixin:
         for grounded in all_grounded_functions():
             if is_supported_inline_primitive(grounded):
                 continue
-            self._declare_runtime_function(
+            _ = self._declare_runtime_function(
                 grounded.c_symbol or grounded.name,
                 self._llvm_type_name(grounded.return_type),
                 [self._llvm_type_name(t) for t in grounded.params],
@@ -75,16 +75,16 @@ class ExternDeclCodegenMixin:
         self._declare_dict_externs()
         self._declare_set_externs()
         self._declare_eh_externs()
-        self._declare_runtime_function("cy_panic_null_ref", self._void)
+        _ = self._declare_runtime_function("cy_panic_null_ref", self._void)
 
     def _declare_memory_externs(self: ExternDeclCodegenHost) -> None:
         i8_ptr = self._ptr_to(self._int8)
-        self._declare_runtime_function(
+        _ = self._declare_runtime_function(
             "malloc", self._ptr_to(self._int64), [self._int64]
         )
-        self._declare_runtime_function("cy_alloc", i8_ptr, [self._int64, self._int64])
-        self._declare_runtime_function("cy_dealloc", self._void, [i8_ptr])
-        self._declare_runtime_function(
+        _ = self._declare_runtime_function("cy_alloc", i8_ptr, [self._int64, self._int64])
+        _ = self._declare_runtime_function("cy_dealloc", self._void, [i8_ptr])
+        _ = self._declare_runtime_function(
             TYPE_OBJECT_OWNED_RESULT_ALLOC_SYMBOL,
             i8_ptr,
             [
@@ -92,7 +92,7 @@ class ExternDeclCodegenMixin:
                 self._ptr_to(self._type_object_result_layout_descriptor_type),
             ],
         )
-        self._declare_runtime_function(
+        _ = self._declare_runtime_function(
             TYPE_OBJECT_OWNED_RESULT_DESTROY_SYMBOL,
             self._void,
             [self._ptr_to(self._type_object_owned_result_type)],
@@ -100,17 +100,17 @@ class ExternDeclCodegenMixin:
 
     def _declare_list_externs(self: ExternDeclCodegenHost) -> None:
         i8_ptr = self._ptr_to(self._int8)
-        self._declare_runtime_function("cy_list_create", i8_ptr, [self._int64])
-        self._declare_runtime_function("cy_list_free", self._void, [i8_ptr])
-        self._declare_runtime_function("cy_list_append", self._void, [i8_ptr, i8_ptr])
-        self._declare_runtime_function("cy_list_get_ref", i8_ptr, [i8_ptr, self._int64])
-        self._declare_runtime_function("cy_list_len", self._int64, [i8_ptr])
-        self._declare_runtime_function(
+        _ = self._declare_runtime_function("cy_list_create", i8_ptr, [self._int64])
+        _ = self._declare_runtime_function("cy_list_free", self._void, [i8_ptr])
+        _ = self._declare_runtime_function("cy_list_append", self._void, [i8_ptr, i8_ptr])
+        _ = self._declare_runtime_function("cy_list_get_ref", i8_ptr, [i8_ptr, self._int64])
+        _ = self._declare_runtime_function("cy_list_len", self._int64, [i8_ptr])
+        _ = self._declare_runtime_function(
             "cy_list_slice",
             i8_ptr,
             [i8_ptr, self._int64, self._int64, self._int64, self._int64, self._int64],
         )
-        self._declare_runtime_function(
+        _ = self._declare_runtime_function(
             "cy_list_set_slice",
             self._void,
             [
@@ -129,58 +129,58 @@ class ExternDeclCodegenMixin:
         hash_fn = self._fn_ptr_type(self._int64, [i8_ptr])
         eq_fn = self._fn_ptr_type(self._int64, [i8_ptr, i8_ptr])
         dtor_fn = self._fn_ptr_type(self._void, [i8_ptr])
-        self._declare_runtime_function(
+        _ = self._declare_runtime_function(
             "cy_dict_create",
             i8_ptr,
             [self._int64, self._int64, self._int64, hash_fn, eq_fn, dtor_fn],
         )
-        self._declare_runtime_function("cy_dict_free", self._void, [i8_ptr])
-        self._declare_runtime_function(
+        _ = self._declare_runtime_function("cy_dict_free", self._void, [i8_ptr])
+        _ = self._declare_runtime_function(
             "cy_dict_set", self._void, [i8_ptr, i8_ptr, i8_ptr]
         )
-        self._declare_runtime_function("cy_dict_get_ref", i8_ptr, [i8_ptr, i8_ptr])
-        self._declare_runtime_function("cy_dict_key_ref", i8_ptr, [i8_ptr, self._int64])
-        self._declare_runtime_function(
+        _ = self._declare_runtime_function("cy_dict_get_ref", i8_ptr, [i8_ptr, i8_ptr])
+        _ = self._declare_runtime_function("cy_dict_key_ref", i8_ptr, [i8_ptr, self._int64])
+        _ = self._declare_runtime_function(
             "cy_dict_value_ref", i8_ptr, [i8_ptr, self._int64]
         )
-        self._declare_runtime_function(
+        _ = self._declare_runtime_function(
             "cy_dict_contains", self._int64, [i8_ptr, i8_ptr]
         )
-        self._declare_runtime_function("cy_dict_remove", self._int64, [i8_ptr, i8_ptr])
-        self._declare_runtime_function("cy_dict_len", self._int64, [i8_ptr])
+        _ = self._declare_runtime_function("cy_dict_remove", self._int64, [i8_ptr, i8_ptr])
+        _ = self._declare_runtime_function("cy_dict_len", self._int64, [i8_ptr])
 
     def _declare_set_externs(self: ExternDeclCodegenHost) -> None:
         i8_ptr = self._ptr_to(self._int8)
         hash_fn = self._fn_ptr_type(self._int64, [i8_ptr])
         eq_fn = self._fn_ptr_type(self._int64, [i8_ptr, i8_ptr])
         dtor_fn = self._fn_ptr_type(self._void, [i8_ptr])
-        self._declare_runtime_function(
+        _ = self._declare_runtime_function(
             "cy_set_create",
             i8_ptr,
             [self._int64, self._int64, hash_fn, eq_fn, dtor_fn],
         )
-        self._declare_runtime_function("cy_set_free", self._void, [i8_ptr])
-        self._declare_runtime_function("cy_set_add", self._void, [i8_ptr, i8_ptr])
-        self._declare_runtime_function("cy_set_elem_ref", i8_ptr, [i8_ptr, self._int64])
-        self._declare_runtime_function("cy_set_contains", self._int64, [i8_ptr, i8_ptr])
-        self._declare_runtime_function("cy_set_remove", self._int64, [i8_ptr, i8_ptr])
-        self._declare_runtime_function("cy_set_len", self._int64, [i8_ptr])
+        _ = self._declare_runtime_function("cy_set_free", self._void, [i8_ptr])
+        _ = self._declare_runtime_function("cy_set_add", self._void, [i8_ptr, i8_ptr])
+        _ = self._declare_runtime_function("cy_set_elem_ref", i8_ptr, [i8_ptr, self._int64])
+        _ = self._declare_runtime_function("cy_set_contains", self._int64, [i8_ptr, i8_ptr])
+        _ = self._declare_runtime_function("cy_set_remove", self._int64, [i8_ptr, i8_ptr])
+        _ = self._declare_runtime_function("cy_set_len", self._int64, [i8_ptr])
 
     def _declare_eh_externs(self: ExternDeclCodegenHost) -> None:
         i8_ptr = self._ptr_to(self._int8)
-        self._declare_runtime_function(EH_THROW_SYMBOL, self._void, [i8_ptr])
-        self._declare_runtime_function(EH_RETHROW_SYMBOL, self._void, [i8_ptr])
-        self._declare_runtime_function(EH_BEGIN_CATCH_SYMBOL, i8_ptr, [i8_ptr])
-        self._declare_runtime_function(EH_END_CATCH_SYMBOL, self._void)
-        self._declare_runtime_function(
+        _ = self._declare_runtime_function(EH_THROW_SYMBOL, self._void, [i8_ptr])
+        _ = self._declare_runtime_function(EH_RETHROW_SYMBOL, self._void, [i8_ptr])
+        _ = self._declare_runtime_function(EH_BEGIN_CATCH_SYMBOL, i8_ptr, [i8_ptr])
+        _ = self._declare_runtime_function(EH_END_CATCH_SYMBOL, self._void)
+        _ = self._declare_runtime_function(
             EH_CAUGHT_EXCEPTION_TYPE_ID_SYMBOL, self._int64, [i8_ptr]
         )
-        self._declare_runtime_function(
+        _ = self._declare_runtime_function(
             EH_CAUGHT_EXCEPTION_MESSAGE_PTR_SYMBOL, i8_ptr, [i8_ptr]
         )
-        self._declare_runtime_function(
+        _ = self._declare_runtime_function(
             EH_CAUGHT_EXCEPTION_MESSAGE_LEN_SYMBOL, self._int64, [i8_ptr]
         )
-        self._declare_runtime_function(
+        _ = self._declare_runtime_function(
             EH_CAUGHT_EXCEPTION_PAYLOAD_SYMBOL, i8_ptr, [i8_ptr]
         )
