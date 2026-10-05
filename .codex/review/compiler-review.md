@@ -3997,6 +3997,11 @@ BasedPyright `0/0/0`，exception integration string 精准回归 `76 passed / 22
 builder 返回值显式消费； arithmetic/compare/bitwise 语义、string concat 与 ABI 保持不变。目标 compileall、Ruff、
 BasedPyright `0/0/0`，codegen values/structure 回归 `16 passed / 18 subtests`。numeric facade 解耦仍未完成。
 
+2026-10-05 PRE-004 TypeInferrer semantic session closure：确认 semantic session 统一拥有 inference state、module/
+declaration orchestrator 和 feature analyzers；root 保留兼容包装，唯一表达式/语句 dispatch 分别位于 `_infer_expr`/
+`_infer_stmt`。目标 compileall、Ruff、BasedPyright `0/0/0`，semantic declaration/host/call structure `26 passed /
+50 subtests`；该 root 项关闭，MirLowerer/LLVMCodeGen 与全仓类型债务仍列为未完成。
+
 ### 2026-10-05 PRE-010 TypeFlow summary/builtin long-method closure
 
 对 `typeflow` 中 summary/builtin/method/call/StopIteration 相关路径重新执行 AST 长函数审计；超过 100 行的剩余函数仅为

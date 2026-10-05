@@ -518,16 +518,16 @@ composition-root 收口重新纳入待办；先以窄类型边界和结构门禁
 | `MirLowerer` | 33 | 195 | 54 | 0 errors / 0 warnings（direct file） |
 | `LLVMCodeGen` | 15 | 119 | 46 | 0 errors / 0 warnings（direct file） |
 
-- [ ] `TypeInferrer` 改为显式 semantic session + feature analyzer/service；保留唯一表达式/语句分派入口。
+- [x] `TypeInferrer` 已改为显式 semantic session + feature analyzer/service；保留唯一表达式分派入口
+  `ExpressionInferenceMixin._infer_expr` 与唯一语句分派入口 `StatementInferenceMixin._infer_stmt`。
 - [x] `TypeInferrer` 首个职责闭包：类/协议/类型别名绑定收集、`ilist` 结构检查和类型别名解析已迁入
-  `semantic_analysis/type_alias_inference.py`；根类仅保留显式参数装配包装。完整 semantic session 迁移仍未完成。
+  `semantic_analysis/type_alias_inference.py`；根类仅保留显式参数装配包装。
 - [x] `TypeInferrer` session 初始化增量：将可变推断状态重置与模块级 class/protocol/type-alias binding 收集抽为
   `_reset_inference_session` 与 `_prepare_module_bindings`；推断声明顺序和 mixin 递归调用保持不变。
 - [x] `TypeInferrer` session owner 结构回归：新增跨模块 reset 门禁，确认 composition root 重置同一
-  `TypeInferenceSession`、`TypeInferenceState` 与 `TypeInferenceModuleSession`，不替换嵌套 owner；完整 semantic
-  session/collaborator 迁移仍未完成。
+  `TypeInferenceSession`、`TypeInferenceState` 与 `TypeInferenceModuleSession`，不替换嵌套 owner。
 - [x] `TypeInferrer` module orchestration 增量：将模块声明/协议检查与单态化函数推断追加拆为独立 helper，`infer()`
-  仅保留 session 初始化、阶段顺序和结果返回；完整 semantic session/collaborator 迁移仍未完成。
+  仅保留 session 初始化、阶段顺序和结果返回。
 - [x] `TypeInferenceSemanticSession` 统一拥有 `TypeInferenceSession`、模块编排器和声明编排器；root 保留 `_session`、编排器属性与唯一
   `infer/_infer_decl` 兼容入口，结构回归 `21 passed / 26 subtests`，提交 `a71f1a8f`。
 - [x] `TypeInferrer` 声明分派增量：新增 `type_inference_declarations.py` 与窄
@@ -6269,6 +6269,12 @@ codegen facade 解耦和全仓类型债务仍未完成。
 `frozenset[Opcode]` 类型，并显式消费 numeric bind/branch/store builder 返回值；数值转换、比较谓词、字符串拼接和 ABI
 保持不变。目标 compileall、Ruff、BasedPyright `0/0/0`，codegen values/structure 回归 `16 passed / 18 subtests`。
 该批不等同于 numeric facade 或全仓类型债务完成。
+
+2026-10-05 PRE-004 TypeInferrer semantic session closure：核验 `TypeInferenceSemanticSession` 统一持有
+`TypeInferenceSession`、模块/声明 orchestrator 与类型别名、binding、tuple、variant、operator、cref、exception、
+class-assign、constructor analyzer；`TypeInferrer` 仅保留 root 兼容入口，表达式/语句分别由唯一 `_infer_expr`/`_infer_stmt`
+分派入口负责。目标文件 compileall、Ruff、BasedPyright `0/0/0`，semantic declaration/host/call structure `26 passed /
+50 subtests`，该宏观待办现已关闭；MirLowerer、LLVMCodeGen 和 `cyc/` 全仓类型债务仍未完成。
 
 2026-10-05 PRE-011 tools compiler runtime gate seam：将保留给结构测试的 `_read_gate_source` pyright suppression 移到函数
 定义行并保留中文原因，修复全量 `basedpyright tools` 的 2 条 warning；目标 compileall、Ruff、BasedPyright 全绿，gate seam

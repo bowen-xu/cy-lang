@@ -4540,6 +4540,11 @@ integration string 精准回归 `76 passed / 22 subtests`。最终全量门禁�
 grammar、HIR/MIR lowering、数值/比较行为、zero-cost EH 或 LLVM ABI。目标 compileall、Ruff、BasedPyright `0/0/0`，
 codegen values/structure 回归 `16 passed / 18 subtests`。最终全量门禁仍未执行。
 
+2026-10-05 PRE-004 TypeInferrer semantic session closure：TypeInferrer 的模块输入、函数状态和 feature analyzers 均由
+同一 semantic session 持有，表达式/语句仅保留单一分派入口；未改变 grammar、HIR 类型语义或 public API。目标文件
+compileall、Ruff、BasedPyright `0/0/0`，semantic declaration/host/call structure `26 passed / 50 subtests`。剩余
+composition-root 与最终全量门禁仍需继续。
+
 2026-10-05 PRE-002 vref dispatch builder-result boundary：static/constructor/result-layout dispatch 中未使用的 IR
 builder/var-binding 返回值已显式消费；语法、HIR/MIR lowering、zero-cost EH、owned-result cleanup 与 LLVM ABI 均未改变。
 目标 compileall、Ruff、BasedPyright `0/0/0`，vref table structure `8 passed / 22 subtests`。最终全量门禁仍未执行。
