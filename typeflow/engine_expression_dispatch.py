@@ -153,6 +153,10 @@ class _ExpressionDispatchHost(Protocol):
 
     def _infer_call_named(self, *args: object, **kwargs: object) -> AbstractValue: ...
 
+    def _infer_access_expression(
+        self, expr: Expr, env: TypeEnv
+    ) -> AbstractValue | None: ...
+
 
 def _infer_name_expression(
     expr: Name,
@@ -245,6 +249,52 @@ def _infer_call_expression(
     )
 
 
+def _infer_literal_or_pattern_expression(
+    expr: Expr,
+    env: TypeEnv,
+    *,
+    infer_list_literal: Callable[..., AbstractValue],
+    infer_array_literal: Callable[..., AbstractValue],
+    infer_set_literal: Callable[..., AbstractValue],
+    infer_tuple_literal: Callable[..., AbstractValue],
+    infer_dict_literal: Callable[..., AbstractValue],
+    infer_tuple_pattern: Callable[..., AbstractValue],
+    infer_class_pattern: Callable[..., AbstractValue],
+    infer_literal_pattern: Callable[..., AbstractValue],
+    infer_lambda: Callable[..., AbstractValue],
+    infer_local_function: Callable[..., AbstractValue],
+) -> AbstractValue | None:
+    """处理字面量、模式和 lambda/local-function 的无状态分派。"""
+
+    if isinstance(expr, BoolLiteral):
+        return AbstractValue.of_type("bool", const_value=expr.value, origin=str(expr))
+    if isinstance(expr, ListLiteral):
+        return infer_list_literal(expr, env)
+    if isinstance(expr, ArrayLiteral):
+        return infer_array_literal(expr, env)
+    if isinstance(expr, SetLiteral):
+        return infer_set_literal(expr, env)
+    if isinstance(expr, TupleLiteral):
+        return infer_tuple_literal(expr, env)
+    if isinstance(expr, DictLiteral):
+        return infer_dict_literal(expr, env)
+    if isinstance(expr, TuplePatternMatch):
+        return infer_tuple_pattern(expr, env)
+    if isinstance(expr, ClassPatternMatch):
+        return infer_class_pattern(expr, env)
+    if isinstance(expr, LiteralPatternMatch):
+        return infer_literal_pattern(expr, env)
+    if isinstance(expr, LambdaExpr):
+        return infer_lambda(expr, env)
+    if isinstance(expr, LocalFunctionExpr):
+        return infer_local_function(expr, env)
+    if isinstance(expr, Literal):
+        return AbstractValue.of_type(
+            literal_type(expr.value), const_value=expr.value, origin=str(expr)
+        )
+    return None
+
+
 def _infer_operator_expression(
     expr: BinOp | UnaryOp | ConditionalExpr,
     env: TypeEnv,
@@ -276,18 +326,9 @@ def _infer_operator_expression(
 class ExpressionDispatch:
     """分派通用表达式推导入口。"""
 
-    def infer_expr(self: _ExpressionDispatchHost, expr: Expr, env: TypeEnv) -> AbstractValue:
-        """提供 TypeFlow 的 infer_expr 操作。"""
-        infer_list_literal = self._infer_list_literal  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_array_literal = self._infer_array_literal  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_set_literal = self._infer_set_literal  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_tuple_literal = self._infer_tuple_literal  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_dict_literal = self._infer_dict_literal  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_tuple_pattern = self._infer_tuple_pattern_match  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_class_pattern = self._infer_class_pattern_match  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_literal_pattern = self._infer_literal_pattern_match  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_lambda = self._infer_lambda  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_local_function = self._infer_local_function  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    def _infer_access_expression(
+        self: _ExpressionDispatchHost, expr: Expr, env: TypeEnv
+    ) -> AbstractValue | None:
         infer_call_args = self._infer_call_args_and_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         infer_kwarg_unpacks = self._infer_kwarg_unpacks  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         kwarg_unpack_exprs = self._kwarg_unpack_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
@@ -307,46 +348,6 @@ class ExpressionDispatch:
         resolve_annotation = self._resolve_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         check_type_visible = self._check_type_visible  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         closed_type_name = self._closed_type_literal_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_variant = self._infer_variant_cons  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_unsafe_cast = self._infer_unsafe_cast  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_type_is = self._infer_type_is_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_has_attr = self._infer_has_attr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_isinstance = self._infer_isinstance_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_short_circuit = self._infer_short_circuit_boolop  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        read_cref = self._read_cref_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        read_ref_like = self._read_ref_like_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_binop = self._infer_binop  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_unary = self._infer_unaryop  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_conditional = self._infer_conditional_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_call_named = self._infer_call_named  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        if not env.reachable:
-            return AbstractValue.bottom()
-        if isinstance(expr, BoolLiteral):
-            return AbstractValue.of_type("bool", const_value=expr.value, origin=str(expr))
-        if isinstance(expr, ListLiteral):
-            return infer_list_literal(expr, env)
-        if isinstance(expr, ArrayLiteral):
-            return infer_array_literal(expr, env)
-        if isinstance(expr, SetLiteral):
-            return infer_set_literal(expr, env)
-        if isinstance(expr, TupleLiteral):
-            return infer_tuple_literal(expr, env)
-        if isinstance(expr, DictLiteral):
-            return infer_dict_literal(expr, env)
-        if isinstance(expr, TuplePatternMatch):
-            return infer_tuple_pattern(expr, env)
-        if isinstance(expr, ClassPatternMatch):
-            return infer_class_pattern(expr, env)
-        if isinstance(expr, LiteralPatternMatch):
-            return infer_literal_pattern(expr, env)
-        if isinstance(expr, LambdaExpr):
-            return infer_lambda(expr, env)
-        if isinstance(expr, LocalFunctionExpr):
-            return infer_local_function(expr, env)
-        if isinstance(expr, Literal):
-            return AbstractValue.of_type(
-                literal_type(expr.value), const_value=expr.value, origin=str(expr)
-            )
         if isinstance(expr, NewObject):
             return _infer_new_object_expression(
                 expr,
@@ -393,6 +394,43 @@ class ExpressionDispatch:
                 check_type_visible=check_type_visible,
                 closed_type_name=closed_type_name,
             )
+        return None
+
+    def infer_expr(self: _ExpressionDispatchHost, expr: Expr, env: TypeEnv) -> AbstractValue:
+        """提供 TypeFlow 的 infer_expr 操作。"""
+        infer_variant = self._infer_variant_cons  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_unsafe_cast = self._infer_unsafe_cast  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_type_is = self._infer_type_is_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_has_attr = self._infer_has_attr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_isinstance = self._infer_isinstance_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_short_circuit = self._infer_short_circuit_boolop  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        read_cref = self._read_cref_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        read_ref_like = self._read_ref_like_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_binop = self._infer_binop  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_unary = self._infer_unaryop  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_conditional = self._infer_conditional_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_call_named = self._infer_call_named  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        if not env.reachable:
+            return AbstractValue.bottom()
+        literal_or_pattern = _infer_literal_or_pattern_expression(
+            expr,
+            env,
+            infer_list_literal=self._infer_list_literal,  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            infer_array_literal=self._infer_array_literal,  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            infer_set_literal=self._infer_set_literal,  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            infer_tuple_literal=self._infer_tuple_literal,  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            infer_dict_literal=self._infer_dict_literal,  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            infer_tuple_pattern=self._infer_tuple_pattern_match,  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            infer_class_pattern=self._infer_class_pattern_match,  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            infer_literal_pattern=self._infer_literal_pattern_match,  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            infer_lambda=self._infer_lambda,  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            infer_local_function=self._infer_local_function,  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        )
+        if literal_or_pattern is not None:
+            return literal_or_pattern
+        access = self._infer_access_expression(expr, env)  # pyright: ignore[reportPrivateUsage] 窄职责协作者
+        if access is not None:
+            return access
         if isinstance(expr, VariantCons):
             return infer_variant(expr, self.infer_expr(expr.value, env))
         if isinstance(expr, UnsafeCast):
@@ -420,9 +458,9 @@ class ExpressionDispatch:
                 expr,
                 env,
                 infer_expr=self.infer_expr,
-                infer_call_args=infer_call_args,
-                infer_kwarg_unpacks=infer_kwarg_unpacks,
-                kwarg_unpack_exprs=kwarg_unpack_exprs,
+                infer_call_args=self._infer_call_args_and_exprs,  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+                infer_kwarg_unpacks=self._infer_kwarg_unpacks,  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+                kwarg_unpack_exprs=self._kwarg_unpack_exprs,  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
                 infer_call_named=infer_call_named,
             )
         raise TypeFlowError(f"unsupported expression: {expr!r}")
