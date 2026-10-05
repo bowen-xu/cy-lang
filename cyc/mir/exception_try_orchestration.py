@@ -41,7 +41,9 @@ class ExceptionTryOrchestrationMixin:
                 "legacy_callable_boundary_names"
             ],
         ):
-            self._lower_try(self._desugar_try_except_finally(stmt))
+            ExceptionTryOrchestrationMixin._lower_try(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType]  # 兼容异常 mixin 的窄 host contract
+                self, self._desugar_try_except_finally(stmt)
+            )
             return
         if self._try_finally_supports_zero_cost_normal_only(stmt):
             self._lower_zero_cost_finally_normal_only(stmt)

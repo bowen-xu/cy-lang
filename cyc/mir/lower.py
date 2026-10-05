@@ -38,10 +38,12 @@ from cyc.hir.nodes import (
     HirModule,
     HirNewExpr,
     HirParam,
+    HirRaise,
     HirReturn,
     HirSetType,
     HirStatement,
     HirSubscript,
+    HirTry,
     HirTupleType,
     HirType,
     HirTypeExpr,
@@ -92,6 +94,8 @@ from cyc.mir.dict_view_membership import (
     DictViewMembershipLoweringOrchestrator,
 )
 from cyc.mir.dict_views import DictViewLoweringMixin
+from cyc.mir.exception_dispatch import ExceptionLoweringOrchestrator
+from cyc.mir.exception_lowering_host import ExceptionLoweringHost
 from cyc.mir.exception_lowering_state import MirExceptionLoweringState
 from cyc.mir.exceptions import ExceptionLoweringMixin
 from cyc.mir.expr_utils import ExpressionHelperMixin
@@ -216,6 +220,7 @@ class MirLowerer(
     _control_flow_orchestrator: ControlFlowLoweringOrchestrator
     _assignment_orchestrator: AssignmentLoweringOrchestrator
     _loop_orchestrator: LoopLoweringOrchestrator
+    _exception_orchestrator: ExceptionLoweringOrchestrator
 
     def _lower_array_membership(
         self,
@@ -410,6 +415,18 @@ class MirLowerer(
         """通过显式 loop collaborator lower for。"""
 
         self._loop_orchestrator.lower_for(stmt)
+
+    @override
+    def _lower_try(self, stmt: HirTry) -> None:
+        """通过显式 exception collaborator lower try。"""
+
+        self._exception_orchestrator.lower_try(stmt)
+
+    @override
+    def _lower_raise(self, stmt: HirRaise) -> None:
+        """通过显式 exception collaborator lower raise。"""
+
+        self._exception_orchestrator.lower_raise(stmt)
 
     @override
     def _lower_if(self, stmt: HirIf) -> None:
@@ -841,6 +858,9 @@ class MirLowerer(
         )
         self._loop_orchestrator = LoopLoweringOrchestrator(
             cast(LoopLoweringHost, cast(object, self))
+        )
+        self._exception_orchestrator = ExceptionLoweringOrchestrator(
+            cast(ExceptionLoweringHost, cast(object, self))
         )
         # HIR 已完成语义解析后 effect 不再变化；按 function identity 缓存根查询，
         # 避免 eligibility 与各 lowering consumer 重复遍历同一调用图。
