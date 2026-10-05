@@ -27,6 +27,7 @@ from cyc.hir.nodes import (
     HirDictType,
     HirExpression,
     HirFunction,
+    HirListType,
     HirParam,
     HirReturn,
     HirSetType,
@@ -95,7 +96,10 @@ from cyc.mir.ir import (
     MirVar,
 )
 from cyc.mir.lifetimes import LifetimeLoweringMixin
-from cyc.mir.list_membership import ListMembershipLoweringMixin
+from cyc.mir.list_membership import (
+    ListMembershipLoweringHost,
+    lower_list_membership,
+)
 from cyc.mir.loops import LoopLoweringMixin
 from cyc.mir.lower_aggregate_returns import (
     AggregateReturnLoweringOrchestrator,
@@ -146,7 +150,6 @@ class MirLowerer(
     ExpressionLoweringMixin,
     FunctionLoweringMixin,
     GlobalVariableLoweringMixin,
-    ListMembershipLoweringMixin,
     MembershipExpressionLoweringMixin,
     LifetimeLoweringMixin,
     LoopLoweringMixin,
@@ -193,6 +196,17 @@ class MirLowerer(
 
         host = cast(ContainsCallLoweringHost, cast(object, self))
         return lower_builtin_contains_method_call(host, expr)
+
+    def _lower_list_membership(
+        self,
+        list_expr: HirExpression,
+        needle_expr: HirExpression,
+        list_type: HirListType,
+    ) -> MirVar:
+        """通过显式 list-membership collaborator lower list membership。"""
+
+        host = cast(ListMembershipLoweringHost, cast(object, self))
+        return lower_list_membership(host, list_expr, needle_expr, list_type)
 
     def _lower_hash_container_contains(
         self,

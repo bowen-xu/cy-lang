@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Protocol, TypedDict
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Protocol, TypedDict, cast
 
 from cyc.hir.nodes import (
     HirExpression,
@@ -17,7 +18,11 @@ if TYPE_CHECKING:
     from cyc.mir.ir import MirBasicBlock, MirFunction
     from cyc.mir.lower_host import LoweringHost
 
-__all__: list[str] = ["ListMembershipLoweringMixin"]
+__all__: list[str] = [
+    "ListMembershipLoweringHost",
+    "ListMembershipLoweringMixin",
+    "lower_list_membership",
+]
 
 
 class _ListMembershipBlocks(TypedDict):
@@ -32,7 +37,7 @@ class _ListMembershipBlocks(TypedDict):
 
 if TYPE_CHECKING:
 
-    class _ListMembershipHost(LoweringHost, Protocol):
+    class ListMembershipLoweringHost(LoweringHost, Protocol):
         """声明 list membership fragment 消费的 lowering 能力。"""
 
         _current_func: MirFunction
@@ -79,12 +84,29 @@ if TYPE_CHECKING:
 
 else:
 
-    class _ListMembershipHost:
+    class ListMembershipLoweringHost:
         """运行时空基类；静态检查阶段由 lowering contract 替代。"""
 
 
+_ListMembershipHost = ListMembershipLoweringHost
+
+
+def lower_list_membership(
+    host: ListMembershipLoweringHost,
+    list_expr: HirExpression,
+    needle_expr: HirExpression,
+    list_type: HirListType,
+) -> MirVar:
+    """通过显式 host lower list membership。"""
+    lower_impl = cast(
+        Callable[..., MirVar],
+        ListMembershipLoweringMixin._lower_list_membership,
+    )
+    return lower_impl(host, list_expr, needle_expr, list_type)
+
+
 class ListMembershipLoweringMixin:
-    """Lower ``value in list`` as an index scan over the list runtime."""
+    """Compatibility entry point for list membership lowering."""
 
     if TYPE_CHECKING:
         @property
@@ -93,41 +115,14 @@ class ListMembershipLoweringMixin:
         def _current_block(self, value: MirBasicBlock) -> None: ...
 
     def _lower_list_membership(
-        self: _ListMembershipHost,
+        self: object,
         list_expr: HirExpression,
         needle_expr: HirExpression,
         list_type: HirListType,
     ) -> MirVar:
-        bool_type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
-        int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
-        list_var, _ = self._lower_expr(list_expr)
-        needle_var, _ = self._lower_expr(needle_expr)
-
-        result_alloc = self._alloc_zeroed_membership_slot(
-            "list_contains_addr", bool_type
+        return lower_list_membership(
+            cast(_ListMembershipHost, self), list_expr, needle_expr, list_type
         )
-        idx_alloc = self._alloc_zeroed_membership_slot(
-            "list_contains_idx_addr", int64_type
-        )
-        len_var = self._lower_list_membership_len(list_var)
-
-        blocks = self._new_list_membership_blocks()
-        self._current_block.terminator = MirInstr(
-            opcode=Opcode.BR,
-            lhs=MirOperand(kind="const", value=blocks["cond"].label),
-        )
-
-        idx_val = self._lower_list_membership_cond(
-            idx_alloc, len_var, bool_type, blocks
-        )
-        self._lower_list_membership_body(
-            list_var, list_type, idx_val, needle_var, bool_type, blocks
-        )
-        self._lower_list_membership_found(result_alloc, bool_type, blocks)
-        self._lower_list_membership_step(idx_alloc, blocks["cond"].label, blocks)
-
-        self._current_block = blocks["merge"]
-        return self._load_list_membership_result(result_alloc, bool_type)
 
     def _alloc_zeroed_membership_slot(
         self: _ListMembershipHost, name: str, typ: HirType
