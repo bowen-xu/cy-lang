@@ -108,6 +108,10 @@ class _FunctionSpecializationHost(Protocol):
 
     def _annotation_contains_generic(self, annotation: str, type_params: set[str]) -> bool: ...
 
+    def _build_specialized_function(
+        self, function: FunctionDef, storage_bindings: dict[str, str]
+    ) -> FunctionDef: ...
+
 
 class FunctionSpecialization:
     """绑定泛型参数并生成带声明 metadata 的特化函数。"""
@@ -245,45 +249,18 @@ class FunctionSpecialization:
         finally:
             self.current_module = previous_module
 
-    def _specialize_function_in_current_module(
+    def _build_specialized_function(
         self: _FunctionSpecializationHost,
         function: FunctionDef,
-        args: list[AbstractValue],
+        storage_bindings: dict[str, str],
     ) -> FunctionDef:
-        effective_param_annotation = self._effective_param_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        resolve_import_alias_type = self._resolve_import_alias_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        bind_generic_annotation = self._bind_generic_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        generic_storage_bindings_with_defaults = self._generic_storage_bindings_with_defaults  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        check_generic_default_bounds = self._check_generic_default_bounds  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         substitute_annotation = self._substitute_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         substitute_ir_type_annotations = self._substitute_ir_type_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        substitute_declared_field_write_annotations = (
-            self._substitute_declared_field_write_annotations
-        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        substitute_declared_index_write_annotations = (
-            self._substitute_declared_index_write_annotations
-        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        substitute_declared_field_write_annotations = self._substitute_declared_field_write_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        substitute_declared_index_write_annotations = self._substitute_declared_index_write_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         substitute_declared_write_annotations = self._substitute_declared_write_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         substitute_declared_return_field_specs = self._substitute_declared_return_field_specs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        substitute_declared_global_write_annotations = (
-            self._substitute_declared_global_write_annotations
-        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        if not function.type_params:
-            return function
-        type_params = set(function.type_params)
-        bindings: dict[str, TypeSet] = {}
-        for param, arg in zip(function.params, args, strict=True):
-            param_annotation = effective_param_annotation(param, arg)
-            if param_annotation is None:
-                continue
-            pattern = resolve_import_alias_type(
-                self.type_resolver.resolve(param_annotation, module=self.current_module)
-            )
-            _ = bind_generic_annotation(pattern, arg.type_set, type_params, bindings)
-        storage_bindings = generic_storage_bindings_with_defaults(function, bindings)
-        if not storage_bindings:
-            return function
-        check_generic_default_bounds(function, storage_bindings)
+        substitute_declared_global_write_annotations = self._substitute_declared_global_write_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         params = tuple(
             replace(
                 param,
@@ -303,74 +280,83 @@ class FunctionSpecialization:
             type_params=(),
             generic_bindings=storage_bindings,
             declared_param_field_writes=substitute_declared_field_write_annotations(
-                function.declared_param_field_writes,
-                storage_bindings,
+                function.declared_param_field_writes, storage_bindings
             ),
             declared_maybe_param_field_writes=substitute_declared_field_write_annotations(
-                function.declared_maybe_param_field_writes,
-                storage_bindings,
+                function.declared_maybe_param_field_writes, storage_bindings
             ),
             declared_param_index_writes=substitute_declared_index_write_annotations(
-                function.declared_param_index_writes,
-                storage_bindings,
+                function.declared_param_index_writes, storage_bindings
             ),
             declared_maybe_param_index_writes=substitute_declared_index_write_annotations(
-                function.declared_maybe_param_index_writes,
-                storage_bindings,
+                function.declared_maybe_param_index_writes, storage_bindings
             ),
             declared_param_field_index_writes=substitute_declared_write_annotations(
-                function.declared_param_field_index_writes,
-                storage_bindings,
+                function.declared_param_field_index_writes, storage_bindings
             ),
             declared_maybe_param_field_index_writes=substitute_declared_write_annotations(
-                function.declared_maybe_param_field_index_writes,
-                storage_bindings,
+                function.declared_maybe_param_field_index_writes, storage_bindings
             ),
             declared_param_index_field_writes=substitute_declared_write_annotations(
-                function.declared_param_index_field_writes,
-                storage_bindings,
+                function.declared_param_index_field_writes, storage_bindings
             ),
             declared_maybe_param_index_field_writes=substitute_declared_write_annotations(
-                function.declared_maybe_param_index_field_writes,
-                storage_bindings,
+                function.declared_maybe_param_index_field_writes, storage_bindings
             ),
             declared_param_field_index_field_writes=substitute_declared_write_annotations(
-                function.declared_param_field_index_field_writes,
-                storage_bindings,
+                function.declared_param_field_index_field_writes, storage_bindings
             ),
-            declared_maybe_param_field_index_field_writes=(
-                substitute_declared_write_annotations(
-                    function.declared_maybe_param_field_index_field_writes,
-                    storage_bindings,
-                )
+            declared_maybe_param_field_index_field_writes=substitute_declared_write_annotations(
+                function.declared_maybe_param_field_index_field_writes, storage_bindings
             ),
             declared_param_contained_field_writes=substitute_declared_field_write_annotations(
-                function.declared_param_contained_field_writes,
-                storage_bindings,
+                function.declared_param_contained_field_writes, storage_bindings
             ),
-            declared_maybe_param_contained_field_writes=(
-                substitute_declared_field_write_annotations(
-                    function.declared_maybe_param_contained_field_writes,
-                    storage_bindings,
-                )
+            declared_maybe_param_contained_field_writes=substitute_declared_field_write_annotations(
+                function.declared_maybe_param_contained_field_writes, storage_bindings
             ),
             declared_return_field_writes=substitute_declared_return_field_specs(
-                function.declared_return_field_writes,
-                storage_bindings,
+                function.declared_return_field_writes, storage_bindings
             ),
             declared_maybe_return_field_writes=substitute_declared_return_field_specs(
-                function.declared_maybe_return_field_writes,
-                storage_bindings,
+                function.declared_maybe_return_field_writes, storage_bindings
             ),
             declared_global_writes=substitute_declared_global_write_annotations(
-                function.declared_global_writes,
-                storage_bindings,
+                function.declared_global_writes, storage_bindings
             ),
             declared_maybe_global_writes=substitute_declared_global_write_annotations(
-                function.declared_maybe_global_writes,
-                storage_bindings,
+                function.declared_maybe_global_writes, storage_bindings
             ),
         )
+
+    def _specialize_function_in_current_module(
+        self: _FunctionSpecializationHost,
+        function: FunctionDef,
+        args: list[AbstractValue],
+    ) -> FunctionDef:
+        effective_param_annotation = self._effective_param_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        resolve_import_alias_type = self._resolve_import_alias_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        bind_generic_annotation = self._bind_generic_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        generic_storage_bindings_with_defaults = self._generic_storage_bindings_with_defaults  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        check_generic_default_bounds = self._check_generic_default_bounds  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        if not function.type_params:
+            return function
+        type_params = set(function.type_params)
+        bindings: dict[str, TypeSet] = {}
+        for param, arg in zip(function.params, args, strict=True):
+            param_annotation = effective_param_annotation(param, arg)
+            if param_annotation is None:
+                continue
+            pattern = resolve_import_alias_type(
+                self.type_resolver.resolve(param_annotation, module=self.current_module)
+            )
+            _ = bind_generic_annotation(pattern, arg.type_set, type_params, bindings)
+        storage_bindings = generic_storage_bindings_with_defaults(function, bindings)
+        if not storage_bindings:
+            return function
+        check_generic_default_bounds(function, storage_bindings)
+        build_specialized_function = self._build_specialized_function  # pyright: ignore[reportPrivateUsage] 窄职责协作者
+        return build_specialized_function(function, storage_bindings)
 
     def _generic_storage_bindings_with_defaults(
         self: _FunctionSpecializationHost,
