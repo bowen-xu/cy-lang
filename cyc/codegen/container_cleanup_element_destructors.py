@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
-from typing import Protocol, cast
+from collections.abc import Callable
+from typing import cast
 
 from cyc.codegen.container_cleanup_host import ContainerCleanupHost
 from cyc.codegen.container_runtime_contracts import (
@@ -15,23 +15,6 @@ from cyc.hir.nodes import HirDictType, HirListType, HirType
 from cyc.mir.callable_storage_abi import CallableStorageAbi
 
 __all__: list[str] = ["ContainerCleanupElementDestructorsMixin"]
-
-
-class _ExternalClassDestructorHost(Protocol):
-    """声明外部 class destructor 声明所需的 module metadata 与 IR factory。"""
-
-    _external_dependency_value_type_origins: dict[str, str]
-    _func_cache: dict[str, object]
-    _void: object
-
-    def _ptr_to(self, typ: object) -> object: ...
-    def _llvm_type(self, hir_type: HirType | None) -> object: ...
-    def _create_function(
-        self,
-        name: str,
-        return_type: object,
-        argument_types: Iterable[object],
-    ) -> ContainerIRFunctionLike: ...
 
 
 class ContainerCleanupElementDestructorsMixin:
@@ -223,7 +206,7 @@ class ContainerCleanupElementDestructorsMixin:
         return self._class_destructor_function(class_name)
 
     def _external_dependency_class_destructor_function(
-        self: _ExternalClassDestructorHost,
+        self: ContainerCleanupHost,
         class_name: str,
         hir_type: HirType,
     ) -> ContainerIRFunctionLike | None:
