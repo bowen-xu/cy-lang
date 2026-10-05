@@ -4527,3 +4527,7 @@ command payload 已按职责拆分，保留 fail-closed 证据结构；compileal
 2026-10-05 PRE-002 vref type-object helper typing：补齐 type-object constructor/drop helper 的组合宿主 builder 类型，
 并显式消费 builder 返回值；未修改语法、HIR/MIR lowering、LLVM ABI 或异常/ownership 行为。目标 compileall、Ruff、
 BasedPyright `0/0/0`，vref table structure `8 passed / 22 subtests`。全局 facade 解耦与最终门禁仍需后续批次验证。
+
+2026-10-05 PRE-002 runtime extern declaration result boundary：runtime extern helper 的 LLVM function 返回值已显式消费，
+未修改 grammar、HIR/MIR、LLVM ABI、zero-cost EH 或 ownership。目标 compileall、Ruff、BasedPyright `0/0/0`，LLVM
+type/EH/IR factory/vref structure 回归 `27 passed / 66 subtests`。全局 facade 解耦与最终门禁仍未完成。
