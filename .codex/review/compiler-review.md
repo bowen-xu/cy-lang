@@ -4489,6 +4489,12 @@ BasedPyright error gate 通过，heap-lifecycle 与 scope 相关精准回归 `46
 cleanup 与 zero-cost EH 生命周期语义。compileall、Ruff、BasedPyright 均通过（相对基线无新增 warning），相关 scope/container/
 reflection/EH 精准回归 `605 passed`。这只完成 control-flow 的入口 seam，不代表 cleanup/EH/callable/ownership 的完整
 composition-root/session 迁移已完成。
+### 2026-10-06 PRE-004 assignment dispatch seam
+
+为赋值语法单元增加 `AssignmentLoweringOrchestrator`，`MirLowerer` 只通过显式 `_lower_assign` forwarding 进入原 assignment
+kernel。constructor-field 初始化、tuple destructure、target storage、overwrite cleanup 与 callable metadata 路径未改变。
+compileall、Ruff、目标 BasedPyright error gate 通过，scope/container 回归 `366 passed`；MIR 全目录为 `0 errors / 1614 warnings`，
+剩余 protected-use/unused-parameter 和完整 session/collaborator 迁移仍记录为未完成。
 ### 2026-10-06 PRE-001 MIR override warning closure
 
 为 `MirLowerer` 的 `del`、`new` 和变量声明 dispatch wrapper 补齐实际 `@override`，并将 variable mixin 窄 host contract 的

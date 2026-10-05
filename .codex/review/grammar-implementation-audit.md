@@ -4882,6 +4882,9 @@ vref/heap `675 passed / 39 subtests`；未发现 zero-cost EH、payload ownershi
 `ControlFlowLoweringOrchestrator` 作为显式语法单元入口转发，旧 mixin 只保留兼容内核；605 项控制流相关回归通过，未改变
 narrowing、guard、循环 cleanup 或 zero-cost EH 生命周期。该项是入口解耦进展，不等同于 `MirLowerer` 完整 session/state
 迁移；cleanup、EH、callable、ownership 和 PRE-013 全量门禁仍列为未完成。
+2026-10-06 assignment dispatch seam：赋值语法单元已由 `AssignmentLoweringOrchestrator` 显式转发，保留 constructor-field、
+destructure、target storage、overwrite cleanup 与 callable metadata 行为；scope/container `366 passed`。该项完成入口闭包，
+不等同于 `MirLowerer` assignment 相关 mixin 全部移除或 session owner 完成。
 2026-10-06 MIR override warning closure：`MirLowerer` 的 `del`、`new`、变量声明入口已具备准确 override 标注，variable
 host contract 的单处静态兼容诊断保留窄规则与中文原因；目标文件 BasedPyright/Ruff/compileall 全绿。MIR 全目录仍有
 `1615` 条 protected-use/unused-parameter warning，属于结构性 root/session 待办，未宣称规范债务全部完成。

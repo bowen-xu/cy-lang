@@ -6774,6 +6774,11 @@ protected-use 库存、完整 composition-root/session 迁移和 PRE-013 最终�
 > 内核，未改变 narrowing、guard CFG、loop cleanup 或 zero-cost catch 生命周期。目标 compileall、Ruff、BasedPyright 新增警告为
 > `0`，控制流相关 scope/container/reflection/EH 精准回归 `605 passed`；完整 session/collaborator 迁移、MIR warning 库存和
 > PRE-013 全量 unit/LLJIT/native 门禁仍未完成。
+> 2026-10-06 PRE-004 assignment dispatch seam：为赋值语法单元增加 `AssignmentLoweringOrchestrator`，root 通过显式
+> `_lower_assign` forwarding 进入原 assignment lowering kernel；constructor-field 初始化、tuple destructure、target storage、
+> overwrite cleanup 与 callable metadata 语义保持不变。目标 compileall、Ruff、BasedPyright error gate 通过，scope/container
+> 回归 `366 passed`；MIR 全目录为 `0 errors / 1614 warnings`，protected-use/unused parameter 库存及完整 session migration
+> 仍未完成。
 > 2026-10-06 PRE-001 MIR override warning closure：为 `MirLowerer` 的 `del`、`new`、变量声明 dispatch wrapper 补齐实际
 > `@override`，并将 variable mixin 的窄 host contract warning 收窄为带中文原因的局部 pyright 规则。目标文件
 > compileall、Ruff、BasedPyright `0/0/0`；MIR 全目录 warning 由 `1618` 降至 `1615`，剩余主要是 protected-use/unused
