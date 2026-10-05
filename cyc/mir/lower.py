@@ -21,6 +21,7 @@ from cyc.grounding.grounding_space import GroundingSpace
 from cyc.hir.class_assignment import ClassAssignmentOwner
 from cyc.hir.nodes import (
     HirArrayType,
+    HirBinOp,
     HirExpression,
     HirFunction,
     HirParam,
@@ -96,7 +97,10 @@ from cyc.mir.lowering_session_facade import MirLoweringSessionFacade
 from cyc.mir.lvalues import LvalueLoweringMixin
 from cyc.mir.membership import MembershipExpressionLoweringMixin
 from cyc.mir.reflection import ReflectionLoweringMixin
-from cyc.mir.sequence_membership import SequenceMembershipLoweringMixin
+from cyc.mir.sequence_membership import (
+    SequenceMembershipLoweringHost,
+    lower_sequence_protocol_membership,
+)
 from cyc.mir.tuple_membership import (
     TupleMembershipLoweringHost,
     lower_tuple_membership,
@@ -133,7 +137,6 @@ class MirLowerer(
     LoopLoweringMixin,
     LvalueLoweringMixin,
     ReflectionLoweringMixin,
-    SequenceMembershipLoweringMixin,
     TupleLoweringMixin,
     VariableLoweringMixin,
     VariantLoweringMixin,
@@ -226,6 +229,17 @@ class MirLowerer(
 
         host = cast(TupleMembershipLoweringHost, cast(object, self))
         return tuple_membership_elem_comparable(host, value_type, elem_type)
+
+    def _lower_sequence_protocol_membership(self, expr: HirBinOp) -> MirVar:
+        """通过 sequence-membership collaborator lower protocol membership。"""
+
+        host = cast(SequenceMembershipLoweringHost, cast(object, self))
+        return lower_sequence_protocol_membership(host, expr)
+
+    def _set_sequence_membership_block(self, block: MirBasicBlock) -> None:
+        """通过窄 host contract 更新 sequence membership 当前 block。"""
+
+        self._current_block = block
 
     @override
     def _emit_class_assign_for_decl(self, decl: HirVarDecl, target: MirVar) -> bool:

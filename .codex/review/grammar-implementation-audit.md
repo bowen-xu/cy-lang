@@ -4156,3 +4156,10 @@ tuple membership 的扫描、单元素比较与可比较性判断已从 `MirLowe
 兼容 mixin 继续委托，异质 tuple 跳过规则、element metadata、比较顺序及 MIR/LLVM ABI 保持不变。tuple
 integration `59 passed`、MIR EH `143 passed`，compiler strict 与目标静态检查全绿；其余 lowering mixin/session
 解耦仍是未完成项。
+
+### 2026-10-05 MIR sequence-membership collaborator boundary
+
+sequence protocol membership 的循环 lowering 已从 `MirLowerer` 的 mixin 继承链迁为显式 host function；当前 block
+更新改由 root-owned setter contract 完成，避免跨对象私有状态写入。resolved method 校验、zero-cost loop CFG、
+索引递增、短路匹配和 MIR/LLVM ABI 保持不变。sequence integration `62 passed`、container integration `127 passed`，
+compiler strict 与 feature ownership 全绿；其余 lowering mixin/session 解耦仍是未完成项。

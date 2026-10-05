@@ -3531,3 +3531,11 @@ tuple membership 的扫描、单元素比较与可比较性判断已迁为显式
 tuple 跳过规则、tuple element metadata、比较顺序与 MIR/LLVM ABI 不变。目标 compileall、Ruff、BasedPyright
 `0 errors / 0 warnings / 0 notes`，compiler strict `612 modules / 0 findings`，tuple integration `59 passed`，
 MIR EH `143 passed`；其余 lowering mixin/session 解耦仍未完成。
+
+### 2026-10-05 PRE-004 MIR sequence-membership collaborator boundary
+
+`__len__`/`__getitem__` sequence protocol membership 的循环 lowering 已迁为显式 host function；`MirLowerer` 移除
+`SequenceMembershipLoweringMixin` 继承并保留窄 dispatch wrapper，当前 block 更新通过 root-owned setter contract，
+避免 collaborator 直接写 root 私有状态。resolved method 校验、zero-cost loop CFG、索引递增、短路匹配与 MIR/LLVM
+ABI 保持不变。目标静态检查全绿，sequence integration `62 passed`、container integration `127 passed`，feature
+ownership `0 findings`；其余 lowering mixin/session 解耦仍未完成。

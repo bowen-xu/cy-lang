@@ -6089,3 +6089,10 @@ TypeFlow `2129 passed / 383 subtests`；PRE-010 的其余 summary/builtin 大方
 保留窄 wrappers，兼容 mixin 导出继续委托。保持异质 tuple 跳过规则、tuple element metadata、比较顺序与 MIR/LLVM
 ABI 不变。目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，compiler strict `612 modules / 0 findings`，
 tuple integration `59 passed`，MIR EH `143 passed`；其余 lowering mixin/session 解耦仍未完成。
+
+2026-10-05 PRE-004 MIR sequence-membership collaborator boundary：将 `__len__`/`__getitem__` sequence protocol
+membership 的循环 lowering 迁为显式 host function，并由 `MirLowerer` 移除 `SequenceMembershipLoweringMixin` 继承、
+保留窄 dispatch wrapper；当前 block 更新通过 root-owned setter contract，避免 collaborator 直接写 root 私有状态。
+保持 resolved method 校验、zero-cost loop CFG、索引递增、短路匹配与 MIR/LLVM ABI 不变。目标 compileall、Ruff、
+BasedPyright `0 errors / 0 warnings / 0 notes`，compiler strict `613 modules / 0 findings`，sequence integration
+`62 passed`、container integration `127 passed`、feature ownership `0 findings`；其余 lowering mixin/session 解耦仍未完成。
