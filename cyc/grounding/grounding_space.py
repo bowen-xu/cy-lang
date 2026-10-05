@@ -109,8 +109,8 @@ def _collect_primitive_functions() -> tuple[GroundedFunction, ...]:
 _PRIMITIVE_FUNCTIONS = _collect_primitive_functions()
 _PRIMITIVE_FUNCTION_BY_NAME: dict[str, GroundedFunction] = {}
 for _func in _PRIMITIVE_FUNCTIONS:
-    _PRIMITIVE_FUNCTION_BY_NAME.setdefault(_func.name, _func)
-    _PRIMITIVE_FUNCTION_BY_NAME.setdefault(_func.c_symbol or _func.name, _func)
+    _ = _PRIMITIVE_FUNCTION_BY_NAME.setdefault(_func.name, _func)
+    _ = _PRIMITIVE_FUNCTION_BY_NAME.setdefault(_func.c_symbol or _func.name, _func)
 
 _PRIMITIVE_METHOD_BY_SIGNATURE: dict[tuple[str, str, tuple[str, ...]], GroundedFunction] = {}
 _PRIMITIVE_SINGLE_METHOD: dict[tuple[str, str], GroundedFunction] = {}
@@ -127,8 +127,8 @@ def _collect_all_grounded_functions() -> tuple[GroundedFunction, ...]:
     for module_funcs in MODULE_FUNCTIONS.values():
         funcs.extend(module_funcs.values())
     funcs.extend(_PRIMITIVE_FUNCTIONS)
-    seen = set()
-    unique = []
+    seen: set[str] = set()
+    unique: list[GroundedFunction] = []
     for func in funcs:
         key = func.c_symbol or func.name
         if key in seen:
@@ -139,13 +139,21 @@ def _collect_all_grounded_functions() -> tuple[GroundedFunction, ...]:
 
 
 _ALL_GROUNDED_FUNCTIONS = _collect_all_grounded_functions()
-_PRIMITIVE_METHODS: Mapping[str, Mapping[str, str | None]] = MappingProxyType({
-    name: MappingProxyType({
-        method: (overloads[0].c_symbol or overloads[0].name) if len(overloads) == 1 else None
-        for method, overloads in primitive.methods.items()
-    })
-    for name, primitive in PRIMITIVE_TYPES.items()
-})
+_PRIMITIVE_METHODS: Mapping[str, Mapping[str, str | None]] = MappingProxyType(
+    {
+        name: MappingProxyType(
+            {
+                method: (
+                    overloads[0].c_symbol or overloads[0].name
+                    if len(overloads) == 1
+                    else None
+                )
+                for method, overloads in primitive.methods.items()
+            }
+        )
+        for name, primitive in PRIMITIVE_TYPES.items()
+    }
+)
 
 
 class GroundingSpace:
@@ -157,8 +165,8 @@ class GroundingSpace:
         *,
         visible_builtin_module: str | None = None,
     ) -> None:
-        self.module_name = module_name
-        self.visible_builtin_module = visible_builtin_module
+        self.module_name: str | None = module_name
+        self.visible_builtin_module: str | None = visible_builtin_module
 
     def function(self, name: str) -> GroundedFunction | None:
         """按当前模块可见范围解析 grounded 函数。"""

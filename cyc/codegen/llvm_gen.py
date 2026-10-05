@@ -6,7 +6,6 @@ LLVM. Codegen may use HIR class/interface surfaces for layout and ABI tables,
 but it should not re-run semantic resolution.
 """
 
-from abc import ABC
 from collections.abc import Callable
 from typing import cast, override
 
@@ -76,7 +75,6 @@ __all__: list[str] = ["LLVMCodeGen"]
 # method override 诊断来自 feature host `.pyi` 的兼容交集。
 class LLVMCodeGen(  # pyright: ignore[reportIncompatibleMethodOverride]
     CodegenSessionFacade,
-    ABC,
     CallCodegenMixin,
     ContainerCodegenMixin,
     ContainerCleanupCodegenMixin,

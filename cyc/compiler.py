@@ -68,7 +68,7 @@ def _new_llvm_codegen(
 ) -> LLVMCodeGen:
     """在编译 composition root 集中构造 LLVM codegen host。"""
 
-    return LLVMCodeGen(  # pyright: ignore[reportAbstractUsage] codegen root 提供完整实现
+    return LLVMCodeGen(
         module_name,
         ir_backend_provider=ir_backend_provider,
         declaration_context=declaration_context,

@@ -32,7 +32,7 @@ from __future__ import annotations
 
 import os
 import sys
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if PROJECT_ROOT not in sys.path:
@@ -77,7 +77,9 @@ _discover_import_source_paths = main_dependencies.discover_import_source_paths
 _discover_direct_import_source_paths = main_dependencies.discover_direct_import_source_paths
 
 
-def _parse_common_args(args: list[str]) -> tuple[list[str], CommonCompilerOptions]:
+def _parse_common_args(  # pyright: ignore[reportUnusedFunction]  # 旧 CLI facade patch seam
+    args: list[str],
+) -> tuple[list[str], CommonCompilerOptions]:
     """保持旧 CLI facade 的参数解析入口。"""
 
     return parse_common_args(args)
@@ -109,7 +111,7 @@ def __getattr__(name: str) -> object:
         "_read_ir_inputs",
         "_parse_common_args",
     }:
-        return globals()[name]
+        return cast(object, globals()[name])
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
@@ -139,8 +141,8 @@ def run_file(
         if link_inputs.dependency_object_paths or link_inputs.dependency_source_paths:
             raise RuntimeError(
                 "--dependency-object and --dependency-source are only supported "
-                "by `build` and `ir`; "
-                "`run` uses JIT execution"
+                + "by `build` and `ir`; "
+                + "`run` uses JIT execution"
             )
         ir_str = compile_file(
             filepath,
@@ -425,7 +427,7 @@ def main() -> None:
             if idx + 1 >= len(args):
                 usage_error(
                     "build --emit expects executable, object, static-archive, "
-                    "or shared-library"
+                    + "or shared-library"
                 )
             emit = args[idx + 1]
             args = args[:idx] + args[idx + 2:]
@@ -438,7 +440,7 @@ def main() -> None:
         if emit not in {"executable", "object", "static-archive", "shared-library"}:
             usage_error(
                 "build --emit expects executable, object, static-archive, "
-                "or shared-library"
+                + "or shared-library"
             )
         if "-o" in args:
             idx = args.index("-o")
@@ -492,7 +494,7 @@ def main() -> None:
             else:
                 usage_error(
                     "lljit-status expects only --json, --enforce-complete, "
-                    "--producer-plan, --producer-plan-top-files, and --linker-details"
+                    + "--producer-plan, --producer-plan-top-files, and --linker-details"
                 )
             i += 1
         sys.exit(

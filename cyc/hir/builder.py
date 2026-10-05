@@ -234,7 +234,7 @@ class HirBuilder(
                     if top_level_body:
                         raise ValueError(
                             "Module declarations cannot appear after top-level executable "
-                            "statements"
+                            + "statements"
                         )
                     if is_main:
                         if seen_main:
