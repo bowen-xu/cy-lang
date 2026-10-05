@@ -172,7 +172,20 @@ from cyc.mir.tuple_membership import (
 )
 from cyc.mir.tuples import TupleLoweringOrchestrator
 from cyc.mir.type_helpers import MirTypeHelperMixin
-from cyc.mir.variables import VariableLoweringMixin, VariableLoweringOrchestrator
+from cyc.mir.variables import (
+    VariableLoweringOrchestrator,
+    callable_name_has_later_legacy_assignment_kernel,
+    function_alias_has_duck_params_kernel,
+    function_alias_is_runtime_value_kernel,
+    invalidate_match_narrowing_for_var_redefinition_kernel,
+    is_ref_like_type_kernel,
+    lower_ctor_var_decl_kernel,
+    lower_runtime_function_alias_decl_kernel,
+    lower_var_initializer_kernel,
+    lower_var_redefinition_kernel,
+    tuple_initializer_source_callable_abis_kernel,
+    tuple_iterator_decl_callable_abis_kernel,
+)
 from cyc.mir.variants import VariantLoweringMixin
 
 __all__: list[str] = ["MirLowerer"]
@@ -193,7 +206,6 @@ class MirLowerer(
     LifetimeLoweringMixin,
     LoopLoweringMixin,
     LvalueLoweringMixin,
-    VariableLoweringMixin,
     VariantLoweringMixin,
     MirTypeHelperMixin,
     ABC,
@@ -405,6 +417,114 @@ class MirLowerer(
         """通过显式 variable collaborator lower 变量声明。"""
 
         self._variable_orchestrator.lower_var_decl(decl)
+
+    def _lower_var_initializer(
+        self,
+        *,
+        decl: HirVarDecl,
+        alloc_var: MirVar,
+        decl_type: HirType | None,
+        force_legacy_callable_storage: bool,
+        struct_hint: str | None,
+    ) -> None:
+        """通过 variable kernel lower 初始化表达式。"""
+
+        lower_var_initializer_kernel(
+            cast(FunctionLoweringHost, cast(object, self)),
+            decl=decl,
+            alloc_var=alloc_var,
+            decl_type=decl_type,
+            force_legacy_callable_storage=force_legacy_callable_storage,
+            struct_hint=struct_hint,
+        )
+
+    def _lower_var_redefinition(self, decl: HirVarDecl) -> bool:
+        """通过 variable kernel lower 重定义。"""
+
+        return lower_var_redefinition_kernel(
+            cast(FunctionLoweringHost, cast(object, self)), decl
+        )
+
+    def _callable_name_has_later_legacy_assignment(
+        self,
+        name: str,
+        *,
+        current_func: HirFunction | None = None,
+        start_after: HirStatement | None = None,
+        redefinition_only: bool = False,
+    ) -> bool:
+        """通过 variable kernel 查询后续 legacy callable 赋值。"""
+
+        return callable_name_has_later_legacy_assignment_kernel(
+            cast(FunctionLoweringHost, cast(object, self)),
+            name,
+            current_func=current_func,
+            start_after=start_after,
+            redefinition_only=redefinition_only,
+        )
+
+    def _tuple_iterator_decl_callable_abis(
+        self,
+        decl: HirVarDecl,
+        decl_type: HirType | None,
+    ) -> tuple[str | None, ...] | None:
+        """通过 variable kernel 查询 tuple iterator ABI。"""
+
+        return tuple_iterator_decl_callable_abis_kernel(
+            cast(FunctionLoweringHost, cast(object, self)), decl, decl_type
+        )
+
+    def _tuple_initializer_source_callable_abis(
+        self, initializer: HirExpression | None
+    ) -> tuple[str | None, ...] | None:
+        """通过 variable kernel 查询 tuple initializer ABI。"""
+
+        return tuple_initializer_source_callable_abis_kernel(
+            cast(FunctionLoweringHost, cast(object, self)), initializer
+        )
+
+    def _function_alias_is_runtime_value(self, decl: HirVarDecl) -> bool:
+        """通过 variable kernel 判断 function alias 是否为运行时值。"""
+
+        return function_alias_is_runtime_value_kernel(
+            cast(FunctionLoweringHost, cast(object, self)), decl
+        )
+
+    @override
+    def _function_alias_has_duck_params(self, target: HirFunction) -> bool:
+        """通过 variable kernel 判断 alias 是否含 duck 参数。"""
+
+        return function_alias_has_duck_params_kernel(
+            cast(FunctionLoweringHost, cast(object, self)), target
+        )
+
+    def _lower_runtime_function_alias_decl(self, decl: HirVarDecl) -> None:
+        """通过 variable kernel lower runtime function alias。"""
+
+        lower_runtime_function_alias_decl_kernel(
+            cast(FunctionLoweringHost, cast(object, self)), decl
+        )
+
+    def _is_ref_like_type(self, typ: HirType | None) -> bool:
+        """通过 variable kernel 判断引用类类型。"""
+
+        return is_ref_like_type_kernel(cast(FunctionLoweringHost, cast(object, self)), typ)
+
+    def _invalidate_match_narrowing_for_var_redefinition(
+        self, decl: HirVarDecl, alloc: MirVar
+    ) -> None:
+        """通过 variable kernel 失效重定义后的 match narrowing。"""
+
+        invalidate_match_narrowing_for_var_redefinition_kernel(
+            cast(FunctionLoweringHost, cast(object, self)), decl, alloc
+        )
+
+    def _lower_ctor_var_decl(self, decl: HirVarDecl, call: HirCall) -> None:
+        """通过 variable kernel lower constructor-backed local。"""
+
+        lower_ctor_var_decl_kernel(
+            cast(FunctionLoweringHost, cast(object, self)), decl, call
+        )
 
     @override
     def _lower_assign(self, stmt: HirAssign) -> None:

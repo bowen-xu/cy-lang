@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import cast
+from typing import cast, override
 
 from cyc.hir.nodes import (
     HirAssign,
@@ -29,19 +29,31 @@ from cyc.mir.expression_contract import mir_hir_type
 from cyc.mir.function_host import FunctionLoweringHost
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
-__all__: list[str] = ["VariableLoweringMixin", "VariableLoweringOrchestrator"]
+__all__: list[str] = [
+    "VariableLoweringMixin",
+    "VariableLoweringOrchestrator",
+    "callable_name_has_later_legacy_assignment_kernel",
+    "function_alias_has_duck_params_kernel",
+    "function_alias_is_runtime_value_kernel",
+    "invalidate_match_narrowing_for_var_redefinition_kernel",
+    "is_ref_like_type_kernel",
+    "lower_ctor_var_decl_kernel",
+    "lower_runtime_function_alias_decl_kernel",
+    "lower_var_initializer_kernel",
+    "lower_var_redefinition_kernel",
+    "tuple_initializer_source_callable_abis_kernel",
+    "tuple_iterator_decl_callable_abis_kernel",
+]
 
 
-class VariableLoweringMixin:
+class VariableLoweringMixin(FunctionLoweringHost):
     """Lower variable declarations and constructor-backed locals."""
 
     def lower_var_decl(self, decl: HirVarDecl) -> None:
         """通过公开职责入口降低变量声明。"""
 
         host: FunctionLoweringHost = cast(FunctionLoweringHost, cast(object, self))
-        VariableLoweringMixin._lower_var_decl(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType]  # 兼容 mixin 的窄 host contract
-            host, decl
-        )
+        VariableLoweringMixin._lower_var_decl(host, decl)
 
     def _lower_var_decl(self: FunctionLoweringHost, decl: HirVarDecl) -> None:
         mf = self._current_func
@@ -174,6 +186,7 @@ class VariableLoweringMixin:
                 struct_hint=struct_hint,
             )
 
+    @override
     def _lower_var_initializer(
         self: FunctionLoweringHost,
         *,
@@ -261,6 +274,7 @@ class VariableLoweringMixin:
         if struct_hint and not self._is_ref_like_type(decl_type):
             self._cleanup_vars.append(CleanupEntry("class", decl.name, struct_hint))
 
+    @override
     def _lower_var_redefinition(
         self: FunctionLoweringHost, decl: HirVarDecl
     ) -> bool:
@@ -313,6 +327,7 @@ class VariableLoweringMixin:
         self._invalidate_match_narrowing_for_var_redefinition(decl, alloc)
         return True
 
+    @override
     def _callable_decl_has_later_legacy_redefinition(
         self: FunctionLoweringHost,
         decl: HirVarDecl,
@@ -327,6 +342,7 @@ class VariableLoweringMixin:
             redefinition_only=True,
         )
 
+    @override
     def _callable_name_has_later_legacy_assignment(
         self: FunctionLoweringHost,
         name: str,
@@ -361,6 +377,7 @@ class VariableLoweringMixin:
                 return True
         return False
 
+    @override
     def _callable_param_has_later_legacy_redefinition(
         self: FunctionLoweringHost,
         param: HirParam,
@@ -372,6 +389,7 @@ class VariableLoweringMixin:
             redefinition_only=True,
         )
 
+    @override
     def _tuple_iterator_decl_callable_abis(
         self: FunctionLoweringHost,
         decl: HirVarDecl,
@@ -404,6 +422,7 @@ class VariableLoweringMixin:
             )
         return None
 
+    @override
     def _tuple_initializer_source_callable_abis(
         self: FunctionLoweringHost,
         initializer: HirExpression | None,
@@ -428,6 +447,7 @@ class VariableLoweringMixin:
                         return dict_abis
         return None
 
+    @override
     def _function_alias_is_runtime_value(
         self: FunctionLoweringHost, decl: HirVarDecl
     ) -> bool:
@@ -440,6 +460,7 @@ class VariableLoweringMixin:
             return False
         return isinstance(self._canonical_type(decl.type_annotation), HirFuncType)
 
+    @override
     def _function_alias_has_duck_params(
         self: FunctionLoweringHost, target: HirFunction
     ) -> bool:
@@ -449,6 +470,7 @@ class VariableLoweringMixin:
             if not param.is_args and not param.is_kwargs
         )
 
+    @override
     def _lower_runtime_function_alias_decl(
         self: FunctionLoweringHost, decl: HirVarDecl
     ) -> None:
@@ -524,14 +546,17 @@ class VariableLoweringMixin:
         )
         self._register_owned_callable(decl.name, decl_type)
 
+    @override
     def _is_ref_like_type(self: FunctionLoweringHost, typ: HirType | None) -> bool:
         return isinstance(typ, (HirRefType, HirCrefType, HirUrefType, HirVrefType))
 
+    @override
     def _invalidate_match_narrowing_for_var_redefinition(
         self: FunctionLoweringHost, decl: HirVarDecl, alloc: MirVar
     ) -> None:
         self._match_narrowing_stack.append({f"name:{decl.name}": alloc})
 
+    @override
     def _lower_ctor_var_decl(
         self: FunctionLoweringHost, decl: HirVarDecl, call: HirCall
     ) -> None:
@@ -565,6 +590,135 @@ class VariableLoweringMixin:
             self._cleanup_vars.append(CleanupEntry("class", decl.name, class_name))
 
 
+def lower_var_initializer_kernel(
+    host: FunctionLoweringHost,
+    *,
+    decl: HirVarDecl,
+    alloc_var: MirVar,
+    decl_type: HirType | None,
+    force_legacy_callable_storage: bool,
+    struct_hint: str | None,
+) -> None:
+    """通过显式 host contract 调用变量初始化 kernel。"""
+
+    VariableLoweringMixin._lower_var_initializer(  # pyright: ignore[reportPrivateUsage]  # 模块 facade 调用兼容 kernel
+        host,
+        decl=decl,
+        alloc_var=alloc_var,
+        decl_type=decl_type,
+        force_legacy_callable_storage=force_legacy_callable_storage,
+        struct_hint=struct_hint,
+    )
+
+
+def lower_var_redefinition_kernel(
+    host: FunctionLoweringHost, decl: HirVarDecl
+) -> bool:
+    """通过显式 host contract 调用变量重定义 kernel。"""
+
+    return VariableLoweringMixin._lower_var_redefinition(  # pyright: ignore[reportPrivateUsage]  # 模块 facade 调用兼容 kernel
+        host, decl
+    )
+
+
+def callable_name_has_later_legacy_assignment_kernel(
+    host: FunctionLoweringHost,
+    name: str,
+    *,
+    current_func: HirFunction | None = None,
+    start_after: HirStatement | None = None,
+    redefinition_only: bool = False,
+) -> bool:
+    """通过显式 host contract 查询后续 legacy callable 赋值。"""
+
+    return VariableLoweringMixin._callable_name_has_later_legacy_assignment(  # pyright: ignore[reportPrivateUsage]  # 模块 facade 调用兼容 kernel
+        host,
+        name,
+        current_func=current_func,
+        start_after=start_after,
+        redefinition_only=redefinition_only,
+    )
+
+
+def tuple_iterator_decl_callable_abis_kernel(
+    host: FunctionLoweringHost,
+    decl: HirVarDecl,
+    decl_type: HirType | None,
+) -> tuple[str | None, ...] | None:
+    """通过显式 host contract 查询 tuple iterator ABI。"""
+
+    return VariableLoweringMixin._tuple_iterator_decl_callable_abis(  # pyright: ignore[reportPrivateUsage]  # 模块 facade 调用兼容 kernel
+        host, decl, decl_type
+    )
+
+
+def tuple_initializer_source_callable_abis_kernel(
+    host: FunctionLoweringHost,
+    initializer: HirExpression | None,
+) -> tuple[str | None, ...] | None:
+    """通过显式 host contract 查询 tuple initializer ABI。"""
+
+    return VariableLoweringMixin._tuple_initializer_source_callable_abis(  # pyright: ignore[reportPrivateUsage]  # 模块 facade 调用兼容 kernel
+        host, initializer
+    )
+
+
+def function_alias_is_runtime_value_kernel(
+    host: FunctionLoweringHost, decl: HirVarDecl
+) -> bool:
+    """通过显式 host contract 判断 function alias 是否为运行时值。"""
+
+    return VariableLoweringMixin._function_alias_is_runtime_value(  # pyright: ignore[reportPrivateUsage]  # 模块 facade 调用兼容 kernel
+        host, decl
+    )
+
+
+def function_alias_has_duck_params_kernel(
+    host: FunctionLoweringHost, target: HirFunction
+) -> bool:
+    """通过显式 host contract 判断 alias 是否含 duck 参数。"""
+
+    return VariableLoweringMixin._function_alias_has_duck_params(  # pyright: ignore[reportPrivateUsage]  # 模块 facade 调用兼容 kernel
+        host, target
+    )
+
+
+def lower_runtime_function_alias_decl_kernel(
+    host: FunctionLoweringHost, decl: HirVarDecl
+) -> None:
+    """通过显式 host contract lower runtime function alias。"""
+
+    VariableLoweringMixin._lower_runtime_function_alias_decl(  # pyright: ignore[reportPrivateUsage]  # 模块 facade 调用兼容 kernel
+        host, decl
+    )
+
+
+def is_ref_like_type_kernel(host: FunctionLoweringHost, typ: HirType | None) -> bool:
+    """通过显式 host contract 判断引用类类型。"""
+
+    return VariableLoweringMixin._is_ref_like_type(host, typ)  # pyright: ignore[reportPrivateUsage]  # 模块 facade 调用兼容 kernel
+
+
+def invalidate_match_narrowing_for_var_redefinition_kernel(
+    host: FunctionLoweringHost, decl: HirVarDecl, alloc: MirVar
+) -> None:
+    """通过显式 host contract 失效重定义后的 match narrowing。"""
+
+    VariableLoweringMixin._invalidate_match_narrowing_for_var_redefinition(  # pyright: ignore[reportPrivateUsage]  # 模块 facade 调用兼容 kernel
+        host, decl, alloc
+    )
+
+
+def lower_ctor_var_decl_kernel(
+    host: FunctionLoweringHost, decl: HirVarDecl, call: HirCall
+) -> None:
+    """通过显式 host contract lower constructor-backed local。"""
+
+    VariableLoweringMixin._lower_ctor_var_decl(  # pyright: ignore[reportPrivateUsage]  # 模块 facade 调用兼容 kernel
+        host, decl, call
+    )
+
+
 @dataclass(slots=True)
 class VariableLoweringOrchestrator:
     """拥有变量声明 lowering 入口的显式 dispatch 协作者。"""
@@ -574,6 +728,6 @@ class VariableLoweringOrchestrator:
     def lower_var_decl(self, decl: HirVarDecl) -> None:
         """降低变量声明并保留旧变量 mixin 作为兼容内核。"""
 
-        VariableLoweringMixin._lower_var_decl(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportPrivateUsage]  # 兼容 variable mixin 的窄 host contract
+        VariableLoweringMixin._lower_var_decl(  # pyright: ignore[reportPrivateUsage]  # orchestrator 调用兼容 kernel
             self.host, decl
         )
