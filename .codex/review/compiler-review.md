@@ -4513,3 +4513,9 @@ MirLowerer session migration 已完成。
 `613 modules / 2324 edges / 0 SCC` 与 feature ownership gate 全绿；BasedPyright `1025 files / 0 errors / 1616 warnings`。
 LLJIT/native provider、callable storage、MIR EH、exception、vref、heap 相关回归 `975 passed / 47 subtests`。剩余 warning 库存与
 完整 MirLowerer session/collaborator 迁移仍未完成。
+### 2026-10-06 PRE-004 exception dispatch seam
+
+新增 `ExceptionLoweringOrchestrator`，`MirLowerer` 显式转发 `try` 与 `raise`；try 快路径的 desugared recursion 改为直接调用
+exception kernel，避免 root wrapper 递归。zero-cost EH、payload ownership、catch/finally cleanup 与 unwind ABI 保持不变。
+目标 compileall、Ruff、BasedPyright `0/0/0`，EH/exception/vref/heap 回归 `675 passed / 39 subtests`。完整 exception
+session owner 与剩余 payload/catch fragments 仍未完成。

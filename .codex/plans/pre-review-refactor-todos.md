@@ -6791,3 +6791,7 @@ protected-use 库存、完整 composition-root/session 迁移和 PRE-013 最终�
 > strict `1008 modules / 0 findings`、dependency `613 modules / 2324 edges / 0 SCC`、feature ownership 全绿；BasedPyright
 > `1025 files / 0 errors / 1616 warnings`。LLJIT/native provider、callable storage、MIR EH、exception、vref、heap 相关门禁
 > `975 passed / 47 subtests`。剩余 warnings 与完整 MirLowerer session/collaborator 迁移仍未关闭，不能宣称目标完成。
+> 2026-10-06 PRE-004 exception dispatch seam：新增 `ExceptionLoweringOrchestrator`，由 root 显式转发 `try` 与 `raise`；
+> try 快路径的 desugared recursion 改为直接调用 exception kernel，避免 root wrapper 递归。zero-cost EH、payload ownership、
+> catch/finally cleanup 和 unwind ABI 保持不变。目标 compileall、Ruff、BasedPyright `0/0/0`，EH/exception/vref/heap 回归
+> `675 passed / 39 subtests`；catch/payload 的完整 session owner 与其余 exception fragments 仍未完成。

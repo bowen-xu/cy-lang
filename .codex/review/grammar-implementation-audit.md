@@ -4894,3 +4894,6 @@ range、容器、iterator、sequence protocol 与 cleanup 行为保持，相关�
 2026-10-06 PRE-013 relevant snapshot：手写源码静态门禁与依赖/ownership 审计全绿，LLJIT/native、callable-storage、MIR EH、
 exception、vref、heap 回归 `975 passed / 47 subtests`；BasedPyright `1025 files / 0 errors / 1616 warnings`。ANTLR 生成代码未
 纳入人工 Ruff 债务，剩余 protected-use/unused-parameter 与完整 root/session 解耦继续列为未完成。
+2026-10-06 exception dispatch seam：`try`/`raise` 已由 `ExceptionLoweringOrchestrator` 显式转发，try desugared recursion
+直接落到 kernel；zero-cost EH、payload、catch/finally cleanup 与 unwind ABI 保持，相关回归 `675 passed / 39 subtests`。
+catch/payload 其余 fragments 与完整 session owner 仍列为未完成。
