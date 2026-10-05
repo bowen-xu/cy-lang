@@ -154,58 +154,53 @@ def _build_mainline_evidence(
     }
 
 
-def combine_gate_summary(results: list[GateCommandResult]) -> dict[str, object]:
-    """提供工具层的 combine_gate_summary 操作。"""
-    aggregation = _prepare_gate_aggregation(results)
-    missing_commands = aggregation.missing_commands
-    duplicate_commands = aggregation.duplicate_commands
-    result_by_name = aggregation.result_by_name
-    schema_errors = aggregation.schema_errors
-    command_passed = aggregation.command_passed
-    passed = not missing_commands and not duplicate_commands and all(command_passed.values())
-    exception_result = result_by_name.get("exception_abi")
-    fibonacci_result = result_by_name.get("fibonacci")
-    primitive_result = result_by_name.get("primitive_support")
-    destructor_result = result_by_name.get("destructor_policy")
-    external_lifecycle_result = result_by_name.get("external_lifecycle")
-    callable_storage_result = result_by_name.get("callable_storage_abi")
-    exception_summary = exception_result.summary if exception_result is not None else None
-    fibonacci_summary = fibonacci_result.summary if fibonacci_result is not None else None
-    primitive_summary = primitive_result.summary if primitive_result is not None else None
-    destructor_summary = destructor_result.summary if destructor_result is not None else None
-    external_lifecycle_summary = (
-        external_lifecycle_result.summary if external_lifecycle_result is not None else None
+def _gate_summaries(
+    result_by_name: dict[str, GateCommandResult],
+) -> dict[str, dict[str, object] | None]:
+    """提取各 gate 的 schema-validated summary，供后续 verifier 消费。"""
+
+    names = (
+        "exception_abi",
+        "fibonacci",
+        "primitive_support",
+        "destructor_policy",
+        "external_lifecycle",
+        "callable_storage_abi",
     )
-    callable_storage_summary = (
-        callable_storage_result.summary if callable_storage_result is not None else None
-    )
-    mainline_evidence = _build_mainline_evidence(
-        command_passed,
-        exception_summary,
-        fibonacci_summary,
-        required_commands_present=not missing_commands,
-        no_duplicate_commands=not duplicate_commands,
-    )
-    if "external_lifecycle" in result_by_name:
-        mainline_evidence["external_lifecycle_passed"] = command_passed.get(
-            "external_lifecycle", False
-        )
+    return {
+        name: result_by_name[name].summary if name in result_by_name else None
+        for name in names
+    }
+
+
+def _build_completion_assessment(
+    *,
+    passed: bool,
+    command_passed: dict[str, bool],
+    result_by_name: dict[str, GateCommandResult],
+    exception_summary: dict[str, object] | None,
+    mainline_evidence: dict[str, object],
+) -> dict[str, object]:
+    """根据已验证 evidence 计算 fail-closed 的完成度 assessment。"""
+
     remaining_track_evidence = build_remaining_track_evidence(
         command_passed=command_passed,
         exception_summary=exception_summary,
         result_by_name=result_by_name,
     )
     remaining_tracks_fully_guarded = all(
-        item.get("stage_evidence_passed") is True and item.get("open_completion_blocker_count") == 0
+        item.get("stage_evidence_passed") is True
+        and item.get("open_completion_blocker_count") == 0
         for item in remaining_track_evidence
     )
     full_goal_complete = (
-        passed and "external_lifecycle" in result_by_name and remaining_tracks_fully_guarded
+        passed
+        and "external_lifecycle" in result_by_name
+        and remaining_tracks_fully_guarded
     )
     if full_goal_complete:
         for item in remaining_track_evidence:
             item["full_track_complete"] = True
-    full_goal_requirements = [] if full_goal_complete else list(UNPROVEN_FULL_GOAL_REQUIREMENTS)
     completion_reason = (
         (
             "The compiler/runtime optimization goal is covered by the current audited "
@@ -223,31 +218,82 @@ def combine_gate_summary(results: list[GateCommandResult]) -> dict[str, object]:
         )
     )
     return {
+        "gate_scope": "compiler/runtime mainline regression gate",
+        "full_goal_complete": full_goal_complete,
+        "mainline_regression_gate_passed": passed,
+        "mainline_evidence": mainline_evidence,
+        "mainline_status": MAINLINE_COMPLETION_STATEMENT,
+        "remaining_mainline_tracks": list(REMAINING_MAINLINE_TRACKS),
+        "remaining_track_evidence": remaining_track_evidence,
+        "remaining_work_bands": list(REMAINING_WORK_BANDS),
+        "reason": completion_reason,
+        "unproven_full_goal_requirements": (
+            [] if full_goal_complete else list(UNPROVEN_FULL_GOAL_REQUIREMENTS)
+        ),
+    }
+
+
+def _build_command_payload(
+    results: list[GateCommandResult],
+    command_passed: dict[str, bool],
+    schema_errors: dict[str, str | None],
+) -> dict[str, object]:
+    """构造每条 gate command 的稳定 JSON 证据。"""
+
+    return {
+        result.name: {
+            "argv": result.command,
+            "returncode": result.returncode,
+            "passed": command_passed[result.name],
+            "error": result.error or schema_errors[result.name],
+            "stdout": result.stdout,
+            "stderr": result.stderr,
+        }
+        for result in results
+    }
+
+
+def combine_gate_summary(results: list[GateCommandResult]) -> dict[str, object]:
+    """提供工具层的 combine_gate_summary 操作。"""
+    aggregation = _prepare_gate_aggregation(results)
+    missing_commands = aggregation.missing_commands
+    duplicate_commands = aggregation.duplicate_commands
+    result_by_name = aggregation.result_by_name
+    schema_errors = aggregation.schema_errors
+    command_passed = aggregation.command_passed
+    passed = not missing_commands and not duplicate_commands and all(command_passed.values())
+    summaries = _gate_summaries(result_by_name)
+    exception_summary = summaries["exception_abi"]
+    fibonacci_summary = summaries["fibonacci"]
+    primitive_summary = summaries["primitive_support"]
+    destructor_summary = summaries["destructor_policy"]
+    external_lifecycle_summary = summaries["external_lifecycle"]
+    callable_storage_summary = summaries["callable_storage_abi"]
+    mainline_evidence = _build_mainline_evidence(
+        command_passed,
+        exception_summary,
+        fibonacci_summary,
+        required_commands_present=not missing_commands,
+        no_duplicate_commands=not duplicate_commands,
+    )
+    if "external_lifecycle" in result_by_name:
+        mainline_evidence["external_lifecycle_passed"] = command_passed.get(
+            "external_lifecycle", False
+        )
+    completion_assessment = _build_completion_assessment(
+        passed=passed,
+        command_passed=command_passed,
+        result_by_name=result_by_name,
+        exception_summary=exception_summary,
+        mainline_evidence=mainline_evidence,
+    )
+    return {
         "passed": passed,
-        "completion_assessment": {
-            "gate_scope": "compiler/runtime mainline regression gate",
-            "full_goal_complete": full_goal_complete,
-            "mainline_regression_gate_passed": passed,
-            "mainline_evidence": mainline_evidence,
-            "mainline_status": MAINLINE_COMPLETION_STATEMENT,
-            "remaining_mainline_tracks": list(REMAINING_MAINLINE_TRACKS),
-            "remaining_track_evidence": remaining_track_evidence,
-            "remaining_work_bands": list(REMAINING_WORK_BANDS),
-            "reason": completion_reason,
-            "unproven_full_goal_requirements": full_goal_requirements,
-        },
+        "completion_assessment": completion_assessment,
         "missing_commands": missing_commands,
         "duplicate_commands": duplicate_commands,
         "commands": {
-            result.name: {
-                "argv": result.command,
-                "returncode": result.returncode,
-                "passed": command_passed[result.name],
-                "error": result.error or schema_errors[result.name],
-                "stdout": result.stdout,
-                "stderr": result.stderr,
-            }
-            for result in results
+            **_build_command_payload(results, command_passed, schema_errors)
         },
         "exception_abi": exception_summary,
         "primitive_support": primitive_summary,
