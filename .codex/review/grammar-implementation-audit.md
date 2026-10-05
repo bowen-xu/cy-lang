@@ -4434,3 +4434,9 @@ compiler coding-standard 对相关模块为 0 findings，BasedPyright 目标文�
 2026-10-05 PRE-002 compiler coding-standard closure：list membership 的 block setter contract 与 HIR pointer error message
 规范修正已完成，compiler scope coding-standard 为 `613 modules / 0 findings`；相关回归 `153 passed / 55 subtests`，提交
 `fe2fa0e1`。全仓 BasedPyright 与 composition-root 解耦继续列为未完成。
+
+2026-10-05 PRE-010 TypeFlow summary iteration composition：函数 summary 的单轮 CFG 分析、return 归一化、write/delete
+effect 合并和 next-summary 构造已收敛到 `summary_iteration.py::compose_summary_iteration`，solver root 仅保留 module scope、
+外部函数分派、iteration lifecycle、收敛判断和状态安装。该变更不改变 effect contract、递归 active-stack、summary
+字段布局或 materialization 顺序。compileall、Ruff、BasedPyright 全绿，summary/effect 回归 `389 passed / 64 subtests`，
+提交 `0982a552`；TypeFlow 其余 builtin 大方法和 composition-root 解耦仍未完成。

@@ -749,8 +749,8 @@ AST 审计发现 254 个函数/方法超过 100 行。先处理同时具有多�
   summary 数据布局保持不变。
 - [x] `engine_summary_solver.py` 的 direct+nested summary write-state 组装已迁入
   `summary_write_state.py`；solver 仅保留阶段顺序，不改变字段布局。
-- [x] `engine_summary_solver.py` 的 iteration effect contract、return-field join 与 snapshot 组装已迁入
-  `summary_iteration.py`；solver 仅保留循环、收敛判断和状态安装。
+- [x] `engine_summary_solver.py` 的单轮 CFG 分析、return 归一化、write/delete join、effect contract、
+  return-field join 与 snapshot 组装已统一迁入 `summary_iteration.py`；solver 仅保留循环、收敛判断和状态安装。
 - [x] `engine_summary_solver.py` 的 return/parameter metadata 初始化已迁入
   `summary_metadata.py`；root 仅装配 direct-return resolver callbacks。
 - [x] `engine_summary_solver.py` 的 active-summary/effect-stack/CFG 分析上下文已迁入
@@ -6291,3 +6291,9 @@ fragment 的 pyright 原因说明并修正超长行，目标 coding-standard 相
 2026-10-05 PRE-002 compiler coding-standard closure：补齐 list membership block setter contract 并拆分 HIR pointer error
 message，目标 compiler scope coding-standard `613 modules / 0 findings`，相关回归 `153 passed / 55 subtests`，提交
 `fe2fa0e1`。全仓 BasedPyright、lowering session 和 composition-root 解耦仍列为未完成。
+
+2026-10-05 PRE-010 TypeFlow summary iteration composition：将单轮 CFG 分析、return 归一化、write/delete state join
+与 next-summary 构造迁入 `summary_iteration.py::compose_summary_iteration`，通过冻结 callback bundle 显式传递协作者；
+`_solve_function_summary` 仅保留 module scope、外部函数分派、iteration lifecycle、收敛判断与状态安装。目标 compileall、
+Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，summary/effect 精准回归 `389 passed / 64 subtests`，提交
+`0982a552`。TypeFlow 其余 builtin 大方法与 composition-root 解耦仍未完成。

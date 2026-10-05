@@ -3834,3 +3834,11 @@ BasedPyright 目标文件全绿，相关回归 `322 passed / 65 subtests`，提�
 补齐 list membership 的显式 block setter contract，并拆分 HIR pointer error message 的超长字符串；compiler scope coding
 standard 已恢复为 `613 modules / 0 findings`。相关 container、MIR dependency 与 HIR structure 回归 `153 passed /
 55 subtests`，提交 `fe2fa0e1`；全仓 BasedPyright 与 composition-root 解耦仍未完成。
+
+### 2026-10-05 PRE-010 TypeFlow summary iteration composition
+
+`_solve_function_summary` 的单轮 CFG 分析、return 归一化、write/delete state join 和 next-summary 构造已隔离到
+`summary_iteration.py::compose_summary_iteration`；冻结的 callback bundle 显式声明所需协作者，solver 只负责 module
+scope、外部函数分派、iteration lifecycle、收敛判断和状态安装。调用顺序、effect contract、递归 active stack、summary
+字段布局及收敛语义均保持不变。目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，summary/effect
+精准回归 `389 passed / 64 subtests`，提交 `0982a552`。TypeFlow 其余 builtin 大方法与 composition-root 解耦继续列为未完成。
