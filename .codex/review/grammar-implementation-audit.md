@@ -4455,3 +4455,12 @@ interface receiver 修正与 specialization 风险查询已迁入显式 helper�
 保留 operand target 解析与 `is`/`is not` 分支交换，字段/索引/deref/name 的收窄及初始化诊断行为不变。compileall、Ruff、
 BasedPyright 全绿，membership/type-object/identity 回归 `195 passed / 8 subtests`，提交 `4f93f22a`；TypeFlow 其余 builtin
 大方法与 composition-root 解耦仍未完成。
+
+2026-10-05 当前验证快照：TypeFlow 相关 unit/fixture/module-initialization/lvalue 回归合计 `2147 passed / 587 subtests`，
+`basedpyright tools` 为 `0 errors / 0 warnings / 0 notes`；本轮新增的 summary iteration、type-object method effects、
+user-method StopIteration、type-object identity 和 gate seam 变更均已提交并记录。composition-root 完整迁移、`cyc/` 全仓
+BasedPyright 和最终 PRE-013 长测仍保持未完成状态。
+
+2026-10-05 PRE-011 tools compiler runtime gate seam：保留结构测试依赖的 `_read_gate_source` 兼容 helper，将 unused-function
+说明移到定义行；行为和 gate source 读取契约不变。compileall、Ruff、BasedPyright 全绿，精准回归 `10 passed / 63 subtests`，
+提交 `a3f42a6d`。

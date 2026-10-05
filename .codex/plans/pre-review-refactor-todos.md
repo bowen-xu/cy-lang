@@ -1,5 +1,10 @@
 # 人工 Review 前重构待办
 
+> 当前快照（2026-10-05）：实际勾选条目 `305 / 313`（约 `97.4%`）；本轮新增 summary iteration、type-object method
+> effects、user-method StopIteration、type-object identity refinement 与 tools gate seam 批次。TypeFlow 相关回归已全量
+> `2147 passed / 587 subtests`，`basedpyright tools` 为 `0 errors / 0 warnings / 0 notes`。剩余 8 项宏观架构/全仓类型门禁
+> 仍未完成，不将条目比例误报为架构完成度。
+
 > 后续快照（2026-10-05）：本文件当前实际勾选条目已完成 `297 / 305` 项（约 `97.4%`）；最近新增 codegen memory metadata 批次提交 `59cf7d39`。
 >
 > 追加快照（2026-10-05）：vref wrapper emission 结果消费批次完成后，当前为 `298 / 306` 项（约 `97.4%`），提交 `07564aa3`。
@@ -6183,6 +6188,10 @@ constructor unwrap、class alias、keyword 参数补全、cleanup/unwind 与 MIR
 BasedPyright `0 errors / 0 warnings / 0 notes`、compiler strict `613 modules / 0 findings`、feature ownership
 `0 findings`、scope constructor `8 passed` 与 exception constructor `44 passed` 通过；其余 lowering mixin/session
 与 composition-root 解耦仍未完成。
+
+2026-10-05 PRE-011 tools compiler runtime gate seam：将保留给结构测试的 `_read_gate_source` pyright suppression 移到函数
+定义行并保留中文原因，修复全量 `basedpyright tools` 的 2 条 warning；目标 compileall、Ruff、BasedPyright 全绿，gate seam
+精准回归 `10 passed / 63 subtests`，提交 `a3f42a6d`。
 
 2026-10-05 PRE-010 TypeFlow type-object identity refinement：将 `_refine_type_object_identity_condition` 的 FieldAccess、
 IndexAccess、Deref、Name 四类 subject 分支迁入 `_refine_type_object_identity_subject`；保留左右 operand target 解析、

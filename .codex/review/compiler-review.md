@@ -3865,3 +3865,16 @@ summary 精准回归 `540 passed / 303 subtests`，提交 `6e35a66b`。TypeFlow 
 初始化错误、字段/索引/引用写回和 type-set join 语义。目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，
 membership/type-object/identity 精准回归 `195 passed / 8 subtests`，提交 `4f93f22a`。TypeFlow 其余 builtin 大方法和
 composition-root 解耦继续列为未完成。
+
+### 2026-10-05 当前验证快照
+
+本轮 TypeFlow summary、method-effect、StopIteration 和 identity 拆分后，`tests/unit/test_typeflow.py`、fixture、module
+initialization 与 lvalue 回归合计 `2147 passed / 587 subtests`；tools 全量 `basedpyright tools` 为 `0 errors / 0 warnings /
+0 notes`。工作树保持干净。该快照只证明当前行为与工具类型门禁，TypeInferrer/MirLowerer/LLVMCodeGen composition-root
+完整迁移、`cyc/` 全仓 BasedPyright 清零和最终 PRE-013 门禁仍未完成。
+
+### 2026-10-05 PRE-011 tools compiler runtime gate seam
+
+保留给结构测试的 `_read_gate_source` helper 仍保持兼容 API，仅将 `reportUnusedFunction` 原因移动到定义行，避免
+BasedPyright 将同一 suppression 判为 unnecessary。目标 compileall、Ruff、BasedPyright 全绿，gate seam 精准回归
+`10 passed / 63 subtests`，提交 `a3f42a6d`。
