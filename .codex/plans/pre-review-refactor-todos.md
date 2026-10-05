@@ -14,6 +14,10 @@
 > 目标文件保持 `0 errors`，精准回归仍为 `30 passed / 44 subtests`。protected-use、unused parameter/call-result 库存和
 > 完整 composition-root/session 迁移仍保留为后续架构项。
 
+> 2026-10-06 MIR residual deterministic diagnostics：清除 lifetime array 的冗余类型判断，并将 match fragment 的组合根 block
+> 初始化保留为单行窄 ignore（注明初始化所有权）；目标 Ruff、BasedPyright error gate 与 compileall 通过，相关精准回归
+> `30 passed / 44 subtests`。该批次不改变 cleanup、match CFG 或 ABI；MIR protected-use/unused 参数库存仍未完成。
+
 > 追加验证快照（2026-10-05）：全量 `tests/unit` 首次长跑在 `1922 passed / 1367 subtests` 后，命中
 > `test_mir_lower_dependencies` 对 `cyc/mir/lower.py` 中五处 tuple collaborator 私有调用的结构门禁；已将这些调用提升为
 > `TupleLoweringOrchestrator` 的公开职责方法，移除 root 中的 pyright suppression。目标 compileall、Ruff、BasedPyright、

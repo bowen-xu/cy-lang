@@ -4333,6 +4333,13 @@ warning、完整 MirLowerer session/collaborator 迁移和 PRE-013 最终长测�
 BasedPyright 目标文件保持 `0 errors`，MIR dependency/capability/cleanup/EH 精准回归 `30 passed / 44 subtests`。protected-use、
 unused parameter/call-result 警告和完整 composition-root/session 迁移仍未完成。
 
+### 2026-10-06 PRE-001 MIR residual deterministic diagnostics
+
+清除 lifetime array 路径的冗余类型判断，并将 match fragment 的组合根 block 初始化保留为带中文原因的单行窄 ignore。
+目标 Ruff、compileall、BasedPyright error gate 通过，MIR dependency/capability/cleanup/EH 精准回归 `30 passed / 44 subtests`；
+不改变 cleanup、match CFG、MIR/LLVM ABI 或 LLJIT/native IR。MIR protected-use/unused 参数警告与完整 composition-root/session
+迁移仍未完成。
+
 ### 2026-10-05 PRE-001 strict line-width closure
 
 审计器对代码前缀不超过 100、窄化且有中文原因的工具忽略指令采用不可拆分内容例外；宽泛或无原因的 ignore 仍严格报错。

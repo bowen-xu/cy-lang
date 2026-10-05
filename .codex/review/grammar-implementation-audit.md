@@ -1504,6 +1504,10 @@ host Protocol 继承声明，compileall/Ruff 通过，目标 BasedPyright 保持
 和无效 pyright ignore，并将 iterator/loop 错误文案改为显式字符串拼接。目标 compileall/Ruff 通过，相关 BasedPyright 目标文件
 保持 0 errors，精准回归 `30 passed / 44 subtests`；不改变 cleanup、异常路径、MIR/LLVM ABI 或 LLJIT/native IR。
 
+2026-10-06 PRE-001 MIR residual deterministic diagnostics：清除 lifetime array 路径的冗余类型判断，并将 match fragment 的
+组合根 block 初始化保留为带中文原因的单行窄 ignore。目标 Ruff/compileall/BasedPyright error gate 通过，精准回归
+`30 passed / 44 subtests`；不改变 cleanup、match CFG、MIR/LLVM ABI 或 LLJIT/native IR。
+
 2026-10-05 PRE-002 MIR tuple metadata typing：tuple loop/subscript 的 callable-storage child ABI 列表已声明显式元素类型，
 消除 10 条 Unknown 类型诊断；compileall、Ruff、目标 BasedPyright error gate 与 `171 passed / 21 subtests` 的 MIR 精准
 回归通过。payload ownership、CFG、MIR/LLVM ABI 保持不变；其余 MIR protected-use、composition-root/session 与 PRE-013
