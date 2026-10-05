@@ -3758,3 +3758,10 @@ fallback、函数返回类型和 undefined-name 诊断。目标 compileall、Ruf
 `assignment_lowering_orchestration.py` 的 3 个最外层 fragment contract protected-use 已加窄范围中文 pyright 原因，
 不改变 assignment lowering 行为。class-assignment/tuple integration `85 passed`，提交 `71b1c59f`；文件内其余历史
 protected-use warning 和全仓 BasedPyright 债务仍未完成。
+
+### 2026-10-05 PRE-002 MIR ternary/subscript block-state contract
+
+为 `expression_ternary_subscript.py` 的 `_current_block` 补充显式 property host contract 与 `@override` 标记，消除该
+fragment 的未标注 class attribute/implicit override 静态诊断；仅补充类型边界，不改变 ternary、subscript、cleanup 或
+MIR/LLVM 行为。compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes` 与 container integration `127 passed`
+通过，提交 `a359412f`；其余 MIR fragment contract warning、lowering session 和 composition-root 解耦仍未完成。

@@ -6245,3 +6245,8 @@ BasedPyright `0 errors / 0 warnings / 0 notes`，HIR/adapter 回归 `183 passed 
 2026-10-05 PRE-002 MIR assignment host contract edges：为 `assignment_lowering_orchestration.py` 最外层 3 个跨 fragment
 protected-use 补充窄范围中文 pyright 原因，保留 assignment host contract 语义；class-assignment/tuple integration `85 passed`，
 提交 `71b1c59f`。该文件其余 protected-use warning 仍保留，不能视为全仓 BasedPyright 收口。
+
+2026-10-05 PRE-002 MIR ternary/subscript block-state contract：为
+`expression_ternary_subscript.py` 补充 `_current_block` 的 property host contract 与 `@override`，目标 compileall、Ruff、
+BasedPyright 全绿，container integration `127 passed`，提交 `a359412f`。其余 MIR fragment contract warning、lowering
+session 和 composition-root 解耦仍列为未完成。

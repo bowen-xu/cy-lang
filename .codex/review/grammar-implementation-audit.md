@@ -4388,3 +4388,8 @@ definite-assignment、`self` fallback 与错误诊断。目标静态检查全绿
 
 assignment orchestration 的 3 个跨职责 host 边界已显式标注原因并保持行为不变；相关 class-assignment/tuple integration
 `85 passed`，提交 `71b1c59f`。其余 MIR contract warning 与 composition-root 解耦继续列为未完成。
+
+2026-10-05 PRE-002 MIR ternary/subscript block-state contract：为
+`expression_ternary_subscript.py` 的 `_current_block` 补充显式 property contract 和 `@override`，消除该 fragment 的
+静态类型诊断；compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes` 与 container integration `127 passed`
+通过，提交 `a359412f`。该项仅收口静态 contract，不代表 MIR lowering session 或 composition-root 完成。
