@@ -4515,3 +4515,7 @@ Protocol 并清除 5 条 protected-use warning；compileall、Ruff、BasedPyrigh
 2026-10-05 PRE-002 set codegen result-consumption boundary：显式消费 5 个 set binding helper 返回值，清除同数
 `reportUnusedCallResult`；compileall、Ruff、BasedPyright `0/0/0`，set structure 回归 `6 passed / 6 subtests`，提交
 `724aef77`。
+
+2026-10-05 PRE-002 dict codegen result-consumption boundary：显式消费 6 个 dict binding helper 返回值，清除同数
+`reportUnusedCallResult`；compileall、Ruff、BasedPyright `0/0/0`，dict structure 回归 `6 passed / 8 subtests`，提交
+`33202d12`。

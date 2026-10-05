@@ -3961,6 +3961,12 @@ cleanup/container 回归 `16 passed / 33 subtests`，提交 `a1689687`。
 `reportUnusedCallResult`，不改变 set element metadata、ownership、runtime opcode 分派或 ABI。目标 compileall、Ruff、
 BasedPyright 全绿，set structure 回归 `6 passed / 6 subtests`，提交 `724aef77`。
 
+### 2026-10-05 PRE-002 dict codegen result-consumption boundary
+
+`cyc/codegen/dict_container_instruction_dispatch.py` 对 6 个 `_bind_mir_var` 调用显式消费返回值，消除
+`reportUnusedCallResult`，不改变 dict element/value metadata、ownership、runtime opcode 分派或 ABI。目标 compileall、
+Ruff、BasedPyright 全绿，dict structure 回归 `6 passed / 8 subtests`，提交 `33202d12`。
+
 ### 2026-10-05 PRE-010 TypeFlow summary/builtin long-method closure
 
 对 `typeflow` 中 summary/builtin/method/call/StopIteration 相关路径重新执行 AST 长函数审计；超过 100 行的剩余函数仅为
