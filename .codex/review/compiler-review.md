@@ -3678,3 +3678,10 @@ expression dispatch 已将 literal/pattern 与 access/name/type-literal 两组�
 unreachable、literal/pattern、new/access/ref、operator、call 分派顺序。目标 compileall、Ruff、BasedPyright
 `0 errors / 0 warnings / 0 notes`，精准回归 `1123 passed / 359 subtests`，完整 TypeFlow `2129 passed / 383 subtests`，
 提交 `2841974e`；summary/builtin 总项和 composition-root 解耦仍未完成。
+
+### 2026-10-05 PRE-011 primitive support verify probes
+
+`tools/compiler_gate_primitive_support.py` 已将 6 个 primitive verify probe 的执行与 fail-closed fallback 抽为
+`_run_primitive_probe`，保留 native/export、registry、MIR/O0/optimized/conversion/fallback 证据字段；
+`primitive_support_guard_summary` 降至 119 行。目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，
+primitive gate 精准回归 `24 passed / 5 subtests`，提交 `2e62b912`；tools gate lifecycle 分层仍需继续复核。

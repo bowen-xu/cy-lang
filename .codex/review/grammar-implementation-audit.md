@@ -4289,6 +4289,12 @@ expression dispatch 主入口已保留唯一 `infer_expr`，并把 literal/patte
 `1123 passed / 359 subtests`、完整 TypeFlow `2129 passed / 383 subtests`，提交 `2841974e`。TypeFlow 剩余
 summary/builtin 大方法和三大 composition root 仍未全部收口。
 
+### 2026-10-05 PRE-011 primitive support verify probes
+
+primitive support gate 已将多组环境探针统一到显式 fail-closed runner，保留 registry、MIR/O0、optimized、conversion 与
+fallback 证据边界。目标静态检查全绿，primitive gate 精准回归 `24 passed / 5 subtests`，提交 `2e62b912`；tools gate
+reader/prepare/verify/schema/workspace lifecycle 仍未全部收口。
+
 ### 2026-10-05 PRE-011 compiler gate blocker evidence
 
 gate blocker evidence 已拆为 track-spec preparation 与单 track materialization 两个显式职责，公开入口降至 23 行；
