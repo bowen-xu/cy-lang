@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import cast
 
 from cyc.hir.nodes import (
@@ -28,11 +29,19 @@ from cyc.mir.expression_contract import mir_hir_type
 from cyc.mir.function_host import FunctionLoweringHost
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
-__all__: list[str] = ["VariableLoweringMixin"]
+__all__: list[str] = ["VariableLoweringMixin", "VariableLoweringOrchestrator"]
 
 
 class VariableLoweringMixin:
     """Lower variable declarations and constructor-backed locals."""
+
+    def lower_var_decl(self, decl: HirVarDecl) -> None:
+        """通过公开职责入口降低变量声明。"""
+
+        host = cast(FunctionLoweringHost, cast(object, self))
+        VariableLoweringMixin._lower_var_decl(  # pyright: ignore[reportAttributeAccessIssue]  # 兼容 mixin 的窄 host contract
+            host, decl
+        )
 
     def _lower_var_decl(self: FunctionLoweringHost, decl: HirVarDecl) -> None:
         mf = self._current_func
@@ -554,3 +563,16 @@ class VariableLoweringMixin:
         )
         if self._current_block.terminator is None:
             self._cleanup_vars.append(CleanupEntry("class", decl.name, class_name))
+
+
+@dataclass(slots=True)
+class VariableLoweringOrchestrator:
+    """拥有变量声明 lowering 入口的显式 dispatch 协作者。"""
+
+    host: FunctionLoweringHost
+
+    def lower_var_decl(self, decl: HirVarDecl) -> None:
+        """降低变量声明并保留旧变量 mixin 作为兼容内核。"""
+
+        host = cast(VariableLoweringMixin, cast(object, self.host))
+        host.lower_var_decl(decl)

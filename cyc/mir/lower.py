@@ -150,7 +150,7 @@ from cyc.mir.tuple_membership import (
 )
 from cyc.mir.tuples import TupleLoweringOrchestrator
 from cyc.mir.type_helpers import MirTypeHelperMixin
-from cyc.mir.variables import VariableLoweringMixin
+from cyc.mir.variables import VariableLoweringMixin, VariableLoweringOrchestrator
 from cyc.mir.variants import VariantLoweringMixin
 
 __all__: list[str] = ["MirLowerer"]
@@ -197,6 +197,7 @@ class MirLowerer(
     _reflection_orchestrator: ReflectionLoweringOrchestrator
     _global_variable_orchestrator: GlobalVariableLoweringOrchestrator
     _lifetime_orchestrator: LifetimeLoweringOrchestrator
+    _variable_orchestrator: VariableLoweringOrchestrator
 
     def _lower_array_membership(
         self,
@@ -371,6 +372,11 @@ class MirLowerer(
         """通过显式 lifetime collaborator lower ``new``。"""
 
         return self._lifetime_orchestrator.lower_new_expr(expr)
+
+    def _lower_var_decl(self, decl: HirVarDecl) -> None:
+        """通过显式 variable collaborator lower 变量声明。"""
+
+        self._variable_orchestrator.lower_var_decl(decl)
 
     @override
     def _collect_module_globals(self, hir_module: HirModule) -> list[MirGlobalVar]:
@@ -759,6 +765,9 @@ class MirLowerer(
             cast(FunctionLoweringHost, cast(object, self))
         )
         self._lifetime_orchestrator = LifetimeLoweringOrchestrator(
+            cast(FunctionLoweringHost, cast(object, self))
+        )
+        self._variable_orchestrator = VariableLoweringOrchestrator(
             cast(FunctionLoweringHost, cast(object, self))
         )
         # HIR 已完成语义解析后 effect 不再变化；按 function identity 缓存根查询，
