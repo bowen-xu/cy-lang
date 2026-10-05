@@ -118,7 +118,10 @@ class ConstructorExpressionBuilderMixin(_ConstructorExpressionBuilderHostBase):
 
         arglist = self._visit_arglist(ctx.arglist())
         args, kwargs = arglist.args, arglist.kwargs
-        type_exprs = ctx.type_expr()
+        type_exprs = cast(
+            CyParser.Type_exprContext | list[CyParser.Type_exprContext],
+            ctx.type_expr(),
+        )
         if not isinstance(type_exprs, list):
             type_exprs = [type_exprs]
         return HirGenericClassConsExpr(
@@ -135,7 +138,10 @@ class ConstructorExpressionBuilderMixin(_ConstructorExpressionBuilderHostBase):
     ) -> HirGenericClassTypeObjectExpr:
         """构造泛型类类型对象表达式。"""
 
-        type_exprs = ctx.type_expr()
+        type_exprs = cast(
+            CyParser.Type_exprContext | list[CyParser.Type_exprContext],
+            ctx.type_expr(),
+        )
         if not isinstance(type_exprs, list):
             type_exprs = [type_exprs]
         return HirGenericClassTypeObjectExpr(
@@ -149,7 +155,10 @@ class ConstructorExpressionBuilderMixin(_ConstructorExpressionBuilderHostBase):
     ) -> HirVariantConsExpr:
         """构造显式 variant 值。"""
 
-        type_exprs = ctx.type_expr()
+        type_exprs = cast(
+            CyParser.Type_exprContext | list[CyParser.Type_exprContext],
+            ctx.type_expr(),
+        )
         if not isinstance(type_exprs, list):
             type_exprs = [type_exprs]
         return HirVariantConsExpr(

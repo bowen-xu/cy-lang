@@ -17,6 +17,7 @@ from cyc.hir.nodes import (
     HirGenericClassType,
     HirIListType,
     HirListType,
+    HirNode,
     HirPrimitiveType,
     HirRefType,
     HirSetType,
@@ -71,6 +72,11 @@ PRIMITIVE_TYPES = {
 class TypeBuilderMixin(_TypeBuilderHostBase):
     """Build HIR type nodes from ANTLR type-expression contexts."""
 
+    def build_type(self, ctx: object) -> HirType:
+        """Expose type construction to match-pattern collaborators."""
+
+        return self._visit_type(cast(CyParser.Type_exprContext, ctx))
+
     @staticmethod
     def _type_expr_at(
         type_exprs: Sequence[CyParser.Type_exprContext], index: int
@@ -93,12 +99,20 @@ class TypeBuilderMixin(_TypeBuilderHostBase):
             return HirUnresolvedType(name="?")
 
         if isinstance(ctx, CyParser.Type_alias_type_exprContext):
-            terms = ctx.type_alias_type_term()
+            terms = cast(
+                CyParser.Type_alias_type_termContext
+                | list[CyParser.Type_alias_type_termContext]
+                | None,
+                ctx.type_alias_type_term(),
+            )
             if isinstance(terms, list):
                 first = self._visit_type_term(terms[0])
             else:
                 first = self._visit_type_term(terms)
-            extra_terms = ctx.type_term()
+            extra_terms = cast(
+                CyParser.Type_termContext | list[CyParser.Type_termContext] | None,
+                ctx.type_term(),
+            )
             if extra_terms and not isinstance(extra_terms, list):
                 extra_terms = [extra_terms]
             if extra_terms:
@@ -109,7 +123,10 @@ class TypeBuilderMixin(_TypeBuilderHostBase):
             return first
 
         if isinstance(ctx, CyParser.Type_exprContext):
-            terms = ctx.type_term()
+            terms = cast(
+                CyParser.Type_termContext | list[CyParser.Type_termContext] | None,
+                ctx.type_term(),
+            )
             if isinstance(terms, list) and len(terms) > 1:
                 return HirUnionType(
                     members=[self._visit_type_term(term) for term in terms]
@@ -200,11 +217,14 @@ class TypeBuilderMixin(_TypeBuilderHostBase):
         type_exprs: Sequence[CyParser.Type_exprContext],
     ) -> HirArrayType:
         size = "..."
-        exprs = ctx.expr()
+        exprs = cast(
+            CyParser.ExprContext | list[CyParser.ExprContext] | None,
+            ctx.expr(),
+        )
         if exprs and not isinstance(exprs, list):
             exprs = [exprs]
         if exprs:
-            size = self.visit(exprs[0])
+            size = cast(HirNode, self.visit(exprs[0]))
         return HirArrayType(inner=self._visit_type(type_exprs[0]), size=size)
 
     def _visit_type_name(self, name: str) -> HirType:

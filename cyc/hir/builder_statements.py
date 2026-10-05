@@ -85,6 +85,11 @@ def _text(node: object | None) -> str:
 class StatementBuilderMixin(_StatementBuilderHostBase):
     """Build HIR statements and block bodies from ANTLR contexts."""
 
+    def build_block(self, ctx: CyParser.BlockContext | None) -> list[HirStatement]:
+        """Expose block construction to match-pattern collaborators."""
+
+        return self._visit_block(ctx)
+
     @staticmethod
     def _required_context(ctx: _T | None, context: str) -> _T:
         """Return a grammar-required context through a typed boundary."""
@@ -275,7 +280,10 @@ class StatementBuilderMixin(_StatementBuilderHostBase):
     def _visit_expr_stmt(
         self, ctx: CyParser.Simple_stmtContext | CyParser.Top_level_simple_stmtContext
     ) -> HirExprStmt:
-        exprs = ctx.expr()
+        exprs = cast(
+            CyParser.ExprContext | list[CyParser.ExprContext],
+            ctx.expr(),
+        )
         if isinstance(exprs, list):
             return HirExprStmt(
                 expr=self._visit_expression(exprs[0], "expression statement")
@@ -383,7 +391,10 @@ class StatementBuilderMixin(_StatementBuilderHostBase):
         """构造 for 循环与解构目标名称。"""
 
         target_list = ctx.target_list()
-        raw_targets = target_list.target() if target_list else None
+        raw_targets = cast(
+            CyParser.TargetContext | list[CyParser.TargetContext] | None,
+            target_list.target() if target_list else None,
+        )
         target_nodes = (
             raw_targets
             if isinstance(raw_targets, list)
@@ -402,7 +413,12 @@ class StatementBuilderMixin(_StatementBuilderHostBase):
     def visitTry_stmt(self, ctx: CyParser.Try_stmtContext) -> HirTry:
         """构造 try/except/finally 语句。"""
 
-        except_contexts = ctx.except_clause()
+        except_contexts = cast(
+            CyParser.Except_clauseContext
+            | list[CyParser.Except_clauseContext]
+            | None,
+            ctx.except_clause(),
+        )
         if not isinstance(except_contexts, list):
             except_contexts = [except_contexts] if except_contexts else []
         except_clauses: list[tuple[str, str | None, list[HirStatement]]] = []
@@ -416,7 +432,7 @@ class StatementBuilderMixin(_StatementBuilderHostBase):
         finally_body: list[HirStatement] = []
         finally_clause = ctx.finally_clause()
         if finally_clause is not None:
-            finally_block = finally_clause.block()
+            finally_block = cast(CyParser.BlockContext, finally_clause.block())
             finally_body = self._visit_block(finally_block)
         if not except_clauses and not finally_body:
             raise ValueError(
@@ -509,7 +525,7 @@ class StatementBuilderMixin(_StatementBuilderHostBase):
             "\\t": "\t",
             "\\0": "\0",
         }
-        decoded = []
+        decoded: list[str] = []
         i = 0
         while i < len(text):
             if text[i] == "\\" and i + 1 < len(text):
@@ -526,20 +542,20 @@ class StatementBuilderMixin(_StatementBuilderHostBase):
     def visitList_literal(self, ctx: CyParser.List_literalContext) -> HirListLiteral:
         """构造列表字面量。"""
 
+        elements: list[HirExpression] = [
+            self._visit_expression(e, "list element") for e in self._expr_list(ctx)
+        ]
         return HirListLiteral(
-            elements=[
-                self._visit_expression(e, "list element")
-                for e in self._expr_list(ctx)
-            ]
+            elements=elements
         )
 
     @override
     def visitTuple_literal(self, ctx: CyParser.Tuple_literalContext) -> HirTupleLiteral:
         """构造元组字面量。"""
 
+        elements: list[HirExpression] = [
+            self._visit_expression(e, "tuple element") for e in self._expr_list(ctx)
+        ]
         return HirTupleLiteral(
-            elements=[
-                self._visit_expression(e, "tuple element")
-                for e in self._expr_list(ctx)
-            ]
+            elements=elements
         )

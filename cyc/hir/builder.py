@@ -209,7 +209,7 @@ class HirBuilder(
         # That keeps later phases focused on functions, not raw module bodies.
         module = HirModule(name=self.module_name)
         seen_main = False
-        top_level_body = []
+        top_level_body: list[HirStatement] = []
         top_level_stmts = cast(
             list[CyParser.Top_level_stmtContext], cast(object, ctx.top_level_stmt())
         )
@@ -374,7 +374,7 @@ class HirBuilder(
                 decorators=decorators,
                 decorator_calls=decorator_calls,
             )
-        names = []
+        names: list[tuple[str, str | None]] = []
         if items_ctx:
             children = list(items_ctx.getChildren())
             index = 0
@@ -503,7 +503,10 @@ class HirBuilder(
             name = _text(gc.NAME())
             constraint = None
             default = None
-            types = gc.type_expr()
+            types = cast(
+                CyParser.Type_exprContext | list[CyParser.Type_exprContext] | None,
+                gc.type_expr(),
+            )
             if isinstance(types, list):
                 marker = _text(gc.getChild(1)) if gc.getChildCount() > 1 else None
                 if marker == ":" and len(types) >= 1:
@@ -530,7 +533,10 @@ class HirBuilder(
         return HirParam(name=name, type_annotation=type_ann, default=default)
 
     def _visit_return_type(self, ctx: CyParser.Return_typeContext) -> HirType:
-        types = ctx.type_expr()
+        types = cast(
+            CyParser.Type_exprContext | list[CyParser.Type_exprContext] | None,
+            ctx.type_expr(),
+        )
         if isinstance(types, list):
             if not types:
                 return HirUnresolvedType(name="NoneType")
@@ -565,7 +571,10 @@ class HirBuilder(
         generic_ctx = ctx.generic_params()
         if generic_ctx is not None:
             generics = self._visit_generic_params(generic_ctx)
-        base_types = ctx.type_expr()
+        base_types = cast(
+            CyParser.Type_exprContext | list[CyParser.Type_exprContext] | None,
+            ctx.type_expr(),
+        )
         if base_types and not isinstance(base_types, list):
             base_types = [base_types]
         parsed_bases = [self._visit_type(t) for t in base_types] if base_types else []
@@ -596,5 +605,7 @@ class HirBuilder(
                 continue
             stmt = member.stmt()
             if stmt is not None:
-                members.append(cast(HirNode, self.visit(stmt)))
-        return [member for member in members if member is not None]
+                node = self.visit(stmt)
+                if node is not None:
+                    members.append(node)
+        return members

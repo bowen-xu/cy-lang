@@ -54,7 +54,7 @@ def _many(value: _T | list[_T] | None) -> tuple[_T, ...]:
     if value is None:
         return ()
     if isinstance(value, list):
-        return tuple(value)
+        return tuple(cast(list[_T], value))
     return (value,)
 
 
@@ -90,7 +90,7 @@ class MatchStatementBuilderHost(Protocol):
 
         ...
 
-    def _visit_block(
+    def build_block(
         self, ctx: CyParser.BlockContext | None
     ) -> list[HirStatement]:
         """构造一个语句 block。"""
@@ -102,7 +102,7 @@ class MatchStatementBuilderHost(Protocol):
 
         ...
 
-    def _visit_type(self, ctx: object) -> HirType:
+    def build_type(self, ctx: object) -> HirType:
         """构造类型模式。"""
 
         ...
@@ -128,7 +128,7 @@ def build_match_case(
     """构造一条 match case 及其嵌套模式。"""
 
     pattern = _required(ctx.match_pattern())
-    body = host._visit_block(ctx.block())
+    body = host.build_block(ctx.block())
     guard = cast(HirExpression, host.visit(ctx.expr())) if ctx.expr() else None
     bind_name = _optional_get_text(ctx.NAME())
     if _get_text(pattern) == "_":
@@ -176,7 +176,7 @@ def build_match_case(
         )
     return HirMatchCase(
         kind="type",
-        pattern_type=host._visit_type(_required(pattern.type_expr())),
+        pattern_type=host.build_type(_required(pattern.type_expr())),
         body=body,
         guard=guard,
         bind_name=bind_name,
@@ -221,7 +221,7 @@ def _build_tuple_pattern_element(
         )
     return HirMatchCase(
         kind="type",
-        pattern_type=host._visit_type(_required(ctx.type_expr())),
+        pattern_type=host.build_type(_required(ctx.type_expr())),
         body=[],
         bind_name=bind_name,
     )
@@ -304,7 +304,7 @@ def _build_class_pattern_field(
     if type_expr is not None:
         return HirMatchCase(
             kind="type",
-            pattern_type=host._visit_type(type_expr),
+            pattern_type=host.build_type(type_expr),
             body=[],
             bind_name=bind_name,
             field_name=field_name,
@@ -346,7 +346,7 @@ def _build_class_pattern_element(
         )
     return HirMatchCase(
         kind="type",
-        pattern_type=host._visit_type(_required(ctx.type_expr())),
+        pattern_type=host.build_type(_required(ctx.type_expr())),
         body=[],
         bind_name=bind_name,
     )

@@ -47,7 +47,7 @@ def _many(value: _T | list[_T] | None) -> tuple[_T, ...]:
     if value is None:
         return ()
     if isinstance(value, list):
-        return tuple(value)
+        return tuple(cast(list[_T], value))
     return (value,)
 
 
@@ -128,7 +128,10 @@ class ExpressionBuilderMixin(
     def visitTernary(self, ctx: CyParser.TernaryContext) -> HirExpression:
         """构造条件表达式或其非条件子表达式。"""
 
-        or_exprs = ctx.or_expr()
+        or_exprs = cast(
+            CyParser.Or_exprContext | list[CyParser.Or_exprContext],
+            ctx.or_expr(),
+        )
         if not isinstance(or_exprs, list):
             or_exprs = [or_exprs]
         else_tern = ctx.ternary()
@@ -241,7 +244,10 @@ class ExpressionBuilderMixin(
         """依次把调用、下标和属性 trailer 应用到原子表达式。"""
 
         atom = self._visit_expression(ctx.atom(), "atom")
-        trailers = ctx.trailer()
+        trailers = cast(
+            CyParser.TrailerContext | list[CyParser.TrailerContext],
+            ctx.trailer(),
+        )
         if isinstance(trailers, list):
             for trailer in trailers:
                 atom = self._apply_trailer(atom, trailer)
@@ -579,11 +585,13 @@ class ExpressionBuilderMixin(
             obj_name = (
                 _text(names)
                 if not isinstance(names, list)
-                else (_text(names[0]) if names else "?")
+                else (_text(cast(object, names[0])) if names else "?")
             )
         field_token = attr.NAME()
         if isinstance(field_token, list):
-            field_name = _text(field_token[-1]) if field_token else "?"
+            field_name = (
+                _text(cast(object, field_token[-1])) if field_token else "?"
+            )
         else:
             field_name = _text(field_token) if field_token else "?"
         return HirAttr(obj=HirNameRef(name=obj_name), name=field_name)
