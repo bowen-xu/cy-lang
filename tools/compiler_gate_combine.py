@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import cast
 
 from tools.compiler_gate_blockers import build_remaining_track_evidence
@@ -23,8 +24,20 @@ from tools.compiler_gate_schema_runtime import (
 __all__: list[str] = []
 
 
-def combine_gate_summary(results: list[GateCommandResult]) -> dict[str, object]:
-    """提供工具层的 combine_gate_summary 操作。"""
+@dataclass(frozen=True)
+class _GateAggregation:
+    """Reader-owned normalized command results for the combine stage."""
+
+    missing_commands: list[str]
+    duplicate_commands: list[str]
+    result_by_name: dict[str, GateCommandResult]
+    schema_errors: dict[str, str | None]
+    command_passed: dict[str, bool]
+
+
+def _prepare_gate_aggregation(results: list[GateCommandResult]) -> _GateAggregation:
+    """Normalize command identity, duplicate detection and schema status."""
+
     result_names = {result.name for result in results}
     missing_commands = [name for name in REQUIRED_GATE_COMMANDS if name not in result_names]
     seen_names: set[str] = set()
@@ -40,23 +53,25 @@ def combine_gate_summary(results: list[GateCommandResult]) -> dict[str, object]:
     command_passed = {
         result.name: result.passed and schema_errors[result.name] is None for result in results
     }
-    passed = not missing_commands and not duplicate_commands and all(command_passed.values())
-    exception_result = result_by_name.get("exception_abi")
-    fibonacci_result = result_by_name.get("fibonacci")
-    primitive_result = result_by_name.get("primitive_support")
-    destructor_result = result_by_name.get("destructor_policy")
-    external_lifecycle_result = result_by_name.get("external_lifecycle")
-    callable_storage_result = result_by_name.get("callable_storage_abi")
-    exception_summary = exception_result.summary if exception_result is not None else None
-    fibonacci_summary = fibonacci_result.summary if fibonacci_result is not None else None
-    primitive_summary = primitive_result.summary if primitive_result is not None else None
-    destructor_summary = destructor_result.summary if destructor_result is not None else None
-    external_lifecycle_summary = (
-        external_lifecycle_result.summary if external_lifecycle_result is not None else None
+    return _GateAggregation(
+        missing_commands=missing_commands,
+        duplicate_commands=duplicate_commands,
+        result_by_name=result_by_name,
+        schema_errors=schema_errors,
+        command_passed=command_passed,
     )
-    callable_storage_summary = (
-        callable_storage_result.summary if callable_storage_result is not None else None
-    )
+
+
+def _build_mainline_evidence(
+    command_passed: dict[str, bool],
+    exception_summary: dict[str, object] | None,
+    fibonacci_summary: dict[str, object] | None,
+    *,
+    required_commands_present: bool,
+    no_duplicate_commands: bool,
+) -> dict[str, object]:
+    """Verify exception and Fibonacci evidence without building the final report."""
+
     exception_map = object_map(exception_summary)
     compiler_source = object_map(exception_map.get("compiler_source"))
     legacy_api_usage = object_map(exception_map.get("legacy_exception_abi_api_usage"))
@@ -109,9 +124,9 @@ def combine_gate_summary(results: list[GateCommandResult]) -> dict[str, object]:
             for guard in cast(list[object], fibonacci_extra_ir_guards)
         )
     )
-    mainline_evidence = {
-        "required_commands_present": not missing_commands,
-        "no_duplicate_commands": not duplicate_commands,
+    return {
+        "required_commands_present": required_commands_present,
+        "no_duplicate_commands": no_duplicate_commands,
         "exception_audit_clean": (
             exception_compiler_source_clean
             and exception_legacy_api_clean
@@ -137,6 +152,40 @@ def combine_gate_summary(results: list[GateCommandResult]) -> dict[str, object]:
         "destructor_policy_passed": command_passed.get("destructor_policy", False),
         "callable_storage_abi_passed": command_passed.get("callable_storage_abi", False),
     }
+
+
+def combine_gate_summary(results: list[GateCommandResult]) -> dict[str, object]:
+    """提供工具层的 combine_gate_summary 操作。"""
+    aggregation = _prepare_gate_aggregation(results)
+    missing_commands = aggregation.missing_commands
+    duplicate_commands = aggregation.duplicate_commands
+    result_by_name = aggregation.result_by_name
+    schema_errors = aggregation.schema_errors
+    command_passed = aggregation.command_passed
+    passed = not missing_commands and not duplicate_commands and all(command_passed.values())
+    exception_result = result_by_name.get("exception_abi")
+    fibonacci_result = result_by_name.get("fibonacci")
+    primitive_result = result_by_name.get("primitive_support")
+    destructor_result = result_by_name.get("destructor_policy")
+    external_lifecycle_result = result_by_name.get("external_lifecycle")
+    callable_storage_result = result_by_name.get("callable_storage_abi")
+    exception_summary = exception_result.summary if exception_result is not None else None
+    fibonacci_summary = fibonacci_result.summary if fibonacci_result is not None else None
+    primitive_summary = primitive_result.summary if primitive_result is not None else None
+    destructor_summary = destructor_result.summary if destructor_result is not None else None
+    external_lifecycle_summary = (
+        external_lifecycle_result.summary if external_lifecycle_result is not None else None
+    )
+    callable_storage_summary = (
+        callable_storage_result.summary if callable_storage_result is not None else None
+    )
+    mainline_evidence = _build_mainline_evidence(
+        command_passed,
+        exception_summary,
+        fibonacci_summary,
+        required_commands_present=not missing_commands,
+        no_duplicate_commands=not duplicate_commands,
+    )
     if "external_lifecycle" in result_by_name:
         mainline_evidence["external_lifecycle_passed"] = command_passed.get(
             "external_lifecycle", False
