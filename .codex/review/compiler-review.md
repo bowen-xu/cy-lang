@@ -3531,6 +3531,13 @@ builtin 总入口由 102 行降至 93 行；保持 string-return gate、单参�
 目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，完整 TypeFlow `2129 passed / 383 subtests`；
 summary/builtin 其余大方法仍未全部收口。
 
+### 2026-10-05 PRE-010 TypeFlow list/set constructor materialization
+
+`engine_container_constructors.py::_infer_list_or_set_constructor` 中的动态 sized-iterable、静态 prefix、set
+unknown-entry 与 ownership-fact 装配已拆为两个职责 helper，入口由 102 行降至 54 行；保持 list/set element type、
+hashability、object-id/ref-target 合并、静态 set 去重和 unknown fallback 顺序。目标 compileall、Ruff、BasedPyright
+`0 errors / 0 warnings / 0 notes`，完整 TypeFlow `2129 passed / 383 subtests`；summary/builtin 其余大方法仍未全部收口。
+
 ### 2026-10-05 PRE-004 MIR tuple-membership collaborator boundary
 
 tuple membership 的扫描、单元素比较与可比较性判断已迁为显式 `TupleMembershipLoweringHost` functions；

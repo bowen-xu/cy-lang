@@ -4156,6 +4156,12 @@ callable-storage metadata 保持不变。目标静态检查通过，MIR EH `143 
 string-return gate、单参数 layout、required-count 检查与 fallback 顺序保持不变。目标静态检查与完整 TypeFlow
 `2129 passed / 383 subtests` 通过；summary/builtin 其余大方法仍是待办项。
 
+### 2026-10-05 TypeFlow list/set constructor materialization
+
+list/set 构造器的动态 sized-iterable、静态 prefix、set unknown-entry 与 ownership-fact 装配已迁为独立职责 helper，
+入口由 102 行降至 54 行；element type、hashability、object-id/ref-target、静态 set 去重和 unknown fallback 语义保持
+不变。目标静态检查与完整 TypeFlow `2129 passed / 383 subtests` 通过；summary/builtin 其余大方法仍待处理。
+
 ### 2026-10-05 MIR tuple-membership collaborator boundary
 
 tuple membership 的扫描、单元素比较与可比较性判断已从 `MirLowerer` 的 mixin 继承链迁为显式 host functions；

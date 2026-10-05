@@ -97,6 +97,87 @@ def _infer_tuple_constructor(
     raise TypeFlowError("tuple(...) requires a statically sized iterable")
 
 
+def _materialize_dynamic_list_constructor(
+    host: _ContainerConstructorsHost,
+    source: AbstractValue,
+    result: AbstractValue,
+) -> AbstractValue | None:
+    """Materialize dynamic list entries or a statically known prefix."""
+
+    dynamic_entries = host._dynamic_entries_from_sized_iterable(  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        source, "list constructor"
+    )
+    if dynamic_entries is not None:
+        return replace(
+            result,
+            local_ref_targets=host._values_local_ref_targets(  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+                dynamic_entries
+            ),
+            contained_object_ids=host._values_contained_object_ids(  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+                dynamic_entries
+            ),
+            const_value=dynamic_entries,
+        )
+    prefix = host._static_iterable_prefix_entries(  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        source
+    )
+    if prefix is None:
+        return None
+    return replace(
+        result,
+        local_ref_targets=source.local_ref_targets
+        | host._values_local_ref_targets(prefix),  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        contained_object_ids=source.contained_object_ids
+        | host._values_contained_object_ids(prefix),  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        const_value=host._list_prefix_const_preserving_tail(  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            source, prefix
+        ),
+    )
+
+
+def _materialize_dynamic_set_constructor(
+    host: _ContainerConstructorsHost,
+    source: AbstractValue,
+    result: AbstractValue,
+) -> AbstractValue | None:
+    """Materialize dynamic set entries or a statically known prefix."""
+
+    dynamic_entries = host._dynamic_entries_from_sized_iterable(  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        source, "set constructor"
+    )
+    if dynamic_entries is not None:
+        set_entries = join_static_set_entries(
+            (),
+            tuple(
+                host._static_set_maybe_present_entry(item)  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+                if item.const_value is UNKNOWN_CONST
+                else item
+                for item in dynamic_entries
+            ),
+        )
+        return replace(
+            result,
+            local_ref_targets=source.local_ref_targets
+            | host._values_local_ref_targets(set_entries),  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            contained_object_ids=source.contained_object_ids
+            | host._values_contained_object_ids(set_entries),  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            const_value=set_entries,
+        )
+    prefix = host._static_set_prefix_update_entries(  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        (), source
+    )
+    if prefix is None:
+        return None
+    return replace(
+        result,
+        local_ref_targets=source.local_ref_targets
+        | host._values_local_ref_targets(prefix),  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        contained_object_ids=source.contained_object_ids
+        | host._values_contained_object_ids(prefix),  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        const_value=prefix,
+    )
+
+
 def _infer_list_or_set_constructor(
     host: _ContainerConstructorsHost,
     name: str,
@@ -110,13 +191,6 @@ def _infer_list_or_set_constructor(
     check_hashable_type_set = host._check_hashable_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
     iter_element_contained_object_ids = host._iter_element_contained_object_ids  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
     static_iterable_entries = host._static_iterable_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    dynamic_entries_from_sized_iterable = host._dynamic_entries_from_sized_iterable  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    values_local_ref_targets = host._values_local_ref_targets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    values_contained_object_ids = host._values_contained_object_ids  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    static_iterable_prefix_entries = host._static_iterable_prefix_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    list_prefix_const_preserving_tail = host._list_prefix_const_preserving_tail  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    static_set_maybe_present_entry = host._static_set_maybe_present_entry  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    static_set_prefix_update_entries = host._static_set_prefix_update_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
 
     if not args:
         return AbstractValue.of_type(
@@ -142,61 +216,20 @@ def _infer_list_or_set_constructor(
     entries = static_iterable_entries(args[0])
     if entries is None:
         if name == "list":
-            dynamic_entries = dynamic_entries_from_sized_iterable(args[0], "list constructor")
-            if dynamic_entries is not None:
-                return replace(
-                    result,
-                    local_ref_targets=values_local_ref_targets(dynamic_entries),
-                    contained_object_ids=values_contained_object_ids(dynamic_entries),
-                    const_value=dynamic_entries,
-                )
-            prefix = static_iterable_prefix_entries(args[0])
-            if prefix is not None:
-                return replace(
-                    result,
-                    local_ref_targets=args[0].local_ref_targets | values_local_ref_targets(prefix),
-                    contained_object_ids=args[0].contained_object_ids
-                    | values_contained_object_ids(prefix),
-                    const_value=list_prefix_const_preserving_tail(args[0], prefix),
-                )
+            dynamic_result = _materialize_dynamic_list_constructor(host, args[0], result)
+            if dynamic_result is not None:
+                return dynamic_result
         if name == "set":
-            dynamic_entries = dynamic_entries_from_sized_iterable(args[0], "set constructor")
-            if dynamic_entries is not None:
-                set_entries = join_static_set_entries(
-                    (),
-                    tuple(
-                        static_set_maybe_present_entry(item)
-                        if item.const_value is UNKNOWN_CONST
-                        else item
-                        for item in dynamic_entries
-                    ),
-                )
-                return replace(
-                    result,
-                    local_ref_targets=args[0].local_ref_targets
-                    | values_local_ref_targets(set_entries),
-                    contained_object_ids=args[0].contained_object_ids
-                    | values_contained_object_ids(set_entries),
-                    const_value=set_entries,
-                )
-            set_prefix_entries = static_set_prefix_update_entries((), args[0])
-            if set_prefix_entries is None:
-                return result
-            return replace(
-                result,
-                local_ref_targets=args[0].local_ref_targets
-                | values_local_ref_targets(set_prefix_entries),
-                contained_object_ids=args[0].contained_object_ids
-                | values_contained_object_ids(set_prefix_entries),
-                const_value=set_prefix_entries,
-            )
+            dynamic_result = _materialize_dynamic_set_constructor(host, args[0], result)
+            if dynamic_result is not None:
+                return dynamic_result
         return result
     if name == "set":
         entries = join_static_set_entries((), entries)
     return replace(
         result,
-        local_ref_targets=values_local_ref_targets(entries),
-        contained_object_ids=values_contained_object_ids(entries),
+        local_ref_targets=host._values_local_ref_targets(entries),  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        contained_object_ids=host._values_contained_object_ids(entries),  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         const_value=entries,
     )
 

@@ -6089,6 +6089,12 @@ TypeFlow `2129 passed / 383 subtests`；PRE-010 的其余 summary/builtin 大方
 单参数 layout、required-count 检查与 fallback 顺序。目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，
 完整 TypeFlow `2129 passed / 383 subtests`；summary/builtin 其余大方法仍未全部收口。
 
+2026-10-05 PRE-010 TypeFlow list/set constructor materialization：将 `engine_container_constructors.py::_infer_list_or_set_constructor`
+中的动态 sized-iterable、静态 prefix、set unknown-entry 与 ownership-fact 装配拆为两个职责 helper，入口由 102
+行降至 54 行；保持 list/set element type、hashability、object-id/ref-target 合并、静态 set 去重和 unknown fallback
+顺序。目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，完整 TypeFlow `2129 passed / 383 subtests`；
+PRE-010 summary/builtin 其余大方法仍未全部收口。
+
 2026-10-05 PRE-004 MIR tuple-membership collaborator boundary：将 tuple membership 的扫描、单元素比较与可比较性
 判断迁为显式 `TupleMembershipLoweringHost` functions；`MirLowerer` 移除 `TupleMembershipLoweringMixin` 继承并仅
 保留窄 wrappers，兼容 mixin 导出继续委托。保持异质 tuple 跳过规则、tuple element metadata、比较顺序与 MIR/LLVM
