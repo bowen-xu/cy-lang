@@ -68,7 +68,7 @@ def branch_target_label(instruction: MirInstr) -> str:
 
     if instruction.lhs is None:
         return "entry"
-    label = cast(object, instruction.lhs.value)
+    label = instruction.lhs.value
     if not isinstance(label, str):
         raise TypeError("BR target must be a block label")
     return label
@@ -79,7 +79,7 @@ def conditional_branch_labels(instruction: MirInstr) -> tuple[str, str]:
 
     if instruction.rhs is None:
         return "entry", "entry"
-    labels = cast(object, instruction.rhs.value)
+    labels = instruction.rhs.value
     if not isinstance(labels, tuple):
         raise TypeError("BR_COND targets must be two block labels")
     label_values = cast(tuple[object, ...], labels)
@@ -95,7 +95,7 @@ def noreturn_callee_name(instruction: MirInstr) -> str | None:
 
     if instruction.lhs is None:
         return None
-    value = cast(object, instruction.lhs.value)
+    value = instruction.lhs.value
     return value if isinstance(value, str) else None
 
 
@@ -104,7 +104,7 @@ def noreturn_argument_values(instruction: MirInstr) -> list[object]:
 
     if instruction.rhs is None:
         return []
-    value = cast(object, instruction.rhs.value)
+    value = instruction.rhs.value
     if not isinstance(value, list):
         return []
     return cast(list[object], value)
