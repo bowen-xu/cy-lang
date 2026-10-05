@@ -6485,3 +6485,8 @@ facade/session 仍待完成。
 Protocol，直接消费公开 `MemoryCodegenMixinBase`，并补齐 load/pointer/raw allocation/GEP override；目标 compileall、Ruff、
 BasedPyright `0/0/0`，memory/storage structure `12 passed / 8 subtests`。memory pointer boundary 已收口，完整 codegen
 facade/session 仍待完成。
+
+2026-10-05 PRE-004 variant owned-value cleanup host contract：`variant_codegen_owned_value_cleanup.py` 删除递归 cleanup
+查询、lifecycle、metadata wrapper 与 dict cleanup 的重复 Protocol，直接消费公开 `VariantCodegenHost`，并补齐五个 cleanup
+职责 override；目标 compileall、Ruff、BasedPyright `0/0/0`，variant/MIR cleanup structure `25 passed / 51 subtests`。
+variant owned cleanup boundary 已收口，完整 codegen facade/session 仍待完成。

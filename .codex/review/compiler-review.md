@@ -4090,3 +4090,10 @@ MIR ownership 标记与间接调用参数适配保持不变；目标 compileall�
 并补齐 load、pointer arithmetic、raw allocation、GEP 与 class-base-address 职责的 override；pointer metadata、null trap、
 raw allocation/deallocation 与 class layout adjustment 行为保持不变。目标 compileall、Ruff、BasedPyright `0/0/0`，
 memory/storage structure `12 passed / 8 subtests`。
+
+### 2026-10-05 PRE-004 variant owned-value cleanup host contract
+
+`variant_codegen_owned_value_cleanup.py` 删除递归 cleanup 查询、lifecycle、metadata wrapper 与 dict cleanup 的重复局部
+Protocol，直接消费公开 `VariantCodegenHost`，并补齐五个 cleanup 职责的 override。variant/class/container/tuple/array
+递归 ownership cleanup、callable metadata 投影与 destructor 调用顺序保持不变；目标 compileall、Ruff、BasedPyright
+`0/0/0`，variant/MIR cleanup structure `25 passed / 51 subtests`。

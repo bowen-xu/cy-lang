@@ -4605,3 +4605,8 @@ variant/container structure `16 passed / 31 subtests`。
 2026-10-05 PRE-004 memory load/pointer host contract：memory load/pointer fragment 删除 aggregate store coercion 局部
 Protocol，直接使用公开 `MemoryCodegenMixinBase`；未修改 pointer metadata、null trap、raw allocation/deallocation 或
 class layout adjustment。目标 compileall、Ruff、BasedPyright `0/0/0`，memory/storage structure `12 passed / 8 subtests`。
+
+2026-10-05 PRE-004 variant owned-value cleanup host contract：variant owned cleanup fragment 删除递归 cleanup 查询、
+lifecycle、metadata wrapper 与 dict cleanup 的重复局部 Protocol，直接使用公开 `VariantCodegenHost`；未修改 variant/class/
+container/tuple/array recursive ownership cleanup、callable metadata 投影或 destructor 顺序。目标 compileall、Ruff、
+BasedPyright `0/0/0`，variant/MIR cleanup structure `25 passed / 51 subtests`。
