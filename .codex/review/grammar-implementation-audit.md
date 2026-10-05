@@ -4187,3 +4187,10 @@ fallback 保持不变。目标静态检查与完整 TypeFlow `2129 passed / 383 
 iterable-to-list builtin 的静态 entries、sized-iterable fallback、reversed/sorted/key 排序和 ownership facts 已抽为
 独立 materialization helper，入口由 109 行降至 60 行；参数校验、key invoke、orderable 检查和 unknown const 行为
 保持不变。目标静态检查与完整 TypeFlow `2129 passed / 383 subtests` 通过；summary/builtin 其余大方法仍待处理。
+
+### 2026-10-05 TypeFlow static iterable facts
+
+静态 iterable facts 已完成局部职责解耦：tuple、dict/key/value/item view、range 的元素投影分别由显式 helper
+负责，原入口仅做类型分派；entry 数量上限、动态删除 marker、runtime tuple constant、dict item ownership 与
+range 边界行为保持一致。compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes` 与 TypeFlow
+`2129 passed / 383 subtests` 通过。该批次不代表 TypeFlow 全部大方法或三大 composition root 已完成。

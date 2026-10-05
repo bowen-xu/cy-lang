@@ -3568,3 +3568,11 @@ reversed/sorted/key 排序与 ownership facts 已迁入 `_materialize_iterable_t
 保持 `sorted` 参数校验、key invoke、orderable 检查、动态长度 fallback 与 unknown const 语义。目标 compileall、Ruff、
 BasedPyright `0 errors / 0 warnings / 0 notes`，完整 TypeFlow `2129 passed / 383 subtests`；summary/builtin 其余
 大方法仍未全部收口。
+
+### 2026-10-05 TypeFlow static iterable facts
+
+`engine_static_container_facts.py::_static_iterable_entries` 已按 tuple、dict/view、range 三个真实职责提取为
+显式 helper，入口只负责单一类型集检查、iter/list 快路径和有序分派。静态 entry 限额、动态 remove marker
+fail-closed、tuple/runtime constant、dict item ownership metadata 与 range 边界保持不变。compileall、Ruff、目标
+BasedPyright `0 errors / 0 warnings / 0 notes`，完整 TypeFlow `2129 passed / 383 subtests`；其余 summary/builtin
+长方法与 composition-root/session 解耦仍未关闭。

@@ -161,6 +161,124 @@ class _StaticContainerFactsHost(Protocol):
     ) -> tuple[tuple[object, AbstractValue], ...] | None: ...
 
 
+def _static_tuple_iterable_entries(
+    host: _StaticContainerFactsHost,
+    value: AbstractValue,
+    typ: TypeKey,
+) -> tuple[AbstractValue, ...] | None:
+    """将静态 tuple 或 runtime tuple 常量投影为迭代元素。"""
+
+    static_tuple_entries = (
+        host._static_tuple_entries  # pyright: ignore[reportPrivateUsage] 跨职责
+    )
+    static_entries_within_limit = (
+        host._static_entries_within_limit  # pyright: ignore[reportPrivateUsage] 跨职责
+    )
+    tuple_runtime_const = host._tuple_runtime_const  # pyright: ignore[reportPrivateUsage] 跨职责
+    entries = static_tuple_entries(value)
+    if entries is not None:
+        return entries if static_entries_within_limit(entries) else None
+    runtime_const = tuple_runtime_const(value)
+    runtime_tuple = cast(tuple[object, ...], runtime_const) if isinstance(runtime_const, tuple) else ()
+    if len(runtime_tuple) != len(typ.args) or len(runtime_tuple) > host.max_static_iter_entries:
+        return None
+    return tuple(
+        AbstractValue.of_type(str(arg_type), const_value=item, origin="tuple iter item")
+        for arg_type, item in zip(typ.args, runtime_tuple, strict=True)
+    )
+
+
+def _static_dict_iterable_entries(
+    host: _StaticContainerFactsHost,
+    value: AbstractValue,
+    typ: TypeKey,
+) -> tuple[AbstractValue, ...] | None:
+    """将静态 dict 及其 key/value/item 视图投影为迭代元素。"""
+
+    static_dict_entries = (
+        host._static_dict_entries  # pyright: ignore[reportPrivateUsage] 跨职责
+    )
+    static_dict_view_entries = (
+        host._static_dict_view_entries  # pyright: ignore[reportPrivateUsage] 跨职责
+    )
+    static_dict_entries_have_dynamic_remove_marker = (
+        host._static_dict_entries_have_dynamic_remove_marker  # pyright: ignore[reportPrivateUsage] 跨职责
+    )
+    static_entries_within_limit = (
+        host._static_entries_within_limit  # pyright: ignore[reportPrivateUsage] 跨职责
+    )
+    static_dict_entry_key_value = (
+        host._static_dict_entry_key_value  # pyright: ignore[reportPrivateUsage] 跨职责
+    )
+    tuple_const_from_values = (
+        host._tuple_const_from_values  # pyright: ignore[reportPrivateUsage] 跨职责
+    )
+    if typ.kind == TypeKind.DICT:
+        entries = static_dict_entries(value)
+        if (
+            entries is None
+            or static_dict_entries_have_dynamic_remove_marker(entries)
+            or not static_entries_within_limit(entries)
+        ):
+            return None
+        key_type = str(typ.args[0])
+        return tuple(
+            static_dict_entry_key_value(key, key_type, origin="dict iter key")
+            for key, _ in entries
+        )
+
+    entries = static_dict_view_entries(value)
+    if (
+        entries is None
+        or static_dict_entries_have_dynamic_remove_marker(entries)
+        or not static_entries_within_limit(entries)
+    ):
+        return None
+    if typ.kind == TypeKind.DICT_KEYS:
+        key_type = str(typ.args[0])
+        return tuple(
+            static_dict_entry_key_value(key, key_type, origin="dict keys iter item")
+            for key, _ in entries
+        )
+    if typ.kind == TypeKind.DICT_VALUES:
+        return tuple(item for _, item in entries)
+    key_type = str(typ.args[0])
+    value_type = str(typ.args[1])
+    return tuple(
+        AbstractValue.of_type(
+            f"tuple[{key_type}, {value_type}]",
+            local_ref_targets=item.local_ref_targets,
+            contained_object_ids=item.object_ids | item.contained_object_ids,
+            const_value=tuple_const_from_values(
+                (
+                    static_dict_entry_key_value(key, key_type, origin="dict item key"),
+                    item,
+                )
+            ),
+            origin="dict items iter item",
+        )
+        for key, item in entries
+    )
+
+
+def _static_range_iterable_entries(
+    host: _StaticContainerFactsHost, value: AbstractValue
+) -> tuple[AbstractValue, ...] | None:
+    """将静态 range 边界投影为有限的整数迭代元素。"""
+
+    static_range_bounds = host._static_range_bounds  # pyright: ignore[reportPrivateUsage] 跨职责
+    bounds = static_range_bounds(value)
+    if bounds is None:
+        return None
+    values = range(*bounds)
+    if len(values) > host.max_static_iter_entries:
+        return None
+    return tuple(
+        AbstractValue.of_type("int64", const_value=item, origin="range iter item")
+        for item in values
+    )
+
+
 class StaticContainerFacts:
     """计算静态 iterable/dict/range/sequence facts。"""
 
@@ -223,16 +341,6 @@ class StaticContainerFacts:
         static_iter_entries = self._static_iter_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         static_list_entries = self._static_list_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         static_entries_within_limit = self._static_entries_within_limit  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_tuple_entries = self._static_tuple_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        tuple_runtime_const = self._tuple_runtime_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_dict_entries = self._static_dict_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_dict_entries_have_dynamic_remove_marker = (
-            self._static_dict_entries_have_dynamic_remove_marker
-        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_dict_entry_key_value = self._static_dict_entry_key_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_dict_view_entries = self._static_dict_view_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        tuple_const_from_values = self._tuple_const_from_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_range_bounds = self._static_range_bounds  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if value.type_set.is_top or value.type_set.is_bottom or len(value.type_set.members) != 1:
             return None
         typ = next(iter(value.type_set.members))
@@ -242,87 +350,16 @@ class StaticContainerFacts:
             entries = static_list_entries(value)
             return entries if static_entries_within_limit(entries) else None
         if typ.kind == TypeKind.TUPLE:
-            entries = static_tuple_entries(value)
-            if entries is not None:
-                return entries if static_entries_within_limit(entries) else None
-            runtime_const = tuple_runtime_const(value)
-            if isinstance(runtime_const, tuple):
-                runtime_tuple = cast(tuple[object, ...], runtime_const)
-            else:
-                runtime_tuple = ()
-            if len(runtime_tuple) == len(typ.args):
-                if len(runtime_tuple) > self.max_static_iter_entries:
-                    return None
-                return tuple(
-                    AbstractValue.of_type(str(arg_type), const_value=item, origin="tuple iter item")
-                    for arg_type, item in zip(typ.args, runtime_tuple, strict=True)
-                )
-        if typ.kind == TypeKind.DICT:
-            entries = static_dict_entries(value)
-            if (
-                entries is not None
-                and not static_dict_entries_have_dynamic_remove_marker(entries)
-                and static_entries_within_limit(entries)
-            ):
-                key_type = str(typ.args[0])
-                return tuple(
-                    static_dict_entry_key_value(key, key_type, origin="dict iter key")
-                    for key, _ in entries
-                )
-        if typ.kind == TypeKind.DICT_KEYS:
-            entries = static_dict_view_entries(value)
-            if (
-                entries is not None
-                and not static_dict_entries_have_dynamic_remove_marker(entries)
-                and static_entries_within_limit(entries)
-            ):
-                key_type = str(typ.args[0])
-                return tuple(
-                    static_dict_entry_key_value(key, key_type, origin="dict keys iter item")
-                    for key, _ in entries
-                )
-        if typ.kind == TypeKind.DICT_VALUES:
-            entries = static_dict_view_entries(value)
-            if (
-                entries is not None
-                and not static_dict_entries_have_dynamic_remove_marker(entries)
-                and static_entries_within_limit(entries)
-            ):
-                return tuple(item for _, item in entries)
-        if typ.kind == TypeKind.DICT_ITEMS:
-            entries = static_dict_view_entries(value)
-            if (
-                entries is not None
-                and not static_dict_entries_have_dynamic_remove_marker(entries)
-                and static_entries_within_limit(entries)
-            ):
-                key_type = str(typ.args[0])
-                value_type = str(typ.args[1])
-                return tuple(
-                    AbstractValue.of_type(
-                        f"tuple[{key_type}, {value_type}]",
-                        local_ref_targets=item.local_ref_targets,
-                        contained_object_ids=item.object_ids | item.contained_object_ids,
-                        const_value=tuple_const_from_values(
-                            (
-                                static_dict_entry_key_value(key, key_type, origin="dict item key"),
-                                item,
-                            )
-                        ),
-                        origin="dict items iter item",
-                    )
-                    for key, item in entries
-                )
+            return _static_tuple_iterable_entries(self, value, typ)
+        if typ.kind in {
+            TypeKind.DICT,
+            TypeKind.DICT_KEYS,
+            TypeKind.DICT_VALUES,
+            TypeKind.DICT_ITEMS,
+        }:
+            return _static_dict_iterable_entries(self, value, typ)
         if typ == parse_type("range"):
-            bounds = static_range_bounds(value)
-            if bounds is not None:
-                length = len(range(*bounds))
-                if length > self.max_static_iter_entries:
-                    return None
-                return tuple(
-                    AbstractValue.of_type("int64", const_value=item, origin="range iter item")
-                    for item in range(*bounds)
-                )
+            return _static_range_iterable_entries(self, value)
         return None
 
     def _static_dict_entry_key_value(
@@ -372,8 +409,8 @@ class StaticContainerFacts:
         entries: tuple[tuple[object, AbstractValue], ...],
     ) -> bool:
         static_dict_remove_marker_may_affect_entry = (
-            self._static_dict_remove_marker_may_affect_entry
-        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            self._static_dict_remove_marker_may_affect_entry  # pyright: ignore[reportPrivateUsage] 跨职责
+        )
         return any(
             not is_dynamic_dict_remove_key_marker(entry_key)
             and static_dict_remove_marker_may_affect_entry(marker_key, entry_key)
@@ -386,8 +423,8 @@ class StaticContainerFacts:
         remove_entries: tuple[tuple[object, AbstractValue], ...],
     ) -> bool:
         static_dict_remove_marker_may_affect_entry = (
-            self._static_dict_remove_marker_may_affect_entry
-        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            self._static_dict_remove_marker_may_affect_entry  # pyright: ignore[reportPrivateUsage] 跨职责
+        )
         return any(
             static_dict_remove_marker_may_affect_entry(marker_key, entry_key)
             for marker_key, _ in remove_entries
@@ -398,11 +435,11 @@ class StaticContainerFacts:
         entries: tuple[tuple[object, AbstractValue], ...],
     ) -> tuple[tuple[object, AbstractValue], ...]:
         static_dict_remove_marker_may_affect_any_entry = (
-            self._static_dict_remove_marker_may_affect_any_entry
-        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            self._static_dict_remove_marker_may_affect_any_entry  # pyright: ignore[reportPrivateUsage] 跨职责
+        )
         static_dict_entry_may_be_absent_from_remove_markers = (
-            self._static_dict_entry_may_be_absent_from_remove_markers
-        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            self._static_dict_entry_may_be_absent_from_remove_markers  # pyright: ignore[reportPrivateUsage] 跨职责
+        )
         if not entries:
             return entries
         trailing_start = len(entries)
@@ -454,8 +491,8 @@ class StaticContainerFacts:
         update_entries: tuple[tuple[object, AbstractValue], ...],
     ) -> tuple[tuple[object, AbstractValue], ...]:
         static_dict_entries_have_dynamic_remove_marker = (
-            self._static_dict_entries_have_dynamic_remove_marker
-        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            self._static_dict_entries_have_dynamic_remove_marker  # pyright: ignore[reportPrivateUsage] 跨职责
+        )
         type_sets_may_overlap = self._type_sets_may_overlap  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if not static_dict_entries_have_dynamic_remove_marker(update_entries):
             updated = target_entries

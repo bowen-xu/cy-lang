@@ -6119,3 +6119,10 @@ membership 的循环 lowering 迁为显式 host function，并由 `MirLowerer` �
 保持 resolved method 校验、zero-cost loop CFG、索引递增、短路匹配与 MIR/LLVM ABI 不变。目标 compileall、Ruff、
 BasedPyright `0 errors / 0 warnings / 0 notes`，compiler strict `613 modules / 0 findings`，sequence integration
 `62 passed`、container integration `127 passed`、feature ownership `0 findings`；其余 lowering mixin/session 解耦仍未完成。
+
+2026-10-05 PRE-010 TypeFlow static iterable facts：将 `engine_static_container_facts.py::_static_iterable_entries` 的
+tuple、dict/view 与 range 投影分别迁为 `_static_tuple_iterable_entries`、`_static_dict_iterable_entries` 和
+`_static_range_iterable_entries`，入口仅保留类型分派与 list/iter 快路径；保持静态 entry 限额、动态 remove marker
+fail-closed、tuple/runtime constant、dict item ownership metadata 与 range 边界语义。compileall、Ruff、目标
+BasedPyright `0 errors / 0 warnings / 0 notes` 与完整 TypeFlow `2129 passed / 383 subtests` 通过；PRE-010
+summary/builtin 剩余大方法和 composition-root 解耦仍未完成。
