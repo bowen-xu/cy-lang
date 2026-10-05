@@ -4372,3 +4372,10 @@ BasedPyright error 为 0；`test_scope_overloader_integration.py` `112 passed`�
 访问处增加窄 cast；四个 builder 的 BasedPyright warnings 由 78 降至 38，error 保持 0。Ruff、compileall 与
 `test_scope_overloader_integration.py` `112 passed` 通过。剩余 Unknown 主要来自生成 ANTLR accessor 边界，未以宽泛
 `Any`/ignore 覆盖；MIR composition-root/session 迁移和 PRE-013 最终门禁仍未完成。
+
+### 2026-10-05 PRE-002 HIR accessor/contract closure
+
+为 builder、match、constructor 和 type builder 的 ANTLR 单值/列表 accessor 补齐窄 cast 与局部容器类型，并将 match
+collaborator 对宿主私有 `_visit_block`/`_visit_type` 的依赖改为 `build_block`/`build_type` 公开 contract。HIR 全目录
+BasedPyright 达到 `0 errors / 0 warnings`，Ruff/compileall 通过，scope/overloader integration `112 passed`；未改变 CST
+解析、HIR 构造或语义行为。MIR composition-root/session 迁移和 PRE-013 最终门禁仍未完成。

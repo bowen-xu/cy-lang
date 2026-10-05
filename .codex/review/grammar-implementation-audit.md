@@ -1500,6 +1500,11 @@ try/block 结果补齐具体容器类型，并在 ANTLR 单值/列表访问处�
 降至 38，error 保持 0。Ruff、compileall 与 `112 passed` 的 scope/overloader integration 通过；剩余 Unknown 主要来自
 生成 ANTLR accessor 边界，未以宽泛 `Any`/ignore 覆盖，composition-root/session 与 PRE-013 最终门禁仍未完成。
 
+2026-10-05 PRE-002 HIR accessor/contract closure：补齐 builder/match/constructor/type builder 的 ANTLR accessor 窄 cast 与
+局部容器类型，并将 match collaborator 改用 `build_block`/`build_type` 公开宿主 contract。HIR 全目录 BasedPyright 为
+`0 errors / 0 warnings`，Ruff/compileall 与 `112 passed` 的 scope/overloader integration 通过；CST/HIR 语义和节点构造
+顺序保持不变，MIR composition-root/session 与 PRE-013 最终门禁仍未完成。
+
 随后完成 PRE-010 TypeFlow summary global/captured effects 批次：将 global/captured writes 的 result 提取与 join
 抽为 `_join_summary_global_and_captured_writes`，显式返回 current/next BindingFact，保持 global/captured ownership
 roots、return-field materialization 与 convergence 语义。compileall、Ruff、coding-standard `873 modules / 0 findings`、
