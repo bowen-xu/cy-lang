@@ -4532,6 +4532,10 @@ BasedPyright `0/0/0`，vref table structure `8 passed / 22 subtests`。全局 fa
 未修改 grammar、HIR/MIR、LLVM ABI、zero-cost EH 或 ownership。目标 compileall、Ruff、BasedPyright `0/0/0`，LLVM
 type/EH/IR factory/vref structure 回归 `27 passed / 66 subtests`。全局 facade 解耦与最终门禁仍未完成。
 
+2026-10-05 PRE-002 string builtin builder-result boundary：string scanning builder 返回值已显式消费，未修改 grammar、
+HIR/MIR lowering、UTF-8/UAX 行为、zero-cost EH 或 string ABI。目标 compileall、Ruff、BasedPyright `0/0/0`，exception
+integration string 精准回归 `76 passed / 22 subtests`。最终全量门禁仍未执行。
+
 2026-10-05 PRE-002 vref dispatch builder-result boundary：static/constructor/result-layout dispatch 中未使用的 IR
 builder/var-binding 返回值已显式消费；语法、HIR/MIR lowering、zero-cost EH、owned-result cleanup 与 LLVM ABI 均未改变。
 目标 compileall、Ruff、BasedPyright `0/0/0`，vref table structure `8 passed / 22 subtests`。最终全量门禁仍未执行。

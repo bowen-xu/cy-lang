@@ -3989,6 +3989,10 @@ builder 与 var-binding 返回值已显式消费；扫描顺序、trap/unwind、
 目标 compileall、Ruff、BasedPyright `0/0/0`，vref table structure `8 passed / 22 subtests`。完整 codegen facade/session
 解耦仍列为未完成。
 
+2026-10-05 PRE-002 string builtin builder-result boundary：string length/codepoint/grapheme scanning 中的 store/branch/
+cbranch 返回值已显式消费；UTF-8、UAX grapheme 状态机、range trap 和 string ABI 保持不变。目标 compileall、Ruff、
+BasedPyright `0/0/0`，exception integration string 精准回归 `76 passed / 22 subtests`。codegen facade/session 解耦仍未完成。
+
 ### 2026-10-05 PRE-010 TypeFlow summary/builtin long-method closure
 
 对 `typeflow` 中 summary/builtin/method/call/StopIteration 相关路径重新执行 AST 长函数审计；超过 100 行的剩余函数仅为

@@ -6260,6 +6260,11 @@ layout 三个职责模块共 36 个 IR builder/var-binding 调用改为显式消
 table layout 与 LLVM ABI 不变。目标 compileall、Ruff、BasedPyright `0/0/0`，vref table structure `8 passed / 22 subtests`。
 该批继续减少 `cyc/` 类型债务，但不宣称 codegen facade/session 已完成。
 
+2026-10-05 PRE-002 string builtin builder-result boundary：string length/codepoint/grapheme scanning 的 store/branch/cbranch
+调用统一显式消费 IR builder 返回值；UTF-8 解码、UAX grapheme 状态机、范围检查和 string ABI 均保持不变。目标
+compileall、Ruff、BasedPyright `0/0/0`，exception integration string 精准回归 `76 passed / 22 subtests`。其余
+codegen facade 解耦和全仓类型债务仍未完成。
+
 2026-10-05 PRE-011 tools compiler runtime gate seam：将保留给结构测试的 `_read_gate_source` pyright suppression 移到函数
 定义行并保留中文原因，修复全量 `basedpyright tools` 的 2 条 warning；目标 compileall、Ruff、BasedPyright 全绿，gate seam
 精准回归 `10 passed / 63 subtests`，提交 `a3f42a6d`。
