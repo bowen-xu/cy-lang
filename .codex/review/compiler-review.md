@@ -3728,3 +3728,8 @@ MRO 解耦。compileall、Ruff、BasedPyright `0 errors` 与 container integrati
 dict.values/dict.items membership 的主入口已迁为显式 `lower_dict_view_membership(host, ...)`，root 只负责窄 wrapper；
 扫描 block helper 仍由兼容 mixin 提供，完整 MRO 解耦继续保留。compileall、Ruff、BasedPyright `0 errors` 与 container
 integration `127 passed` 通过，提交 `acd3caae`。
+### 2026-10-05 PRE-010 HIR constructor name resolution
+
+`_resolve_expr` 中泛型 class constructor、泛型 type-object 和 `new` 的解析已分别提取为职责 helper；scope、resolved_def、
+类型参数、placement、keyword/unpack 参数顺序保持不变。目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，
+全部 HIR 单元 `34 passed / 36 subtests`，提交 `6e9e9376`；TypeInferrer semantic session 解耦仍未完成。

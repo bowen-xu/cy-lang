@@ -4360,3 +4360,8 @@ membership 行为与 ABI；内部 block helper 仍由兼容 mixin 提供，完�
 
 dict.values/dict.items membership 的入口已隔离为显式 host collaborator，保留 dict-view 扫描 block helper 和既有 MIR/ABI
 语义；该批次不代表兼容 mixin 的完整 MRO 迁移。目标静态检查通过，container integration `127 passed`，提交 `acd3caae`。
+### 2026-10-05 PRE-010 HIR constructor name resolution
+
+泛型 class constructor、泛型 type-object 与 `new` 的名称/类型/参数解析已从通用表达式入口隔离为三个 helper，保留原有
+scope 与 resolved_def 传播。目标静态检查全绿，HIR 单元 `34 passed / 36 subtests`，提交 `6e9e9376`；其余 HIR facade
+和 composition-root 解耦仍需继续。

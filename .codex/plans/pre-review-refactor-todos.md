@@ -6222,3 +6222,7 @@ membership 主扫描实现放入 `lower_list_membership(host, ...)`，root 保�
 2026-10-05 PRE-004 MIR dict-view membership host routing：将 dict.values/dict.items membership 主入口迁为显式
 `lower_dict_view_membership(host, ...)`，`MirLowerer` 仅保留窄 wrapper；扫描 block helper 仍由兼容 mixin 提供，故不宣称
 完整 MRO 解耦。目标 compileall、Ruff、BasedPyright `0 errors`、container integration `127 passed`，提交 `acd3caae`。
+2026-10-05 PRE-010 HIR constructor name resolution：将 `name_resolution_exprs.py::_resolve_expr` 中的泛型 class constructor、
+泛型 type-object 与 `new` 表达式解析分别提取为三个职责 helper；保持 scope、resolved_def、type-argument、placement、
+keyword/unpack 参数的遍历顺序。目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，全部 HIR 单元
+`34 passed / 36 subtests`，提交 `6e9e9376`。TypeInferrer 完整 semantic session 和剩余大方法仍未完成。
