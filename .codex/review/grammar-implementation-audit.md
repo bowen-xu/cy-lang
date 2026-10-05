@@ -4282,6 +4282,13 @@ numeric/type-object/ilist/ref upcast、owned/ref、callable/generic-callable、u
 目标静态检查全绿，精准回归 `335 passed / 232 subtests`、完整 TypeFlow `2129 passed / 383 subtests`，提交 `c18fd274`。
 TypeFlow 剩余 summary/builtin 大方法和三大 composition root 仍未全部收口。
 
+### 2026-10-05 PRE-010 TypeFlow expected operator analysis
+
+expected-expression 的 unary/binop/variant/unsafe-cast 分派已迁为显式协作者，主入口由 129 行降至 85 行；cref read、
+unary effect、typeof comparison、variant payload 与 cast target 的期望类型传播顺序保持不变。目标静态检查全绿，
+精准回归 `44 passed / 23 subtests`、完整 TypeFlow `2129 passed / 383 subtests`，提交 `41c7e055`。TypeFlow
+剩余 summary/builtin 大方法和三大 composition root 仍未全部收口。
+
 ### 2026-10-05 PRE-010 TypeFlow generic function specialization
 
 泛型函数特化的参数/返回类型、IR annotation 与 field/index/global/return-field metadata substitution 已集中到显式

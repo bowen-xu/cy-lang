@@ -3648,3 +3648,11 @@ generic function specialization 已将 metadata substitution/builder 从 `_speci
 write 与 return-field metadata substitution。目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，精准
 回归 `150 passed / 225 subtests`，完整 TypeFlow `2129 passed / 383 subtests`，提交 `c75ea0b2`；summary/builtin 总项
 和 composition-root 解耦仍未完成。
+
+### 2026-10-05 PRE-010 TypeFlow expected operator analysis
+
+expected-expression 的 unary/binop/variant/unsafe-cast 期望类型传播已迁为 `_infer_expected_operator_or_cast`，主入口
+由 129 行降至 85 行，并修正 8 处窄 pyright ignore 的行级归属；保留 cref read、unary effect、typeof comparison、
+variant payload 与 cast target 顺序。目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，精准回归
+`44 passed / 23 subtests`，完整 TypeFlow `2129 passed / 383 subtests`，提交 `41c7e055`；summary/builtin 总项和
+composition-root 解耦仍未完成。
