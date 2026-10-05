@@ -77,6 +77,7 @@ class _NamedCallEffectsHost(Protocol):
     _mark_region_deleted: Callable[..., TypeEnv]
     _reject_deallocated_region_value: Callable[..., AbstractValue]
     _apply_call_effects_named: Callable[..., TypeEnv]
+    _apply_resolved_function_call_effects_named: Callable[..., TypeEnv]
     _apply_type_object_method_call_effects: Callable[..., TypeEnv]
 
 
@@ -212,16 +213,7 @@ class NamedCallEffects:
         type_object_call_target = self._type_object_call_target  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         apply_type_object_call_effects_named = self._apply_type_object_call_effects_named  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         apply_unknown_external_call_effects = self._apply_unknown_external_call_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        complete_call_args = self._complete_call_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        complete_call_exprs = self._complete_call_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        function_call_narrowed_candidates = self._function_call_narrowed_candidates  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        specialize_function = self._specialize_function  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        record_generic_specialization = self._record_generic_specialization  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        function_may_raise_stop_iteration = self._function_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        function_key = self._function_key  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_function_candidate = self._infer_function_candidate  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_summary_effects = self._apply_summary_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        summaries = self._summaries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_resolved_function_call_effects = self._apply_resolved_function_call_effects_named  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         if not kwargs:
             return apply_call_effects(
                 name,
@@ -267,6 +259,39 @@ class NamedCallEffects:
                     env,
                 )
             return env
+        return apply_resolved_function_call_effects(
+            lookup_name,
+            positional_exprs,
+            kwarg_exprs,
+            args,
+            kwargs,
+            env,
+            call_site=call_site,
+            stop_iteration_only=stop_iteration_only,
+        )
+
+    def _apply_resolved_function_call_effects_named(
+        self: _NamedCallEffectsHost,
+        lookup_name: str,
+        positional_exprs: tuple[Expr, ...],
+        kwarg_exprs: tuple[tuple[str, Expr], ...],
+        args: list[AbstractValue],
+        kwargs: tuple[tuple[str, AbstractValue], ...],
+        env: TypeEnv,
+        *,
+        call_site: str | None = None,
+        stop_iteration_only: bool = False,
+    ) -> TypeEnv:
+        complete_call_args = self._complete_call_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        complete_call_exprs = self._complete_call_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        function_call_narrowed_candidates = self._function_call_narrowed_candidates  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        specialize_function = self._specialize_function  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        record_generic_specialization = self._record_generic_specialization  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        function_may_raise_stop_iteration = self._function_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        function_key = self._function_key  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_function_candidate = self._infer_function_candidate  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_summary_effects = self._apply_summary_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        summaries = self._summaries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         current = TypeEnv.unreachable()
         matched = False
         for function in self.functions[lookup_name]:
