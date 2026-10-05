@@ -4872,3 +4872,6 @@ reflection variant-tag 合并 contract；scope/container/reflection integration 
 2026-10-06 PRE-004 lifetime dispatch seam：`del/new` 入口经显式 lifetime orchestrator dispatch，兼容 mixin 保留；heap
 lifecycle/scope 精准回归 `46 passed`，compileall/Ruff/BasedPyright error gate 全绿。array/object construction、placement、
 constructor unwind 与 zero-cost cleanup 行为未改变，完整 root 迁移仍未完成。
+2026-10-06 PRE-004 variable declaration dispatch seam：变量声明经显式 orchestrator dispatch，旧 mixin 保留兼容内核；
+scope/container 精准回归 `82 passed`，compileall/Ruff/BasedPyright error gate 全绿。声明存储、constructor/callable alias、
+cleanup 与 ABI 边界未改变，完整 composition-root 解耦仍未完成。

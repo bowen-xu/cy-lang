@@ -4468,3 +4468,10 @@ session 迁移和 PRE-013 最终门禁仍未完成。
 兼容内核保留，避免改变 array/object placement、constructor unwind 与 zero-cost cleanup 顺序。目标 compileall、Ruff、
 BasedPyright error gate 通过，heap-lifecycle 与 scope 相关精准回归 `46 passed`；完整 composition-root 继承迁移和 PRE-013
 最终门禁仍未完成。
+
+### 2026-10-06 PRE-004 variable declaration dispatch seam
+
+为变量声明入口增加 `VariableLoweringOrchestrator`，root 仅 dispatch，constructor-backed declaration、callable alias、容器
+初始化和 cleanup 仍由原 mixin 兼容内核执行。目标 compileall、Ruff、BasedPyright error gate 通过，scope/container 精准
+回归 `82 passed`；未改变声明存储、所有权转移、异常 cleanup 或 MIR/LLVM ABI。完整 composition-root 迁移和 PRE-013 最终
+门禁仍未完成。
