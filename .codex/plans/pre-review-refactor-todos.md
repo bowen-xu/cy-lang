@@ -6267,3 +6267,7 @@ MIR warning、lowering session 和 composition-root 解耦仍列为未完成。
 2026-10-05 PRE-002 MIR control-flow state contracts：为 control-flow fragment 补充 `_current_block`、failed-condition 与
 静态 cleanup 结果边界，目标 compileall、Ruff、BasedPyright 全绿，MIR/EH/control-flow 回归 `152 passed / 2 subtests`，提交
 `712af8bc`。其余 MIR warning、lowering session 和 composition-root 解耦仍列为未完成。
+
+2026-10-05 PRE-002 MIR static-condition host edges：为 static-condition fragment 的 canonicalization 与 runtime 查询补充
+最小跨职责 contract 说明，目标 compileall、Ruff、BasedPyright 全绿，MIR/EH/control-flow 回归 `152 passed / 2 subtests`，提交
+`be8cf382`。其余 MIR warning、lowering session 和 composition-root 解耦仍列为未完成。

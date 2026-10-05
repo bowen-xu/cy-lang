@@ -4410,3 +4410,7 @@ contract 说明，消除 6 条 protected-use warning；compileall、Ruff、Based
 2026-10-05 PRE-002 MIR control-flow state contracts：为 control-flow fragment 补充 block/condition 类型边界并明确消费
 静态 lowering 与 loop cleanup 结果，消除 14 条 warning；compileall、Ruff、BasedPyright 全绿，MIR/EH/control-flow 回归
 `152 passed / 2 subtests`，提交 `712af8bc`。其余 MIR warning、lowering session 和 composition-root 解耦继续列为未完成。
+
+2026-10-05 PRE-002 MIR static-condition host edges：为静态条件 fragment 的类型规范化、runtime protocol/class interface
+查询补充窄范围跨职责 contract 说明，消除 14 条 warning；compileall、Ruff、BasedPyright 全绿，MIR/EH/control-flow 回归
+`152 passed / 2 subtests`，提交 `be8cf382`。其余 MIR warning、lowering session 和 composition-root 解耦继续列为未完成。

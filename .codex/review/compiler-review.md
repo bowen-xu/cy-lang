@@ -3793,3 +3793,10 @@ external dependency 分析语义。目标 compileall、Ruff、BasedPyright `0 er
 结果消费，移除已确定类型的冗余 `isinstance`；消除 14 条静态 warning，不改变 if/while/match narrowing、cleanup 或 EH
 行为。compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，MIR/EH/control-flow 相关回归 `152 passed /
 2 subtests` 通过，提交 `712af8bc`；其余 MIR warning、lowering session 和 composition-root 解耦仍未完成。
+
+### 2026-10-05 PRE-002 MIR static-condition host edges
+
+为 `control_flow_static_conditions.py` 的 canonicalization、runtime protocol/class interface 查询补充最小范围的跨职责
+host contract 说明，消除 14 条 protected-use warning；不改变静态 `isinstance`、variant narrowing 或运行时接口判断语义。
+compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，MIR/EH/control-flow 回归 `152 passed / 2 subtests` 通过，
+提交 `be8cf382`；其余 MIR warning、lowering session 和 composition-root 解耦仍未完成。
