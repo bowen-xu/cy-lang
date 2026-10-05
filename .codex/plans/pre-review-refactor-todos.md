@@ -36,6 +36,8 @@
 
 > 追加快照（2026-10-05）：TypeFlow expected-expression 已将 unary/binop/variant/unsafe-cast 期望类型传播抽为 `_infer_expected_operator_or_cast`，主入口由 129 行降至 85 行，并修正 8 处窄 pyright ignore 的行级归属；保留 cref read、unary effect、typeof comparison、variant payload 与 cast target 顺序。目标 compileall、Ruff、BasedPyright `0/0/0`，精准回归 `44 passed / 23 subtests`，TypeFlow 全量 `2129 passed / 383 subtests`，提交 `41c7e055`。TypeFlow summary/builtin 总项仍未全部关闭，整体待办仍为 `302 / 310`。
 
+> 追加快照（2026-10-05）：`tools/compiler_gate_combine.py` 已将 gate command reader/duplicate/schema aggregation 抽为 `_prepare_gate_aggregation`，并将 exception/Fibonacci mainline evidence verification 抽为 `_build_mainline_evidence`；`combine_gate_summary` 降至 102 行，保持 fail-closed completion JSON 与主线证据字段。目标 compileall、Ruff、BasedPyright `0/0/0`，combine 精准回归 `31 passed / 20 subtests`，提交 `94476b02`。tools gate fragments 仍需继续按 lifecycle 复核，整体待办仍为 `302 / 310`。
+
 > 收口修正（2026-10-05）：调用展开计数器已改为显式 host collaborator，移除一处 pyright suppression；TypeFlow 方法依赖测试已对齐解耦后的非空图契约。两项精准回归 `12 passed / 42 subtests`，但最终全量门禁仍未完成。
 
 > MIR 批次进展（2026-10-05）：`MirLowerer` 已将四个已有 orchestrator 从兼容 mixin 继承链中提升为稳定协作者，root 仅保留显式 dispatch；MIR 全族 `281 passed / 247 subtests`，但 cleanup/EH/callable 等其余 lowering mixin 仍未完成全面迁移。

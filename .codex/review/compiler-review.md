@@ -3656,3 +3656,10 @@ expected-expression 的 unary/binop/variant/unsafe-cast 期望类型传播已迁
 variant payload 与 cast target 顺序。目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，精准回归
 `44 passed / 23 subtests`，完整 TypeFlow `2129 passed / 383 subtests`，提交 `41c7e055`；summary/builtin 总项和
 composition-root 解耦仍未完成。
+
+### 2026-10-05 PRE-011 compiler gate aggregation
+
+`tools/compiler_gate_combine.py` 已将 gate command reader/duplicate/schema aggregation 抽为 `_prepare_gate_aggregation`，
+并将 exception/Fibonacci mainline evidence verification 抽为 `_build_mainline_evidence`；`combine_gate_summary` 降至 102 行，
+保持 fail-closed completion JSON 与主线证据字段。目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，
+combine 精准回归 `31 passed / 20 subtests`，提交 `94476b02`；tools gate fragments 仍需继续按 lifecycle 复核。
