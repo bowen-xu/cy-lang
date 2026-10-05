@@ -30,6 +30,8 @@
 
 > 追加快照（2026-10-05）：TypeFlow condition refinement 已按短路条件、值后置判断、pattern 与 builtin-call 四个职责拆分，`_refine_condition` 降至 12 行，保留常量裁剪、and/or/not 环境 join 与所有 narrowing 顺序；目标 compileall、Ruff、BasedPyright `0/0/0`，精准回归 `217 passed / 11 subtests`，TypeFlow 全量 `2129 passed / 383 subtests`，提交 `79b912d8`。TypeFlow summary/builtin 总项仍未全部关闭，整体待办仍为 `302 / 310`。
 
+> 追加快照（2026-10-05）：TypeFlow declared storage coercion 已按 fast-path、metadata value builder 与 fallback assignment 三个职责拆分，`_coerce_value_for_declared_storage` 降至 11 行；保留 empty-container、numeric/type-object/ilist/ref upcast、owned/ref、callable/generic-callable、uref 与 vref metadata/const 语义。目标 compileall、Ruff、BasedPyright `0/0/0`，精准回归 `335 passed / 232 subtests`，TypeFlow 全量 `2129 passed / 383 subtests`，提交 `c18fd274`。TypeFlow summary/builtin 总项仍未全部关闭，整体待办仍为 `302 / 310`。
+
 > 收口修正（2026-10-05）：调用展开计数器已改为显式 host collaborator，移除一处 pyright suppression；TypeFlow 方法依赖测试已对齐解耦后的非空图契约。两项精准回归 `12 passed / 42 subtests`，但最终全量门禁仍未完成。
 
 > MIR 批次进展（2026-10-05）：`MirLowerer` 已将四个已有 orchestrator 从兼容 mixin 继承链中提升为稳定协作者，root 仅保留显式 dispatch；MIR 全族 `281 passed / 247 subtests`，但 cleanup/EH/callable 等其余 lowering mixin 仍未完成全面迁移。

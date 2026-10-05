@@ -4275,3 +4275,9 @@ callable-storage fallback、keyword 拒绝、invalid 参数诊断与 mixed type-
 环境 join、identity/equality/membership/contains 及 pattern/call narrowing 的原顺序保持不变。目标静态检查全绿，
 精准回归 `217 passed / 11 subtests`、完整 TypeFlow `2129 passed / 383 subtests`，提交 `79b912d8`。TypeFlow
 剩余 summary/builtin 大方法和三大 composition root 仍未全部收口。
+### 2026-10-05 PRE-010 TypeFlow declared storage coercion
+
+declared storage coercion 已按 fast-path、metadata builder 与 fallback assignment 拆分，主入口降至 11 行；empty-container、
+numeric/type-object/ilist/ref upcast、owned/ref、callable/generic-callable、uref/vref metadata 与 const 传播保持不变。
+目标静态检查全绿，精准回归 `335 passed / 232 subtests`、完整 TypeFlow `2129 passed / 383 subtests`，提交 `c18fd274`。
+TypeFlow 剩余 summary/builtin 大方法和三大 composition root 仍未全部收口。
