@@ -3921,6 +3921,12 @@ listener 的可变容器属性，以及 CLI JSON payload/files 的运行时收�
 `cast(object, ...)`，保留 tuple/list 的运行时形状校验与最终 ABI 类型收窄。目标 compileall、Ruff、BasedPyright 全绿，
 feature ownership 回归 `2 passed`，提交 `462a780b`；该批只减少静态噪声，不改变 codegen contract。
 
+### 2026-10-05 PRE-002 memory codegen contract cast cleanup
+
+`cyc/codegen/memory_contracts.py` 删除 MIR memory payload 上 4 处冗余 `cast(object, ...)`，保留 `dict`/typed
+metadata 的运行时形状校验和 pointer/type contract。目标 compileall、Ruff、BasedPyright 全绿，feature ownership 回归
+`2 passed`，提交 `92b35367`。
+
 ### 2026-10-05 PRE-010 TypeFlow summary/builtin long-method closure
 
 对 `typeflow` 中 summary/builtin/method/call/StopIteration 相关路径重新执行 AST 长函数审计；超过 100 行的剩余函数仅为
