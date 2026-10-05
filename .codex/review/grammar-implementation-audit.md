@@ -4866,3 +4866,6 @@ primitive registry、legacy cleanup、CLI schema 或 LLVM/native ABI。目标 Ba
 2026-10-06 PRE-001 tools static warning closure：修复 Unicode grapheme 工具一处隐式字符串拼接；保持生成器输出和错误
 文本不变。tools 全量 BasedPyright 达到 `128 files / 0 errors / 0 warnings`，并通过 Ruff/compileall。该项不代表 `cyc/`
 MIR composition-root/session 解耦或 PRE-013 最终门禁已完成。
+2026-10-06 PRE-004 module-global dispatch seam：新增模块全局 lowering 的显式 dispatch 协作者，并为 match condition 暴露
+reflection variant-tag 合并 contract；scope/container/reflection integration `462 passed`，compileall/Ruff/BasedPyright 全绿。
+该批仍保留旧 global mixin 继承作为兼容层，不能计为 `MirLowerer` 完整 session/collaborator 解耦。

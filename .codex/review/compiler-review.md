@@ -4453,3 +4453,11 @@ codegen type identity、lljit-status 回归 `40 passed / 8 subtests`。全仓 co
 修复 `tools/generate_unicode_grapheme_data.py` 中一处隐式字符串拼接，保持 grapheme-break 失败信息的文本内容不变。
 该工具文件通过 compileall、Ruff 与 BasedPyright；`tools/` 当前快照达到 `128 files / 0 errors / 0 warnings`。这只收口
 外围工具的静态规范债务，不改变 Unicode 数据生成逻辑；`cyc/` MIR protected-use 架构债务与 PRE-013 最终门禁仍未完成。
+
+### 2026-10-06 PRE-004 module-global dispatch seam
+
+为模块全局声明收集、初始化和终结增加 `GlobalVariableLoweringOrchestrator`，root 通过公开职责入口 dispatch；同时将
+reflection 的 variant tag 合并能力公开给 match condition collaborator，修复移除 reflection 直接继承后暴露的真实跨职责调用。
+目标 compileall、Ruff、BasedPyright 均为 0，scope/container/reflection integration `462 passed`。本批保持全局初始化顺序、
+zero-cost cleanup、payload ownership 和 ABI 不变；`MirLowerer` 对旧 global mixin 的兼容继承仍保留，完整 composition-root
+session 迁移和 PRE-013 最终门禁仍未完成。
