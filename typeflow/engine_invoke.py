@@ -97,9 +97,103 @@ class _InvokeAnalysisHost(Protocol):
 
     def _non_callable_invoke_members(self, value: AbstractValue) -> tuple[TypeKey, ...]: ...
 
+    def _infer_callable_id_invoke(
+        self,
+        callable_value: AbstractValue,
+        args: list[AbstractValue],
+        arg_exprs: tuple[Expr, ...] | None,
+        env: TypeEnv | None,
+        kwargs: tuple[tuple[str, AbstractValue], ...],
+        kwarg_exprs: tuple[tuple[str, Expr], ...],
+        *,
+        call_site: str | None,
+        expected_return: str | None,
+    ) -> AbstractValue: ...
+
 
 class InvokeAnalysis:
     """推导 callable invoke、参数期望和非 callable 诊断。"""
+
+    def _infer_callable_id_invoke(
+        self: _InvokeAnalysisHost,
+        callable_value: AbstractValue,
+        args: list[AbstractValue],
+        arg_exprs: tuple[Expr, ...] | None,
+        env: TypeEnv | None,
+        kwargs: tuple[tuple[str, AbstractValue], ...],
+        kwarg_exprs: tuple[tuple[str, Expr], ...],
+        *,
+        call_site: str | None,
+        expected_return: str | None,
+    ) -> AbstractValue:
+        """推导带 callable-id 的 lambda/closure invoke。"""
+
+        lambda_defs = self._lambda_defs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        complete_call_args = self._complete_call_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        complete_call_exprs = self._complete_call_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_callable_candidate = self._infer_callable_candidate  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_callable_storage = self._infer_callable_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_mixed_type_object_invoke_members = self._infer_mixed_type_object_invoke_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        result = AbstractValue.bottom()
+        invalid = False
+        missing_definition = False
+        for callable_id in sorted(callable_value.callable_ids):
+            lambda_def = lambda_defs.get(callable_id)
+            if lambda_def is None:
+                missing_definition = True
+                continue
+            function, captured_env = lambda_def
+            ordered = complete_call_args(function.params, args, kwargs, env or TypeEnv())
+            ordered_exprs = (
+                complete_call_exprs(function.params, arg_exprs, kwarg_exprs)
+                if arg_exprs is not None
+                else None
+            )
+            if ordered is None or (arg_exprs is not None and ordered_exprs is None):
+                invalid = True
+                continue
+            result = result.join(
+                infer_callable_candidate(
+                    function,
+                    captured_env,
+                    ordered,
+                    ordered_exprs,
+                    env,
+                    materialization_site=call_site,
+                ),
+                max_members=self.max_variant_members,
+            )
+        if missing_definition:
+            if kwargs:
+                raise TypeFlowError("callable storage invoke does not accept keyword arguments")
+            result = result.join(
+                infer_callable_storage(
+                    callable_value,
+                    args,
+                    arg_exprs,
+                    env,
+                    expected_return=expected_return,
+                ),
+                max_members=self.max_variant_members,
+            )
+        if result.type_set.is_bottom and invalid:
+            arg_types = ", ".join(
+                [arg.type_set.to_storage_type() for arg in args]
+                + [f"{name}={arg.type_set.to_storage_type()}" for name, arg in kwargs]
+            )
+            raise TypeFlowError(
+                f"callable invoke does not accept argument type(s): {arg_types}"
+            )
+        type_object_result = infer_mixed_type_object_invoke_members(
+            callable_value,
+            args,
+            kwargs,
+            env or TypeEnv(),
+            arg_exprs,
+            kwarg_exprs,
+            call_site=call_site,
+        )
+        return result.join(type_object_result, max_members=self.max_variant_members)
 
     def _infer_invoke(self: _InvokeAnalysisHost, expr: Invoke, env: TypeEnv) -> AbstractValue:
         infer_call_args_and_exprs = self._infer_call_args_and_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
@@ -138,12 +232,9 @@ class InvokeAnalysis:
         is_type_object_value = self._is_type_object_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         infer_type_object_call_named = self._infer_type_object_call_named  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         type_object_value_name = self._type_object_value_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        lambda_defs = self._lambda_defs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        complete_call_args = self._complete_call_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        complete_call_exprs = self._complete_call_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_callable_candidate = self._infer_callable_candidate  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_callable_storage = self._infer_callable_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         infer_mixed_type_object_invoke_members = self._infer_mixed_type_object_invoke_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_callable_storage = self._infer_callable_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_callable_id_invoke = self._infer_callable_id_invoke  # pyright: ignore[reportPrivateUsage] 窄职责协作者
         invalid_members = non_callable_invoke_members(callable_value)
         if invalid_members:
             raise TypeFlowError(
@@ -164,66 +255,16 @@ class InvokeAnalysis:
         if callable_value.type_set.is_top and self.policy.unknown_external_calls == "allow":
             return AbstractValue.unknown(origin="invoke")
         if callable_value.callable_ids:
-            result = AbstractValue.bottom()
-            invalid = False
-            missing_definition = False
-            for callable_id in sorted(callable_value.callable_ids):
-                lambda_def = lambda_defs.get(callable_id)
-                if lambda_def is None:
-                    missing_definition = True
-                    continue
-                function, captured_env = lambda_def
-                ordered = complete_call_args(function.params, args, kwargs, env or TypeEnv())
-                ordered_exprs = (
-                    complete_call_exprs(function.params, arg_exprs, kwarg_exprs)
-                    if arg_exprs is not None
-                    else None
-                )
-                if ordered is None or (arg_exprs is not None and ordered_exprs is None):
-                    invalid = True
-                    continue
-                result = result.join(
-                    infer_callable_candidate(
-                        function,
-                        captured_env,
-                        ordered,
-                        ordered_exprs,
-                        env,
-                        materialization_site=call_site,
-                    ),
-                    max_members=self.max_variant_members,
-                )
-            if missing_definition:
-                if kwargs:
-                    raise TypeFlowError("callable storage invoke does not accept keyword arguments")
-                result = result.join(
-                    infer_callable_storage(
-                        callable_value,
-                        args,
-                        arg_exprs,
-                        env,
-                        expected_return=expected_return,
-                    ),
-                    max_members=self.max_variant_members,
-                )
-            if result.type_set.is_bottom and invalid:
-                arg_types = ", ".join(
-                    [arg.type_set.to_storage_type() for arg in args]
-                    + [f"{name}={arg.type_set.to_storage_type()}" for name, arg in kwargs]
-                )
-                raise TypeFlowError(
-                    f"callable invoke does not accept argument type(s): {arg_types}"
-                )
-            type_object_result = infer_mixed_type_object_invoke_members(
+            return infer_callable_id_invoke(
                 callable_value,
                 args,
-                kwargs,
-                env or TypeEnv(),
                 arg_exprs,
+                env,
+                kwargs,
                 kwarg_exprs,
                 call_site=call_site,
+                expected_return=expected_return,
             )
-            return result.join(type_object_result, max_members=self.max_variant_members)
         type_object_result = infer_mixed_type_object_invoke_members(
             callable_value,
             args,
