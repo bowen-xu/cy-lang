@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Protocol
+from typing import Protocol
 
 from cyc.hir.nodes import (
     HirExpression,
@@ -14,82 +14,114 @@ from cyc.hir.nodes import (
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 from cyc.mir.tuple_contract import TupleLoweringHost
 
-__all__: list[str] = ["TupleMembershipLoweringMixin"]
+__all__: list[str] = [
+    "TupleMembershipLoweringHost",
+    "TupleMembershipLoweringMixin",
+    "lower_tuple_membership",
+    "lower_tuple_membership_elem",
+    "tuple_membership_elem_comparable",
+]
 
-if TYPE_CHECKING:
 
-    class _TupleMembershipHost(TupleLoweringHost, Protocol):
-        """声明 tuple membership 的比较类型查询能力。"""
+class TupleMembershipLoweringHost(TupleLoweringHost, Protocol):
+    """声明 tuple membership 的比较类型查询能力。"""
 
-        def _type_matches(self, actual: HirType, expected: HirType) -> bool: ...
-        def _tuple_membership_elem_comparable(
-            self, value_type: HirType | None, elem_type: HirType
-        ) -> bool: ...
-        def _lower_tuple_membership_elem(
-            self,
-            tuple_ptr: MirVar,
-            needle_var: MirVar,
-            elem_type: HirType,
-            index: int,
-        ) -> MirVar: ...
+    def _type_matches(self, actual: HirType, expected: HirType) -> bool: ...
+
+
+def lower_tuple_membership(
+    host: TupleMembershipLoweringHost,
+    tuple_expr: HirExpression,
+    needle_expr: HirExpression,
+    tuple_type: HirTupleType,
+) -> MirVar:
+    """Lower ``value in tuple`` by statically scanning tuple slots."""
+
+    # 跨职责 host contract。
+    tuple_ptr = host._lower_tuple_operand_addr(tuple_expr)  # pyright: ignore[reportPrivateUsage]
+    needle_var, _ = host._lower_expr(needle_expr)
+    # 跨职责 host contract。
+    result = host._const_bool_var(False, "tuple_contains")  # pyright: ignore[reportPrivateUsage]
+    for index, elem_type in enumerate(tuple_type.elements):
+        if not tuple_membership_elem_comparable(host, needle_expr.resolved_type, elem_type):
+            continue
+        # 跨职责 host contract。
+        result = host._or_bool_vars(  # pyright: ignore[reportPrivateUsage]
+            result,
+            lower_tuple_membership_elem(host, tuple_ptr, needle_var, elem_type, index),
+            "tuple_contains",
+        )
+    return result
+
+
+def lower_tuple_membership_elem(
+    host: TupleMembershipLoweringHost,
+    tuple_ptr: MirVar,
+    needle_var: MirVar,
+    elem_type: HirType,
+    index: int,
+) -> MirVar:
+    """Lower one tuple membership comparison while preserving tuple metadata."""
+
+    # 跨职责 host contract。
+    elem_addr = host._tuple_elem_addr(  # pyright: ignore[reportPrivateUsage]
+        tuple_ptr, elem_type, index, "tuple_contains_elem_addr"
+    )
+    # 跨职责 host contract。
+    elem_value = host._load_tuple_equality_elem(  # pyright: ignore[reportPrivateUsage]
+        elem_addr, elem_type, "tuple_contains_elem"
+    )
+    matches = host._current_func.new_var("tuple_contains_match")
+    matches.type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
+    # 跨职责 host contract。
+    host._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]
+        MirInstr(
+            opcode=Opcode.CMP_EQ,
+            dest=matches,
+            lhs=MirOperand(kind="var", value=elem_value),
+            rhs=MirOperand(kind="var", value=needle_var),
+        )
+    )
+    return matches
+
+
+def tuple_membership_elem_comparable(
+    host: TupleMembershipLoweringHost,
+    value_type: HirType | None,
+    elem_type: HirType,
+) -> bool:
+    """Check whether a tuple element can participate in membership equality."""
+
+    if value_type is None:
+        return False
+    # 跨职责 host contract。
+    type_matches = host._type_matches  # pyright: ignore[reportPrivateUsage]
+    return type_matches(value_type, elem_type) or type_matches(elem_type, value_type)
 
 
 class TupleMembershipLoweringMixin:
     """Lower ``value in tuple`` by statically scanning tuple slots."""
 
     def _lower_tuple_membership(
-        self: _TupleMembershipHost,
+        self: TupleMembershipLoweringHost,
         tuple_expr: HirExpression,
         needle_expr: HirExpression,
         tuple_type: HirTupleType,
     ) -> MirVar:
-        tuple_ptr = self._lower_tuple_operand_addr(tuple_expr)
-        needle_var, _ = self._lower_expr(needle_expr)
-        result = self._const_bool_var(False, "tuple_contains")
-        for index, elem_type in enumerate(tuple_type.elements):
-            if not self._tuple_membership_elem_comparable(
-                needle_expr.resolved_type, elem_type
-            ):
-                continue
-            result = self._or_bool_vars(
-                result,
-                self._lower_tuple_membership_elem(
-                    tuple_ptr, needle_var, elem_type, index
-                ),
-                "tuple_contains",
-            )
-        return result
+        return lower_tuple_membership(self, tuple_expr, needle_expr, tuple_type)
 
     def _lower_tuple_membership_elem(
-        self: _TupleMembershipHost,
+        self: TupleMembershipLoweringHost,
         tuple_ptr: MirVar,
         needle_var: MirVar,
         elem_type: HirType,
         index: int,
     ) -> MirVar:
-        elem_addr = self._tuple_elem_addr(
-            tuple_ptr, elem_type, index, "tuple_contains_elem_addr"
-        )
-        elem_value = self._load_tuple_equality_elem(
-            elem_addr, elem_type, "tuple_contains_elem"
-        )
-        matches = self._current_func.new_var("tuple_contains_match")
-        matches.type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
-        self._current_block.instructions.append(
-            MirInstr(
-                opcode=Opcode.CMP_EQ,
-                dest=matches,
-                lhs=MirOperand(kind="var", value=elem_value),
-                rhs=MirOperand(kind="var", value=needle_var),
-            )
-        )
-        return matches
+        return lower_tuple_membership_elem(self, tuple_ptr, needle_var, elem_type, index)
 
     def _tuple_membership_elem_comparable(
-        self: _TupleMembershipHost, value_type: HirType | None, elem_type: HirType
+        self: TupleMembershipLoweringHost,
+        value_type: HirType | None,
+        elem_type: HirType,
     ) -> bool:
-        if value_type is None:
-            return False
-        return self._type_matches(value_type, elem_type) or self._type_matches(
-            elem_type, value_type
-        )
+        return tuple_membership_elem_comparable(self, value_type, elem_type)

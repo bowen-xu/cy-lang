@@ -3523,3 +3523,11 @@ subject/type 参数投影与 expected annotation 推导已迁为独立 `_builtin
 保留 positional/keyword 冲突检查、`env` 传播、subject identity 判断与 bool-return gate 顺序。目标 compileall、Ruff、
 BasedPyright `0 errors / 0 warnings / 0 notes`，完整 TypeFlow `2129 passed / 383 subtests`；PRE-010 其余
 summary/builtin 大方法仍未全部收口。
+
+### 2026-10-05 PRE-004 MIR tuple-membership collaborator boundary
+
+tuple membership 的扫描、单元素比较与可比较性判断已迁为显式 `TupleMembershipLoweringHost` functions；
+`MirLowerer` 移除 `TupleMembershipLoweringMixin` 继承并仅保留窄 wrappers，兼容 mixin 导出继续委托。保持异质
+tuple 跳过规则、tuple element metadata、比较顺序与 MIR/LLVM ABI 不变。目标 compileall、Ruff、BasedPyright
+`0 errors / 0 warnings / 0 notes`，compiler strict `612 modules / 0 findings`，tuple integration `59 passed`，
+MIR EH `143 passed`；其余 lowering mixin/session 解耦仍未完成。

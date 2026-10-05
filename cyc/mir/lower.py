@@ -26,6 +26,7 @@ from cyc.hir.nodes import (
     HirParam,
     HirReturn,
     HirStatement,
+    HirTupleType,
     HirType,
     HirVarDecl,
 )
@@ -96,7 +97,12 @@ from cyc.mir.lvalues import LvalueLoweringMixin
 from cyc.mir.membership import MembershipExpressionLoweringMixin
 from cyc.mir.reflection import ReflectionLoweringMixin
 from cyc.mir.sequence_membership import SequenceMembershipLoweringMixin
-from cyc.mir.tuple_membership import TupleMembershipLoweringMixin
+from cyc.mir.tuple_membership import (
+    TupleMembershipLoweringHost,
+    lower_tuple_membership,
+    lower_tuple_membership_elem,
+    tuple_membership_elem_comparable,
+)
 from cyc.mir.tuples import TupleLoweringMixin
 from cyc.mir.type_helpers import MirTypeHelperMixin
 from cyc.mir.variables import VariableLoweringMixin
@@ -128,7 +134,6 @@ class MirLowerer(
     LvalueLoweringMixin,
     ReflectionLoweringMixin,
     SequenceMembershipLoweringMixin,
-    TupleMembershipLoweringMixin,
     TupleLoweringMixin,
     VariableLoweringMixin,
     VariantLoweringMixin,
@@ -190,6 +195,37 @@ class MirLowerer(
 
         host = cast(ArrayMembershipLoweringHost, cast(object, self))
         return const_array_membership_bool(host, value)
+
+    def _lower_tuple_membership(
+        self,
+        tuple_expr: HirExpression,
+        needle_expr: HirExpression,
+        tuple_type: HirTupleType,
+    ) -> MirVar:
+        """通过 tuple-membership collaborator lower tuple 包含判断。"""
+
+        host = cast(TupleMembershipLoweringHost, cast(object, self))
+        return lower_tuple_membership(host, tuple_expr, needle_expr, tuple_type)
+
+    def _lower_tuple_membership_elem(
+        self,
+        tuple_ptr: MirVar,
+        needle_var: MirVar,
+        elem_type: HirType,
+        index: int,
+    ) -> MirVar:
+        """通过 tuple-membership collaborator lower 一个元素比较。"""
+
+        host = cast(TupleMembershipLoweringHost, cast(object, self))
+        return lower_tuple_membership_elem(host, tuple_ptr, needle_var, elem_type, index)
+
+    def _tuple_membership_elem_comparable(
+        self, value_type: HirType | None, elem_type: HirType
+    ) -> bool:
+        """通过 tuple-membership collaborator 检查元素可比较性。"""
+
+        host = cast(TupleMembershipLoweringHost, cast(object, self))
+        return tuple_membership_elem_comparable(host, value_type, elem_type)
 
     @override
     def _emit_class_assign_for_decl(self, decl: HirVarDecl, target: MirVar) -> bool:

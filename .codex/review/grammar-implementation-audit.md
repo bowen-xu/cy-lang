@@ -4149,3 +4149,10 @@ callable-storage metadata 保持不变。目标静态检查通过，MIR EH `143 
 `engine_call_argument_projection.py` 已将 `isinstance/issubclass` 的 subject/type 参数投影与 expected annotation
 推导抽为独立职责函数；保留 positional/keyword 冲突、`env` 传播、subject identity 与 bool-return gate 语义。
 目标静态检查与完整 TypeFlow `2129 passed / 383 subtests` 通过；summary/builtin 其余大方法仍在待办中。
+
+### 2026-10-05 MIR tuple-membership collaborator boundary
+
+tuple membership 的扫描、单元素比较与可比较性判断已从 `MirLowerer` 的 mixin 继承链迁为显式 host functions；
+兼容 mixin 继续委托，异质 tuple 跳过规则、element metadata、比较顺序及 MIR/LLVM ABI 保持不变。tuple
+integration `59 passed`、MIR EH `143 passed`，compiler strict 与目标静态检查全绿；其余 lowering mixin/session
+解耦仍是未完成项。
