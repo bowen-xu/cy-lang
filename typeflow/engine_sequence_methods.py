@@ -201,19 +201,58 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
         if not receiver.type_set.members:
             return None
 
-        infer_builtin_type_object_method = self._infer_builtin_type_object_method  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_dunder_str_method = self._infer_dunder_str_method  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_primitive_operator_method = self._infer_primitive_operator_method  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_builtin_sequence_method = self._infer_builtin_sequence_method  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_sequence_search = self._infer_sequence_search  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_sequence_pop = self._infer_sequence_pop  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_sequence_dict_methods = self._infer_sequence_dict_methods  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_sequence_views = self._infer_sequence_views  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_sequence_contains = self._infer_sequence_contains  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_sequence_set_methods = self._infer_sequence_set_methods  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_sequence_mutators = self._infer_sequence_mutators  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_sequence_sort = self._infer_sequence_sort  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_sequence_clear = self._infer_sequence_clear  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_builtin_type_object_method = (
+            # 跨职责 host contract。
+            self._infer_builtin_type_object_method  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_dunder_str_method = (
+            # 跨职责 host contract。
+            self._infer_dunder_str_method  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_primitive_operator_method = (
+            # 跨职责 host contract。
+            self._infer_primitive_operator_method  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_builtin_sequence_method = (
+            # 跨职责 host contract。
+            self._infer_builtin_sequence_method  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_sequence_search = (
+            # 跨职责 host contract。
+            self._infer_sequence_search  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_sequence_pop = (
+            # 跨职责 host contract。
+            self._infer_sequence_pop  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_sequence_dict_methods = (
+            # 跨职责 host contract。
+            self._infer_sequence_dict_methods  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_sequence_views = (
+            # 跨职责 host contract。
+            self._infer_sequence_views  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_sequence_contains = (
+            # 跨职责 host contract。
+            self._infer_sequence_contains  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_sequence_set_methods = (
+            # 跨职责 host contract。
+            self._infer_sequence_set_methods  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_sequence_mutators = (
+            # 跨职责 host contract。
+            self._infer_sequence_mutators  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_sequence_sort = (
+            # 跨职责 host contract。
+            self._infer_sequence_sort  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_sequence_clear = (
+            # 跨职责 host contract。
+            self._infer_sequence_clear  # pyright: ignore[reportPrivateUsage]
+        )
 
         type_object_builtin = infer_builtin_type_object_method(name, receiver, args, call_expr)
 
@@ -267,7 +306,10 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
     ) -> AbstractValue | None:
         """处理 sequence builtin 的 search 分支。"""
         if name in {"index", "count"}:
-            infer_sequence_search_for_type = self._infer_sequence_search_for_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            infer_sequence_search_for_type = (
+                # 跨职责 host contract。
+                self._infer_sequence_search_for_type  # pyright: ignore[reportPrivateUsage]
+            )
             result = AbstractValue.bottom()
             for typ in receiver.type_set.members:
                 value = infer_sequence_search_for_type(name, receiver, args, typ, call_expr)
@@ -285,11 +327,26 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
         call_expr: MethodCall | None,
     ) -> AbstractValue | None:
         """推导单个 sequence 类型成员上的 ``index``/``count`` 结果。"""
-        infer_str_method = self._infer_str_method  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        type_set_assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_range_search_result = self._static_range_search_result  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_sequence_missing_search_message = self._static_sequence_missing_search_message  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_sequence_search_collection_type = self._infer_sequence_search_collection_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_str_method = (
+            # 跨职责 host contract。
+            self._infer_str_method  # pyright: ignore[reportPrivateUsage]
+        )
+        type_set_assignable_to = (
+            # 跨职责 host contract。
+            self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage]
+        )
+        static_range_search_result = (
+            # 跨职责 host contract。
+            self._static_range_search_result  # pyright: ignore[reportPrivateUsage]
+        )
+        static_sequence_missing_search_message = (
+            # 跨职责 host contract。
+            self._static_sequence_missing_search_message  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_sequence_search_collection_type = (
+            # 跨职责 host contract。
+            self._infer_sequence_search_collection_type  # pyright: ignore[reportPrivateUsage]
+        )
         if typ == parse_type("str"):
             return infer_str_method(name, receiver, args, call_expr)
         if typ == parse_type("range"):
@@ -323,16 +380,46 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
         typ: TypeKey,
     ) -> AbstractValue | None:
         """推导 tuple/array/list/ilist 成员上的 search 结果。"""
-        type_sets_may_overlap = self._type_sets_may_overlap  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        check_optional_str_bounds = self._check_optional_str_bounds  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_str_bounds = self._static_str_bounds  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_sequence_search_result = self._static_sequence_search_result  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_tuple_search_entries = self._static_tuple_search_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_sequence_missing_search_message = self._static_sequence_missing_search_message  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_list_entries = self._static_list_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        single_container_element_storage = self._single_container_element_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        type_set_assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_list_search_result = self._static_list_search_result  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_sets_may_overlap = (
+            # 跨职责 host contract。
+            self._type_sets_may_overlap  # pyright: ignore[reportPrivateUsage]
+        )
+        check_optional_str_bounds = (
+            # 跨职责 host contract。
+            self._check_optional_str_bounds  # pyright: ignore[reportPrivateUsage]
+        )
+        static_str_bounds = (
+            # 跨职责 host contract。
+            self._static_str_bounds  # pyright: ignore[reportPrivateUsage]
+        )
+        static_sequence_search_result = (
+            # 跨职责 host contract。
+            self._static_sequence_search_result  # pyright: ignore[reportPrivateUsage]
+        )
+        static_tuple_search_entries = (
+            # 跨职责 host contract。
+            self._static_tuple_search_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        static_sequence_missing_search_message = (
+            # 跨职责 host contract。
+            self._static_sequence_missing_search_message  # pyright: ignore[reportPrivateUsage]
+        )
+        static_list_entries = (
+            # 跨职责 host contract。
+            self._static_list_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        single_container_element_storage = (
+            # 跨职责 host contract。
+            self._single_container_element_storage  # pyright: ignore[reportPrivateUsage]
+        )
+        type_set_assignable_to = (
+            # 跨职责 host contract。
+            self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage]
+        )
+        static_list_search_result = (
+            # 跨职责 host contract。
+            self._static_list_search_result  # pyright: ignore[reportPrivateUsage]
+        )
         if typ.kind == TypeKind.TUPLE:
             if name == "count" and len(args) != 1:
                 raise TypeFlowError("tuple.count expects 1 argument")
@@ -410,9 +497,18 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
     ) -> AbstractValue | None:
         """处理 sequence builtin 的 pop 分支。"""
         if name == "pop":
-            single_container_element_storage = self._single_container_element_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-            static_list_pop_value = self._static_list_pop_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-            static_set_pop_value = self._static_set_pop_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            single_container_element_storage = (
+                # 跨职责 host contract。
+                self._single_container_element_storage  # pyright: ignore[reportPrivateUsage]
+            )
+            static_list_pop_value = (
+                # 跨职责 host contract。
+                self._static_list_pop_value  # pyright: ignore[reportPrivateUsage]
+            )
+            static_set_pop_value = (
+                # 跨职责 host contract。
+                self._static_set_pop_value  # pyright: ignore[reportPrivateUsage]
+            )
             result = AbstractValue.bottom()
             handled = False
             for typ in receiver.type_set.members:
@@ -452,12 +548,30 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
         if name in {"get", "update", "pop", "popitem", "setdefault"} and any(
             typ.kind == TypeKind.DICT for typ in receiver.type_set.members
         ):
-            dict_receiver_key_value_types = self._dict_receiver_key_value_types  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-            infer_sequence_dict_get = self._infer_sequence_dict_get  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-            infer_sequence_dict_pop = self._infer_sequence_dict_pop  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-            static_dict_popitem_value = self._static_dict_popitem_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-            infer_sequence_dict_setdefault = self._infer_sequence_dict_setdefault  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-            validate_sequence_dict_update = self._validate_sequence_dict_update  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            dict_receiver_key_value_types = (
+                # 跨职责 host contract。
+                self._dict_receiver_key_value_types  # pyright: ignore[reportPrivateUsage]
+            )
+            infer_sequence_dict_get = (
+                # 跨职责 host contract。
+                self._infer_sequence_dict_get  # pyright: ignore[reportPrivateUsage]
+            )
+            infer_sequence_dict_pop = (
+                # 跨职责 host contract。
+                self._infer_sequence_dict_pop  # pyright: ignore[reportPrivateUsage]
+            )
+            static_dict_popitem_value = (
+                # 跨职责 host contract。
+                self._static_dict_popitem_value  # pyright: ignore[reportPrivateUsage]
+            )
+            infer_sequence_dict_setdefault = (
+                # 跨职责 host contract。
+                self._infer_sequence_dict_setdefault  # pyright: ignore[reportPrivateUsage]
+            )
+            validate_sequence_dict_update = (
+                # 跨职责 host contract。
+                self._validate_sequence_dict_update  # pyright: ignore[reportPrivateUsage]
+            )
             result = AbstractValue.bottom()
             for typ in receiver.type_set.members:
                 if typ.kind != TypeKind.DICT or len(typ.args) != 2:
@@ -507,13 +621,34 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
         value_type: str,
     ) -> AbstractValue:
         """推导单个静态字典上的 ``get`` 结果。"""
-        type_set_assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        check_hashable_value = self._check_hashable_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_dict_key_value = self._static_dict_key_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_dict_entries = self._static_dict_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_dict_key_present = self._static_dict_key_present  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_dict_dynamic_key_cannot_match = self._static_dict_dynamic_key_cannot_match  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        dict_possible_read_value = self._dict_possible_read_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_set_assignable_to = (
+            # 跨职责 host contract。
+            self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage]
+        )
+        check_hashable_value = (
+            # 跨职责 host contract。
+            self._check_hashable_value  # pyright: ignore[reportPrivateUsage]
+        )
+        static_dict_key_value = (
+            # 跨职责 host contract。
+            self._static_dict_key_value  # pyright: ignore[reportPrivateUsage]
+        )
+        static_dict_entries = (
+            # 跨职责 host contract。
+            self._static_dict_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        static_dict_key_present = (
+            # 跨职责 host contract。
+            self._static_dict_key_present  # pyright: ignore[reportPrivateUsage]
+        )
+        static_dict_dynamic_key_cannot_match = (
+            # 跨职责 host contract。
+            self._static_dict_dynamic_key_cannot_match  # pyright: ignore[reportPrivateUsage]
+        )
+        dict_possible_read_value = (
+            # 跨职责 host contract。
+            self._dict_possible_read_value  # pyright: ignore[reportPrivateUsage]
+        )
         if len(args) not in {1, 2}:
             raise TypeFlowError("dict.get expects 1 or 2 arguments")
         key = args[0]
@@ -557,13 +692,34 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
         value_type: str,
     ) -> AbstractValue:
         """推导单个静态字典上的 ``pop`` 结果。"""
-        type_set_assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        check_hashable_value = self._check_hashable_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_dict_key_value = self._static_dict_key_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_dict_entries = self._static_dict_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_dict_key_present = self._static_dict_key_present  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_dict_dynamic_key_cannot_match = self._static_dict_dynamic_key_cannot_match  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        dict_possible_read_value = self._dict_possible_read_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_set_assignable_to = (
+            # 跨职责 host contract。
+            self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage]
+        )
+        check_hashable_value = (
+            # 跨职责 host contract。
+            self._check_hashable_value  # pyright: ignore[reportPrivateUsage]
+        )
+        static_dict_key_value = (
+            # 跨职责 host contract。
+            self._static_dict_key_value  # pyright: ignore[reportPrivateUsage]
+        )
+        static_dict_entries = (
+            # 跨职责 host contract。
+            self._static_dict_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        static_dict_key_present = (
+            # 跨职责 host contract。
+            self._static_dict_key_present  # pyright: ignore[reportPrivateUsage]
+        )
+        static_dict_dynamic_key_cannot_match = (
+            # 跨职责 host contract。
+            self._static_dict_dynamic_key_cannot_match  # pyright: ignore[reportPrivateUsage]
+        )
+        dict_possible_read_value = (
+            # 跨职责 host contract。
+            self._dict_possible_read_value  # pyright: ignore[reportPrivateUsage]
+        )
         if len(args) not in {1, 2}:
             raise TypeFlowError("dict.pop expects 1 or 2 arguments")
         key = args[0]
@@ -608,13 +764,34 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
         value_type: str,
     ) -> AbstractValue:
         """推导单个静态字典上的 ``setdefault`` 结果。"""
-        type_set_assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        check_hashable_value = self._check_hashable_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_dict_key_value = self._static_dict_key_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_dict_entries = self._static_dict_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_dict_key_present = self._static_dict_key_present  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_dict_dynamic_key_cannot_match = self._static_dict_dynamic_key_cannot_match  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        dict_possible_read_value = self._dict_possible_read_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_set_assignable_to = (
+            # 跨职责 host contract。
+            self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage]
+        )
+        check_hashable_value = (
+            # 跨职责 host contract。
+            self._check_hashable_value  # pyright: ignore[reportPrivateUsage]
+        )
+        static_dict_key_value = (
+            # 跨职责 host contract。
+            self._static_dict_key_value  # pyright: ignore[reportPrivateUsage]
+        )
+        static_dict_entries = (
+            # 跨职责 host contract。
+            self._static_dict_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        static_dict_key_present = (
+            # 跨职责 host contract。
+            self._static_dict_key_present  # pyright: ignore[reportPrivateUsage]
+        )
+        static_dict_dynamic_key_cannot_match = (
+            # 跨职责 host contract。
+            self._static_dict_dynamic_key_cannot_match  # pyright: ignore[reportPrivateUsage]
+        )
+        dict_possible_read_value = (
+            # 跨职责 host contract。
+            self._dict_possible_read_value  # pyright: ignore[reportPrivateUsage]
+        )
         if len(args) not in {1, 2}:
             raise TypeFlowError("dict.setdefault expects 1 or 2 arguments")
         key = args[0]
@@ -662,10 +839,22 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
         value_type_key: TypeKey,
     ) -> None:
         """验证单个静态字典的 ``update`` 参数。"""
-        dict_update_has_keyword_source = self._dict_update_has_keyword_source  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        dict_update_source_key_value_types = self._dict_update_source_key_value_types  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        type_assignable_to = self._type_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        check_hashable_type = self._check_hashable_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        dict_update_has_keyword_source = (
+            # 跨职责 host contract。
+            self._dict_update_has_keyword_source  # pyright: ignore[reportPrivateUsage]
+        )
+        dict_update_source_key_value_types = (
+            # 跨职责 host contract。
+            self._dict_update_source_key_value_types  # pyright: ignore[reportPrivateUsage]
+        )
+        type_assignable_to = (
+            # 跨职责 host contract。
+            self._type_assignable_to  # pyright: ignore[reportPrivateUsage]
+        )
+        check_hashable_type = (
+            # 跨职责 host contract。
+            self._check_hashable_type  # pyright: ignore[reportPrivateUsage]
+        )
         if len(args) > 1 and not dict_update_has_keyword_source(args[1:]):
             raise TypeFlowError("dict.update expects 0 or 1 arguments")
         for source in args:
@@ -698,10 +887,22 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
     ) -> AbstractValue | None:
         """处理 sequence builtin 的 views 分支。"""
         if name in {"keys", "values", "items"}:
-            dict_receiver_key_value_types = self._dict_receiver_key_value_types  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-            static_dict_entries = self._static_dict_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-            dict_view_local_ref_targets = self._dict_view_local_ref_targets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-            dict_view_contained_object_ids = self._dict_view_contained_object_ids  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            dict_receiver_key_value_types = (
+                # 跨职责 host contract。
+                self._dict_receiver_key_value_types  # pyright: ignore[reportPrivateUsage]
+            )
+            static_dict_entries = (
+                # 跨职责 host contract。
+                self._static_dict_entries  # pyright: ignore[reportPrivateUsage]
+            )
+            dict_view_local_ref_targets = (
+                # 跨职责 host contract。
+                self._dict_view_local_ref_targets  # pyright: ignore[reportPrivateUsage]
+            )
+            dict_view_contained_object_ids = (
+                # 跨职责 host contract。
+                self._dict_view_contained_object_ids  # pyright: ignore[reportPrivateUsage]
+            )
             result = TypeSet.bottom()
             for typ in receiver.type_set.members:
                 if typ.kind != TypeKind.DICT or len(typ.args) != 2:
@@ -759,7 +960,10 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
         if name == "contains":
             if len(args) != 1:
                 raise TypeFlowError("contains expects 1 argument")
-            infer_membership_op = self._infer_membership_op  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            infer_membership_op = (
+                # 跨职责 host contract。
+                self._infer_membership_op  # pyright: ignore[reportPrivateUsage]
+            )
             return infer_membership_op("in", args[0], receiver)
 
     def _infer_sequence_set_methods(
@@ -783,7 +987,10 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
             "issuperset",
             "isdisjoint",
         }:
-            infer_sequence_set_method_for_type = self._infer_sequence_set_method_for_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            infer_sequence_set_method_for_type = (
+                # 跨职责 host contract。
+                self._infer_sequence_set_method_for_type  # pyright: ignore[reportPrivateUsage]
+            )
             result = AbstractValue.bottom()
             for typ in receiver.type_set.members:
                 value = infer_sequence_set_method_for_type(name, receiver, args, typ, _call_expr)
@@ -801,18 +1008,54 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
         call_expr: MethodCall | None,
     ) -> AbstractValue | None:
         """推导单个 set 成员类型上的 builtin method 结果。"""
-        single_container_element_storage = self._single_container_element_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        iter_element_type_set = self._iter_element_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        iterable_value_assignable_to_storage = self._iterable_value_assignable_to_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        iter_element_storage_type = self._iter_element_storage_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        check_hashable_type_set = self._check_hashable_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_set_relation_result = self._static_set_relation_result  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_set_multi_entries = self._static_set_multi_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        container_site_id = self._container_site_id  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        set_binary_result_local_ref_targets = self._set_binary_result_local_ref_targets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        set_binary_result_contained_object_ids = self._set_binary_result_contained_object_ids  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        values_local_ref_targets = self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        values_contained_object_ids = self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        single_container_element_storage = (
+            # 跨职责 host contract。
+            self._single_container_element_storage  # pyright: ignore[reportPrivateUsage]
+        )
+        iter_element_type_set = (
+            # 跨职责 host contract。
+            self._iter_element_type_set  # pyright: ignore[reportPrivateUsage]
+        )
+        iterable_value_assignable_to_storage = (
+            # 跨职责 host contract。
+            self._iterable_value_assignable_to_storage  # pyright: ignore[reportPrivateUsage]
+        )
+        iter_element_storage_type = (
+            # 跨职责 host contract。
+            self._iter_element_storage_type  # pyright: ignore[reportPrivateUsage]
+        )
+        check_hashable_type_set = (
+            # 跨职责 host contract。
+            self._check_hashable_type_set  # pyright: ignore[reportPrivateUsage]
+        )
+        static_set_relation_result = (
+            # 跨职责 host contract。
+            self._static_set_relation_result  # pyright: ignore[reportPrivateUsage]
+        )
+        static_set_multi_entries = (
+            # 跨职责 host contract。
+            self._static_set_multi_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        container_site_id = (
+            # 跨职责 host contract。
+            self._container_site_id  # pyright: ignore[reportPrivateUsage]
+        )
+        set_binary_result_local_ref_targets = (
+            # 跨职责 host contract。
+            self._set_binary_result_local_ref_targets  # pyright: ignore[reportPrivateUsage]
+        )
+        set_binary_result_contained_object_ids = (
+            # 跨职责 host contract。
+            self._set_binary_result_contained_object_ids  # pyright: ignore[reportPrivateUsage]
+        )
+        values_local_ref_targets = (
+            # 跨职责 host contract。
+            self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage]
+        )
+        values_contained_object_ids = (
+            # 跨职责 host contract。
+            self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage]
+        )
         if typ.kind != TypeKind.SET or not typ.args:
             return None
         single_arg_methods = {
@@ -888,15 +1131,42 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
     ) -> AbstractValue | None:
         """处理 sequence builtin 的 mutators 分支。"""
         if name in {"add", "remove", "discard"}:
-            single_container_element_storage = self._single_container_element_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-            value_assignable_to_storage = self._value_assignable_to_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-            dict_receiver_key_value_types = self._dict_receiver_key_value_types  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-            type_set_assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-            check_hashable_value = self._check_hashable_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-            static_dict_key_present = self._static_dict_key_present  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-            static_dict_entries = self._static_dict_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-            static_dict_dynamic_key_cannot_match = self._static_dict_dynamic_key_cannot_match  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-            static_set_value_present = self._static_set_value_present  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            single_container_element_storage = (
+                # 跨职责 host contract。
+                self._single_container_element_storage  # pyright: ignore[reportPrivateUsage]
+            )
+            value_assignable_to_storage = (
+                # 跨职责 host contract。
+                self._value_assignable_to_storage  # pyright: ignore[reportPrivateUsage]
+            )
+            dict_receiver_key_value_types = (
+                # 跨职责 host contract。
+                self._dict_receiver_key_value_types  # pyright: ignore[reportPrivateUsage]
+            )
+            type_set_assignable_to = (
+                # 跨职责 host contract。
+                self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage]
+            )
+            check_hashable_value = (
+                # 跨职责 host contract。
+                self._check_hashable_value  # pyright: ignore[reportPrivateUsage]
+            )
+            static_dict_key_present = (
+                # 跨职责 host contract。
+                self._static_dict_key_present  # pyright: ignore[reportPrivateUsage]
+            )
+            static_dict_entries = (
+                # 跨职责 host contract。
+                self._static_dict_entries  # pyright: ignore[reportPrivateUsage]
+            )
+            static_dict_dynamic_key_cannot_match = (
+                # 跨职责 host contract。
+                self._static_dict_dynamic_key_cannot_match  # pyright: ignore[reportPrivateUsage]
+            )
+            static_set_value_present = (
+                # 跨职责 host contract。
+                self._static_set_value_present  # pyright: ignore[reportPrivateUsage]
+            )
             result = AbstractValue.bottom()
             for typ in receiver.type_set.members:
                 if typ.kind == TypeKind.LIST and typ.args and name == "remove":
@@ -985,13 +1255,34 @@ class SequenceMethods(BuiltinSequenceMethodPhase):
     ) -> AbstractValue | None:
         """处理 sequence builtin 的 sort 分支。"""
         if name in {"reverse", "sort"}:
-            list_sort_key_reverse_args = self._list_sort_key_reverse_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-            check_bool_like = self._check_bool_like  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-            single_container_element_storage = self._single_container_element_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-            iter_element_value_from_storage = self._iter_element_value_from_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-            check_higher_order_callable_accepts_all = self._check_higher_order_callable_accepts_all  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-            infer_invoke_with_values = self._infer_invoke_with_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-            check_orderable_candidates = self._check_orderable_candidates  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            list_sort_key_reverse_args = (
+                # 跨职责 host contract。
+                self._list_sort_key_reverse_args  # pyright: ignore[reportPrivateUsage]
+            )
+            check_bool_like = (
+                # 跨职责 host contract。
+                self._check_bool_like  # pyright: ignore[reportPrivateUsage]
+            )
+            single_container_element_storage = (
+                # 跨职责 host contract。
+                self._single_container_element_storage  # pyright: ignore[reportPrivateUsage]
+            )
+            iter_element_value_from_storage = (
+                # 跨职责 host contract。
+                self._iter_element_value_from_storage  # pyright: ignore[reportPrivateUsage]
+            )
+            check_higher_order_callable_accepts_all = (
+                # 跨职责 host contract。
+                self._check_higher_order_callable_accepts_all  # pyright: ignore[reportPrivateUsage]
+            )
+            infer_invoke_with_values = (
+                # 跨职责 host contract。
+                self._infer_invoke_with_values  # pyright: ignore[reportPrivateUsage]
+            )
+            check_orderable_candidates = (
+                # 跨职责 host contract。
+                self._check_orderable_candidates  # pyright: ignore[reportPrivateUsage]
+            )
             for typ in receiver.type_set.members:
                 if typ.kind != TypeKind.LIST or not typ.args:
                     return None

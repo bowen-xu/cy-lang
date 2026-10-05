@@ -4194,3 +4194,10 @@ lower/tuple/tuple-contract BasedPyright `0 errors / 0 warnings / 0 notes`，Ruff
 未改变 access refinement、deref/field/index/hasattr/type-is 的分派和环境 join。验证：目标 Ruff、compileall、BasedPyright
 `0 errors / 0 warnings / 0 notes`，TypeFlow 精准回归 `73 passed / 13 subtests`；全仓 strict 发现从 `4,740` 降至
 `4,685`。其余 typeflow/tools 长行继续分批处理。
+
+### 2026-10-05 PRE-001 TypeFlow engine contract line-length batch
+
+`engine_sequence_methods.py`、`engine_builtin_method_facts.py` 与 `engine_expression_inference.py` 的跨职责 host-contract
+赋值统一采用括号折行，并保留逐处中文 `reportPrivateUsage` 原因；未改变 builtin method、sequence effect、expression
+dispatch 或 summary/refinement 语义。验证：三个模块 Ruff/compileall/BasedPyright `0/0/0`，TypeFlow 全量单元
+`2129 passed / 383 subtests`；全仓 strict 发现由 `4,685` 降至 `4,414`。

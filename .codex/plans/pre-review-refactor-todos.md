@@ -20,6 +20,11 @@
 > Ruff、compileall、BasedPyright 均通过，TypeFlow 精准回归 `73 passed / 13 subtests`；全仓 strict 发现从 `4,740` 降至
 > `4,685`。生成 Unicode 数据仍按约束排除，不计入手写重构。
 
+> TypeFlow 第二组规范批次继续处理 `engine_sequence_methods.py`、`engine_builtin_method_facts.py` 与
+> `engine_expression_inference.py` 的跨职责 host-contract 长行，保留逐处中文 `pyright` 原因且不改变推导逻辑。三
+> 个模块目标 BasedPyright/Ruff/compileall 全绿，TypeFlow 全量单元 `2129 passed / 383 subtests`；全仓 strict 发现降至
+> `4,414`。
+
 > 本批完成 `MirExceptionLoweringState` 的 session ownership 与 facade/property contract 对齐；MIR/EH 相关单测
 > `201 passed / 84 subtests`，exception integration `288 passed / 39 subtests`，目标 compileall、Ruff、BasedPyright
 > 均为 `0/0/0`。未改变 raise/catch/finally、zero-cost EH、payload ownership、cleanup 或 ABI；完整 MirLowerer

@@ -333,13 +333,34 @@ class BuiltinMethodFacts:
         env: TypeEnv,
     ) -> TypeEnv:
         """按静态容器职责顺序更新 builtin method facts。"""
-        update_static_list_entries_fact = self._update_static_list_entries_fact  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        update_static_list_prefix_fact = self._update_static_list_prefix_fact  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        update_static_set_fact = self._update_static_set_fact  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        update_static_dict_fact = self._update_static_dict_fact  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        update_static_clear_fact = self._update_static_clear_fact  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        clear_static_container_facts = self._clear_static_container_facts  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        builtin_mutation_written_values = self._builtin_mutation_written_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        update_static_list_entries_fact = (
+            # 跨职责 host contract。
+            self._update_static_list_entries_fact  # pyright: ignore[reportPrivateUsage]
+        )
+        update_static_list_prefix_fact = (
+            # 跨职责 host contract。
+            self._update_static_list_prefix_fact  # pyright: ignore[reportPrivateUsage]
+        )
+        update_static_set_fact = (
+            # 跨职责 host contract。
+            self._update_static_set_fact  # pyright: ignore[reportPrivateUsage]
+        )
+        update_static_dict_fact = (
+            # 跨职责 host contract。
+            self._update_static_dict_fact  # pyright: ignore[reportPrivateUsage]
+        )
+        update_static_clear_fact = (
+            # 跨职责 host contract。
+            self._update_static_clear_fact  # pyright: ignore[reportPrivateUsage]
+        )
+        clear_static_container_facts = (
+            # 跨职责 host contract。
+            self._clear_static_container_facts  # pyright: ignore[reportPrivateUsage]
+        )
+        builtin_mutation_written_values = (
+            # 跨职责 host contract。
+            self._builtin_mutation_written_values  # pyright: ignore[reportPrivateUsage]
+        )
         handled = update_static_list_entries_fact(expr, receiver, args, env)
         if handled is not None:
             return handled
@@ -370,14 +391,38 @@ class BuiltinMethodFacts:
         env: TypeEnv,
     ) -> TypeEnv | None:
         """处理静态 builtin 的 list_entries 事实。"""
-        static_list_entries = self._static_list_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        receiver_has_kind = self._receiver_has_kind  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        single_container_element_storage = self._single_container_element_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        coerce_value_for_static_container_storage = self._coerce_value_for_static_container_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        update_static_list_entries_extend = self._update_static_list_entries_extend  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        update_static_list_indexed_mutation = self._update_static_list_indexed_mutation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        update_static_list_ordered_mutation = self._update_static_list_ordered_mutation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        replace_static_container_facts = self._replace_static_container_facts  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_list_entries = (
+            # 跨职责 host contract。
+            self._static_list_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        receiver_has_kind = (
+            # 跨职责 host contract。
+            self._receiver_has_kind  # pyright: ignore[reportPrivateUsage]
+        )
+        single_container_element_storage = (
+            # 跨职责 host contract。
+            self._single_container_element_storage  # pyright: ignore[reportPrivateUsage]
+        )
+        coerce_value_for_static_container_storage = (
+            # 跨职责 host contract。
+            self._coerce_value_for_static_container_storage  # pyright: ignore[reportPrivateUsage]
+        )
+        update_static_list_entries_extend = (
+            # 跨职责 host contract。
+            self._update_static_list_entries_extend  # pyright: ignore[reportPrivateUsage]
+        )
+        update_static_list_indexed_mutation = (
+            # 跨职责 host contract。
+            self._update_static_list_indexed_mutation  # pyright: ignore[reportPrivateUsage]
+        )
+        update_static_list_ordered_mutation = (
+            # 跨职责 host contract。
+            self._update_static_list_ordered_mutation  # pyright: ignore[reportPrivateUsage]
+        )
+        replace_static_container_facts = (
+            # 跨职责 host contract。
+            self._replace_static_container_facts  # pyright: ignore[reportPrivateUsage]
+        )
         list_entries = static_list_entries(receiver)
         if list_entries is not None and receiver_has_kind(receiver, TypeKind.LIST):
             list_element_type = single_container_element_storage(receiver, TypeKind.LIST)
@@ -418,13 +463,34 @@ class BuiltinMethodFacts:
         env: TypeEnv,
     ) -> TypeEnv | None:
         """处理静态 list 的 insert/pop 索引变更。"""
-        coerce_value_for_static_container_storage = self._coerce_value_for_static_container_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        type_set_assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        dynamic_static_list_insert_entries = self._dynamic_static_list_insert_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        normalize_list_insert_index = self._normalize_list_insert_index  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        replace_static_container_facts = self._replace_static_container_facts  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        clear_static_container_facts = self._clear_static_container_facts  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        dynamic_static_list_pop_entries = self._dynamic_static_list_pop_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        coerce_value_for_static_container_storage = (
+            # 跨职责 host contract。
+            self._coerce_value_for_static_container_storage  # pyright: ignore[reportPrivateUsage]
+        )
+        type_set_assignable_to = (
+            # 跨职责 host contract。
+            self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage]
+        )
+        dynamic_static_list_insert_entries = (
+            # 跨职责 host contract。
+            self._dynamic_static_list_insert_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        normalize_list_insert_index = (
+            # 跨职责 host contract。
+            self._normalize_list_insert_index  # pyright: ignore[reportPrivateUsage]
+        )
+        replace_static_container_facts = (
+            # 跨职责 host contract。
+            self._replace_static_container_facts  # pyright: ignore[reportPrivateUsage]
+        )
+        clear_static_container_facts = (
+            # 跨职责 host contract。
+            self._clear_static_container_facts  # pyright: ignore[reportPrivateUsage]
+        )
+        dynamic_static_list_pop_entries = (
+            # 跨职责 host contract。
+            self._dynamic_static_list_pop_entries  # pyright: ignore[reportPrivateUsage]
+        )
         if expr.method_name == "insert" and len(args) == 2:
             item = coerce_value_for_static_container_storage(args[1], list_element_type)
             if not isinstance(args[0].const_value, int):
@@ -471,12 +537,30 @@ class BuiltinMethodFacts:
         env: TypeEnv,
     ) -> TypeEnv | None:
         """处理静态 list 的 remove/reverse/sort/clear 变更。"""
-        static_list_remove_entries = self._static_list_remove_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        replace_static_container_facts = self._replace_static_container_facts  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        clear_static_container_facts = self._clear_static_container_facts  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        list_sort_key_reverse_args = self._list_sort_key_reverse_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_list_sort_entries_by_key = self._static_list_sort_entries_by_key  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_list_sort_entries = self._static_list_sort_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_list_remove_entries = (
+            # 跨职责 host contract。
+            self._static_list_remove_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        replace_static_container_facts = (
+            # 跨职责 host contract。
+            self._replace_static_container_facts  # pyright: ignore[reportPrivateUsage]
+        )
+        clear_static_container_facts = (
+            # 跨职责 host contract。
+            self._clear_static_container_facts  # pyright: ignore[reportPrivateUsage]
+        )
+        list_sort_key_reverse_args = (
+            # 跨职责 host contract。
+            self._list_sort_key_reverse_args  # pyright: ignore[reportPrivateUsage]
+        )
+        static_list_sort_entries_by_key = (
+            # 跨职责 host contract。
+            self._static_list_sort_entries_by_key  # pyright: ignore[reportPrivateUsage]
+        )
+        static_list_sort_entries = (
+            # 跨职责 host contract。
+            self._static_list_sort_entries  # pyright: ignore[reportPrivateUsage]
+        )
         if expr.method_name == "remove" and len(args) == 1:
             updated = static_list_remove_entries(list_entries, args[0])
             if updated is None:
@@ -521,17 +605,50 @@ class BuiltinMethodFacts:
         env: TypeEnv,
     ) -> TypeEnv | None:
         """处理 list.extend 的静态 entries 与尾部事实。"""
-        static_iterable_entries = self._static_iterable_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        coerce_value_for_static_container_storage = self._coerce_value_for_static_container_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        replace_static_container_facts = self._replace_static_container_facts  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        dynamic_entries_from_sized_iterable = self._dynamic_entries_from_sized_iterable  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_iterable_prefix_entries = self._static_iterable_prefix_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_iterable_prefix_tail_child_facts = self._static_iterable_prefix_tail_child_facts  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        iter_element_local_ref_targets = self._iter_element_local_ref_targets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        iter_element_contained_object_ids = self._iter_element_contained_object_ids  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        list_prefix_const = self._list_prefix_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        values_local_ref_targets = self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        values_contained_object_ids = self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_iterable_entries = (
+            # 跨职责 host contract。
+            self._static_iterable_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        coerce_value_for_static_container_storage = (
+            # 跨职责 host contract。
+            self._coerce_value_for_static_container_storage  # pyright: ignore[reportPrivateUsage]
+        )
+        replace_static_container_facts = (
+            # 跨职责 host contract。
+            self._replace_static_container_facts  # pyright: ignore[reportPrivateUsage]
+        )
+        dynamic_entries_from_sized_iterable = (
+            # 跨职责 host contract。
+            self._dynamic_entries_from_sized_iterable  # pyright: ignore[reportPrivateUsage]
+        )
+        static_iterable_prefix_entries = (
+            # 跨职责 host contract。
+            self._static_iterable_prefix_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        static_iterable_prefix_tail_child_facts = (
+            # 跨职责 host contract。
+            self._static_iterable_prefix_tail_child_facts  # pyright: ignore[reportPrivateUsage]
+        )
+        iter_element_local_ref_targets = (
+            # 跨职责 host contract。
+            self._iter_element_local_ref_targets  # pyright: ignore[reportPrivateUsage]
+        )
+        iter_element_contained_object_ids = (
+            # 跨职责 host contract。
+            self._iter_element_contained_object_ids  # pyright: ignore[reportPrivateUsage]
+        )
+        list_prefix_const = (
+            # 跨职责 host contract。
+            self._list_prefix_const  # pyright: ignore[reportPrivateUsage]
+        )
+        values_local_ref_targets = (
+            # 跨职责 host contract。
+            self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage]
+        )
+        values_contained_object_ids = (
+            # 跨职责 host contract。
+            self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage]
+        )
         source = args[0]
         extension = static_iterable_entries(source)
         if extension is not None:
@@ -602,14 +719,38 @@ class BuiltinMethodFacts:
         env: TypeEnv,
     ) -> TypeEnv | None:
         """处理静态 builtin 的 list_prefix 事实。"""
-        static_list_prefix_entries = self._static_list_prefix_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        receiver_has_kind = self._receiver_has_kind  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        replace_static_container_facts = self._replace_static_container_facts  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        list_prefix_const_preserving_tail = self._list_prefix_const_preserving_tail  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        update_static_list_prefix_pop = self._update_static_list_prefix_pop  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        update_static_list_prefix_insert = self._update_static_list_prefix_insert  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_list_remove_entries = self._static_list_remove_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        clear_static_container_facts = self._clear_static_container_facts  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_list_prefix_entries = (
+            # 跨职责 host contract。
+            self._static_list_prefix_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        receiver_has_kind = (
+            # 跨职责 host contract。
+            self._receiver_has_kind  # pyright: ignore[reportPrivateUsage]
+        )
+        replace_static_container_facts = (
+            # 跨职责 host contract。
+            self._replace_static_container_facts  # pyright: ignore[reportPrivateUsage]
+        )
+        list_prefix_const_preserving_tail = (
+            # 跨职责 host contract。
+            self._list_prefix_const_preserving_tail  # pyright: ignore[reportPrivateUsage]
+        )
+        update_static_list_prefix_pop = (
+            # 跨职责 host contract。
+            self._update_static_list_prefix_pop  # pyright: ignore[reportPrivateUsage]
+        )
+        update_static_list_prefix_insert = (
+            # 跨职责 host contract。
+            self._update_static_list_prefix_insert  # pyright: ignore[reportPrivateUsage]
+        )
+        static_list_remove_entries = (
+            # 跨职责 host contract。
+            self._static_list_remove_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        clear_static_container_facts = (
+            # 跨职责 host contract。
+            self._clear_static_container_facts  # pyright: ignore[reportPrivateUsage]
+        )
         list_prefix = static_list_prefix_entries(receiver)
         if list_prefix is not None and receiver_has_kind(receiver, TypeKind.LIST):
             if expr.method_name in {"append", "extend"} and len(args) == 1:
@@ -648,13 +789,34 @@ class BuiltinMethodFacts:
         env: TypeEnv,
     ) -> TypeEnv | None:
         """处理带未知尾部的 list prefix insert。"""
-        single_container_element_storage = self._single_container_element_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        coerce_value_for_static_container_storage = self._coerce_value_for_static_container_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        replace_static_container_facts = self._replace_static_container_facts  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        list_prefix_const_preserving_tail = self._list_prefix_const_preserving_tail  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        type_set_assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        dynamic_list_prefix_insert_entries = self._dynamic_list_prefix_insert_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        clear_static_container_facts = self._clear_static_container_facts  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        single_container_element_storage = (
+            # 跨职责 host contract。
+            self._single_container_element_storage  # pyright: ignore[reportPrivateUsage]
+        )
+        coerce_value_for_static_container_storage = (
+            # 跨职责 host contract。
+            self._coerce_value_for_static_container_storage  # pyright: ignore[reportPrivateUsage]
+        )
+        replace_static_container_facts = (
+            # 跨职责 host contract。
+            self._replace_static_container_facts  # pyright: ignore[reportPrivateUsage]
+        )
+        list_prefix_const_preserving_tail = (
+            # 跨职责 host contract。
+            self._list_prefix_const_preserving_tail  # pyright: ignore[reportPrivateUsage]
+        )
+        type_set_assignable_to = (
+            # 跨职责 host contract。
+            self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage]
+        )
+        dynamic_list_prefix_insert_entries = (
+            # 跨职责 host contract。
+            self._dynamic_list_prefix_insert_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        clear_static_container_facts = (
+            # 跨职责 host contract。
+            self._clear_static_container_facts  # pyright: ignore[reportPrivateUsage]
+        )
         list_element_type = single_container_element_storage(receiver, TypeKind.LIST)
         item = coerce_value_for_static_container_storage(args[1], list_element_type)
         index = args[0].const_value
@@ -704,11 +866,26 @@ class BuiltinMethodFacts:
         env: TypeEnv,
     ) -> TypeEnv | None:
         """更新带未知尾部的 list prefix 的 pop 事实。"""
-        replace_static_container_facts = self._replace_static_container_facts  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        list_prefix_const_preserving_tail = self._list_prefix_const_preserving_tail  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        type_set_assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        dynamic_static_list_pop_entries = self._dynamic_static_list_pop_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        clear_static_container_facts = self._clear_static_container_facts  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        replace_static_container_facts = (
+            # 跨职责 host contract。
+            self._replace_static_container_facts  # pyright: ignore[reportPrivateUsage]
+        )
+        list_prefix_const_preserving_tail = (
+            # 跨职责 host contract。
+            self._list_prefix_const_preserving_tail  # pyright: ignore[reportPrivateUsage]
+        )
+        type_set_assignable_to = (
+            # 跨职责 host contract。
+            self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage]
+        )
+        dynamic_static_list_pop_entries = (
+            # 跨职责 host contract。
+            self._dynamic_static_list_pop_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        clear_static_container_facts = (
+            # 跨职责 host contract。
+            self._clear_static_container_facts  # pyright: ignore[reportPrivateUsage]
+        )
         if not args:
             return replace_static_container_facts(
                 expr.receiver,
@@ -759,16 +936,46 @@ class BuiltinMethodFacts:
         env: TypeEnv,
     ) -> TypeEnv | None:
         """处理静态 builtin 的 set 事实。"""
-        receiver_has_kind = self._receiver_has_kind  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_list_entries = self._static_list_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        single_container_element_storage = self._single_container_element_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        coerce_value_for_static_container_storage = self._coerce_value_for_static_container_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_set_maybe_present_entry = self._static_set_maybe_present_entry  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        replace_static_container_facts = self._replace_static_container_facts  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_set_multi_entries = self._static_set_multi_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        clear_static_container_facts = self._clear_static_container_facts  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_set_remove_entries = self._static_set_remove_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        dynamic_static_set_pop_entries = self._dynamic_static_set_pop_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        receiver_has_kind = (
+            # 跨职责 host contract。
+            self._receiver_has_kind  # pyright: ignore[reportPrivateUsage]
+        )
+        static_list_entries = (
+            # 跨职责 host contract。
+            self._static_list_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        single_container_element_storage = (
+            # 跨职责 host contract。
+            self._single_container_element_storage  # pyright: ignore[reportPrivateUsage]
+        )
+        coerce_value_for_static_container_storage = (
+            # 跨职责 host contract。
+            self._coerce_value_for_static_container_storage  # pyright: ignore[reportPrivateUsage]
+        )
+        static_set_maybe_present_entry = (
+            # 跨职责 host contract。
+            self._static_set_maybe_present_entry  # pyright: ignore[reportPrivateUsage]
+        )
+        replace_static_container_facts = (
+            # 跨职责 host contract。
+            self._replace_static_container_facts  # pyright: ignore[reportPrivateUsage]
+        )
+        static_set_multi_entries = (
+            # 跨职责 host contract。
+            self._static_set_multi_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        clear_static_container_facts = (
+            # 跨职责 host contract。
+            self._clear_static_container_facts  # pyright: ignore[reportPrivateUsage]
+        )
+        static_set_remove_entries = (
+            # 跨职责 host contract。
+            self._static_set_remove_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        dynamic_static_set_pop_entries = (
+            # 跨职责 host contract。
+            self._dynamic_static_set_pop_entries  # pyright: ignore[reportPrivateUsage]
+        )
         if receiver_has_kind(receiver, TypeKind.SET):
             set_entries = static_list_entries(receiver)
             if set_entries is not None:
@@ -834,13 +1041,34 @@ class BuiltinMethodFacts:
         env: TypeEnv,
     ) -> TypeEnv | None:
         """处理静态 builtin 的 dict 事实。"""
-        static_dict_entries = self._static_dict_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        replace_static_container_facts = self._replace_static_container_facts  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        update_static_dict_update_fact = self._update_static_dict_update_fact  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        update_static_dict_remove_fact = self._update_static_dict_remove_fact  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        update_static_dict_pop_fact = self._update_static_dict_pop_fact  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_dict_popitem_updated_entries = self._static_dict_popitem_updated_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        update_static_dict_setdefault_fact = self._update_static_dict_setdefault_fact  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_dict_entries = (
+            # 跨职责 host contract。
+            self._static_dict_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        replace_static_container_facts = (
+            # 跨职责 host contract。
+            self._replace_static_container_facts  # pyright: ignore[reportPrivateUsage]
+        )
+        update_static_dict_update_fact = (
+            # 跨职责 host contract。
+            self._update_static_dict_update_fact  # pyright: ignore[reportPrivateUsage]
+        )
+        update_static_dict_remove_fact = (
+            # 跨职责 host contract。
+            self._update_static_dict_remove_fact  # pyright: ignore[reportPrivateUsage]
+        )
+        update_static_dict_pop_fact = (
+            # 跨职责 host contract。
+            self._update_static_dict_pop_fact  # pyright: ignore[reportPrivateUsage]
+        )
+        static_dict_popitem_updated_entries = (
+            # 跨职责 host contract。
+            self._static_dict_popitem_updated_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        update_static_dict_setdefault_fact = (
+            # 跨职责 host contract。
+            self._update_static_dict_setdefault_fact  # pyright: ignore[reportPrivateUsage]
+        )
         dict_entries = static_dict_entries(receiver)
         if dict_entries is not None:
             if expr.method_name == "update" and not args:
@@ -876,9 +1104,18 @@ class BuiltinMethodFacts:
         env: TypeEnv,
     ) -> TypeEnv | None:
         """处理静态 dict.remove 的键删除事实。"""
-        replace_static_container_facts = self._replace_static_container_facts  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_dict_dynamic_key_cannot_match = self._static_dict_dynamic_key_cannot_match  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_dict_dynamic_remove_entries = self._static_dict_dynamic_remove_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        replace_static_container_facts = (
+            # 跨职责 host contract。
+            self._replace_static_container_facts  # pyright: ignore[reportPrivateUsage]
+        )
+        static_dict_dynamic_key_cannot_match = (
+            # 跨职责 host contract。
+            self._static_dict_dynamic_key_cannot_match  # pyright: ignore[reportPrivateUsage]
+        )
+        static_dict_dynamic_remove_entries = (
+            # 跨职责 host contract。
+            self._static_dict_dynamic_remove_entries  # pyright: ignore[reportPrivateUsage]
+        )
         if len(args) != 1:
             return None
         key = args[0]
@@ -905,10 +1142,22 @@ class BuiltinMethodFacts:
         env: TypeEnv,
     ) -> TypeEnv | None:
         """处理静态 dict.pop 的键删除与 fail-closed 事实。"""
-        static_dict_dynamic_key_cannot_match = self._static_dict_dynamic_key_cannot_match  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_dict_dynamic_remove_entries = self._static_dict_dynamic_remove_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        replace_static_container_facts = self._replace_static_container_facts  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        clear_static_container_facts = self._clear_static_container_facts  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_dict_dynamic_key_cannot_match = (
+            # 跨职责 host contract。
+            self._static_dict_dynamic_key_cannot_match  # pyright: ignore[reportPrivateUsage]
+        )
+        static_dict_dynamic_remove_entries = (
+            # 跨职责 host contract。
+            self._static_dict_dynamic_remove_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        replace_static_container_facts = (
+            # 跨职责 host contract。
+            self._replace_static_container_facts  # pyright: ignore[reportPrivateUsage]
+        )
+        clear_static_container_facts = (
+            # 跨职责 host contract。
+            self._clear_static_container_facts  # pyright: ignore[reportPrivateUsage]
+        )
         if len(args) not in {1, 2}:
             return None
         key = args[0]
@@ -933,7 +1182,10 @@ class BuiltinMethodFacts:
         env: TypeEnv,
     ) -> TypeEnv | None:
         """处理静态 dict.setdefault 的默认值与键事实。"""
-        replace_static_container_facts = self._replace_static_container_facts  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        replace_static_container_facts = (
+            # 跨职责 host contract。
+            self._replace_static_container_facts  # pyright: ignore[reportPrivateUsage]
+        )
         if len(args) not in {1, 2}:
             return None
         default = (
@@ -964,13 +1216,34 @@ class BuiltinMethodFacts:
         env: TypeEnv,
     ) -> TypeEnv | None:
         """应用静态 dict.update 的 source 事实。"""
-        static_dict_entries = self._static_dict_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_dict_constructor_entries = self._static_dict_constructor_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_dict_prefix_update_entries = self._static_dict_prefix_update_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_dict_dynamic_update_entry = self._static_dict_dynamic_update_entry  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        clear_static_container_facts = self._clear_static_container_facts  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_static_dict_update_entries = self._apply_static_dict_update_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        replace_static_container_facts = self._replace_static_container_facts  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_dict_entries = (
+            # 跨职责 host contract。
+            self._static_dict_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        static_dict_constructor_entries = (
+            # 跨职责 host contract。
+            self._static_dict_constructor_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        static_dict_prefix_update_entries = (
+            # 跨职责 host contract。
+            self._static_dict_prefix_update_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        static_dict_dynamic_update_entry = (
+            # 跨职责 host contract。
+            self._static_dict_dynamic_update_entry  # pyright: ignore[reportPrivateUsage]
+        )
+        clear_static_container_facts = (
+            # 跨职责 host contract。
+            self._clear_static_container_facts  # pyright: ignore[reportPrivateUsage]
+        )
+        apply_static_dict_update_entries = (
+            # 跨职责 host contract。
+            self._apply_static_dict_update_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        replace_static_container_facts = (
+            # 跨职责 host contract。
+            self._replace_static_container_facts  # pyright: ignore[reportPrivateUsage]
+        )
         updated = dict_entries
         for source in args:
             updates = static_dict_entries(source)
@@ -1000,8 +1273,14 @@ class BuiltinMethodFacts:
         env: TypeEnv,
     ) -> TypeEnv | None:
         """处理静态 builtin 的 clear 事实。"""
-        receiver_has_kind = self._receiver_has_kind  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        replace_static_container_facts = self._replace_static_container_facts  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        receiver_has_kind = (
+            # 跨职责 host contract。
+            self._receiver_has_kind  # pyright: ignore[reportPrivateUsage]
+        )
+        replace_static_container_facts = (
+            # 跨职责 host contract。
+            self._replace_static_container_facts  # pyright: ignore[reportPrivateUsage]
+        )
         if (
             expr.method_name == "clear"
             and not args
