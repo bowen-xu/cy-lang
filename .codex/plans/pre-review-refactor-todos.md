@@ -6234,3 +6234,7 @@ fallback 顺序。目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings
 指针错误边界提取为 `_pointer_binop_type`，保持普通 arithmetic/comparison、str/list 和 primitive overload 顺序。目标
 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，HIR/adapter 回归 `192 passed / 31 subtests`，提交
 `2e39d928`。HIR/TypeInferrer 剩余 facade/session 解耦仍未完成。
+2026-10-05 PRE-010 HIR name reference inference：将 `_infer_expr` 的变量、函数、class/protocol type-object 与 builtin name
+解析提取为 `_infer_name_ref_expr`，保持 generic type-object、redefined variable、`self` fallback、function return type 和
+undefined-name 诊断语义。目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，HIR/adapter 回归
+`183 passed / 31 subtests`，提交 `b51d56ce`。HIR/TypeInferrer 完整 semantic session 仍未完成。

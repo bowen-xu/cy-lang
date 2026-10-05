@@ -4374,3 +4374,8 @@ target arity 与错误语义。目标静态检查全绿，相关回归 `174 pass
 ref/cref/vref 二元运算的类型判断与错误边界已从通用 binop dispatcher 隔离，保留引用差值、指针禁止运算及元素类型检查。
 目标静态检查全绿，HIR/adapter 回归 `192 passed / 31 subtests`，提交 `2e39d928`；剩余 HIR facade 和 composition-root
 解耦继续列为未完成。
+### 2026-10-05 PRE-010 HIR name reference inference
+
+变量、函数、class/protocol type-object 和 builtin name 的类型推导已从通用 expression dispatcher 隔离为独立职责，保留
+definite-assignment、`self` fallback 与错误诊断。目标静态检查全绿，HIR/adapter 回归 `183 passed / 31 subtests`，提交
+`b51d56ce`；剩余 HIR facade/session 解耦继续列为未完成。

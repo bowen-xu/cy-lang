@@ -3743,3 +3743,8 @@ loop/HIR 精准回归 `174 passed`，提交 `f6078614`；TypeInferrer semantic s
 `_binop_type` 的 ref/cref/vref 运算和指针错误边界已隔离为 `_pointer_binop_type`，普通 arithmetic/comparison、str/list
 及 primitive overload 顺序保持不变。目标 compileall、Ruff、BasedPyright 全绿，HIR/adapter 回归 `192 passed / 31 subtests`，
 提交 `2e39d928`；HIR/TypeInferrer facade/session 解耦仍未完成。
+### 2026-10-05 PRE-010 HIR name reference inference
+
+`_infer_expr` 的 name reference 分支已提取为 `_infer_name_ref_expr`，保留 generic type-object、redefined variable、`self`
+fallback、函数返回类型和 undefined-name 诊断。目标 compileall、Ruff、BasedPyright 全绿，HIR/adapter 回归 `183 passed /
+31 subtests`，提交 `b51d56ce`；TypeInferrer semantic session 解耦仍未完成。
