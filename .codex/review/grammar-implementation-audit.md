@@ -30,6 +30,11 @@
 - `typeflow/engine_aggregate_builtins.py` 将单 iterable `min/max` 的静态 entries、prefix/tail、key/default 与 orderability 处理抽为 `_infer_single_iterable_min_max_call`；外层只保留参数解析、default 约束和多候选分派。
 - 目标 compileall、Ruff、BasedPyright 均通过，min/max 精准回归 `3 passed / 12 subtests`，TypeFlow 全量 `2129 passed / 383 subtests`；本批次不改变 aggregate builtin 结果与错误边界，提交 `a758d6f4`。
 
+### 2026-10-05 PRE-010 TypeFlow callable StopIteration method seam
+
+- `typeflow/engine_callable_stop_iteration.py` 将 union receiver 上的 builtin fallback 与用户 method-layer dispatch 抽为 `_user_method_layers_may_raise_stop_iteration`；外层保留表达式/参数推导、type-object fast path 和统一结果判定。
+- 目标 compileall、Ruff、BasedPyright 均通过，method/type-object StopIteration 精准回归 `13 passed / 38 subtests`，TypeFlow 全量 `2129 passed / 383 subtests`；本批次不改变 overload applicability、interface receiver 或 StopIteration effect 传播，改动尚待独立提交。
+
 ### 2026-10-05 PRE-004 dict-view cleanup seam
 
 - `cyc/mir/dict_views.py` 将循环栈 cleanup 返回值显式消费，并用命名区分不参与 lowering 的 view type 参数；保留 dict view 借用、ownership、callable metadata 与 loop merge 顺序。
