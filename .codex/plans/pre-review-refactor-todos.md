@@ -6812,3 +6812,9 @@ protected-use 库存、完整 composition-root/session 迁移和 PRE-013 最终�
 > 2026-10-06 PRE-013 full-unit gate observation：统一入口 `tests/unit` 启动约 3 分钟无任何 pytest 输出后主动中止，未将其
 > 误报为全绿；结构门禁子集 `24 passed / 11 subtests`、scope/heap-lifecycle `282 passed`。全量 unit 与最终 ABI/LLJIT-native
 > 证据仍待独立完成。
+
+> 2026-10-06 PRE-004 module-global root isolation：`MirLowerer` 已不再直接继承 `GlobalVariableLoweringMixin`；新增显式
+> `GlobalVariableLoweringOrchestrator` 与 `FunctionLoweringHost` global state contract，global lookup、callable ABI、cleanup EH
+> region 均通过窄 forwarding 暴露。coding-standard `1009 / 0`、dependency `614 / 2334 / 0 SCC`、feature ownership 全绿，
+> scope/heap-lifecycle `282 passed`，结构门禁 `31 passed / 98 subtests`。该项仅关闭 module-global 直接 MRO，不关闭
+> MirLowerer 完整 session/collaborator 迁移、剩余 protected-use warning 或 PRE-013 全量 unit/LLJIT-native 门禁。

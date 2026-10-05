@@ -4914,3 +4914,9 @@ compileall、Ruff、BasedPyright error gate 通过，scope/heap-lifecycle `282 p
 contract 的 kernel，消除 root 公开入口反向回跳；兼容 mixin 仍保留，未宣称完整 session migration。compileall、Ruff、BasedPyright
 error gate 与 scope/heap-lifecycle `282 passed` 通过，全量手写源码快照保持 `1026 / 0 / 1597`，行为、cleanup、ownership 与 ABI
 保持不变。
+
+2026-10-06 PRE-004 module-global root isolation：`MirLowerer` 已移除 `GlobalVariableLoweringMixin` 直接继承，改由显式
+`GlobalVariableLoweringOrchestrator` 持有 global kernel，并经 `FunctionLoweringHost` contract 提供 global state、callable ABI
+和 cleanup EH region。全局初始化依赖闭包、constructor cleanup、zero-cost EH、payload ownership 与 ABI 行为保持；目标静态检查
+全绿，scope/heap-lifecycle `282 passed`，结构门禁 `31 passed / 98 subtests`。剩余 cleanup/EH/callable/ownership mixin 的完整
+session/collaborator 迁移仍是未完成项。

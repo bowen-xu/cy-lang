@@ -4553,3 +4553,14 @@ BasedPyright error gate 通过，scope/heap-lifecycle 回归 `282 passed`；全�
 重新启动统一入口 `tests/unit` 全量门禁；进程保持运行约 3 分钟但无任何 pytest 输出，按既有无输出长测风险主动中止，结果记为
 未验证而非通过。随后结构门禁子集通过 `24 passed / 11 subtests`，scope/heap-lifecycle 相关回归通过 `282 passed`；因此最终
 全量 unit 绿证据、完整 integration/ABI/LLJIT-native 快照仍保持未完成状态。
+
+### 2026-10-06 PRE-004 module-global root isolation
+
+`GlobalVariableLoweringMixin` 已从 `MirLowerer` 直接 MRO 移除；模块全局 lowering 由显式
+`GlobalVariableLoweringOrchestrator(GlobalVariableLoweringMixin)` 承载，并通过 `FunctionLoweringHost` 的窄状态 contract
+转发全局声明、storage、callable ABI 与 cleanup EH region。root 只保留公开 forwarding，不再直接继承该 global kernel；兼容
+orchestrator 仍保持全局初始化顺序、zero-cost cleanup、payload ownership 与 MIR/LLVM ABI。compileall、Ruff、目标
+BasedPyright 均为 0；全量手写源码 BasedPyright `1026 files / 0 errors / 1597 warnings`（与基线一致），coding-standard
+`1009 modules / 0 findings`、dependency `614 modules / 2334 edges / 0 SCC`、feature ownership 全绿；scope/heap-lifecycle
+`282 passed`，结构门禁 `31 passed / 98 subtests`。该批只关闭 global root 直接继承，不代表 MirLowerer 完整 session/collaborator
+迁移或 PRE-013 全量 unit/LLJIT/native 最终门禁已完成。
