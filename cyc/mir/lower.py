@@ -29,8 +29,10 @@ from cyc.hir.nodes import (
     HirExpression,
     HirFunction,
     HirHasattr,
+    HirIf,
     HirIsinstance,
     HirListType,
+    HirMatch,
     HirModule,
     HirNewExpr,
     HirParam,
@@ -42,6 +44,7 @@ from cyc.hir.nodes import (
     HirType,
     HirTypeExpr,
     HirVarDecl,
+    HirWhile,
 )
 from cyc.mir.array_membership import (
     const_array_membership_bool,
@@ -77,7 +80,10 @@ from cyc.mir.contains_calls import (
     lower_builtin_contains_method_call,
     lower_hash_container_contains,
 )
-from cyc.mir.control_flow import ControlFlowLoweringMixin
+from cyc.mir.control_flow import (
+    ControlFlowLoweringMixin,
+    ControlFlowLoweringOrchestrator,
+)
 from cyc.mir.dict_view_membership import (
     DictViewMembershipLoweringOrchestrator,
 )
@@ -131,6 +137,7 @@ from cyc.mir.lowering_module_session import MirLoweringModuleSession
 from cyc.mir.lowering_session import MirLoweringSession
 from cyc.mir.lowering_session_facade import MirLoweringSessionFacade
 from cyc.mir.lvalues import LvalueLoweringMixin
+from cyc.mir.match_control_flow_host import MatchControlFlowHost
 from cyc.mir.membership import (
     MembershipExpressionLoweringHost,
     lower_membership_expr,
@@ -198,6 +205,7 @@ class MirLowerer(
     _global_variable_orchestrator: GlobalVariableLoweringOrchestrator
     _lifetime_orchestrator: LifetimeLoweringOrchestrator
     _variable_orchestrator: VariableLoweringOrchestrator
+    _control_flow_orchestrator: ControlFlowLoweringOrchestrator
 
     def _lower_array_membership(
         self,
@@ -377,6 +385,36 @@ class MirLowerer(
         """通过显式 variable collaborator lower 变量声明。"""
 
         self._variable_orchestrator.lower_var_decl(decl)
+
+    @override
+    def _lower_if(self, stmt: HirIf) -> None:
+        """通过显式 control-flow collaborator lower if。"""
+
+        self._control_flow_orchestrator.lower_if(stmt)
+
+    @override
+    def _lower_match(self, stmt: HirMatch) -> None:
+        """通过显式 control-flow collaborator lower match。"""
+
+        self._control_flow_orchestrator.lower_match(stmt)
+
+    @override
+    def _lower_while(self, stmt: HirWhile) -> None:
+        """通过显式 control-flow collaborator lower while。"""
+
+        self._control_flow_orchestrator.lower_while(stmt)
+
+    @override
+    def _lower_break(self) -> None:
+        """通过显式 control-flow collaborator lower break。"""
+
+        self._control_flow_orchestrator.lower_break()
+
+    @override
+    def _lower_continue(self) -> None:
+        """通过显式 control-flow collaborator lower continue。"""
+
+        self._control_flow_orchestrator.lower_continue()
 
     @override
     def _collect_module_globals(self, hir_module: HirModule) -> list[MirGlobalVar]:
@@ -769,6 +807,9 @@ class MirLowerer(
         )
         self._variable_orchestrator = VariableLoweringOrchestrator(
             cast(FunctionLoweringHost, cast(object, self))
+        )
+        self._control_flow_orchestrator = ControlFlowLoweringOrchestrator(
+            cast(MatchControlFlowHost, cast(object, self))
         )
         # HIR 已完成语义解析后 effect 不再变化；按 function identity 缓存根查询，
         # 避免 eligibility 与各 lowering consumer 重复遍历同一调用图。

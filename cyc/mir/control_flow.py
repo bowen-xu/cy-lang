@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, cast, override
 
 from cyc.hir.const_eval import ConstEvalError, eval_const_expr
@@ -11,6 +12,7 @@ from cyc.hir.nodes import (
     HirExpression,
     HirIf,
     HirIsinstance,
+    HirMatch,
     HirStatement,
     HirType,
     HirUnaryOp,
@@ -28,11 +30,68 @@ from cyc.mir.ir import MirBasicBlock, MirInstr, MirOperand, MirVar, Opcode
 from cyc.mir.match_control_flow import MatchLoweringMixin
 from cyc.mir.match_control_flow_host import MatchControlFlowHost
 
-__all__: list[str] = ["ControlFlowLoweringMixin"]
+__all__: list[str] = ["ControlFlowLoweringMixin", "ControlFlowLoweringOrchestrator"]
+
+
+@dataclass(slots=True)
+class ControlFlowLoweringOrchestrator:
+    """拥有结构化控制流入口，并将内核保持在对应职责 fragment。"""
+
+    host: MatchControlFlowHost
+
+    def lower_if(self, stmt: HirIf) -> None:
+        """降低 if/elif/else，并保留原有 narrowing 与 cleanup 语义。"""
+
+        ControlFlowLoweringMixin.lower_if(self.host, stmt)
+
+    def lower_match(self, stmt: HirMatch) -> None:
+        """降低 match/case，并保留模式绑定与 guard CFG 语义。"""
+
+        ControlFlowLoweringMixin.lower_match(self.host, stmt)
+
+    def lower_while(self, stmt: HirWhile) -> None:
+        """降低 while 循环，并保留静态条件优化。"""
+
+        ControlFlowLoweringMixin.lower_while(self.host, stmt)
+
+    def lower_break(self) -> None:
+        """降低 break，并通过 host 维持 finally/catch cleanup 边界。"""
+
+        ControlFlowLoweringMixin.lower_break(self.host)
+
+    def lower_continue(self) -> None:
+        """降低 continue，并通过 host 维持 finally/catch cleanup 边界。"""
+
+        ControlFlowLoweringMixin.lower_continue(self.host)
 
 
 class ControlFlowLoweringMixin(MatchLoweringMixin):
     """Lower if/elif/else, while, and loop control statements."""
+
+    def lower_if(self: MatchControlFlowHost, stmt: HirIf) -> None:
+        """通过公开职责入口降低 if/elif/else。"""
+
+        ControlFlowLoweringMixin._lower_if(self, stmt)
+
+    def lower_match(self: MatchControlFlowHost, stmt: HirMatch) -> None:
+        """通过公开职责入口降低 match/case。"""
+
+        MatchLoweringMixin._lower_match(self, stmt)
+
+    def lower_while(self: MatchControlFlowHost, stmt: HirWhile) -> None:
+        """通过公开职责入口降低 while。"""
+
+        ControlFlowLoweringMixin._lower_while(self, stmt)
+
+    def lower_break(self: MatchControlFlowHost) -> None:
+        """通过公开职责入口降低 break。"""
+
+        ControlFlowLoweringMixin._lower_break(self)
+
+    def lower_continue(self: MatchControlFlowHost) -> None:
+        """通过公开职责入口降低 continue。"""
+
+        ControlFlowLoweringMixin._lower_continue(self)
 
     if TYPE_CHECKING:
 
