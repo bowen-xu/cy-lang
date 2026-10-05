@@ -4615,3 +4615,8 @@ BasedPyright `0/0/0`，variant/MIR cleanup structure `25 passed / 51 subtests`�
 variant destructor wrapper 的重复局部 Protocol，直接使用公开 `ContainerRuntimeHost`；未修改 variant callback、byte fallback、
 ABI storage projection 或 builder restoration。目标 compileall、Ruff、BasedPyright `0/0/0`，container/variant structure
 `17 passed / 31 subtests`。
+
+2026-10-05 PRE-004 variant address/copy host contract：variant address/copy fragment 删除 value-boundary retain 与 recursive
+callable-storage 查询的重复局部 Protocol，直接使用公开 `VariantCodegenHost`；未修改 storage metadata、ownership move、
+recursive copy 或 ABI projection。目标 compileall、Ruff、BasedPyright `0/0/0`，variant/MIR contract structure
+`17 passed / 33 subtests`。

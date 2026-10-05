@@ -6495,3 +6495,8 @@ variant owned cleanup boundary 已收口，完整 codegen facade/session 仍待�
 destructor wrapper 的重复局部 Protocol，直接消费公开 `ContainerRuntimeHost`，并补齐 lifecycle/fallback override；目标
 compileall、Ruff、BasedPyright `0/0/0`，container/variant structure `17 passed / 31 subtests`。container variant lifecycle
 boundary 已收口，完整 codegen facade/session 仍待完成。
+
+2026-10-05 PRE-004 variant address/copy host contract：`variant_codegen_address_and_copy.py` 删除 value-boundary retain 与
+recursive callable-storage 查询的重复 Protocol，直接消费公开 `VariantCodegenHost`，并补齐 address/destroy/copy/retain
+override；目标 compileall、Ruff、BasedPyright `0/0/0`，variant/MIR contract structure `17 passed / 33 subtests`。
+variant address/copy boundary 已收口，完整 codegen facade/session 仍待完成。

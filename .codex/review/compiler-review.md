@@ -4104,3 +4104,10 @@ Protocol，直接消费公开 `VariantCodegenHost`，并补齐五个 cleanup 职
 `ContainerRuntimeHost`，并补齐 dtor wrapper、tag/member pointer、hash/equality fallback 与 FNV byte-loop 职责的 override。
 variant callback、byte fallback、ABI storage projection 与 builder restoration 行为保持不变；目标 compileall、Ruff、
 BasedPyright `0/0/0`，container/variant structure `17 passed / 31 subtests`。
+
+### 2026-10-05 PRE-004 variant address/copy host contract
+
+`variant_codegen_address_and_copy.py` 删除 value-boundary retain 与 recursive callable-storage 查询的重复局部 Protocol，
+直接消费公开 `VariantCodegenHost`，并补齐 member address/destroy/copy、retain、ABI query 与 copy-loop 职责的 override。
+variant storage metadata、ownership move、recursive copy 与 ABI projection 保持不变；目标 compileall、Ruff、BasedPyright
+`0/0/0`，variant/MIR contract structure `17 passed / 33 subtests`。

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Protocol
+from typing import override
 
 from cyc.codegen.container_runtime_contracts import ContainerIRValueLike
 from cyc.codegen.variant_codegen_contracts import (
@@ -37,50 +37,13 @@ from cyc.mir.ir import MirInstr, MirVar
 __all__: list[str] = ["VariantCodegenAddressAndCopyMixin"]
 
 
-class _VariantRetainHost(Protocol):
-    """声明 variant value-boundary retain 所需的最小能力。"""
-
-    def _is_pointer_type(self, typ: object) -> bool: ...
-    def _load(
-        self,
-        pointer: object,
-        *,
-        name: str = "",
-    ) -> ContainerIRValueLike: ...
-    def _variant_member_callable_storage_abis(
-        self,
-        variant_type: HirType,
-        *,
-        callable_storage_abi: CallableStorageAbi | None = None,
-    ) -> tuple[CallableStorageAbi | None, ...] | None: ...
-    def _variant_contains_runtime_callable_storage(
-        self,
-        variant_type: HirType,
-    ) -> bool: ...
-    def _variant_member_type_needs_cleanup(self, member_type: HirType) -> bool: ...
-    def _emit_variant_copy_value(
-        self,
-        variant_value: ContainerIRValueLike,
-        variant_type: HirType,
-        *,
-        member_callable_storage_abis: tuple[CallableStorageAbi | None, ...]
-        | None = None,
-    ) -> ContainerIRValueLike: ...
-
-
-class _VariantCallableStorageQueryHost(Protocol):
-    """声明递归 callable-storage 查询的自递归入口。"""
-
-    def _variant_contains_runtime_callable_storage(
-        self,
-        variant_type: HirType,
-    ) -> bool: ...
-
-
-class VariantCodegenAddressAndCopyMixin:
+class VariantCodegenAddressAndCopyMixin(  # pyright: ignore[reportImplicitAbstractClass]  # 宿主
+    VariantCodegenHost,
+):
     """实现 variant 成员地址、深复制与 value-boundary retain。"""
 
-    def _emit_variant_member_addr(self: VariantCodegenHost, instr: MirInstr) -> None:
+    @override
+    def _emit_variant_member_addr(self, instr: MirInstr) -> None:
         """生成指向 variant payload 中指定成员 layout 的地址。"""
 
         destination = required_destination(instr)
@@ -124,7 +87,8 @@ class VariantCodegenAddressAndCopyMixin:
         _ = self._bind_mir_var(destination, typed_data_ptr)
         bind_variant_storage_metadata(destination, member_type, metadata)
 
-    def _emit_variant_destroy(self: VariantCodegenHost, instr: MirInstr) -> None:
+    @override
+    def _emit_variant_destroy(self, instr: MirInstr) -> None:
         """销毁可能以值或地址形式传入的 variant。"""
 
         variant_ptr = self._get_operand(required_lhs(instr))
@@ -154,7 +118,8 @@ class VariantCodegenAddressAndCopyMixin:
             member_callable_storage_abis=member_callable_storage_abis,
         )
 
-    def _emit_variant_copy(self: VariantCodegenHost, instr: MirInstr) -> None:
+    @override
+    def _emit_variant_copy(self, instr: MirInstr) -> None:
         """复制 variant 并传播 recursive callable storage ABI。"""
 
         lhs = required_lhs(instr)
@@ -188,8 +153,9 @@ class VariantCodegenAddressAndCopyMixin:
                 member_callable_storage_abis
             )
 
+    @override
     def _retain_variant_for_value_boundary(
-        self: _VariantRetainHost,
+        self,
         variant_value: ContainerIRValueLike,
         variant_type: HirType,
         source_var: MirVar | None = None,
@@ -223,8 +189,9 @@ class VariantCodegenAddressAndCopyMixin:
             member_callable_storage_abis=member_callable_storage_abis,
         )
 
+    @override
     def _variant_member_callable_storage_abis(
-        self: object,
+        self,
         variant_type: HirType,
         *,
         callable_storage_abi: CallableStorageAbi | None = None,
@@ -242,8 +209,9 @@ class VariantCodegenAddressAndCopyMixin:
             )
         return member_abis if any(abi is not None for abi in member_abis) else None
 
+    @override
     def _variant_member_callable_storage_abis_for_selected_member(
-        self: VariantCodegenHost,
+        self,
         variant_type: HirType,
         selected_index: int,
         member_storage_abi: CallableStorageAbi | None,
@@ -261,8 +229,9 @@ class VariantCodegenAddressAndCopyMixin:
             tuple(member_abis),
         )
 
+    @override
     def _variant_contains_runtime_callable_storage(
-        self: _VariantCallableStorageQueryHost, variant_type: HirType
+        self, variant_type: HirType
     ) -> bool:
         """判断类型是否递归包含 callable runtime storage。"""
 
@@ -287,8 +256,9 @@ class VariantCodegenAddressAndCopyMixin:
             )
         return False
 
+    @override
     def _emit_variant_copy_value(
-        self: VariantCodegenHost,
+        self,
         variant_value: ContainerIRValueLike,
         variant_type: HirType,
         *,
