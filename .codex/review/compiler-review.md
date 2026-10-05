@@ -3723,3 +3723,8 @@ external 边界。目标 compileall、Ruff、BasedPyright 无新增 warning，ca
 修复既有 list membership collaborator 迁移的递归入口回归：主扫描逻辑现在由
 `lower_list_membership(host, ...)` 承担，`MirLowerer` 仅保留窄 wrapper；block helper 暂留兼容 mixin，故不宣称完整
 MRO 解耦。compileall、Ruff、BasedPyright `0 errors` 与 container integration `127 passed` 通过，提交 `834d5358`。
+### 2026-10-05 PRE-004 MIR dict-view membership host routing
+
+dict.values/dict.items membership 的主入口已迁为显式 `lower_dict_view_membership(host, ...)`，root 只负责窄 wrapper；
+扫描 block helper 仍由兼容 mixin 提供，完整 MRO 解耦继续保留。compileall、Ruff、BasedPyright `0 errors` 与 container
+integration `127 passed` 通过，提交 `acd3caae`。

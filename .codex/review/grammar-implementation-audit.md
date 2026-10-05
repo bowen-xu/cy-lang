@@ -4356,3 +4356,7 @@ type-object、unknown external 与 keyword normalization 边界。目标静态�
 list membership 的主扫描入口已改为显式 `lower_list_membership(host, ...)`，修复递归 wrapper 并保持 list/array/tuple
 membership 行为与 ABI；内部 block helper 仍由兼容 mixin 提供，完整 composition-root MRO 迁移继续列为未完成。目标静态
 检查通过，container integration `127 passed`，提交 `834d5358`。
+### 2026-10-05 PRE-004 MIR dict-view membership host routing
+
+dict.values/dict.items membership 的入口已隔离为显式 host collaborator，保留 dict-view 扫描 block helper 和既有 MIR/ABI
+语义；该批次不代表兼容 mixin 的完整 MRO 迁移。目标静态检查通过，container integration `127 passed`，提交 `acd3caae`。
