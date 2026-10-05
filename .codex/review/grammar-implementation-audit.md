@@ -4379,3 +4379,8 @@ ref/cref/vref 二元运算的类型判断与错误边界已从通用 binop dispa
 变量、函数、class/protocol type-object 和 builtin name 的类型推导已从通用 expression dispatcher 隔离为独立职责，保留
 definite-assignment、`self` fallback 与错误诊断。目标静态检查全绿，HIR/adapter 回归 `183 passed / 31 subtests`，提交
 `b51d56ce`；剩余 HIR facade/session 解耦继续列为未完成。
+### 2026-10-05 PRE-010 HIR reflection expression inference
+
+反射表达式的 subject inference、exception binding/record 标记与 bool/int 结果类型已隔离为独立职责，`hasattr` 的 metadata
+边界得到明确。目标静态检查全绿，HIR/adapter 回归 `183 passed / 31 subtests`，提交 `1565c2a4`；剩余 HIR facade/session
+解耦继续列为未完成。

@@ -3748,3 +3748,8 @@ loop/HIR 精准回归 `174 passed`，提交 `f6078614`；TypeInferrer semantic s
 `_infer_expr` 的 name reference 分支已提取为 `_infer_name_ref_expr`，保留 generic type-object、redefined variable、`self`
 fallback、函数返回类型和 undefined-name 诊断。目标 compileall、Ruff、BasedPyright 全绿，HIR/adapter 回归 `183 passed /
 31 subtests`，提交 `b51d56ce`；TypeInferrer semantic session 解耦仍未完成。
+### 2026-10-05 PRE-010 HIR reflection expression inference
+
+`isinstance`、`type`、`hasattr` 的 subject、reflection metadata 和结果类型推导已隔离为 `_infer_reflection_expr`，并保持
+`hasattr` 不产生 exception reflection metadata。目标 compileall、Ruff、BasedPyright 全绿，HIR/adapter 回归 `183 passed /
+31 subtests`，提交 `1565c2a4`；TypeInferrer semantic session 解耦仍未完成。

@@ -6238,3 +6238,7 @@ compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，HIR/adapter
 解析提取为 `_infer_name_ref_expr`，保持 generic type-object、redefined variable、`self` fallback、function return type 和
 undefined-name 诊断语义。目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，HIR/adapter 回归
 `183 passed / 31 subtests`，提交 `b51d56ce`。HIR/TypeInferrer 完整 semantic session 仍未完成。
+2026-10-05 PRE-010 HIR reflection expression inference：将 `isinstance`、`type`、`hasattr` 的 subject inference、反射标记与
+结果类型推导提取为 `_infer_reflection_expr`，明确 `hasattr` 不写入 exception reflection metadata。目标 compileall、Ruff、
+BasedPyright `0 errors / 0 warnings / 0 notes`，HIR/adapter 回归 `183 passed / 31 subtests`，提交 `1565c2a4`。HIR/TypeInferrer
+完整 semantic session 与剩余 dispatcher 大方法仍未完成。
