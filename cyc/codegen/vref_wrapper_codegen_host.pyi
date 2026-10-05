@@ -28,9 +28,12 @@ class VrefWrapperCodegenHost(Protocol):
 
     _builder: object
     _callable_abi_metadata: MirCallableAbiMetadata
-    _func_cache: dict[str, object]
-    _hir_class_map: dict[str, HirClass]
-    _hir_protocol_map: dict[str, HirProtocol]
+    @property
+    def _func_cache(self) -> dict[str, object]: ...
+    @property
+    def _hir_class_map(self) -> dict[str, HirClass]: ...
+    @property
+    def _hir_protocol_map(self) -> dict[str, HirProtocol]: ...
     _int8: object
     _module_name: str
     _vref_type: object

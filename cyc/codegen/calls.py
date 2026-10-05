@@ -43,7 +43,8 @@ else:
 __all__: list[str] = ["CallCodegenMixin"]
 
 
-class CallCodegenMixin(
+# 组合 facade 的 host 由 composition root 提供。
+class CallCodegenMixin(  # pyright: ignore[reportImplicitAbstractClass]
     CallCodegenDispatchAndStringBuiltinsMixin,
     CallCodegenUtf8OperationsMixin,
     CallCodegenStringBuiltinsMixin,

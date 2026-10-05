@@ -4132,3 +4132,12 @@ Ruff、BasedPyright `0/0/0`，calls/callable ABI tests `210 passed / 36 subtests
 访问限制在最小的 dispatch contract 忽略点；不引入动态字段探测或 facade 自调用。MIR opcode 顺序、feature host 分派、
 TRAP/THROW/BITCAST 与 vref fallback 行为保持不变；目标 compileall、Ruff、BasedPyright `0/0/0`，EH dispatch structure
 `4 passed`。
+
+### 2026-10-05 PRE-004 composition state property contracts
+
+各 codegen host stub 对 `_class_types`、cache、HIR maps、vref/type-object descriptor 与 grounding 等共享 session 状态统一
+改为只读 property contract，使 `CodegenSessionFacade` 的 session-owned property 与 feature host 兼容；`llvm_gen.py` 保留
+composition root 对 function-entry per-function state 的单一、带中文原因的兼容忽略。目标 compileall、Ruff、BasedPyright
+`0/0/0`，codegen structure `65 passed / 129 subtests`。
+全量 codegen scan 仅剩生成的 `unicode_grapheme_data.py` 两条未知数据类型提示，按仓库约束不修改生成文件；手写 codegen
+模块为 `0 errors / 0 warnings`。

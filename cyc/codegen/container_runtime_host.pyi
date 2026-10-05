@@ -25,9 +25,12 @@ class ContainerRuntimeHost(Protocol):
     """声明 fragments 从 composite codegen 消费的 provider 与 feature capability。"""
 
     _builder: object
-    _class_types: dict[str, object]
-    _func_cache: dict[str, object]
-    _hir_class_map: dict[str, HirClass]
+    @property
+    def _class_types(self) -> dict[str, object]: ...
+    @property
+    def _func_cache(self) -> dict[str, object]: ...
+    @property
+    def _hir_class_map(self) -> dict[str, HirClass]: ...
     _int64: object
     _int32: object
     _int8: object

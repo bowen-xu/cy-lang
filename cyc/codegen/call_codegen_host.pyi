@@ -37,10 +37,14 @@ class CallCodegenHost(Protocol):
     """声明 calls fragments 从 composite codegen 消费的 IR 与 ABI 能力。"""
 
     _builder: object
-    _class_types: dict[str, object]
-    _func_cache: dict[str, object]
-    _global_strs: list[ContainerIRValueLike]
-    _grounding: GroundingSpace
+    @property
+    def _class_types(self) -> dict[str, object]: ...
+    @property
+    def _func_cache(self) -> dict[str, object]: ...
+    @property
+    def _global_strs(self) -> list[ContainerIRValueLike]: ...
+    @property
+    def _grounding(self) -> GroundingSpace: ...
     _int1: object
     _int8: object
     _int64: object

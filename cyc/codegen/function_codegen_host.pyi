@@ -26,17 +26,31 @@ type _NestedCallableAbis = tuple[tuple[str | None, ...] | None, ...]
 class FunctionCodegenHost(Protocol):
     """声明 fragments 从 composite codegen 消费的 provider、EH 与 value 能力。"""
 
-    _block_cache: dict[str, object]
+    @property
+    def _block_cache(self) -> dict[str, object]: ...
+    @_block_cache.setter
+    def _block_cache(self, value: dict[str, object]) -> None: ...
     _builder: object | None
-    _class_types: dict[str, object]
+    @property
+    def _class_types(self) -> dict[str, object]: ...
     _current_landing_blocks: dict[str, MirLandingPad]
     _current_mir_function: MirFunction | None
-    _func_cache: dict[str, object]
+    @property
+    def _func_cache(self) -> dict[str, object]: ...
     _int64: object
     _int8: object
-    _mir_var_cache: dict[int, object]
-    _unsigned_values: set[str]
-    _var_cache: dict[str, object]
+    @property
+    def _mir_var_cache(self) -> dict[int, object]: ...
+    @_mir_var_cache.setter
+    def _mir_var_cache(self, value: dict[int, object]) -> None: ...
+    @property
+    def _unsigned_values(self) -> set[str]: ...
+    @_unsigned_values.setter
+    def _unsigned_values(self, value: set[str]) -> None: ...
+    @property
+    def _var_cache(self) -> dict[str, object]: ...
+    @_var_cache.setter
+    def _var_cache(self, value: dict[str, object]) -> None: ...
     _void: object
 
     def _llvm_return_type_for_function(self, function: MirFunction) -> object: ...

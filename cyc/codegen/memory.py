@@ -16,7 +16,8 @@ from cyc.codegen.memory_tuple_copy import MemoryCodegenTupleCopyMixin
 __all__: list[str] = ["MemoryCodegenMixin"]
 
 
-class MemoryCodegenMixin(
+# 组合 facade 的 host 由 composition root 提供。
+class MemoryCodegenMixin(  # pyright: ignore[reportImplicitAbstractClass]
     MemoryCodegenDispatchAndAllocaMixin,
     MemoryCodegenStoreAndRetainMixin,
     MemoryCodegenTupleCopyMixin,

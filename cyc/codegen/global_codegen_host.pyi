@@ -13,7 +13,8 @@ class GlobalCodegenHost(Protocol):
     """声明 module global declaration 所需的 provider 能力。"""
 
     _global_var_cache: dict[str, object]
-    _var_cache: dict[str, object]
+    @property
+    def _var_cache(self) -> dict[str, object]: ...
 
     def _reset_global_var_cache(self) -> None: ...
 

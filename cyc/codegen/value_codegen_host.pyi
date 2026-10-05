@@ -11,11 +11,16 @@ __all__: list[str] = ["ValueCodegenHost"]
 
 class ValueCodegenHost(Protocol):
     _builder: object | None
-    _mir_var_cache: dict[int, object]
-    _var_cache: dict[str, object]
-    _func_cache: dict[str, object]
-    _hir_class_map: dict[str, HirClass]
-    _unsigned_values: set[str]
+    @property
+    def _mir_var_cache(self) -> dict[int, object]: ...
+    @property
+    def _var_cache(self) -> dict[str, object]: ...
+    @property
+    def _func_cache(self) -> dict[str, object]: ...
+    @property
+    def _hir_class_map(self) -> dict[str, HirClass]: ...
+    @property
+    def _unsigned_values(self) -> set[str]: ...
     _int64: object
     _int32: object
     _int8: object

@@ -21,8 +21,10 @@ __all__: list[str] = ["VariantCodegenHost"]
 class VariantCodegenHost(Protocol):
     """声明 fragments 从 composite codegen 消费的 provider 与 lifecycle 能力。"""
 
-    _class_types: dict[str, object]
-    _external_dependency_value_type_origins: dict[str, str]
+    @property
+    def _class_types(self) -> dict[str, object]: ...
+    @property
+    def _external_dependency_value_type_origins(self) -> dict[str, str]: ...
     _int64: object
     _int8: object
 

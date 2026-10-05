@@ -32,10 +32,12 @@ __all__: list[str] = ["EHCodegenHost"]
 class EHCodegenHost(Protocol):
     """声明 EH fragments 从 composite codegen 消费的 provider 与 ABI 能力。"""
 
-    _block_cache: dict[str, object]
+    @property
+    def _block_cache(self) -> dict[str, object]: ...
     _builder: object
     _extra_personality_functions: dict[str, str]
-    _func_cache: dict[str, object]
+    @property
+    def _func_cache(self) -> dict[str, object]: ...
     _int32: object
     _int8: object
     _int64: object

@@ -30,7 +30,8 @@ class LLVMTypeCodegenHost(Protocol):
     _str_type: object
     _vref_type: object
     _type_object_owned_result_type: object
-    _class_types: dict[str, object]
+    @property
+    def _class_types(self) -> dict[str, object]: ...
 
     def _struct_type(self, elements: Iterable[object]) -> object: ...
     def _ptr_to(self, typ: object) -> object: ...

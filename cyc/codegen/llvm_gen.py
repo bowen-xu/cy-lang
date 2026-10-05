@@ -68,7 +68,8 @@ from cyc.target_info import default_triple
 __all__: list[str] = ["LLVMCodeGen"]
 
 
-class LLVMCodeGen(  # pyright: ignore[reportIncompatibleMethodOverride]  # 组合根 host
+# 组合根提供 host；function-entry state 的属性由 session facade 暂存。
+class LLVMCodeGen(  # pyright: ignore[reportIncompatibleMethodOverride, reportIncompatibleVariableOverride]
     CodegenSessionFacade,
     ABC,
     LLVMInstructionDispatchMixin,
@@ -194,12 +195,14 @@ class LLVMCodeGen(  # pyright: ignore[reportIncompatibleMethodOverride]  # 组�
         self._module_state.external_dependency_value_type_origins = value
 
     @property
+    @override
     def _grounding(self) -> GroundingSpace:
         """返回当前 codegen session 的 grounding 空间。"""
 
         return self._session.grounding
 
     @_grounding.setter
+    @override
     def _grounding(self, value: GroundingSpace) -> None:
         self._session.grounding = value
 

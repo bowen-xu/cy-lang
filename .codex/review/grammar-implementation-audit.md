@@ -4626,6 +4626,12 @@ Protocol，直接使用公开 `ContainerRuntimeHost`；未修改 class callback 
 qualification 或 builder restoration。目标 compileall、Ruff、BasedPyright `0/0/0`，container runtime structure
 `9 passed / 15 subtests`。
 
+2026-10-05 PRE-004 composition state property contracts：各 codegen host stub 将共享 cache/HIR map/descriptor/grounding
+状态改为只读 property contract，和 `CodegenSessionFacade` 的 session-owned property 对齐；composition root 仅保留
+function-entry state 的有说明兼容边界。目标 compileall、Ruff、BasedPyright `0/0/0`，codegen structure
+`65 passed / 129 subtests`。
+全量 codegen scan 的两条剩余提示仅来自生成的 `unicode_grapheme_data.py`，未计入手写模块债务。
+
 2026-10-05 PRE-004 callable union thunk host contract：callable union thunk fragment 直接使用公开 `CallCodegenHost`，并
 补齐 tag dispatch/case call/argument coercion/payload extraction override；未修改 union tag decision、capture layout、
 class-value address adaptation 或 clean callable ABI。目标 compileall、Ruff、BasedPyright `0/0/0`，calls/callable ABI

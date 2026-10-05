@@ -25,7 +25,8 @@ class MemoryCodegenMixinBase(Protocol):
     _int32: object
     _int8: object
     _vref_type: object
-    _class_types: dict[str, object]
+    @property
+    def _class_types(self) -> dict[str, object]: ...
 
     def _emit_memory_instr(self, instruction: MirInstr) -> bool: ...
 

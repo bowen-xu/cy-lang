@@ -1,6 +1,6 @@
 """声明 object/array lifecycle fragments 消费的静态宿主能力。"""
 
-from typing import Protocol
+from typing import Protocol, override
 
 from cyc.codegen.container_cleanup_contracts import OwnedArrayDestructorMetadata
 from cyc.codegen.container_runtime_contracts import ContainerIRValueLike
@@ -16,8 +16,12 @@ __all__: list[str] = ["ObjectLifecycleCodegenHost"]
 class ObjectLifecycleCodegenHost(ContainerRuntimeHost, Protocol):
     """声明 class object 与 fixed-array lifetime lowering 所需的协作能力。"""
 
-    _class_types: dict[str, object]
-    _func_cache: dict[str, object]
+    @property
+    @override
+    def _class_types(self) -> dict[str, object]: ...
+    @property
+    @override
+    def _func_cache(self) -> dict[str, object]: ...
 
     def _emit_new_object(self, instr: object) -> None: ...
     def _emit_new_array(self, instr: object) -> None: ...

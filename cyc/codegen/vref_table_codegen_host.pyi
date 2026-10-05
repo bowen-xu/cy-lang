@@ -26,30 +26,43 @@ __all__: list[str] = ["VrefTableCodegenHost"]
 class VrefTableCodegenHost(VrefWrapperCodegenHost, Protocol):
     """声明 vref table fragments 从 composite codegen 消费的能力。"""
 
-    _block_cache: dict[str, object]
+    @property
+    def _block_cache(self) -> dict[str, object]: ...
     _builder: object
     _callable_abi_metadata: MirCallableAbiMetadata
-    _class_types: dict[str, object]
-    _func_cache: dict[str, object]
-    _hir_class_map: dict[str, HirClass]
-    _hir_protocol_map: dict[str, HirProtocol]
+    @property
+    def _class_types(self) -> dict[str, object]: ...
+    @property
+    @override
+    def _func_cache(self) -> dict[str, object]: ...
+    @property
+    @override
+    def _hir_class_map(self) -> dict[str, HirClass]: ...
+    @property
+    @override
+    def _hir_protocol_map(self) -> dict[str, HirProtocol]: ...
     _int8: object
     _int64: object
     _module_name: str
     _type_object_constructor_entry_type: object
-    _type_object_constructor_table_descriptors: dict[str, VrefTableIRValueLike]
+    @property
+    def _type_object_constructor_table_descriptors(self) -> dict[str, VrefTableIRValueLike]: ...
     _type_object_dispatch_table_descriptor_type: object
     _type_object_owned_result_type: object
     _type_object_result_layout_descriptor_type: object
-    _type_object_result_layout_descriptors: dict[str, VrefTableIRValueLike]
+    @property
+    def _type_object_result_layout_descriptors(self) -> dict[str, VrefTableIRValueLike]: ...
     _type_object_static_witness_entry_type: object
-    _type_object_static_witness_table_descriptors: dict[str, VrefTableIRValueLike]
+    @property
+    def _type_object_static_witness_table_descriptors(self) -> dict[str, VrefTableIRValueLike]: ...
     _interface_abi_module_manifest_type: object
     _vfn_ptr_type: object
     _void: object
     _vref_witness_descriptor_type: object
-    _vref_witness_descriptors: dict[str, VrefTableIRValueLike]
-    _vref_witness_lookup_entries: dict[tuple[int, int], object]
+    @property
+    def _vref_witness_descriptors(self) -> dict[str, VrefTableIRValueLike]: ...
+    @property
+    def _vref_witness_lookup_entries(self) -> dict[tuple[int, int], object]: ...
     _vref_witness_lookup_entry_type: object
     _vtable_type: object
 

@@ -28,7 +28,8 @@ else:
 __all__: list[str] = ["VariantCodegenMixin"]
 
 
-class VariantCodegenMixin(
+# 组合 facade 的 host 由 composition root 提供。
+class VariantCodegenMixin(  # pyright: ignore[reportImplicitAbstractClass]
     VariantCodegenConstructionAndAccessMixin,
     VariantCodegenAddressAndCopyMixin,
     VariantCodegenTupleLifecycleMixin,

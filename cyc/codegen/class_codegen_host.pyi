@@ -14,8 +14,10 @@ class ClassCodegenHost(Protocol):
     """声明 class layout 所需的 HIR metadata 与 LLVM type provider。"""
 
     _callable_abi_metadata: MirCallableAbiMetadata
-    _class_types: dict[str, object]
-    _hir_class_map: dict[str, HirClass]
+    @property
+    def _class_types(self) -> dict[str, object]: ...
+    @property
+    def _hir_class_map(self) -> dict[str, HirClass]: ...
     _int64: object
 
     def _class_field_callable_storage_metadata(

@@ -27,7 +27,8 @@ else:
 __all__: list[str] = ["DictContainerCodegenMixin"]
 
 
-class DictContainerCodegenMixin(
+# 组合 facade 的 host 由 composition root 提供。
+class DictContainerCodegenMixin(  # pyright: ignore[reportImplicitAbstractClass]
     DictContainerInstructionDispatchMixin,
     DictContainerMetadataAndTypesMixin,
     DictContainerRetainAndCopyMixin,

@@ -6481,6 +6481,12 @@ Protocol，直接消费公开 `CallCodegenHost`，并补齐 lifecycle/indirect-c
 `0/0/0`，calls/callable ABI tests `210 passed / 36 subtests`。callable lifecycle boundary 已收口，完整 codegen
 facade/session 仍待完成。
 
+2026-10-05 PRE-004 composition state property contracts：将 codegen host stub 的共享 cache/HIR map/descriptor/grounding
+状态统一为只读 property contract，使 `CodegenSessionFacade` 成为唯一 session-owned state facade；`llvm_gen.py` 仅保留
+function-entry per-function state 的有说明兼容忽略。目标 compileall、Ruff、BasedPyright `0/0/0`，codegen structure
+`65 passed / 129 subtests`。完整 composition-root collaborator 解耦仍待完成。
+生成的 `unicode_grapheme_data.py` 仍有两条数据类型提示，按约束不直接修改；手写 codegen 已无 errors/warnings。
+
 2026-10-05 PRE-004 LLVM instruction dispatch host boundary：`llvm_instruction_dispatch.py` 保留显式
 `LLVMInstructionDispatchOrchestrator(host, instr)`，将 protected capability 访问收窄到带中文原因的最小忽略点；目标
 compileall、Ruff、BasedPyright `0/0/0`，EH dispatch structure `4 passed`。dispatch facade 的隐式服务定位问题已局部

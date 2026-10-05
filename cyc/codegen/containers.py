@@ -25,7 +25,8 @@ from cyc.mir.ir import MirInstr, Opcode
 __all__: list[str] = ["ContainerCodegenMixin"]
 
 
-class ContainerCodegenMixin(
+# 组合 facade 的 host 由 composition root 提供。
+class ContainerCodegenMixin(  # pyright: ignore[reportImplicitAbstractClass]
     ContainerRuntimeUtilsMixin,
     ListContainerCodegenMixin,
     DictContainerCodegenMixin,

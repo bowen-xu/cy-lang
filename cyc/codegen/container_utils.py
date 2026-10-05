@@ -28,7 +28,8 @@ else:
 __all__: list[str] = ["ContainerRuntimeUtilsMixin"]
 
 
-class ContainerRuntimeUtilsMixin(
+# 组合 facade 的 host 由 composition root 提供。
+class ContainerRuntimeUtilsMixin(  # pyright: ignore[reportImplicitAbstractClass]
     ContainerRuntimeStorageAndMetadataMixin,
     ContainerRuntimeVariantHashMixin,
     ContainerRuntimeVariantEqualityMixin,
