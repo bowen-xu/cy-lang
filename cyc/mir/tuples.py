@@ -409,6 +409,36 @@ class TupleLoweringOrchestrator(TupleLoweringMixin):
 
     host: TupleLoweringHost
 
+    def const_bool_var(self, value: bool, name: str) -> MirVar:
+        """构造 tuple comparison 使用的布尔常量。"""
+
+        return self._const_bool_var(value, name)
+
+    def and_bool_vars(self, left: MirVar, right: MirVar, name: str) -> MirVar:
+        """合并 tuple comparison 的布尔与结果。"""
+
+        return self._and_bool_vars(left, right, name)
+
+    def or_bool_vars(self, left: MirVar, right: MirVar, name: str) -> MirVar:
+        """合并 tuple comparison 的布尔或结果。"""
+
+        return self._or_bool_vars(left, right, name)
+
+    def lower_tuple_operand_addr(self, expr: HirExpression) -> MirVar:
+        """取得 tuple comparison operand 地址。"""
+
+        return self._lower_tuple_operand_addr(expr)
+
+    def load_tuple_equality_elem(
+        self,
+        elem_addr: MirVar,
+        elem_type: HirType,
+        name: str,
+    ) -> MirVar:
+        """加载 tuple equality comparison 的元素值。"""
+
+        return self._load_tuple_equality_elem(elem_addr, elem_type, name)
+
     @property
     @override
     def _current_func(self) -> MirFunction:

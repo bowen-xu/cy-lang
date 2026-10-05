@@ -246,35 +246,22 @@ class MirLowerer(
     def _const_bool_var(self, value: bool, name: str) -> MirVar:
         """通过 tuple collaborator 创建当前函数的布尔常量变量。"""
 
-        return self._tuple_orchestrator._const_bool_var(  # pyright: ignore[reportPrivateUsage]  # 跨职责
-            value,
-            name,
-        )
+        return self._tuple_orchestrator.const_bool_var(value, name)
 
     def _and_bool_vars(self, left: MirVar, right: MirVar, name: str) -> MirVar:
         """通过 tuple collaborator 合并两个布尔变量。"""
 
-        return self._tuple_orchestrator._and_bool_vars(  # pyright: ignore[reportPrivateUsage]  # 跨职责
-            left,
-            right,
-            name,
-        )
+        return self._tuple_orchestrator.and_bool_vars(left, right, name)
 
     def _or_bool_vars(self, left: MirVar, right: MirVar, name: str) -> MirVar:
         """通过 tuple collaborator 合并两个布尔变量的或结果。"""
 
-        return self._tuple_orchestrator._or_bool_vars(  # pyright: ignore[reportPrivateUsage]  # 跨职责
-            left,
-            right,
-            name,
-        )
+        return self._tuple_orchestrator.or_bool_vars(left, right, name)
 
     def _lower_tuple_operand_addr(self, expr: HirExpression) -> MirVar:
         """通过 tuple collaborator 获取 tuple operand 地址。"""
 
-        return self._tuple_orchestrator._lower_tuple_operand_addr(  # pyright: ignore[reportPrivateUsage]  # 跨职责
-            expr
-        )
+        return self._tuple_orchestrator.lower_tuple_operand_addr(expr)
 
     def _load_tuple_equality_elem(
         self,
@@ -284,10 +271,8 @@ class MirLowerer(
     ) -> MirVar:
         """通过 tuple collaborator 加载 equality comparison 的元素值。"""
 
-        return self._tuple_orchestrator._load_tuple_equality_elem(  # pyright: ignore[reportPrivateUsage]  # 跨职责
-            elem_addr,
-            elem_type,
-            name,
+        return self._tuple_orchestrator.load_tuple_equality_elem(
+            elem_addr, elem_type, name
         )
 
     @override
