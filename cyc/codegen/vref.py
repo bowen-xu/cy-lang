@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Protocol, cast
+from typing import TYPE_CHECKING, Protocol, cast, override
 
 from cyc.codegen.container_runtime_contracts import (
     ContainerIRPhiLike,
@@ -68,6 +68,7 @@ if TYPE_CHECKING:
         ) -> int: ...
 
         def _emit_vref_construct(self, instr: MirInstr) -> None: ...
+        @override
         def _emit_type_object_owned_result_vref(self, instr: MirInstr) -> None: ...
         def _emit_vref_call(self, instr: MirInstr) -> None: ...
         def _emit_vref_type_check(
@@ -94,10 +95,10 @@ if TYPE_CHECKING:
         def _populate_vref_witness_lookup_candidates(self, target_name: str) -> None: ...
         def _adjust_class_pointer_by_type_id(
             self,
-            obj_ptr: object,
+            obj_ptr: VrefIRValueLike,
             actual_type_id: object,
             target_name: str,
-        ) -> object: ...
+        ) -> VrefIRValueLike: ...
         def _emit_vref_dynamic_call(
             self, instr: MirInstr, vref_value: object, meta: dict[str, object]
         ) -> None: ...
@@ -106,8 +107,8 @@ if TYPE_CHECKING:
         ) -> object: ...
         def _vref_table_type_id(self, vtable: object, *, name: str) -> object: ...
 
-    class _VrefCodegenHostBase:
-        """静态 root 不直接继承 vref capability Protocol。"""
+    class _VrefCodegenHostBase(_VrefCodegenHost, Protocol):
+        """让 vref mixin 在静态检查期直接继承其组合契约。"""
 
 else:
     _VrefCodegenHost = object
@@ -130,24 +131,37 @@ def _metadata_hir_type(meta: dict[str, object], key: str) -> HirType | None:
     raise TypeError(f"vref metadata {key!r} requires a HIR type")
 
 
+def _instruction_metadata(instr: MirInstr) -> dict[str, object]:
+    """读取 vref 指令的结构化 MIR metadata。"""
+
+    if instr.rhs is None or not isinstance(instr.rhs.value, dict):
+        return {}
+    # MIR operands intentionally carry opaque payloads; narrow that boundary once.
+    return cast(dict[str, object], instr.rhs.value)
+
+
 def _vref_call_arguments(meta: dict[str, object]) -> tuple[MirVar, ...]:
     """读取动态 vref 调用中已解析的 MIR 参数变量。"""
 
-    values = meta.get("args", ())
-    if not isinstance(values, (list, tuple)) or not all(
-        isinstance(value, MirVar) for value in values
-    ):
+    raw_values = meta.get("args", ())
+    if not isinstance(raw_values, (list, tuple)):
         raise TypeError("vref call args must contain MIR variables")
-    return cast(tuple[MirVar, ...], tuple(values))
+    values: tuple[object, ...] = tuple(
+        cast(list[object] | tuple[object, ...], raw_values)
+    )
+    if not all(isinstance(value, MirVar) for value in values):
+        raise TypeError("vref call args must contain MIR variables")
+    return cast(tuple[MirVar, ...], values)
 
 
-class VrefCodegenMixin(
+class VrefCodegenMixin(  # pyright: ignore[reportImplicitAbstractClass]
     VrefTableCodegenMixin,
     _VrefCodegenHostBase,
 ):
     """Lower MIR vref construction, dynamic calls, and unsafe casts."""
 
-    def _emit_vref_instr(self: _VrefCodegenHost, instr: MirInstr) -> bool:
+    @override
+    def _emit_vref_instr(self, instr: MirInstr) -> bool:
         if instr.opcode == Opcode.VREF_CONSTRUCT:
             self._emit_vref_construct(instr)
             return True
@@ -159,12 +173,11 @@ class VrefCodegenMixin(
             return True
         return False
 
-    def _emit_vref_construct(self: _VrefCodegenHost, instr: MirInstr) -> None:
+    @override
+    def _emit_vref_construct(self, instr: MirInstr) -> None:
         destination = mir_instruction_dest(instr)
         obj = self._get_operand(instr.lhs)
-        meta = (
-            instr.rhs.value if instr.rhs and isinstance(instr.rhs.value, dict) else {}
-        )
+        meta = _instruction_metadata(instr)
         target_name = self._type_name(_metadata_hir_type(meta, "target_type"))
         actual_name = (
             self._type_name(_metadata_hir_type(meta, "actual_type")) or target_name
@@ -178,14 +191,13 @@ class VrefCodegenMixin(
             value, obj_ptr, 0, name=f"{destination.name.strip('%')}_obj"
         )
         value = self._insert_value(value, vtable, 1, name=destination.name.strip("%"))
-        self._bind_mir_var(destination, value)
+        _ = self._bind_mir_var(destination, value)
 
-    def _emit_type_object_owned_result_vref(self: _VrefCodegenHost, instr: MirInstr) -> None:
+    @override
+    def _emit_type_object_owned_result_vref(self, instr: MirInstr) -> None:
         destination = mir_instruction_dest(instr)
         owned_result = self._get_operand(instr.lhs)
-        meta = (
-            instr.rhs.value if instr.rhs and isinstance(instr.rhs.value, dict) else {}
-        )
+        meta = _instruction_metadata(instr)
         target_name = self._type_name(_metadata_hir_type(meta, "target_type"))
         if target_name is None:
             raise TypeError("owned type-object result vref view requires target type")
@@ -213,13 +225,12 @@ class VrefCodegenMixin(
         value = self._insert_value(
             value, vtable_ptr, 1, name=destination.name.strip("%")
         )
-        self._bind_mir_var(destination, value)
+        _ = self._bind_mir_var(destination, value)
 
-    def _emit_vref_call(self: _VrefCodegenHost, instr: MirInstr) -> None:
+    @override
+    def _emit_vref_call(self, instr: MirInstr) -> None:
         vref_value = self._get_operand(instr.lhs)
-        meta = (
-            instr.rhs.value if instr.rhs and isinstance(instr.rhs.value, dict) else {}
-        )
+        meta = _instruction_metadata(instr)
         if "check_type_id" in meta or "check_type_ids" in meta:
             self._emit_vref_type_check(instr, vref_value, meta)
             return
@@ -238,8 +249,9 @@ class VrefCodegenMixin(
 
         self._emit_vref_dynamic_call(instr, vref_value, meta)
 
+    @override
     def _emit_vref_type_check(
-        self: _VrefCodegenHost, instr: MirInstr, vref_value: object, meta: dict[str, object]
+        self, instr: MirInstr, vref_value: object, meta: dict[str, object]
     ) -> None:
         destination = mir_instruction_dest(instr)
         obj_ptr = self._extract_value(vref_value, 0, name="vref_match_obj")
@@ -256,7 +268,7 @@ class VrefCodegenMixin(
         load_block = self._append_basic_block(fn, "vref_match_type_load")
         done_block = self._append_basic_block(fn, "vref_match_type_done")
         current = self._current_block()
-        self._cbranch(has_ref, load_block, done_block)
+        _ = self._cbranch(has_ref, load_block, done_block)
 
         self._position_at_end(load_block)
         vtable = self._load(vtable_ptr, name="vref_match_table_value")
@@ -265,17 +277,18 @@ class VrefCodegenMixin(
         if expected_type_ids is None:
             expected_type_ids = [meta["check_type_id"]]
         is_match = self._vref_type_id_match(actual_type_id, expected_type_ids)
-        self._branch(done_block)
+        _ = self._branch(done_block)
         load_block = self._current_block()
 
         self._position_at_end(done_block)
         result = self._phi(self._int1, name=destination.name.strip("%"))
         result.add_incoming(self._const_i1(False), current)
         result.add_incoming(is_match, load_block)
-        self._bind_mir_var(destination, result)
+        _ = self._bind_mir_var(destination, result)
 
+    @override
     def _emit_vref_extract_type_id(
-        self: _VrefCodegenHost, instr: MirInstr, vref_value: object
+        self, instr: MirInstr, vref_value: object
     ) -> None:
         destination = mir_instruction_dest(instr)
         obj_ptr = self._extract_value(vref_value, 0, name="vref_type_obj")
@@ -286,22 +299,24 @@ class VrefCodegenMixin(
         actual_type_id = self._vref_table_type_id(
             vtable, name=destination.name.strip("%")
         )
-        self._bind_mir_var(destination, actual_type_id)
+        _ = self._bind_mir_var(destination, actual_type_id)
 
+    @override
     def _emit_vref_extract_raw_object(
-        self: _VrefCodegenHost, instr: MirInstr, vref_value: object
+        self, instr: MirInstr, vref_value: object
     ) -> None:
         destination = mir_instruction_dest(instr)
         obj_ptr = self._extract_value(vref_value, 0, name=destination.name.strip("%"))
         vtable_ptr = self._extract_value(vref_value, 1, name="vref_obj_table")
         self._trap_if_null(obj_ptr, "null_vref_obj")
         self._trap_if_null(vtable_ptr, "null_vref_table")
-        self._bind_mir_var(
+        _ = self._bind_mir_var(
             destination, self._coerce_value_to_type(obj_ptr, self._ptr_to(self._int8))
         )
 
+    @override
     def _emit_vref_method_ptr(
-        self: _VrefCodegenHost, instr: MirInstr, vref_value: object, meta: dict[str, object]
+        self, instr: MirInstr, vref_value: object, meta: dict[str, object]
     ) -> None:
         method = meta.get("method")
         clean_abi = meta.get("vref_abi") == "clean"
@@ -330,10 +345,11 @@ class VrefCodegenMixin(
         fn = self._bitcast(
             erased_fn, self._ptr_to(concrete_fn_type), name=destination.name.strip("%")
         )
-        self._bind_mir_var(destination, fn)
+        _ = self._bind_mir_var(destination, fn)
 
+    @override
     def _emit_vref_extract_object(
-        self: _VrefCodegenHost, instr: MirInstr, vref_value: object, meta: dict[str, object]
+        self, instr: MirInstr, vref_value: object, meta: dict[str, object]
     ) -> None:
         destination = mir_instruction_dest(instr)
         obj_ptr = self._extract_value(vref_value, 0, name=destination.name.strip("%"))
@@ -360,17 +376,19 @@ class VrefCodegenMixin(
                 obj_ptr, actual_type_id, target_name
             )
         target_type = self._llvm_type_for_mir_var(destination)
-        self._bind_mir_var(
+        _ = self._bind_mir_var(
             destination,
             self._coerce_value_to_type(obj_ptr, target_type),
         )
 
+    @override
     def _vref_type_id_match(
-        self: _VrefCodegenHost, actual_type_id: object, expected_type_ids: object
+        self, actual_type_id: object, expected_type_ids: object
     ) -> object:
         if not isinstance(expected_type_ids, (list, tuple)):
             raise TypeError("vref expected type ids must be a sequence")
-        expected = [int(type_id) for type_id in expected_type_ids]
+        raw_type_ids = cast(list[int] | tuple[int, ...], expected_type_ids)
+        expected = [int(type_id) for type_id in raw_type_ids]
         if not expected:
             return self._const_i1(False)
         result = self._icmp_unsigned(
@@ -389,8 +407,9 @@ class VrefCodegenMixin(
             result = self._or_(result, next_match, name="vref_cast_type_match_any")
         return result
 
+    @override
     def _vtable_pointer_for_target_and_type_id(
-        self: _VrefCodegenHost, target_name: str, actual_type_id: object
+        self, target_name: str, actual_type_id: object
     ) -> object:
         self._populate_vref_witness_lookup_candidates(target_name)
         vtable_ptr_type = self._ptr_to(self._vtable_type)
@@ -403,9 +422,9 @@ class VrefCodegenMixin(
         )
         entry_count = self._load(count_global, name="vref_witness_lookup_count")
         result_slot = self._alloca(vtable_ptr_type, name="vref_witness_lookup_result")
-        self._store(self._null(vtable_ptr_type), result_slot)
+        _ = self._store(self._null(vtable_ptr_type), result_slot)
         index_slot = self._alloca(self._int64, name="vref_witness_lookup_index")
-        self._store(self._const_i64(0), index_slot)
+        _ = self._store(self._const_i64(0), index_slot)
 
         fn = self._current_function()
         scan_block = self._append_basic_block(fn, "vref_witness_lookup_scan")
@@ -414,14 +433,14 @@ class VrefCodegenMixin(
         found_block = self._append_basic_block(fn, "vref_witness_lookup_found")
         trap_block = self._append_basic_block(fn, "bad_type_object_owned_result_vref")
         done_block = self._append_basic_block(fn, "vref_witness_lookup_done")
-        self._branch(scan_block)
+        _ = self._branch(scan_block)
 
         self._position_at_end(scan_block)
         index = self._load(index_slot, name="vref_witness_lookup_index_value")
         has_entry = self._icmp_unsigned(
             "<", index, entry_count, name="vref_witness_lookup_has_entry"
         )
-        self._cbranch(has_entry, check_block, trap_block)
+        _ = self._cbranch(has_entry, check_block, trap_block)
 
         self._position_at_end(check_block)
         entry_ptr = self._gep(entries, [index], name="vref_witness_lookup_entry")
@@ -448,43 +467,45 @@ class VrefCodegenMixin(
             name="vref_witness_lookup_actual_match",
         )
         match = self._and_(target_match, actual_match, name="vref_witness_lookup_match")
-        self._cbranch(match, found_block, next_block)
+        _ = self._cbranch(match, found_block, next_block)
 
         self._position_at_end(next_block)
         next_index = self._add(
             index, self._const_i64(1), name="vref_witness_lookup_next_index"
         )
-        self._store(next_index, index_slot)
-        self._branch(scan_block)
+        _ = self._store(next_index, index_slot)
+        _ = self._branch(scan_block)
 
         self._position_at_end(found_block)
-        self._store(entry_vtable, result_slot)
-        self._branch(done_block)
+        _ = self._store(entry_vtable, result_slot)
+        _ = self._branch(done_block)
 
         self._position_at_end(trap_block)
         panic = self._get_global("cy_panic_null_ref")
-        self._call(panic, [])
-        self._unreachable()
+        _ = self._call(panic, [])
+        _ = self._unreachable()
 
         self._position_at_end(done_block)
         return self._load(result_slot, name=f"owned_result_vref_{target_name}_table")
 
-    def _populate_vref_witness_lookup_candidates(self: _VrefCodegenHost, target_name: str) -> None:
+    @override
+    def _populate_vref_witness_lookup_candidates(self, target_name: str) -> None:
         for actual_name in sorted(self._hir_class_map):
             try:
-                self._vtable_pointer(target_name, actual_name)
+                _ = self._vtable_pointer(target_name, actual_name)
             except (KeyError, TypeError, ValueError):
                 continue
 
+    @override
     def _adjust_class_pointer_by_type_id(
-        self: _VrefCodegenHost,
-        ptr: VrefIRValueLike,
+        self,
+        obj_ptr: VrefIRValueLike,
         actual_type_id: object,
         target_name: str | None,
     ) -> VrefIRValueLike:
         if target_name is None or target_name not in self._hir_class_map:
-            return ptr
-        result = self._coerce_value_to_type(ptr, self._ptr_to(self._int8))
+            return obj_ptr
+        result = self._coerce_value_to_type(obj_ptr, self._ptr_to(self._int8))
         for actual_name in sorted(self._hir_class_map):
             if (
                 self._class_pointer_adjustment_byte_offset(
@@ -494,7 +515,7 @@ class VrefCodegenMixin(
                 == 0
             ):
                 continue
-            adjusted = self._adjust_class_pointer(ptr, actual_name, target_name)
+            adjusted = self._adjust_class_pointer(obj_ptr, actual_name, target_name)
             adjusted = self._coerce_value_to_type(adjusted, self._ptr_to(self._int8))
             matches_actual = self._icmp_unsigned(
                 "==",
@@ -507,8 +528,9 @@ class VrefCodegenMixin(
             )
         return result
 
+    @override
     def _emit_vref_dynamic_call(
-        self: _VrefCodegenHost, instr: MirInstr, vref_value: object, meta: dict[str, object]
+        self, instr: MirInstr, vref_value: object, meta: dict[str, object]
     ) -> None:
         method = meta.get("method")
         call_args = _vref_call_arguments(meta)
@@ -567,15 +589,16 @@ class VrefCodegenMixin(
                 arg = self._coerce_value_to_type(arg, concrete_arg_types[idx + 1])
             args.append(arg)
         if self._is_void_type(self._function_type_return_type(concrete_fn_type)):
-            self._call(fn, args)
+            _ = self._call(fn, args)
         else:
             destination = mir_instruction_dest(instr)
             result = self._call(fn, args, name=destination.name.strip("%"))
-            self._bind_mir_var(destination, result)
+            _ = self._bind_mir_var(destination, result)
             self._mark_unsigned(result, required_mir_var_hir_type(destination))
 
+    @override
     def _vref_table_slots(
-        self: _VrefCodegenHost, vtable_ptr: object, *, clean: bool, name: str
+        self, vtable_ptr: object, *, clean: bool, name: str
     ) -> object:
         vtable_ptr = self._bitcast(
             vtable_ptr, self._ptr_to(self._vtable_type), name=f"{name}_table_ptr"
@@ -586,5 +609,6 @@ class VrefCodegenMixin(
             slots, self._ptr_to(self._vfn_ptr_type), name=f"{name}_ptr"
         )
 
-    def _vref_table_type_id(self: _VrefCodegenHost, vtable: object, *, name: str) -> object:
+    @override
+    def _vref_table_type_id(self, vtable: object, *, name: str) -> object:
         return self._extract_value(vtable, 3, name=name)

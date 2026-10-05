@@ -6441,3 +6441,8 @@ StopIteration/method/callable/summary 精准回归 `540 passed / 303 subtests`�
 入口已显式收窄，并消费 object/array lifecycle 的 store、bind、constructor/destructor/deallocation builder 结果；
 目标 compileall、Ruff、BasedPyright `0/0/0`，value codegen structure `16 passed / 18 subtests`。该局部类型边界已
 收口，但 MirLowerer/LLVMCodeGen 的完整 session、facade 与职责闭包仍待完成。
+
+2026-10-05 PRE-002 vref host contract/result boundary：`cyc/codegen/vref.py` 已直接消费静态 `_VrefCodegenHost`
+contract，补齐 override/参数边界、metadata/argument 收窄，并显式消费 witness lookup 与 dynamic-call builder 结果；
+目标 compileall、Ruff、BasedPyright `0/0/0`，vref/callable-storage 精准回归 `210 passed / 25 subtests`。该局部
+vref feature boundary 已收口，但 LLVMCodeGen 完整 facade/session 与职责闭包仍待完成。

@@ -4024,3 +4024,11 @@ store、bind、constructor/destructor 和 deallocation builder 结果。对象�
 callable-storage ABI 与 runtime ABI 均保持不变；目标 compileall、Ruff、BasedPyright 均为 `0/0/0`，value codegen
 structure 回归 `16 passed / 18 subtests`。该批仅收口对象生命周期 feature 的类型边界，MirLowerer/LLVMCodeGen 完整
 session 与 facade 解耦仍列为未完成。
+
+### 2026-10-05 PRE-002 vref host contract/result boundary
+
+`cyc/codegen/vref.py` 让 vref collaborator 在静态检查期直接消费 `_VrefCodegenHost` contract，补齐 override 与
+参数协变边界；vref MIR metadata/argument payload 显式收窄，并显式消费 witness lookup、branch/store/call/bind 等
+builder 返回值。vref construction、type check/extract、dynamic clean ABI call、witness table lookup 与 pointer
+adjustment 语义保持不变；目标 compileall、Ruff、BasedPyright `0/0/0`，vref/callable-storage 精准回归 `210 passed /
+25 subtests`。该批未宣称 LLVMCodeGen 完整 facade/session 解耦完成。
