@@ -72,8 +72,7 @@ from cyc.mir.contains_calls import (
 )
 from cyc.mir.control_flow import ControlFlowLoweringMixin
 from cyc.mir.dict_view_membership import (
-    DictViewMembershipLoweringMixin,
-    lower_dict_view_membership,
+    DictViewMembershipLoweringOrchestrator,
 )
 from cyc.mir.dict_views import DictViewLoweringMixin
 from cyc.mir.exception_lowering_state import MirExceptionLoweringState
@@ -149,7 +148,6 @@ class MirLowerer(
     AssignmentLoweringMixin,
     CleanupLoweringMixin,
     ControlFlowLoweringMixin,
-    DictViewMembershipLoweringMixin,
     DictViewLoweringMixin,
     ExceptionLoweringMixin,
     CallExpressionLoweringMixin,
@@ -183,6 +181,7 @@ class MirLowerer(
     _aggregate_return_orchestrator: AggregateReturnLoweringOrchestrator
     _function_param_orchestrator: FunctionParamLoweringOrchestrator
     _list_membership_orchestrator: ListMembershipLoweringOrchestrator
+    _dict_view_membership_orchestrator: DictViewMembershipLoweringOrchestrator
 
     def _lower_array_membership(
         self,
@@ -225,8 +224,7 @@ class MirLowerer(
     ) -> MirVar:
         """通过显式 dict-view collaborator lower membership。"""
 
-        host = cast(FunctionLoweringHost, cast(object, self))
-        return lower_dict_view_membership(host, expr, needle_expr)
+        return self._dict_view_membership_orchestrator.lower(expr, needle_expr)
 
     @override
     def _lower_membership_expr(
@@ -563,6 +561,9 @@ class MirLowerer(
         )
         self._list_membership_orchestrator = ListMembershipLoweringOrchestrator(
             cast(ListMembershipLoweringHost, cast(object, self))
+        )
+        self._dict_view_membership_orchestrator = DictViewMembershipLoweringOrchestrator(
+            cast(FunctionLoweringHost, cast(object, self))
         )
         # HIR 已完成语义解析后 effect 不再变化；按 function identity 缓存根查询，
         # 避免 eligibility 与各 lowering consumer 重复遍历同一调用图。

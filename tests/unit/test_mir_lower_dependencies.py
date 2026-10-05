@@ -9,6 +9,10 @@ from pathlib import Path
 from typing import Final, cast
 from unittest.mock import patch
 
+from cyc.mir.dict_view_membership import (
+    DictViewMembershipLoweringMixin,
+    DictViewMembershipLoweringOrchestrator,
+)
 from cyc.mir.lower import MirLowerer
 from cyc.mir.lower_host import LoweringHost
 from cyc.mir.lowering_module_session import MirLoweringModuleSession
@@ -153,6 +157,16 @@ class MirLowerDependencyTests(unittest.TestCase):
                 "_prepare_callable_return_value",
                 "_prepare_tuple_return_value",
             }.issubset(vars(MirLowerer))
+        )
+
+    def test_membership_scans_are_owned_by_explicit_orchestrators(self) -> None:
+        """membership scan mixins should not remain in the root MRO."""
+
+        lowerer = cast(Callable[[], MirLowerer], MirLowerer)()
+        self.assertNotIn(DictViewMembershipLoweringMixin, MirLowerer.__mro__)
+        self.assertIsInstance(
+            lowerer._dict_view_membership_orchestrator,  # pyright: ignore[reportPrivateUsage]  # owner contract
+            DictViewMembershipLoweringOrchestrator,
         )
 
     def test_module_declaration_indexes_are_owned_by_session(self) -> None:

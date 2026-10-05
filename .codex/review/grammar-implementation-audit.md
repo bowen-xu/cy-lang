@@ -4668,3 +4668,9 @@ BasedPyright `0 errors / 0 warnings / 0 notes`，受影响 codegen/MIR cleanup/E
 比较、cleanup/ownership 与 ABI metadata 保持不变。目标 compileall、Ruff 通过，MIR lower dependency/EH/expression 回归
 `160 passed / 21 subtests`；目标文件 BasedPyright 已收口为 `0 errors / 0 warnings / 0 notes`。该局部收口不等价于全仓
 手写 Python 类型门禁完成，剩余 composition-root 和其他 lowering family 仍列为待办。
+
+2026-10-05 PRE-004 dict-view membership composition-root dispatch：`DictViewMembershipLoweringMixin` 已从
+`MirLowerer` 直接继承链移出，改由 `DictViewMembershipLoweringOrchestrator(host)` 持有 values/items scan；root 只保留
+窄 wrapper，并补充 MRO/owner 结构门禁。未修改 dict-view block CFG、key/value comparison、tuple address materialization、
+cleanup 或 ABI metadata。目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，membership/TypeFlow 精准
+回归 `86 passed`。

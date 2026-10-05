@@ -27,6 +27,11 @@
 > expression 回归 `160 passed / 21 subtests`；目标文件 BasedPyright 已收口为 `0 errors / 0 warnings / 0 notes`。其余
 > lowering family 仍待迁移，全量手写 Python warning 门禁仍未完成。
 
+> dict-view membership composition-root 批次继续收口：`DictViewMembershipLoweringMixin` 已从 `MirLowerer` 继承链移出，
+> 由 `DictViewMembershipLoweringOrchestrator(host)` 持有扫描实现；root 只保留窄 wrapper，并补充 MRO/owner 结构门禁。
+> compileall、Ruff、目标 BasedPyright `0 errors / 0 warnings / 0 notes`，membership/TypeFlow 精准回归 `86 passed`；其余
+> dict-view loop/lifecycle 与 lowering family 仍待迁移。
+
 > 当前核对快照（2026-10-05，semantic-root typing batch 后）：实际勾选条目 `306 / 313`
 > （约 `97.8%`），剩余 7 项集中在 `cyc/` 余下签名/Unknown、TypeInferrer/MirLowerer/LLVMCodeGen
 > 的完整职责闭包、facade 自调用边界、tools lifecycle 拆分和手写 Python 全量 BasedPyright 门禁。

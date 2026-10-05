@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import cast
 
 from cyc.hir.nodes import (
@@ -13,10 +14,11 @@ from cyc.hir.nodes import (
 )
 from cyc.mir.dict_view_membership_contract import DictViewMembershipBlocks
 from cyc.mir.function_host import FunctionLoweringHost
-from cyc.mir.ir import MirBasicBlock, MirInstr, MirOperand, MirVar, Opcode
+from cyc.mir.ir import MirBasicBlock, MirFunction, MirInstr, MirOperand, MirVar, Opcode
 
 __all__: list[str] = [
     "DictViewMembershipLoweringMixin",
+    "DictViewMembershipLoweringOrchestrator",
     "lower_dict_view_membership",
 ]
 
@@ -444,3 +446,111 @@ class DictViewMembershipLoweringMixin:
             )
         )
         return value
+
+
+@dataclass(slots=True)
+class DictViewMembershipLoweringOrchestrator(DictViewMembershipLoweringMixin):
+    """拥有 dict view membership scan，并转发窄 lowering host 能力。"""
+
+    host: FunctionLoweringHost
+
+    @property
+    def _current_func(self) -> MirFunction:
+        return self.host._current_func
+
+    @property
+    def _current_block(self) -> MirBasicBlock:
+        return self.host._current_block
+
+    @_current_block.setter
+    def _current_block(self, value: MirBasicBlock) -> None:
+        self.host._current_block = value
+
+    def _set_current_block(self, block: MirBasicBlock) -> None:
+        # 通过窄 host contract 切换当前 block。
+        self.host._set_current_block(
+            block
+        )
+
+    def _canonical_type(self, typ: HirType | None) -> HirType | None:
+        return self.host._canonical_type(
+            typ
+        )
+
+    def _dict_view_key_type(self, view_type: HirUnresolvedType) -> HirType:
+        return self.host._dict_view_key_type(
+            view_type
+        )
+
+    def _dict_view_value_type(self, view_type: HirUnresolvedType) -> HirType:
+        return self.host._dict_view_value_type(
+            view_type
+        )
+
+    def _is_dict_view_type(self, typ: HirType | None) -> bool:
+        return self.host._is_dict_view_type(
+            typ
+        )
+
+    def _is_lowerable_lvalue_expr(self, expression: HirExpression) -> bool:
+        return self.host._is_lowerable_lvalue_expr(
+            expression
+        )
+
+    def _lower_expr(
+        self, expression: HirExpression
+    ) -> tuple[MirVar, HirType | None]:
+        return self.host._lower_expr(
+            expression
+        )
+
+    def _lower_lvalue_addr(self, expression: HirExpression) -> MirVar:
+        return self.host._lower_lvalue_addr(
+            expression
+        )
+
+    def _lower_dict_view_source(self, expr: HirExpression) -> MirVar:
+        return self.host._lower_dict_view_source(
+            expr
+        )
+
+    def _tuple_elem_addr(
+        self,
+        tuple_var: MirVar,
+        elem_type: HirType,
+        index: int,
+        name: str,
+    ) -> MirVar:
+        return self.host._tuple_elem_addr(
+            tuple_var, elem_type, index, name
+        )
+
+    def _zero_value(self, function: MirFunction, value_type: HirType | None) -> MirVar:
+        return self.host._zero_value(
+            function, value_type
+        )
+
+    def _lower_dict_view_key(
+        self, dict_var: MirVar, key_type: HirType, idx_val: MirVar
+    ) -> MirVar:
+        return self.host._lower_dict_view_key(
+            dict_var, key_type, idx_val
+        )
+
+    def _lower_dict_view_value(
+        self, dict_var: MirVar, value_type: HirType, idx_val: MirVar
+    ) -> MirVar:
+        return self.host._lower_dict_view_value(
+            dict_var, value_type, idx_val
+        )
+
+    def lower(
+        self,
+        expr: HirExpression,
+        needle_expr: HirExpression,
+    ) -> MirVar:
+        """降低 dict view membership，并保持 root 只负责显式 dispatch。"""
+
+        return lower_dict_view_membership(
+            cast(FunctionLoweringHost, cast(object, self)), expr, needle_expr
+        )

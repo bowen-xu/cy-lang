@@ -4161,3 +4161,11 @@ strict 为 `613 modules / 0 findings`，目标 codegen BasedPyright `0 errors / 
 `_lower_list_membership` 显式 dispatch。list CFG、元素比较、cleanup/ownership 和 ABI metadata 行为保持不变；目标
 compileall、Ruff 通过，MIR lower dependency/EH/expression 回归 `160 passed / 21 subtests`；目标文件 BasedPyright
 `0 errors / 0 warnings / 0 notes`。其他 lowering family 仍待迁移，全量手写 Python warning 门禁仍未完成。
+
+### 2026-10-05 PRE-004 dict-view membership composition-root dispatch
+
+`DictViewMembershipLoweringMixin` 已从 `MirLowerer` 的直接继承链移出，改由
+`DictViewMembershipLoweringOrchestrator(host)` 持有 values/items scan；root 仅保留窄 wrapper，并新增 owner/MRO 结构门禁。
+dict view 的 block CFG、key/value comparison、tuple address materialization、cleanup 与 ABI metadata 行为保持不变。目标
+compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，membership/TypeFlow 精准回归 `86 passed`。dict-view
+loop/lifecycle 与其他 lowering family 仍列为未完成。
