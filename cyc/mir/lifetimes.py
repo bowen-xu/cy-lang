@@ -621,11 +621,13 @@ class LifetimeLoweringOrchestrator:
     def lower_del(self, stmt: HirDel) -> None:
         """降低 ``del`` 语句并保留旧 lifetime 实现作为兼容内核。"""
 
-        host = cast(LifetimeLoweringMixin, cast(object, self.host))
-        host.lower_del(stmt)
+        LifetimeLoweringMixin._lower_del(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportPrivateUsage]  # 兼容 lifetime mixin 的窄 host contract
+            self.host, stmt
+        )
 
     def lower_new_expr(self, expr: HirNewExpr) -> ExpressionLoweringResult:
         """降低 ``new`` 表达式并保留旧 lifetime 实现作为兼容内核。"""
 
-        host = cast(LifetimeLoweringMixin, cast(object, self.host))
-        return host.lower_new_expr(expr)
+        return LifetimeLoweringMixin._lower_new_expr(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportUnknownVariableType, reportPrivateUsage]  # 兼容 lifetime mixin 的窄 host contract
+            self.host, expr
+        )
