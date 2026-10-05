@@ -1495,6 +1495,11 @@ effect joins、delete sets 和 ownership facts。compileall、Ruff、coding-stan
 `2335 passed / 383 subtests`；summary effect extraction、PRE-004 composition-root/session 解耦和 PRE-013 最终全量门禁
 仍未完成。
 
+2026-10-06 PRE-002 MIR override contract micro-batch：为 dict-view iterator/value、array allocation、list index loop、loop
+orchestration 和 exception host stub 补齐 `@override`，消除 10 条 implicit-override 静态警告。该批次仅强化语法单元间的
+host Protocol 继承声明，compileall/Ruff 通过，目标 BasedPyright 保持 0 errors，MIR dependency/capability/cleanup/EH
+精准回归 `30 passed / 44 subtests`；不改变 lowering CFG、cleanup、payload ownership、MIR/LLVM ABI 或 LLJIT/native IR。
+
 2026-10-05 PRE-002 MIR tuple metadata typing：tuple loop/subscript 的 callable-storage child ABI 列表已声明显式元素类型，
 消除 10 条 Unknown 类型诊断；compileall、Ruff、目标 BasedPyright error gate 与 `171 passed / 21 subtests` 的 MIR 精准
 回归通过。payload ownership、CFG、MIR/LLVM ABI 保持不变；其余 MIR protected-use、composition-root/session 与 PRE-013

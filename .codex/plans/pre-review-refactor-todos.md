@@ -4,6 +4,11 @@
 > （98.4%），剩余 5 项仍是 `cyc/` 签名/Unknown、MirLowerer 完整 session、composition-root facade、职责闭包边界和
 > 手写 Python 全量 BasedPyright 门禁。手写 codegen 当前为 `0 errors / 0 warnings`；生成 Unicode 数据的两条提示不计入。
 
+> 2026-10-06 MIR override contract micro-batch：为 dict-view iterator/value、array allocation、list index loop、loop
+> orchestration 与 exception host stub 补齐缺失的 `@override` 声明；目标 compileall、Ruff 通过，目标 BasedPyright 保持
+> `0 errors`，并消除 10 条 `reportImplicitOverride`。相关 MIR dependency/capability/cleanup/EH 精准回归为 `30 passed /
+> 44 subtests`。这只是静态 contract 收口，不等价于完成 MirLowerer session 迁移或全仓 `0 warnings` 门禁。
+
 > 追加验证快照（2026-10-05）：全量 `tests/unit` 首次长跑在 `1922 passed / 1367 subtests` 后，命中
 > `test_mir_lower_dependencies` 对 `cyc/mir/lower.py` 中五处 tuple collaborator 私有调用的结构门禁；已将这些调用提升为
 > `TupleLoweringOrchestrator` 的公开职责方法，移除 root 中的 pyright suppression。目标 compileall、Ruff、BasedPyright、

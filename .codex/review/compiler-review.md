@@ -4318,6 +4318,14 @@ tools gate Ruff/BasedPyright `0/0/0`，相关 gate 精准回归 `9 passed / 52 s
 全部是 `line-too-long`。三大 composition root 完整 session/collaborator 迁移、`cyc/` 全量类型债务和 PRE-013 最终门禁
 仍未完成。
 
+### 2026-10-06 PRE-002 MIR override contract micro-batch
+
+为 dict-view iterator/value、array allocation、list index loop、loop orchestration 和 exception host stub 补齐缺失的
+`@override` 声明，保持现有 Protocol/host 边界，不改变 lowering CFG、cleanup、payload ownership、MIR/LLVM ABI 或
+LLJIT/native IR。目标 compileall、Ruff 通过，目标 BasedPyright 保持 `0 errors`，并消除 10 条
+`reportImplicitOverride`；MIR dependency/capability/cleanup/EH 精准回归 `30 passed / 44 subtests`。全仓 MIR protected-use
+warning、完整 MirLowerer session/collaborator 迁移和 PRE-013 最终长测仍未完成。
+
 ### 2026-10-05 PRE-001 strict line-width closure
 
 审计器对代码前缀不超过 100、窄化且有中文原因的工具忽略指令采用不可拆分内容例外；宽泛或无原因的 ignore 仍严格报错。
