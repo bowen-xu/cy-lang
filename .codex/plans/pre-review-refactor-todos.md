@@ -40,6 +40,8 @@
 
 > 追加快照（2026-10-05）：`tools/compiler_gate_blockers.py` 已将剩余 track 的 evidence preparation 与单 track blocker materialization 分为 `_build_remaining_track_specs`、`_build_track_evidence`；公开 `build_remaining_track_evidence` 降至 23 行，保持 blocker status/label、missing-pattern 和 completion matrix 语义。目标 compileall、Ruff、BasedPyright `0/0/0`，与 combine gate 精准回归 `31 passed / 20 subtests`，提交 `35696061`。tools gate lifecycle 分层仍需继续复核，整体待办仍为 `302 / 310`。
 
+> 追加快照（2026-10-05）：TypeFlow expression dispatch 已将 literal/pattern 与 access/name/type-literal 两组真实职责抽为 `_infer_literal_or_pattern_expression`、`_infer_access_expression`，唯一 `infer_expr` 分派入口降至 68 行；保持 unreachable、literal/pattern、new/access/ref、operator、call 分派顺序。目标 compileall、Ruff、BasedPyright `0/0/0`，精准回归 `1123 passed / 359 subtests`，TypeFlow 全量 `2129 passed / 383 subtests`，提交 `2841974e`。TypeFlow summary/builtin 总项仍未全部关闭，整体待办仍为 `302 / 310`。
+
 > 收口修正（2026-10-05）：调用展开计数器已改为显式 host collaborator，移除一处 pyright suppression；TypeFlow 方法依赖测试已对齐解耦后的非空图契约。两项精准回归 `12 passed / 42 subtests`，但最终全量门禁仍未完成。
 
 > MIR 批次进展（2026-10-05）：`MirLowerer` 已将四个已有 orchestrator 从兼容 mixin 继承链中提升为稳定协作者，root 仅保留显式 dispatch；MIR 全族 `281 passed / 247 subtests`，但 cleanup/EH/callable 等其余 lowering mixin 仍未完成全面迁移。

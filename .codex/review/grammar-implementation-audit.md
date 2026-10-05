@@ -4282,6 +4282,13 @@ numeric/type-object/ilist/ref upcast、owned/ref、callable/generic-callable、u
 目标静态检查全绿，精准回归 `335 passed / 232 subtests`、完整 TypeFlow `2129 passed / 383 subtests`，提交 `c18fd274`。
 TypeFlow 剩余 summary/builtin 大方法和三大 composition root 仍未全部收口。
 
+### 2026-10-05 PRE-010 TypeFlow expression dispatch families
+
+expression dispatch 主入口已保留唯一 `infer_expr`，并把 literal/pattern 与 access/name/type-literal 分派迁入显式职责
+协作者；unreachable、literal/pattern、new/access/ref、operator、call 顺序保持不变。目标静态检查全绿，精准回归
+`1123 passed / 359 subtests`、完整 TypeFlow `2129 passed / 383 subtests`，提交 `2841974e`。TypeFlow 剩余
+summary/builtin 大方法和三大 composition root 仍未全部收口。
+
 ### 2026-10-05 PRE-011 compiler gate blocker evidence
 
 gate blocker evidence 已拆为 track-spec preparation 与单 track materialization 两个显式职责，公开入口降至 23 行；

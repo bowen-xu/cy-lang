@@ -3670,3 +3670,11 @@ combine 精准回归 `31 passed / 20 subtests`，提交 `94476b02`；tools gate 
 `_build_remaining_track_specs`、`_build_track_evidence`；公开 `build_remaining_track_evidence` 降至 23 行，保持 blocker
 status/label、missing-pattern 和 completion matrix 语义。目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，
 combine gate 精准回归 `31 passed / 20 subtests`，提交 `35696061`；tools gate lifecycle 分层仍需继续复核。
+
+### 2026-10-05 PRE-010 TypeFlow expression dispatch families
+
+expression dispatch 已将 literal/pattern 与 access/name/type-literal 两组真实职责抽为
+`_infer_literal_or_pattern_expression`、`_infer_access_expression`，唯一 `infer_expr` 分派入口降至 68 行；保持
+unreachable、literal/pattern、new/access/ref、operator、call 分派顺序。目标 compileall、Ruff、BasedPyright
+`0 errors / 0 warnings / 0 notes`，精准回归 `1123 passed / 359 subtests`，完整 TypeFlow `2129 passed / 383 subtests`，
+提交 `2841974e`；summary/builtin 总项和 composition-root 解耦仍未完成。
