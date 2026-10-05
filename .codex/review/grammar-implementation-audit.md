@@ -23,7 +23,7 @@
 ### 2026-10-05 PRE-010 TypeFlow index assignability seam
 
 - `typeflow/engine_reference_assignment.py` 将 `_check_index_assignable` 的单一 receiver 类型分支抽为 `_check_index_assignable_for_type`；保留 slice、list/array/ref-like、cref、dict、set、tuple 与用户协议 fallback 的错误边界和顺序。
-- 目标 compileall、Ruff、BasedPyright 均通过，index/slice/tuple assignment 精准回归 `32 passed`，TypeFlow 全量 `2129 passed / 383 subtests`；本批次不改变 assignment、hashability 或 lvalue summary 语义，改动尚待独立提交。
+- 目标 compileall、Ruff、BasedPyright 均通过，index/slice/tuple assignment 精准回归 `32 passed`，TypeFlow 全量 `2129 passed / 383 subtests`；本批次不改变 assignment、hashability 或 lvalue summary 语义，提交 `2931d136`。
 
 ### 2026-10-05 PRE-004 dict-view cleanup seam
 
