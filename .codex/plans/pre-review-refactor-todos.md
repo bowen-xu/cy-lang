@@ -22,6 +22,8 @@
 
 > 追加快照（2026-10-05）：TypeFlow `ReferenceAssignment._check_index_assignable` 已将单一 receiver 类型的 slice/sequence/dict/set/tuple 判定抽为 `_check_index_assignable_for_type`，保留协议 fallback、错误类型与判定顺序；目标 compileall、Ruff、BasedPyright 通过，精准回归 `32 passed`，TypeFlow 全量 `2129 passed / 383 subtests`，提交 `2931d136`，整体待办仍为 `302 / 310`。
 
+> 追加快照（2026-10-05）：TypeFlow aggregate builtin 的单 iterable `min/max` 分支已抽为 `_infer_single_iterable_min_max_call`，保留静态 entries、prefix/tail、key/default、orderability 和 empty iterable 错误边界；目标 compileall、Ruff、BasedPyright 通过，精准回归 `3 passed / 12 subtests`，TypeFlow 全量 `2129 passed / 383 subtests`，整体待办仍为 `302 / 310`。
+
 > 收口修正（2026-10-05）：调用展开计数器已改为显式 host collaborator，移除一处 pyright suppression；TypeFlow 方法依赖测试已对齐解耦后的非空图契约。两项精准回归 `12 passed / 42 subtests`，但最终全量门禁仍未完成。
 
 > MIR 批次进展（2026-10-05）：`MirLowerer` 已将四个已有 orchestrator 从兼容 mixin 继承链中提升为稳定协作者，root 仅保留显式 dispatch；MIR 全族 `281 passed / 247 subtests`，但 cleanup/EH/callable 等其余 lowering mixin 仍未完成全面迁移。

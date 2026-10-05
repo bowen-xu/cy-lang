@@ -75,9 +75,107 @@ class _AggregateBuiltinsHost(Protocol):
         tuple[list[AbstractValue], AbstractValue | None, AbstractValue | None, bool],
     ]
 
+    def _infer_single_iterable_min_max_call(
+        self,
+        name: str,
+        iterable: AbstractValue,
+        key: AbstractValue | None,
+        default: AbstractValue | None,
+    ) -> AbstractValue: ...
+
 
 class AggregateBuiltins:
     """推导 filter/abs/round/min-max 等 aggregate builtin 结果。"""
+
+    def _infer_single_iterable_min_max_call(
+        self: _AggregateBuiltinsHost,
+        name: str,
+        iterable: AbstractValue,
+        key: AbstractValue | None,
+        default: AbstractValue | None,
+    ) -> AbstractValue:
+        """推导单 iterable 形式的 min/max，并处理 prefix/tail。"""
+
+        static_iterable_entries = self._static_iterable_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_min_max_value = self._static_min_max_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_iterable_prefix_entries = self._static_iterable_prefix_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        iter_element_value_from_storage = self._iter_element_value_from_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_static_callable_item = self._infer_static_callable_item  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        check_higher_order_callable_accepts_all = self._check_higher_order_callable_accepts_all  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_invoke_with_values = self._infer_invoke_with_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        check_orderable_candidates = self._check_orderable_candidates  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_iterable_len = self._static_iterable_len  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        entries = static_iterable_entries(iterable)
+        if entries is not None:
+            if not entries:
+                if default is not None:
+                    return default.with_type_set(default.type_set, origin=f"{name} default")
+                raise TypeFlowError(f"{name}(...) cannot accept a statically empty iterable")
+            return static_min_max_value(name, entries, key=key, env=TypeEnv())
+
+        prefix_entries = static_iterable_prefix_entries(iterable)
+        if prefix_entries:
+            item = iter_element_value_from_storage(iterable, f"{name} item")
+            if item.type_set.is_top:
+                tail_result = AbstractValue.unknown(origin=name)
+            else:
+                if key is not None:
+                    prefix_key_values = tuple(
+                        infer_static_callable_item(
+                            key,
+                            [candidate],
+                            TypeEnv(),
+                            call_site=f"{name}:key-prefix{index}",
+                        )
+                        for index, candidate in enumerate(prefix_entries)
+                    )
+                    check_higher_order_callable_accepts_all(
+                        f"{name} key", key, [item], TypeEnv()
+                    )
+                    key_value = infer_invoke_with_values(
+                        key,
+                        [item],
+                        None,
+                        TypeEnv(),
+                        call_site=f"{name}:key",
+                    )
+                    check_orderable_candidates(
+                        f"{name} key", (*prefix_key_values, key_value)
+                    )
+                else:
+                    check_orderable_candidates(name, (*prefix_entries, item))
+                tail_result = item.with_type_set(item.type_set, origin=name)
+            return static_min_max_value(
+                name, prefix_entries, key=key, env=TypeEnv()
+            ).join(tail_result, max_members=self.max_variant_members)
+
+        length = static_iterable_len(iterable)
+        if length == 0:
+            if default is not None:
+                return default.with_type_set(default.type_set, origin=f"{name} default")
+            raise TypeFlowError(f"{name}(...) cannot accept a statically empty iterable")
+        item = iter_element_value_from_storage(iterable, f"{name} item")
+        if item.type_set.is_top:
+            return AbstractValue.unknown(origin=name)
+        if key is not None:
+            check_higher_order_callable_accepts_all(f"{name} key", key, [item], TypeEnv())
+            key_value = infer_invoke_with_values(
+                key,
+                [item],
+                None,
+                TypeEnv(),
+                call_site=f"{name}:key",
+            )
+            check_orderable_candidates(f"{name} key", (key_value,))
+        else:
+            check_orderable_candidates(name, (item,))
+        result = item.with_type_set(item.type_set, origin=name)
+        if default is not None and length is None:
+            result = result.join(
+                default.with_type_set(default.type_set, origin=f"{name} default"),
+                max_members=self.max_variant_members,
+            )
+        return result
 
     def _lazy_iterator_effect(
         self: _AggregateBuiltinsHost,
@@ -377,90 +475,17 @@ class AggregateBuiltins:
         self: _AggregateBuiltinsHost, name: str, args: list[AbstractValue]
     ) -> AbstractValue:
         min_max_call_parts = self._min_max_call_parts  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_iterable_entries = self._static_iterable_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         static_min_max_value = self._static_min_max_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_iterable_prefix_entries = self._static_iterable_prefix_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        iter_element_value_from_storage = self._iter_element_value_from_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_static_callable_item = self._infer_static_callable_item  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        check_higher_order_callable_accepts_all = self._check_higher_order_callable_accepts_all  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_invoke_with_values = self._infer_invoke_with_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        check_orderable_candidates = self._check_orderable_candidates  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_iterable_len = self._static_iterable_len  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_single_iterable = (
+            self._infer_single_iterable_min_max_call  # pyright: ignore[reportPrivateUsage] 窄职责协作者
+        )
         candidates, key, default, is_single_iterable = min_max_call_parts(name, args)
         if not candidates:
             raise TypeFlowError(f"{name}(...) expects at least 1 argument")
         if default is not None and not is_single_iterable:
             raise TypeFlowError(f"{name}(...) default is only valid for a single iterable argument")
         if is_single_iterable:
-            iterable = candidates[0]
-            entries = static_iterable_entries(iterable)
-            if entries is not None:
-                if not entries:
-                    if default is not None:
-                        return default.with_type_set(default.type_set, origin=f"{name} default")
-                    raise TypeFlowError(f"{name}(...) cannot accept a statically empty iterable")
-                return static_min_max_value(name, entries, key=key, env=TypeEnv())
-            prefix_entries = static_iterable_prefix_entries(iterable)
-            if prefix_entries:
-                item = iter_element_value_from_storage(iterable, f"{name} item")
-                if item.type_set.is_top:
-                    tail_result = AbstractValue.unknown(origin=name)
-                else:
-                    if key is not None:
-                        prefix_key_values = tuple(
-                            infer_static_callable_item(
-                                key,
-                                [candidate],
-                                TypeEnv(),
-                                call_site=f"{name}:key-prefix{index}",
-                            )
-                            for index, candidate in enumerate(prefix_entries)
-                        )
-                        check_higher_order_callable_accepts_all(
-                            f"{name} key", key, [item], TypeEnv()
-                        )
-                        key_value = infer_invoke_with_values(
-                            key,
-                            [item],
-                            None,
-                            TypeEnv(),
-                            call_site=f"{name}:key",
-                        )
-                        check_orderable_candidates(f"{name} key", (*prefix_key_values, key_value))
-                    else:
-                        check_orderable_candidates(name, (*prefix_entries, item))
-                    tail_result = item.with_type_set(item.type_set, origin=name)
-                return static_min_max_value(name, prefix_entries, key=key, env=TypeEnv()).join(
-                    tail_result,
-                    max_members=self.max_variant_members,
-                )
-            length = static_iterable_len(iterable)
-            if length == 0:
-                if default is not None:
-                    return default.with_type_set(default.type_set, origin=f"{name} default")
-                raise TypeFlowError(f"{name}(...) cannot accept a statically empty iterable")
-            item = iter_element_value_from_storage(iterable, f"{name} item")
-            if item.type_set.is_top:
-                return AbstractValue.unknown(origin=name)
-            if key is not None:
-                check_higher_order_callable_accepts_all(f"{name} key", key, [item], TypeEnv())
-                key_value = infer_invoke_with_values(
-                    key,
-                    [item],
-                    None,
-                    TypeEnv(),
-                    call_site=f"{name}:key",
-                )
-                check_orderable_candidates(f"{name} key", (key_value,))
-            else:
-                check_orderable_candidates(name, (item,))
-            result = item.with_type_set(item.type_set, origin=name)
-            if default is not None and length is None:
-                result = result.join(
-                    default.with_type_set(default.type_set, origin=f"{name} default"),
-                    max_members=self.max_variant_members,
-                )
-            return result
+            return infer_single_iterable(name, candidates[0], key, default)
         return static_min_max_value(name, tuple(candidates), key=key, env=TypeEnv())
 
     def _min_max_call_parts(

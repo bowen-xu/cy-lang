@@ -25,6 +25,11 @@
 - `typeflow/engine_reference_assignment.py` 将 `_check_index_assignable` 的单一 receiver 类型分支抽为 `_check_index_assignable_for_type`；保留 slice、list/array/ref-like、cref、dict、set、tuple 与用户协议 fallback 的错误边界和顺序。
 - 目标 compileall、Ruff、BasedPyright 均通过，index/slice/tuple assignment 精准回归 `32 passed`，TypeFlow 全量 `2129 passed / 383 subtests`；本批次不改变 assignment、hashability 或 lvalue summary 语义，提交 `2931d136`。
 
+### 2026-10-05 PRE-010 TypeFlow aggregate min/max seam
+
+- `typeflow/engine_aggregate_builtins.py` 将单 iterable `min/max` 的静态 entries、prefix/tail、key/default 与 orderability 处理抽为 `_infer_single_iterable_min_max_call`；外层只保留参数解析、default 约束和多候选分派。
+- 目标 compileall、Ruff、BasedPyright 均通过，min/max 精准回归 `3 passed / 12 subtests`，TypeFlow 全量 `2129 passed / 383 subtests`；本批次不改变 aggregate builtin 结果与错误边界，改动尚待独立提交。
+
 ### 2026-10-05 PRE-004 dict-view cleanup seam
 
 - `cyc/mir/dict_views.py` 将循环栈 cleanup 返回值显式消费，并用命名区分不参与 lowering 的 view type 参数；保留 dict view 借用、ownership、callable metadata 与 loop merge 顺序。
