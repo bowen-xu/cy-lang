@@ -1508,6 +1508,9 @@ host Protocol 继承声明，compileall/Ruff 通过，目标 BasedPyright 保持
 组合根 block 初始化保留为带中文原因的单行窄 ignore。目标 Ruff/compileall/BasedPyright error gate 通过，精准回归
 `30 passed / 44 subtests`；不改变 cleanup、match CFG、MIR/LLVM ABI 或 LLJIT/native IR。
 
+同日 follow-up：移除 lifetime metadata 中由 TypedDict 已保证非空的冗余 `None` 比较；目标 BasedPyright/Ruff 通过，精准回归
+保持 `30 passed / 44 subtests`。
+
 2026-10-05 PRE-002 MIR tuple metadata typing：tuple loop/subscript 的 callable-storage child ABI 列表已声明显式元素类型，
 消除 10 条 Unknown 类型诊断；compileall、Ruff、目标 BasedPyright error gate 与 `171 passed / 21 subtests` 的 MIR 精准
 回归通过。payload ownership、CFG、MIR/LLVM ABI 保持不变；其余 MIR protected-use、composition-root/session 与 PRE-013

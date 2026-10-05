@@ -4340,6 +4340,9 @@ unused parameter/call-result 警告和完整 composition-root/session 迁移仍�
 不改变 cleanup、match CFG、MIR/LLVM ABI 或 LLJIT/native IR。MIR protected-use/unused 参数警告与完整 composition-root/session
 迁移仍未完成。
 
+同日 follow-up：移除 lifetime metadata 中由 TypedDict 已保证非空的冗余 `None` 比较；目标 BasedPyright `0 errors`、Ruff
+通过，MIR dependency/capability/cleanup/EH 精准回归保持 `30 passed / 44 subtests`。
+
 ### 2026-10-05 PRE-001 strict line-width closure
 
 审计器对代码前缀不超过 100、窄化且有中文原因的工具忽略指令采用不可拆分内容例外；宽泛或无原因的 ignore 仍严格报错。
