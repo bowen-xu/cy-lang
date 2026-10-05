@@ -4583,3 +4583,11 @@ feature ownership 全绿；scope `239 passed`、heap/结构门禁 `74 passed / 9
 以可观测终端会话重新启动 `conda run -n cylang python -m pytest -q tests/unit`，约 150 秒仍无任何 pytest 输出；已主动中止，
 仍记为未验证而非通过。该结果不影响已通过的 scope/heap/结构精准门禁，也不改变 full unit、ABI、LLJIT/native 最终门禁未完成
 的结论。
+
+### 2026-10-06 PRE-004 lifetime root isolation
+
+`MirLowerer` 不再直接继承 `LifetimeLoweringMixin`；root 的 `del/new` 入口经 `LifetimeLoweringKernel` 和窄
+`LifetimeLoweringHost` contract 显式转发，旧 mixin 继续作为兼容 cleanup kernel。目标 compileall、Ruff、BasedPyright error
+gate、结构/cleanup `21 passed / 23 subtests` 与 scope/heap `302 passed / 23 subtests` 通过；全手写 BasedPyright 保持
+`1026 / 0 / 1597`。array/object construction、constructor unwind、zero-cost cleanup、payload ownership 与 MIR/LLVM ABI 未改变；
+完整 cleanup/EH/callable/ownership session migration 和 PRE-013 最终门禁仍未完成。

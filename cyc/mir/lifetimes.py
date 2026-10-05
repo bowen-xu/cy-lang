@@ -45,7 +45,11 @@ from cyc.mir.lifetime_array_allocations import (
     NewArrayMetadata,
 )
 
-__all__: list[str] = ["LifetimeLoweringMixin", "LifetimeLoweringOrchestrator"]
+__all__: list[str] = [
+    "LifetimeLoweringKernel",
+    "LifetimeLoweringMixin",
+    "LifetimeLoweringOrchestrator",
+]
 
 
 if TYPE_CHECKING:
@@ -612,6 +616,138 @@ class LifetimeLoweringMixin(LifetimeArrayAllocationMixin):
         return var, expr.resolved_type
 
 
+class LifetimeLoweringKernel:
+    """为 composition root 提供显式 lifetime kernel facade。"""
+
+    @staticmethod
+    def emit_delete(
+        host: LifetimeLoweringHost, target_var: MirVar, inner_type: HirType | None
+    ) -> None:
+        """发射 delete MIR。"""
+
+        LifetimeLoweringMixin._emit_delete(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportPrivateUsage]  # kernel facade 调用内部实现
+            cast(LifetimeLoweringMixin, cast(object, host)), target_var, inner_type
+        )
+
+    @staticmethod
+    def clear_deleted_name_slot(
+        host: LifetimeLoweringHost, name: str, target_type: HirRefType
+    ) -> None:
+        """清理 deleted name slot。"""
+
+        LifetimeLoweringMixin._clear_deleted_name_slot(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportPrivateUsage]  # kernel facade 调用内部实现
+            cast(LifetimeLoweringMixin, cast(object, host)), name, target_type
+        )
+
+    @staticmethod
+    def lower_placement_new_object_expr(
+        host: LifetimeLoweringHost, expr: HirNewExpr
+    ) -> ExpressionLoweringResult:
+        """Lower placement object construction。"""
+
+        return LifetimeLoweringMixin._lower_placement_new_object_expr(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportUnknownVariableType, reportPrivateUsage]  # kernel facade 调用内部实现
+            cast(LifetimeLoweringMixin, cast(object, host)), expr
+        )
+
+    @staticmethod
+    def lower_new_object_expr(
+        host: LifetimeLoweringHost, expr: HirNewExpr
+    ) -> ExpressionLoweringResult:
+        """Lower object construction。"""
+
+        return LifetimeLoweringMixin._lower_new_object_expr(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportUnknownVariableType, reportPrivateUsage]  # kernel facade 调用内部实现
+            cast(LifetimeLoweringMixin, cast(object, host)), expr
+        )
+
+    @staticmethod
+    def emit_zero_cost_array_default_ctors(
+        host: LifetimeLoweringHost,
+        array_var: MirVar,
+        meta: NewArrayMetadata,
+        *,
+        owns_storage: bool,
+    ) -> None:
+        """发射 zero-cost array default constructors。"""
+
+        LifetimeLoweringMixin._emit_zero_cost_array_default_ctors(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportPrivateUsage]  # kernel facade 调用内部实现
+            cast(LifetimeLoweringMixin, cast(object, host)),
+            array_var,
+            meta,
+            owns_storage=owns_storage,
+        )
+
+    @staticmethod
+    def build_zero_cost_array_ctor_cleanup_landing(
+        host: LifetimeLoweringHost,
+        array_var: MirVar,
+        array_type: HirArrayType,
+        elem_class_name: str,
+        *,
+        constructed_count: int,
+        owns_storage: bool,
+    ) -> MirBasicBlock:
+        """构造 array constructor cleanup landing。"""
+
+        return LifetimeLoweringMixin._build_zero_cost_array_ctor_cleanup_landing(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportUnknownVariableType, reportPrivateUsage]  # kernel facade 调用内部实现
+            cast(LifetimeLoweringMixin, cast(object, host)),
+            array_var,
+            array_type,
+            elem_class_name,
+            constructed_count=constructed_count,
+            owns_storage=owns_storage,
+        )
+
+    @staticmethod
+    def append_array_ctor_cleanup(
+        host: LifetimeLoweringHost,
+        array_var: MirVar,
+        array_type: HirArrayType,
+        elem_class_name: str,
+        callable_storage_abi: CallableStorageAbi | None,
+        constructed_count: int,
+        owns_storage: bool,
+    ) -> None:
+        """向 cleanup block 写入 array constructor cleanup。"""
+
+        LifetimeLoweringMixin._append_array_ctor_cleanup(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportPrivateUsage]  # kernel facade 调用内部实现
+            cast(LifetimeLoweringMixin, cast(object, host)),
+            array_var,
+            array_type,
+            elem_class_name,
+            callable_storage_abi,
+            constructed_count,
+            owns_storage,
+        )
+
+    @staticmethod
+    def append_array_ctor_cleanup_rethrow(
+        host: LifetimeLoweringHost,
+        cleanup_block: MirBasicBlock,
+        landing_pad: MirLandingPad,
+        original_unwind_label: str,
+        array_var: MirVar,
+        array_type: HirArrayType,
+        elem_class_name: str,
+        callable_storage_abi: CallableStorageAbi | None,
+        constructed_count: int,
+        owns_storage: bool,
+    ) -> None:
+        """向原 unwind edge 重抛 array constructor 异常。"""
+
+        LifetimeLoweringMixin._append_array_ctor_cleanup_rethrow(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportPrivateUsage]  # kernel facade 调用内部实现
+            cast(LifetimeLoweringMixin, cast(object, host)),
+            cleanup_block,
+            landing_pad,
+            original_unwind_label,
+            array_var,
+            array_type,
+            elem_class_name,
+            callable_storage_abi,
+            constructed_count,
+            owns_storage,
+        )
+
+
 @dataclass(slots=True)
 class LifetimeLoweringOrchestrator:
     """拥有生命周期语法单元入口的显式 dispatch 协作者。"""
@@ -622,12 +758,12 @@ class LifetimeLoweringOrchestrator:
         """降低 ``del`` 语句并保留旧 lifetime 实现作为兼容内核。"""
 
         LifetimeLoweringMixin._lower_del(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportPrivateUsage]  # 兼容 lifetime mixin 的窄 host contract
-            self.host, stmt
+            cast(LifetimeLoweringHost, cast(object, self.host)), stmt
         )
 
     def lower_new_expr(self, expr: HirNewExpr) -> ExpressionLoweringResult:
         """降低 ``new`` 表达式并保留旧 lifetime 实现作为兼容内核。"""
 
         return LifetimeLoweringMixin._lower_new_expr(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportUnknownVariableType, reportPrivateUsage]  # 兼容 lifetime mixin 的窄 host contract
-            self.host, expr
+            cast(LifetimeLoweringHost, cast(object, self.host)), expr
         )

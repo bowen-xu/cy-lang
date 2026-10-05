@@ -4925,3 +4925,11 @@ error gate 与 scope/heap-lifecycle `282 passed` 通过，全量手写源码快�
 和 cleanup EH region。全局初始化依赖闭包、constructor cleanup、zero-cost EH、payload ownership 与 ABI 行为保持；目标静态检查
 全绿，scope/heap-lifecycle `282 passed`，结构门禁 `31 passed / 98 subtests`。剩余 cleanup/EH/callable/ownership mixin 的完整
 session/collaborator 迁移仍是未完成项。
+
+### 2026-10-06 PRE-004 lifetime root isolation
+
+生命周期语法单元的 `LifetimeLoweringMixin` 已从 `MirLowerer` 直接 MRO 移除；`LifetimeLoweringOrchestrator` 与
+`LifetimeLoweringKernel` 通过显式窄 host contract 承载 `del/new` 及 array/object cleanup 转发。结构/cleanup
+`21 passed / 23 subtests`、scope/heap `302 passed / 23 subtests`，compileall、Ruff、目标 BasedPyright error gate 通过；行为、
+zero-cost EH、payload ownership 与 ABI 约束保持。该记录只覆盖 lifetime root seam，不关闭剩余 cleanup/EH/callable/ownership
+session migration、全仓 protected-use warning 或 LLJIT/native 最终门禁。

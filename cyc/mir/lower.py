@@ -40,6 +40,7 @@ from cyc.hir.nodes import (
     HirNewExpr,
     HirParam,
     HirRaise,
+    HirRefType,
     HirReturn,
     HirSetType,
     HirStatement,
@@ -100,6 +101,7 @@ from cyc.mir.dict_view_membership import (
     DictViewMembershipLoweringOrchestrator,
 )
 from cyc.mir.dict_views import DictViewLoweringMixin
+from cyc.mir.eh import MirLandingPad
 from cyc.mir.exception_dispatch import ExceptionLoweringOrchestrator
 from cyc.mir.exception_lowering_host import ExceptionLoweringHost
 from cyc.mir.exception_lowering_state import MirExceptionLoweringState
@@ -127,7 +129,15 @@ from cyc.mir.ir import (
     MirGlobalVar,
     MirVar,
 )
-from cyc.mir.lifetimes import LifetimeLoweringMixin, LifetimeLoweringOrchestrator
+from cyc.mir.lifetime_array_allocations import (
+    LifetimeArrayAllocationMixin,
+    NewArrayMetadata,
+)
+from cyc.mir.lifetimes import (
+    LifetimeLoweringHost,
+    LifetimeLoweringKernel,
+    LifetimeLoweringOrchestrator,
+)
 from cyc.mir.list_membership import (
     ListMembershipLoweringHost,
     ListMembershipLoweringOrchestrator,
@@ -203,7 +213,7 @@ class MirLowerer(
     ExpressionHelperMixin,
     ExpressionLoweringMixin,
     FunctionLoweringMixin,
-    LifetimeLoweringMixin,
+    LifetimeArrayAllocationMixin,
     LoopLoweringMixin,
     LvalueLoweringMixin,
     VariantLoweringMixin,
@@ -398,7 +408,6 @@ class MirLowerer(
             result_type,
         )
 
-    @override
     def _lower_del(self, stmt: HirDel) -> None:
         """通过显式 lifetime collaborator lower ``del``。"""
 
@@ -411,6 +420,124 @@ class MirLowerer(
         """通过显式 lifetime collaborator lower ``new``。"""
 
         return self._lifetime_orchestrator.lower_new_expr(expr)
+
+    def _emit_delete(self, target_var: MirVar, inner_type: HirType | None) -> None:
+        """通过 lifetime kernel 发射 delete。"""
+
+        LifetimeLoweringKernel.emit_delete(
+            cast(LifetimeLoweringHost, cast(object, self)), target_var, inner_type
+        )
+
+    def _clear_deleted_name_slot(
+        self, name: str, target_type: HirRefType
+    ) -> None:
+        """通过 lifetime kernel 清理 deleted name slot。"""
+
+        LifetimeLoweringKernel.clear_deleted_name_slot(
+            cast(LifetimeLoweringHost, cast(object, self)), name, target_type
+        )
+
+    def _lower_placement_new_object_expr(
+        self, expr: HirNewExpr
+    ) -> tuple[MirVar, HirType | None]:
+        """通过 lifetime kernel lower placement object。"""
+
+        return LifetimeLoweringKernel.lower_placement_new_object_expr(
+            cast(LifetimeLoweringHost, cast(object, self)), expr
+        )
+
+    def _lower_new_object_expr(
+        self, expr: HirNewExpr
+    ) -> tuple[MirVar, HirType | None]:
+        """通过 lifetime kernel lower object construction。"""
+
+        return LifetimeLoweringKernel.lower_new_object_expr(
+            cast(LifetimeLoweringHost, cast(object, self)), expr
+        )
+
+    def _emit_zero_cost_array_default_ctors(
+        self,
+        array_var: MirVar,
+        meta: NewArrayMetadata,
+        *,
+        owns_storage: bool,
+    ) -> None:
+        """通过 lifetime kernel 发射 array default constructors。"""
+
+        LifetimeLoweringKernel.emit_zero_cost_array_default_ctors(
+            cast(LifetimeLoweringHost, cast(object, self)),
+            array_var,
+            meta,
+            owns_storage=owns_storage,
+        )
+
+    def _build_zero_cost_array_ctor_cleanup_landing(
+        self,
+        array_var: MirVar,
+        array_type: HirArrayType,
+        elem_class_name: str,
+        *,
+        constructed_count: int,
+        owns_storage: bool,
+    ) -> MirBasicBlock:
+        """通过 lifetime kernel 构造 array cleanup landing。"""
+
+        return LifetimeLoweringKernel.build_zero_cost_array_ctor_cleanup_landing(
+            cast(LifetimeLoweringHost, cast(object, self)),
+            array_var,
+            array_type,
+            elem_class_name,
+            constructed_count=constructed_count,
+            owns_storage=owns_storage,
+        )
+
+    def _append_array_ctor_cleanup(
+        self,
+        array_var: MirVar,
+        array_type: HirArrayType,
+        elem_class_name: str,
+        callable_storage_abi: CallableStorageAbi | None,
+        constructed_count: int,
+        owns_storage: bool,
+    ) -> None:
+        """通过 lifetime kernel 写入 array cleanup。"""
+
+        LifetimeLoweringKernel.append_array_ctor_cleanup(
+            cast(LifetimeLoweringHost, cast(object, self)),
+            array_var,
+            array_type,
+            elem_class_name,
+            callable_storage_abi,
+            constructed_count,
+            owns_storage,
+        )
+
+    def _append_array_ctor_cleanup_rethrow(
+        self,
+        cleanup_block: MirBasicBlock,
+        landing_pad: MirLandingPad,
+        original_unwind_label: str,
+        array_var: MirVar,
+        array_type: HirArrayType,
+        elem_class_name: str,
+        callable_storage_abi: CallableStorageAbi | None,
+        constructed_count: int,
+        owns_storage: bool,
+    ) -> None:
+        """通过 lifetime kernel 重抛 array cleanup 异常。"""
+
+        LifetimeLoweringKernel.append_array_ctor_cleanup_rethrow(
+            cast(LifetimeLoweringHost, cast(object, self)),
+            cleanup_block,
+            landing_pad,
+            original_unwind_label,
+            array_var,
+            array_type,
+            elem_class_name,
+            callable_storage_abi,
+            constructed_count,
+            owns_storage,
+        )
 
     @override
     def _lower_var_decl(self, decl: HirVarDecl) -> None:

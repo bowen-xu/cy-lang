@@ -6830,3 +6830,9 @@ protected-use 库存、完整 composition-root/session 迁移和 PRE-013 最终�
 
 > 2026-10-06 PRE-013 observable full-unit retry：统一入口 `tests/unit` 以可观测会话运行约 150 秒仍无 pytest 输出后中止；
 > 结果继续记为未验证，不将其误报为全量 unit 通过。ABI、LLJIT/native 和完整 session/collaborator migration 仍未完成。
+
+> 2026-10-06 PRE-004 lifetime root isolation：`MirLowerer` 已移除 `LifetimeLoweringMixin` 直接继承；`del/new` 公开入口和
+> array/object cleanup kernel 通过窄 `LifetimeLoweringHost` contract 与 `LifetimeLoweringKernel` facade 转发，保留旧 mixin
+> 作为兼容内核。compileall、Ruff、目标 BasedPyright error gate、结构/cleanup `21 passed / 23 subtests` 与
+> scope/heap `302 passed / 23 subtests` 通过；全手写 BasedPyright 保持 `1026 files / 0 errors / 1597 warnings`。该批关闭
+> lifetime 直接 MRO，不代表 cleanup/EH/callable/ownership 的完整 session/collaborator 迁移或 PRE-013 全量门禁已完成。
