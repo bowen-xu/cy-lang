@@ -51,7 +51,7 @@ class _DependencyProfiler(Protocol):
 
 
 def _read_ir_inputs(paths: tuple[str, ...], *, label: str) -> list[str]:
-    modules = []
+    modules: list[str] = []
     for path in paths:
         try:
             with open(path) as f:
@@ -62,7 +62,7 @@ def _read_ir_inputs(paths: tuple[str, ...], *, label: str) -> list[str]:
 
 
 def _discover_dependency_object_abi_sidecars(paths: tuple[str, ...]) -> tuple[str, ...]:
-    sidecars = []
+    sidecars: list[str] = []
     for path in paths:
         abs_path = os.path.abspath(path)
         if not os.path.exists(abs_path):
@@ -79,10 +79,11 @@ def _discover_dependency_object_abi_sidecars(paths: tuple[str, ...]) -> tuple[st
                 break
         else:
             expected = ", ".join(candidates)
-            raise RuntimeError(
+            message = (
                 f"dependency object {abs_path} requires an interface ABI sidecar; "
-                f"looked for {expected}"
+                + f"looked for {expected}"
             )
+            raise RuntimeError(message)
     return tuple(sidecars)
 
 
@@ -106,8 +107,8 @@ def _dependency_source_artifacts(
     from cyc.compiler import compile_file
     from cyc.support import cy_cache_root, emit_object
 
-    object_paths = []
-    sidecar_irs = []
+    object_paths: list[str] = []
+    sidecar_irs: list[str] = []
     for path in link_inputs.dependency_source_paths:
         abs_path = os.path.abspath(path)
         if not os.path.exists(abs_path):
@@ -154,7 +155,7 @@ def _dependency_source_artifacts(
         sidecar_path = object_path + ".interface.ll"
         emit_object(dependency_ir, object_path, opt_level=opt_level)
         with open(sidecar_path, "w") as f:
-            f.write(dependency_ir)
+            _ = f.write(dependency_ir)
         object_paths.append(object_path)
         sidecar_irs.append(dependency_ir)
     return DependencySourceArtifacts(
@@ -206,7 +207,7 @@ def _dependency_source_import_abi_irs(
 
     from cyc.compiler import compile_file
 
-    abi_irs = []
+    abi_irs: list[str] = []
     for path in import_paths:
         abs_path = os.path.abspath(path)
         dependency_ir = compile_file(
@@ -301,7 +302,7 @@ def _prepare_dependency_source_ir(ir: str, *, module_name: str) -> str:
     has_fini = _has_global_function_definition(ir, "__cy_module_fini")
     ir = _rename_global_symbol(ir, "__cy_module_init", init_symbol)
     ir = _rename_global_symbol(ir, "__cy_module_fini", fini_symbol)
-    lifecycle_globals = []
+    lifecycle_globals: list[str] = []
     if has_init:
         lifecycle_globals.append(_llvm_global_lifecycle_array("ctors", init_symbol))
     if has_fini:
@@ -332,13 +333,13 @@ def _llvm_global_lifecycle_array(kind: str, symbol: str) -> str:
 def _dependency_source_public_function_symbols(path: str) -> set[str]:
     from cyc.hir.modules import ModuleLoadError, build_hir
     from cyc.hir.nodes import HirClass, HirFunction
-    from cyc.hir.semantic_analysis import NameResolver
+    from cyc.hir.semantic_analysis import new_name_resolver
 
     try:
         hir_module, _builder = build_hir(path)
     except ModuleLoadError as e:
         raise RuntimeError(str(e)) from e
-    NameResolver().prepare_overload_metadata(hir_module)
+    new_name_resolver().prepare_overload_metadata(hir_module)
     symbols = {
         decl.name
         for decl in hir_module.declarations
@@ -380,7 +381,7 @@ def _qualify_dependency_source_public_functions(
     module_name: str,
     public_symbols: set[str],
 ) -> tuple[str, set[str]]:
-    qualified = set()
+    qualified: set[str] = set()
     for symbol in sorted(public_symbols, key=len, reverse=True):
         new_symbol = f"{module_name}__{symbol}"
         if symbol == new_symbol:
