@@ -4047,3 +4047,11 @@ BasedPyright `0/0/0`，EH structure `4 passed`，完整 codegen EH 回归 `854 p
 补充显式类型并显式消费 parameter binding 返回值，保留 entry 初始化、landing-block 映射、MIR 参数绑定与 block 翻译顺序。
 目标 compileall、Ruff、BasedPyright `0/0/0`，function structure `6 passed / 7 subtests`；function facade 与 MirLowerer
 完整 session 解耦仍列为未完成。
+
+### 2026-10-05 PRE-004 container runtime storage host contract
+
+`container_runtime_storage_and_metadata.py` 删除重复的局部 storage/callback Protocol，改为直接消费公开
+`ContainerRuntimeHost` 静态契约，并补齐 override 与 optional destructor contract 的真实边界。container storage ABI、
+callable-storage projection、hash/equality callback 选择、cleanup callback 与 class index 查询行为保持不变；目标
+compileall、Ruff、BasedPyright `0/0/0`，container runtime/cleanup/list/dict/set structure `36 passed / 65 subtests`。
+该批收口一个完整 container runtime feature boundary，但三大 facade/session 仍未全部完成。

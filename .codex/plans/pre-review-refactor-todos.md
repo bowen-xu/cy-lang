@@ -6458,3 +6458,8 @@ payload 类型保证的 4 处冗余 object cast；保留 payload mapping/type �
 2026-10-05 PRE-002 function body state boundary：`function_codegen_body.py` 的逐 function builder/cache/unsigned
 状态已显式类型化，并显式消费 parameter bind 返回值；目标 compileall、Ruff、BasedPyright `0/0/0`，function structure
 `6 passed / 7 subtests`。function facade 与 lowering session 仍待后续完成。
+
+2026-10-05 PRE-004 container runtime storage host contract：`container_runtime_storage_and_metadata.py` 删除重复局部
+Protocol，直接消费公开 `ContainerRuntimeHost`，并收窄 optional destructor/override 边界；目标 compileall、Ruff、
+BasedPyright `0/0/0`，container runtime/cleanup/list/dict/set structure `36 passed / 65 subtests`。该 feature boundary
+已收口，完整 codegen facade/session 仍待完成。

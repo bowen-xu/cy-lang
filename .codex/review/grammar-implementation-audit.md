@@ -4579,3 +4579,8 @@ runtime ABI。目标 compileall、Ruff、BasedPyright `0/0/0`，EH structure `4 
 2026-10-05 PRE-002 function body state boundary：function codegen 的逐 function builder/cache/unsigned 状态显式
 类型化，并消费 parameter bind 返回值；未修改 MIR block 顺序、landing pad、function ABI 或 LLVM IR 语义。目标 compileall、
 Ruff、BasedPyright `0/0/0`，function structure `6 passed / 7 subtests`。
+
+2026-10-05 PRE-004 container runtime storage host contract：storage/metadata fragment 删除重复局部 Protocol，直接
+使用公开 `ContainerRuntimeHost`，并对 hash/lifecycle/storage helper 补齐 override 与 optional destructor 类型边界；未
+修改 container ABI、callable-storage projection、cleanup 或 hash/equality 行为。目标 compileall、Ruff、BasedPyright
+`0/0/0`，container runtime/cleanup/list/dict/set structure `36 passed / 65 subtests`。
