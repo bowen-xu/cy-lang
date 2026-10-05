@@ -3900,6 +3900,14 @@ cache-key 输入也补齐类型边界；不改变 HIR→MIR→LLVM 顺序、prov
 `30 passed / 62 subtests`，IR backend provider 回归 `6 passed`，提交 `91e075d5`。这只收口 root construction
 和当前静态类型问题，TypeInferrer/MirLowerer/LLVMCodeGen 的完整 feature-session 解耦与全仓最终 PRE-013 门禁仍未完成。
 
+### 2026-10-05 PRE-002 dependency artifact typing boundary
+
+`cyc/main_dependencies.py` 的 IR reader、sidecar discovery、dependency object/source artifact 聚合、lifecycle
+global 组装和 public-symbol qualification 现在显式声明 `list[str]`/`set[str]` 容器，并将 `NameResolver` root
+构造切换到共享 semantic-analysis factory。该批只收口签名/Unknown 和一处重复 root construction，不改变 dependency
+object/interface ABI、缓存摘要、符号改名或导入发现顺序。目标 compileall、Ruff、BasedPyright 全绿，interface ABI
+回归 `40 passed / 9 subtests`，提交 `aa6c35c7`；`cyc/` 其余 feature family 类型债务仍未完成。
+
 ### 2026-10-05 PRE-010 TypeFlow summary/builtin long-method closure
 
 对 `typeflow` 中 summary/builtin/method/call/StopIteration 相关路径重新执行 AST 长函数审计；超过 100 行的剩余函数仅为

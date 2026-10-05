@@ -4479,3 +4479,8 @@ Unknown 诊断，不改变 name/type inference 顺序。compiler coding-standard
 composition root，并保留既有 `cyc.compiler` patch seam。该批次目标 compileall、Ruff、BasedPyright 均为 `0/0/0`，
 HIR/module structure `30 passed / 62 subtests`，IR backend provider `6 passed`，提交 `91e075d5`。这证明 root
 构造边界的静态类型问题已收口，但不将三大 facade 的完整职责 session 解耦误报为完成。
+
+2026-10-05 PRE-002 dependency artifact typing boundary：`cyc/main_dependencies.py` 的 reader、sidecar、artifact
+aggregation 和 symbol qualification 现在使用显式容器类型，并复用 semantic root factory；compileall、Ruff、BasedPyright
+为 `0/0/0`，interface ABI 回归 `40 passed / 9 subtests`，提交 `aa6c35c7`。该批次只减少 `cyc/` 的 Unknown/signature
+债务，不改变 dependency ABI 或 import graph 语义。
