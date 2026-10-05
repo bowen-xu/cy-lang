@@ -149,7 +149,7 @@ def mir_var_from_operand(operand: MirOperand | None) -> MirVar | None:
 
     if operand is None or operand.kind != "var":
         return None
-    value = cast(object, operand.value)
+    value = operand.value
     if not isinstance(value, MirVar):
         raise TypeError("var operand must carry MirVar")
     return value
@@ -160,7 +160,7 @@ def constant_index(operand: MirOperand | None, *, default: int = 0) -> int:
 
     if operand is None:
         return default
-    value = cast(object, operand.value)
+    value = operand.value
     if not isinstance(value, int):
         raise TypeError("constant GEP index must be an integer")
     return value
@@ -171,7 +171,7 @@ def slice_constructor_metadata(operand: MirOperand | None) -> SliceConstructorMe
 
     if operand is None:
         return SliceConstructorMetadata()
-    value = cast(object, operand.value)
+    value = operand.value
     if not isinstance(value, dict):
         return SliceConstructorMetadata()
     return cast(SliceConstructorMetadata, cast(object, value))
@@ -182,7 +182,7 @@ def class_base_address_layout(operand: MirOperand | None) -> ClassBaseAddressLay
 
     if operand is None:
         return ClassBaseAddressLayout(None, None)
-    value = cast(object, operand.value)
+    value = operand.value
     if not isinstance(value, dict):
         return ClassBaseAddressLayout(None, None)
     metadata = cast(_ClassBaseAddressMetadata, cast(object, value))
