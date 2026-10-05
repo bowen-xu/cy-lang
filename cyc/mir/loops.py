@@ -366,5 +366,5 @@ class LoopLoweringMixin(
     def _lower_for_general(self: _LoopHost, stmt: HirFor) -> None:
         raise TypeError(
             "for currently supports range, list, array, tuple, dict, set, "
-            "dict views, sequence protocol objects, and iterator protocol objects"
+            + "dict views, sequence protocol objects, and iterator protocol objects"
         )

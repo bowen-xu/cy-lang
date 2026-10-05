@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import cast
-
 from cyc.hir.class_layout import ordered_class_field_types
 from cyc.hir.nodes import (
     HirArrayType,
@@ -15,9 +13,7 @@ from cyc.hir.nodes import (
     HirSetType,
     HirTupleType,
     HirType,
-    HirUnionType,
     HirUnresolvedType,
-    HirVariantType,
 )
 from cyc.hir.type_normalization import is_variant_family_type
 from cyc.mir.cleanup_contract import (
@@ -36,18 +32,9 @@ def _resolved_class_field_types(
 ) -> tuple[HirType, ...]:
     """收窄语义分析已经解析完成的 class field 类型。"""
 
-    field_types: list[HirType] = []
-    for field_name, field_type in ordered_class_field_types(
-        class_declaration,
-        classes,
-    ).items():
-        if not isinstance(field_type, HirType):
-            qualified_name = f"{class_declaration.name}.{field_name}"
-            raise TypeError(
-                f"class field {qualified_name} requires resolved HIR type metadata"
-            )
-        field_types.append(field_type)
-    return tuple(field_types)
+    return tuple(
+        ordered_class_field_types(class_declaration, classes).values()
+    )
 
 
 class CleanupClassDestructorLoweringMixin:
@@ -211,10 +198,7 @@ class CleanupClassDestructorLoweringMixin:
                 for element in canonical_type.elements
             )
         if is_variant_family_type(canonical_type):
-            variant_type = cast(
-                HirVariantType | HirUnionType,
-                canonical_type,
-            )
+            variant_type = canonical_type
             return any(
                 self._type_cleanup_has_effect(member, visiting)
                 for member in variant_type.members

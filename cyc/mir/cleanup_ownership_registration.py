@@ -12,9 +12,7 @@ from cyc.hir.nodes import (
     HirSetType,
     HirTupleType,
     HirType,
-    HirUnionType,
     HirUnresolvedType,
-    HirVariantType,
 )
 from cyc.hir.type_identity import semantic_types_equal
 from cyc.hir.type_normalization import is_variant_family_type
@@ -179,7 +177,7 @@ class CleanupOwnershipRegistrationLoweringMixin:
         canonical_type = self._canonical_type(value_type)
         if not is_variant_family_type(canonical_type):
             return False
-        variant_type = cast(HirVariantType | HirUnionType, canonical_type)
+        variant_type = canonical_type
         return any(
             member_type.name in self._class_fields
             for member in variant_type.members
@@ -195,7 +193,7 @@ class CleanupOwnershipRegistrationLoweringMixin:
         canonical_type = self._canonical_type(value_type)
         if not is_variant_family_type(canonical_type):
             return False
-        variant_type = cast(HirVariantType | HirUnionType, canonical_type)
+        variant_type = canonical_type
         return any(self._type_needs_cleanup(member) for member in variant_type.members)
 
     def _type_needs_cleanup(

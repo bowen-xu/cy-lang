@@ -12,8 +12,6 @@ from cyc.hir.nodes import (
     HirSetType,
     HirTupleType,
     HirType,
-    HirUnionType,
-    HirVariantType,
 )
 from cyc.hir.type_normalization import is_variant_family_type
 from cyc.mir.cleanup_contract import (
@@ -155,7 +153,7 @@ class CleanupScopeStackLoweringMixin:
         if entry.kind == "variant":
             if not is_variant_family_type(value_type):
                 raise TypeError("variant cleanup requires variant type metadata")
-            variant_type = cast(HirVariantType | HirUnionType, value_type)
+            variant_type = value_type
             self._emit_variant_destructor(entry.variable_name, variant_type)
         elif entry.kind == "tuple":
             if not isinstance(value_type, HirTupleType):

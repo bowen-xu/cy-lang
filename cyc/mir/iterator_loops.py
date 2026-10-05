@@ -321,7 +321,7 @@ class IteratorLoopLoweringMixin(CleanVrefInvokeMixin):
             name = next_method.source_name or next_method.name or "__next__"
             raise TypeError(
                 f"{name}: unsupported legacy iterator protocol __next__; "
-                "use zero-cost iterator EH layout"
+                + "use zero-cost iterator EH layout"
             )
 
         self._current_block = body_block
@@ -586,7 +586,7 @@ class IteratorLoopLoweringMixin(CleanVrefInvokeMixin):
             name = method.source_name or method.name or mangled
             raise TypeError(
                 f"{name}: unsupported clean iterator protocol helper in legacy "
-                "exception ABI function"
+                + "exception ABI function"
             )
         self._emit_call_or_invoke(
             callee=MirOperand(kind="const", value=mangled),
