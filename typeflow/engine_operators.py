@@ -104,12 +104,30 @@ class Operators:
     _next_container_site: int = 0
 
     def _param_child_delete_path(self: _OperatorsHost, expr: Expr) -> tuple[object, ...] | None:
-        field_index_param_field_access_path = self._field_index_param_field_access_path  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        param_child_delete_index_marker = self._param_child_delete_index_marker  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        field_index_field_access_path = self._field_index_field_access_path  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        index_param_field_access_path = self._index_param_field_access_path  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        index_field_access_path = self._index_field_access_path  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        field_access_path = self._field_access_path  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        field_index_param_field_access_path = (
+            # 跨职责 host contract。
+            self._field_index_param_field_access_path  # pyright: ignore[reportPrivateUsage]
+        )
+        param_child_delete_index_marker = (
+            # 跨职责 host contract。
+            self._param_child_delete_index_marker  # pyright: ignore[reportPrivateUsage]
+        )
+        field_index_field_access_path = (
+            # 跨职责 host contract。
+            self._field_index_field_access_path  # pyright: ignore[reportPrivateUsage]
+        )
+        index_param_field_access_path = (
+            # 跨职责 host contract。
+            self._index_param_field_access_path  # pyright: ignore[reportPrivateUsage]
+        )
+        index_field_access_path = (
+            # 跨职责 host contract。
+            self._index_field_access_path  # pyright: ignore[reportPrivateUsage]
+        )
+        field_access_path = (
+            # 跨职责 host contract。
+            self._field_access_path  # pyright: ignore[reportPrivateUsage]
+        )
         if isinstance(expr, FieldAccess):
             root, container_path, index_param_name, field_path = (
                 field_index_param_field_access_path(expr)
@@ -164,7 +182,10 @@ class Operators:
         return None
 
     def _record_stop_iteration_raise(self: _OperatorsHost) -> None:
-        effect_stack = self._effect_stack  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        effect_stack = (
+            # 跨职责 host contract。
+            self._effect_stack  # pyright: ignore[reportPrivateUsage]
+        )
         if effect_stack:
             effect_stack[-1].record_stop_iteration()
 
@@ -176,9 +197,18 @@ class Operators:
         visited_callables: frozenset[str] | None = None,
         visited_values: frozenset[int] | None = None,
     ) -> TypeEnv:
-        escape_value = self._escape_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        lambda_defs = self._lambda_defs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        lambda_captures = self._lambda_captures  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        escape_value = (
+            # 跨职责 host contract。
+            self._escape_value  # pyright: ignore[reportPrivateUsage]
+        )
+        lambda_defs = (
+            # 跨职责 host contract。
+            self._lambda_defs  # pyright: ignore[reportPrivateUsage]
+        )
+        lambda_captures = (
+            # 跨职责 host contract。
+            self._lambda_captures  # pyright: ignore[reportPrivateUsage]
+        )
         visited_callables = frozenset() if visited_callables is None else visited_callables
         visited_values = frozenset() if visited_values is None else visited_values
         value_id = id(value)
@@ -231,17 +261,50 @@ class Operators:
         *,
         site_key: str | None = None,
     ) -> AbstractValue:
-        infer_identity_op = self._infer_identity_op  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_membership_op = self._infer_membership_op  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_tuple_concat_op = self._infer_tuple_concat_op  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_list_concat_op = self._infer_list_concat_op  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        binop_candidate_types = self._binop_candidate_types  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        binop_result_type = self._binop_result_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_binop_const = self._static_binop_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        ref_pointer_arithmetic_value = self._ref_pointer_arithmetic_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_class_binop_overload = self._infer_class_binop_overload  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_class_reflected_binop_overload = self._infer_class_reflected_binop_overload  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_equality_result = self._static_equality_result  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_identity_op = (
+            # 跨职责 host contract。
+            self._infer_identity_op  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_membership_op = (
+            # 跨职责 host contract。
+            self._infer_membership_op  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_tuple_concat_op = (
+            # 跨职责 host contract。
+            self._infer_tuple_concat_op  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_list_concat_op = (
+            # 跨职责 host contract。
+            self._infer_list_concat_op  # pyright: ignore[reportPrivateUsage]
+        )
+        binop_candidate_types = (
+            # 跨职责 host contract。
+            self._binop_candidate_types  # pyright: ignore[reportPrivateUsage]
+        )
+        binop_result_type = (
+            # 跨职责 host contract。
+            self._binop_result_type  # pyright: ignore[reportPrivateUsage]
+        )
+        static_binop_const = (
+            # 跨职责 host contract。
+            self._static_binop_const  # pyright: ignore[reportPrivateUsage]
+        )
+        ref_pointer_arithmetic_value = (
+            # 跨职责 host contract。
+            self._ref_pointer_arithmetic_value  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_class_binop_overload = (
+            # 跨职责 host contract。
+            self._infer_class_binop_overload  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_class_reflected_binop_overload = (
+            # 跨职责 host contract。
+            self._infer_class_reflected_binop_overload  # pyright: ignore[reportPrivateUsage]
+        )
+        static_equality_result = (
+            # 跨职责 host contract。
+            self._static_equality_result  # pyright: ignore[reportPrivateUsage]
+        )
         if op in {"is", "is not"}:
             return infer_identity_op(op, left, right)
         if op in {"in", "not in"}:
@@ -352,7 +415,10 @@ class Operators:
     def _infer_identity_op(
         self: _OperatorsHost, op: str, left: AbstractValue, right: AbstractValue
     ) -> AbstractValue:
-        static_identity_result = self._static_identity_result  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_identity_result = (
+            # 跨职责 host contract。
+            self._static_identity_result  # pyright: ignore[reportPrivateUsage]
+        )
         const_value = static_identity_result(left, right)
         if const_value is not UNKNOWN_CONST and op == "is not":
             const_value = not const_value
@@ -361,7 +427,10 @@ class Operators:
     def _static_identity_result(
         self: _OperatorsHost, left: AbstractValue, right: AbstractValue
     ) -> object:
-        static_reference_identity = self._static_reference_identity  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_reference_identity = (
+            # 跨职责 host contract。
+            self._static_reference_identity  # pyright: ignore[reportPrivateUsage]
+        )
         if left.type_set.is_top or right.type_set.is_top:
             return UNKNOWN_CONST
         if left.type_set.is_bottom or right.type_set.is_bottom:
@@ -390,7 +459,10 @@ class Operators:
     def _static_reference_identity(
         self: _OperatorsHost, value: AbstractValue
     ) -> tuple[str, object] | None:
-        is_ref_like_type = self._is_ref_like_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        is_ref_like_type = (
+            # 跨职责 host contract。
+            self._is_ref_like_type  # pyright: ignore[reportPrivateUsage]
+        )
         if value.type_set.is_top or value.type_set.is_bottom:
             return None
         if not all(is_ref_like_type(member) for member in value.type_set.members):
@@ -408,10 +480,22 @@ class Operators:
         *,
         site_key: str | None = None,
     ) -> AbstractValue | None:
-        binop_candidate_types = self._binop_candidate_types  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_list_entries = self._static_list_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        values_local_ref_targets = self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        values_contained_object_ids = self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        binop_candidate_types = (
+            # 跨职责 host contract。
+            self._binop_candidate_types  # pyright: ignore[reportPrivateUsage]
+        )
+        static_list_entries = (
+            # 跨职责 host contract。
+            self._static_list_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        values_local_ref_targets = (
+            # 跨职责 host contract。
+            self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage]
+        )
+        values_contained_object_ids = (
+            # 跨职责 host contract。
+            self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage]
+        )
         if left.type_set.is_top or right.type_set.is_top:
             return None
         if left.type_set.is_bottom or right.type_set.is_bottom:
@@ -453,7 +537,10 @@ class Operators:
             else (*left_entries, *right_entries)
         )
         if site_key is None:
-            next_container_site = self._next_container_site  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            next_container_site = (
+                # 跨职责 host contract。
+                self._next_container_site  # pyright: ignore[reportPrivateUsage]
+            )
             object_id = f"list_concat{next_container_site}"
             self._next_container_site = next_container_site + 1  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         else:
@@ -474,11 +561,26 @@ class Operators:
     def _infer_tuple_concat_op(
         self: _OperatorsHost, left: AbstractValue, right: AbstractValue
     ) -> AbstractValue | None:
-        binop_candidate_types = self._binop_candidate_types  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_tuple_search_entries_for_value = self._static_tuple_search_entries_for_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        values_local_ref_targets = self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        values_contained_object_ids = self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        tuple_const_from_values = self._tuple_const_from_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        binop_candidate_types = (
+            # 跨职责 host contract。
+            self._binop_candidate_types  # pyright: ignore[reportPrivateUsage]
+        )
+        static_tuple_search_entries_for_value = (
+            # 跨职责 host contract。
+            self._static_tuple_search_entries_for_value  # pyright: ignore[reportPrivateUsage]
+        )
+        values_local_ref_targets = (
+            # 跨职责 host contract。
+            self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage]
+        )
+        values_contained_object_ids = (
+            # 跨职责 host contract。
+            self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage]
+        )
+        tuple_const_from_values = (
+            # 跨职责 host contract。
+            self._tuple_const_from_values  # pyright: ignore[reportPrivateUsage]
+        )
         if left.type_set.is_top or right.type_set.is_top:
             return None
         if left.type_set.is_bottom or right.type_set.is_bottom:
@@ -534,7 +636,10 @@ class Operators:
     def _static_tuple_search_entries_for_value(
         self: _OperatorsHost, value: AbstractValue
     ) -> tuple[AbstractValue, ...] | None:
-        static_tuple_search_entries = self._static_tuple_search_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_tuple_search_entries = (
+            # 跨职责 host contract。
+            self._static_tuple_search_entries  # pyright: ignore[reportPrivateUsage]
+        )
         if not value.type_set.is_singleton:
             return None
         typ = value.type_set.singleton

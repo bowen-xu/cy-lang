@@ -64,8 +64,14 @@ class DeclaredEffects:
     def _external_function_return(
         self: _DeclaredEffectsHost, function: FunctionDef
     ) -> AbstractValue:
-        resolve_annotation = self._resolve_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        annotation_members = self._annotation_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        resolve_annotation = (
+            # 跨职责 host contract。
+            self._resolve_annotation  # pyright: ignore[reportPrivateUsage]
+        )
+        annotation_members = (
+            # 跨职责 host contract。
+            self._annotation_members  # pyright: ignore[reportPrivateUsage]
+        )
         return_annotation = resolve_annotation(function.return_annotation)
         object_ids = (
             ("return",)
@@ -86,8 +92,14 @@ class DeclaredEffects:
         self: _DeclaredEffectsHost,
         writes: dict[tuple[int, str], str],
     ) -> dict[tuple[int, str], AbstractValue]:
-        annotation_members = self._annotation_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        resolve_annotation = self._resolve_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        annotation_members = (
+            # 跨职责 host contract。
+            self._annotation_members  # pyright: ignore[reportPrivateUsage]
+        )
+        resolve_annotation = (
+            # 跨职责 host contract。
+            self._resolve_annotation  # pyright: ignore[reportPrivateUsage]
+        )
         return {
             key: AbstractValue.from_type_set(
                 TypeSet.from_iterable(annotation_members(annotation)),
@@ -101,8 +113,14 @@ class DeclaredEffects:
         self: _DeclaredEffectsHost,
         writes: dict[tuple[int, object], str],
     ) -> dict[tuple[int, object], AbstractValue]:
-        annotation_members = self._annotation_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        resolve_annotation = self._resolve_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        annotation_members = (
+            # 跨职责 host contract。
+            self._annotation_members  # pyright: ignore[reportPrivateUsage]
+        )
+        resolve_annotation = (
+            # 跨职责 host contract。
+            self._resolve_annotation  # pyright: ignore[reportPrivateUsage]
+        )
         return {
             key: AbstractValue.from_type_set(
                 TypeSet.from_iterable(annotation_members(annotation)),
@@ -116,8 +134,14 @@ class DeclaredEffects:
         self: _DeclaredEffectsHost,
         writes: dict[tuple[int, tuple[str, ...], object], str],
     ) -> dict[tuple[int, tuple[str, ...], object], AbstractValue]:
-        annotation_members = self._annotation_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        resolve_annotation = self._resolve_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        annotation_members = (
+            # 跨职责 host contract。
+            self._annotation_members  # pyright: ignore[reportPrivateUsage]
+        )
+        resolve_annotation = (
+            # 跨职责 host contract。
+            self._resolve_annotation  # pyright: ignore[reportPrivateUsage]
+        )
         return {
             key: AbstractValue.from_type_set(
                 TypeSet.from_iterable(annotation_members(annotation)),
@@ -131,8 +155,14 @@ class DeclaredEffects:
         self: _DeclaredEffectsHost,
         writes: dict[tuple[int, object, tuple[str, ...]], str],
     ) -> dict[tuple[int, object, tuple[str, ...]], AbstractValue]:
-        annotation_members = self._annotation_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        resolve_annotation = self._resolve_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        annotation_members = (
+            # 跨职责 host contract。
+            self._annotation_members  # pyright: ignore[reportPrivateUsage]
+        )
+        resolve_annotation = (
+            # 跨职责 host contract。
+            self._resolve_annotation  # pyright: ignore[reportPrivateUsage]
+        )
         return {
             key: AbstractValue.from_type_set(
                 TypeSet.from_iterable(annotation_members(annotation)),
@@ -146,8 +176,14 @@ class DeclaredEffects:
         self: _DeclaredEffectsHost,
         writes: dict[tuple[int, tuple[str, ...], object, tuple[str, ...]], str],
     ) -> dict[tuple[int, tuple[str, ...], object, tuple[str, ...]], AbstractValue]:
-        annotation_members = self._annotation_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        resolve_annotation = self._resolve_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        annotation_members = (
+            # 跨职责 host contract。
+            self._annotation_members  # pyright: ignore[reportPrivateUsage]
+        )
+        resolve_annotation = (
+            # 跨职责 host contract。
+            self._resolve_annotation  # pyright: ignore[reportPrivateUsage]
+        )
         return {
             key: AbstractValue.from_type_set(
                 TypeSet.from_iterable(annotation_members(annotation)),
@@ -166,8 +202,14 @@ class DeclaredEffects:
         *,
         root_annotation: str | None = None,
     ) -> dict[tuple[str, str], AbstractValue]:
-        collect_writes = self._collect_declared_return_field_writes  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        resolve_annotation = self._resolve_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        collect_writes = (
+            # 跨职责 host contract。
+            self._collect_declared_return_field_writes  # pyright: ignore[reportPrivateUsage]
+        )
+        resolve_annotation = (
+            # 跨职责 host contract。
+            self._resolve_annotation  # pyright: ignore[reportPrivateUsage]
+        )
         result: dict[tuple[str, str], AbstractValue] = {}
         collect_writes(
             "return",
@@ -184,10 +226,22 @@ class DeclaredEffects:
         writes: dict[str, object],
         result: dict[tuple[str, str], AbstractValue],
     ) -> None:
-        field_storage = self._declared_field_storage_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        annotation_value = self._declared_annotation_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        collect_writes = self._collect_declared_return_field_writes  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        field_spec = self._declared_return_field_spec  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        field_storage = (
+            # 跨职责 host contract。
+            self._declared_field_storage_type  # pyright: ignore[reportPrivateUsage]
+        )
+        annotation_value = (
+            # 跨职责 host contract。
+            self._declared_annotation_value  # pyright: ignore[reportPrivateUsage]
+        )
+        collect_writes = (
+            # 跨职责 host contract。
+            self._collect_declared_return_field_writes  # pyright: ignore[reportPrivateUsage]
+        )
+        field_spec = (
+            # 跨职责 host contract。
+            self._declared_return_field_spec  # pyright: ignore[reportPrivateUsage]
+        )
         for raw_field_name, spec in writes.items():
             field_name = str(raw_field_name)
             if "." in field_name:
@@ -243,8 +297,14 @@ class DeclaredEffects:
     ) -> str:
         if owner_annotation is None:
             return "unknown"
-        annotation_value = self._declared_annotation_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        field_storage = self._field_storage_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        annotation_value = (
+            # 跨职责 host contract。
+            self._declared_annotation_value  # pyright: ignore[reportPrivateUsage]
+        )
+        field_storage = (
+            # 跨职责 host contract。
+            self._field_storage_type  # pyright: ignore[reportPrivateUsage]
+        )
         owner_value = annotation_value(
             owner_annotation,
             origin=f"declared return field owner {owner_annotation}",
@@ -261,8 +321,14 @@ class DeclaredEffects:
         origin: str,
         object_ids: Iterable[str] = (),
     ) -> AbstractValue:
-        resolve_annotation = self._resolve_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        annotation_members = self._annotation_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        resolve_annotation = (
+            # 跨职责 host contract。
+            self._resolve_annotation  # pyright: ignore[reportPrivateUsage]
+        )
+        annotation_members = (
+            # 跨职责 host contract。
+            self._annotation_members  # pyright: ignore[reportPrivateUsage]
+        )
         resolved = resolve_annotation(annotation) if annotation is not None else None
         if resolved is None or resolved == "unknown":
             value = AbstractValue.unknown(origin=origin)
@@ -277,8 +343,14 @@ class DeclaredEffects:
     def _declared_global_writes(
         self: _DeclaredEffectsHost, writes: dict[str, str]
     ) -> dict[str, BindingFact]:
-        resolve_annotation = self._resolve_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        annotation_members = self._annotation_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        resolve_annotation = (
+            # 跨职责 host contract。
+            self._resolve_annotation  # pyright: ignore[reportPrivateUsage]
+        )
+        annotation_members = (
+            # 跨职责 host contract。
+            self._annotation_members  # pyright: ignore[reportPrivateUsage]
+        )
         return {
             name: BindingFact(
                 name,
@@ -320,7 +392,10 @@ class DeclaredEffects:
             return None
         if stmt.value is None:
             return None
-        field_access_path = self._field_access_path  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        field_access_path = (
+            # 跨职责 host contract。
+            self._field_access_path  # pyright: ignore[reportPrivateUsage]
+        )
         root, path = field_access_path(stmt.value)
         if root is None or len(path) < 2:
             return None
@@ -369,7 +444,10 @@ class DeclaredEffects:
         access = stmt.value
         if not isinstance(access.receiver, Name) or not isinstance(access.index, Name):
             return None
-        function_param_index = self._function_param_index  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        function_param_index = (
+            # 跨职责 host contract。
+            self._function_param_index  # pyright: ignore[reportPrivateUsage]
+        )
         receiver_index = function_param_index(function, access.receiver.name)
         index_param = function_param_index(function, access.index.name)
         if receiver_index is None or index_param is None:
@@ -388,7 +466,10 @@ class DeclaredEffects:
         access = stmt.value
         if not isinstance(access.index, Literal):
             return None
-        field_access_path = self._field_access_path  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        field_access_path = (
+            # 跨职责 host contract。
+            self._field_access_path  # pyright: ignore[reportPrivateUsage]
+        )
         root, path = field_access_path(access.receiver)
         if root is None or not path:
             return None
@@ -409,8 +490,14 @@ class DeclaredEffects:
         access = stmt.value
         if not isinstance(access.index, Name):
             return None
-        field_access_path = self._field_access_path  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        function_param_index = self._function_param_index  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        field_access_path = (
+            # 跨职责 host contract。
+            self._field_access_path  # pyright: ignore[reportPrivateUsage]
+        )
+        function_param_index = (
+            # 跨职责 host contract。
+            self._function_param_index  # pyright: ignore[reportPrivateUsage]
+        )
         root, path = field_access_path(access.receiver)
         if root is None or not path:
             return None
@@ -429,8 +516,14 @@ class DeclaredEffects:
         stmt = function.body[0]
         if not isinstance(stmt, Return):
             return None
-        field_index_param_path = self._field_index_param_field_access_path  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        function_param_index = self._function_param_index  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        field_index_param_path = (
+            # 跨职责 host contract。
+            self._field_index_param_field_access_path  # pyright: ignore[reportPrivateUsage]
+        )
+        function_param_index = (
+            # 跨职责 host contract。
+            self._function_param_index  # pyright: ignore[reportPrivateUsage]
+        )
         root, container_path, index_param_name, field_path = field_index_param_path(stmt.value)
         if root is None or not container_path or index_param_name is None or not field_path:
             return None
@@ -449,7 +542,10 @@ class DeclaredEffects:
         stmt = function.body[0]
         if not isinstance(stmt, Return):
             return None
-        field_index_path = self._field_index_field_access_path  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        field_index_path = (
+            # 跨职责 host contract。
+            self._field_index_field_access_path  # pyright: ignore[reportPrivateUsage]
+        )
         root, container_path, index_value, field_path = field_index_path(stmt.value)
         if root is None or not container_path or not field_path:
             return None

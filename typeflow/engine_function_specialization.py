@@ -151,8 +151,14 @@ class FunctionSpecialization:
         annotation: str,
         arg: AbstractValue,
     ) -> AbstractValue | None:
-        resolve_import_alias_type = self._resolve_import_alias_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        check_hashable_type = self._check_hashable_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        resolve_import_alias_type = (
+            # 跨职责 host contract。
+            self._resolve_import_alias_type  # pyright: ignore[reportPrivateUsage]
+        )
+        check_hashable_type = (
+            # 跨职责 host contract。
+            self._check_hashable_type  # pyright: ignore[reportPrivateUsage]
+        )
         if arg.const_value != ():
             return None
         if arg.type_set.is_top or arg.type_set.is_bottom or len(arg.type_set.members) != 1:
@@ -191,8 +197,14 @@ class FunctionSpecialization:
     def _coerce_ref_param_upcast(
         self: _FunctionSpecializationHost, arg: AbstractValue, expected: str
     ) -> AbstractValue | None:
-        annotation_members = self._annotation_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        ref_type_param_upcastable = self._ref_type_param_upcastable  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        annotation_members = (
+            # 跨职责 host contract。
+            self._annotation_members  # pyright: ignore[reportPrivateUsage]
+        )
+        ref_type_param_upcastable = (
+            # 跨职责 host contract。
+            self._ref_type_param_upcastable  # pyright: ignore[reportPrivateUsage]
+        )
         expected_members = annotation_members(expected)
         if len(expected_members) != 1:
             return None
@@ -232,7 +244,10 @@ class FunctionSpecialization:
             return False
         actual_inner = actual_type.args[0]
         expected_inner = expected_type.args[0]
-        type_assignable_to = self._type_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_assignable_to = (
+            # 跨职责 host contract。
+            self._type_assignable_to  # pyright: ignore[reportPrivateUsage]
+        )
         return type_assignable_to(actual_inner, expected_inner)
 
     def _specialize_function(
@@ -240,7 +255,10 @@ class FunctionSpecialization:
         function: FunctionDef,
         args: list[AbstractValue],
     ) -> FunctionDef:
-        specialize_function_in_current_module = self._specialize_function_in_current_module  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        specialize_function_in_current_module = (
+            # 跨职责 host contract。
+            self._specialize_function_in_current_module  # pyright: ignore[reportPrivateUsage]
+        )
         previous_module = self.current_module
         if function.module is not None:
             self.current_module = function.module
@@ -254,13 +272,34 @@ class FunctionSpecialization:
         function: FunctionDef,
         storage_bindings: dict[str, str],
     ) -> FunctionDef:
-        substitute_annotation = self._substitute_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        substitute_ir_type_annotations = self._substitute_ir_type_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        substitute_declared_field_write_annotations = self._substitute_declared_field_write_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        substitute_declared_index_write_annotations = self._substitute_declared_index_write_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        substitute_declared_write_annotations = self._substitute_declared_write_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        substitute_declared_return_field_specs = self._substitute_declared_return_field_specs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        substitute_declared_global_write_annotations = self._substitute_declared_global_write_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        substitute_annotation = (
+            # 跨职责 host contract。
+            self._substitute_annotation  # pyright: ignore[reportPrivateUsage]
+        )
+        substitute_ir_type_annotations = (
+            # 跨职责 host contract。
+            self._substitute_ir_type_annotations  # pyright: ignore[reportPrivateUsage]
+        )
+        substitute_declared_field_write_annotations = (
+            # 跨职责 host contract。
+            self._substitute_declared_field_write_annotations  # pyright: ignore[reportPrivateUsage]
+        )
+        substitute_declared_index_write_annotations = (
+            # 跨职责 host contract。
+            self._substitute_declared_index_write_annotations  # pyright: ignore[reportPrivateUsage]
+        )
+        substitute_declared_write_annotations = (
+            # 跨职责 host contract。
+            self._substitute_declared_write_annotations  # pyright: ignore[reportPrivateUsage]
+        )
+        substitute_declared_return_field_specs = (
+            # 跨职责 host contract。
+            self._substitute_declared_return_field_specs  # pyright: ignore[reportPrivateUsage]
+        )
+        substitute_declared_global_write_annotations = (
+            # 跨职责 host contract。
+            self._substitute_declared_global_write_annotations  # pyright: ignore[reportPrivateUsage]
+        )
         params = tuple(
             replace(
                 param,
@@ -334,11 +373,26 @@ class FunctionSpecialization:
         function: FunctionDef,
         args: list[AbstractValue],
     ) -> FunctionDef:
-        effective_param_annotation = self._effective_param_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        resolve_import_alias_type = self._resolve_import_alias_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        bind_generic_annotation = self._bind_generic_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        generic_storage_bindings_with_defaults = self._generic_storage_bindings_with_defaults  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        check_generic_default_bounds = self._check_generic_default_bounds  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        effective_param_annotation = (
+            # 跨职责 host contract。
+            self._effective_param_annotation  # pyright: ignore[reportPrivateUsage]
+        )
+        resolve_import_alias_type = (
+            # 跨职责 host contract。
+            self._resolve_import_alias_type  # pyright: ignore[reportPrivateUsage]
+        )
+        bind_generic_annotation = (
+            # 跨职责 host contract。
+            self._bind_generic_annotation  # pyright: ignore[reportPrivateUsage]
+        )
+        generic_storage_bindings_with_defaults = (
+            # 跨职责 host contract。
+            self._generic_storage_bindings_with_defaults  # pyright: ignore[reportPrivateUsage]
+        )
+        check_generic_default_bounds = (
+            # 跨职责 host contract。
+            self._check_generic_default_bounds  # pyright: ignore[reportPrivateUsage]
+        )
         if not function.type_params:
             return function
         type_params = set(function.type_params)
@@ -355,7 +409,10 @@ class FunctionSpecialization:
         if not storage_bindings:
             return function
         check_generic_default_bounds(function, storage_bindings)
-        build_specialized_function = self._build_specialized_function  # pyright: ignore[reportPrivateUsage] 窄职责协作者
+        build_specialized_function = (
+            # 窄职责协作者
+            self._build_specialized_function  # pyright: ignore[reportPrivateUsage]
+        )
         return build_specialized_function(function, storage_bindings)
 
     def _generic_storage_bindings_with_defaults(
@@ -363,7 +420,10 @@ class FunctionSpecialization:
         function: FunctionDef,
         bindings: dict[str, TypeSet],
     ) -> dict[str, str]:
-        substitute_annotation = self._substitute_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        substitute_annotation = (
+            # 跨职责 host contract。
+            self._substitute_annotation  # pyright: ignore[reportPrivateUsage]
+        )
         storage_bindings = {name: binding.to_storage_type() for name, binding in bindings.items()}
         for name in function.type_params:
             if name in storage_bindings:
@@ -379,8 +439,14 @@ class FunctionSpecialization:
         function: FunctionDef,
         storage_bindings: dict[str, str],
     ) -> None:
-        annotation_members = self._annotation_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        type_set_assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        annotation_members = (
+            # 跨职责 host contract。
+            self._annotation_members  # pyright: ignore[reportPrivateUsage]
+        )
+        type_set_assignable_to = (
+            # 跨职责 host contract。
+            self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage]
+        )
         for generic_name, bound in function.type_param_bounds.items():
             binding = storage_bindings.get(generic_name)
             if binding is None:
@@ -396,7 +462,10 @@ class FunctionSpecialization:
         writes: dict[tuple[int, str], str],
         bindings: dict[str, str],
     ) -> dict[tuple[int, str], str]:
-        substitute_annotation = self._substitute_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        substitute_annotation = (
+            # 跨职责 host contract。
+            self._substitute_annotation  # pyright: ignore[reportPrivateUsage]
+        )
         return {
             key: substitute_annotation(annotation, bindings) or annotation
             for key, annotation in writes.items()
@@ -407,7 +476,10 @@ class FunctionSpecialization:
         writes: dict[str, str],
         bindings: dict[str, str],
     ) -> dict[str, str]:
-        substitute_annotation = self._substitute_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        substitute_annotation = (
+            # 跨职责 host contract。
+            self._substitute_annotation  # pyright: ignore[reportPrivateUsage]
+        )
         return {
             name: substitute_annotation(annotation, bindings) or annotation
             for name, annotation in writes.items()
@@ -418,7 +490,10 @@ class FunctionSpecialization:
         writes: dict[tuple[int, object], str],
         bindings: dict[str, str],
     ) -> dict[tuple[int, object], str]:
-        substitute_declared_write_annotations = self._substitute_declared_write_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        substitute_declared_write_annotations = (
+            # 跨职责 host contract。
+            self._substitute_declared_write_annotations  # pyright: ignore[reportPrivateUsage]
+        )
         return substitute_declared_write_annotations(writes, bindings)
 
     def _substitute_declared_write_annotations(
@@ -426,7 +501,10 @@ class FunctionSpecialization:
         writes: dict[object, str],
         bindings: dict[str, str],
     ) -> dict[object, str]:
-        substitute_annotation = self._substitute_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        substitute_annotation = (
+            # 跨职责 host contract。
+            self._substitute_annotation  # pyright: ignore[reportPrivateUsage]
+        )
         return {
             key: substitute_annotation(annotation, bindings) or annotation
             for key, annotation in writes.items()
@@ -437,7 +515,10 @@ class FunctionSpecialization:
         writes: dict[str, object],
         bindings: dict[str, str],
     ) -> dict[str, object]:
-        substitute_declared_return_field_spec = self._substitute_declared_return_field_spec  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        substitute_declared_return_field_spec = (
+            # 跨职责 host contract。
+            self._substitute_declared_return_field_spec  # pyright: ignore[reportPrivateUsage]
+        )
         return {
             field_name: substitute_declared_return_field_spec(spec, bindings)
             for field_name, spec in writes.items()
@@ -446,8 +527,14 @@ class FunctionSpecialization:
     def _substitute_declared_return_field_spec(
         self: _FunctionSpecializationHost, spec: object, bindings: dict[str, str]
     ) -> object:
-        substitute_annotation = self._substitute_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        substitute_declared_return_field_specs = self._substitute_declared_return_field_specs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        substitute_annotation = (
+            # 跨职责 host contract。
+            self._substitute_annotation  # pyright: ignore[reportPrivateUsage]
+        )
+        substitute_declared_return_field_specs = (
+            # 跨职责 host contract。
+            self._substitute_declared_return_field_specs  # pyright: ignore[reportPrivateUsage]
+        )
         if isinstance(spec, str):
             return substitute_annotation(spec, bindings) or spec
         if not isinstance(spec, dict):
@@ -468,8 +555,14 @@ class FunctionSpecialization:
     def _substitute_ir_type_annotations(
         self: _FunctionSpecializationHost, value: object, bindings: dict[str, str]
     ) -> object:
-        substitute_ir_type_annotations = self._substitute_ir_type_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        substitute_annotation = self._substitute_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        substitute_ir_type_annotations = (
+            # 跨职责 host contract。
+            self._substitute_ir_type_annotations  # pyright: ignore[reportPrivateUsage]
+        )
+        substitute_annotation = (
+            # 跨职责 host contract。
+            self._substitute_annotation  # pyright: ignore[reportPrivateUsage]
+        )
         type_fields = {
             "annotation",
             "binding_annotation",
@@ -509,7 +602,10 @@ class FunctionSpecialization:
     def _annotation_contains_generic(
         self: _FunctionSpecializationHost, annotation: str, type_params: set[str]
     ) -> bool:
-        resolve_import_alias_type = self._resolve_import_alias_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        resolve_import_alias_type = (
+            # 跨职责 host contract。
+            self._resolve_import_alias_type  # pyright: ignore[reportPrivateUsage]
+        )
         resolved = self.type_resolver.resolve(annotation, module=self.current_module)
         type_key = resolve_import_alias_type(resolved)
         return bool(type_key_contains_named_generic(type_key, type_params))

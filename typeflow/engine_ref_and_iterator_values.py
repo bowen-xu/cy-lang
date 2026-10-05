@@ -70,7 +70,10 @@ class RefAndIteratorValues:
     def _deref_storage_value(
         self: _RefAndIteratorValuesHost, ref_value: AbstractValue
     ) -> AbstractValue:
-        is_ref_like = self._is_ref_like_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        is_ref_like = (
+            # 跨职责 host contract。
+            self._is_ref_like_type  # pyright: ignore[reportPrivateUsage]
+        )
         result = TypeSet.bottom()
         invalid: list[TypeKey] = []
         propagate_local_ref_targets = False
@@ -108,7 +111,10 @@ class RefAndIteratorValues:
             return True
         if value.type_set.is_bottom:
             return False
-        is_ref_like = self._is_ref_like_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        is_ref_like = (
+            # 跨职责 host contract。
+            self._is_ref_like_type  # pyright: ignore[reportPrivateUsage]
+        )
         return all(is_ref_like(member) for member in value.type_set.members)
 
     def _is_writable_typed_ref_value(self: _RefAndIteratorValuesHost, value: AbstractValue) -> bool:
@@ -134,9 +140,18 @@ class RefAndIteratorValues:
         value: AbstractValue,
         env: TypeEnv | None = None,
     ) -> AbstractValue:
-        is_ref_like = self._is_ref_like_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        reject_deallocated = self._reject_deallocated_region_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        read_lvalue = self._read_ref_lvalue_target  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        is_ref_like = (
+            # 跨职责 host contract。
+            self._is_ref_like_type  # pyright: ignore[reportPrivateUsage]
+        )
+        reject_deallocated = (
+            # 跨职责 host contract。
+            self._reject_deallocated_region_value  # pyright: ignore[reportPrivateUsage]
+        )
+        read_lvalue = (
+            # 跨职责 host contract。
+            self._read_ref_lvalue_target  # pyright: ignore[reportPrivateUsage]
+        )
         if value.type_set.is_top or value.type_set.is_bottom:
             return value
         if not any(is_ref_like(member) for member in value.type_set.members):
@@ -179,8 +194,14 @@ class RefAndIteratorValues:
         value: AbstractValue,
         env: TypeEnv | None = None,
     ) -> AbstractValue:
-        reject_deallocated = self._reject_deallocated_region_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        read_lvalue = self._read_ref_lvalue_target  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        reject_deallocated = (
+            # 跨职责 host contract。
+            self._reject_deallocated_region_value  # pyright: ignore[reportPrivateUsage]
+        )
+        read_lvalue = (
+            # 跨职责 host contract。
+            self._read_ref_lvalue_target  # pyright: ignore[reportPrivateUsage]
+        )
         if value.type_set.is_top or value.type_set.is_bottom:
             return value
         if not any(
@@ -253,10 +274,22 @@ class RefAndIteratorValues:
         )
 
     def _iter_element_type_set(self: _RefAndIteratorValuesHost, value: AbstractValue) -> TypeSet:
-        is_ref_like = self._is_ref_like_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        sequence_elements = self._sequence_protocol_element_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        iterator_elements = self._iterator_protocol_element_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        element_type_set = self._iter_element_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        is_ref_like = (
+            # 跨职责 host contract。
+            self._is_ref_like_type  # pyright: ignore[reportPrivateUsage]
+        )
+        sequence_elements = (
+            # 跨职责 host contract。
+            self._sequence_protocol_element_type_set  # pyright: ignore[reportPrivateUsage]
+        )
+        iterator_elements = (
+            # 跨职责 host contract。
+            self._iterator_protocol_element_type_set  # pyright: ignore[reportPrivateUsage]
+        )
+        element_type_set = (
+            # 跨职责 host contract。
+            self._iter_element_type_set  # pyright: ignore[reportPrivateUsage]
+        )
         if value.type_set.is_top:
             return TypeSet.top()
         element_set = TypeSet.bottom()
@@ -336,8 +369,14 @@ class RefAndIteratorValues:
         receiver: AbstractValue,
         receiver_type: TypeKey,
     ) -> TypeSet | None:
-        infer_len = self._infer_sequence_len  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_getitem = self._infer_sequence_getitem  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_len = (
+            # 跨职责 host contract。
+            self._infer_sequence_len  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_getitem = (
+            # 跨职责 host contract。
+            self._infer_sequence_getitem  # pyright: ignore[reportPrivateUsage]
+        )
         if infer_len(receiver, receiver_type) is None:
             return None
         index = AbstractValue.of_type("int64", origin="sequence protocol index")
@@ -349,8 +388,14 @@ class RefAndIteratorValues:
         receiver: AbstractValue,
         receiver_type: TypeKey,
     ) -> TypeSet | None:
-        iter_value = self._iterator_protocol_iter_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        next_type_set = self._iterator_next_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        iter_value = (
+            # 跨职责 host contract。
+            self._iterator_protocol_iter_value  # pyright: ignore[reportPrivateUsage]
+        )
+        next_type_set = (
+            # 跨职责 host contract。
+            self._iterator_next_type_set  # pyright: ignore[reportPrivateUsage]
+        )
         iterator = iter_value(receiver, receiver_type)
         if iterator is None:
             return None
@@ -367,10 +412,22 @@ class RefAndIteratorValues:
         receiver: AbstractValue,
         receiver_type: TypeKey,
     ) -> AbstractValue | None:
-        dispatch_classes = self._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        lookup_method = self._lookup_method  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        narrow_args = self._narrow_args_for_params  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        solve_summary = self._solve_method_summary  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        dispatch_classes = (
+            # 跨职责 host contract。
+            self._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage]
+        )
+        lookup_method = (
+            # 跨职责 host contract。
+            self._lookup_method  # pyright: ignore[reportPrivateUsage]
+        )
+        narrow_args = (
+            # 跨职责 host contract。
+            self._narrow_args_for_params  # pyright: ignore[reportPrivateUsage]
+        )
+        solve_summary = (
+            # 跨职责 host contract。
+            self._solve_method_summary  # pyright: ignore[reportPrivateUsage]
+        )
         narrowed_receiver = receiver.with_type_set(
             TypeSet.of(receiver_type), origin="iterator __iter__ receiver"
         )
@@ -396,14 +453,38 @@ class RefAndIteratorValues:
         *,
         stop_iteration_only: bool = False,
     ) -> TypeEnv:
-        dispatch_classes = self._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        lookup_methods = self._lookup_methods  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        prepare_method = self._prepare_method_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        function_may_raise = self._function_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        method_key = self._method_key  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        summaries = self._summaries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        solve_summary = self._solve_method_summary  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_summary = self._apply_summary_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        dispatch_classes = (
+            # 跨职责 host contract。
+            self._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage]
+        )
+        lookup_methods = (
+            # 跨职责 host contract。
+            self._lookup_methods  # pyright: ignore[reportPrivateUsage]
+        )
+        prepare_method = (
+            # 跨职责 host contract。
+            self._prepare_method_call  # pyright: ignore[reportPrivateUsage]
+        )
+        function_may_raise = (
+            # 跨职责 host contract。
+            self._function_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
+        )
+        method_key = (
+            # 跨职责 host contract。
+            self._method_key  # pyright: ignore[reportPrivateUsage]
+        )
+        summaries = (
+            # 跨职责 host contract。
+            self._summaries  # pyright: ignore[reportPrivateUsage]
+        )
+        solve_summary = (
+            # 跨职责 host contract。
+            self._solve_method_summary  # pyright: ignore[reportPrivateUsage]
+        )
+        apply_summary = (
+            # 跨职责 host contract。
+            self._apply_summary_effects  # pyright: ignore[reportPrivateUsage]
+        )
         current = env
         for receiver_type in receiver.type_set.members:
             narrowed_receiver = receiver.with_type_set(
@@ -440,7 +521,10 @@ class RefAndIteratorValues:
         iterator: AbstractValue,
         iterator_type: TypeKey,
     ) -> TypeSet | None:
-        infer_next = self._infer_iterator_next_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_next = (
+            # 跨职责 host contract。
+            self._infer_iterator_next_value  # pyright: ignore[reportPrivateUsage]
+        )
         value = infer_next(iterator, iterator_type)
         return value.type_set if value is not None else None
 
@@ -450,12 +534,30 @@ class RefAndIteratorValues:
         iterator_type: TypeKey,
         env: TypeEnv | None = None,
     ) -> AbstractValue | None:
-        read_ref_like = self._read_ref_like_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        dispatch_classes = self._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        lookup_method = self._lookup_method  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        narrow_args = self._narrow_args_for_params  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        solve_summary = self._solve_method_summary  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        read_item = self._read_sequence_item_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        read_ref_like = (
+            # 跨职责 host contract。
+            self._read_ref_like_value  # pyright: ignore[reportPrivateUsage]
+        )
+        dispatch_classes = (
+            # 跨职责 host contract。
+            self._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage]
+        )
+        lookup_method = (
+            # 跨职责 host contract。
+            self._lookup_method  # pyright: ignore[reportPrivateUsage]
+        )
+        narrow_args = (
+            # 跨职责 host contract。
+            self._narrow_args_for_params  # pyright: ignore[reportPrivateUsage]
+        )
+        solve_summary = (
+            # 跨职责 host contract。
+            self._solve_method_summary  # pyright: ignore[reportPrivateUsage]
+        )
+        read_item = (
+            # 跨职责 host contract。
+            self._read_sequence_item_value  # pyright: ignore[reportPrivateUsage]
+        )
         narrowed_iterator = iterator.with_type_set(
             TypeSet.of(iterator_type), origin="iterator __next__ receiver"
         )

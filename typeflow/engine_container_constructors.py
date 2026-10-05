@@ -78,9 +78,18 @@ def _infer_tuple_constructor(
 ) -> AbstractValue:
     """推导 tuple 构造器，并要求 source 具有静态长度。"""
 
-    tuple_literal_from_values = host._tuple_literal_from_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    static_iterable_entries = host._static_iterable_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    dynamic_tuple_entries_from_sized_iterable = host._dynamic_tuple_entries_from_sized_iterable  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    tuple_literal_from_values = (
+        # 跨职责 host contract。
+        host._tuple_literal_from_values  # pyright: ignore[reportPrivateUsage]
+    )
+    static_iterable_entries = (
+        # 跨职责 host contract。
+        host._static_iterable_entries  # pyright: ignore[reportPrivateUsage]
+    )
+    dynamic_tuple_entries_from_sized_iterable = (
+        # 跨职责 host contract。
+        host._dynamic_tuple_entries_from_sized_iterable  # pyright: ignore[reportPrivateUsage]
+    )
 
     if not args:
         return tuple_literal_from_values([])
@@ -186,11 +195,26 @@ def _infer_list_or_set_constructor(
 ) -> AbstractValue:
     """推导 list/set 构造器及其静态 entry/ownership facts。"""
 
-    iter_element_type_set = host._iter_element_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    container_constructor_element_storage = host._container_constructor_element_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    check_hashable_type_set = host._check_hashable_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    iter_element_contained_object_ids = host._iter_element_contained_object_ids  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    static_iterable_entries = host._static_iterable_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    iter_element_type_set = (
+        # 跨职责 host contract。
+        host._iter_element_type_set  # pyright: ignore[reportPrivateUsage]
+    )
+    container_constructor_element_storage = (
+        # 跨职责 host contract。
+        host._container_constructor_element_storage  # pyright: ignore[reportPrivateUsage]
+    )
+    check_hashable_type_set = (
+        # 跨职责 host contract。
+        host._check_hashable_type_set  # pyright: ignore[reportPrivateUsage]
+    )
+    iter_element_contained_object_ids = (
+        # 跨职责 host contract。
+        host._iter_element_contained_object_ids  # pyright: ignore[reportPrivateUsage]
+    )
+    static_iterable_entries = (
+        # 跨职责 host contract。
+        host._static_iterable_entries  # pyright: ignore[reportPrivateUsage]
+    )
 
     if not args:
         return AbstractValue.of_type(
@@ -253,15 +277,42 @@ def _merge_multi_source_dict_source(
 ) -> None:
     """合并一个 dict source 的类型、ownership 与静态更新。"""
 
-    dict_update_source_key_value_types = host._dict_update_source_key_value_types  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    check_hashable_type = host._check_hashable_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    static_dict_entries = host._static_dict_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    static_dict_constructor_entries = host._static_dict_constructor_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    static_dict_prefix_update_entries = host._static_dict_prefix_update_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    static_dict_dynamic_update_entry = host._static_dict_dynamic_update_entry  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    values_local_ref_targets = host._values_local_ref_targets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    values_contained_object_ids = host._values_contained_object_ids  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    static_dict_dynamic_key_cannot_match = host._static_dict_dynamic_key_cannot_match  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    dict_update_source_key_value_types = (
+        # 跨职责 host contract。
+        host._dict_update_source_key_value_types  # pyright: ignore[reportPrivateUsage]
+    )
+    check_hashable_type = (
+        # 跨职责 host contract。
+        host._check_hashable_type  # pyright: ignore[reportPrivateUsage]
+    )
+    static_dict_entries = (
+        # 跨职责 host contract。
+        host._static_dict_entries  # pyright: ignore[reportPrivateUsage]
+    )
+    static_dict_constructor_entries = (
+        # 跨职责 host contract。
+        host._static_dict_constructor_entries  # pyright: ignore[reportPrivateUsage]
+    )
+    static_dict_prefix_update_entries = (
+        # 跨职责 host contract。
+        host._static_dict_prefix_update_entries  # pyright: ignore[reportPrivateUsage]
+    )
+    static_dict_dynamic_update_entry = (
+        # 跨职责 host contract。
+        host._static_dict_dynamic_update_entry  # pyright: ignore[reportPrivateUsage]
+    )
+    values_local_ref_targets = (
+        # 跨职责 host contract。
+        host._values_local_ref_targets  # pyright: ignore[reportPrivateUsage]
+    )
+    values_contained_object_ids = (
+        # 跨职责 host contract。
+        host._values_contained_object_ids  # pyright: ignore[reportPrivateUsage]
+    )
+    static_dict_dynamic_key_cannot_match = (
+        # 跨职责 host contract。
+        host._static_dict_dynamic_key_cannot_match  # pyright: ignore[reportPrivateUsage]
+    )
     source_handled = False
     source_key_set = TypeSet.bottom()
     source_value_set = TypeSet.bottom()
