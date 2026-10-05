@@ -4592,6 +4592,12 @@ gate、结构/cleanup `21 passed / 23 subtests` 与 scope/heap `302 passed / 23 
 `1026 / 0 / 1597`。array/object construction、constructor unwind、zero-cost cleanup、payload ownership 与 MIR/LLVM ABI 未改变；
 完整 cleanup/EH/callable/ownership session migration 和 PRE-013 最终门禁仍未完成。
 
+### 2026-10-06 PRE-013 unit gate observation
+
+`pytest --collect-only -q tests/unit` 成功收集 `4582 tests` 且无 collection error；统一 `tests/unit` 运行约 270 秒仍无
+pytest 进度输出，已安全中止，结果记为未验证而非通过。full-unit、ABI、LLJIT/native 和完整 session/collaborator migration
+仍未完成。
+
 ### 2026-10-06 PRE-004 array-allocation root isolation
 
 `MirLowerer` 已移除 `LifetimeArrayAllocationMixin` 直接继承；array ownership/placement、metadata、静态 size 与

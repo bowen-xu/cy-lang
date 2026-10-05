@@ -6837,6 +6837,10 @@ protected-use 库存、完整 composition-root/session 迁移和 PRE-013 最终�
 > scope/heap `302 passed / 23 subtests` 通过；全手写 BasedPyright 保持 `1026 files / 0 errors / 1597 warnings`。该批关闭
 > lifetime 直接 MRO，不代表 cleanup/EH/callable/ownership 的完整 session/collaborator 迁移或 PRE-013 全量门禁已完成。
 
+> 2026-10-06 PRE-013 unit gate observation：`pytest --collect-only -q tests/unit` 成功收集 `4582 tests`；随后统一
+> `tests/unit` 运行约 270 秒仍无 pytest 进度输出，已安全中止，继续记为未验证而非通过。collection 无错误；full-unit、ABI、
+> LLJIT/native 和完整 session/collaborator migration 仍未完成。
+
 > 2026-10-06 PRE-004 array-allocation root isolation：`MirLowerer` 已移除 `LifetimeArrayAllocationMixin` 直接继承；array
 > ownership、placement、metadata、静态 size 与 element-address kernel 通过 `LifetimeArrayAllocationKernel` 和 root 窄 wrapper
 > 转发。compileall、Ruff、全手写 BasedPyright `1026 / 0 / 1597`、结构/cleanup 与 scope/heap `303 passed / 23 subtests` 通过；

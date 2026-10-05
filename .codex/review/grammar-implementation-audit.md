@@ -4940,3 +4940,8 @@ session migration、全仓 protected-use warning 或 LLJIT/native 最终门禁�
 address 由 `LifetimeArrayAllocationKernel` 显式转发。结构/cleanup 与 scope/heap `303 passed / 23 subtests`，compileall、Ruff、
 BasedPyright error gate 通过；行为、zero-cost constructor cleanup、payload ownership 和 ABI 保持。该项只关闭 array-allocation
 直接 MRO，不关闭 cleanup/EH/callable/ownership 的完整职责闭包与最终全量门禁。
+
+### 2026-10-06 PRE-013 unit gate observation
+
+unit collection 成功得到 `4582 tests` 且无收集错误；统一 unit 运行约 270 秒无进度输出后中止，因此没有把该次运行误报为
+全绿。full-unit、ABI、LLJIT/native 最终验证与 MirLowerer 完整 session/collaborator 解耦仍待完成。
