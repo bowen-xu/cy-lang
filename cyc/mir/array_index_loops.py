@@ -80,18 +80,20 @@ class ArrayIndexLoopLoweringMixin:
         @property
         def _current_block(self) -> MirBasicBlock: ...
         @_current_block.setter
-        def _current_block(self, value: MirBasicBlock) -> None: ...
+        def _current_block(self, _value: MirBasicBlock) -> None: ...
 
     def _lower_for_array(
         self: _ArrayIndexLoopHost, stmt: HirFor, array_type: HirArrayType
     ) -> None:
         """Lower `for x in array[T, N]` to a fixed-size index loop."""
-        array_var = self._lower_lvalue_addr(stmt.iterable)
-        self._lower_array_index_loop(
+        array_var = self._lower_lvalue_addr(  # pyright: ignore[reportPrivateUsage]  # 跨职责 host contract
+            stmt.iterable
+        )
+        self._lower_array_index_loop(  # pyright: ignore[reportPrivateUsage]  # 跨职责 host contract
             stmt,
             array_type,
             array_var,
-            self._loop_value_target_specs(
+                self._loop_value_target_specs(  # pyright: ignore[reportPrivateUsage]  # 跨职责 host contract
                 stmt.targets,
                 array_type.inner,
                 "for over array expects one target or tuple-arity targets",
@@ -107,9 +109,11 @@ class ArrayIndexLoopLoweringMixin:
             raise TypeError("enumerate(array) expects two targets")
         if not isinstance(stmt.iterable, HirCall) or not stmt.iterable.args:
             raise TypeError("enumerate(array) requires a call source")
-        array_var = self._lower_lvalue_addr(stmt.iterable.args[0])
+        array_var = self._lower_lvalue_addr(  # pyright: ignore[reportPrivateUsage]  # 跨职责 host contract
+            stmt.iterable.args[0]
+        )
         int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
-        self._lower_array_index_loop(
+        self._lower_array_index_loop(  # pyright: ignore[reportPrivateUsage]  # 跨职责 host contract
             stmt,
             array_type,
             array_var,
@@ -133,7 +137,9 @@ class ArrayIndexLoopLoweringMixin:
         old_bindings: list[tuple[str, MirVar | None]] = []
         target_allocs: dict[str, MirVar] = {}
         for target_name, target_type, _ in target_specs:
-            old_binding, alloc = self._bind_loop_target(target_name, target_type)
+            old_binding, alloc = self._bind_loop_target(  # pyright: ignore[reportPrivateUsage]  # 跨职责 host contract
+                target_name, target_type
+            )
             old_bindings.append((target_name, old_binding))
             target_allocs[target_name] = alloc
         idx_alloc = mf.new_var("array_idx_addr")
@@ -141,7 +147,9 @@ class ArrayIndexLoopLoweringMixin:
         self._current_block.instructions.append(
             MirInstr(opcode=Opcode.ALLOCA, dest=idx_alloc)
         )
-        zero = self._zero_value(mf, int64_type)
+        zero = self._zero_value(  # pyright: ignore[reportPrivateUsage]  # 跨职责 host contract
+            mf, int64_type
+        )
         self._current_block.instructions.append(
             MirInstr(
                 opcode=Opcode.STORE,
@@ -154,7 +162,11 @@ class ArrayIndexLoopLoweringMixin:
         body_block = mf.new_block("for_array_body")
         step_block = mf.new_block("for_array_step")
         merge_block = mf.new_block("for_array_merge")
-        self._loop_stack.append(self._loop_info(merge_block.label, step_block.label))
+        self._loop_stack.append(  # pyright: ignore[reportPrivateUsage]  # 跨职责 host contract
+            self._loop_info(  # pyright: ignore[reportPrivateUsage]  # 跨职责 host contract
+                merge_block.label, step_block.label
+            )
+        )
 
         self._current_block.terminator = MirInstr(
             opcode=Opcode.BR,
@@ -179,7 +191,11 @@ class ArrayIndexLoopLoweringMixin:
                 dest=cond_val,
                 lhs=MirOperand(kind="var", value=idx_val),
                 rhs=MirOperand(
-                    kind="const", value=self._array_size(array_type), type=int64_type
+                    kind="const",
+                    value=self._array_size(  # pyright: ignore[reportPrivateUsage]  # 跨职责 host contract
+                        array_type
+                    ),
+                    type=int64_type,
                 ),
             )
         )
@@ -201,7 +217,7 @@ class ArrayIndexLoopLoweringMixin:
                 )
         elem_addr = mf.new_var("array_iter_elem")
         elem_addr.type = array_type.inner
-        self._apply_array_element_callable_storage_metadata(
+        _ = self._apply_array_element_callable_storage_metadata(  # pyright: ignore[reportPrivateUsage]  # 跨职责 host contract
             elem_addr,
             array_type.inner,
             array_var,
@@ -216,7 +232,7 @@ class ArrayIndexLoopLoweringMixin:
         )
         elem_val = mf.new_var("array_iter_value")
         elem_val.type = array_type.inner
-        self._apply_array_element_callable_storage_metadata(
+        _ = self._apply_array_element_callable_storage_metadata(  # pyright: ignore[reportPrivateUsage]  # 跨职责 host contract
             elem_val,
             array_type.inner,
             array_var,
@@ -228,7 +244,7 @@ class ArrayIndexLoopLoweringMixin:
                 lhs=MirOperand(kind="var", value=elem_addr),
             )
         )
-        self._store_loop_value_targets(
+        self._store_loop_value_targets(  # pyright: ignore[reportPrivateUsage]  # 跨职责 host contract
             target_specs, target_allocs, elem_val, array_type.inner
         )
 
@@ -285,6 +301,8 @@ class ArrayIndexLoopLoweringMixin:
         )
 
         self._current_block = merge_block
-        self._loop_stack.pop()
+        _ = self._loop_stack.pop()  # pyright: ignore[reportPrivateUsage]  # 跨职责 host contract
         for target_name, old_binding in reversed(old_bindings):
-            self._restore_loop_target(target_name, old_binding)
+            self._restore_loop_target(  # pyright: ignore[reportPrivateUsage]  # 跨职责 host contract
+                target_name, old_binding
+            )
