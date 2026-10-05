@@ -4696,3 +4696,7 @@ subscript 与 tuple-element address 窄 wrapper。未修改 tuple CFG、dynamic 
 `engine_builtin_method_facts.py` 与 `engine_expression_inference.py` 的 host-contract 赋值已按括号折行，逐处保留
 中文 `reportPrivateUsage` 原因。未改变 builtin/sequence/effect/expression 分派。三个模块 Ruff/compileall/BasedPyright
 `0/0/0`，TypeFlow 全量单元 `2129 passed / 383 subtests`；全仓 strict 发现降至 `4,414`。
+
+2026-10-05 PRE-001 TypeFlow stop-iteration/initialization/numeric batch：三个 TypeFlow 模块的 host-contract 长赋值已
+按职责边界折行，并修复批量转换的注释位置；语义、StopIteration/初始化/numeric builtin 分派保持不变。目标
+compileall、Ruff、BasedPyright `0/0/0`，TypeFlow 全量单元 `2129 passed / 383 subtests`；全仓 strict 发现降至 `4,228`。

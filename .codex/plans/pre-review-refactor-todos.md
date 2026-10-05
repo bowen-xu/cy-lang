@@ -6536,7 +6536,13 @@ structure `14 passed / 21 subtests`。set ownership/copy boundary 已收口，�
 2026-10-05 PRE-004 callable lifecycle host contract：`call_codegen_callable_lifecycle.py` 删除重复 clean-callable copy
 Protocol，直接消费公开 `CallCodegenHost`，并补齐 lifecycle/indirect-call override；目标 compileall、Ruff、BasedPyright
 `0/0/0`，calls/callable ABI tests `210 passed / 36 subtests`。callable lifecycle boundary 已收口，完整 codegen
-facade/session 仍待完成。
+ facade/session 仍待完成。
+
+2026-10-05 PRE-001 TypeFlow stop-iteration/initialization/numeric batch：`engine_stop_iteration_prefix.py`、
+`engine_initialization.py` 与 `engine_numeric_builtins.py` 的跨职责 host-contract 赋值统一为括号折行，并修复批量转换
+产生的注释位置；未改变 StopIteration 前缀、初始化绑定、数值 builtin 或 expected-annotation 分派。三个模块
+compileall、Ruff、BasedPyright 均为 `0/0/0`，TypeFlow 全量单元 `2129 passed / 383 subtests`；全仓 strict 发现由
+`4414` 降至 `4228`。其余 typeflow/tools 长行及生成 Unicode 数据按既定范围记录为后续/排除项。
 
 2026-10-05 PRE-004 composition state property contracts：将 codegen host stub 的共享 cache/HIR map/descriptor/grounding
 状态统一为只读 property contract，使 `CodegenSessionFacade` 成为唯一 session-owned state facade；`llvm_gen.py` 仅保留

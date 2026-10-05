@@ -4201,3 +4201,11 @@ lower/tuple/tuple-contract BasedPyright `0 errors / 0 warnings / 0 notes`，Ruff
 赋值统一采用括号折行，并保留逐处中文 `reportPrivateUsage` 原因；未改变 builtin method、sequence effect、expression
 dispatch 或 summary/refinement 语义。验证：三个模块 Ruff/compileall/BasedPyright `0/0/0`，TypeFlow 全量单元
 `2129 passed / 383 subtests`；全仓 strict 发现由 `4,685` 降至 `4,414`。
+
+### 2026-10-05 PRE-001 TypeFlow stop-iteration/initialization/numeric batch
+
+`engine_stop_iteration_prefix.py`、`engine_initialization.py` 与 `engine_numeric_builtins.py` 的跨职责 host-contract
+赋值完成括号折行，修复批量转换产生的注释位置并保留窄的中文 protected-capability 说明。未改变 StopIteration、
+初始化、numeric builtin 或 expected-annotation 分派。三个模块 compileall/Ruff/BasedPyright `0/0/0`，TypeFlow 全量
+单元 `2129 passed / 383 subtests`；全仓 strict 发现降至 `4,228`。剩余 typeflow/tools 长行与生成 Unicode 数据继续
+按既定范围记录。
