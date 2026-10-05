@@ -4745,3 +4745,7 @@ compileall、Ruff、BasedPyright `0/0/0`，TypeFlow 全量单元 `2129 passed / 
 边界折行并修复 3 处 pyright 注释归属；未改变 container/static/analysis/specialization/iterator/operator/slice/effect/field/ref
 分派。目标 compileall、Ruff、BasedPyright `0/0/0`，TypeFlow 全量单元 `2129 passed / 383 subtests`；全仓 strict
 发现降至 `1,213`。
+
+2026-10-05 PRE-001 TypeFlow scalar/operator/effect/invoke batch：十个 TypeFlow 模块的 host-contract 长赋值已按职责边界
+折行并修复 4 处 pyright 注释归属；未改变 scalar/operator/method/summary/unary/coercion/effect/invoke 分派。目标
+compileall、Ruff、BasedPyright `0/0/0`，TypeFlow 全量单元 `2129 passed / 383 subtests`；全仓 strict 发现降至 `931`。

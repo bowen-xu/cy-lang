@@ -80,8 +80,14 @@ class ScalarBuiltins:
         name: str,
         candidates: tuple[AbstractValue, ...],
     ) -> None:
-        candidate_types = self._binop_candidate_types  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        supports_comparison = self._types_support_comparison  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        candidate_types = (
+            # 跨职责 host contract。
+            self._binop_candidate_types  # pyright: ignore[reportPrivateUsage]
+        )
+        supports_comparison = (
+            # 跨职责 host contract。
+            self._types_support_comparison  # pyright: ignore[reportPrivateUsage]
+        )
         invalid: list[str] = []
         for left in candidates:
             if left.type_set.is_top:
@@ -108,8 +114,14 @@ class ScalarBuiltins:
         key: AbstractValue | None = None,
         env: TypeEnv,
     ) -> AbstractValue:
-        infer_static_item = self._infer_static_callable_item  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        check_orderable = self._check_orderable_candidates  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_static_item = (
+            # 跨职责 host contract。
+            self._infer_static_callable_item  # pyright: ignore[reportPrivateUsage]
+        )
+        check_orderable = (
+            # 跨职责 host contract。
+            self._check_orderable_candidates  # pyright: ignore[reportPrivateUsage]
+        )
         result = AbstractValue.bottom()
         for candidate in candidates:
             result = result.join(
@@ -164,8 +176,14 @@ class ScalarBuiltins:
         return chosen.with_type_set(chosen.type_set, origin=name)
 
     def _infer_pow_call(self: _ScalarBuiltinsHost, args: list[AbstractValue]) -> AbstractValue:
-        infer_pow_mod = self._infer_pow_mod_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_binop = self._infer_binop  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_pow_mod = (
+            # 跨职责 host contract。
+            self._infer_pow_mod_call  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_binop = (
+            # 跨职责 host contract。
+            self._infer_binop  # pyright: ignore[reportPrivateUsage]
+        )
         if len(args) not in {2, 3}:
             raise TypeFlowError("pow(...) expects 2 or 3 arguments")
         if len(args) == 3:
@@ -174,9 +192,18 @@ class ScalarBuiltins:
         return value.with_type_set(value.type_set, origin="pow")
 
     def _infer_pow_mod_call(self: _ScalarBuiltinsHost, args: list[AbstractValue]) -> AbstractValue:
-        candidate_types = self._binop_candidate_types  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        pow_result_type = self._pow_mod_result_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_pow = self._static_pow_mod_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        candidate_types = (
+            # 跨职责 host contract。
+            self._binop_candidate_types  # pyright: ignore[reportPrivateUsage]
+        )
+        pow_result_type = (
+            # 跨职责 host contract。
+            self._pow_mod_result_type  # pyright: ignore[reportPrivateUsage]
+        )
+        static_pow = (
+            # 跨职责 host contract。
+            self._static_pow_mod_const  # pyright: ignore[reportPrivateUsage]
+        )
         base, exp, mod = args
         if base.type_set.is_top or exp.type_set.is_top or mod.type_set.is_top:
             return AbstractValue.unknown(origin="pow")
@@ -225,7 +252,10 @@ class ScalarBuiltins:
             or mod_type not in INTEGER_PRIMITIVES
         ):
             return None
-        modulo_result = self._modulo_result_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        modulo_result = (
+            # 跨职责 host contract。
+            self._modulo_result_type  # pyright: ignore[reportPrivateUsage]
+        )
         return modulo_result(base_type, mod_type)
 
     def _static_pow_mod_const(
@@ -235,8 +265,14 @@ class ScalarBuiltins:
         mod: AbstractValue,
         result_type: TypeKey,
     ) -> object:
-        is_static_int = self._is_static_int_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        fits_type = self._const_value_fits_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        is_static_int = (
+            # 跨职责 host contract。
+            self._is_static_int_const  # pyright: ignore[reportPrivateUsage]
+        )
+        fits_type = (
+            # 跨职责 host contract。
+            self._const_value_fits_type  # pyright: ignore[reportPrivateUsage]
+        )
         if mod.const_value == 0 and is_static_int(mod.const_value):
             raise TypeFlowError("pow(...) modulo by zero")
         if (
@@ -261,8 +297,14 @@ class ScalarBuiltins:
         *,
         call_site: str | None = None,
     ) -> AbstractValue:
-        infer_binop = self._infer_binop  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        tuple_from_values = self._tuple_literal_from_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_binop = (
+            # 跨职责 host contract。
+            self._infer_binop  # pyright: ignore[reportPrivateUsage]
+        )
+        tuple_from_values = (
+            # 跨职责 host contract。
+            self._tuple_literal_from_values  # pyright: ignore[reportPrivateUsage]
+        )
         if len(args) != 2:
             raise TypeFlowError("divmod(...) expects 2 arguments")
         site_prefix = call_site or "divmod"
@@ -271,7 +313,10 @@ class ScalarBuiltins:
         return tuple_from_values([quotient, remainder])
 
     def _infer_ord_call(self: _ScalarBuiltinsHost, args: list[AbstractValue]) -> AbstractValue:
-        assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        assignable_to = (
+            # 跨职责 host contract。
+            self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage]
+        )
         if len(args) != 1:
             raise TypeFlowError("ord(...) expects 1 argument")
         value = args[0]
@@ -285,9 +330,18 @@ class ScalarBuiltins:
         return AbstractValue.of_type("int64", const_value=const_value, origin="ord")
 
     def _infer_chr_call(self: _ScalarBuiltinsHost, args: list[AbstractValue]) -> AbstractValue:
-        assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        is_static_int = self._is_static_int_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        valid_scalar = self._is_valid_unicode_scalar  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        assignable_to = (
+            # 跨职责 host contract。
+            self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage]
+        )
+        is_static_int = (
+            # 跨职责 host contract。
+            self._is_static_int_const  # pyright: ignore[reportPrivateUsage]
+        )
+        valid_scalar = (
+            # 跨职责 host contract。
+            self._is_valid_unicode_scalar  # pyright: ignore[reportPrivateUsage]
+        )
         if len(args) != 1:
             raise TypeFlowError("chr(...) expects 1 argument")
         value = args[0]
@@ -306,9 +360,18 @@ class ScalarBuiltins:
         return 0 <= value <= 0x10FFFF and not 0xD800 <= value <= 0xDFFF
 
     def _infer_print_call(self: _ScalarBuiltinsHost, args: list[AbstractValue]) -> AbstractValue:
-        print_parts = self._print_call_parts  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_str = self._infer_str_constructor_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        check_separator = self._check_print_separator  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        print_parts = (
+            # 跨职责 host contract。
+            self._print_call_parts  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_str = (
+            # 跨职责 host contract。
+            self._infer_str_constructor_call  # pyright: ignore[reportPrivateUsage]
+        )
+        check_separator = (
+            # 跨职责 host contract。
+            self._check_print_separator  # pyright: ignore[reportPrivateUsage]
+        )
         args, sep, end = print_parts(args)
         for arg in args:
             converted = infer_str([arg])
@@ -343,9 +406,18 @@ class ScalarBuiltins:
     def _infer_direct_primitive_constructor_call(
         self: _ScalarBuiltinsHost, typ: TypeKey, args: list[AbstractValue]
     ) -> AbstractValue:
-        infer_bool = self._infer_bool_constructor_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        zero_value = self._primitive_zero_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        coerce_numeric = self._coerce_numeric_value_to_declared_primitive  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_bool = (
+            # 跨职责 host contract。
+            self._infer_bool_constructor_call  # pyright: ignore[reportPrivateUsage]
+        )
+        zero_value = (
+            # 跨职责 host contract。
+            self._primitive_zero_value  # pyright: ignore[reportPrivateUsage]
+        )
+        coerce_numeric = (
+            # 跨职责 host contract。
+            self._coerce_numeric_value_to_declared_primitive  # pyright: ignore[reportPrivateUsage]
+        )
         if typ == parse_type("bool"):
             return infer_bool(args)
         if len(args) > 1:
@@ -362,7 +434,10 @@ class ScalarBuiltins:
     def _infer_none_type_constructor_call(
         self: _ScalarBuiltinsHost, args: list[AbstractValue]
     ) -> AbstractValue:
-        zero_value = self._primitive_zero_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        zero_value = (
+            # 跨职责 host contract。
+            self._primitive_zero_value  # pyright: ignore[reportPrivateUsage]
+        )
         if args:
             raise TypeFlowError("NoneType(...) expects 0 arguments")
         return zero_value(parse_type("NoneType"))
@@ -370,11 +445,26 @@ class ScalarBuiltins:
     def _infer_bool_constructor_call(
         self: _ScalarBuiltinsHost, args: list[AbstractValue]
     ) -> AbstractValue:
-        zero_value = self._primitive_zero_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        primitive_numeric = self._primitive_is_numeric  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        coerce_numeric = self._coerce_numeric_value_to_declared_primitive  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        class_bool = self._infer_class_bool_overload  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        zero_value = (
+            # 跨职责 host contract。
+            self._primitive_zero_value  # pyright: ignore[reportPrivateUsage]
+        )
+        primitive_numeric = (
+            # 跨职责 host contract。
+            self._primitive_is_numeric  # pyright: ignore[reportPrivateUsage]
+        )
+        coerce_numeric = (
+            # 跨职责 host contract。
+            self._coerce_numeric_value_to_declared_primitive  # pyright: ignore[reportPrivateUsage]
+        )
+        class_bool = (
+            # 跨职责 host contract。
+            self._infer_class_bool_overload  # pyright: ignore[reportPrivateUsage]
+        )
+        assignable_to = (
+            # 跨职责 host contract。
+            self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage]
+        )
         if len(args) > 1:
             raise TypeFlowError("bool(...) expects 0 or 1 arguments")
         if not args:
@@ -421,8 +511,14 @@ class ScalarBuiltins:
     def _infer_str_constructor_call(
         self: _ScalarBuiltinsHost, args: list[AbstractValue]
     ) -> AbstractValue:
-        dunder_str = self._infer_dunder_str_method  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        class_str = self._infer_class_str_overload  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        dunder_str = (
+            # 跨职责 host contract。
+            self._infer_dunder_str_method  # pyright: ignore[reportPrivateUsage]
+        )
+        class_str = (
+            # 跨职责 host contract。
+            self._infer_class_str_overload  # pyright: ignore[reportPrivateUsage]
+        )
         if len(args) > 1:
             raise TypeFlowError("str(...) expects 0 or 1 arguments")
         if not args:
@@ -464,8 +560,14 @@ class ScalarBuiltins:
     def _infer_repr_call(
         self: _ScalarBuiltinsHost, name: str, args: list[AbstractValue]
     ) -> AbstractValue:
-        class_str_like = self._infer_class_str_like_overload  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_repr = self._static_repr_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        class_str_like = (
+            # 跨职责 host contract。
+            self._infer_class_str_like_overload  # pyright: ignore[reportPrivateUsage]
+        )
+        static_repr = (
+            # 跨职责 host contract。
+            self._static_repr_const  # pyright: ignore[reportPrivateUsage]
+        )
         if len(args) != 1:
             raise TypeFlowError(f"{name}(...) expects 1 argument")
         value = args[0]

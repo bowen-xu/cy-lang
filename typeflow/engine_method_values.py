@@ -77,20 +77,62 @@ def _infer_positional_method_layers(
 ) -> tuple[AbstractValue, bool, bool]:
     """推导 class-layer positional method summary 与 readonly 状态。"""
 
-    is_interface_type = host._is_interface_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    lookup_method_layers = host._lookup_method_layers  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    substitute_method_for_receiver_type = host._substitute_method_for_receiver_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    method_expects_receiver = host._method_expects_receiver  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    complete_call_args = host._complete_call_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    complete_call_exprs = host._complete_call_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    function_call_narrowed_candidates = host._function_call_narrowed_candidates  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    specialize_function = host._specialize_function  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    record_generic_specialization = host._record_generic_specialization  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    method_specialization_owner = host._method_specialization_owner  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    solve_static_method_summary = host._solve_static_method_summary  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    prepare_method_call_candidates = host._prepare_method_call_candidates  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    solve_method_summary = host._solve_method_summary  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    readonly_receiver_method_mutates = host._readonly_receiver_method_mutates  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    is_interface_type = (
+        # 跨职责 host contract。
+        host._is_interface_type  # pyright: ignore[reportPrivateUsage]
+    )
+    lookup_method_layers = (
+        # 跨职责 host contract。
+        host._lookup_method_layers  # pyright: ignore[reportPrivateUsage]
+    )
+    substitute_method_for_receiver_type = (
+        # 跨职责 host contract。
+        host._substitute_method_for_receiver_type  # pyright: ignore[reportPrivateUsage]
+    )
+    method_expects_receiver = (
+        # 跨职责 host contract。
+        host._method_expects_receiver  # pyright: ignore[reportPrivateUsage]
+    )
+    complete_call_args = (
+        # 跨职责 host contract。
+        host._complete_call_args  # pyright: ignore[reportPrivateUsage]
+    )
+    complete_call_exprs = (
+        # 跨职责 host contract。
+        host._complete_call_exprs  # pyright: ignore[reportPrivateUsage]
+    )
+    function_call_narrowed_candidates = (
+        # 跨职责 host contract。
+        host._function_call_narrowed_candidates  # pyright: ignore[reportPrivateUsage]
+    )
+    specialize_function = (
+        # 跨职责 host contract。
+        host._specialize_function  # pyright: ignore[reportPrivateUsage]
+    )
+    record_generic_specialization = (
+        # 跨职责 host contract。
+        host._record_generic_specialization  # pyright: ignore[reportPrivateUsage]
+    )
+    method_specialization_owner = (
+        # 跨职责 host contract。
+        host._method_specialization_owner  # pyright: ignore[reportPrivateUsage]
+    )
+    solve_static_method_summary = (
+        # 跨职责 host contract。
+        host._solve_static_method_summary  # pyright: ignore[reportPrivateUsage]
+    )
+    prepare_method_call_candidates = (
+        # 跨职责 host contract。
+        host._prepare_method_call_candidates  # pyright: ignore[reportPrivateUsage]
+    )
+    solve_method_summary = (
+        # 跨职责 host contract。
+        host._solve_method_summary  # pyright: ignore[reportPrivateUsage]
+    )
+    readonly_receiver_method_mutates = (
+        # 跨职责 host contract。
+        host._readonly_receiver_method_mutates  # pyright: ignore[reportPrivateUsage]
+    )
     result = AbstractValue.bottom()
     dispatched = False
     readonly_blocked = False
@@ -194,20 +236,62 @@ def _infer_named_method_layers(
 ) -> tuple[AbstractValue, bool, bool]:
     """推导 named class-layer method summary 与 readonly 状态。"""
 
-    lookup_method_layers = host._lookup_method_layers  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    substitute_method_for_receiver_type = host._substitute_method_for_receiver_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    method_expects_receiver = host._method_expects_receiver  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    complete_call_args = host._complete_call_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    complete_call_exprs = host._complete_call_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    function_call_narrowed_candidates = host._function_call_narrowed_candidates  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    specialize_function = host._specialize_function  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    record_generic_specialization = host._record_generic_specialization  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    method_specialization_owner = host._method_specialization_owner  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    solve_static_method_summary = host._solve_static_method_summary  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    prepare_method_call_candidates = host._prepare_method_call_candidates  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    solve_method_summary = host._solve_method_summary  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    readonly_receiver_method_mutates = host._readonly_receiver_method_mutates  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    is_interface_type = host._is_interface_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    lookup_method_layers = (
+        # 跨职责 host contract。
+        host._lookup_method_layers  # pyright: ignore[reportPrivateUsage]
+    )
+    substitute_method_for_receiver_type = (
+        # 跨职责 host contract。
+        host._substitute_method_for_receiver_type  # pyright: ignore[reportPrivateUsage]
+    )
+    method_expects_receiver = (
+        # 跨职责 host contract。
+        host._method_expects_receiver  # pyright: ignore[reportPrivateUsage]
+    )
+    complete_call_args = (
+        # 跨职责 host contract。
+        host._complete_call_args  # pyright: ignore[reportPrivateUsage]
+    )
+    complete_call_exprs = (
+        # 跨职责 host contract。
+        host._complete_call_exprs  # pyright: ignore[reportPrivateUsage]
+    )
+    function_call_narrowed_candidates = (
+        # 跨职责 host contract。
+        host._function_call_narrowed_candidates  # pyright: ignore[reportPrivateUsage]
+    )
+    specialize_function = (
+        # 跨职责 host contract。
+        host._specialize_function  # pyright: ignore[reportPrivateUsage]
+    )
+    record_generic_specialization = (
+        # 跨职责 host contract。
+        host._record_generic_specialization  # pyright: ignore[reportPrivateUsage]
+    )
+    method_specialization_owner = (
+        # 跨职责 host contract。
+        host._method_specialization_owner  # pyright: ignore[reportPrivateUsage]
+    )
+    solve_static_method_summary = (
+        # 跨职责 host contract。
+        host._solve_static_method_summary  # pyright: ignore[reportPrivateUsage]
+    )
+    prepare_method_call_candidates = (
+        # 跨职责 host contract。
+        host._prepare_method_call_candidates  # pyright: ignore[reportPrivateUsage]
+    )
+    solve_method_summary = (
+        # 跨职责 host contract。
+        host._solve_method_summary  # pyright: ignore[reportPrivateUsage]
+    )
+    readonly_receiver_method_mutates = (
+        # 跨职责 host contract。
+        host._readonly_receiver_method_mutates  # pyright: ignore[reportPrivateUsage]
+    )
+    is_interface_type = (
+        # 跨职责 host contract。
+        host._is_interface_type  # pyright: ignore[reportPrivateUsage]
+    )
     result = AbstractValue.bottom()
     readonly_blocked = False
     dispatched = False

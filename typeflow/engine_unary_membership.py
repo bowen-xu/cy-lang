@@ -92,10 +92,22 @@ class UnaryMembership:
     ) -> TypeEnv:
         if op == "not":
             return env
-        apply_unknown = self._apply_unknown_external_call_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        candidate_types = self._binop_candidate_types  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        primitive_supports = self._primitive_supports_unary_operator  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_class_operator = self._apply_class_operator_method_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_unknown = (
+            # 跨职责 host contract。
+            self._apply_unknown_external_call_effects  # pyright: ignore[reportPrivateUsage]
+        )
+        candidate_types = (
+            # 跨职责 host contract。
+            self._binop_candidate_types  # pyright: ignore[reportPrivateUsage]
+        )
+        primitive_supports = (
+            # 跨职责 host contract。
+            self._primitive_supports_unary_operator  # pyright: ignore[reportPrivateUsage]
+        )
+        apply_class_operator = (
+            # 跨职责 host contract。
+            self._apply_class_operator_method_effects  # pyright: ignore[reportPrivateUsage]
+        )
         if operand.type_set.is_top:
             if stop_iteration_only or self.policy.unknown_external_calls != "allow":
                 return env
@@ -139,12 +151,30 @@ class UnaryMembership:
         call_site: str | None = None,
         stop_iteration_only: bool = False,
     ) -> TypeEnv:
-        method_name_for_builtin = self._dunder_backed_builtin_method_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        read_cref = self._read_cref_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_unknown = self._apply_unknown_external_call_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        candidate_types = self._binop_candidate_types  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        needs_method = self._dunder_backed_builtin_needs_method  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_class_operator = self._apply_class_operator_method_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        method_name_for_builtin = (
+            # 跨职责 host contract。
+            self._dunder_backed_builtin_method_name  # pyright: ignore[reportPrivateUsage]
+        )
+        read_cref = (
+            # 跨职责 host contract。
+            self._read_cref_value  # pyright: ignore[reportPrivateUsage]
+        )
+        apply_unknown = (
+            # 跨职责 host contract。
+            self._apply_unknown_external_call_effects  # pyright: ignore[reportPrivateUsage]
+        )
+        candidate_types = (
+            # 跨职责 host contract。
+            self._binop_candidate_types  # pyright: ignore[reportPrivateUsage]
+        )
+        needs_method = (
+            # 跨职责 host contract。
+            self._dunder_backed_builtin_needs_method  # pyright: ignore[reportPrivateUsage]
+        )
+        apply_class_operator = (
+            # 跨职责 host contract。
+            self._apply_class_operator_method_effects  # pyright: ignore[reportPrivateUsage]
+        )
         method_name = method_name_for_builtin(name)
         if method_name is None or len(args) != 1 or not arg_exprs:
             return env
@@ -190,7 +220,10 @@ class UnaryMembership:
     def _dunder_backed_builtin_needs_method(
         self: _UnaryMembershipHost, name: str, typ: TypeKey
     ) -> bool:
-        primitive_numeric = self._primitive_is_numeric  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        primitive_numeric = (
+            # 跨职责 host contract。
+            self._primitive_is_numeric  # pyright: ignore[reportPrivateUsage]
+        )
         if name == "abs":
             return not primitive_numeric(typ)
         if name == "bool":
@@ -209,10 +242,22 @@ class UnaryMembership:
         value: AbstractValue,
         _env: TypeEnv | None,
     ) -> bool:
-        method_name_for_builtin = self._dunder_backed_builtin_method_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        candidate_types = self._binop_candidate_types  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        needs_method = self._dunder_backed_builtin_needs_method  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        may_raise_stop = self._operator_methods_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        method_name_for_builtin = (
+            # 跨职责 host contract。
+            self._dunder_backed_builtin_method_name  # pyright: ignore[reportPrivateUsage]
+        )
+        candidate_types = (
+            # 跨职责 host contract。
+            self._binop_candidate_types  # pyright: ignore[reportPrivateUsage]
+        )
+        needs_method = (
+            # 跨职责 host contract。
+            self._dunder_backed_builtin_needs_method  # pyright: ignore[reportPrivateUsage]
+        )
+        may_raise_stop = (
+            # 跨职责 host contract。
+            self._operator_methods_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
+        )
         method_name = method_name_for_builtin(name)
         if method_name is None or value.type_set.is_top:
             return False
@@ -252,17 +297,50 @@ class UnaryMembership:
         )
         if receiver_type is None:
             return None
-        dispatch_classes = self._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        lookup_methods = self._lookup_methods  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        narrow_args = self._narrow_args_for_params  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        specialize = self._specialize_function  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        record_specialization = self._record_generic_specialization  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        specialization_owner = self._method_specialization_owner  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        may_raise_stop = self._function_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        method_key = self._method_key  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        solve_summary = self._solve_method_summary  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_summary = self._apply_summary_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        summaries = self._summaries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        dispatch_classes = (
+            # 跨职责 host contract。
+            self._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage]
+        )
+        lookup_methods = (
+            # 跨职责 host contract。
+            self._lookup_methods  # pyright: ignore[reportPrivateUsage]
+        )
+        narrow_args = (
+            # 跨职责 host contract。
+            self._narrow_args_for_params  # pyright: ignore[reportPrivateUsage]
+        )
+        specialize = (
+            # 跨职责 host contract。
+            self._specialize_function  # pyright: ignore[reportPrivateUsage]
+        )
+        record_specialization = (
+            # 跨职责 host contract。
+            self._record_generic_specialization  # pyright: ignore[reportPrivateUsage]
+        )
+        specialization_owner = (
+            # 跨职责 host contract。
+            self._method_specialization_owner  # pyright: ignore[reportPrivateUsage]
+        )
+        may_raise_stop = (
+            # 跨职责 host contract。
+            self._function_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
+        )
+        method_key = (
+            # 跨职责 host contract。
+            self._method_key  # pyright: ignore[reportPrivateUsage]
+        )
+        solve_summary = (
+            # 跨职责 host contract。
+            self._solve_method_summary  # pyright: ignore[reportPrivateUsage]
+        )
+        apply_summary = (
+            # 跨职责 host contract。
+            self._apply_summary_effects  # pyright: ignore[reportPrivateUsage]
+        )
+        summaries = (
+            # 跨职责 host contract。
+            self._summaries  # pyright: ignore[reportPrivateUsage]
+        )
         for class_def in dispatch_classes(receiver_type):
             for method_name in actual_method_names:
                 methods = lookup_methods(class_def, method_name)
@@ -304,12 +382,30 @@ class UnaryMembership:
     ) -> AbstractValue:
         if item.type_set.is_top or container.type_set.is_top:
             return AbstractValue.unknown(origin=f"membership {op}")
-        membership_items = self._membership_item_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        membership_hash_context = self._membership_hash_context  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        check_hashable = self._check_hashable_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_membership = self._static_membership_result  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        types_overlap = self._type_sets_may_overlap  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        type_object_target = self._type_object_target_type_set_if_known  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        membership_items = (
+            # 跨职责 host contract。
+            self._membership_item_type_set  # pyright: ignore[reportPrivateUsage]
+        )
+        membership_hash_context = (
+            # 跨职责 host contract。
+            self._membership_hash_context  # pyright: ignore[reportPrivateUsage]
+        )
+        check_hashable = (
+            # 跨职责 host contract。
+            self._check_hashable_value  # pyright: ignore[reportPrivateUsage]
+        )
+        static_membership = (
+            # 跨职责 host contract。
+            self._static_membership_result  # pyright: ignore[reportPrivateUsage]
+        )
+        types_overlap = (
+            # 跨职责 host contract。
+            self._type_sets_may_overlap  # pyright: ignore[reportPrivateUsage]
+        )
+        type_object_target = (
+            # 跨职责 host contract。
+            self._type_object_target_type_set_if_known  # pyright: ignore[reportPrivateUsage]
+        )
         invalid: list[str] = []
         const_results: list[bool] = []
         for container_type in sorted(container.type_set.members):

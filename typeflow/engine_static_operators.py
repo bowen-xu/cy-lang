@@ -147,12 +147,18 @@ class StaticOperators:
             }
             and container_type.args
         ):
-            single_storage = self._single_container_element_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            single_storage = (
+                # 跨职责 host contract。
+                self._single_container_element_storage  # pyright: ignore[reportPrivateUsage]
+            )
             storage_element = single_storage(container, container_type.kind)
             if storage_element is not None:
                 return TypeSet.from_iterable(type_members_from_storage_type(storage_element))
             return TypeSet.from_iterable(type_members_from_storage_type(container_type.args[0]))
-        is_ref_like = self._is_ref_like_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        is_ref_like = (
+            # 跨职责 host contract。
+            self._is_ref_like_type  # pyright: ignore[reportPrivateUsage]
+        )
         if is_ref_like(container_type):
             inner = AbstractValue.from_type_set(
                 TypeSet.from_iterable(type_members_from_storage_type(container_type.args[0])),
@@ -161,7 +167,10 @@ class StaticOperators:
             result = TypeSet.bottom()
             matched = False
             for inner_type in inner.type_set.members:
-                membership_items = self._membership_item_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+                membership_items = (
+                    # 跨职责 host contract。
+                    self._membership_item_type_set  # pyright: ignore[reportPrivateUsage]
+                )
                 item_set = membership_items(inner, inner_type)
                 if item_set is None:
                     continue
@@ -176,7 +185,10 @@ class StaticOperators:
                 )
             )
         if container_type.kind == TypeKind.DICT and len(container_type.args) == 2:
-            dict_key_value_types = self._dict_receiver_key_value_types  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            dict_key_value_types = (
+                # 跨职责 host contract。
+                self._dict_receiver_key_value_types  # pyright: ignore[reportPrivateUsage]
+            )
             key_type, _ = dict_key_value_types(container, container_type)
             return TypeSet.from_iterable(type_members_from_storage_type(key_type))
         if container_type.kind == TypeKind.TUPLE:
@@ -189,18 +201,27 @@ class StaticOperators:
             return TypeSet.of("str")
         if container_type == parse_type("range"):
             return TypeSet.of("int64")
-        sequence_element_set = self._sequence_protocol_element_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        sequence_element_set = (
+            # 跨职责 host contract。
+            self._sequence_protocol_element_type_set  # pyright: ignore[reportPrivateUsage]
+        )
         sequence_set = sequence_element_set(container, container_type)
         if sequence_set is not None:
             return sequence_set
-        iterator_element_set = self._iterator_protocol_element_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        iterator_element_set = (
+            # 跨职责 host contract。
+            self._iterator_protocol_element_type_set  # pyright: ignore[reportPrivateUsage]
+        )
         return iterator_element_set(container, container_type)
 
     def _infer_unaryop(
         self: _StaticOperatorsHost, op: str, operand: AbstractValue
     ) -> AbstractValue:
         if op == "not":
-            check_bool_like = self._check_bool_like  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            check_bool_like = (
+                # 跨职责 host contract。
+                self._check_bool_like  # pyright: ignore[reportPrivateUsage]
+            )
             check_bool_like(operand, f"unary {op}")
             const_value = (
                 not operand.const_value if isinstance(operand.const_value, bool) else UNKNOWN_CONST
@@ -211,10 +232,22 @@ class StaticOperators:
                 return AbstractValue.unknown(origin=f"unary {op}")
             invalid_numeric: list[TypeKey] = []
             result = AbstractValue.bottom()
-            candidate_types = self._binop_candidate_types  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-            supports_unary = self._primitive_supports_unary_operator  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-            static_unary = self._static_unary_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-            class_unary = self._infer_class_unary_overload  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            candidate_types = (
+                # 跨职责 host contract。
+                self._binop_candidate_types  # pyright: ignore[reportPrivateUsage]
+            )
+            supports_unary = (
+                # 跨职责 host contract。
+                self._primitive_supports_unary_operator  # pyright: ignore[reportPrivateUsage]
+            )
+            static_unary = (
+                # 跨职责 host contract。
+                self._static_unary_const  # pyright: ignore[reportPrivateUsage]
+            )
+            class_unary = (
+                # 跨职责 host contract。
+                self._infer_class_unary_overload  # pyright: ignore[reportPrivateUsage]
+            )
             for member in operand.type_set.members:
                 for operand_type in candidate_types(member):
                     if supports_unary(operand_type, op):
@@ -244,9 +277,18 @@ class StaticOperators:
                 return AbstractValue.unknown(origin=f"unary {op}")
             invalid_bitwise: list[TypeKey] = []
             result = AbstractValue.bottom()
-            candidate_types = self._binop_candidate_types  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-            static_unary = self._static_unary_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-            class_unary = self._infer_class_unary_overload  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            candidate_types = (
+                # 跨职责 host contract。
+                self._binop_candidate_types  # pyright: ignore[reportPrivateUsage]
+            )
+            static_unary = (
+                # 跨职责 host contract。
+                self._static_unary_const  # pyright: ignore[reportPrivateUsage]
+            )
+            class_unary = (
+                # 跨职责 host contract。
+                self._infer_class_unary_overload  # pyright: ignore[reportPrivateUsage]
+            )
             for member in operand.type_set.members:
                 for operand_type in candidate_types(member):
                     if operand_type in INTEGER_LIKE_PRIMITIVES:
@@ -285,10 +327,22 @@ class StaticOperators:
         receiver = operand.with_type_set(TypeSet.of(operand_type), origin=f"unary {op} receiver")
         result = AbstractValue.bottom()
         matched = False
-        dispatch_classes = self._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        lookup_methods = self._lookup_methods  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        narrow_args = self._narrow_args_for_params  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        solve_summary = self._solve_method_summary  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        dispatch_classes = (
+            # 跨职责 host contract。
+            self._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage]
+        )
+        lookup_methods = (
+            # 跨职责 host contract。
+            self._lookup_methods  # pyright: ignore[reportPrivateUsage]
+        )
+        narrow_args = (
+            # 跨职责 host contract。
+            self._narrow_args_for_params  # pyright: ignore[reportPrivateUsage]
+        )
+        solve_summary = (
+            # 跨职责 host contract。
+            self._solve_method_summary  # pyright: ignore[reportPrivateUsage]
+        )
         for class_def in dispatch_classes(operand_type):
             methods = lookup_methods(class_def, method_name)
             if not methods:
@@ -312,13 +366,34 @@ class StaticOperators:
         resolved_type: str,
     ) -> object:
         resolved_key = parse_type(resolved_type)
-        equality_result = self._static_equality_result  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        tuple_ordering = self._static_tuple_ordering_result  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        is_static_int = self._is_static_int_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        integer_binop = self._static_integer_binop_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        fits_type = self._const_value_fits_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        is_static_numeric = self._is_static_numeric_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        float_binop = self._static_float_binop_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        equality_result = (
+            # 跨职责 host contract。
+            self._static_equality_result  # pyright: ignore[reportPrivateUsage]
+        )
+        tuple_ordering = (
+            # 跨职责 host contract。
+            self._static_tuple_ordering_result  # pyright: ignore[reportPrivateUsage]
+        )
+        is_static_int = (
+            # 跨职责 host contract。
+            self._is_static_int_const  # pyright: ignore[reportPrivateUsage]
+        )
+        integer_binop = (
+            # 跨职责 host contract。
+            self._static_integer_binop_const  # pyright: ignore[reportPrivateUsage]
+        )
+        fits_type = (
+            # 跨职责 host contract。
+            self._const_value_fits_type  # pyright: ignore[reportPrivateUsage]
+        )
+        is_static_numeric = (
+            # 跨职责 host contract。
+            self._is_static_numeric_const  # pyright: ignore[reportPrivateUsage]
+        )
+        float_binop = (
+            # 跨职责 host contract。
+            self._static_float_binop_const  # pyright: ignore[reportPrivateUsage]
+        )
         try:
             if op in {"==", "!=", "<", "<=", ">", ">="}:
                 if op in {"==", "!="}:
@@ -369,7 +444,10 @@ class StaticOperators:
     def _static_integer_binop_const(
         self: _StaticOperatorsHost, op: str, left: int, right: int
     ) -> object:
-        truncating_division = self._truncating_integer_division  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        truncating_division = (
+            # 跨职责 host contract。
+            self._truncating_integer_division  # pyright: ignore[reportPrivateUsage]
+        )
         if op == "+":
             return left + right
         if op == "-":
@@ -435,9 +513,18 @@ class StaticOperators:
         if operand.const_value is UNKNOWN_CONST:
             return UNKNOWN_CONST
         resolved_key = parse_type(resolved_type)
-        is_static_int = self._is_static_int_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        fits_type = self._const_value_fits_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        is_static_numeric = self._is_static_numeric_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        is_static_int = (
+            # 跨职责 host contract。
+            self._is_static_int_const  # pyright: ignore[reportPrivateUsage]
+        )
+        fits_type = (
+            # 跨职责 host contract。
+            self._const_value_fits_type  # pyright: ignore[reportPrivateUsage]
+        )
+        is_static_numeric = (
+            # 跨职责 host contract。
+            self._is_static_numeric_const  # pyright: ignore[reportPrivateUsage]
+        )
         const_value = operand.const_value
         try:
             if resolved_key == BOOL_PRIMITIVE:
@@ -488,7 +575,10 @@ class StaticOperators:
         right: AbstractValue,
         right_type: TypeKey,
     ) -> object:
-        tuple_entries = self._static_tuple_search_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        tuple_entries = (
+            # 跨职责 host contract。
+            self._static_tuple_search_entries  # pyright: ignore[reportPrivateUsage]
+        )
         left_entries = tuple_entries(left, left_type)
         right_entries = tuple_entries(right, right_type)
         if left_entries is None or right_entries is None or len(left_entries) != len(right_entries):
@@ -511,7 +601,10 @@ class StaticOperators:
         right: AbstractValue,
         right_type: TypeKey | None,
     ) -> object:
-        equality_key = self._static_equality_key  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        equality_key = (
+            # 跨职责 host contract。
+            self._static_equality_key  # pyright: ignore[reportPrivateUsage]
+        )
         left_key = equality_key(left, left_type)
         if left_key is UNKNOWN_CONST:
             return UNKNOWN_CONST

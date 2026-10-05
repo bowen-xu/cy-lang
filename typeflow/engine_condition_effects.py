@@ -197,10 +197,22 @@ class ConditionEffects:
     def _refine_condition_for_statement(
         self: _ConditionEffectsHost, expr: Expr, env: TypeEnv
     ) -> tuple[TypeEnv, TypeEnv]:
-        refine_condition = self._refine_condition_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_expr = self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        check_bool = self._check_bool_like  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        refine_after = self._refine_condition_after_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refine_condition = (
+            # 跨职责 host contract。
+            self._refine_condition_for_statement  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_expr = (
+            # 跨职责 host contract。
+            self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage]
+        )
+        check_bool = (
+            # 跨职责 host contract。
+            self._check_bool_like  # pyright: ignore[reportPrivateUsage]
+        )
+        refine_after = (
+            # 跨职责 host contract。
+            self._refine_condition_after_statement  # pyright: ignore[reportPrivateUsage]
+        )
         if not env.reachable:
             return env, env
         if isinstance(expr, BoolLiteral):
@@ -228,8 +240,14 @@ class ConditionEffects:
         value: AbstractValue,
         effect_env: TypeEnv,
     ) -> tuple[TypeEnv, TypeEnv]:
-        apply_truthiness = self._apply_condition_truthiness_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        refine_condition = self._refine_condition  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_truthiness = (
+            # 跨职责 host contract。
+            self._apply_condition_truthiness_effects  # pyright: ignore[reportPrivateUsage]
+        )
+        refine_condition = (
+            # 跨职责 host contract。
+            self._refine_condition  # pyright: ignore[reportPrivateUsage]
+        )
         effect_env = apply_truthiness(expr, value, effect_env)
         if value.const_value is True:
             return effect_env, TypeEnv.unreachable()
@@ -243,7 +261,10 @@ class ConditionEffects:
         value: AbstractValue,
         env: TypeEnv,
     ) -> TypeEnv:
-        apply_bool = self._apply_bool_like_value_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_bool = (
+            # 跨职责 host contract。
+            self._apply_bool_like_value_effects  # pyright: ignore[reportPrivateUsage]
+        )
         return apply_bool(
             expr,
             value,
@@ -260,7 +281,10 @@ class ConditionEffects:
         call_site: str | None = None,
         stop_iteration_only: bool = False,
     ) -> TypeEnv:
-        apply_builtin = self._apply_dunder_backed_builtin_call_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_builtin = (
+            # 跨职责 host contract。
+            self._apply_dunder_backed_builtin_call_effects  # pyright: ignore[reportPrivateUsage]
+        )
         return apply_builtin(
             "bool",
             (expr,),
@@ -291,8 +315,14 @@ class ConditionEffects:
         *,
         call_site: str | None = None,
     ) -> tuple[TypeEnv, TypeEnv]:
-        value_may_raise = self._dunder_backed_builtin_value_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_bool = self._apply_bool_like_value_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        value_may_raise = (
+            # 跨职责 host contract。
+            self._dunder_backed_builtin_value_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
+        )
+        apply_bool = (
+            # 跨职责 host contract。
+            self._apply_bool_like_value_effects  # pyright: ignore[reportPrivateUsage]
+        )
         branch = TypeEnv.unreachable()
         if value_may_raise("bool", value, env):
             branch = apply_bool(
@@ -316,8 +346,14 @@ class ConditionEffects:
         iterable: AbstractValue,
         env: TypeEnv,
     ) -> tuple[TypeEnv, TypeEnv]:
-        consumption_may_raise = self._iterable_consumption_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_consumption = self._apply_iterable_consumption_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        consumption_may_raise = (
+            # 跨职责 host contract。
+            self._iterable_consumption_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
+        )
+        apply_consumption = (
+            # 跨职责 host contract。
+            self._apply_iterable_consumption_effects  # pyright: ignore[reportPrivateUsage]
+        )
         branch = TypeEnv.unreachable()
         if consumption_may_raise(iterable, env):
             branch = apply_consumption(
@@ -339,7 +375,10 @@ class ConditionEffects:
         target: TypeSet,
         env: TypeEnv | None,
     ) -> tuple[TypeSet, TypeSet]:
-        classify = self._classify_isinstance_candidate  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        classify = (
+            # 跨职责 host contract。
+            self._classify_isinstance_candidate  # pyright: ignore[reportPrivateUsage]
+        )
         if value.type_set.is_top:
             return value.type_set, value.type_set
         if value.type_set.is_bottom:
@@ -370,8 +409,14 @@ class ConditionEffects:
         true_set: TypeSet,
         false_set: TypeSet,
     ) -> tuple[TypeSet, TypeSet]:
-        assignable_to_any = self._type_assignable_to_any  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        reflection = self._isinstance_reflection_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        assignable_to_any = (
+            # 跨职责 host contract。
+            self._type_assignable_to_any  # pyright: ignore[reportPrivateUsage]
+        )
+        reflection = (
+            # 跨职责 host contract。
+            self._isinstance_reflection_type_set  # pyright: ignore[reportPrivateUsage]
+        )
         assignable_to_target = (
             False if target.is_top else assignable_to_any(member, tuple(target.members))
         )
@@ -391,8 +436,14 @@ class ConditionEffects:
         member: TypeKey,
         env: TypeEnv | None,
     ) -> TypeSet:
-        expand_target = self._expand_target_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        vref_target = self._vref_runtime_target_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        expand_target = (
+            # 跨职责 host contract。
+            self._expand_target_type_set  # pyright: ignore[reportPrivateUsage]
+        )
+        vref_target = (
+            # 跨职责 host contract。
+            self._vref_runtime_target_type_set  # pyright: ignore[reportPrivateUsage]
+        )
         if member.kind in {TypeKind.REF, TypeKind.CREF} and member.args:
             return expand_target(
                 TypeSet.from_iterable(type_members_from_storage_type(member.args[0]))
@@ -409,13 +460,34 @@ class ConditionEffects:
     def _refine_equality_condition(
         self: _ConditionEffectsHost, expr: BinOp, env: TypeEnv
     ) -> tuple[TypeEnv, TypeEnv] | None:
-        refine_typeof = self._refine_typeof_equality_condition  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        refine_field = self._refine_equality_field_access_condition  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        refine_index = self._refine_equality_index_access_condition  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        refine_deref = self._refine_equality_deref_condition  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        bool_const_fn = self._bool_literal_equality_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        refine_binding = self._refine_binding  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        singleton = self._is_singleton_literal_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refine_typeof = (
+            # 跨职责 host contract。
+            self._refine_typeof_equality_condition  # pyright: ignore[reportPrivateUsage]
+        )
+        refine_field = (
+            # 跨职责 host contract。
+            self._refine_equality_field_access_condition  # pyright: ignore[reportPrivateUsage]
+        )
+        refine_index = (
+            # 跨职责 host contract。
+            self._refine_equality_index_access_condition  # pyright: ignore[reportPrivateUsage]
+        )
+        refine_deref = (
+            # 跨职责 host contract。
+            self._refine_equality_deref_condition  # pyright: ignore[reportPrivateUsage]
+        )
+        bool_const_fn = (
+            # 跨职责 host contract。
+            self._bool_literal_equality_const  # pyright: ignore[reportPrivateUsage]
+        )
+        refine_binding = (
+            # 跨职责 host contract。
+            self._refine_binding  # pyright: ignore[reportPrivateUsage]
+        )
+        singleton = (
+            # 跨职责 host contract。
+            self._is_singleton_literal_type_set  # pyright: ignore[reportPrivateUsage]
+        )
         if expr.op not in {"==", "!="}:
             return None
         refined_typeof = refine_typeof(expr, env)
@@ -501,11 +573,26 @@ class ConditionEffects:
     def _refine_identity_none_condition(
         self: _ConditionEffectsHost, expr: BinOp, env: TypeEnv
     ) -> tuple[TypeEnv, TypeEnv] | None:
-        is_none = self._expr_is_static_none_literal  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        refine_field = self._refine_equality_field_access_condition  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        refine_index = self._refine_equality_index_access_condition  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        refine_deref = self._refine_equality_deref_condition  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        refine_equality = self._refine_equality_condition  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        is_none = (
+            # 跨职责 host contract。
+            self._expr_is_static_none_literal  # pyright: ignore[reportPrivateUsage]
+        )
+        refine_field = (
+            # 跨职责 host contract。
+            self._refine_equality_field_access_condition  # pyright: ignore[reportPrivateUsage]
+        )
+        refine_index = (
+            # 跨职责 host contract。
+            self._refine_equality_index_access_condition  # pyright: ignore[reportPrivateUsage]
+        )
+        refine_deref = (
+            # 跨职责 host contract。
+            self._refine_equality_deref_condition  # pyright: ignore[reportPrivateUsage]
+        )
+        refine_equality = (
+            # 跨职责 host contract。
+            self._refine_equality_condition  # pyright: ignore[reportPrivateUsage]
+        )
         subject: Expr | None = None
         literal_expr: Expr | None = None
         if is_none(expr.left, env):

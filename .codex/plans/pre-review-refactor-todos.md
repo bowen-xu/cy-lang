@@ -6637,3 +6637,8 @@ sequence、variant、literal、refine 或 method 分派。目标模块 compileal
 规范折行，并修复 3 处既有括号式 pyright 注释归属；未改变 container/static membership、analysis、specialization、
 iterator、operator、slice、declared-effect、field 或 ref/iterator 分派。目标模块 compileall、Ruff、BasedPyright `0/0/0`，
 TypeFlow 全量单元 `2129 passed / 383 subtests`；全仓 strict 发现由 `1508` 降至 `1213`。
+
+2026-10-05 PRE-001 TypeFlow scalar/operator/effect/invoke batch：十个高密度 TypeFlow 模块的 host-contract 赋值统一为
+规范折行，并修复 4 处既有括号式 pyright 注释归属；未改变 scalar/operator/method/summary/unary/coercion/effect/invoke
+分派。目标模块 compileall、Ruff、BasedPyright `0/0/0`，TypeFlow 全量单元 `2129 passed / 383 subtests`；全仓 strict
+发现由 `1213` 降至 `931`。

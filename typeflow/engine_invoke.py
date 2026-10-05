@@ -128,12 +128,30 @@ class InvokeAnalysis:
     ) -> AbstractValue:
         """推导带 callable-id 的 lambda/closure invoke。"""
 
-        lambda_defs = self._lambda_defs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        complete_call_args = self._complete_call_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        complete_call_exprs = self._complete_call_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_callable_candidate = self._infer_callable_candidate  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_callable_storage = self._infer_callable_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_mixed_type_object_invoke_members = self._infer_mixed_type_object_invoke_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lambda_defs = (
+            # 跨职责 host contract。
+            self._lambda_defs  # pyright: ignore[reportPrivateUsage]
+        )
+        complete_call_args = (
+            # 跨职责 host contract。
+            self._complete_call_args  # pyright: ignore[reportPrivateUsage]
+        )
+        complete_call_exprs = (
+            # 跨职责 host contract。
+            self._complete_call_exprs  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_callable_candidate = (
+            # 跨职责 host contract。
+            self._infer_callable_candidate  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_callable_storage = (
+            # 跨职责 host contract。
+            self._infer_callable_storage  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_mixed_type_object_invoke_members = (
+            # 跨职责 host contract。
+            self._infer_mixed_type_object_invoke_members  # pyright: ignore[reportPrivateUsage]
+        )
         result = AbstractValue.bottom()
         invalid = False
         missing_definition = False
@@ -196,10 +214,22 @@ class InvokeAnalysis:
         return result.join(type_object_result, max_members=self.max_variant_members)
 
     def _infer_invoke(self: _InvokeAnalysisHost, expr: Invoke, env: TypeEnv) -> AbstractValue:
-        infer_call_args_and_exprs = self._infer_call_args_and_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_kwarg_unpacks = self._infer_kwarg_unpacks  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        kwarg_unpack_exprs = self._kwarg_unpack_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_invoke_with_values = self._infer_invoke_with_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_call_args_and_exprs = (
+            # 跨职责 host contract。
+            self._infer_call_args_and_exprs  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_kwarg_unpacks = (
+            # 跨职责 host contract。
+            self._infer_kwarg_unpacks  # pyright: ignore[reportPrivateUsage]
+        )
+        kwarg_unpack_exprs = (
+            # 跨职责 host contract。
+            self._kwarg_unpack_exprs  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_invoke_with_values = (
+            # 跨职责 host contract。
+            self._infer_invoke_with_values  # pyright: ignore[reportPrivateUsage]
+        )
         callable_value = self.infer_expr(expr.callable_expr, env)
         args, arg_exprs = infer_call_args_and_exprs(expr.args, env)
         kwargs = tuple((name, self.infer_expr(value, env)) for name, value in expr.kwargs)
@@ -228,13 +258,34 @@ class InvokeAnalysis:
         call_site: str | None = None,
         expected_return: str | None = None,
     ) -> AbstractValue:
-        non_callable_invoke_members = self._non_callable_invoke_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        is_type_object_value = self._is_type_object_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_type_object_call_named = self._infer_type_object_call_named  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        type_object_value_name = self._type_object_value_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_mixed_type_object_invoke_members = self._infer_mixed_type_object_invoke_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_callable_storage = self._infer_callable_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_callable_id_invoke = self._infer_callable_id_invoke  # pyright: ignore[reportPrivateUsage] 窄职责协作者
+        non_callable_invoke_members = (
+            # 跨职责 host contract。
+            self._non_callable_invoke_members  # pyright: ignore[reportPrivateUsage]
+        )
+        is_type_object_value = (
+            # 跨职责 host contract。
+            self._is_type_object_value  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_type_object_call_named = (
+            # 跨职责 host contract。
+            self._infer_type_object_call_named  # pyright: ignore[reportPrivateUsage]
+        )
+        type_object_value_name = (
+            # 跨职责 host contract。
+            self._type_object_value_name  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_mixed_type_object_invoke_members = (
+            # 跨职责 host contract。
+            self._infer_mixed_type_object_invoke_members  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_callable_storage = (
+            # 跨职责 host contract。
+            self._infer_callable_storage  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_callable_id_invoke = (
+            # 窄职责协作者
+            self._infer_callable_id_invoke  # pyright: ignore[reportPrivateUsage]
+        )
         invalid_members = non_callable_invoke_members(callable_value)
         if invalid_members:
             raise TypeFlowError(
@@ -295,20 +346,54 @@ class InvokeAnalysis:
         *,
         expected_return: str | None = None,
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None]:
-        projected_positional_arg_count = self._projected_positional_arg_count  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        projected_call_kwargs = self._projected_call_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        is_type_object_value = self._is_type_object_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        projected_positional_arg_count = (
+            # 跨职责 host contract。
+            self._projected_positional_arg_count  # pyright: ignore[reportPrivateUsage]
+        )
+        projected_call_kwargs = (
+            # 跨职责 host contract。
+            self._projected_call_kwargs  # pyright: ignore[reportPrivateUsage]
+        )
+        is_type_object_value = (
+            # 跨职责 host contract。
+            self._is_type_object_value  # pyright: ignore[reportPrivateUsage]
+        )
         type_object_constructor_expected_annotations_for_value = (
-            self._type_object_constructor_expected_annotations_for_value
-        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        type_object_value_name = self._type_object_value_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        lambda_defs = self._lambda_defs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        call_layout_expected_annotations = self._call_layout_expected_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        callable_signature_members = self._callable_signature_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        callable_generic_name = self._callable_generic_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        annotation_members = self._annotation_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        bind_callable_generic_annotation = self._bind_callable_generic_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        substitute_callable_type_key = self._substitute_callable_type_key  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            self._type_object_constructor_expected_annotations_for_value  # pyright: ignore[reportPrivateUsage]
+        )
+        type_object_value_name = (
+            # 跨职责 host contract。
+            self._type_object_value_name  # pyright: ignore[reportPrivateUsage]
+        )
+        lambda_defs = (
+            # 跨职责 host contract。
+            self._lambda_defs  # pyright: ignore[reportPrivateUsage]
+        )
+        call_layout_expected_annotations = (
+            # 跨职责 host contract。
+            self._call_layout_expected_annotations  # pyright: ignore[reportPrivateUsage]
+        )
+        callable_signature_members = (
+            # 跨职责 host contract。
+            self._callable_signature_members  # pyright: ignore[reportPrivateUsage]
+        )
+        callable_generic_name = (
+            # 跨职责 host contract。
+            self._callable_generic_name  # pyright: ignore[reportPrivateUsage]
+        )
+        annotation_members = (
+            # 跨职责 host contract。
+            self._annotation_members  # pyright: ignore[reportPrivateUsage]
+        )
+        bind_callable_generic_annotation = (
+            # 跨职责 host contract。
+            self._bind_callable_generic_annotation  # pyright: ignore[reportPrivateUsage]
+        )
+        substitute_callable_type_key = (
+            # 跨职责 host contract。
+            self._substitute_callable_type_key  # pyright: ignore[reportPrivateUsage]
+        )
         positional_count = projected_positional_arg_count(expr.args)
         projected_kwargs = projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
         if positional_count is None or projected_kwargs is None:
@@ -380,7 +465,10 @@ class InvokeAnalysis:
     def _non_callable_invoke_members(
         self: _InvokeAnalysisHost, callable_value: AbstractValue
     ) -> tuple[TypeKey, ...]:
-        callable_signature_members = self._callable_signature_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        callable_signature_members = (
+            # 跨职责 host contract。
+            self._callable_signature_members  # pyright: ignore[reportPrivateUsage]
+        )
         if callable_value.type_set.is_top or callable_value.type_set.is_bottom:
             return ()
         invalid: list[TypeKey] = []
