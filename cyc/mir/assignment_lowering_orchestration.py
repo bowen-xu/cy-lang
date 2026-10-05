@@ -208,7 +208,7 @@ class AssignmentOrchestrationMixin:
     def _invalidate_match_narrowing_for_assignment_target(
         self: AssignmentLoweringHost,
         target: HirExpression,
-        addr: MirVar,
+        _addr: MirVar,
     ) -> None:
         key = match_expr_key(target)
         if key is not None:

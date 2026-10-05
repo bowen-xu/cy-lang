@@ -86,7 +86,7 @@ class LifetimeArrayAllocationHost(LoweringHost, Protocol):
         expr: HirNewExpr,
         target_type: HirArrayType,
         *,
-        owns_storage: bool,
+        _owns_storage: bool,
     ) -> NewArrayMetadata: ...
 
     def _array_default_ctors_use_zero_cost(self, meta: NewArrayMetadata) -> bool: ...
@@ -115,7 +115,7 @@ class LifetimeArrayAllocationMixin:
         expr: HirNewExpr,
         target_type: HirArrayType,
     ) -> ExpressionLoweringResult:
-        meta = self._new_array_meta(expr, target_type, owns_storage=True)
+        meta = self._new_array_meta(expr, target_type, _owns_storage=True)
         var = self._current_func.new_var("newarray")
         var.type = expr.resolved_type
         var.callable_storage_abi = meta.get("callable_storage_abi")
@@ -156,7 +156,7 @@ class LifetimeArrayAllocationMixin:
             place_var, _ = self._lower_expr(placement)
         else:
             place_var = self._lower_lvalue_addr(placement)
-        meta = self._new_array_meta(expr, target_type, owns_storage=False)
+        meta = self._new_array_meta(expr, target_type, _owns_storage=False)
         if self._array_default_ctors_use_zero_cost(meta):
             allocation_meta = dict(meta)
             allocation_meta["elem_ctor"] = None
@@ -231,7 +231,7 @@ class LifetimeArrayAllocationMixin:
         expr: HirNewExpr,
         target_type: HirArrayType,
         *,
-        owns_storage: bool,
+        _owns_storage: bool,
     ) -> NewArrayMetadata:
         values: list[MirVar] = []
         if expr.args:

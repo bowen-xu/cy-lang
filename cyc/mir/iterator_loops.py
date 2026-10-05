@@ -188,7 +188,7 @@ class IteratorLoopLoweringMixin(CleanVrefInvokeMixin):
         def _current_block(self, value: MirBasicBlock) -> None: ...
 
     def _lower_for_iterator_protocol(
-        self: _IteratorLoopHost, stmt: HirFor, iterable_type: HirType
+        self: _IteratorLoopHost, stmt: HirFor, _iterable_type: HirType
     ) -> None:
         iter_method, next_method = self._resolved_iterator_methods(stmt)
         iter_obj = self._lower_iterator_object(stmt.iterable, iter_method)
@@ -205,7 +205,7 @@ class IteratorLoopLoweringMixin(CleanVrefInvokeMixin):
         )
 
     def _lower_for_enumerate_iterator_protocol(
-        self: _IteratorLoopHost, stmt: HirFor, source_type: HirType
+        self: _IteratorLoopHost, stmt: HirFor, _source_type: HirType
     ) -> None:
         if len(stmt.targets) != 2:
             raise TypeError("enumerate(iterator protocol) expects two targets")
@@ -597,7 +597,7 @@ class IteratorLoopLoweringMixin(CleanVrefInvokeMixin):
         )
 
     def _iterator_vref_call_uses_clean_abi(
-        self: _IteratorLoopHost, method: HirFunction
+        self: _IteratorLoopHost, _method: HirFunction
     ) -> bool:
         if not self._current_function_can_use_clean_dynamic_dispatch():
             return False

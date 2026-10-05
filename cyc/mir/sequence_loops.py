@@ -457,7 +457,7 @@ class SequenceLoopLoweringMixin(CleanVrefInvokeMixin):
         )
 
     def _sequence_vref_call_uses_clean_abi(
-        self: _SequenceLoopHost, method: HirFunction
+        self: _SequenceLoopHost, _method: HirFunction
     ) -> bool:
         if not self._current_function_can_use_clean_dynamic_dispatch():
             return False

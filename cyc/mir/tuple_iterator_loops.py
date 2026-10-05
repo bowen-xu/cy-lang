@@ -365,7 +365,7 @@ class TupleIteratorLoweringMixin:
     def _lower_tuple_iterator_body(
         self: _TupleIteratorLoopHost,
         stmt: HirFor,
-        tuple_type: HirTupleType,
+        _tuple_type: HirTupleType,
         tuple_var: MirVar,
         index: int,
         elem_type: HirType,

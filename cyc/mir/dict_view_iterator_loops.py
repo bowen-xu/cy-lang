@@ -593,7 +593,7 @@ class DictViewIteratorLoweringMixin:
     def _dict_view_iterator_target_uses_clean_callable_value(
         self: _DictViewIteratorHost,
         iterator_type: HirType,
-        target_type: HirType,
+        _target_type: HirType,
         source: str,
     ) -> bool:
         if (
@@ -621,7 +621,7 @@ class DictViewIteratorLoweringMixin:
     def _dict_view_iterator_target_uses_clean_callable_list_value(
         self: _DictViewIteratorHost,
         iterator_type: HirType,
-        target_type: HirType,
+        _target_type: HirType,
         source: str,
     ) -> bool:
         if (

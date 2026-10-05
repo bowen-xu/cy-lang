@@ -136,7 +136,7 @@ class LoopLoweringMixin(
         @property
         def _for_depth(self) -> int: ...
         @_for_depth.setter
-        def _for_depth(self, value: int) -> None: ...
+        def _for_depth(self, _value: int) -> None: ...
 
     def _lower_for(self: _LoopHost, stmt: HirFor) -> None:
         """Lower for loop. Uses range intrinsic or iterator protocol."""
@@ -363,7 +363,7 @@ class LoopLoweringMixin(
             return None
         return self._canonical_type(stmt.iterable.args[0].resolved_type)
 
-    def _lower_for_general(self: _LoopHost, stmt: HirFor) -> None:
+    def _lower_for_general(self: _LoopHost, _stmt: HirFor) -> None:
         raise TypeError(
             "for currently supports range, list, array, tuple, dict, set, "
             + "dict views, sequence protocol objects, and iterator protocol objects"

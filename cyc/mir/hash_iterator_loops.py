@@ -501,7 +501,7 @@ class HashIteratorLoopLoweringMixin:
     def _hash_iterator_collection_slot(
         self: _HashIteratorLoopHost,
         iter_var: MirVar,
-        iterator_type: HirType,
+        _iterator_type: HirType,
         spec: HashIteratorSpec,
     ) -> MirVar:
         slot = self._current_func.new_var(f"{spec.prefix}_iter_collection_slot")

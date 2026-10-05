@@ -577,7 +577,7 @@ class ListIteratorLoopLoweringMixin:
         return slot
 
     def _list_iterator_index_slot(
-        self: _ListIteratorLoopHost, iter_var: MirVar, iterator_type: HirType
+        self: _ListIteratorLoopHost, iter_var: MirVar, _iterator_type: HirType
     ) -> MirVar:
         slot = self._current_func.new_var("list_iter_index_slot")
         slot.type = HirPrimitiveType(kind=PrimitiveKind.INT64)
@@ -592,7 +592,7 @@ class ListIteratorLoopLoweringMixin:
         return slot
 
     def _list_iterator_owned_slot(
-        self: _ListIteratorLoopHost, iter_var: MirVar, iterator_type: HirType
+        self: _ListIteratorLoopHost, iter_var: MirVar, _iterator_type: HirType
     ) -> MirVar:
         slot = self._current_func.new_var("list_iter_owned_slot")
         slot.type = HirPrimitiveType(kind=PrimitiveKind.INT64)

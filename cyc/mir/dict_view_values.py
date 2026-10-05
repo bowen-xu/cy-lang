@@ -151,7 +151,7 @@ class DictViewValueLoweringMixin:
     def _dict_view_target_uses_clean_callable_value(
         self: DictViewValueLoweringHost,
         view_type: HirUnresolvedType,
-        target_type: HirType,
+        _target_type: HirType,
         source: str,
     ) -> bool:
         return (
@@ -169,7 +169,7 @@ class DictViewValueLoweringMixin:
     def _dict_view_target_uses_clean_callable_list_value(
         self: DictViewValueLoweringHost,
         view_type: HirUnresolvedType,
-        target_type: HirType,
+        _target_type: HirType,
         source: str,
     ) -> bool:
         return (

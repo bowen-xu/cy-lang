@@ -45,7 +45,7 @@ class CleanupScopeStackLoweringMixin:
 
         @_active_cleanup_range_context.setter
         def _active_cleanup_range_context(
-            self, value: CleanupRangeContext | None
+            self, _value: CleanupRangeContext | None
         ) -> None: ...
 
     def _set_active_cleanup_range_context(
