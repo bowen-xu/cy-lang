@@ -129,7 +129,7 @@ from cyc.mir.membership import (
     lower_membership_expr,
     lower_positive_membership_expr,
 )
-from cyc.mir.reflection import ReflectionLoweringMixin, ReflectionLoweringOrchestrator
+from cyc.mir.reflection import ReflectionLoweringOrchestrator
 from cyc.mir.sequence_membership import (
     SequenceMembershipLoweringHost,
     lower_sequence_protocol_membership,
@@ -165,7 +165,6 @@ class MirLowerer(
     LifetimeLoweringMixin,
     LoopLoweringMixin,
     LvalueLoweringMixin,
-    ReflectionLoweringMixin,
     VariableLoweringMixin,
     VariantLoweringMixin,
     MirTypeHelperMixin,

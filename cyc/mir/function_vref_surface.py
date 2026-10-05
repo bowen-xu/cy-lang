@@ -103,7 +103,7 @@ class FunctionVrefSurfaceMixin:
 
     def _vref_method_param_uses_clean_callable_abi(
         self: FunctionLoweringHost,
-        method: HirFunction | HirProtocolMethod,
+        method: HirFunction,
         param_index: int,
     ) -> bool:
         return param_index in self._vref_clean_callable_param_indices.get(

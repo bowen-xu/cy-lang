@@ -140,7 +140,7 @@ class ExpressionLoweringContext(Protocol):
         _funcs: list[HirFunction],
     ) -> None: ...
     def _expr_is_legacy_callable_boundary_source(
-        self, _expr: HirExpression | None
+        self, expr: HirExpression | None
     ) -> bool: ...
     def _tuple_needs_cleanup(self, _value_type: HirType | None) -> bool: ...
     def _copy_callable_storage_abi_preserving_existing(
@@ -148,15 +148,15 @@ class ExpressionLoweringContext(Protocol):
     ) -> None: ...
     def _materialize_owned_subscript_source(
         self,
-        _value: MirVar,
-        _typ: HirType | None,
+        value: MirVar,
+        typ: HirType | None,
         *,
         transfer_callable_ownership: bool = False,
         transfer_container_ownership: bool = False,
         transfer_tuple_ownership: bool = False,
         transfer_variant_ownership: bool = False,
     ) -> MirVar: ...
-    def _call_target_functions(self, _expr: HirCall) -> list[HirFunction]: ...
+    def _call_target_functions(self, expr: HirCall) -> list[HirFunction]: ...
     def _lower_var_decl(self, decl: HirVarDecl) -> None: ...
     def _apply_ref_inner_callable_storage_abi(
         self,
@@ -339,8 +339,8 @@ class ExpressionLoweringContext(Protocol):
     def _class_name_from_type(self, _typ: HirType | None) -> str | None: ...
     def _lower_class_value_temp_addr(
         self,
-        _expr: HirExpression,
-        _typ: HirType | None = None,
+        expr: HirExpression,
+        typ: HirType | None = None,
     ) -> MirVar: ...
     def _get_field_idx(self, attr: HirAttr) -> int: ...
     def _class_field_type_for_attr(self, _attribute: HirAttr) -> HirType | None: ...
@@ -377,10 +377,10 @@ class ExpressionLoweringContext(Protocol):
     def _lower_slice_part(
         self,
         expr: HirExpression | None,
-        _default_value: int,
+        default_value: int,
     ) -> MirVar: ...
     def _lower_slice_subscript(
-        self, _expr: HirSubscript
+        self, expr: HirSubscript
     ) -> ExpressionLoweringResult: ...
     def _lower_tuple_subscript_value(
         self,
@@ -389,9 +389,9 @@ class ExpressionLoweringContext(Protocol):
     ) -> ExpressionLoweringResult: ...
     def _emit_sequence_protocol_getitem(
         self,
-        _object: MirVar,
-        _index: MirVar,
-        _function: HirFunction,
-        _value_type: HirType | None,
+        obj_var: MirVar,
+        idx_var: MirVar,
+        getitem_method: HirFunction,
+        value_type: HirType | None,
     ) -> MirVar: ...
     def _lower_subscript_addr(self, _expr: HirSubscript) -> MirVar | None: ...
