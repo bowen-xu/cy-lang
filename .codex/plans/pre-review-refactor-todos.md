@@ -6752,3 +6752,6 @@ scope/overloader integration `112 passed`；未改变 CST 解析、HIR 构造或
 类型，消除 10 条 Unknown member/variable/argument warning；目标 Ruff、compileall、BasedPyright error gate 通过，相关
 MIR lower/EH/lvalue/assignment 回归保持 `171 passed / 21 subtests`。不改变 payload ownership、CFG 或 ABI；其余 MIR
 protected-use 库存、完整 composition-root/session 迁移和 PRE-013 最终门禁仍未完成。
+> 2026-10-06 收口批次：reflection lowering 已建立显式 `ReflectionLoweringOrchestrator` 和 root forwarding，窄 host
+> contract 及相关回归已通过；由于当前 MRO 静态兼容仍保留 `ReflectionLoweringMixin`，因此不增加“完整 composition-root
+> 解耦”完成项，原有五项未完成状态保持不变。

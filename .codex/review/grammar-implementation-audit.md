@@ -4849,3 +4849,7 @@ override 和实例属性类型，收窄 suite visitor 的语句列表边界，�
 目标文件 compileall、Ruff 通过，BasedPyright error 为 0；`test_scope_overloader_integration.py` `112 passed`。该批不改变
 ANTLR 解析、HIR 节点构造顺序或语义行为；builder 的 Unknown 警告、MIR composition-root/session 迁移和 PRE-013 最终门禁
 仍未完成。
+2026-10-06 PRE-004 reflection lowering dispatch：reflection 语法单元已增加显式 orchestrator 与窄 host contract，root
+入口改为公开 dispatch；为避免改变现有 MRO 与 ABI，本轮仍保留兼容 mixin 继承。compileall、Ruff、BasedPyright error gate
+通过，MIR 精准回归 `37 passed / 54 subtests`，reflection integration `96 passed`。完整移除 composition-root 直接继承仍是
+未完成项，不能将本轮记为三大 root 完全解耦。

@@ -4423,3 +4423,10 @@ BasedPyright error 为 0；`test_scope_overloader_integration.py` `112 passed`�
 collaborator 对宿主私有 `_visit_block`/`_visit_type` 的依赖改为 `build_block`/`build_type` 公开 contract。HIR 全目录
 BasedPyright 达到 `0 errors / 0 warnings`，Ruff/compileall 通过，scope/overloader integration `112 passed`；未改变 CST
 解析、HIR 构造或语义行为。MIR composition-root/session 迁移和 PRE-013 最终门禁仍未完成。
+### 2026-10-06 PRE-004 reflection lowering explicit dispatch seam
+
+新增 `ReflectionLoweringOrchestrator`，由 `MirLowerer` 显式持有并转发 `isinstance`、`type`、`hasattr` 三类语法单元入口；
+orchestrator 通过 `ExpressionLoweringContext` 窄 host 合约转发 current block/function、类型查询、异常记录和 lvalue 能力，
+不使用动态 `__getattr__` 或服务定位器。为保持当前 MRO 的静态兼容，本批暂保留 `ReflectionLoweringMixin` 基类，完整移除
+composition-root 继承仍列为后续架构项。目标 compileall/Ruff/BasedPyright error gate 通过，MIR dependency/capability/
+cleanup/EH 精准回归 `37 passed / 54 subtests`，reflection integration `96 passed`。
