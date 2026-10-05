@@ -10,6 +10,8 @@ __all__: list[str] = ["ExpressionTernaryAndSubscriptLoweringMixin"]
 from cyc.mir.expression_host import ExpressionLoweringContext
 
 if TYPE_CHECKING:
+    from cyc.mir.ir import MirBasicBlock
+
     _ExpressionTernarySubscriptHostBase = ExpressionLoweringContext
 else:
 
@@ -36,6 +38,15 @@ class ExpressionTernaryAndSubscriptLoweringMixin(
     ABC,
 ):
     """降低控制流三元表达式与 sequence/subscript 读取。"""
+
+    if TYPE_CHECKING:
+
+        @property
+        @override
+        def _current_block(self) -> MirBasicBlock: ...
+
+        @_current_block.setter
+        def _current_block(self, value: MirBasicBlock) -> None: ...
 
     @override
     def _lower_ternary_expr(
