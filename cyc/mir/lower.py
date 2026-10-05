@@ -508,6 +508,15 @@ class MirLowerer(
 
     @property
     @override
+    def _externalize_imported_dependencies(self) -> bool:
+        return self._session.externalize_imported_dependencies
+
+    @_externalize_imported_dependencies.setter
+    def _externalize_imported_dependencies(self, value: bool) -> None:
+        self._session.externalize_imported_dependencies = value
+
+    @property
+    @override
     def _saved_internal_module_state(self) -> FunctionExecutionState | None:
         return self._saved_internal_module_state_value
 
@@ -528,7 +537,7 @@ class MirLowerer(
         # 保持 session owner identity；初始化阶段由 EH mixin 写入的临时 state
         # 在能力校验后统一清空，但不再替换 composition root 持有的 session 对象。
         self._session.reset()
-        self._externalize_imported_dependencies: bool = externalize_imported_dependencies
+        self._externalize_imported_dependencies = externalize_imported_dependencies
         # 函数/block/变量由 function context 统一拥有；feature fragment 只消费
         # 已进入 lowering 后的非空视图，快照仍显式保留这个生命周期边界。
         # 模块级声明、nested function 与 ABI 索引由 ``_module_session`` 持有。

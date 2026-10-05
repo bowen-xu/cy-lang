@@ -32,8 +32,18 @@ class VariantLoweringMixin(
 ):
     """组合 type-object、variant constructor、method 与 member dispatch。"""
 
-    _externalize_imported_dependencies: bool = False
+    _variant_externalize_imported_dependencies: bool = False
     _variant_module_name: str | None = None
+
+    @property
+    def _externalize_imported_dependencies(self) -> bool:
+        """Return the standalone variant probe's dependency policy."""
+
+        return self._variant_externalize_imported_dependencies
+
+    @_externalize_imported_dependencies.setter
+    def _externalize_imported_dependencies(self, value: bool) -> None:
+        self._variant_externalize_imported_dependencies = value
 
     @property
     def _module_name(self) -> str | None:

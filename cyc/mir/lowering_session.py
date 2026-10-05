@@ -26,6 +26,7 @@ class MirLoweringSession:
     callable_storage: MirCallableStorageState
     loop: MirLoopState
     exception: MirExceptionLoweringState
+    externalize_imported_dependencies: bool
 
     @classmethod
     def create(cls) -> MirLoweringSession:
@@ -38,6 +39,7 @@ class MirLoweringSession:
             callable_storage=MirCallableStorageState.create(),
             loop=MirLoopState.create(),
             exception=MirExceptionLoweringState(),
+            externalize_imported_dependencies=False,
         )
 
     def reset(self) -> None:
@@ -49,3 +51,4 @@ class MirLoweringSession:
         self.callable_storage = MirCallableStorageState.create()
         self.loop = MirLoopState.create()
         self.exception = MirExceptionLoweringState()
+        self.externalize_imported_dependencies = False

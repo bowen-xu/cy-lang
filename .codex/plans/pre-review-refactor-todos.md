@@ -12,6 +12,9 @@
 > 随后将 cleanup-range property 写回限定为单行静态 contract 例外；`basedpyright cyc/mir` 的真实 error 已降为 0，
 > 但该目录仍有既有 protected-use warning 库存，不能据此宣称全仓 BasedPyright 完成。
 
+> 另完成一项 MIR state owner 收口：`externalize_imported_dependencies` 迁入 `MirLoweringSession`，目标静态检查 `0/0/0`，
+> MIR EH/variant/capability 回归 `153 passed / 17 subtests`；MirLowerer 完整职责闭包仍未完成。
+
 > 当前核对快照（2026-10-05，semantic-root typing batch 后）：实际勾选条目 `306 / 313`
 > （约 `97.8%`），剩余 7 项集中在 `cyc/` 余下签名/Unknown、TypeInferrer/MirLowerer/LLVMCodeGen
 > 的完整职责闭包、facade 自调用边界、tools lifecycle 拆分和手写 Python 全量 BasedPyright 门禁。

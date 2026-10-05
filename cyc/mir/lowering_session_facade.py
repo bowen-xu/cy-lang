@@ -128,6 +128,17 @@ class MirLoweringSessionFacade:
         raise NotImplementedError
 
     @property
+    def _externalize_imported_dependencies(self) -> bool:
+        """Return the module dependency externalization policy."""
+
+        raise NotImplementedError
+
+    @_externalize_imported_dependencies.setter
+    def _externalize_imported_dependencies(self, value: bool) -> None:
+        _ = value
+        raise NotImplementedError
+
+    @property
     def _exception_binding_slots(self) -> ExceptionBindingSlotsRegistry:
         return self._exception_state.exception_binding_slots
 

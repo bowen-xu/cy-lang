@@ -11,6 +11,11 @@
 - `cleanup_scope_stack.py` 对 session facade 的 active cleanup-range 写回保留窄行级 contract ignore，避免把 property-backed state 退回 fragment 本地字段；`basedpyright cyc/mir` 的 error 数为 0，现存仅为既有 protected-use warning 库存。
 - MIR EH `143 passed` 与 exception integration `288 passed / 39 subtests` 未受影响。
 
+### 2026-10-05 PRE-002 MIR externalization policy session state
+
+- `externalize_imported_dependencies` 由 `MirLoweringSession` 单一拥有，`MirLowerer` 只暴露 property；variant 独立 probe 保留局部 property-backed 默认值，不把 root 配置重新写成公开 feature 字段。
+- 目标 compileall、Ruff、BasedPyright `0/0/0`，MIR EH/variant/capability 回归 `153 passed / 17 subtests`；模块外部依赖筛选与 ABI 行为不变。
+
 ### 2026-10-05 PRE-010 TypeFlow sequence setitem stop-prefix seam
 
 - `typeflow/engine_slice_values.py` 将 sequence setitem 的用户协议处理抽为显式 `_apply_protocol_setitem_stop_effects` 协作者；保留 `__setitem__` 命中、`__getitem__` fallback、StopIteration 过滤、materialization site 字符串与环境合并顺序。
