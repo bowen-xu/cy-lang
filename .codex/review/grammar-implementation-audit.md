@@ -1,5 +1,11 @@
 # Cy 语法设计实现审计
 
+### 2026-10-05 PRE-002 MIR exception lowering session state
+
+- `MirLoweringSession` 新增 session-owned `MirExceptionLoweringState`，统一拥有 exception binding slots、try/catch/finally、constructor cleanup、zero-cost catch 与 builtin throw helper 状态；`MirLoweringSessionFacade` 仅通过显式 property/setter 暴露兼容字段名。
+- `ExceptionLoweringStateMixin` 为独立 EH probe 保留同一状态代理；exception/cleanup/assignment/function host `.pyi` 与 Protocol 将重复可变字段改为 property contract，避免 composition root 与 fragment 同时声明状态。
+- 目标 compileall、Ruff、BasedPyright 均为 `0 errors / 0 warnings / 0 notes`；MIR/EH 相关单测 `201 passed / 84 subtests`，exception integration `288 passed / 39 subtests`。本批次不改变 raise/catch/finally、zero-cost EH、payload ownership、cleanup 或 ABI；完整 MirLowerer session/collaborator 迁移仍未完成。
+
 ### 2026-10-05 PRE-010 TypeFlow sequence setitem stop-prefix seam
 
 - `typeflow/engine_slice_values.py` 将 sequence setitem 的用户协议处理抽为显式 `_apply_protocol_setitem_stop_effects` 协作者；保留 `__setitem__` 命中、`__getitem__` fallback、StopIteration 过滤、materialization site 字符串与环境合并顺序。

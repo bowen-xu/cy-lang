@@ -6,10 +6,7 @@ from cyc.hir.nodes import (
     HirVarDecl,
 )
 from cyc.mir.callable_tracking import CallableTrackingMixin
-from cyc.mir.exception_abi import (
-    ExceptionBindingSlotsRegistry,
-    ExceptionObjectSlots,
-)
+from cyc.mir.exception_abi import ExceptionObjectSlots
 from cyc.mir.exception_body_unwind_analysis import ExceptionBodyUnwindAnalysisMixin
 from cyc.mir.exception_catch_binding_analysis import ExceptionCatchBindingAnalysisMixin
 from cyc.mir.exception_catch_body_analysis import ExceptionCatchBodyAnalysisMixin
@@ -118,8 +115,6 @@ class ExceptionLoweringMixin(
     ScalarSlotLoweringMixin,
 ):
     """组合 raise、unwind、catch、finally 与 payload cleanup 职责。"""
-
-    _exception_binding_slots: ExceptionBindingSlotsRegistry
 
     def _bind_exception_slots(
         self,

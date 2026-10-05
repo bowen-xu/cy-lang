@@ -21,7 +21,6 @@ from cyc.mir.cleanup_contract import (
     CleanupKind,
     CleanupLoopInfo,
     CleanupLoweringContext,
-    CleanupRangeContext,
     required_class_cleanup_metadata,
 )
 from cyc.mir.ir import MirBasicBlock, MirFunction, MirVar
@@ -39,8 +38,6 @@ def _required_cleanup_type(entry: CleanupEntry) -> HirType:
 
 class CleanupScopeStackLoweringMixin:
     """维护作用域 cleanup 栈并按所有权状态逆序发出清理。"""
-
-    _active_cleanup_range_context: CleanupRangeContext | None = None
 
     def _emit_pending_destructors(self: CleanupLoweringContext) -> None:
         current_func = cast(MirFunction | None, self._current_func)

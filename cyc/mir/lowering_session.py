@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from cyc.mir.exception_lowering_state import MirExceptionLoweringState
 from cyc.mir.function_contract import (
     MirCallableStorageState,
     MirFunctionContextState,
@@ -24,6 +25,7 @@ class MirLoweringSession:
     analysis: MirLoweringAnalysisState
     callable_storage: MirCallableStorageState
     loop: MirLoopState
+    exception: MirExceptionLoweringState
 
     @classmethod
     def create(cls) -> MirLoweringSession:
@@ -35,6 +37,7 @@ class MirLoweringSession:
             analysis=MirLoweringAnalysisState.create(),
             callable_storage=MirCallableStorageState.create(),
             loop=MirLoopState.create(),
+            exception=MirExceptionLoweringState(),
         )
 
     def reset(self) -> None:
@@ -45,3 +48,4 @@ class MirLoweringSession:
         self.analysis = MirLoweringAnalysisState.create()
         self.callable_storage = MirCallableStorageState.create()
         self.loop = MirLoopState.create()
+        self.exception = MirExceptionLoweringState()

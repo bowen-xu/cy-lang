@@ -156,14 +156,20 @@ if TYPE_CHECKING:
         def _match_narrowing_stack(
             self, value: list[dict[str, MirVar | None]]
         ) -> None: ...
-        _constructor_initialized_fields_stack: list[set[str]] = cast(
-            list[set[str]],
-            object(),
-        )
-        _constructor_cleanup_context_stack: list[_ConstructorCleanupContext] = cast(
-            list[_ConstructorCleanupContext],
-            object(),
-        )
+        @property
+        def _constructor_initialized_fields_stack(self) -> list[set[str]]: ...
+        @_constructor_initialized_fields_stack.setter
+        def _constructor_initialized_fields_stack(
+            self, value: list[set[str]]
+        ) -> None: ...
+        @property
+        def _constructor_cleanup_context_stack(
+            self,
+        ) -> list[_ConstructorCleanupContext]: ...
+        @_constructor_cleanup_context_stack.setter
+        def _constructor_cleanup_context_stack(
+            self, value: list[_ConstructorCleanupContext]
+        ) -> None: ...
 
         @overload
         def _canonical_type(self, typ: None) -> None: ...

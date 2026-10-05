@@ -76,6 +76,7 @@ from cyc.mir.dict_view_membership import (
     lower_dict_view_membership,
 )
 from cyc.mir.dict_views import DictViewLoweringMixin
+from cyc.mir.exception_lowering_state import MirExceptionLoweringState
 from cyc.mir.exceptions import ExceptionLoweringMixin
 from cyc.mir.expr_utils import ExpressionHelperMixin
 from cyc.mir.expression_calls import CallExpressionLoweringMixin
@@ -493,6 +494,17 @@ class MirLowerer(
     @_loop_state.setter
     def _loop_state(self, value: MirLoopState) -> None:
         self._session.loop = value
+
+    @property
+    @override
+    def _exception_state(self) -> MirExceptionLoweringState:
+        """返回当前 lowering session 的异常状态。"""
+
+        return self._session.exception
+
+    @_exception_state.setter
+    def _exception_state(self, value: MirExceptionLoweringState) -> None:
+        self._session.exception = value
 
     @property
     @override

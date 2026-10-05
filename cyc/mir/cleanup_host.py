@@ -41,8 +41,16 @@ if TYPE_CHECKING:
         @_cleanup_vars.setter
         def _cleanup_vars(self, value: list[CleanupEntry]) -> None: ...
         _scope_stack: list[int] = cast(list[int], object())
-        _active_cleanup_range_context: CleanupRangeContext | None = None
-        _emitting_zero_cost_cleanup_landing: bool = False
+        @property
+        def _active_cleanup_range_context(self) -> CleanupRangeContext | None: ...
+        @_active_cleanup_range_context.setter
+        def _active_cleanup_range_context(
+            self, value: CleanupRangeContext | None
+        ) -> None: ...
+        @property
+        def _emitting_zero_cost_cleanup_landing(self) -> bool: ...
+        @_emitting_zero_cost_cleanup_landing.setter
+        def _emitting_zero_cost_cleanup_landing(self, value: bool) -> None: ...
         _var_map: dict[str, MirVar] = cast(dict[str, MirVar], object())
         _classes: dict[str, HirClass] = cast(dict[str, HirClass], object())
         _class_fields: dict[str, dict[str, int]] = cast(
@@ -563,4 +571,3 @@ else:
 
     class CleanupLoweringContext:
         """提供不影响 lowerer MRO 的运行时空基类。"""
-

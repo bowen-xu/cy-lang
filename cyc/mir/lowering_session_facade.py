@@ -13,8 +13,15 @@ from cyc.hir.nodes import (
     HirType,
     HirVarDecl,
 )
-from cyc.mir.cleanup_contract import CleanupEntry, CleanupLoopInfo
-from cyc.mir.eh import MirEHRegion
+from cyc.mir.cleanup_contract import CleanupEntry, CleanupLoopInfo, CleanupRangeContext
+from cyc.mir.constructor_cleanup_state import ConstructorCleanupContext
+from cyc.mir.eh import MirCatchCleanupLayout, MirCatchLandingSequence, MirEHRegion
+from cyc.mir.exception_abi import ExceptionBindingSlotsRegistry
+from cyc.mir.exception_lowering_contract import (
+    ExceptionLoweringStateSlots,
+    ExceptionTryTransferFrame,
+)
+from cyc.mir.exception_lowering_state import MirExceptionLoweringState
 from cyc.mir.function_contract import (
     ClassCallableFieldStorageMetadata,
     FunctionCaptureParameterModes,
@@ -32,6 +39,7 @@ from cyc.mir.ir import (
     MirTypeObjectStaticWitnessTable,
     MirVar,
 )
+from cyc.mir.lower_contract import FinallyFrame
 from cyc.mir.lowering_module_session import MirLoweringModuleSession
 
 __all__: list[str] = ["MirLoweringSessionFacade"]
@@ -107,6 +115,199 @@ class MirLoweringSessionFacade:
     def _loop_state(self, value: MirLoopState) -> None:
         _ = value
         raise NotImplementedError
+
+    @property
+    def _exception_state(self) -> MirExceptionLoweringState:
+        """Return exception state supplied by the composition root."""
+
+        raise NotImplementedError
+
+    @_exception_state.setter
+    def _exception_state(self, value: MirExceptionLoweringState) -> None:
+        _ = value
+        raise NotImplementedError
+
+    @property
+    def _exception_binding_slots(self) -> ExceptionBindingSlotsRegistry:
+        return self._exception_state.exception_binding_slots
+
+    @_exception_binding_slots.setter
+    def _exception_binding_slots(self, value: ExceptionBindingSlotsRegistry) -> None:
+        self._exception_state.exception_binding_slots = value
+
+    @property
+    def _exc_state(self) -> ExceptionLoweringStateSlots | None:
+        return self._exception_state.exc_state
+
+    @_exc_state.setter
+    def _exc_state(self, value: ExceptionLoweringStateSlots | None) -> None:
+        self._exception_state.exc_state = value
+
+    @property
+    def _try_stack(self) -> list[ExceptionTryTransferFrame]:
+        return self._exception_state.try_stack
+
+    @_try_stack.setter
+    def _try_stack(self, value: list[ExceptionTryTransferFrame]) -> None:
+        self._exception_state.try_stack = value
+
+    @property
+    def _except_exception_type_stack(self) -> list[MirCatchLandingSequence]:
+        return self._exception_state.except_exception_type_stack
+
+    @_except_exception_type_stack.setter
+    def _except_exception_type_stack(
+        self, value: list[MirCatchLandingSequence]
+    ) -> None:
+        self._exception_state.except_exception_type_stack = value
+
+    @property
+    def _except_exception_payload_class_stack(self) -> list[str | None]:
+        return self._exception_state.except_exception_payload_class_stack
+
+    @_except_exception_payload_class_stack.setter
+    def _except_exception_payload_class_stack(self, value: list[str | None]) -> None:
+        self._exception_state.except_exception_payload_class_stack = value
+
+    @property
+    def _except_exception_decl_stack(self) -> list[HirVarDecl | None]:
+        return self._exception_state.except_exception_decl_stack
+
+    @_except_exception_decl_stack.setter
+    def _except_exception_decl_stack(self, value: list[HirVarDecl | None]) -> None:
+        self._exception_state.except_exception_decl_stack = value
+
+    @property
+    def _except_binding_resolved_types(self) -> dict[int, HirType]:
+        return self._exception_state.except_binding_resolved_types
+
+    @_except_binding_resolved_types.setter
+    def _except_binding_resolved_types(self, value: dict[int, HirType]) -> None:
+        self._exception_state.except_binding_resolved_types = value
+
+    @property
+    def _except_record_view_alias_stack(self) -> list[set[str]]:
+        return self._exception_state.except_record_view_alias_stack
+
+    @_except_record_view_alias_stack.setter
+    def _except_record_view_alias_stack(self, value: list[set[str]]) -> None:
+        self._exception_state.except_record_view_alias_stack = value
+
+    @property
+    def _finally_pending_exception_stack(
+        self,
+    ) -> list[ExceptionLoweringStateSlots | None]:
+        return self._exception_state.finally_pending_exception_stack
+
+    @_finally_pending_exception_stack.setter
+    def _finally_pending_exception_stack(
+        self, value: list[ExceptionLoweringStateSlots | None]
+    ) -> None:
+        self._exception_state.finally_pending_exception_stack = value
+
+    @property
+    def _zero_cost_finally_pending_exception_stack(
+        self,
+    ) -> list[MirCatchLandingSequence | None]:
+        return self._exception_state.zero_cost_finally_pending_exception_stack
+
+    @_zero_cost_finally_pending_exception_stack.setter
+    def _zero_cost_finally_pending_exception_stack(
+        self, value: list[MirCatchLandingSequence | None]
+    ) -> None:
+        self._exception_state.zero_cost_finally_pending_exception_stack = value
+
+    @property
+    def _finally_stack(self) -> list[FinallyFrame]:
+        return self._exception_state.finally_stack
+
+    @_finally_stack.setter
+    def _finally_stack(self, value: list[FinallyFrame]) -> None:
+        self._exception_state.finally_stack = value
+
+    @property
+    def _active_cleanup_range_context(self) -> CleanupRangeContext | None:
+        return self._exception_state.active_cleanup_range_context
+
+    @_active_cleanup_range_context.setter
+    def _active_cleanup_range_context(self, value: CleanupRangeContext | None) -> None:
+        self._exception_state.active_cleanup_range_context = value
+
+    @property
+    def _constructor_initialized_fields_stack(self) -> list[set[str]]:
+        return self._exception_state.constructor_initialized_fields_stack
+
+    @_constructor_initialized_fields_stack.setter
+    def _constructor_initialized_fields_stack(self, value: list[set[str]]) -> None:
+        self._exception_state.constructor_initialized_fields_stack = value
+
+    @property
+    def _constructor_cleanup_context_stack(self) -> list[ConstructorCleanupContext]:
+        return self._exception_state.constructor_cleanup_context_stack
+
+    @_constructor_cleanup_context_stack.setter
+    def _constructor_cleanup_context_stack(
+        self, value: list[ConstructorCleanupContext]
+    ) -> None:
+        self._exception_state.constructor_cleanup_context_stack = value
+
+    @property
+    def _zero_cost_catch_sequence_stack(self) -> list[MirCatchLandingSequence]:
+        return self._exception_state.zero_cost_catch_sequence_stack
+
+    @_zero_cost_catch_sequence_stack.setter
+    def _zero_cost_catch_sequence_stack(
+        self, value: list[MirCatchLandingSequence]
+    ) -> None:
+        self._exception_state.zero_cost_catch_sequence_stack = value
+
+    @property
+    def _zero_cost_catch_cleanup_stack(self) -> list[MirCatchCleanupLayout]:
+        return self._exception_state.zero_cost_catch_cleanup_stack
+
+    @_zero_cost_catch_cleanup_stack.setter
+    def _zero_cost_catch_cleanup_stack(
+        self, value: list[MirCatchCleanupLayout]
+    ) -> None:
+        self._exception_state.zero_cost_catch_cleanup_stack = value
+
+    @property
+    def _zero_cost_try_transferred_class_cleanup_stack(self) -> list[set[str]]:
+        return self._exception_state.zero_cost_try_transferred_class_cleanup_stack
+
+    @_zero_cost_try_transferred_class_cleanup_stack.setter
+    def _zero_cost_try_transferred_class_cleanup_stack(
+        self, value: list[set[str]]
+    ) -> None:
+        self._exception_state.zero_cost_try_transferred_class_cleanup_stack = value
+
+    @property
+    def _suppress_zero_cost_catch_body_consumption(self) -> bool:
+        return self._exception_state.suppress_zero_cost_catch_body_consumption
+
+    @_suppress_zero_cost_catch_body_consumption.setter
+    def _suppress_zero_cost_catch_body_consumption(self, value: bool) -> None:
+        self._exception_state.suppress_zero_cost_catch_body_consumption = value
+
+    @property
+    def _zero_cost_builtin_throw_helpers(
+        self,
+    ) -> dict[tuple[str, tuple[str, str | None]], str]:
+        return self._exception_state.zero_cost_builtin_throw_helpers
+
+    @_zero_cost_builtin_throw_helpers.setter
+    def _zero_cost_builtin_throw_helpers(
+        self, value: dict[tuple[str, tuple[str, str | None]], str]
+    ) -> None:
+        self._exception_state.zero_cost_builtin_throw_helpers = value
+
+    @property
+    def _emitting_zero_cost_cleanup_landing(self) -> bool:
+        return self._exception_state.emitting_zero_cost_cleanup_landing
+
+    @_emitting_zero_cost_cleanup_landing.setter
+    def _emitting_zero_cost_cleanup_landing(self, value: bool) -> None:
+        self._exception_state.emitting_zero_cost_cleanup_landing = value
 
     @property
     def _zero_cost_eh_region_stack(self) -> list[MirEHRegion]:

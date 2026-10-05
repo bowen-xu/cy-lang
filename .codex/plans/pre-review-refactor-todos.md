@@ -1,8 +1,13 @@
 # 人工 Review 前重构待办
 
-> 最新核对快照（2026-10-05，codegen host/session contract batch 后）：实际勾选条目 `308 / 313`
+> 最新核对快照（2026-10-05，MIR exception session-state batch 后）：实际勾选条目 `308 / 313`
 > （98.4%），剩余 5 项仍是 `cyc/` 签名/Unknown、MirLowerer 完整 session、composition-root facade、职责闭包边界和
 > 手写 Python 全量 BasedPyright 门禁。手写 codegen 当前为 `0 errors / 0 warnings`；生成 Unicode 数据的两条提示不计入。
+
+> 本批完成 `MirExceptionLoweringState` 的 session ownership 与 facade/property contract 对齐；MIR/EH 相关单测
+> `201 passed / 84 subtests`，exception integration `288 passed / 39 subtests`，目标 compileall、Ruff、BasedPyright
+> 均为 `0/0/0`。未改变 raise/catch/finally、zero-cost EH、payload ownership、cleanup 或 ABI；完整 MirLowerer
+> collaborator 迁移与 PRE-013 全量门禁仍保持未完成。
 
 > 当前核对快照（2026-10-05，semantic-root typing batch 后）：实际勾选条目 `306 / 313`
 > （约 `97.8%`），剩余 7 项集中在 `cyc/` 余下签名/Unknown、TypeInferrer/MirLowerer/LLVMCodeGen

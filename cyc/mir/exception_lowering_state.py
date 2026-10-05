@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, cast
 
 from cyc.hir.nodes import HirType, HirVarDecl
@@ -21,7 +22,57 @@ from cyc.mir.function_contract import MirFunctionContextState
 from cyc.mir.ir import MirBasicBlock
 from cyc.mir.lower_contract import FinallyFrame
 
-__all__: list[str] = ["ExceptionLoweringStateMixin"]
+__all__: list[str] = [
+    "ExceptionLoweringStateMixin",
+    "MirExceptionLoweringState",
+]
+
+
+@dataclass(slots=True)
+class MirExceptionLoweringState:
+    """拥有异常 lowering 的显式状态，供 session facade 统一转接。"""
+
+    exception_binding_slots: ExceptionBindingSlotsRegistry = field(
+        default_factory=ExceptionBindingSlotsRegistry
+    )
+    exc_state: ExceptionLoweringStateSlots | None = None
+    try_stack: list[ExceptionTryTransferFrame] = field(default_factory=list)
+    except_exception_type_stack: list[MirCatchLandingSequence] = field(
+        default_factory=list
+    )
+    except_exception_payload_class_stack: list[str | None] = field(
+        default_factory=list
+    )
+    except_exception_decl_stack: list[HirVarDecl | None] = field(default_factory=list)
+    except_binding_resolved_types: dict[int, HirType] = field(default_factory=dict)
+    except_record_view_alias_stack: list[set[str]] = field(default_factory=list)
+    finally_pending_exception_stack: list[ExceptionLoweringStateSlots | None] = field(
+        default_factory=list
+    )
+    zero_cost_finally_pending_exception_stack: list[MirCatchLandingSequence | None] = (
+        field(default_factory=list)
+    )
+    finally_stack: list[FinallyFrame] = field(default_factory=list)
+    active_cleanup_range_context: CleanupRangeContext | None = None
+    constructor_initialized_fields_stack: list[set[str]] = field(default_factory=list)
+    constructor_cleanup_context_stack: list[ConstructorCleanupContext] = field(
+        default_factory=list
+    )
+    zero_cost_catch_sequence_stack: list[MirCatchLandingSequence] = field(
+        default_factory=list
+    )
+    zero_cost_catch_cleanup_stack: list[MirCatchCleanupLayout] = field(
+        default_factory=list
+    )
+    zero_cost_try_transferred_class_cleanup_stack: list[set[str]] = field(
+        default_factory=list
+    )
+    suppress_zero_cost_catch_body_consumption: bool = False
+    zero_cost_builtin_throw_helpers: dict[
+        tuple[str, tuple[str, str | None]],
+        str,
+    ] = field(default_factory=dict)
+    emitting_zero_cost_cleanup_landing: bool = False
 
 
 class ExceptionLoweringStateMixin:
@@ -50,6 +101,13 @@ class ExceptionLoweringStateMixin:
         def _zero_cost_eh_region_stack(self, value: list[MirEHRegion]) -> None:
             _ = value
 
+        @property
+        def _exception_state(self) -> MirExceptionLoweringState: ...
+
+        @_exception_state.setter
+        def _exception_state(self, value: MirExceptionLoweringState) -> None:
+            _ = value
+
     @property
     def _cleanup_vars(self) -> list[CleanupEntry]:
         """返回当前函数 cleanup ownership 的共享列表。"""
@@ -70,18 +128,199 @@ class ExceptionLoweringStateMixin:
     def _scope_stack(self, value: list[int]) -> None:
         self._function_context.scope_stack = value
 
+    @property
+    def _exception_binding_slots(self) -> ExceptionBindingSlotsRegistry:
+        return self._exception_state.exception_binding_slots
+
+    @_exception_binding_slots.setter
+    def _exception_binding_slots(self, value: ExceptionBindingSlotsRegistry) -> None:
+        self._exception_state.exception_binding_slots = value
+
+    @property
+    def _exc_state(self) -> ExceptionLoweringStateSlots | None:
+        return self._exception_state.exc_state
+
+    @_exc_state.setter
+    def _exc_state(self, value: ExceptionLoweringStateSlots | None) -> None:
+        self._exception_state.exc_state = value
+
+    @property
+    def _try_stack(self) -> list[ExceptionTryTransferFrame]:
+        return self._exception_state.try_stack
+
+    @_try_stack.setter
+    def _try_stack(self, value: list[ExceptionTryTransferFrame]) -> None:
+        self._exception_state.try_stack = value
+
+    @property
+    def _except_exception_type_stack(self) -> list[MirCatchLandingSequence]:
+        return self._exception_state.except_exception_type_stack
+
+    @_except_exception_type_stack.setter
+    def _except_exception_type_stack(
+        self, value: list[MirCatchLandingSequence]
+    ) -> None:
+        self._exception_state.except_exception_type_stack = value
+
+    @property
+    def _except_exception_payload_class_stack(self) -> list[str | None]:
+        return self._exception_state.except_exception_payload_class_stack
+
+    @_except_exception_payload_class_stack.setter
+    def _except_exception_payload_class_stack(
+        self, value: list[str | None]
+    ) -> None:
+        self._exception_state.except_exception_payload_class_stack = value
+
+    @property
+    def _except_exception_decl_stack(self) -> list[HirVarDecl | None]:
+        return self._exception_state.except_exception_decl_stack
+
+    @_except_exception_decl_stack.setter
+    def _except_exception_decl_stack(self, value: list[HirVarDecl | None]) -> None:
+        self._exception_state.except_exception_decl_stack = value
+
+    @property
+    def _except_binding_resolved_types(self) -> dict[int, HirType]:
+        return self._exception_state.except_binding_resolved_types
+
+    @_except_binding_resolved_types.setter
+    def _except_binding_resolved_types(self, value: dict[int, HirType]) -> None:
+        self._exception_state.except_binding_resolved_types = value
+
+    @property
+    def _except_record_view_alias_stack(self) -> list[set[str]]:
+        return self._exception_state.except_record_view_alias_stack
+
+    @_except_record_view_alias_stack.setter
+    def _except_record_view_alias_stack(self, value: list[set[str]]) -> None:
+        self._exception_state.except_record_view_alias_stack = value
+
+    @property
+    def _finally_pending_exception_stack(
+        self,
+    ) -> list[ExceptionLoweringStateSlots | None]:
+        return self._exception_state.finally_pending_exception_stack
+
+    @_finally_pending_exception_stack.setter
+    def _finally_pending_exception_stack(
+        self, value: list[ExceptionLoweringStateSlots | None]
+    ) -> None:
+        self._exception_state.finally_pending_exception_stack = value
+
+    @property
+    def _zero_cost_finally_pending_exception_stack(
+        self,
+    ) -> list[MirCatchLandingSequence | None]:
+        return self._exception_state.zero_cost_finally_pending_exception_stack
+
+    @_zero_cost_finally_pending_exception_stack.setter
+    def _zero_cost_finally_pending_exception_stack(
+        self, value: list[MirCatchLandingSequence | None]
+    ) -> None:
+        self._exception_state.zero_cost_finally_pending_exception_stack = value
+
+    @property
+    def _finally_stack(self) -> list[FinallyFrame]:
+        return self._exception_state.finally_stack
+
+    @_finally_stack.setter
+    def _finally_stack(self, value: list[FinallyFrame]) -> None:
+        self._exception_state.finally_stack = value
+
+    @property
+    def _active_cleanup_range_context(self) -> CleanupRangeContext | None:
+        return self._exception_state.active_cleanup_range_context
+
+    @_active_cleanup_range_context.setter
+    def _active_cleanup_range_context(
+        self, value: CleanupRangeContext | None
+    ) -> None:
+        self._exception_state.active_cleanup_range_context = value
+
+    @property
+    def _constructor_initialized_fields_stack(self) -> list[set[str]]:
+        return self._exception_state.constructor_initialized_fields_stack
+
+    @_constructor_initialized_fields_stack.setter
+    def _constructor_initialized_fields_stack(self, value: list[set[str]]) -> None:
+        self._exception_state.constructor_initialized_fields_stack = value
+
+    @property
+    def _constructor_cleanup_context_stack(self) -> list[ConstructorCleanupContext]:
+        return self._exception_state.constructor_cleanup_context_stack
+
+    @_constructor_cleanup_context_stack.setter
+    def _constructor_cleanup_context_stack(
+        self, value: list[ConstructorCleanupContext]
+    ) -> None:
+        self._exception_state.constructor_cleanup_context_stack = value
+
+    @property
+    def _zero_cost_catch_sequence_stack(self) -> list[MirCatchLandingSequence]:
+        return self._exception_state.zero_cost_catch_sequence_stack
+
+    @_zero_cost_catch_sequence_stack.setter
+    def _zero_cost_catch_sequence_stack(
+        self, value: list[MirCatchLandingSequence]
+    ) -> None:
+        self._exception_state.zero_cost_catch_sequence_stack = value
+
+    @property
+    def _zero_cost_catch_cleanup_stack(self) -> list[MirCatchCleanupLayout]:
+        return self._exception_state.zero_cost_catch_cleanup_stack
+
+    @_zero_cost_catch_cleanup_stack.setter
+    def _zero_cost_catch_cleanup_stack(
+        self, value: list[MirCatchCleanupLayout]
+    ) -> None:
+        self._exception_state.zero_cost_catch_cleanup_stack = value
+
+    @property
+    def _zero_cost_try_transferred_class_cleanup_stack(self) -> list[set[str]]:
+        return self._exception_state.zero_cost_try_transferred_class_cleanup_stack
+
+    @_zero_cost_try_transferred_class_cleanup_stack.setter
+    def _zero_cost_try_transferred_class_cleanup_stack(
+        self, value: list[set[str]]
+    ) -> None:
+        self._exception_state.zero_cost_try_transferred_class_cleanup_stack = value
+
+    @property
+    def _suppress_zero_cost_catch_body_consumption(self) -> bool:
+        return self._exception_state.suppress_zero_cost_catch_body_consumption
+
+    @_suppress_zero_cost_catch_body_consumption.setter
+    def _suppress_zero_cost_catch_body_consumption(self, value: bool) -> None:
+        self._exception_state.suppress_zero_cost_catch_body_consumption = value
+
+    @property
+    def _zero_cost_builtin_throw_helpers(
+        self,
+    ) -> dict[tuple[str, tuple[str, str | None]], str]:
+        return self._exception_state.zero_cost_builtin_throw_helpers
+
+    @_zero_cost_builtin_throw_helpers.setter
+    def _zero_cost_builtin_throw_helpers(
+        self, value: dict[tuple[str, tuple[str, str | None]], str]
+    ) -> None:
+        self._exception_state.zero_cost_builtin_throw_helpers = value
+
+    @property
+    def _emitting_zero_cost_cleanup_landing(self) -> bool:
+        return self._exception_state.emitting_zero_cost_cleanup_landing
+
+    @_emitting_zero_cost_cleanup_landing.setter
+    def _emitting_zero_cost_cleanup_landing(self, value: bool) -> None:
+        self._exception_state.emitting_zero_cost_cleanup_landing = value
+
     def __init__(self) -> None:
         # 组合根会在委托 MRO 前安装 context；独立 EH probe 也需要最小 context。
         self._function_context = MirFunctionContextState.create()
         self._current_block = cast(MirBasicBlock, cast(object, None))
         self._cleanup_vars = []
         self._scope_stack = []
-        self._active_cleanup_range_context: CleanupRangeContext | None = None
-        self._constructor_initialized_fields_stack: list[set[str]] = []
-        self._constructor_cleanup_context_stack: list[ConstructorCleanupContext] = []
         self._zero_cost_eh_region_stack = []
-        self._finally_stack: list[FinallyFrame] = []
-        self._emitting_zero_cost_cleanup_landing: bool = False
         self._reset_exception_lowering_state()
 
     def _init_exception_lowering_state(self) -> None:
@@ -122,36 +361,9 @@ class ExceptionLoweringStateMixin:
         return previous
 
     def _reset_exception_lowering_state(self) -> None:
-        self._exception_binding_slots: ExceptionBindingSlotsRegistry = (
-            ExceptionBindingSlotsRegistry()
-        )
-        self._exc_state: ExceptionLoweringStateSlots | None = None
-        self._try_stack: list[ExceptionTryTransferFrame] = []
-        self._except_exception_type_stack: list[MirCatchLandingSequence] = []
-        self._except_exception_payload_class_stack: list[str | None] = []
-        self._except_exception_decl_stack: list[HirVarDecl | None] = []
-        self._except_binding_resolved_types: dict[int, HirType] = {}
-        self._except_record_view_alias_stack: list[set[str]] = []
-        self._finally_pending_exception_stack: list[
-            ExceptionLoweringStateSlots | None
-        ] = []
-        self._zero_cost_finally_pending_exception_stack: list[
-            MirCatchLandingSequence | None
-        ] = []
+        self._exception_state = MirExceptionLoweringState()
         self._zero_cost_eh_region_stack = []
-        self._finally_stack = []
         self._scope_stack = []
-        self._active_cleanup_range_context = None
-        self._constructor_initialized_fields_stack = []
-        self._constructor_cleanup_context_stack = []
-        self._zero_cost_catch_sequence_stack: list[MirCatchLandingSequence] = []
-        self._zero_cost_catch_cleanup_stack: list[MirCatchCleanupLayout] = []
-        self._zero_cost_try_transferred_class_cleanup_stack: list[set[str]] = []
-        self._suppress_zero_cost_catch_body_consumption: bool = False
-        self._zero_cost_builtin_throw_helpers: dict[
-            tuple[str, tuple[str, str | None]],
-            str,
-        ] = {}
 
     def _active_except_binding_resolved_type(
         self,
