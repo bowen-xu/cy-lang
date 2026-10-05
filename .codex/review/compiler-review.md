@@ -4016,3 +4016,11 @@ BasedPyright `0/0/0`，container cleanup structure `8 passed / 18 subtests`。
 已有单一职责的 method-layer 或 carrier helper，summary solver、named/type-object effect、StopIteration dispatch 和
 identity refinement 的多职责总控均已拆分。当前 TypeFlow 全量回归 `2147 passed / 587 subtests`，该宏观待办可关闭；
 composition-root 完整迁移与全仓 BasedPyright 仍未完成。
+
+### 2026-10-05 PRE-002 object lifecycle metadata/result boundary
+
+`cyc/codegen/objects.py` 将 MIR metadata 与变量序列在单一入口显式收窄，并显式消费 object/array lifecycle 的
+store、bind、constructor/destructor 和 deallocation builder 结果。对象复制、构造/析构顺序、array element cleanup、
+callable-storage ABI 与 runtime ABI 均保持不变；目标 compileall、Ruff、BasedPyright 均为 `0/0/0`，value codegen
+structure 回归 `16 passed / 18 subtests`。该批仅收口对象生命周期 feature 的类型边界，MirLowerer/LLVMCodeGen 完整
+session 与 facade 解耦仍列为未完成。

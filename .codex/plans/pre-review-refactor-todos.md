@@ -6436,3 +6436,8 @@ receiver type 用户 method layer 遍历、参数补全、interface receiver 修
 负责 union member/builtin fallback 和 applicable 汇总。目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，
 StopIteration/method/callable/summary 精准回归 `540 passed / 303 subtests`，提交 `6e35a66b`。TypeFlow 其余 builtin 大方法
 与 composition-root 解耦仍未完成。
+
+2026-10-05 PRE-002 object lifecycle metadata/result boundary：`cyc/codegen/objects.py` 的 MIR metadata/变量序列
+入口已显式收窄，并消费 object/array lifecycle 的 store、bind、constructor/destructor/deallocation builder 结果；
+目标 compileall、Ruff、BasedPyright `0/0/0`，value codegen structure `16 passed / 18 subtests`。该局部类型边界已
+收口，但 MirLowerer/LLVMCodeGen 的完整 session、facade 与职责闭包仍待完成。

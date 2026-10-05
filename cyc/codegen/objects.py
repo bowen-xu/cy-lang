@@ -26,7 +26,11 @@ __all__: list[str] = ["ObjectLifecycleCodegenMixin"]
 def _instruction_metadata(instr: MirInstr) -> dict[str, object]:
     """读取 object lifecycle 指令的结构化 metadata。"""
 
-    return instr.rhs.value if instr.rhs and isinstance(instr.rhs.value, dict) else {}
+    if instr.rhs is None or not isinstance(instr.rhs.value, dict):
+        return {}
+    # MIR metadata is produced by lowering code and crosses an intentionally
+    # untyped operand boundary; keep the narrowing local to this reader.
+    return cast(dict[str, object], instr.rhs.value)
 
 
 def _required_destination(instr: MirInstr) -> MirVar:
@@ -49,12 +53,15 @@ def _required_array_type(meta: dict[str, object]) -> HirArrayType:
 def _metadata_mir_vars(meta: dict[str, object], key: str) -> tuple[MirVar, ...]:
     """读取 lifecycle metadata 中的 MIR 变量序列。"""
 
-    values = meta.get(key, ())
-    if not isinstance(values, (list, tuple)) or not all(
-        isinstance(value, MirVar) for value in values
-    ):
+    raw_values = meta.get(key, ())
+    if not isinstance(raw_values, (list, tuple)):
         raise TypeError(f"object lifecycle metadata {key!r} requires MIR variables")
-    return tuple(values)
+    values: tuple[object, ...] = tuple(
+        cast(list[object] | tuple[object, ...], raw_values)
+    )
+    if not all(isinstance(value, MirVar) for value in values):
+        raise TypeError(f"object lifecycle metadata {key!r} requires MIR variables")
+    return cast(tuple[MirVar, ...], values)
 
 
 def _required_hir_type(variable: MirVar) -> HirType:
@@ -107,8 +114,8 @@ class ObjectLifecycleCodegenMixin:
             ):
                 source = self._load(source, name="new_obj_copy")
             source = self._coerce_value_to_type(source, struct_type)
-            self._store(source, obj_ptr)
-            self._bind_mir_var(destination, obj_ptr)
+            _ = self._store(source, obj_ptr)
+            _ = self._bind_mir_var(destination, obj_ptr)
             return
         ctor = (
             None
@@ -124,8 +131,8 @@ class ObjectLifecycleCodegenMixin:
                         arg, self._function_arg_types(ctor)[idx + 1]
                     )
                 args.append(arg)
-            self._call(ctor, args)
-        self._bind_mir_var(destination, obj_ptr)
+            _ = self._call(ctor, args)
+        _ = self._bind_mir_var(destination, obj_ptr)
 
     def _emit_new_array(self: ObjectLifecycleCodegenHost, instr: MirInstr) -> None:
         meta = _instruction_metadata(instr)
@@ -147,7 +154,7 @@ class ObjectLifecycleCodegenMixin:
             raw, self._ptr_to(llvm_array_type), name=destination.name.strip("%")
         )
         self._initialize_array_storage(array_ptr, array_type, meta)
-        self._bind_mir_var(destination, array_ptr)
+        _ = self._bind_mir_var(destination, array_ptr)
 
     def _emit_placement_array(
         self: ObjectLifecycleCodegenHost, instr: MirInstr
@@ -170,7 +177,7 @@ class ObjectLifecycleCodegenMixin:
         llvm_array_type = self._llvm_array_storage_type(
             array_type, _owned_array_metadata(meta)
         )
-        self._store(self._null(llvm_array_type), array_ptr)
+        _ = self._store(self._null(llvm_array_type), array_ptr)
         self._emit_default_array_element_ctors(array_ptr, array_type, meta)
         elem_storage_abi = array_element_callable_storage_abi(
             array_type,
@@ -200,7 +207,7 @@ class ObjectLifecycleCodegenMixin:
             if elem_type is None:
                 raise TypeError("array element pointer lacks pointee metadata")
             value = self._coerce_value_to_type(value, elem_type)
-            self._store(value, elem_ptr)
+            _ = self._store(value, elem_ptr)
 
     def _emit_delete_object(self: ObjectLifecycleCodegenHost, instr: MirInstr) -> None:
         obj = self._get_operand(instr.lhs)
@@ -216,7 +223,7 @@ class ObjectLifecycleCodegenMixin:
         self._trap_if_null(obj, "null_del")
         dtor = self._class_destructor_function(class_name)
         if dtor is not None:
-            self._call(dtor, [obj])
+            _ = self._call(dtor, [obj])
         self._emit_dealloc(obj, "del_ptr")
 
     def _emit_delete_array(self: ObjectLifecycleCodegenHost, instr: MirInstr) -> None:
@@ -282,7 +289,7 @@ class ObjectLifecycleCodegenMixin:
                         arg, self._function_arg_types(ctor)[len(args)]
                     )
                 args.append(arg)
-            self._call(ctor, args)
+            _ = self._call(ctor, args)
 
     def _object_lifecycle_arg_value(
         self: ObjectLifecycleCodegenHost, arg_var: MirVar
@@ -367,4 +374,4 @@ class ObjectLifecycleCodegenMixin:
     def _emit_dealloc(self: ObjectLifecycleCodegenHost, ptr: object, name: str) -> None:
         dealloc = self._get_global("cy_dealloc")
         erased = self._bitcast(ptr, self._ptr_to(self._int8), name=name)
-        self._call(dealloc, [erased])
+        _ = self._call(dealloc, [erased])

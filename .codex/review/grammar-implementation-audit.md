@@ -4556,3 +4556,8 @@ container cleanup structure `8 passed / 18 subtests`。
 2026-10-05 PRE-002 vref dispatch builder-result boundary：static/constructor/result-layout dispatch 中未使用的 IR
 builder/var-binding 返回值已显式消费；语法、HIR/MIR lowering、zero-cost EH、owned-result cleanup 与 LLVM ABI 均未改变。
 目标 compileall、Ruff、BasedPyright `0/0/0`，vref table structure `8 passed / 22 subtests`。最终全量门禁仍未执行。
+
+2026-10-05 PRE-002 object lifecycle metadata/result boundary：object/array lifecycle metadata 与 MIR 变量序列在
+单一入口显式收窄，store/bind/constructor/destructor/deallocation builder 结果显式消费；未修改 grammar、HIR/MIR
+lowering、ownership、zero-cost EH、callable-storage ABI 或 runtime ABI。目标 compileall、Ruff、BasedPyright `0/0/0`，
+value codegen structure `16 passed / 18 subtests`。完整 facade/session 解耦仍未完成。
