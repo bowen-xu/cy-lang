@@ -165,6 +165,15 @@ class _AllocationCallsHost(Protocol):
         call_site: str | None,
     ) -> AbstractValue: ...
 
+    def _infer_builtin_call_without_kwargs(
+        self,
+        name: str,
+        args: list[AbstractValue],
+        env: TypeEnv,
+        positional_exprs: tuple[Expr, ...] | None,
+        call_site: str | None,
+    ) -> AbstractValue: ...
+
     def _direct_primitive_constructor_type(self, name: str) -> TypeKey | None: ...
 
     def _normalize_start_stop_step_call_kwargs(
@@ -495,17 +504,7 @@ class AllocationCalls:
         normalize_builtin_call_kwargs = self._normalize_builtin_call_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         normalize_builtin_call_expr_kwargs = self._normalize_builtin_call_expr_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         infer_call_named = self._infer_call_named  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        type_of_value = self._type_of_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        has_attr_value = self._has_attr_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_isinstance_call = self._infer_isinstance_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_issubclass_call = self._infer_issubclass_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_callable_builtin_call = self._infer_callable_builtin_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_hash_call = self._infer_hash_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_repr_call = self._infer_repr_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_call = self._infer_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        read_ref_like_value = self._read_ref_like_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_map_call = self._infer_map_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_filter_call = self._infer_filter_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_builtin_call_without_kwargs = self._infer_builtin_call_without_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         lookup_name = resolve_function_lookup(name)
         if lookup_name is not None:
             check_function_visible(lookup_name)
@@ -547,44 +546,64 @@ class AllocationCalls:
                 call_site=call_site,
             )
         if not kwargs:
-            if name == "type":
-                if len(args) != 1:
-                    raise TypeFlowError("type(...) expects 1 argument")
-                return type_of_value(args[0], env)
-            if name == "hasattr":
-                if len(args) != 2:
-                    raise TypeFlowError("hasattr(...) expects value and attribute name")
-                attr_name = args[1].const_value
-                if not isinstance(attr_name, str):
-                    raise TypeFlowError(
-                        "hasattr(...) expects a statically known string attribute name"
-                    )
-                return has_attr_value(args[0], attr_name)
-            if name == "isinstance":
-                return infer_isinstance_call(args, env)
-            if name == "issubclass":
-                return infer_issubclass_call(args)
-            if name == "callable":
-                return infer_callable_builtin_call(args)
-            if name == "hash":
-                return infer_hash_call(args, env)
-            if name in {"repr", "ascii"}:
-                return infer_repr_call(name, args)
-            if name == "len" and len(args) == 1:
-                return infer_call(
-                    name,
-                    [read_ref_like_value(args[0], env)],
-                    env,
-                    call_site=call_site,
-                )
-            if name == "map":
-                return infer_map_call(args, env, arg_exprs=positional_exprs, call_site=call_site)
-            if name == "filter":
-                return infer_filter_call(args, env, arg_exprs=positional_exprs, call_site=call_site)
-            return infer_call(name, args, env, call_site=call_site)
+            return infer_builtin_call_without_kwargs(
+                name,
+                args,
+                env,
+                positional_exprs,
+                call_site,
+            )
         if self.policy.unknown_external_calls == "allow":
             return AbstractValue.unknown(origin=f"external call {name}")
         raise TypeFlowError(f"call target '{name}' does not accept keyword arguments")
+
+    def _infer_builtin_call_without_kwargs(
+        self: _AllocationCallsHost,
+        name: str,
+        args: list[AbstractValue],
+        env: TypeEnv,
+        positional_exprs: tuple[Expr, ...] | None,
+        call_site: str | None,
+    ) -> AbstractValue:
+        type_of_value = self._type_of_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        has_attr_value = self._has_attr_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_isinstance_call = self._infer_isinstance_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_issubclass_call = self._infer_issubclass_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_callable_builtin_call = self._infer_callable_builtin_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_hash_call = self._infer_hash_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_repr_call = self._infer_repr_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_call = self._infer_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        read_ref_like_value = self._read_ref_like_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_map_call = self._infer_map_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_filter_call = self._infer_filter_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        if name == "type":
+            if len(args) != 1:
+                raise TypeFlowError("type(...) expects 1 argument")
+            return type_of_value(args[0], env)
+        if name == "hasattr":
+            if len(args) != 2:
+                raise TypeFlowError("hasattr(...) expects value and attribute name")
+            attr_name = args[1].const_value
+            if not isinstance(attr_name, str):
+                raise TypeFlowError("hasattr(...) expects a statically known string attribute name")
+            return has_attr_value(args[0], attr_name)
+        if name == "isinstance":
+            return infer_isinstance_call(args, env)
+        if name == "issubclass":
+            return infer_issubclass_call(args)
+        if name == "callable":
+            return infer_callable_builtin_call(args)
+        if name == "hash":
+            return infer_hash_call(args, env)
+        if name in {"repr", "ascii"}:
+            return infer_repr_call(name, args)
+        if name == "len" and len(args) == 1:
+            return infer_call(name, [read_ref_like_value(args[0], env)], env, call_site=call_site)
+        if name == "map":
+            return infer_map_call(args, env, arg_exprs=positional_exprs, call_site=call_site)
+        if name == "filter":
+            return infer_filter_call(args, env, arg_exprs=positional_exprs, call_site=call_site)
+        return infer_call(name, args, env, call_site=call_site)
 
     def _builtin_call_keyword_signature(
         self: _AllocationCallsHost, name: str
