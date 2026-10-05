@@ -4136,3 +4136,10 @@ primitive call 的 len 静态长度、协议长度与 variant join 已抽为独�
 ### 2026-10-05 MIR class-assignment collaborator boundary
 
 class assignment 的声明、目标、参数源、call/invoke 与 symbol-name 五项职责已从 `MirLowerer` 的 mixin 继承链迁为显式 host functions；兼容 mixin 继续委托，module-global cleanup EH 和 `__assign__` ownership 顺序保持不变。目标静态门禁全绿，class-assign/cleanup `43 passed`、MIR EH `143 passed`；全手写 strict 当前 `4684` 条。
+
+### 2026-10-05 MIR array-membership collaborator boundary
+
+array membership 的 lower、element、bool-or 与 constant-fold 四项职责已从 `MirLowerer` 的 mixin 继承链迁为显式
+host functions；兼容 mixin 继续委托，array size/element type 解析、短路顺序、常量折叠、MIR/LLVM ABI 与
+callable-storage metadata 保持不变。目标静态检查通过，MIR EH `143 passed`、container integration `127 passed`；
+完整 composition-root/session 解耦仍是未完成项。

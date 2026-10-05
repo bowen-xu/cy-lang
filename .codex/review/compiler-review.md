@@ -3507,3 +3507,11 @@ comment/error-text 排版；compiler strict 仍为 `612 modules / 0 findings`，
 ### 2026-10-05 PRE-004 MIR class-assignment collaborator boundary
 
 `ClassAssignLoweringMixin` 的五个职责已迁为显式 host functions；`MirLowerer` 移除该 mixin 继承，仅提供窄 wrappers，旧 mixin 导出仍委托到同一实现。保持 `__assign__` overload、module-global cleanup EH、call/invoke 与 lowered symbol 顺序。compileall、Ruff、目标 BasedPyright `0/0`、compiler strict `612 modules / 0 findings`、feature ownership `0 findings`、class-assign/cleanup `43 passed / 131 deselected` 与 MIR EH `143 passed` 通过；全手写 strict 保持 `4684`。
+
+### 2026-10-05 PRE-004 MIR array-membership collaborator boundary
+
+数组 membership 的 lower、element、bool-or 与 constant-fold 四项职责已迁为显式 host functions；`MirLowerer`
+移除 `ArrayMembershipLoweringMixin` 继承，仅保留窄 wrappers，旧 mixin 导出继续委托到同一实现。array size/
+element type 解析、短路顺序、常量折叠、MIR/LLVM ABI 与 callable-storage metadata 保持不变。compileall、Ruff、
+BasedPyright `0 errors / 0 warnings / 0 notes`，MIR EH `143 passed`，container integration `127 passed`；完整
+composition-root/session 解耦仍未完成。

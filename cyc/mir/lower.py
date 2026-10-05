@@ -20,6 +20,7 @@ from typing import cast, override
 from cyc.grounding.grounding_space import GroundingSpace
 from cyc.hir.class_assignment import ClassAssignmentOwner
 from cyc.hir.nodes import (
+    HirArrayType,
     HirExpression,
     HirFunction,
     HirParam,
@@ -28,8 +29,15 @@ from cyc.hir.nodes import (
     HirType,
     HirVarDecl,
 )
-from cyc.mir.array_membership import ArrayMembershipLoweringMixin
+from cyc.mir.array_membership import (
+    const_array_membership_bool,
+    lower_array_membership,
+    lower_array_membership_elem,
+    or_array_membership_bool,
+)
+from cyc.mir.array_membership_host import ArrayMembershipLoweringHost
 from cyc.mir.assignments import AssignmentLoweringMixin
+from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.class_assign import (
     ClassAssignLoweringHost,
     class_assign_callee,
@@ -99,7 +107,6 @@ __all__: list[str] = ["MirLowerer"]
 
 class MirLowerer(
     MirLoweringSessionFacade,
-    ArrayMembershipLoweringMixin,
     AssignmentLoweringMixin,
     CleanupLoweringMixin,
     ContainsCallLoweringMixin,
@@ -142,6 +149,47 @@ class MirLowerer(
     _container_return_orchestrator: ContainerReturnLoweringOrchestrator
     _aggregate_return_orchestrator: AggregateReturnLoweringOrchestrator
     _function_param_orchestrator: FunctionParamLoweringOrchestrator
+
+    def _lower_array_membership(
+        self,
+        array_expr: HirExpression,
+        needle_expr: HirExpression,
+        array_type: HirArrayType,
+    ) -> MirVar:
+        """通过 array-membership collaborator lower 固定数组包含判断。"""
+
+        host = cast(ArrayMembershipLoweringHost, cast(object, self))
+        return lower_array_membership(host, array_expr, needle_expr, array_type)
+
+    def _lower_array_membership_elem(
+        self,
+        array_ptr: MirVar,
+        array_type: HirArrayType,
+        index: int,
+        array_callable_storage_abi: CallableStorageAbi | None,
+    ) -> MirVar:
+        """通过 array-membership collaborator load 一个数组元素。"""
+
+        host = cast(ArrayMembershipLoweringHost, cast(object, self))
+        return lower_array_membership_elem(
+            host,
+            array_ptr,
+            array_type,
+            index,
+            array_callable_storage_abi,
+        )
+
+    def _or_array_membership_bool(self, left: MirVar, right: MirVar) -> MirVar:
+        """通过 array-membership collaborator 合并包含结果。"""
+
+        host = cast(ArrayMembershipLoweringHost, cast(object, self))
+        return or_array_membership_bool(host, left, right)
+
+    def _const_array_membership_bool(self, value: bool) -> MirVar:
+        """通过 array-membership collaborator 生成布尔常量。"""
+
+        host = cast(ArrayMembershipLoweringHost, cast(object, self))
+        return const_array_membership_bool(host, value)
 
     @override
     def _emit_class_assign_for_decl(self, decl: HirVarDecl, target: MirVar) -> bool:
