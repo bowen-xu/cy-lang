@@ -4345,3 +4345,9 @@ variant/generic 精准回归 `234 passed / 225 subtests`、完整 TypeFlow `2129
 `_infer_call_named` 保留 user function、type-object、keyword normalization 和 unknown external 边界。目标静态检查通过，
 builtin/named 精准回归 `429 passed / 244 subtests`、完整 TypeFlow `2129 passed / 383 subtests` 通过，提交 `5ae6895f`。
 该批次不代表剩余 TypeFlow 大方法或 composition-root 解耦完成。
+### 2026-10-05 PRE-010 TypeFlow named call effects
+
+已解析 named-call 的候选遍历、specialization、summary 求解和环境 join 已隔离为显式协作者；入口继续控制 builtin、
+type-object、unknown external 与 keyword normalization 边界。目标静态检查通过，call/method 精准回归 `560 passed /
+259 subtests`、完整 TypeFlow `2129 passed / 383 subtests` 通过，提交 `143b1586`。该批次不代表剩余 TypeFlow 大方法
+或 composition-root 解耦完成。

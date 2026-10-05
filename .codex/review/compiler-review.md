@@ -3711,3 +3711,10 @@ BasedPyright 无新增 warning，variant/generic 精准回归 `234 passed / 225 
 type-object、keyword normalization 与 unknown external 边界，检查和 fallback 顺序不变。目标 compileall、Ruff、BasedPyright
 无新增 warning，builtin/named 精准回归 `429 passed / 244 subtests`，完整 TypeFlow `2129 passed / 383 subtests`，提交
 `5ae6895f`；其余 TypeFlow 大方法、composition root 解耦和 PRE-013 最终门禁仍未完成。
+### 2026-10-05 PRE-010 TypeFlow named call effects
+
+named-call 的已解析函数候选、泛型特化、summary materialization 与环境 join 已迁为
+`_apply_resolved_function_call_effects_named`；原入口保留 positional/builtin normalization、type-object 与 unknown
+external 边界。目标 compileall、Ruff、BasedPyright 无新增 warning，call/method 精准回归 `560 passed / 259 subtests`，
+完整 TypeFlow `2129 passed / 383 subtests`，提交 `143b1586`；剩余 TypeFlow 大方法、composition root 解耦和 PRE-013
+最终门禁仍未完成。

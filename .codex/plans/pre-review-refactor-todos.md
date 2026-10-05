@@ -6210,3 +6210,8 @@ global/return-field write metadata 的替换顺序。目标 compileall、Ruff、
 边界，保持 type/hasattr/isinstance/issubclass/callable/hash/repr/len/map/filter 的检查和 fallback 顺序。目标 compileall、
 Ruff、BasedPyright 无新增 warning，builtin/named 精准回归 `429 passed / 244 subtests`，完整 TypeFlow `2129 passed /
 383 subtests`，提交 `5ae6895f`。其余 TypeFlow summary/builtin 大方法、composition root 解耦和 PRE-013 最终门禁仍未完成。
+2026-10-05 PRE-010 TypeFlow named call effects：将 `_apply_call_effects_named` 的已解析函数候选、泛型特化、summary
+materialization 与环境 join 迁为 `_apply_resolved_function_call_effects_named`，入口保留 positional/builtin normalization、
+type-object 与 unknown external 边界。目标 compileall、Ruff、BasedPyright 无新增 warning，call/method 精准回归 `560 passed /
+259 subtests`，完整 TypeFlow `2129 passed / 383 subtests`，提交 `143b1586`。其余 TypeFlow summary/builtin 大方法、
+composition root 解耦和 PRE-013 最终门禁仍未完成。
