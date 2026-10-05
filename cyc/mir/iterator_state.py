@@ -29,10 +29,12 @@ class IteratorStateLoweringMixin:
         self: _IteratorStateHost, addr: MirVar, name: str
     ) -> None:
         int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
-        current = self._load_int64(addr, name)
-        one = self._current_func.new_var("one")
+        current = self._load_int64(  # pyright: ignore[reportPrivateUsage]  # 跨职责 host contract
+            addr, name
+        )
+        one = self._current_func.new_var("one")  # pyright: ignore[reportPrivateUsage]  # 跨职责 host contract
         one.type = int64_type
-        self._current_block.instructions.append(
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 跨职责 host contract
             MirInstr(
                 opcode=Opcode.ADD,
                 dest=one,
@@ -40,9 +42,11 @@ class IteratorStateLoweringMixin:
                 rhs=MirOperand(kind="const", value=0, type=int64_type),
             )
         )
-        next_value = self._current_func.new_var(f"{name}_next")
+        next_value = self._current_func.new_var(  # pyright: ignore[reportPrivateUsage]  # 跨职责 host contract
+            f"{name}_next"
+        )
         next_value.type = int64_type
-        self._current_block.instructions.append(
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 跨职责 host contract
             MirInstr(
                 opcode=Opcode.ADD,
                 dest=next_value,
@@ -50,7 +54,7 @@ class IteratorStateLoweringMixin:
                 rhs=MirOperand(kind="var", value=one),
             )
         )
-        self._current_block.instructions.append(
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 跨职责 host contract
             MirInstr(
                 opcode=Opcode.STORE,
                 lhs=MirOperand(kind="var", value=next_value),
