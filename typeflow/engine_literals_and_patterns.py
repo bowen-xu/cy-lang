@@ -187,11 +187,26 @@ class LiteralPatternAnalysis:
     def _bind_match_pattern(
         self: _LiteralPatternHost, subject: Expr, pattern: MatchPattern, env: TypeEnv
     ) -> TypeEnv:
-        match_bound_value = self._match_bound_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        tuple_rest_bound_value = self._tuple_rest_bound_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        tuple_pattern_bound_elements = self._tuple_pattern_bound_elements  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        bind_match_pattern = self._bind_match_pattern  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        class_pattern_fields_for_value = self._class_pattern_fields_for_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        match_bound_value = (
+            # 跨职责 host contract。
+            self._match_bound_value  # pyright: ignore[reportPrivateUsage]
+        )
+        tuple_rest_bound_value = (
+            # 跨职责 host contract。
+            self._tuple_rest_bound_value  # pyright: ignore[reportPrivateUsage]
+        )
+        tuple_pattern_bound_elements = (
+            # 跨职责 host contract。
+            self._tuple_pattern_bound_elements  # pyright: ignore[reportPrivateUsage]
+        )
+        bind_match_pattern = (
+            # 跨职责 host contract。
+            self._bind_match_pattern  # pyright: ignore[reportPrivateUsage]
+        )
+        class_pattern_fields_for_value = (
+            # 跨职责 host contract。
+            self._class_pattern_fields_for_value  # pyright: ignore[reportPrivateUsage]
+        )
         value = self.infer_expr(subject, env)
         current = env
         if pattern.bind_name is not None:
@@ -223,10 +238,22 @@ class LiteralPatternAnalysis:
     def _match_bound_value(
         self: _LiteralPatternHost, value: AbstractValue, pattern: MatchPattern
     ) -> AbstractValue:
-        narrow_type_set_to_annotation = self._narrow_type_set_to_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        literal_pattern_matching_type_set = self._literal_pattern_matching_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        class_pattern_matching_type_set = self._class_pattern_matching_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        tuple_pattern_matching_type_set = self._tuple_pattern_matching_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        narrow_type_set_to_annotation = (
+            # 跨职责 host contract。
+            self._narrow_type_set_to_annotation  # pyright: ignore[reportPrivateUsage]
+        )
+        literal_pattern_matching_type_set = (
+            # 跨职责 host contract。
+            self._literal_pattern_matching_type_set  # pyright: ignore[reportPrivateUsage]
+        )
+        class_pattern_matching_type_set = (
+            # 跨职责 host contract。
+            self._class_pattern_matching_type_set  # pyright: ignore[reportPrivateUsage]
+        )
+        tuple_pattern_matching_type_set = (
+            # 跨职责 host contract。
+            self._tuple_pattern_matching_type_set  # pyright: ignore[reportPrivateUsage]
+        )
         if pattern.kind == "type" and pattern.type_name is not None:
             narrowed = narrow_type_set_to_annotation(value.type_set, pattern.type_name)
             if not narrowed.is_bottom:
@@ -253,12 +280,30 @@ class LiteralPatternAnalysis:
         elements: tuple[MatchPattern, ...],
         rest_pattern: MatchPattern,
     ) -> AbstractValue:
-        tuple_runtime_const = self._tuple_runtime_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_tuple_entries = self._static_tuple_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        tuple_pattern_rest_indices = self._tuple_pattern_rest_indices  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        values_local_ref_targets = self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        values_contained_object_ids = self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        type_may_carry_local_ref_target = self._type_may_carry_local_ref_target  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        tuple_runtime_const = (
+            # 跨职责 host contract。
+            self._tuple_runtime_const  # pyright: ignore[reportPrivateUsage]
+        )
+        static_tuple_entries = (
+            # 跨职责 host contract。
+            self._static_tuple_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        tuple_pattern_rest_indices = (
+            # 跨职责 host contract。
+            self._tuple_pattern_rest_indices  # pyright: ignore[reportPrivateUsage]
+        )
+        values_local_ref_targets = (
+            # 跨职责 host contract。
+            self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage]
+        )
+        values_contained_object_ids = (
+            # 跨职责 host contract。
+            self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage]
+        )
+        type_may_carry_local_ref_target = (
+            # 跨职责 host contract。
+            self._type_may_carry_local_ref_target  # pyright: ignore[reportPrivateUsage]
+        )
         if subject_value.type_set.is_top:
             return AbstractValue.unknown(origin=f"match rest bind {rest_pattern.bind_name}")
         result = TypeSet.bottom()
@@ -304,7 +349,10 @@ class LiteralPatternAnalysis:
     def _infer_list_literal(
         self: _LiteralPatternHost, expr: ListLiteral, env: TypeEnv
     ) -> AbstractValue:
-        list_literal_from_values = self._list_literal_from_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        list_literal_from_values = (
+            # 跨职责 host contract。
+            self._list_literal_from_values  # pyright: ignore[reportPrivateUsage]
+        )
         return list_literal_from_values(
             expr, [self.infer_expr(element, env) for element in expr.elements], env=env
         )
@@ -315,9 +363,18 @@ class LiteralPatternAnalysis:
         element_values: list[AbstractValue],
         env: TypeEnv | None = None,
     ) -> AbstractValue:
-        container_site_id = self._container_site_id  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        values_local_ref_targets = self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        values_contained_object_ids = self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        container_site_id = (
+            # 跨职责 host contract。
+            self._container_site_id  # pyright: ignore[reportPrivateUsage]
+        )
+        values_local_ref_targets = (
+            # 跨职责 host contract。
+            self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage]
+        )
+        values_contained_object_ids = (
+            # 跨职责 host contract。
+            self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage]
+        )
         element_set = TypeSet.bottom()
         for element_value in element_values:
             element_set = element_set.join(
@@ -340,7 +397,10 @@ class LiteralPatternAnalysis:
     def _infer_array_literal(
         self: _LiteralPatternHost, expr: ArrayLiteral, env: TypeEnv
     ) -> AbstractValue:
-        array_literal_from_values = self._array_literal_from_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        array_literal_from_values = (
+            # 跨职责 host contract。
+            self._array_literal_from_values  # pyright: ignore[reportPrivateUsage]
+        )
         element_values = tuple(self.infer_expr(element, env) for element in expr.elements)
         return array_literal_from_values(expr, element_values, env=env)
 
@@ -350,11 +410,26 @@ class LiteralPatternAnalysis:
         element_values: tuple[AbstractValue, ...],
         env: TypeEnv | None = None,
     ) -> AbstractValue:
-        resolve_annotation = self._resolve_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        check_assignable = self._check_assignable  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_default_initialized_array_value = self._static_default_initialized_array_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        values_local_ref_targets = self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        values_contained_object_ids = self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        resolve_annotation = (
+            # 跨职责 host contract。
+            self._resolve_annotation  # pyright: ignore[reportPrivateUsage]
+        )
+        check_assignable = (
+            # 跨职责 host contract。
+            self._check_assignable  # pyright: ignore[reportPrivateUsage]
+        )
+        static_default_initialized_array_value = (
+            # 跨职责 host contract。
+            self._static_default_initialized_array_value  # pyright: ignore[reportPrivateUsage]
+        )
+        values_local_ref_targets = (
+            # 跨职责 host contract。
+            self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage]
+        )
+        values_contained_object_ids = (
+            # 跨职责 host contract。
+            self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage]
+        )
         element_type = resolve_annotation(expr.element_type)
         if element_type is None:
             raise TypeFlowError("array element type must be explicit")
@@ -392,7 +467,10 @@ class LiteralPatternAnalysis:
     def _static_default_initialized_array_value(
         self: _LiteralPatternHost, element_type: str
     ) -> AbstractValue | None:
-        primitive_zero_const = self._primitive_zero_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        primitive_zero_const = (
+            # 跨职责 host contract。
+            self._primitive_zero_const  # pyright: ignore[reportPrivateUsage]
+        )
         typ = parse_type(element_type)
         const_value = primitive_zero_const(typ)
         if const_value is UNKNOWN_CONST:
@@ -404,7 +482,10 @@ class LiteralPatternAnalysis:
     def _infer_set_literal(
         self: _LiteralPatternHost, expr: SetLiteral, env: TypeEnv
     ) -> AbstractValue:
-        set_literal_from_values = self._set_literal_from_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        set_literal_from_values = (
+            # 跨职责 host contract。
+            self._set_literal_from_values  # pyright: ignore[reportPrivateUsage]
+        )
         return set_literal_from_values(
             expr, [self.infer_expr(element, env) for element in expr.elements], env=env
         )
@@ -415,10 +496,22 @@ class LiteralPatternAnalysis:
         element_values: list[AbstractValue],
         env: TypeEnv | None = None,
     ) -> AbstractValue:
-        check_hashable_value = self._check_hashable_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        container_site_id = self._container_site_id  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        values_local_ref_targets = self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        values_contained_object_ids = self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        check_hashable_value = (
+            # 跨职责 host contract。
+            self._check_hashable_value  # pyright: ignore[reportPrivateUsage]
+        )
+        container_site_id = (
+            # 跨职责 host contract。
+            self._container_site_id  # pyright: ignore[reportPrivateUsage]
+        )
+        values_local_ref_targets = (
+            # 跨职责 host contract。
+            self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage]
+        )
+        values_contained_object_ids = (
+            # 跨职责 host contract。
+            self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage]
+        )
         element_set = TypeSet.bottom()
         for element_value in element_values:
             check_hashable_value(element_value, "set element")
@@ -443,7 +536,10 @@ class LiteralPatternAnalysis:
     def _infer_tuple_literal(
         self: _LiteralPatternHost, expr: TupleLiteral, env: TypeEnv
     ) -> AbstractValue:
-        tuple_literal_from_values = self._tuple_literal_from_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        tuple_literal_from_values = (
+            # 跨职责 host contract。
+            self._tuple_literal_from_values  # pyright: ignore[reportPrivateUsage]
+        )
         return tuple_literal_from_values(
             [self.infer_expr(element, env) for element in expr.elements], env=env
         )
@@ -453,9 +549,18 @@ class LiteralPatternAnalysis:
         element_values: list[AbstractValue],
         env: TypeEnv | None = None,
     ) -> AbstractValue:
-        values_local_ref_targets = self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        values_contained_object_ids = self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        tuple_const_from_values = self._tuple_const_from_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        values_local_ref_targets = (
+            # 跨职责 host contract。
+            self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage]
+        )
+        values_contained_object_ids = (
+            # 跨职责 host contract。
+            self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage]
+        )
+        tuple_const_from_values = (
+            # 跨职责 host contract。
+            self._tuple_const_from_values  # pyright: ignore[reportPrivateUsage]
+        )
         element_types = tuple(value.type_set.to_storage_type() for value in element_values)
         return AbstractValue.of_type(
             f"tuple[{', '.join(element_types)}]",
@@ -468,7 +573,10 @@ class LiteralPatternAnalysis:
     def _infer_dict_literal(
         self: _LiteralPatternHost, expr: DictLiteral, env: TypeEnv
     ) -> AbstractValue:
-        dict_literal_from_values = self._dict_literal_from_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        dict_literal_from_values = (
+            # 跨职责 host contract。
+            self._dict_literal_from_values  # pyright: ignore[reportPrivateUsage]
+        )
         return dict_literal_from_values(
             expr,
             [
@@ -484,10 +592,22 @@ class LiteralPatternAnalysis:
         entries: list[tuple[AbstractValue, AbstractValue]],
         env: TypeEnv | None = None,
     ) -> AbstractValue:
-        check_hashable_value = self._check_hashable_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        container_site_id = self._container_site_id  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        values_local_ref_targets = self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        values_contained_object_ids = self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        check_hashable_value = (
+            # 跨职责 host contract。
+            self._check_hashable_value  # pyright: ignore[reportPrivateUsage]
+        )
+        container_site_id = (
+            # 跨职责 host contract。
+            self._container_site_id  # pyright: ignore[reportPrivateUsage]
+        )
+        values_local_ref_targets = (
+            # 跨职责 host contract。
+            self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage]
+        )
+        values_contained_object_ids = (
+            # 跨职责 host contract。
+            self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage]
+        )
         key_set = TypeSet.bottom()
         value_set = TypeSet.bottom()
         const_entries: list[tuple[object, AbstractValue]] = []
@@ -525,7 +645,10 @@ class LiteralPatternAnalysis:
     def _check_hashable_value(
         self: _LiteralPatternHost, value: AbstractValue, context: str
     ) -> None:
-        hashability_errors_for_type = self._hashability_errors_for_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        hashability_errors_for_type = (
+            # 跨职责 host contract。
+            self._hashability_errors_for_type  # pyright: ignore[reportPrivateUsage]
+        )
         if value.type_set.is_top:
             return
         invalid: list[str] = []
@@ -537,7 +660,10 @@ class LiteralPatternAnalysis:
     def _check_hashable_type_set(
         self: _LiteralPatternHost, type_set: TypeSet, context: str
     ) -> None:
-        hashability_errors_for_type = self._hashability_errors_for_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        hashability_errors_for_type = (
+            # 跨职责 host contract。
+            self._hashability_errors_for_type  # pyright: ignore[reportPrivateUsage]
+        )
         if type_set.is_top:
             return
         invalid: list[str] = []
@@ -547,15 +673,27 @@ class LiteralPatternAnalysis:
             raise TypeFlowError("; ".join(dict.fromkeys(invalid)))
 
     def _check_hashable_type(self: _LiteralPatternHost, typ: TypeKey, context: str) -> None:
-        hashability_errors_for_type = self._hashability_errors_for_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        hashability_errors_for_type = (
+            # 跨职责 host contract。
+            self._hashability_errors_for_type  # pyright: ignore[reportPrivateUsage]
+        )
         invalid = hashability_errors_for_type(typ, context)
         if invalid:
             raise TypeFlowError("; ".join(dict.fromkeys(invalid)))
 
     def _check_storage_hashability(self: _LiteralPatternHost, storage: str | None) -> None:
-        resolve_annotation = self._resolve_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        check_type_key_class_bounds = self._check_type_key_class_bounds  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        storage_hashability_errors_for_type = self._storage_hashability_errors_for_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        resolve_annotation = (
+            # 跨职责 host contract。
+            self._resolve_annotation  # pyright: ignore[reportPrivateUsage]
+        )
+        check_type_key_class_bounds = (
+            # 跨职责 host contract。
+            self._check_type_key_class_bounds  # pyright: ignore[reportPrivateUsage]
+        )
+        storage_hashability_errors_for_type = (
+            # 跨职责 host contract。
+            self._storage_hashability_errors_for_type  # pyright: ignore[reportPrivateUsage]
+        )
         if storage is None:
             return
         resolved = resolve_annotation(storage)
@@ -568,8 +706,14 @@ class LiteralPatternAnalysis:
             raise TypeFlowError("; ".join(dict.fromkeys(invalid)))
 
     def _storage_hashability_errors_for_type(self: _LiteralPatternHost, typ: TypeKey) -> list[str]:
-        storage_hashability_errors_for_type = self._storage_hashability_errors_for_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        hashability_errors_for_type = self._hashability_errors_for_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        storage_hashability_errors_for_type = (
+            # 跨职责 host contract。
+            self._storage_hashability_errors_for_type  # pyright: ignore[reportPrivateUsage]
+        )
+        hashability_errors_for_type = (
+            # 跨职责 host contract。
+            self._hashability_errors_for_type  # pyright: ignore[reportPrivateUsage]
+        )
         if typ.kind in {TypeKind.VARIANT, TypeKind.UNION_CONSTRAINT}:
             nested_errors: list[str] = []
             for member in typ.args:
@@ -599,10 +743,22 @@ class LiteralPatternAnalysis:
     def _hashability_errors_for_type(
         self: _LiteralPatternHost, typ: TypeKey, context: str
     ) -> list[str]:
-        hashability_errors_for_type = self._hashability_errors_for_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        lookup_class_by_name = self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        class_has_hash_method = self._class_has_hash_method  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        class_has_eq_method = self._class_has_eq_method  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        hashability_errors_for_type = (
+            # 跨职责 host contract。
+            self._hashability_errors_for_type  # pyright: ignore[reportPrivateUsage]
+        )
+        lookup_class_by_name = (
+            # 跨职责 host contract。
+            self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage]
+        )
+        class_has_hash_method = (
+            # 跨职责 host contract。
+            self._class_has_hash_method  # pyright: ignore[reportPrivateUsage]
+        )
+        class_has_eq_method = (
+            # 跨职责 host contract。
+            self._class_has_eq_method  # pyright: ignore[reportPrivateUsage]
+        )
         if typ.kind in {TypeKind.VARIANT, TypeKind.UNION_CONSTRAINT}:
             errors: list[str] = []
             for member in typ.args:
@@ -627,9 +783,18 @@ class LiteralPatternAnalysis:
         return []
 
     def _class_has_hash_method(self: _LiteralPatternHost, class_def: ClassDef) -> bool:
-        lookup_methods = self._lookup_methods  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        narrow_args_for_params = self._narrow_args_for_params  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        type_set_assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_methods = (
+            # 跨职责 host contract。
+            self._lookup_methods  # pyright: ignore[reportPrivateUsage]
+        )
+        narrow_args_for_params = (
+            # 跨职责 host contract。
+            self._narrow_args_for_params  # pyright: ignore[reportPrivateUsage]
+        )
+        type_set_assignable_to = (
+            # 跨职责 host contract。
+            self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage]
+        )
         receiver = AbstractValue.of_type(class_def.name, origin=f"{class_def.name} hash receiver")
         for method in lookup_methods(class_def, "__hash__"):
             if method.return_annotation is None or not type_set_assignable_to(
@@ -641,9 +806,18 @@ class LiteralPatternAnalysis:
         return False
 
     def _class_has_eq_method(self: _LiteralPatternHost, class_def: ClassDef) -> bool:
-        lookup_methods = self._lookup_methods  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        narrow_args_for_params = self._narrow_args_for_params  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        type_set_assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_methods = (
+            # 跨职责 host contract。
+            self._lookup_methods  # pyright: ignore[reportPrivateUsage]
+        )
+        narrow_args_for_params = (
+            # 跨职责 host contract。
+            self._narrow_args_for_params  # pyright: ignore[reportPrivateUsage]
+        )
+        type_set_assignable_to = (
+            # 跨职责 host contract。
+            self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage]
+        )
         receiver = AbstractValue.of_type(class_def.name, origin=f"{class_def.name} eq receiver")
         other = AbstractValue.of_type(
             f"cref[{class_def.name}]", origin=f"{class_def.name} eq other"
@@ -688,7 +862,10 @@ class LiteralPatternAnalysis:
         name: str,
         entries: Iterable[tuple[object, AbstractValue]],
     ) -> frozenset[str]:
-        values_local_ref_targets = self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        values_local_ref_targets = (
+            # 跨职责 host contract。
+            self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage]
+        )
         if name == "keys":
             return frozenset()
         return values_local_ref_targets(value for _, value in entries)
