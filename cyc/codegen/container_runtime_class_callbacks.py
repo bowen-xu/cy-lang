@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
-from typing import Protocol, cast
+from typing import cast, override
 
 from cyc.codegen.container_runtime_contracts import (
     ContainerIRFunctionLike,
@@ -13,33 +13,21 @@ from cyc.codegen.container_runtime_contracts import (
 from cyc.codegen.container_runtime_host import ContainerRuntimeHost
 from cyc.hir.call_resolution import lookup_method_overloads
 from cyc.hir.candidate_outcomes import CandidateMismatch
-from cyc.hir.nodes import HirClass, HirCrefType, HirFunction, HirType, HirUnresolvedType
+from cyc.hir.nodes import HirCrefType, HirFunction, HirType, HirUnresolvedType
 from cyc.hir.symbol_identity import function_abi_symbol_name, function_owner_symbol_name
 from cyc.hir.type_identity import semantic_types_equal
 
 __all__: list[str] = ["ContainerRuntimeClassCallbacksMixin"]
 
 
-class _ClassDestructorLookupHost(Protocol):
-    """声明 class destructor symbol 查询所需的 module-local 索引。"""
-
-    _func_cache: dict[str, object]
-    _hir_class_map: dict[str, HirClass]
-    _module_name: str
-
-    def _class_method_symbol(
-        self,
-        class_name: str,
-        method: HirFunction,
-    ) -> str: ...
-    def _class_destructor_symbol(self, class_name: str) -> str | None: ...
-
-
-class ContainerRuntimeClassCallbacksMixin:
+class ContainerRuntimeClassCallbacksMixin(  # pyright: ignore[reportImplicitAbstractClass]  # 宿主
+    ContainerRuntimeHost,
+):
     """生成 class key 的 hash、equality 与 destructor callback。"""
 
+    @override
     def _emit_bytes_equal(
-        self: ContainerRuntimeHost,
+        self,
         left: object,
         right: object,
         length: object,
@@ -86,8 +74,9 @@ class ContainerRuntimeClassCallbacksMixin:
         result.add_incoming(self._const_i64(1), equal_incoming)
         return result
 
+    @override
     def _hash_wrapper_for_class(
-        self: ContainerRuntimeHost, cls_name: str
+        self, cls_name: str
     ) -> ContainerIRFunctionLike:
         """返回调用 class ``__hash__`` 的 runtime callback wrapper。"""
 
@@ -121,8 +110,9 @@ class ContainerRuntimeClassCallbacksMixin:
         self._set_codegen_builder(saved_builder)
         return wrapper
 
+    @override
     def _eq_wrapper_for_class(
-        self: ContainerRuntimeHost, cls_name: str
+        self, cls_name: str
     ) -> ContainerIRFunctionLike:
         """返回调用 class ``__eq__`` 的 runtime callback wrapper。"""
 
@@ -161,8 +151,9 @@ class ContainerRuntimeClassCallbacksMixin:
         self._set_codegen_builder(saved_builder)
         return wrapper
 
+    @override
     def _dtor_wrapper_for_class(
-        self: ContainerRuntimeHost,
+        self,
         cls_name: str,
         dtor: ContainerIRFunctionLike,
     ) -> ContainerIRFunctionLike:
@@ -192,8 +183,9 @@ class ContainerRuntimeClassCallbacksMixin:
         self._set_codegen_builder(saved_builder)
         return wrapper
 
+    @override
     def _hash_callback_args(
-        self: ContainerRuntimeHost,
+        self,
         real_fn: ContainerIRFunctionLike,
         value_args: Iterable[ContainerIRValueLike],
     ) -> list[ContainerIRValueLike]:
@@ -209,8 +201,9 @@ class ContainerRuntimeClassCallbacksMixin:
             + "clean zero-cost ABI"
         )
 
+    @override
     def _hash_method_for_class(
-        self: ContainerRuntimeHost, cls_name: str
+        self, cls_name: str
     ) -> HirFunction:
         """解析 class key 所需的 ``__hash__`` overload。"""
 
@@ -231,7 +224,8 @@ class ContainerRuntimeClassCallbacksMixin:
             )
         return method
 
-    def _eq_method_for_class(self: ContainerRuntimeHost, cls_name: str) -> HirFunction:
+    @override
+    def _eq_method_for_class(self, cls_name: str) -> HirFunction:
         """解析 class key 所需的 ``__eq__`` overload。"""
 
         cls = self._hir_class_map.get(cls_name)
@@ -253,27 +247,29 @@ class ContainerRuntimeClassCallbacksMixin:
             )
         return method
 
+    @override
     def _codegen_types_equal(
-        self: ContainerRuntimeHost, declared: HirType, inferred: HirType
+        self, declared: HirType, inferred: HirType
     ) -> None:
         """验证 callback overload 参数采用语义等价类型。"""
 
         if not semantic_types_equal(declared, inferred):
             raise CandidateMismatch(f"Cannot assign {inferred} to {declared}")
 
+    @override
     def _class_method_symbol(
-        self: _ClassDestructorLookupHost, class_name: str, method: HirFunction
+        self, cls_name: str, method: HirFunction
     ) -> str:
         """返回当前 module 可链接的 class method ABI symbol。"""
 
         origin_module = method.provenance.origin_module_name
         base_name = function_owner_symbol_name(
             method,
-            fallback_owner_name=class_name,
+            fallback_owner_name=cls_name,
         )
         external_name = function_abi_symbol_name(
             method,
-            fallback_owner_name=class_name,
+            fallback_owner_name=cls_name,
             origin_module=origin_module,
             current_module=self._module_name,
             externalize_imported=True,
@@ -286,14 +282,15 @@ class ContainerRuntimeClassCallbacksMixin:
             return external_name
         return base_name
 
+    @override
     def _class_destructor_symbol(
-        self: _ClassDestructorLookupHost, class_name: str
+        self, cls_name: str
     ) -> str | None:
         """返回 class destructor 的当前 module ABI symbol。"""
 
-        cls = self._hir_class_map.get(class_name)
+        cls = self._hir_class_map.get(cls_name)
         if cls is None:
-            legacy_name = f"{class_name}____del__"
+            legacy_name = f"{cls_name}____del__"
             return (
                 legacy_name if self._func_cache.get(legacy_name) is not None else None
             )
@@ -301,16 +298,17 @@ class ContainerRuntimeClassCallbacksMixin:
             if isinstance(member, HirFunction) and (
                 member.name == "__del__" or member.source_name == "__del__"
             ):
-                return self._class_method_symbol(class_name, member)
+                return self._class_method_symbol(cls_name, member)
         return None
 
+    @override
     def _class_destructor_function(
-        self: _ClassDestructorLookupHost,
-        class_name: str,
+        self,
+        cls_name: str,
     ) -> ContainerIRFunctionLike | None:
         """返回 class destructor function；无 destructor 时返回 ``None``。"""
 
-        symbol = self._class_destructor_symbol(class_name)
+        symbol = self._class_destructor_symbol(cls_name)
         if symbol is None:
             return None
         return cast(ContainerIRFunctionLike | None, self._func_cache.get(symbol))

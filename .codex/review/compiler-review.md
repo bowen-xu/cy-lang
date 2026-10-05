@@ -4111,3 +4111,10 @@ BasedPyright `0/0/0`，container/variant structure `17 passed / 31 subtests`。
 直接消费公开 `VariantCodegenHost`，并补齐 member address/destroy/copy、retain、ABI query 与 copy-loop 职责的 override。
 variant storage metadata、ownership move、recursive copy 与 ABI projection 保持不变；目标 compileall、Ruff、BasedPyright
 `0/0/0`，variant/MIR contract structure `17 passed / 33 subtests`。
+
+### 2026-10-05 PRE-004 class callback host contract
+
+`container_runtime_class_callbacks.py` 删除 class destructor symbol 查询的重复局部 Protocol，直接消费公开
+`ContainerRuntimeHost`，并补齐 bytes equality、hash/eq/dtor wrapper、overload 查询与 destructor lookup 的 override。
+class callback ABI、zero-cost callback 参数检查、外部 symbol qualification 与 builder restoration 行为保持不变；目标
+compileall、Ruff、BasedPyright `0/0/0`，container runtime structure `9 passed / 15 subtests`。

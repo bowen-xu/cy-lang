@@ -6500,3 +6500,8 @@ boundary 已收口，完整 codegen facade/session 仍待完成。
 recursive callable-storage 查询的重复 Protocol，直接消费公开 `VariantCodegenHost`，并补齐 address/destroy/copy/retain
 override；目标 compileall、Ruff、BasedPyright `0/0/0`，variant/MIR contract structure `17 passed / 33 subtests`。
 variant address/copy boundary 已收口，完整 codegen facade/session 仍待完成。
+
+2026-10-05 PRE-004 class callback host contract：`container_runtime_class_callbacks.py` 删除 class destructor symbol 查询的
+重复 Protocol，直接消费公开 `ContainerRuntimeHost`，并补齐 callback/overload/lookup override；目标 compileall、Ruff、
+BasedPyright `0/0/0`，container runtime structure `9 passed / 15 subtests`。class callback boundary 已收口，完整 codegen
+facade/session 仍待完成。

@@ -4620,3 +4620,8 @@ ABI storage projection 或 builder restoration。目标 compileall、Ruff、Base
 callable-storage 查询的重复局部 Protocol，直接使用公开 `VariantCodegenHost`；未修改 storage metadata、ownership move、
 recursive copy 或 ABI projection。目标 compileall、Ruff、BasedPyright `0/0/0`，variant/MIR contract structure
 `17 passed / 33 subtests`。
+
+2026-10-05 PRE-004 class callback host contract：class callback fragment 删除 class destructor symbol 查询的重复局部
+Protocol，直接使用公开 `ContainerRuntimeHost`；未修改 class callback ABI、zero-cost callback 参数检查、外部 symbol
+qualification 或 builder restoration。目标 compileall、Ruff、BasedPyright `0/0/0`，container runtime structure
+`9 passed / 15 subtests`。
