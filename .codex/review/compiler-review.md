@@ -4343,6 +4343,12 @@ unused parameter/call-result 警告和完整 composition-root/session 迁移仍�
 同日 follow-up：移除 lifetime metadata 中由 TypedDict 已保证非空的冗余 `None` 比较；目标 BasedPyright `0 errors`、Ruff
 通过，MIR dependency/capability/cleanup/EH 精准回归保持 `30 passed / 44 subtests`。
 
+### 2026-10-06 PRE-001 MIR loop call-result cleanup
+
+为 array/list/tuple/hash/dict-view/sequence/iterator loop 中 18 个只依赖副作用的调用显式消费返回值，保持 helper 的 ABI
+契约而不改变 CFG、cleanup、payload ownership 或 MIR/LLVM ABI。目标 Ruff、compileall 通过，MIR dependency/capability/cleanup/EH
+精准回归 `30 passed / 44 subtests`。
+
 ### 2026-10-05 PRE-001 strict line-width closure
 
 审计器对代码前缀不超过 100、窄化且有中文原因的工具忽略指令采用不可拆分内容例外；宽泛或无原因的 ignore 仍严格报错。

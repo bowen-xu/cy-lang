@@ -21,6 +21,10 @@
 > 2026-10-06 follow-up：移除 lifetime metadata 中由 TypedDict 已保证非空的冗余 `None` 比较；目标文件 BasedPyright
 > `0 errors`、Ruff 通过，MIR 精准回归保持 `30 passed / 44 subtests`。
 
+> 2026-10-06 MIR loop call-result cleanup：为 array/list/tuple/hash/dict-view/sequence/iterator loop 中 18 个只依赖副作用
+> 的调用显式消费返回值，避免把 ABI helper 的返回契约误报为未使用；目标 Ruff、compileall 通过，MIR 精准回归
+> `30 passed / 44 subtests`。不改变循环 CFG、cleanup、payload ownership 或 ABI。
+
 > 追加验证快照（2026-10-05）：全量 `tests/unit` 首次长跑在 `1922 passed / 1367 subtests` 后，命中
 > `test_mir_lower_dependencies` 对 `cyc/mir/lower.py` 中五处 tuple collaborator 私有调用的结构门禁；已将这些调用提升为
 > `TupleLoweringOrchestrator` 的公开职责方法，移除 root 中的 pyright suppression。目标 compileall、Ruff、BasedPyright、
