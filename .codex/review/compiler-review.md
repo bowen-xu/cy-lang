@@ -4564,3 +4564,13 @@ BasedPyright 均为 0；全量手写源码 BasedPyright `1026 files / 0 errors /
 `1009 modules / 0 findings`、dependency `614 modules / 2334 edges / 0 SCC`、feature ownership 全绿；scope/heap-lifecycle
 `282 passed`，结构门禁 `31 passed / 98 subtests`。该批只关闭 global root 直接继承，不代表 MirLowerer 完整 session/collaborator
 迁移或 PRE-013 全量 unit/LLJIT/native 最终门禁已完成。
+
+### 2026-10-06 PRE-004 variable root isolation
+
+`VariableLoweringMixin` 已从 `MirLowerer` 直接 MRO 移除；变量声明入口继续由
+`VariableLoweringOrchestrator` 承载，变量 initializer/redefinition、function-alias、tuple callable ABI 与 constructor-local
+kernel 通过公开的模块 kernel facade 和 `FunctionLoweringHost` contract 转发。变量 storage、callable ABI、match narrowing、
+cleanup ownership 与 constructor unwind 行为保持不变。目标 compileall、Ruff、BasedPyright 均为 0；全量手写源码仍为
+`1026 files / 0 errors / 1597 warnings`，coding-standard `1009 modules / 0 findings`、dependency `614 / 2334 / 0 SCC`、
+feature ownership 全绿；scope `239 passed`、heap/结构门禁 `74 passed / 98 subtests`。该批只关闭 variable root 直接继承，
+剩余 cleanup/EH/callable/ownership session migration 与 PRE-013 全量最终门禁仍未完成。

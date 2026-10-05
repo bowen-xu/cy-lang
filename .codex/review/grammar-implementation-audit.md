@@ -4910,6 +4910,11 @@ cleanup、payload ownership 或 MIR/LLVM ABI。
 消除经 root 公开入口的反向回跳；兼容 mixin 与 array/object cleanup kernel 暂保留，未宣称完整 composition-root 迁移。目标
 compileall、Ruff、BasedPyright error gate 通过，scope/heap-lifecycle `282 passed`，zero-cost cleanup、payload ownership 与 ABI
 保持不变。
+
+2026-10-06 PRE-004 variable root isolation：`MirLowerer` 已移除 `VariableLoweringMixin` 直接继承；变量声明通过显式
+`VariableLoweringOrchestrator` 进入，initializer/redefinition、alias、tuple ABI、constructor-local kernel 由模块 facade 和
+`FunctionLoweringHost` contract 承载。scope `239 passed`，heap/结构门禁 `74 passed / 98 subtests`，未改变 cleanup ownership、
+match narrowing、constructor unwind 或 MIR/LLVM ABI；其余 lowering family 的完整 session/collaborator 迁移仍未完成。
 2026-10-06 PRE-004 module-global/variable kernel dispatch tightening：global 与 variable orchestrator 均改为直接调用窄 host
 contract 的 kernel，消除 root 公开入口反向回跳；兼容 mixin 仍保留，未宣称完整 session migration。compileall、Ruff、BasedPyright
 error gate 与 scope/heap-lifecycle `282 passed` 通过，全量手写源码快照保持 `1026 / 0 / 1597`，行为、cleanup、ownership 与 ABI

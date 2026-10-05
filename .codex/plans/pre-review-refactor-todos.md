@@ -6818,3 +6818,8 @@ protected-use 库存、完整 composition-root/session 迁移和 PRE-013 最终�
 > region 均通过窄 forwarding 暴露。coding-standard `1009 / 0`、dependency `614 / 2334 / 0 SCC`、feature ownership 全绿，
 > scope/heap-lifecycle `282 passed`，结构门禁 `31 passed / 98 subtests`。该项仅关闭 module-global 直接 MRO，不关闭
 > MirLowerer 完整 session/collaborator 迁移、剩余 protected-use warning 或 PRE-013 全量 unit/LLJIT-native 门禁。
+
+> 2026-10-06 PRE-004 variable root isolation：`MirLowerer` 已不再直接继承 `VariableLoweringMixin`；变量 declaration 入口经
+> `VariableLoweringOrchestrator` 显式 dispatch，initializer/redefinition、function alias、tuple callable ABI 与 constructor-local
+> kernel 经模块 facade 暴露。目标静态检查全绿，scope `239 passed`，heap/结构门禁 `74 passed / 98 subtests`；该项不关闭
+> cleanup/EH/callable/ownership 的完整 session migration、剩余 warning 库存或 PRE-013 最终全量门禁。
