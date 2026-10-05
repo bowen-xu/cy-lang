@@ -42,6 +42,7 @@ from cyc.hir.nodes import (
 from cyc.hir.semantic_analysis import (
     NameResolutionError,
     TypeInferError,
+    TypeInferrer,
     new_name_resolver,
     new_type_inferrer,
 )
@@ -50,6 +51,7 @@ from cyc.profiler import NULL_COMPILER_PROFILER
 __all__: list[str] = [
     "BUILTINS_DIR",
     "ModuleLoadError",
+    "TypeInferrer",
     "build_hir",
     "compile_builtins",
     "find_module",
