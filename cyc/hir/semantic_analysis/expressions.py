@@ -133,30 +133,8 @@ class ExpressionInferenceMixin(_ExpressionInferenceHostBase):
                 self._check_assignable(
                     expr.true_val.resolved_type, expr.false_val.resolved_type
                 )
-        elif isinstance(expr, HirIsinstance):
-            self._infer_expr(expr.expr)
-            expr.type = self._resolve_type(expr.type)
-            if self._is_class_interface_type(expr.type):
-                self._record_class_interface_runtime_target(expr.type)
-            if self._is_except_exception_binding_expr(expr.expr):
-                expr.exception_reflection_kind = "except_exception"
-            elif self._is_exception_record_type(
-                self._resolve_type(expr.expr.resolved_type)
-            ):
-                expr.exception_reflection_kind = "exception_record"
-            expr.resolved_type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
-        elif isinstance(expr, HirTypeExpr):
-            self._infer_expr(expr.expr)
-            if self._is_except_exception_binding_expr(expr.expr):
-                expr.exception_reflection_kind = "except_exception"
-            elif self._is_exception_record_type(
-                self._resolve_type(expr.expr.resolved_type)
-            ):
-                expr.exception_reflection_kind = "exception_record"
-            expr.resolved_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
-        elif isinstance(expr, HirHasattr):
-            self._infer_expr(expr.obj)
-            expr.resolved_type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
+        elif isinstance(expr, (HirIsinstance, HirTypeExpr, HirHasattr)):
+            self._infer_reflection_expr(expr)
         elif isinstance(expr, HirRefExpr):
             self._infer_ref_expr(expr)
         elif isinstance(expr, HirCrefExpr):
@@ -189,6 +167,31 @@ class ExpressionInferenceMixin(_ExpressionInferenceHostBase):
             self._infer_set_literal(expr)
         elif isinstance(expr, HirVarDecl):
             self._infer_var_decl(expr)
+
+    def _infer_reflection_expr(
+        self, expr: HirIsinstance | HirTypeExpr | HirHasattr
+    ) -> None:
+        """推导 isinstance/type/hasattr 的反射语义和结果类型。"""
+
+        subject = expr.expr if isinstance(expr, (HirIsinstance, HirTypeExpr)) else expr.obj
+        self._infer_expr(subject)
+        if isinstance(expr, HirIsinstance):
+            expr.type = self._resolve_type(expr.type)
+            if self._is_class_interface_type(expr.type):
+                self._record_class_interface_runtime_target(expr.type)
+            result_type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
+        elif isinstance(expr, HirTypeExpr):
+            result_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
+        else:
+            result_type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
+        if isinstance(expr, (HirIsinstance, HirTypeExpr)):
+            if self._is_except_exception_binding_expr(subject):
+                expr.exception_reflection_kind = "except_exception"
+            elif self._is_exception_record_type(
+                self._resolve_type(subject.resolved_type)
+            ):
+                expr.exception_reflection_kind = "exception_record"
+        expr.resolved_type = result_type
 
     def _infer_name_ref_expr(self, expr: HirNameRef) -> None:
         """推导 name reference 的变量、函数、类型对象和 builtin 语义。"""
