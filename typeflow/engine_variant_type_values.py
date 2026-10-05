@@ -490,7 +490,9 @@ class VariantTypeValues:
                 source_order_members
             ):
                 raise TypeFlowError(
-                    f"variant constructor selected index {expr.selected_index} is out of range for {variant_type}"
+                    f"variant constructor selected index {expr.selected_index} is "
+                    +
+                    f"out of range for {variant_type}"
                 )
             selected_type = (
                 resolve_annotation(str(source_order_members[expr.selected_index]))

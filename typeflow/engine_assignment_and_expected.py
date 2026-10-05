@@ -764,7 +764,9 @@ class AssignmentExpectedTypes:
         if callable_borrowers:
             callable_borrower_names = ", ".join(sorted(callable_borrowers))
             raise TypeFlowError(
-                f"cannot move binding '{expr.target.name}' while captured by {callable_borrower_names}"
+                f"cannot move binding '{expr.target.name}' while "
+                +
+                f"captured by {callable_borrower_names}"
             )
         unique_ids = env.unique_owned_object_ids(expr.target.name)
         if binding.value.object_ids - unique_ids:

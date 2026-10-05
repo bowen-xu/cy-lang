@@ -337,7 +337,11 @@ class CallArgumentProjection:
             return None
         if any(expected is None for expected in expected_slice):
             return expected_slice
-        return f"tuple[{', '.join(expected for expected in expected_slice if expected is not None)}]"
+        return (
+            "tuple["
+            + ", ".join(expected for expected in expected_slice if expected is not None)
+            + "]"
+        )
 
     def _projected_positional_arg_count(
         self: _CallArgumentProjectionHost, args: tuple[Expr, ...]

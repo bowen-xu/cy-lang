@@ -492,7 +492,9 @@ class MethodValues:
         if invalid:
             invalid_types = ", ".join(str(item) for item in sorted(invalid))
             raise TypeFlowError(
-                f"method '{expr.method_name}' is not available for possible type(s): {invalid_types}"
+                f"method '{expr.method_name}' is not available for "
+                +
+                f"possible type(s): {invalid_types}"
             )
         return result
 
@@ -680,7 +682,9 @@ class MethodValues:
                 )
             invalid_types = ", ".join(str(item) for item in sorted(invalid))
             raise TypeFlowError(
-                f"method '{expr.method_name}' is not available for possible type(s): {invalid_types}"
+                f"method '{expr.method_name}' is not available for "
+                +
+                f"possible type(s): {invalid_types}"
             )
         if result.type_set.is_bottom:
             if readonly_blocked:

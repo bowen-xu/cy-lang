@@ -95,7 +95,9 @@ class RefAndIteratorValues:
                 invalid.append(member)
         if invalid:
             raise TypeFlowError(
-                f"deref is not valid for possible type(s): {', '.join(str(item) for item in sorted(invalid))}"
+                "deref is not valid for possible type(s): "
+                +
+                f"{', '.join(str(item) for item in sorted(invalid))}"
             )
         value = AbstractValue.from_type_set(
             result,
@@ -389,7 +391,9 @@ class RefAndIteratorValues:
                     )
         if invalid:
             raise TypeFlowError(
-                f"for-loop iterable has non-iterable possible type(s): {', '.join(str(item) for item in sorted(invalid))}"
+                "for-loop iterable has non-iterable possible type(s): "
+                +
+                f"{', '.join(str(item) for item in sorted(invalid))}"
             )
         return element_set if not element_set.is_bottom else TypeSet.top()
 

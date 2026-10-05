@@ -327,7 +327,9 @@ class AllocationCalls:
             )
         if invalid:
             raise TypeFlowError(
-                f"alloc(...) expects type object, got {', '.join(str(item) for item in sorted(invalid))}"
+                "alloc(...) expects type object, got "
+                +
+                f"{', '.join(str(item) for item in sorted(invalid))}"
             )
         return result
 
@@ -406,7 +408,9 @@ class AllocationCalls:
         ]
         if invalid:
             raise TypeFlowError(
-                f"dealloc(...) expects ref or uref, got {', '.join(str(item) for item in sorted(invalid))}"
+                "dealloc(...) expects ref or uref, got "
+                +
+                f"{', '.join(str(item) for item in sorted(invalid))}"
             )
         return AbstractValue.of_type("NoneType", origin="dealloc")
 

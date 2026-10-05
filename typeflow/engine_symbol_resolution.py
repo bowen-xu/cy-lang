@@ -655,7 +655,9 @@ class SymbolResolution:
                 if missing:
                     missing_names = ", ".join(missing)
                     raise TypeFlowError(
-                        f"vref target '{inner}' is not closed; missing associated type binding(s): {missing_names}"
+                        f"vref target '{inner}' is not closed; missing "
+                        +
+                        f"associated type binding(s): {missing_names}"
                     )
 
     def _check_type_annotation_visible(

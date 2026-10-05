@@ -4310,3 +4310,10 @@ tools gate Ruff/BasedPyright `0/0/0`，相关 gate 精准回归 `9 passed / 52 s
 `0 errors / 0 warnings / 0 notes`，TypeFlow 全量单元 `2129 passed / 383 subtests`；全仓 strict 最新快照为 `497` 条，
 全部是 `line-too-long`。三大 composition root 完整 session/collaborator 迁移、`cyc/` 全量类型债务和 PRE-013 最终门禁
 仍未完成。
+
+### 2026-10-05 PRE-001 strict line-width closure
+
+审计器对代码前缀不超过 100、窄化且有中文原因的工具忽略指令采用不可拆分内容例外；宽泛或无原因的 ignore 仍严格报错。
+另将剩余真实超长诊断字符串拆为显式拼接，未改变推导结果、错误文案、gate schema 或 ABI。审计器单测 `12 passed`，
+全仓 strict `1008 modules / 0 findings`；TypeFlow compileall、Ruff、BasedPyright `0/0/0`，完整 TypeFlow
+`2129 passed / 383 subtests`。三大 composition root 完整迁移、`cyc/` 结构债务及 PRE-013 最终运行时门禁仍未完成。

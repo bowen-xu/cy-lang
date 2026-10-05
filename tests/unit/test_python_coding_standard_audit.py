@@ -242,6 +242,42 @@ class PythonCodingStandardAuditTests(unittest.TestCase):
             )
             self.assertEqual(1, findings[("broad-tool-ignore", "type: ignore")])
 
+    def test_line_width_exempts_only_justified_narrow_tool_directives(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            module_path = root / "cyc" / "codegen" / "sample.py"
+            module_path.parent.mkdir(parents=True)
+            directive_only_overflow = (
+                "_value = target._private_member_with_a_really_long_name_for_contract_testing  "
+                "# pyright: ignore[reportPrivateUsage] 跨模块测试合同"
+            )
+            overlong_code_prefix = (
+                "_other = "
+                + "a" * 100
+                + "  # pyright: ignore[reportPrivateUsage] 跨模块测试合同"
+            )
+            self.assertGreater(len(directive_only_overflow), 100)
+            self.assertGreater(len(overlong_code_prefix.split("#", maxsplit=1)[0]), 100)
+            _ = module_path.write_text(
+                _source_lines(
+                    '"""示例。"""',
+                    "__all__: list[str] = []",
+                    directive_only_overflow,
+                    overlong_code_prefix,
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+
+            result = audit_python_coding_standard(root)
+            line_width_counts = [
+                count
+                for finding, count in result.findings.items()
+                if finding.code == "line-too-long"
+            ]
+
+            self.assertEqual([1], line_width_counts)
+
     def test_policy_json_requires_positive_counts(self) -> None:
         payload = {
             "schema_version": 1,

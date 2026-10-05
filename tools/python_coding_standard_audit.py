@@ -209,10 +209,48 @@ def _line_width_findings(
     module: str,
     source: str,
 ) -> Counter[CodingStandardFinding]:
-    count = sum(len(line) > 100 for line in source.splitlines())
+    source_lines = source.splitlines()
+    tool_directive_exemptions = _tool_directive_width_exemptions(
+        source,
+        source_lines,
+    )
+    count = sum(
+        len(line) > 100 and line_number not in tool_directive_exemptions
+        for line_number, line in enumerate(source_lines, start=1)
+    )
     if not count:
         return Counter()
     return Counter({CodingStandardFinding("line-too-long", module, "<module>", ">100"): count})
+
+
+def _tool_directive_width_exemptions(
+    source: str,
+    source_lines: Sequence[str],
+) -> frozenset[int]:
+    """返回仅因合规工具指令超过行宽的行号。"""
+
+    exemptions: set[int] = set()
+    tokens = tokenize.generate_tokens(io.StringIO(source).readline)
+    for token in tokens:
+        if token.type != tokenize.COMMENT:
+            continue
+        match = _TOOL_IGNORE_PATTERN.search(token.string)
+        if match is None:
+            continue
+        line_number = token.start[0]
+        marker = _normalized_ignore_marker(match.group(0))
+        code_prefix = source_lines[line_number - 1][: token.start[1]].rstrip()
+        if (
+            len(code_prefix) <= 100
+            and not _tool_ignore_is_broad(marker, token.string)
+            and _tool_ignore_has_chinese_reason(
+                source_lines,
+                line_number=line_number,
+                comment=token.string,
+            )
+        ):
+            exemptions.add(line_number)
+    return frozenset(exemptions)
 
 
 def _policy_violations(

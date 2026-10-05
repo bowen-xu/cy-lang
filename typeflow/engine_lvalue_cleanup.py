@@ -639,7 +639,9 @@ class LvalueCleanup:
         if invalid:
             invalid_types = ", ".join(str(item) for item in sorted(invalid))
             raise TypeFlowError(
-                f"tuple-target {context} expects tuple[{arity}] element(s), got possible type(s): {invalid_types}"
+                f"tuple-target {context} expects tuple[{arity}] element(s), "
+                +
+                f"got possible type(s): {invalid_types}"
             )
         return tuple(result)
 

@@ -173,7 +173,8 @@ def validate_grapheme_break_tests(
             continue
         rendered = " ".join(f"{codepoint:04X}" for codepoint in case.codepoints)
         failures.append(
-            f"line {case.line_number}: expected {case.expected_cluster_count}, got {actual}: {rendered}"
+            f"line {case.line_number}: expected {case.expected_cluster_count}, "
+            f"got {actual}: {rendered}"
         )
     return failures
 

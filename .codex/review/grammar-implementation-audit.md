@@ -4771,3 +4771,8 @@ Ruff/BasedPyright `0/0/0`、精准回归 `9 passed / 52 subtests`；全仓 stric
 payload ownership、MIR/LLVM ABI 或 LLJIT/native IR 边界。compileall、Ruff、BasedPyright `0/0/0`，TypeFlow 全量
 单元 `2129 passed / 383 subtests`；全仓 strict 最新快照 `497` 条，全部为超长行。三大 composition root 完整解耦和
 最终全量门禁仍记录为未完成。
+
+2026-10-05 PRE-001 strict line-width closure：规范审计器现在仅豁免代码前缀不超过 100、窄化且有中文原因的工具指令，
+保留宽泛/无原因 ignore 的严格检查；剩余真实长字符串已拆分。审计器单测 `12 passed`，全仓 strict `1008 modules / 0 findings`，
+TypeFlow compileall/Ruff/BasedPyright `0/0/0`、全量单元 `2129 passed / 383 subtests`。该批次不改变语法单元、异常/cleanup、
+payload ownership、MIR/LLVM ABI 或 LLJIT/native IR；composition-root 解耦与最终全量门禁仍未完成。

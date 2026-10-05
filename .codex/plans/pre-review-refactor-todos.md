@@ -6667,3 +6667,8 @@ host-contract 赋值在 BasedPyright 中的注释归属；未改变推导、effe
 验证 compileall、Ruff、BasedPyright 均通过，TypeFlow 全量单元 `2129 passed / 383 subtests`；全仓 strict 最新快照为
 `497` 条发现，全部为 `line-too-long`。三大 composition root 完整 session/collaborator 迁移、`cyc/` 全量类型债务和
 PRE-013 最终门禁仍未完成。
+
+2026-10-05 PRE-001 strict line-width closure：审计器对“代码前缀不超过 100、窄化且有中文原因的 pyright/type ignore”
+工具指令采用不可拆分内容例外；宽泛或无原因的 ignore 仍严格报错。剩余 15 条真实超长字符串已按相邻表达式拆分，
+未改变诊断文案、推导结果或 gate schema。审计器单测 `12 passed`，全仓 strict `1008 modules / 0 findings`，
+TypeFlow compileall/Ruff/BasedPyright `0/0/0`，TypeFlow `2129 passed / 383 subtests`。宏观解耦与 PRE-013 运行时门禁仍待完成。
