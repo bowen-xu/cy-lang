@@ -99,6 +99,96 @@ class _SequenceAssignmentHost(Protocol):
     ) -> TypeEnv: ...
 
 
+def _apply_protocol_setitem_effects(
+    *,
+    receiver_expr: Expr,
+    receiver: AbstractValue,
+    index_expr: Expr,
+    index: AbstractValue,
+    value_expr: Expr,
+    value: AbstractValue,
+    env: TypeEnv,
+    dispatch_classes_for_type: Callable[[object], tuple[ClassDef, ...]],
+    lookup_methods: Callable[[ClassDef, str], tuple[FunctionDef, ...]],
+    prepare_method_call: Callable[
+        ...,
+        tuple[FunctionDef, AbstractValue, list[AbstractValue]] | None,
+    ],
+    apply_prepared_protocol_method_effects: Callable[..., TypeEnv],
+    assign_sequence_getitem_ref_return: Callable[..., TypeEnv],
+) -> TypeEnv:
+    """应用用户定义 sequence 协议的 set/get item 写回效果。"""
+
+    current = env
+    for receiver_type in receiver.type_set.members:
+        receiver_value = receiver.with_type_set(
+            TypeSet.of(receiver_type), origin="sequence __setitem__ receiver"
+        )
+        for class_def in dispatch_classes_for_type(receiver_type):
+            matched_setitem = False
+            for method in lookup_methods(class_def, "__setitem__"):
+                prepared = prepare_method_call(
+                    method,
+                    receiver_value,
+                    [index, value],
+                    (index_expr, value_expr),
+                    current,
+                    class_def=class_def,
+                )
+                if prepared is None:
+                    continue
+                matched_setitem = True
+                specialized, narrowed_receiver, narrowed_tail = prepared
+                current = apply_prepared_protocol_method_effects(
+                    class_def,
+                    specialized,
+                    [narrowed_receiver, *narrowed_tail],
+                    (receiver_expr, index_expr, value_expr),
+                    current,
+                    materialization_site=(
+                        f"setitem:{id(receiver_expr)}:{id(index_expr)}:{id(value_expr)}"
+                    ),
+                )
+            if matched_setitem:
+                continue
+            for method in lookup_methods(class_def, "__getitem__"):
+                prepared = prepare_method_call(
+                    method,
+                    receiver_value,
+                    [index],
+                    (index_expr,),
+                    current,
+                    class_def=class_def,
+                )
+                if prepared is None:
+                    continue
+                specialized, narrowed_receiver, narrowed_tail = prepared
+                call_args = [narrowed_receiver, *narrowed_tail]
+                call_exprs = (receiver_expr, index_expr)
+                current = apply_prepared_protocol_method_effects(
+                    class_def,
+                    specialized,
+                    call_args,
+                    call_exprs,
+                    current,
+                    materialization_site=(
+                        f"getitem:setitem:{id(receiver_expr)}:{id(index_expr)}"
+                    ),
+                )
+                current = assign_sequence_getitem_ref_return(
+                    class_def,
+                    specialized,
+                    call_args,
+                    call_exprs,
+                    value,
+                    current,
+                    materialization_site=(
+                        f"getitem:setitem:{id(receiver_expr)}:{id(index_expr)}"
+                    ),
+                )
+    return current
+
+
 class SequenceAssignment:
     """处理 sequence get/set item、mapped summary 和 lvalue 写入。"""
 
@@ -218,71 +308,20 @@ class SequenceAssignment:
                     receiver_expr, inner, index_expr, index, value_expr, value, current
                 )
                 continue
-            receiver_value = receiver.with_type_set(
-                TypeSet.of(receiver_type), origin="sequence __setitem__ receiver"
+            current = _apply_protocol_setitem_effects(
+                receiver_expr=receiver_expr,
+                receiver=receiver,
+                index_expr=index_expr,
+                index=index,
+                value_expr=value_expr,
+                value=value,
+                env=current,
+                dispatch_classes_for_type=dispatch_classes_for_type,
+                lookup_methods=lookup_methods,
+                prepare_method_call=prepare_method_call,
+                apply_prepared_protocol_method_effects=apply_prepared_protocol_method_effects,
+                assign_sequence_getitem_ref_return=assign_sequence_getitem_ref_return,
             )
-            for class_def in dispatch_classes_for_type(receiver_type):
-                matched_setitem = False
-                for method in lookup_methods(class_def, "__setitem__"):
-                    prepared = prepare_method_call(
-                        method,
-                        receiver_value,
-                        [index, value],
-                        (index_expr, value_expr),
-                        current,
-                        class_def=class_def,
-                    )
-                    if prepared is None:
-                        continue
-                    matched_setitem = True
-                    specialized, narrowed_receiver, narrowed_tail = prepared
-                    current = apply_prepared_protocol_method_effects(
-                        class_def,
-                        specialized,
-                        [narrowed_receiver, *narrowed_tail],
-                        (receiver_expr, index_expr, value_expr),
-                        current,
-                        materialization_site=(
-                            f"setitem:{id(receiver_expr)}:{id(index_expr)}:{id(value_expr)}"
-                        ),
-                    )
-                if matched_setitem:
-                    continue
-                for method in lookup_methods(class_def, "__getitem__"):
-                    prepared = prepare_method_call(
-                        method,
-                        receiver_value,
-                        [index],
-                        (index_expr,),
-                        current,
-                        class_def=class_def,
-                    )
-                    if prepared is None:
-                        continue
-                    specialized, narrowed_receiver, narrowed_tail = prepared
-                    call_args = [narrowed_receiver, *narrowed_tail]
-                    call_exprs = (receiver_expr, index_expr)
-                    current = apply_prepared_protocol_method_effects(
-                        class_def,
-                        specialized,
-                        call_args,
-                        call_exprs,
-                        current,
-                        materialization_site=(
-                            f"getitem:setitem:{id(receiver_expr)}:{id(index_expr)}"
-                        ),
-                    )
-                    current = assign_sequence_getitem_ref_return(
-                        class_def,
-                        specialized,
-                        call_args,
-                        call_exprs,
-                        value,
-                        current,
-                        materialization_site=(
-                            f"getitem:setitem:{id(receiver_expr)}:{id(index_expr)}"
-                        ),
-                    )
         return current
 
     def _assign_sequence_getitem_ref_return(

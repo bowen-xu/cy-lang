@@ -14,6 +14,8 @@
 
 > 追加快照（2026-10-05）：TypeFlow sequence setitem stop-prefix effect 已抽为显式 `_apply_protocol_setitem_stop_effects` 协作者，保留 `__setitem__`/`__getitem__` fallback、StopIteration 过滤、materialization site 与 env join；TypeFlow `2129 passed / 383 subtests`、compiler strict `613 modules / 0 findings`，改动待独立提交，整体待办仍为 `302 / 310`。
 
+> 追加快照（2026-10-05）：TypeFlow sequence assignment 的 protocol set/get 写回循环已抽为 `_apply_protocol_setitem_effects`，保留 `__setitem__` 优先、`__getitem__` ref-return 回写、materialization site 与 ref/top 分支；目标 compileall、Ruff、BasedPyright 通过，协议 assignment 精准回归 `2 passed`，TypeFlow `2129 passed / 383 subtests`，整体待办仍为 `302 / 310`。
+
 > 收口修正（2026-10-05）：调用展开计数器已改为显式 host collaborator，移除一处 pyright suppression；TypeFlow 方法依赖测试已对齐解耦后的非空图契约。两项精准回归 `12 passed / 42 subtests`，但最终全量门禁仍未完成。
 
 > MIR 批次进展（2026-10-05）：`MirLowerer` 已将四个已有 orchestrator 从兼容 mixin 继承链中提升为稳定协作者，root 仅保留显式 dispatch；MIR 全族 `281 passed / 247 subtests`，但 cleanup/EH/callable 等其余 lowering mixin 仍未完成全面迁移。

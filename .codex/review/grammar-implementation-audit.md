@@ -5,6 +5,11 @@
 - `typeflow/engine_slice_values.py` 将 sequence setitem 的用户协议处理抽为显式 `_apply_protocol_setitem_stop_effects` 协作者；保留 `__setitem__` 命中、`__getitem__` fallback、StopIteration 过滤、materialization site 字符串与环境合并顺序。
 - 目标 compileall、Ruff、BasedPyright 均通过，TypeFlow 单元回归 `2129 passed / 383 subtests`，compiler coding-standard strict `613 modules / 0 findings`；本批次不改变 sequence assignment、协议分派或 effect 传播语义，改动尚待独立提交。
 
+### 2026-10-05 PRE-010 TypeFlow sequence assignment protocol seam
+
+- `typeflow/engine_sequence_assignment.py` 将用户定义 `__setitem__`/`__getitem__` 的协议写回循环抽为 `_apply_protocol_setitem_effects`；facade 保留 builtin、top、ref-like 分支与协作者装配，保留 `__setitem__` 优先、getitem 返回引用的 summary 回写和 materialization site。
+- 目标 compileall、Ruff、BasedPyright 均通过，协议 assignment 精准回归 `2 passed`，TypeFlow 单元回归 `2129 passed / 383 subtests`；本批次不改变 sequence assignment、lvalue summary 或 TypeFlow effect 语义，改动尚待独立提交。
+
 ### 2026-10-05 PRE-004 dict-view cleanup seam
 
 - `cyc/mir/dict_views.py` 将循环栈 cleanup 返回值显式消费，并用命名区分不参与 lowering 的 view type 参数；保留 dict view 借用、ownership、callable metadata 与 loop merge 顺序。
