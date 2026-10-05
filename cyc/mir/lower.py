@@ -27,6 +27,8 @@ from cyc.hir.nodes import (
     HirDictType,
     HirExpression,
     HirFunction,
+    HirHasattr,
+    HirIsinstance,
     HirListType,
     HirParam,
     HirReturn,
@@ -35,6 +37,7 @@ from cyc.hir.nodes import (
     HirSubscript,
     HirTupleType,
     HirType,
+    HirTypeExpr,
     HirVarDecl,
 )
 from cyc.mir.array_membership import (
@@ -81,6 +84,7 @@ from cyc.mir.exceptions import ExceptionLoweringMixin
 from cyc.mir.expr_utils import ExpressionHelperMixin
 from cyc.mir.expression_calls import CallExpressionLoweringMixin
 from cyc.mir.expression_constructors import ConstructorExpressionLoweringMixin
+from cyc.mir.expression_host import ExpressionLoweringContext
 from cyc.mir.expressions import ExpressionLoweringMixin
 from cyc.mir.function_contract import (
     FunctionCaptureParameterModes,
@@ -125,7 +129,7 @@ from cyc.mir.membership import (
     lower_membership_expr,
     lower_positive_membership_expr,
 )
-from cyc.mir.reflection import ReflectionLoweringMixin
+from cyc.mir.reflection import ReflectionLoweringMixin, ReflectionLoweringOrchestrator
 from cyc.mir.sequence_membership import (
     SequenceMembershipLoweringHost,
     lower_sequence_protocol_membership,
@@ -184,6 +188,7 @@ class MirLowerer(
     _list_membership_orchestrator: ListMembershipLoweringOrchestrator
     _dict_view_membership_orchestrator: DictViewMembershipLoweringOrchestrator
     _tuple_orchestrator: TupleLoweringOrchestrator
+    _reflection_orchestrator: ReflectionLoweringOrchestrator
 
     def _lower_array_membership(
         self,
@@ -308,6 +313,30 @@ class MirLowerer(
         """通过显式 tuple collaborator lower dynamic lvalue subscript。"""
 
         return self._tuple_orchestrator.lower_dynamic_subscript_addr(expr, tuple_type)
+
+    @override
+    def _lower_isinstance_expr(
+        self, expr: HirIsinstance
+    ) -> tuple[MirVar, HirType | None]:
+        """通过显式 reflection collaborator lower ``isinstance``。"""
+
+        return self._reflection_orchestrator.lower_isinstance_expr(expr)
+
+    @override
+    def _lower_type_expr(
+        self, expr: HirTypeExpr
+    ) -> tuple[MirVar, HirType | None]:
+        """通过显式 reflection collaborator lower ``type``。"""
+
+        return self._reflection_orchestrator.lower_type_expr(expr)
+
+    @override
+    def _lower_hasattr_expr(
+        self, expr: HirHasattr
+    ) -> tuple[MirVar, HirType | None]:
+        """通过显式 reflection collaborator lower ``hasattr``。"""
+
+        return self._reflection_orchestrator.lower_hasattr_expr(expr)
 
     @override
     def _tuple_elem_addr(
@@ -660,6 +689,9 @@ class MirLowerer(
         )
         self._tuple_orchestrator = TupleLoweringOrchestrator(
             cast(TupleLoweringHost, cast(object, self))
+        )
+        self._reflection_orchestrator = ReflectionLoweringOrchestrator(
+            cast(ExpressionLoweringContext, cast(object, self))
         )
         # HIR 已完成语义解析后 effect 不再变化；按 function identity 缓存根查询，
         # 避免 eligibility 与各 lowering consumer 重复遍历同一调用图。

@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from abc import ABC
-from typing import TYPE_CHECKING, override
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, overload, override
 
 from cyc.exceptions import BUILTIN_EXCEPTIONS
 from cyc.hir.nodes import (
@@ -13,6 +14,7 @@ from cyc.hir.nodes import (
     HirIsinstance,
     HirNameRef,
     HirPrimitiveType,
+    HirProtocol,
     HirType,
     HirTypeExpr,
     HirUnresolvedType,
@@ -21,18 +23,23 @@ from cyc.hir.nodes import (
     HirVrefType,
     PrimitiveKind,
 )
+from cyc.mir.exception_abi import ExceptionObjectSlots
 from cyc.mir.expression_contract import ExpressionLoweringResult
 from cyc.mir.expression_host import ExpressionLoweringContext
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 if TYPE_CHECKING:
     _ExpressionLoweringHostBase = ExpressionLoweringContext
+    from cyc.mir.ir import MirBasicBlock, MirFunction
 else:
 
     class _ExpressionLoweringHostBase:
         pass
 
-__all__: list[str] = ["ReflectionLoweringMixin"]
+__all__: list[str] = [
+    "ReflectionLoweringMixin",
+    "ReflectionLoweringOrchestrator",
+]
 
 
 class ReflectionLoweringMixin(_ExpressionLoweringHostBase, ABC):
@@ -400,3 +407,156 @@ class ReflectionLoweringMixin(_ExpressionLoweringHostBase, ABC):
             self._type_id(HirUnresolvedType(name=class_name))
             for class_name in self._runtime_protocol_class_names(target_type)
         ]
+
+
+@dataclass(slots=True)
+class ReflectionLoweringOrchestrator(ReflectionLoweringMixin):
+    """以显式 host 合约承载 reflection lowering，隔离 composition root。"""
+
+    host: ExpressionLoweringContext
+
+    def lower_isinstance_expr(self, expr: HirIsinstance) -> ExpressionLoweringResult:
+        return self._lower_isinstance_expr(expr)
+
+    def lower_type_expr(self, expr: HirTypeExpr) -> ExpressionLoweringResult:
+        return self._lower_type_expr(expr)
+
+    def lower_hasattr_expr(self, expr: HirHasattr) -> ExpressionLoweringResult:
+        return self._lower_hasattr_expr(expr)
+
+    @property
+    @override
+    def _current_func(self) -> MirFunction:
+        return self.host._current_func
+
+    @_current_func.setter
+    def _current_func(self, value: MirFunction) -> None:
+        self.host._current_func = value
+
+    @property
+    @override
+    def _current_block(self) -> MirBasicBlock:
+        return self.host._current_block
+
+    @_current_block.setter
+    def _current_block(self, value: MirBasicBlock) -> None:
+        self.host._current_block = value
+
+    @property
+    @override
+    def _class_fields(self) -> dict[str, dict[str, int]]:
+        return self.host._class_fields
+
+    @_class_fields.setter
+    def _class_fields(self, value: dict[str, dict[str, int]]) -> None:
+        self.host._class_fields = value
+
+    @property
+    @override
+    def _classes(self) -> dict[str, HirClass]:
+        return self.host._classes
+
+    @_classes.setter
+    def _classes(self, value: dict[str, HirClass]) -> None:
+        self.host._classes = value
+
+    @property
+    @override
+    def _protocols(self) -> dict[str, HirProtocol]:
+        return self.host._protocols
+
+    @_protocols.setter
+    def _protocols(self, value: dict[str, HirProtocol]) -> None:
+        self.host._protocols = value
+
+    @overload
+    def _canonical_type(self, typ: None) -> None: ...
+
+    @overload
+    def _canonical_type(self, typ: HirType) -> HirType: ...
+
+    @override
+    def _canonical_type(self, typ: HirType | None) -> HirType | None:
+        return self.host._canonical_type(typ)
+
+    @override
+    def _lower_expr(self, expression: HirExpression) -> ExpressionLoweringResult:
+        return self.host._lower_expr(expression)
+
+    @override
+    def _lower_lvalue_addr(self, expression: HirExpression) -> MirVar:
+        return self.host._lower_lvalue_addr(expression)
+
+    @override
+    def _is_lowerable_lvalue_expr(self, expression: HirExpression) -> bool:
+        return self.host._is_lowerable_lvalue_expr(expression)
+
+    @override
+    def _runtime_type_id(self, typ: HirType | None) -> int:
+        return self.host._runtime_type_id(typ)
+
+    @override
+    def _type_id(self, typ: HirType | None) -> int:
+        return self.host._type_id(typ)
+
+    @override
+    def _type_matches(self, actual: HirType | None, expected: HirType | None) -> bool:
+        return self.host._type_matches(actual, expected)
+
+    @override
+    def _type_has_member(self, typ: HirType | None, member_name: str) -> bool:
+        return self.host._type_has_member(typ, member_name)
+
+    @override
+    def _protocol_type_name(self, typ: HirType | None) -> str | None:
+        return self.host._protocol_type_name(typ)
+
+    @override
+    def _runtime_protocol_class_names(self, protocol_type: HirType | None) -> list[str]:
+        return self.host._runtime_protocol_class_names(protocol_type)
+
+    @override
+    def _is_runtime_class_interface_type(self, typ: HirType | None) -> bool:
+        return self.host._is_runtime_class_interface_type(typ)
+
+    @override
+    def _is_runtime_class_type(self, typ: HirType | None) -> bool:
+        return self.host._is_runtime_class_type(typ)
+
+    @override
+    def _runtime_class_interface_class_names(self, interface_type: HirType | None) -> list[str]:
+        return self.host._runtime_class_interface_class_names(interface_type)
+
+    @override
+    def _is_subclass_name(self, cls_name: str, base_name: str) -> bool:
+        return self.host._is_subclass_name(cls_name, base_name)
+
+    @override
+    def _variant_member_indexes(
+        self, variant_type: HirVariantType, target_type: HirType
+    ) -> list[int]:
+        return self.host._variant_member_indexes(variant_type, target_type)
+
+    @override
+    def _exception_slots_for_binding(
+        self, declaration: HirVarDecl | None
+    ) -> ExceptionObjectSlots | None:
+        return self.host._exception_slots_for_binding(declaration)
+
+    @override
+    def _except_match_var(self, exc_type_value: MirVar, caught_name: str) -> MirVar:
+        return self.host._except_match_var(exc_type_value, caught_name)
+
+    @override
+    def _load_exception_record_field(
+        self, record_addr: MirVar, field_name: str, name: str
+    ) -> MirVar:
+        return self.host._load_exception_record_field(record_addr, field_name, name)
+
+    @override
+    def _lower_record_temp_addr(self, expr: HirExpression) -> MirVar:
+        return self.host._lower_record_temp_addr(expr)
+
+    @override
+    def _load_int64(self, slot: MirVar, prefix: str) -> MirVar:
+        return self.host._load_int64(slot, prefix)
