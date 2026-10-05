@@ -6126,3 +6126,10 @@ tuple、dict/view 与 range 投影分别迁为 `_static_tuple_iterable_entries`�
 fail-closed、tuple/runtime constant、dict item ownership metadata 与 range 边界语义。compileall、Ruff、目标
 BasedPyright `0 errors / 0 warnings / 0 notes` 与完整 TypeFlow `2129 passed / 383 subtests` 通过；PRE-010
 summary/builtin 剩余大方法和 composition-root 解耦仍未完成。
+
+2026-10-05 PRE-010 TypeFlow lazy iterator consumption：将 `_apply_lazy_iterator_static_consumption_effect` 的
+StopIteration-only 分支与普通 effect 批次应用分别迁为 `_apply_lazy_iterator_stop_only_effect` 和
+`_apply_lazy_iterator_effect_batches`，入口仅负责 callback 绑定、空 effect 处理和模式分派；保持 pending/stop
+arg groups 顺序、reachable branch join、source 传播与 stop-only 语义。compileall、Ruff、目标 BasedPyright
+`0 errors / 0 warnings / 0 notes`（文件既有 contract warning 保持不变）与完整 TypeFlow `2129 passed / 383 subtests`
+通过；PRE-010 summary/builtin 剩余大方法和 composition-root 解耦仍未完成。

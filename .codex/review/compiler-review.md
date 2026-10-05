@@ -3576,3 +3576,11 @@ BasedPyright `0 errors / 0 warnings / 0 notes`，完整 TypeFlow `2129 passed / 
 fail-closed、tuple/runtime constant、dict item ownership metadata 与 range 边界保持不变。compileall、Ruff、目标
 BasedPyright `0 errors / 0 warnings / 0 notes`，完整 TypeFlow `2129 passed / 383 subtests`；其余 summary/builtin
 长方法与 composition-root/session 解耦仍未关闭。
+
+### 2026-10-05 TypeFlow lazy iterator consumption
+
+`engine_lazy_iterator_callbacks.py::_apply_lazy_iterator_static_consumption_effect` 已将 StopIteration-only 分支和
+普通批次 effect 分别提取为显式 helper，入口只保留 callback 绑定、空 effect 判定及模式分派。pending/stop arg
+groups 顺序、reachable branch join、source 传播与 stop-only 语义保持不变。compileall、Ruff、目标 BasedPyright
+无新增错误，完整 TypeFlow `2129 passed / 383 subtests`；剩余 summary/builtin 长方法和 composition-root/session
+解耦仍未关闭。

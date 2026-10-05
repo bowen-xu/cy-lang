@@ -4194,3 +4194,9 @@ iterable-to-list builtin 的静态 entries、sized-iterable fallback、reversed/
 负责，原入口仅做类型分派；entry 数量上限、动态删除 marker、runtime tuple constant、dict item ownership 与
 range 边界行为保持一致。compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes` 与 TypeFlow
 `2129 passed / 383 subtests` 通过。该批次不代表 TypeFlow 全部大方法或三大 composition root 已完成。
+
+### 2026-10-05 TypeFlow lazy iterator consumption
+
+lazy iterator 静态消费入口已按 StopIteration-only 与普通批次应用拆分为两个显式职责 helper；保留 pending/stop
+参数组顺序、分支可达性 join、source 传播和 stop-only 行为。compileall、Ruff、BasedPyright 无新增错误，TypeFlow
+`2129 passed / 383 subtests` 通过；该批次不代表 TypeFlow 全部大方法或三大 composition root 已完成。
