@@ -6195,6 +6195,12 @@ BasedPyright `0 errors / 0 warnings / 0 notes`、compiler strict `613 modules / 
 定义行并保留中文原因，修复全量 `basedpyright tools` 的 2 条 warning；目标 compileall、Ruff、BasedPyright 全绿，gate seam
 精准回归 `10 passed / 63 subtests`，提交 `a3f42a6d`。
 
+2026-10-05 PRE-002 HIR semantic-root typing boundary：`modules.py` 通过窄 factory 集中构造由 Protocol fragments 组合的
+`NameResolver`/`TypeInferrer` root，保留运行时 MRO，同时将 import module 列表显式标注为 `HirModule` 并消费清理返回值；
+消除该入口的 4 个 `reportAbstractUsage` errors 与 Unknown warnings。compiler coding-standard `613 modules / 0 findings`，
+目标 BasedPyright `0 errors / 0 warnings / 0 notes`，HIR/module structure 回归 `30 passed / 62 subtests`，提交 `f868f36c`。
+`cyc/` 其余 feature-family signature/Unknown 债务仍未完成。
+
 2026-10-05 PRE-010 TypeFlow type-object identity refinement：将 `_refine_type_object_identity_condition` 的 FieldAccess、
 IndexAccess、Deref、Name 四类 subject 分支迁入 `_refine_type_object_identity_subject`；保留左右 operand target 解析、
 `is`/`is not` 分支交换与初始化错误语义。目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，

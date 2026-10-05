@@ -3879,6 +3879,14 @@ initialization 与 lvalue 回归合计 `2147 passed / 587 subtests`；tools 全�
 BasedPyright 将同一 suppression 判为 unnecessary。目标 compileall、Ruff、BasedPyright 全绿，gate seam 精准回归
 `10 passed / 63 subtests`，提交 `a3f42a6d`。
 
+### 2026-10-05 PRE-002 HIR semantic-root typing boundary
+
+`cyc/hir/modules.py` 新增窄 factory，集中表达由 Protocol fragment 组合的 `NameResolver`/`TypeInferrer` root；这避免在
+四个入口点重复触发 `reportAbstractUsage`，不改变运行时 MRO 或错误处理顺序。同时为 imported module 聚合列表补齐
+`list[HirModule]` 边界并显式消费 cache cleanup 返回值。目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，
+compiler coding-standard `613 modules / 0 findings`，HIR/module structure 回归 `30 passed / 62 subtests`，提交 `f868f36c`。
+该批次只收口 semantic root 入口，`cyc/` 全仓签名/Unknown 债务继续列为未完成。
+
 ### 2026-10-05 PRE-010 TypeFlow summary/builtin long-method closure
 
 对 `typeflow` 中 summary/builtin/method/call/StopIteration 相关路径重新执行 AST 长函数审计；超过 100 行的剩余函数仅为

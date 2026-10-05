@@ -4465,6 +4465,11 @@ BasedPyright 和最终 PRE-013 长测仍保持未完成状态。
 说明移到定义行；行为和 gate source 读取契约不变。compileall、Ruff、BasedPyright 全绿，精准回归 `10 passed / 63 subtests`，
 提交 `a3f42a6d`。
 
+2026-10-05 PRE-002 HIR semantic-root typing boundary：`modules.py` 以窄 factory 记录 Protocol-composed
+`NameResolver`/`TypeInferrer` 的运行时 root，并将 imported module 聚合显式收窄为 `HirModule`；消除该入口的抽象类和
+Unknown 诊断，不改变 name/type inference 顺序。compiler coding-standard `613 modules / 0 findings`，目标 BasedPyright
+全绿，HIR/module structure 回归 `30 passed / 62 subtests`，提交 `f868f36c`；`cyc/` 其余类型债务仍未完成。
+
 2026-10-05 PRE-010 TypeFlow summary/builtin long-method closure：重新审计 summary/builtin/method/call/StopIteration
 相关模块后，未发现未拆分的多职责长总控；剩余超过 100 行函数均为已有单一职责 helper。TypeFlow 全量回归 `2147 passed /
 587 subtests`，该宏观长方法项已收口；composition-root 与全仓 BasedPyright 继续列为未完成。
