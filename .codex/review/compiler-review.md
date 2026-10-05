@@ -4324,3 +4324,9 @@ tools gate Ruff/BasedPyright `0/0/0`，相关 gate 精准回归 `9 passed / 52 s
 和 dict-view step 的显式 forwarding。未改变 tuple membership、match 条件、dict-view scan、ownership 或 MIR ABI。目标
 Ruff、BasedPyright、compileall 通过；container + exception ABI 集成 `133 passed / 4 subtests`。完整 MirLowerer session/
 collaborator 迁移与 PRE-013 最终门禁仍未完成。
+
+### 2026-10-05 PRE-013 relevant regression snapshot
+
+静态 compileall、dependency/feature/ownership gate 均通过；相关 MIR EH、exception、container、vref、ABI 与 LLJIT backend
+回归 `1090 passed / 146 subtests`。全量 `tests/unit` 收集到 `4580` 项，但直接运行长期无输出后中止，因此不宣称
+全量 unit 全绿；三大 composition root 完整迁移与最终长测仍保持未完成状态。

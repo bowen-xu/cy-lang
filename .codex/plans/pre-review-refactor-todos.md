@@ -6678,3 +6678,7 @@ TypeFlow compileall/Ruff/BasedPyright `0/0/0`，TypeFlow `2129 passed / 383 subt
 dict-view `_lower_dict_view_step` 的窄转口；已由 `MirLowerer`/`DictViewMembershipLoweringOrchestrator` 显式转发，未改变
 tuple membership、match 条件、dict-view scan、ownership 或 MIR ABI。相关静态检查通过，container + exception ABI 集成
 `133 passed / 4 subtests`。
+
+2026-10-05 PRE-013 relevant regression snapshot：静态 compileall、dependency/feature/ownership gate 均通过；相关 MIR EH、
+exception、container、vref、ABI 与 LLJIT backend 回归 `1090 passed / 146 subtests`。全量 `tests/unit` 收集到 `4580` 项，
+直接运行长期无输出后中止，故仍记录为未完成长测，不宣称全量 unit 全绿。

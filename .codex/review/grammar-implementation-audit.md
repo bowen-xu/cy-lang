@@ -4781,3 +4781,7 @@ payload ownership、MIR/LLVM ABI 或 LLJIT/native IR；composition-root 解耦�
 以及 dict-view membership 的 step block 转口；该修复保持语法单元职责边界、cleanup/ownership、MIR/LLVM ABI 和
 LLJIT/native IR 不变。静态检查通过，container + exception ABI 集成 `133 passed / 4 subtests`；完整 composition-root
 session/collaborator 迁移和最终全量门禁仍记录为未完成。
+
+2026-10-05 PRE-013 relevant regression snapshot：compileall、dependency/feature/ownership gate 均通过，MIR EH、exception、
+container、vref、ABI 与 LLJIT backend 回归 `1090 passed / 146 subtests`；全量 unit 收集 `4580` 项但因长期无输出而中止，
+未将其误报为全绿。该证据不改变 composition-root/session 与最终长测的未完成状态。
