@@ -4124,3 +4124,7 @@ compileall、compiler strict 与 gate 精准回归通过，全仓 strict 当前 
 ### 2026-10-05 TypeFlow string collection dispatch
 
 字符串 collection method 的 split/rsplit、splitlines、partition/rpartition、join 分支已迁为独立职责 helper，总入口仅做顺序分派；保留静态结果、容器 allocation site、参数约束和 unknown/fail-closed 语义。目标 compileall/Ruff/BasedPyright 0/0、精准回归 `9 passed`；全手写 strict 当前 `4684` 条，剩余均为 `line-too-long`。
+
+### 2026-10-05 TypeFlow builtin call effects dispatch
+
+普通 builtin/dunder/bool reduction 与 iterable consumption/dealloc effects 已从单一入口拆为两个职责 helper，保持 fallback、stop-iteration-only、summary 与 ownership cleanup 顺序。目标 compileall/Ruff/BasedPyright `0 errors`、完整 TypeFlow `2129 passed / 383 subtests`；全手写 strict 当前 `4684` 条，剩余均为 `line-too-long`。

@@ -83,6 +83,8 @@ class _BuiltinCallEffectsHost(Protocol):
     _dunder_backed_builtin_value_may_raise_stop_iteration: Callable[..., bool]
     _apply_call_effects: Callable[..., TypeEnv]
     _apply_builtin_call_effects: Callable[..., TypeEnv | None]
+    _apply_builtin_named_effects: Callable[..., TypeEnv | None]
+    _apply_builtin_cleanup_effects: Callable[..., TypeEnv | None]
     _apply_print_call_effects: Callable[..., TypeEnv]
 
 
@@ -185,21 +187,49 @@ class BuiltinCallEffects:
         call_site: str | None = None,
         stop_iteration_only: bool = False,
     ) -> TypeEnv | None:
-        apply_sequence_len_effects = self._apply_sequence_len_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        read_ref_like_value = self._read_ref_like_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_iterator_next_effects = self._apply_iterator_next_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_print_call_effects = self._apply_print_call_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        dunder_backed_builtin_method_name = self._dunder_backed_builtin_method_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_dunder_backed_builtin_call_effects = self._apply_dunder_backed_builtin_call_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_sorted_builtin_call_effects = self._apply_sorted_builtin_call_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_min_max_builtin_call_effects = self._apply_min_max_builtin_call_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        zip_call_parts = self._zip_call_parts  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_bool_like_value_effects = self._apply_bool_like_value_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_iterable_bool_reduction_effects = self._apply_iterable_bool_reduction_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        builtin_consumed_iterable_indices = self._builtin_consumed_iterable_indices  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_consumed_builtin_call_effects = self._apply_consumed_builtin_call_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        mark_param_child_delete_fact = self._mark_param_child_delete_fact  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        mark_region_deleted = self._mark_region_deleted  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_named = self._apply_builtin_named_effects  # pyright: ignore[reportPrivateUsage] 跨 host
+        named = apply_named(
+            name,
+            arg_exprs,
+            args,
+            env,
+            call_site=call_site,
+            stop_iteration_only=stop_iteration_only,
+        )
+        if named is not None:
+            return named
+        apply_cleanup = self._apply_builtin_cleanup_effects  # pyright: ignore[reportPrivateUsage] 跨 host
+        return apply_cleanup(
+            name,
+            arg_exprs,
+            args,
+            env,
+            stop_iteration_only=stop_iteration_only,
+        )
+
+    def _apply_builtin_named_effects(
+        self: _BuiltinCallEffectsHost,
+        name: str,
+        arg_exprs: tuple[Expr, ...],
+        args: list[AbstractValue],
+        env: TypeEnv,
+        *,
+        call_site: str | None,
+        stop_iteration_only: bool,
+    ) -> TypeEnv | None:
+        """应用普通 builtin、dunder 和 bool-reduction effects。"""
+
+        apply_sequence_len_effects = self._apply_sequence_len_effects  # pyright: ignore[reportPrivateUsage] 跨 host
+        read_ref_like_value = self._read_ref_like_value  # pyright: ignore[reportPrivateUsage] 跨 host
+        apply_iterator_next_effects = self._apply_iterator_next_effects  # pyright: ignore[reportPrivateUsage] 跨 host
+        apply_print_call_effects = self._apply_print_call_effects  # pyright: ignore[reportPrivateUsage] 跨 host
+        dunder_name = self._dunder_backed_builtin_method_name  # pyright: ignore[reportPrivateUsage] 跨 host
+        apply_dunder = self._apply_dunder_backed_builtin_call_effects  # pyright: ignore[reportPrivateUsage] 跨 host
+        apply_sorted = self._apply_sorted_builtin_call_effects  # pyright: ignore[reportPrivateUsage] 跨 host
+        apply_min_max = self._apply_min_max_builtin_call_effects  # pyright: ignore[reportPrivateUsage] 跨 host
+        zip_call_parts = self._zip_call_parts  # pyright: ignore[reportPrivateUsage] 跨 host
+        apply_bool = self._apply_bool_like_value_effects  # pyright: ignore[reportPrivateUsage] 跨 host
+        apply_reduction = self._apply_iterable_bool_reduction_effects  # pyright: ignore[reportPrivateUsage] 跨 host
         if name == "len":
             if len(args) == 1 and arg_exprs:
                 return apply_sequence_len_effects(
@@ -212,10 +242,7 @@ class BuiltinCallEffects:
         if name == "next":
             if len(args) in {1, 2} and arg_exprs:
                 return apply_iterator_next_effects(
-                    arg_exprs[0],
-                    args[0],
-                    env,
-                    stop_iteration_only=stop_iteration_only,
+                    arg_exprs[0], args[0], env, stop_iteration_only=stop_iteration_only
                 )
             return env
         if name == "print":
@@ -226,8 +253,8 @@ class BuiltinCallEffects:
                 call_site=call_site,
                 stop_iteration_only=stop_iteration_only,
             )
-        if dunder_backed_builtin_method_name(name) is not None:
-            return apply_dunder_backed_builtin_call_effects(
+        if dunder_name(name) is not None:
+            return apply_dunder(
                 name,
                 arg_exprs,
                 args,
@@ -236,19 +263,21 @@ class BuiltinCallEffects:
                 stop_iteration_only=stop_iteration_only,
             )
         if name == "sorted":
-            return apply_sorted_builtin_call_effects(
-                arg_exprs, args, env, stop_iteration_only=stop_iteration_only
-            )
+            return apply_sorted(arg_exprs, args, env, stop_iteration_only=stop_iteration_only)
         if name in {"min", "max"}:
-            return apply_min_max_builtin_call_effects(
-                name, arg_exprs, args, env, stop_iteration_only=stop_iteration_only
+            return apply_min_max(
+                name,
+                arg_exprs,
+                args,
+                env,
+                stop_iteration_only=stop_iteration_only,
             )
         if name == "zip":
             _, strict = zip_call_parts(args)
             if strict is None:
                 return env
             strict_expr = arg_exprs[-1] if arg_exprs else Literal(0)
-            return apply_bool_like_value_effects(
+            return apply_bool(
                 strict_expr,
                 strict,
                 env,
@@ -256,17 +285,34 @@ class BuiltinCallEffects:
                 stop_iteration_only=stop_iteration_only,
             )
         if name in {"all", "any"} and len(args) == 1 and arg_exprs:
-            return apply_iterable_bool_reduction_effects(
+            return apply_reduction(
                 name,
                 arg_exprs[0],
                 read_ref_like_value(args[0], env),
                 env,
                 stop_iteration_only=stop_iteration_only,
             )
-        consumed_indices = builtin_consumed_iterable_indices(name, args)
-        if consumed_indices:
-            return apply_consumed_builtin_call_effects(
-                consumed_indices,
+        return None
+
+    def _apply_builtin_cleanup_effects(
+        self: _BuiltinCallEffectsHost,
+        name: str,
+        arg_exprs: tuple[Expr, ...],
+        args: list[AbstractValue],
+        env: TypeEnv,
+        *,
+        stop_iteration_only: bool,
+    ) -> TypeEnv | None:
+        """应用 iterable consumption 与 dealloc cleanup effects。"""
+
+        consumed_indices = self._builtin_consumed_iterable_indices  # pyright: ignore[reportPrivateUsage] 跨 host
+        apply_consumed = self._apply_consumed_builtin_call_effects  # pyright: ignore[reportPrivateUsage] 跨 host
+        mark_param_delete = self._mark_param_child_delete_fact  # pyright: ignore[reportPrivateUsage] 跨 host
+        mark_region = self._mark_region_deleted  # pyright: ignore[reportPrivateUsage] 跨 host
+        consumed = consumed_indices(name, args)
+        if consumed:
+            return apply_consumed(
+                consumed,
                 arg_exprs,
                 args,
                 env,
@@ -277,10 +323,8 @@ class BuiltinCallEffects:
         if len(args) != 1 or len(arg_exprs) != 1:
             return env
         value = args[0]
-        current = mark_param_child_delete_fact(arg_exprs[0], env)
-        if not value.object_ids:
-            return current
-        return mark_region_deleted(value, current)
+        current = mark_param_delete(arg_exprs[0], env)
+        return current if not value.object_ids else mark_region(value, current)
 
     def _apply_sorted_builtin_call_effects(
         self: _BuiltinCallEffectsHost,
