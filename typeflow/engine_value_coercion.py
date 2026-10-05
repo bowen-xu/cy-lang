@@ -46,7 +46,9 @@ class _ValueCoercionHost(Protocol):
         allow_storage_container_variance: bool = False,
     ) -> bool: ...
 
-    def _lookup_class_by_name(self, name: str, module: str | None = None) -> ClassDef | None: ...
+    def _lookup_class_by_name(
+        self, name: str, module: str | None = None
+    ) -> ClassDef | None: ...
 
     def _class_mro(
         self, class_def: ClassDef, stack: tuple[str, ...] = ()
@@ -89,7 +91,9 @@ class _ValueCoercionHost(Protocol):
         allow_storage_container_variance: bool = False,
     ) -> bool: ...
 
-    def _type_equivalent_for_overlap(self, left_type: TypeKey, right_type: TypeKey) -> bool: ...
+    def _type_equivalent_for_overlap(
+        self, left_type: TypeKey, right_type: TypeKey
+    ) -> bool: ...
 
     def _type_object_storage_coercion_preserves_witness(
         self, actual: TypeSet, expected_members: tuple[TypeKey, ...]
@@ -99,9 +103,13 @@ class _ValueCoercionHost(Protocol):
         self, actual_target: TypeKey, expected_target: TypeKey
     ) -> bool: ...
 
-    def _callable_id_assignable_to_type(self, callable_id: str, expected_type: TypeKey) -> bool: ...
+    def _callable_id_assignable_to_type(
+        self, callable_id: str, expected_type: TypeKey
+    ) -> bool: ...
 
-    def _abstract_value_for_callable_param_type(self, param_type: TypeKey) -> AbstractValue: ...
+    def _abstract_value_for_callable_param_type(
+        self, param_type: TypeKey
+    ) -> AbstractValue: ...
 
     def _coerce_numeric_literal_to_declared_primitive(
         self, expected_members: tuple[TypeKey, ...], actual: AbstractValue
@@ -126,7 +134,10 @@ class ValueCoercion:
         if len(expected_members) != 1:
             return None
         expected_type = expected_members[0]
-        if expected_type.kind not in {TypeKind.LIST, TypeKind.ILIST} or not expected_type.args:
+        if (
+            expected_type.kind not in {TypeKind.LIST, TypeKind.ILIST}
+            or not expected_type.args
+        ):
             return None
         if actual.type_set.is_top or actual.type_set.is_bottom:
             return None
@@ -168,7 +179,11 @@ class ValueCoercion:
             # 跨职责 host contract。
             self._class_name_matches  # pyright: ignore[reportPrivateUsage]
         )
-        if actual_type.kind != expected_type.kind or not actual_type.args or not expected_type.args:
+        if (
+            actual_type.kind != expected_type.kind
+            or not actual_type.args
+            or not expected_type.args
+        ):
             return False
         actual_inner = actual_type.args[0]
         expected_inner = expected_type.args[0]
@@ -205,11 +220,15 @@ class ValueCoercion:
             return None
         if actual.type_set.is_top or actual.type_set.is_bottom:
             return None
-        if any(member.kind != TypeKind.TYPE_OBJECT for member in actual.type_set.members):
+        if any(
+            member.kind != TypeKind.TYPE_OBJECT for member in actual.type_set.members
+        ):
             return None
         if not type_set_assignable_to(actual.type_set, expected):
             return None
-        if not type_object_storage_coercion_preserves_witness(actual.type_set, expected_members):
+        if not type_object_storage_coercion_preserves_witness(
+            actual.type_set, expected_members
+        ):
             return None
         const_value = actual.const_value
         coerced_type_set = actual.type_set
@@ -250,7 +269,9 @@ class ValueCoercion:
             if not any(
                 expected.kind == TypeKind.TYPE_OBJECT
                 and expected.args
-                and type_object_targets_share_class_identity(actual_target, expected.args[0])
+                and type_object_targets_share_class_identity(
+                    actual_target, expected.args[0]
+                )
                 for expected in expected_members
             ):
                 return False
@@ -263,7 +284,10 @@ class ValueCoercion:
             # 跨职责 host contract。
             self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage]
         )
-        if actual_target.kind != TypeKind.CLASS or expected_target.kind != TypeKind.CLASS:
+        if (
+            actual_target.kind != TypeKind.CLASS
+            or expected_target.kind != TypeKind.CLASS
+        ):
             return False
         return lookup_class_by_name(str(actual_target)) is lookup_class_by_name(
             str(expected_target)
@@ -284,12 +308,14 @@ class ValueCoercion:
             return False
         expected_members = annotation_members(expected)
         if not expected_members or any(
-            member.kind != TypeKind.CALLABLE or not member.args for member in expected_members
+            member.kind != TypeKind.CALLABLE or not member.args
+            for member in expected_members
         ):
             return False
         for callable_id in actual.callable_ids:
             if not any(
-                callable_id_assignable_to_type(callable_id, member) for member in expected_members
+                callable_id_assignable_to_type(callable_id, member)
+                for member in expected_members
             ):
                 return False
         return True
@@ -325,7 +351,10 @@ class ValueCoercion:
         return_type = expected_type.args[-1]
         if len(function.params) != len(param_types):
             return False
-        args = [abstract_value_for_callable_param_type(param_type) for param_type in param_types]
+        args = [
+            abstract_value_for_callable_param_type(param_type)
+            for param_type in param_types
+        ]
         try:
             result = infer_callable_candidate(
                 function,
@@ -339,7 +368,9 @@ class ValueCoercion:
             return False
         return type_set_assignable_to(result.type_set, str(return_type))
 
-    def _abstract_value_for_callable_param_type(self, param_type: TypeKey) -> AbstractValue:
+    def _abstract_value_for_callable_param_type(
+        self, param_type: TypeKey
+    ) -> AbstractValue:
         return AbstractValue.from_type_set(
             TypeSet.from_iterable(type_members_from_storage_type(param_type)),
             storage_type=str(param_type),
@@ -396,10 +427,14 @@ class ValueCoercion:
             and actual.type_set.is_singleton
             and actual.type_set.singleton == parse_type("int64")
         ):
-            if not isinstance(actual.const_value, int) or isinstance(actual.const_value, bool):
+            if not isinstance(actual.const_value, int) or isinstance(
+                actual.const_value, bool
+            ):
                 return None
             if not integer_literal_fits_primitive(actual.const_value, expected):
-                raise TypeFlowError(f"integer literal {actual.const_value} does not fit {expected}")
+                raise TypeFlowError(
+                    f"integer literal {actual.const_value} does not fit {expected}"
+                )
             return replace(
                 AbstractValue.of_type(
                     expected,
@@ -498,7 +533,11 @@ class ValueCoercion:
         )
         if actual.const_value != ():
             return False
-        if actual.type_set.is_top or actual.type_set.is_bottom or len(actual.type_set.members) != 1:
+        if (
+            actual.type_set.is_top
+            or actual.type_set.is_bottom
+            or len(actual.type_set.members) != 1
+        ):
             return False
         actual_type = next(iter(actual.type_set.members))
         if actual_type.kind not in {TypeKind.LIST, TypeKind.SET, TypeKind.DICT}:
@@ -560,7 +599,9 @@ class ValueCoercion:
             return False
         return True
 
-    def _type_sets_may_overlap(self: _ValueCoercionHost, left: TypeSet, right: TypeSet) -> bool:
+    def _type_sets_may_overlap(
+        self: _ValueCoercionHost, left: TypeSet, right: TypeSet
+    ) -> bool:
         type_equivalent_for_overlap = (
             # 跨职责 host contract。
             self._type_equivalent_for_overlap  # pyright: ignore[reportPrivateUsage]
@@ -594,7 +635,9 @@ class ValueCoercion:
             return True
         return bool(type_assignable_to(right_type, left_type))
 
-    def _annotation_assignable_to(self: _ValueCoercionHost, actual: str, expected: str) -> bool:
+    def _annotation_assignable_to(
+        self: _ValueCoercionHost, actual: str, expected: str
+    ) -> bool:
         type_set_assignable_to = (
             # 跨职责 host contract。
             self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage]
@@ -603,7 +646,9 @@ class ValueCoercion:
             # 跨职责 host contract。
             self._annotation_members  # pyright: ignore[reportPrivateUsage]
         )
-        return type_set_assignable_to(TypeSet.from_iterable(annotation_members(actual)), expected)
+        return type_set_assignable_to(
+            TypeSet.from_iterable(annotation_members(actual)), expected
+        )
 
     def _type_assignable_to_any(
         self: _ValueCoercionHost,

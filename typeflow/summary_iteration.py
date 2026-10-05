@@ -25,7 +25,9 @@ __all__: list[str] = [
 
 _ReturnFieldWrites = dict[tuple[str, str], AbstractValue]
 _JoinReturnFieldWrites = Callable[..., tuple[_ReturnFieldWrites, _ReturnFieldWrites]]
-_NormalizeSummaryReturn = Callable[[FunctionDef, BlockResult, str | None], AbstractValue]
+_NormalizeSummaryReturn = Callable[
+    [FunctionDef, BlockResult, str | None], AbstractValue
+]
 _JoinSummaryWrites = Callable[..., SummaryWriteState]
 _JoinSummaryDeletes = Callable[..., SummaryDeleteState]
 

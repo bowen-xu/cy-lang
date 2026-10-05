@@ -27,9 +27,13 @@ class VariantFact:
         """由 storage 成员和可能成员构造 variant 事实。"""
 
         storage_members = tuple(parse_type(member) for member in members)
-        possible_keys = tuple(parse_type(member) for member in (possible or storage_members))
+        possible_keys = tuple(
+            parse_type(member) for member in (possible or storage_members)
+        )
         possible_indices = frozenset(
-            index for index, member in enumerate(storage_members) if member in possible_keys
+            index
+            for index, member in enumerate(storage_members)
+            if member in possible_keys
         )
         return cls(storage_members, possible_indices)
 

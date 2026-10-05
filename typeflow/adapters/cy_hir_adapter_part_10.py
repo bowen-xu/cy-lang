@@ -28,7 +28,9 @@ class CyHIRAdapterPart10(  # pyright: ignore[reportImplicitAbstractClass]
     """保留原协作类方法契约的内部实现分片。"""
 
     @override
-    def _adapt_call_args_for_call(self: _CyHIRAdapterHost, node: HirCall) -> tuple[Expr, ...]:
+    def _adapt_call_args_for_call(
+        self: _CyHIRAdapterHost, node: HirCall
+    ) -> tuple[Expr, ...]:
         unpack_temps = tuple(node.unpack_temporaries)
         if not unpack_temps:
             return self._adapt_call_args(node.args)
@@ -76,7 +78,10 @@ class CyHIRAdapterPart10(  # pyright: ignore[reportImplicitAbstractClass]
         if not isinstance(obj, cy.HirNameRef):
             return None, None
         target = optional_attribute(obj, "resolved_def", None)
-        if not isinstance(target, cy.HirVarDecl) or not target.is_synthetic_call_unpack_temp:
+        if (
+            not isinstance(target, cy.HirVarDecl)
+            or not target.is_synthetic_call_unpack_temp
+        ):
             return None, None
         index = node.index
         if not isinstance(index, cy.HirLiteral) or not isinstance(index.value, int):
@@ -102,12 +107,16 @@ class CyHIRAdapterPart10(  # pyright: ignore[reportImplicitAbstractClass]
     ) -> tuple[KwStarArg, ...]:
         adapted: list[KwStarArg] = []
         for kw_unpack in kw_unpack_args:
-            value = kw_unpack.value if isinstance(kw_unpack, cy.HirKwStarArg) else kw_unpack
+            value = (
+                kw_unpack.value if isinstance(kw_unpack, cy.HirKwStarArg) else kw_unpack
+            )
             adapted.append(KwStarArg(self.adapt_expr(value)))
         return tuple(adapted)
 
     @override
-    def _generic_class_name(self: _CyHIRAdapterHost, name: str, type_args: Sequence[object]) -> str:
+    def _generic_class_name(
+        self: _CyHIRAdapterHost, name: str, type_args: Sequence[object]
+    ) -> str:
         if not type_args:
             return name
         return f"{name}[{', '.join(self._adapt_type_name(arg) for arg in type_args)}]"
@@ -131,7 +140,9 @@ class CyHIRAdapterPart10(  # pyright: ignore[reportImplicitAbstractClass]
         if isinstance(size, cy.HirNameRef):
             resolved = optional_attribute(size, "resolved_def", None)
             initializer = optional_attribute(resolved, "initializer", None)
-            if isinstance(initializer, cy.HirLiteral) and isinstance(initializer.value, int):
+            if isinstance(initializer, cy.HirLiteral) and isinstance(
+                initializer.value, int
+            ):
                 return int(initializer.value)
             return size.name
         raise UnsupportedHIRNode(size)

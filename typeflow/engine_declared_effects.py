@@ -47,11 +47,15 @@ class _DeclaredEffectsHost(Protocol):
 
     def _field_access_path(self, expr: Expr) -> tuple[Name | None, tuple[str, ...]]: ...
 
-    def _collect_declared_return_field_writes(self, *args: object, **kwargs: object) -> None: ...
+    def _collect_declared_return_field_writes(
+        self, *args: object, **kwargs: object
+    ) -> None: ...
 
     def _declared_field_storage_type(self, *args: object, **kwargs: object) -> str: ...
 
-    def _declared_annotation_value(self, *args: object, **kwargs: object) -> AbstractValue: ...
+    def _declared_annotation_value(
+        self, *args: object, **kwargs: object
+    ) -> AbstractValue: ...
 
     def _declared_return_field_spec(
         self, *args: object, **kwargs: object
@@ -75,12 +79,17 @@ class DeclaredEffects:
         return_annotation = resolve_annotation(function.return_annotation)
         object_ids = (
             ("return",)
-            if function.declared_return_field_writes or function.declared_maybe_return_field_writes
+            if function.declared_return_field_writes
+            or function.declared_maybe_return_field_writes
             else ()
         )
         if return_annotation is None:
             value = AbstractValue.unknown(origin=f"external summary {function.name}")
-            return replace(value, object_ids=frozenset(object_ids)) if object_ids else value
+            return (
+                replace(value, object_ids=frozenset(object_ids))
+                if object_ids
+                else value
+            )
         return AbstractValue.from_type_set(
             TypeSet.from_iterable(annotation_members(return_annotation)),
             storage_type=return_annotation,
@@ -213,7 +222,9 @@ class DeclaredEffects:
         result: dict[tuple[str, str], AbstractValue] = {}
         collect_writes(
             "return",
-            resolve_annotation(root_annotation) if root_annotation is not None else None,
+            resolve_annotation(root_annotation)
+            if root_annotation is not None
+            else None,
             writes,
             result,
         )
@@ -286,7 +297,9 @@ class DeclaredEffects:
                 or {}
             )
             if not isinstance(nested, dict):
-                raise TypeFlowError("declared return field nested writes must be a mapping")
+                raise TypeFlowError(
+                    "declared return field nested writes must be a mapping"
+                )
             return (str(annotation) if annotation is not None else None), cast(
                 dict[str, object], nested
             )
@@ -332,7 +345,11 @@ class DeclaredEffects:
         resolved = resolve_annotation(annotation) if annotation is not None else None
         if resolved is None or resolved == "unknown":
             value = AbstractValue.unknown(origin=origin)
-            return replace(value, object_ids=frozenset(object_ids)) if object_ids else value
+            return (
+                replace(value, object_ids=frozenset(object_ids))
+                if object_ids
+                else value
+            )
         return AbstractValue.from_type_set(
             TypeSet.from_iterable(annotation_members(resolved)),
             storage_type=resolved,
@@ -426,7 +443,9 @@ class DeclaredEffects:
         if not isinstance(stmt, Return) or not isinstance(stmt.value, IndexAccess):
             return None
         access = stmt.value
-        if not isinstance(access.receiver, Name) or not isinstance(access.index, Literal):
+        if not isinstance(access.receiver, Name) or not isinstance(
+            access.index, Literal
+        ):
             return None
         for index, param in enumerate(function.params):
             if param.name == access.receiver.name:
@@ -524,8 +543,15 @@ class DeclaredEffects:
             # 跨职责 host contract。
             self._function_param_index  # pyright: ignore[reportPrivateUsage]
         )
-        root, container_path, index_param_name, field_path = field_index_param_path(stmt.value)
-        if root is None or not container_path or index_param_name is None or not field_path:
+        root, container_path, index_param_name, field_path = field_index_param_path(
+            stmt.value
+        )
+        if (
+            root is None
+            or not container_path
+            or index_param_name is None
+            or not field_path
+        ):
             return None
         receiver_index = function_param_index(function, root.name)
         index_param = function_param_index(function, index_param_name)

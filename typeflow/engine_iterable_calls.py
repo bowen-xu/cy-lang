@@ -44,7 +44,9 @@ class _IterableCallsHost(Protocol):
     _infer_invoke_with_values: Callable[..., AbstractValue]
     _check_orderable_candidates: Callable[..., None]
     _static_iterable_entries: Callable[..., tuple[AbstractValue, ...] | None]
-    _dynamic_entries_from_sized_iterable: Callable[..., tuple[AbstractValue, ...] | None]
+    _dynamic_entries_from_sized_iterable: Callable[
+        ..., tuple[AbstractValue, ...] | None
+    ]
     _values_local_ref_targets: Callable[..., frozenset[str]]
     _values_contained_object_ids: Callable[..., frozenset[str]]
     _static_list_sort_entries_by_key: Callable[..., tuple[AbstractValue, ...] | None]
@@ -160,7 +162,9 @@ class IterableCalls:
                 return tuple_value[1]
         return None
 
-    def _zip_strict_marker(self: _IterableCallsHost, value: AbstractValue) -> AbstractValue:
+    def _zip_strict_marker(
+        self: _IterableCallsHost, value: AbstractValue
+    ) -> AbstractValue:
         return AbstractValue.of_type(
             "NoneType",
             const_value=(ZIP_STRICT_MARKER, value),
@@ -311,8 +315,12 @@ class IterableCalls:
             origin=name,
         )
         if key is not None:
-            item = iter_element_value_from_storage(iterable, f"{name} key item", element_type)
-            check_higher_order_callable_accepts_all(f"{name} key", key, [item], TypeEnv())
+            item = iter_element_value_from_storage(
+                iterable, f"{name} key item", element_type
+            )
+            check_higher_order_callable_accepts_all(
+                f"{name} key", key, [item], TypeEnv()
+            )
             key_value = infer_invoke_with_values(
                 key,
                 [item],
@@ -331,7 +339,9 @@ class IterableCalls:
             call_site,
         )
 
-    def _infer_next_call(self: _IterableCallsHost, args: list[AbstractValue]) -> AbstractValue:
+    def _infer_next_call(
+        self: _IterableCallsHost, args: list[AbstractValue]
+    ) -> AbstractValue:
         iterator_next_type_set = (
             # 跨职责 host contract。
             self._iterator_next_type_set  # pyright: ignore[reportPrivateUsage]
@@ -401,7 +411,9 @@ class IterableCalls:
             return AbstractValue.bottom()
         prefix_entries = static_iter_prefix_entries(iterator)
         if prefix_entries:
-            return prefix_entries[0].with_type_set(prefix_entries[0].type_set, origin="next")
+            return prefix_entries[0].with_type_set(
+                prefix_entries[0].type_set, origin="next"
+            )
         length = static_iter_len_value(iterator)
         if length == 0:
             if default is not None:
@@ -442,12 +454,16 @@ class IterableCalls:
             self._iter_element_contained_object_ids  # pyright: ignore[reportPrivateUsage]
         )
         const_tuple = (
-            cast(tuple[object, ...], const_value) if isinstance(const_value, tuple) else None
+            cast(tuple[object, ...], const_value)
+            if isinstance(const_value, tuple)
+            else None
         )
         if const_tuple is not None and len(const_tuple) in {2, 4}:
             tag, entries = const_tuple[:2]
             if tag == "iter_static" and isinstance(entries, tuple):
-                return values_local_ref_targets(entries), values_contained_object_ids(entries)
+                return values_local_ref_targets(entries), values_contained_object_ids(
+                    entries
+                )
             if tag == "iter_prefix" and isinstance(entries, tuple):
                 if (
                     len(const_tuple) == 4
@@ -468,7 +484,9 @@ class IterableCalls:
                     values_local_ref_targets(entries) | tail_local_refs,
                     values_contained_object_ids(entries) | tail_object_ids,
                 )
-        return iter_element_local_ref_targets(source), iter_element_contained_object_ids(source)
+        return iter_element_local_ref_targets(
+            source
+        ), iter_element_contained_object_ids(source)
 
     def _infer_iterable_bool_reduction_call(
         self: _IterableCallsHost,
@@ -527,7 +545,9 @@ class IterableCalls:
             return AbstractValue.of_type("bool", const_value=const_value, origin=name)
         length = static_iterable_len(args[0])
         if length == 0:
-            return AbstractValue.of_type("bool", const_value=(name == "all"), origin=name)
+            return AbstractValue.of_type(
+                "bool", const_value=(name == "all"), origin=name
+            )
         prefix_entries = static_iterable_prefix_entries(args[0])
         if prefix_entries is not None:
             for entry in prefix_entries:

@@ -47,7 +47,9 @@ class _ExpectedPredicateHost(Protocol):
         self, *args: object, **kwargs: object
     ) -> tuple[str, ...] | None: ...
 
-    def _binop_operand_expected_annotation(self, *args: object, **kwargs: object) -> str | None: ...
+    def _binop_operand_expected_annotation(
+        self, *args: object, **kwargs: object
+    ) -> str | None: ...
 
     def _infer_expr_for_statement_with_expected(
         self, *args: object, **kwargs: object
@@ -59,19 +61,25 @@ class _ExpectedPredicateHost(Protocol):
 
     def _read_cref_value(self, *args: object, **kwargs: object) -> AbstractValue: ...
 
-    def _read_ref_like_value(self, *args: object, **kwargs: object) -> AbstractValue: ...
+    def _read_ref_like_value(
+        self, *args: object, **kwargs: object
+    ) -> AbstractValue: ...
 
     def _infer_binop(self, *args: object, **kwargs: object) -> AbstractValue: ...
 
     def _apply_binop_effects(self, *args: object, **kwargs: object) -> TypeEnv: ...
 
-    def _literal_pattern_match_value(self, *args: object, **kwargs: object) -> AbstractValue: ...
+    def _literal_pattern_match_value(
+        self, *args: object, **kwargs: object
+    ) -> AbstractValue: ...
 
     def _isinstance_subject_expected_annotation(
         self, *args: object, **kwargs: object
     ) -> str | None: ...
 
-    def _infer_isinstance_expr(self, *args: object, **kwargs: object) -> AbstractValue: ...
+    def _infer_isinstance_expr(
+        self, *args: object, **kwargs: object
+    ) -> AbstractValue: ...
 
     def _type_is_subject_expected_annotation(
         self, *args: object, **kwargs: object
@@ -81,19 +89,25 @@ class _ExpectedPredicateHost(Protocol):
 
     def _type_of_value(self, *args: object, **kwargs: object) -> AbstractValue: ...
 
-    def _type_object_target_type_set(self, *args: object, **kwargs: object) -> TypeSet | None: ...
+    def _type_object_target_type_set(
+        self, *args: object, **kwargs: object
+    ) -> TypeSet | None: ...
 
     def _infer_match_pattern_literals_for_statement(
         self, *args: object, **kwargs: object
     ) -> TypeEnv: ...
 
-    def _tuple_pattern_match_value(self, *args: object, **kwargs: object) -> AbstractValue: ...
+    def _tuple_pattern_match_value(
+        self, *args: object, **kwargs: object
+    ) -> AbstractValue: ...
 
     def _class_pattern_subject_expected_annotation(
         self, *args: object, **kwargs: object
     ) -> str | None: ...
 
-    def _class_pattern_match_value(self, *args: object, **kwargs: object) -> AbstractValue: ...
+    def _class_pattern_match_value(
+        self, *args: object, **kwargs: object
+    ) -> AbstractValue: ...
 
     def _type_set_assignable_to(self, *args: object, **kwargs: object) -> bool: ...
 
@@ -101,7 +115,9 @@ class _ExpectedPredicateHost(Protocol):
         self, *args: object, **kwargs: object
     ) -> str | None: ...
 
-    def _pop_dict_key_expected_annotation(self, *args: object, **kwargs: object) -> str | None: ...
+    def _pop_dict_key_expected_annotation(
+        self, *args: object, **kwargs: object
+    ) -> str | None: ...
 
     def _expected_accepts_bool(self, expected: str) -> bool: ...
 
@@ -159,10 +175,14 @@ class ExpectedPredicateAnalysis:
                 # 跨职责 host contract。
                 self._pop_dict_key_expected_annotation  # pyright: ignore[reportPrivateUsage]
             )
-            key_expected = pop_dict_key_expected_annotation(projected_args, projected_kwargs, env)
+            key_expected = pop_dict_key_expected_annotation(
+                projected_args, projected_kwargs, env
+            )
             if key_expected is None:
                 return None
-            return str(TypeKey(TypeKind.DICT, args=(parse_type(key_expected), expected_type)))
+            return str(
+                TypeKey(TypeKind.DICT, args=(parse_type(key_expected), expected_type))
+            )
         return None
 
     def _pop_dict_key_expected_annotation(
@@ -184,7 +204,11 @@ class ExpectedPredicateAnalysis:
             self._static_expected_binding_value_for_expr  # pyright: ignore[reportPrivateUsage]
         )
         key_value = static_expected_binding_value_for_expr(key_expr, env)
-        if key_value is None or key_value.type_set.is_top or key_value.type_set.is_bottom:
+        if (
+            key_value is None
+            or key_value.type_set.is_top
+            or key_value.type_set.is_bottom
+        ):
             return None
         return key_value.type_set.to_storage_type()
 
@@ -202,7 +226,9 @@ class ExpectedPredicateAnalysis:
         keyword_names = tuple(name for name, _ in projected_kwargs)
         if len(set(keyword_names)) != len(keyword_names):
             return None
-        if len(projected_args) > 2 or any(name not in {"key", "default"} for name in keyword_names):
+        if len(projected_args) > 2 or any(
+            name not in {"key", "default"} for name in keyword_names
+        ):
             return None
         supplied_default = len(projected_args) >= 2 or any(
             name == "default" for name in keyword_names
@@ -213,10 +239,14 @@ class ExpectedPredicateAnalysis:
             # 跨职责 host contract。
             self._pop_dict_key_expected_annotation  # pyright: ignore[reportPrivateUsage]
         )
-        key_expected = pop_dict_key_expected_annotation(projected_args, projected_kwargs, env)
+        key_expected = pop_dict_key_expected_annotation(
+            projected_args, projected_kwargs, env
+        )
         if key_expected is None:
             return None
-        return str(TypeKey(TypeKind.DICT, args=(parse_type(key_expected), expected_type)))
+        return str(
+            TypeKey(TypeKind.DICT, args=(parse_type(key_expected), expected_type))
+        )
 
     def _str_method_receiver_expected_annotation(
         self: _ExpectedPredicateHost, method_name: str, expected: str
@@ -288,9 +318,9 @@ class ExpectedPredicateAnalysis:
         positional_expected: tuple[str | None, ...] | None,
         keyword_expected: dict[str, str | None] | None,
     ) -> bool:
-        return any(expected is not None for expected in positional_expected or ()) or any(
-            expected is not None for expected in (keyword_expected or {}).values()
-        )
+        return any(
+            expected is not None for expected in positional_expected or ()
+        ) or any(expected is not None for expected in (keyword_expected or {}).values())
 
     def _infer_binop_for_statement_with_expected(
         self: _ExpectedPredicateHost,
@@ -339,7 +369,9 @@ class ExpectedPredicateAnalysis:
                 expr.op, expected, right_static, known_side="right"
             )
         if left_expected is not None:
-            left, current = infer_expr_for_statement_with_expected(expr.left, env, left_expected)
+            left, current = infer_expr_for_statement_with_expected(
+                expr.left, env, left_expected
+            )
         else:
             left, current = infer_expr_for_statement(expr.left, env)
         left = read_cref_value(left, current)
@@ -395,7 +427,9 @@ class ExpectedPredicateAnalysis:
         )
         if not expected_accepts_bool(expected):
             return None
-        subject_expected = literal_pattern_subject_expected_annotation(expr.literal, env)
+        subject_expected = literal_pattern_subject_expected_annotation(
+            expr.literal, env
+        )
         if subject_expected is None:
             return None
         subject, current = infer_expr_for_statement_with_expected(
@@ -431,7 +465,9 @@ class ExpectedPredicateAnalysis:
         subject_expected = isinstance_subject_expected_annotation(expr)
         if subject_expected is None:
             return None
-        subject, current = infer_expr_for_statement_with_expected(expr.expr, env, subject_expected)
+        subject, current = infer_expr_for_statement_with_expected(
+            expr.expr, env, subject_expected
+        )
         return infer_isinstance_expr(expr, subject, current), current
 
     def _infer_type_is_for_statement_with_expected(
@@ -461,7 +497,9 @@ class ExpectedPredicateAnalysis:
         subject_expected = type_is_subject_expected_annotation(expr)
         if subject_expected is None:
             return None
-        subject, current = infer_expr_for_statement_with_expected(expr.expr, env, subject_expected)
+        subject, current = infer_expr_for_statement_with_expected(
+            expr.expr, env, subject_expected
+        )
         return infer_type_is_expr(expr, subject, current), current
 
     def _infer_typeof_comparison_for_statement_with_expected(
@@ -520,7 +558,9 @@ class ExpectedPredicateAnalysis:
                 reverse = True
         if subject is None:
             return None
-        subject_expected = typeof_comparison_subject_expected_annotation(target_expr, env)
+        subject_expected = typeof_comparison_subject_expected_annotation(
+            target_expr, env
+        )
         if subject_expected is None:
             return None
         subject_value, current = infer_expr_for_statement_with_expected(
@@ -528,7 +568,9 @@ class ExpectedPredicateAnalysis:
         )
         type_value = type_of_value(subject_value, current)
         other_value, current = infer_expr_for_statement(target_expr, current)
-        left, right = (other_value, type_value) if reverse else (type_value, other_value)
+        left, right = (
+            (other_value, type_value) if reverse else (type_value, other_value)
+        )
         value = infer_binop(expr.op, left, right, site_key=f"binop:{id(expr)}")
         current = apply_binop_effects(
             expr.op,
@@ -650,7 +692,9 @@ class ExpectedPredicateAnalysis:
             expr.subject, env, subject_expected
         )
         current = infer_match_pattern_literals_for_statement((expr.pattern,), current)
-        return class_pattern_match_value(expr.subject, subject, expr.pattern, current), current
+        return class_pattern_match_value(
+            expr.subject, subject, expr.pattern, current
+        ), current
 
     def _expected_accepts_bool(self: _ExpectedPredicateHost, expected: str) -> bool:
         type_set_assignable_to = (
@@ -662,7 +706,9 @@ class ExpectedPredicateAnalysis:
         except (TypeFlowError, ValueError):
             return False
 
-    def _expected_accepts_type(self: _ExpectedPredicateHost, expected: str, typ: str) -> bool:
+    def _expected_accepts_type(
+        self: _ExpectedPredicateHost, expected: str, typ: str
+    ) -> bool:
         type_set_assignable_to = (
             # 跨职责 host contract。
             self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage]

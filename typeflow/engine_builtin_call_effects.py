@@ -49,7 +49,9 @@ class _BuiltinCallEffectsHost(Protocol):
         ..., tuple[AbstractValue, AbstractValue | None, AbstractValue | None]
     ]
     _arg_expr_for_value_slot: Callable[..., Expr]
-    _apply_bool_like_stop_prefix_and_normal_effects: Callable[..., tuple[TypeEnv, TypeEnv]]
+    _apply_bool_like_stop_prefix_and_normal_effects: Callable[
+        ..., tuple[TypeEnv, TypeEnv]
+    ]
     _apply_bool_like_value_effects: Callable[..., TypeEnv]
     _iterable_consumption_may_raise_stop_iteration: Callable[..., bool]
     _apply_iterable_consumption_effects: Callable[..., TypeEnv]
@@ -203,7 +205,9 @@ class BuiltinCallEffects:
             ):
                 specialized = specialize_function(function, narrowed_args)
                 record_generic_specialization(function, specialized, narrowed_args)
-                if stop_iteration_only and not function_may_raise_stop_iteration(specialized):
+                if stop_iteration_only and not function_may_raise_stop_iteration(
+                    specialized
+                ):
                     continue
                 key = function_key(specialized, narrowed_args)
                 summary = summaries.get(key)
@@ -347,7 +351,9 @@ class BuiltinCallEffects:
                 stop_iteration_only=stop_iteration_only,
             )
         if name == "sorted":
-            return apply_sorted(arg_exprs, args, env, stop_iteration_only=stop_iteration_only)
+            return apply_sorted(
+                arg_exprs, args, env, stop_iteration_only=stop_iteration_only
+            )
         if name in {"min", "max"}:
             return apply_min_max(
                 name,
@@ -505,10 +511,14 @@ class BuiltinCallEffects:
                     ),
                     max_members=self.max_variant_members,
                 )
-            current = apply_iterable_consumption_effects(arg_exprs[0], iterable_value, current)
+            current = apply_iterable_consumption_effects(
+                arg_exprs[0], iterable_value, current
+            )
         if stop_iteration_only:
             iterable_value = read_ref_like_value(iterable, current)
-            if sort_key_callback_may_raise_stop_iteration("sorted", key, iterable_value, current):
+            if sort_key_callback_may_raise_stop_iteration(
+                "sorted", key, iterable_value, current
+            ):
                 branch = branch.join(
                     apply_sort_key_callback_effects(
                         "sorted",
@@ -614,18 +624,24 @@ class BuiltinCallEffects:
             for index in consumed_indices:
                 if index >= len(args):
                     continue
-                iterable_expr = arg_exprs[index] if index < len(arg_exprs) else Literal(index)
-                stopped, current = apply_iterable_consumption_stop_prefix_and_normal_effects(
-                    iterable_expr,
-                    read_ref_like_value(args[index], current),
-                    current,
+                iterable_expr = (
+                    arg_exprs[index] if index < len(arg_exprs) else Literal(index)
+                )
+                stopped, current = (
+                    apply_iterable_consumption_stop_prefix_and_normal_effects(
+                        iterable_expr,
+                        read_ref_like_value(args[index], current),
+                        current,
+                    )
                 )
                 branch = branch.join(stopped, max_members=self.max_variant_members)
             return branch if branch.reachable else env
         for index in consumed_indices:
             if index >= len(args):
                 continue
-            iterable_expr = arg_exprs[index] if index < len(arg_exprs) else Literal(index)
+            iterable_expr = (
+                arg_exprs[index] if index < len(arg_exprs) else Literal(index)
+            )
             current = apply_iterable_consumption_effects(
                 iterable_expr,
                 read_ref_like_value(args[index], current),
@@ -662,7 +678,9 @@ class BuiltinCallEffects:
             for index, (arg_expr, arg) in enumerate(
                 zip(ordinary_exprs, ordinary_args, strict=True)
             ):
-                if dunder_backed_builtin_value_may_raise_stop_iteration("str", arg, current):
+                if dunder_backed_builtin_value_may_raise_stop_iteration(
+                    "str", arg, current
+                ):
                     stopped = stopped.join(
                         apply_dunder_backed_builtin_call_effects(
                             "str",
@@ -683,7 +701,9 @@ class BuiltinCallEffects:
                 )
             return stopped if stopped.reachable else env
         current = env
-        for index, (arg_expr, arg) in enumerate(zip(ordinary_exprs, ordinary_args, strict=True)):
+        for index, (arg_expr, arg) in enumerate(
+            zip(ordinary_exprs, ordinary_args, strict=True)
+        ):
             current = apply_dunder_backed_builtin_call_effects(
                 "str",
                 (arg_expr,),

@@ -25,7 +25,9 @@ class _NumericBuiltinsHost(Protocol):
     """numeric/allocation builtin expected-type 推导所需的宿主契约。"""
 
     _class_defs: Callable[[], tuple[ClassDef, ...]]
-    _projected_positional_arg_exprs: Callable[[tuple[Expr, ...]], tuple[Expr, ...] | None]
+    _projected_positional_arg_exprs: Callable[
+        [tuple[Expr, ...]], tuple[Expr, ...] | None
+    ]
     _projected_call_kwargs: Callable[
         [tuple[tuple[str, Expr], ...], tuple[Expr, ...]],
         tuple[tuple[str, Expr], ...] | None,
@@ -115,7 +117,9 @@ class NumericBuiltins:
         if not projected_args and "number" not in keyword_map:
             return None
         has_ndigits = len(projected_args) == 2 or "ndigits" in keyword_map
-        number_expected = round_number_expected_annotation(expected_return, has_ndigits=has_ndigits)
+        number_expected = round_number_expected_annotation(
+            expected_return, has_ndigits=has_ndigits
+        )
         if number_expected is None:
             return None
         return call_layout_expected_annotations_from_param_map(
@@ -219,7 +223,9 @@ class NumericBuiltins:
         for base_type in integer_types:
             for mod_type in integer_types:
                 result_type = pow_mod_result_type(base_type, exp_type, mod_type)
-                if result_type is None or not expected_accepts_type(expected_return, result_type):
+                if result_type is None or not expected_accepts_type(
+                    expected_return, result_type
+                ):
                     continue
                 base_candidates.add(base_type)
                 mod_candidates.add(mod_type)
@@ -263,7 +269,9 @@ class NumericBuiltins:
         tuple_expected = expected_tuple_element_annotations(expected_return, 2)
         if tuple_expected is None:
             return None
-        left_expected, right_expected = divmod_operand_expected_annotations(*tuple_expected)
+        left_expected, right_expected = divmod_operand_expected_annotations(
+            *tuple_expected
+        )
         if left_expected is None or right_expected is None:
             return None
         return call_layout_expected_annotations_from_param_map(
@@ -371,7 +379,9 @@ class NumericBuiltins:
         for candidate in candidates:
             if candidate.kind != TypeKind.REF or not candidate.args:
                 return None
-            type_object_candidates.append(TypeKey(TypeKind.TYPE_OBJECT, args=(candidate.args[0],)))
+            type_object_candidates.append(
+                TypeKey(TypeKind.TYPE_OBJECT, args=(candidate.args[0],))
+            )
         return TypeSet.from_iterable(type_object_candidates).to_storage_type()
 
     def _dealloc_call_expected_annotations(
@@ -582,7 +592,9 @@ class NumericBuiltins:
         for class_def in class_defs():
             if is_soft_interface_class(class_def):
                 continue
-            if not class_has_hash_method(class_def) or not class_has_eq_method(class_def):
+            if not class_has_hash_method(class_def) or not class_has_eq_method(
+                class_def
+            ):
                 continue
             candidates.append(parse_type(qualified_class_name(class_def)))
         return type_candidates_expected_annotation(candidates)

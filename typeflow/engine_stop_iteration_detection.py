@@ -47,7 +47,9 @@ class _StopIterationDetectionHost(Protocol):
 
     def _stmt_stop_iteration_effect_exprs(self, stmt: Stmt) -> tuple[Expr, ...]: ...
 
-    def _stmts_contain_stop_iteration_raise(self, statements: Iterable[Stmt]) -> bool: ...
+    def _stmts_contain_stop_iteration_raise(
+        self, statements: Iterable[Stmt]
+    ) -> bool: ...
 
 
 class StopIterationDetection:
@@ -65,7 +67,9 @@ class StopIterationDetection:
             ):
                 return True
             # 跨界
-            if isinstance(stmt, IndexAssign) and self._index_assign_may_raise_stop_iteration(  # pyright: ignore[reportPrivateUsage]
+            if isinstance(
+                stmt, IndexAssign
+            ) and self._index_assign_may_raise_stop_iteration(  # pyright: ignore[reportPrivateUsage]  # 跨界 contract
                 stmt, None
             ):
                 return True
@@ -78,7 +82,7 @@ class StopIterationDetection:
                 # 跨界
                 if self._stmts_contain_stop_iteration_raise(  # pyright: ignore[reportPrivateUsage]
                     stmt.then_body
-                # 跨界
+                    # 跨界
                 ) or self._stmts_contain_stop_iteration_raise(stmt.else_body):  # pyright: ignore[reportPrivateUsage]
                     return True
             elif isinstance(stmt, (While, For)):
@@ -143,7 +147,9 @@ class StopIterationDetection:
                 if case.tuple_pattern is not None:
                     exprs.extend(match_pattern_literal_expressions(case.tuple_pattern))
                 if case.class_pattern is not None:
-                    exprs.extend(match_pattern_literal_expressions((case.class_pattern,)))
+                    exprs.extend(
+                        match_pattern_literal_expressions((case.class_pattern,))
+                    )
                 if case.guard is not None:
                     exprs.append(case.guard)
             return tuple(exprs)

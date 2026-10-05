@@ -28,7 +28,9 @@ class CyHIRAdapterPart04(  # pyright: ignore[reportImplicitAbstractClass]
     """保留原协作类方法契约的内部实现分片。"""
 
     @override
-    def _adapt_declared_effects(self: _CyHIRAdapterHost, node: object) -> EffectSet | None:
+    def _adapt_declared_effects(
+        self: _CyHIRAdapterHost, node: object
+    ) -> EffectSet | None:
         raw = (
             optional_attribute(node, "_typeflow_declared_effects")
             or optional_attribute(node, "_typeflow_effects")
@@ -45,14 +47,17 @@ class CyHIRAdapterPart04(  # pyright: ignore[reportImplicitAbstractClass]
             else:
                 source = optional_attribute(raw, name) or ()
             return frozenset(
-                self._adapt_param_index(node, value) for value in metadata_sequence(source, node)
+                self._adapt_param_index(node, value)
+                for value in metadata_sequence(source, node)
             )
 
         if isinstance(raw, dict):
             raw = cast(dict[str, object], raw)
             raises_stop_iteration = bool(raw.get("raises_stop_iteration", False))
         else:
-            raises_stop_iteration = bool(optional_attribute(raw, "raises_stop_iteration"))
+            raises_stop_iteration = bool(
+                optional_attribute(raw, "raises_stop_iteration")
+            )
         return EffectSet(
             mutates_params=values("mutates_params"),
             escapes_params=values("escapes_params"),
@@ -62,7 +67,9 @@ class CyHIRAdapterPart04(  # pyright: ignore[reportImplicitAbstractClass]
         )
 
     @override
-    def _adapt_generic_bindings(self: _CyHIRAdapterHost, node: object) -> dict[str, str]:
+    def _adapt_generic_bindings(
+        self: _CyHIRAdapterHost, node: object
+    ) -> dict[str, str]:
         raw = optional_attribute(node, "_typeflow_generic_bindings")
         if raw is None:
             raw = optional_attribute(node, "generic_bindings")
@@ -87,10 +94,12 @@ class CyHIRAdapterPart04(  # pyright: ignore[reportImplicitAbstractClass]
         return bindings
 
     @override
-    def _adapt_return_param_field(self: _CyHIRAdapterHost, node: object) -> tuple[int, str] | None:
-        raw = optional_attribute(node, "_typeflow_return_param_field") or optional_attribute(
-            node, "return_param_field"
-        )
+    def _adapt_return_param_field(
+        self: _CyHIRAdapterHost, node: object
+    ) -> tuple[int, str] | None:
+        raw = optional_attribute(
+            node, "_typeflow_return_param_field"
+        ) or optional_attribute(node, "return_param_field")
         if raw is None:
             return None
         if isinstance(raw, str):
@@ -119,7 +128,9 @@ class CyHIRAdapterPart04(  # pyright: ignore[reportImplicitAbstractClass]
         elif isinstance(raw, dict):
             raw = cast(dict[str, object], raw)
             param = raw.get("param", raw.get("param_name"))
-            path = raw.get("path", raw.get("fields", raw.get("field_path", raw.get("field"))))
+            path = raw.get(
+                "path", raw.get("fields", raw.get("field_path", raw.get("field")))
+            )
         else:
             param, path = metadata_tuple(raw, 2, node)
         if param is None or path is None:
@@ -146,7 +157,9 @@ class CyHIRAdapterPart04(  # pyright: ignore[reportImplicitAbstractClass]
         elif isinstance(raw, dict):
             raw = cast(dict[str, object], raw)
             param = raw.get("param", raw.get("param_name"))
-            path = raw.get("path", raw.get("fields", raw.get("field_path", raw.get("field"))))
+            path = raw.get(
+                "path", raw.get("fields", raw.get("field_path", raw.get("field")))
+            )
             index = raw.get("index")
         else:
             param, path, index = metadata_tuple(raw, 3, node)
@@ -177,7 +190,9 @@ class CyHIRAdapterPart04(  # pyright: ignore[reportImplicitAbstractClass]
         elif isinstance(raw, dict):
             raw = cast(dict[str, object], raw)
             param = raw.get("param", raw.get("param_name"))
-            path = raw.get("path", raw.get("fields", raw.get("field_path", raw.get("field"))))
+            path = raw.get(
+                "path", raw.get("fields", raw.get("field_path", raw.get("field")))
+            )
             index_param = raw.get(
                 "index_param",
                 raw.get("index_param_name", raw.get("index_param_index")),
@@ -203,11 +218,15 @@ class CyHIRAdapterPart04(  # pyright: ignore[reportImplicitAbstractClass]
         if raw is None:
             return None
         if isinstance(raw, str):
-            param, path, index_param, field_path = self._delete_param_field_index_param_field(raw)
+            param, path, index_param, field_path = (
+                self._delete_param_field_index_param_field(raw)
+            )
         elif isinstance(raw, dict):
             raw = cast(dict[str, object], raw)
             param = raw.get("param", raw.get("param_name"))
-            path = raw.get("path", raw.get("fields", raw.get("field_path", raw.get("field"))))
+            path = raw.get(
+                "path", raw.get("fields", raw.get("field_path", raw.get("field")))
+            )
             index_param = raw.get(
                 "index_param",
                 raw.get("index_param_name", raw.get("index_param_index")),
@@ -245,7 +264,9 @@ class CyHIRAdapterPart04(  # pyright: ignore[reportImplicitAbstractClass]
         elif isinstance(raw, dict):
             raw = cast(dict[str, object], raw)
             param = raw.get("param", raw.get("param_name"))
-            path = raw.get("path", raw.get("fields", raw.get("field_path", raw.get("field"))))
+            path = raw.get(
+                "path", raw.get("fields", raw.get("field_path", raw.get("field")))
+            )
             index = raw.get("index")
             field_path = raw.get(
                 "result_path",
@@ -300,7 +321,9 @@ class CyHIRAdapterPart04(  # pyright: ignore[reportImplicitAbstractClass]
         return self._adapt_param_index(node, raw)
 
     @override
-    def _adapt_return_param_contained(self: _CyHIRAdapterHost, node: object) -> int | None:
+    def _adapt_return_param_contained(
+        self: _CyHIRAdapterHost, node: object
+    ) -> int | None:
         raw = optional_attribute(node, "_typeflow_return_param_contained")
         if raw is None:
             raw = optional_attribute(node, "return_param_contained")
@@ -356,4 +379,6 @@ class CyHIRAdapterPart04(  # pyright: ignore[reportImplicitAbstractClass]
             param, index_param = metadata_tuple(raw, 2, node)
         if param is None or index_param is None:
             raise UnsupportedHIRNode(node)
-        return self._adapt_param_index(node, param), self._adapt_param_index(node, index_param)
+        return self._adapt_param_index(node, param), self._adapt_param_index(
+            node, index_param
+        )

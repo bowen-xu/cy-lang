@@ -174,7 +174,11 @@ def apply_method_call_effects_named(
             expr,
             (
                 expr.receiver,
-                *(tuple(builtin_arg_exprs) if builtin_arg_exprs is not None else positional_exprs),
+                *(
+                    tuple(builtin_arg_exprs)
+                    if builtin_arg_exprs is not None
+                    else positional_exprs
+                ),
             ),
             [receiver, *builtin_args],
             env,

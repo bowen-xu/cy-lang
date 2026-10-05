@@ -45,7 +45,9 @@ class _SetMutationHost(Protocol):
         self, value: AbstractValue, origin: str, storage_type: str | None = None
     ) -> AbstractValue: ...
 
-    def _static_list_entries(self, receiver: AbstractValue) -> tuple[AbstractValue, ...] | None: ...
+    def _static_list_entries(
+        self, receiver: AbstractValue
+    ) -> tuple[AbstractValue, ...] | None: ...
 
     def _static_set_prefix_update_entries(
         self,
@@ -59,7 +61,9 @@ class _SetMutationHost(Protocol):
         update_value: AbstractValue,
     ) -> tuple[AbstractValue, ...] | None: ...
 
-    def _static_set_maybe_present_entry(self, value: AbstractValue) -> AbstractValue: ...
+    def _static_set_maybe_present_entry(
+        self, value: AbstractValue
+    ) -> AbstractValue: ...
 
     def _static_set_entry_maybe_present(self, value: AbstractValue) -> bool: ...
 
@@ -159,7 +163,8 @@ class SetMutation:
         if updates is None:
             return prefix_update(base_entries, update_value)
         updates = tuple(
-            maybe_present(item) if item.const_value is UNKNOWN_CONST else item for item in updates
+            maybe_present(item) if item.const_value is UNKNOWN_CONST else item
+            for item in updates
         )
         return join_static_set_entries(base_entries, updates)
 
@@ -184,7 +189,8 @@ class SetMutation:
         if prefix is None:
             return None
         updates: list[AbstractValue] = [
-            maybe_present(item) if item.const_value is UNKNOWN_CONST else item for item in prefix
+            maybe_present(item) if item.const_value is UNKNOWN_CONST else item
+            for item in prefix
         ]
         tail = iter_element(update_value, "set prefix tail")
         updates.append(maybe_present(tail))
@@ -237,7 +243,10 @@ class SetMutation:
             result: list[AbstractValue] = []
             seen: set[object] = set()
             for entry in (*left_entries, *right_entries):
-                if entry.const_value in symmetric_values and entry.const_value not in seen:
+                if (
+                    entry.const_value in symmetric_values
+                    and entry.const_value not in seen
+                ):
                     result.append(entry)
                     seen.add(entry.const_value)
             return tuple(result)
@@ -260,7 +269,8 @@ class SetMutation:
         for right_entry in right_entries:
             if right_entry.const_value is not UNKNOWN_CONST:
                 if any(
-                    left_entry.const_value == right_entry.const_value for left_entry in left_entries
+                    left_entry.const_value == right_entry.const_value
+                    for left_entry in left_entries
                 ):
                     return None
                 result.append(right_entry)
@@ -317,7 +327,9 @@ class SetMutation:
             if name == "difference":
                 if definite_match:
                     continue
-                result.append(maybe_present(left_entry) if possible_match else left_entry)
+                result.append(
+                    maybe_present(left_entry) if possible_match else left_entry
+                )
                 continue
             return None
         return tuple(result)
@@ -439,7 +451,9 @@ class SetMutation:
                 ):
                     if left_entry.const_value != right_entry.const_value:
                         continue
-                    if entry_maybe_present(left_entry) or entry_maybe_present(right_entry):
+                    if entry_maybe_present(left_entry) or entry_maybe_present(
+                        right_entry
+                    ):
                         possible_overlap = True
                         continue
                     return False
@@ -478,7 +492,10 @@ class SetMutation:
         )
         possible_match = False
         for entry in entries:
-            if item.const_value is not UNKNOWN_CONST and entry.const_value is not UNKNOWN_CONST:
+            if (
+                item.const_value is not UNKNOWN_CONST
+                and entry.const_value is not UNKNOWN_CONST
+            ):
                 if entry.const_value != item.const_value:
                     continue
                 if entry_maybe_present(entry):
@@ -503,7 +520,9 @@ class SetMutation:
             self._static_set_maybe_present_entry  # pyright: ignore[reportPrivateUsage]
         )
         if item.const_value is not UNKNOWN_CONST:
-            return tuple(entry for entry in entries if entry.const_value != item.const_value)
+            return tuple(
+                entry for entry in entries if entry.const_value != item.const_value
+            )
         updated: list[AbstractValue] = []
         for entry in entries:
             if types_overlap(entry.type_set, item.type_set):
@@ -516,7 +535,9 @@ class SetMutation:
         return value.with_type_set(value.type_set, origin=SET_MAYBE_PRESENT_ORIGIN)
 
     def _static_set_entry_maybe_present(self, value: AbstractValue) -> bool:
-        return any(origin.reason == SET_MAYBE_PRESENT_ORIGIN for origin in value.origins)
+        return any(
+            origin.reason == SET_MAYBE_PRESENT_ORIGIN for origin in value.origins
+        )
 
     def _replace_static_container_facts(
         self: _SetMutationHost,
@@ -543,7 +564,9 @@ class SetMutation:
         )
         ids = receiver.object_ids
         target_names = {
-            name for name, binding in env.bindings.items() if ids and binding.value.object_ids & ids
+            name
+            for name, binding in env.bindings.items()
+            if ids and binding.value.object_ids & ids
         }
         if not target_names and isinstance(receiver_expr, Name):
             target_names.add(receiver_expr.name)
@@ -574,17 +597,23 @@ class SetMutation:
             updated_value = replace(
                 receiver,
                 const_value=const_value,
-                local_ref_targets=updated_local_refs(receiver, const_value, current, extra_values),
+                local_ref_targets=updated_local_refs(
+                    receiver, const_value, current, extra_values
+                ),
                 contained_object_ids=updated_object_ids(
                     receiver, const_value, current, extra_values
                 ),
             )
-            current = current.with_value_field(owner_value, receiver_expr.field_name, updated_value)
+            current = current.with_value_field(
+                owner_value, receiver_expr.field_name, updated_value
+            )
         elif not isinstance(receiver_expr, Name):
             updated_value = replace(
                 receiver,
                 const_value=const_value,
-                local_ref_targets=updated_local_refs(receiver, const_value, current, extra_values),
+                local_ref_targets=updated_local_refs(
+                    receiver, const_value, current, extra_values
+                ),
                 contained_object_ids=updated_object_ids(
                     receiver, const_value, current, extra_values
                 ),
@@ -615,7 +644,9 @@ class SetMutation:
             local_ref_targets=frozenset(),
             object_ids=frozenset(),
         )
-        return env.value_local_ref_targets(updated_value) | local_refs(extra_values, env)
+        return env.value_local_ref_targets(updated_value) | local_refs(
+            extra_values, env
+        )
 
     def _updated_container_contained_object_ids(
         self: _SetMutationHost,
@@ -637,7 +668,9 @@ class SetMutation:
             contained_object_ids=frozenset(),
             object_ids=frozenset(),
         )
-        return env.value_contained_object_ids(updated_value) | contained_ids(extra_values, env)
+        return env.value_contained_object_ids(updated_value) | contained_ids(
+            extra_values, env
+        )
 
     def _value_has_type_kind(self, value: AbstractValue, kind: TypeKind) -> bool:
         return not value.type_set.is_top and any(

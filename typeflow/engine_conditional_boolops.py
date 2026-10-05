@@ -36,7 +36,9 @@ class _ConditionalBoolOpsHost(Protocol):
 
     def _type_set_assignable_to(self, actual: TypeSet, expected: str) -> bool: ...
 
-    def _refine_condition(self, expr: object, env: TypeEnv) -> tuple[TypeEnv, TypeEnv]: ...
+    def _refine_condition(
+        self, expr: object, env: TypeEnv
+    ) -> tuple[TypeEnv, TypeEnv]: ...
 
     def infer_expr(self, expr: object, env: TypeEnv) -> AbstractValue:
         """推导表达式值，供条件和短路分析读取。"""
@@ -55,13 +57,17 @@ class _ConditionalBoolOpsHost(Protocol):
 
     def _dynamic_kwstar_value(self, value: AbstractValue) -> AbstractValue: ...
 
-    def _infer_conditional_expr(self, expr: ConditionalExpr, env: TypeEnv) -> AbstractValue: ...
+    def _infer_conditional_expr(
+        self, expr: ConditionalExpr, env: TypeEnv
+    ) -> AbstractValue: ...
 
     def _infer_conditional_expr_for_statement(
         self, expr: ConditionalExpr, env: TypeEnv
     ) -> tuple[AbstractValue, TypeEnv]: ...
 
-    def _infer_short_circuit_boolop(self, expr: BinOp, env: TypeEnv) -> AbstractValue: ...
+    def _infer_short_circuit_boolop(
+        self, expr: BinOp, env: TypeEnv
+    ) -> AbstractValue: ...
 
     def _infer_short_circuit_boolop_for_statement(
         self, expr: BinOp, env: TypeEnv
@@ -125,7 +131,9 @@ class ConditionalBoolOps:
             kwargs.append((name, arg))
         return kwargs
 
-    def _dynamic_kwstar_value(self: _ConditionalBoolOpsHost, value: AbstractValue) -> AbstractValue:
+    def _dynamic_kwstar_value(
+        self: _ConditionalBoolOpsHost, value: AbstractValue
+    ) -> AbstractValue:
         current_storage = (
             value.type_set.to_storage_type()
             if not value.type_set.is_top and not value.type_set.is_bottom
@@ -258,9 +266,13 @@ class ConditionalBoolOps:
         left, left_out = infer_expr_for_statement(expr.left, env)
         check_bool_like(left, f"operator {expr.op}")
         if expr.op == "and":
-            right_env, skipped_env = refine_condition_after_statement(expr.left, left, left_out)
+            right_env, skipped_env = refine_condition_after_statement(
+                expr.left, left, left_out
+            )
         else:
-            skipped_env, right_env = refine_condition_after_statement(expr.left, left, left_out)
+            skipped_env, right_env = refine_condition_after_statement(
+                expr.left, left, left_out
+            )
         right = AbstractValue.bottom()
         right_out = TypeEnv.unreachable()
         if right_env.reachable:

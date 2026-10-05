@@ -39,7 +39,9 @@ class _AssignabilityHost(Protocol):
 
     def _canonical_class_value_name(self, name: str, class_def: ClassDef) -> str: ...
 
-    def _class_type_arg_bindings(self, name: str, class_def: ClassDef) -> dict[str, str]: ...
+    def _class_type_arg_bindings(
+        self, name: str, class_def: ClassDef
+    ) -> dict[str, str]: ...
 
     def _closed_class_value_name(
         self, name: str, class_def: ClassDef, bindings: dict[str, str]
@@ -47,7 +49,9 @@ class _AssignabilityHost(Protocol):
 
     def _check_storage_hashability(self, expected: str) -> None: ...
 
-    def _empty_container_assignable_to(self, actual: AbstractValue, expected: str) -> bool: ...
+    def _empty_container_assignable_to(
+        self, actual: AbstractValue, expected: str
+    ) -> bool: ...
 
     def _coerce_numeric_value_to_declared_primitive(
         self, expected_members: tuple[TypeKey, ...], actual: AbstractValue
@@ -55,7 +59,9 @@ class _AssignabilityHost(Protocol):
 
     def _annotation_members(self, annotation: str) -> tuple[TypeKey, ...]: ...
 
-    def _owned_value_assignable_to_ref(self, expected: str, actual: AbstractValue) -> bool: ...
+    def _owned_value_assignable_to_ref(
+        self, expected: str, actual: AbstractValue
+    ) -> bool: ...
 
     def _callable_value_assignable_to_expected(
         self, actual: AbstractValue, expected: str
@@ -79,7 +85,9 @@ class _AssignabilityHost(Protocol):
         self, expected: str, actual: AbstractValue
     ) -> AbstractValue | None: ...
 
-    def _callable_signature_members(self, actual: AbstractValue) -> tuple[TypeKey, ...]: ...
+    def _callable_signature_members(
+        self, actual: AbstractValue
+    ) -> tuple[TypeKey, ...]: ...
 
     def _ref_type_storage_upcastable(
         self, actual_type: TypeKey, expected_type: TypeKey
@@ -93,7 +101,9 @@ class _AssignabilityHost(Protocol):
         self: _AssignabilityHost, typ: TypeKey, type_params: set[str] | None = None
     ) -> str | None: ...
 
-    def _substitute_type_key(self, typ: TypeKey, bindings: dict[str, str]) -> TypeKey: ...
+    def _substitute_type_key(
+        self, typ: TypeKey, bindings: dict[str, str]
+    ) -> TypeKey: ...
 
     def _coerce_ref_like_storage_upcast(
         self: _AssignabilityHost, actual: AbstractValue, expected: str
@@ -103,19 +113,33 @@ class _AssignabilityHost(Protocol):
         self, annotation: str | None, bindings: dict[str, str]
     ) -> str | None: ...
 
-    def _value_assignable_to_storage(self, actual: AbstractValue, expected: str) -> bool: ...
+    def _value_assignable_to_storage(
+        self, actual: AbstractValue, expected: str
+    ) -> bool: ...
 
     def _declared_storage_value(
-        self, expected: str, actual: AbstractValue, expected_members: tuple[TypeKey, ...], *,
-        origin: str, preserve_const: bool, include_callable_ids: bool = True,
+        self,
+        expected: str,
+        actual: AbstractValue,
+        expected_members: tuple[TypeKey, ...],
+        *,
+        origin: str,
+        preserve_const: bool,
+        include_callable_ids: bool = True,
     ) -> AbstractValue: ...
 
     def _coerce_declared_storage_fast_paths(
-        self, expected: str, actual: AbstractValue, expected_members: tuple[TypeKey, ...]
+        self,
+        expected: str,
+        actual: AbstractValue,
+        expected_members: tuple[TypeKey, ...],
     ) -> AbstractValue | None: ...
 
     def _coerce_declared_storage_fallback(
-        self, expected: str, actual: AbstractValue, expected_members: tuple[TypeKey, ...]
+        self,
+        expected: str,
+        actual: AbstractValue,
+        expected_members: tuple[TypeKey, ...],
     ) -> AbstractValue: ...
 
 
@@ -168,7 +192,9 @@ class Assignability:
             invariant_bindings.update(merged_invariant_bindings)
         return True
 
-    def _generic_actual_members(self: _AssignabilityHost, actual: TypeSet) -> tuple[TypeKey, ...]:
+    def _generic_actual_members(
+        self: _AssignabilityHost, actual: TypeSet
+    ) -> tuple[TypeKey, ...]:
         members: list[TypeKey] = []
         for member in actual.members:
             if member.kind in {TypeKind.VARIANT, TypeKind.UNION_CONSTRAINT}:
@@ -211,7 +237,10 @@ class Assignability:
             if (
                 (
                     invariant_context
-                    or (invariant_bindings is not None and generic_name in invariant_bindings)
+                    or (
+                        invariant_bindings is not None
+                        and generic_name in invariant_bindings
+                    )
                 )
                 and generic_name in bindings
                 and bindings[generic_name] != value
@@ -346,7 +375,9 @@ class Assignability:
                         name: substitute_annotation(annotation, bindings) or annotation
                         for name, annotation in class_bindings.items()
                     }
-                    return parse_type(closed_class_value_name(class_name, class_def, substituted))
+                    return parse_type(
+                        closed_class_value_name(class_name, class_def, substituted)
+                    )
         if not typ.args:
             return typ
         return TypeKey(
@@ -356,7 +387,9 @@ class Assignability:
             module=typ.module,
         )
 
-    def _check_assignable(self: _AssignabilityHost, expected: str, actual: AbstractValue) -> None:
+    def _check_assignable(
+        self: _AssignabilityHost, expected: str, actual: AbstractValue
+    ) -> None:
         check_storage_hashability = (
             # 跨职责 host contract。
             self._check_storage_hashability  # pyright: ignore[reportPrivateUsage]
@@ -405,7 +438,9 @@ class Assignability:
         if not type_set_assignable_to(
             actual.type_set, expected, allow_storage_container_variance=True
         ):
-            raise TypeFlowError(f"cannot assign {actual.type_set.to_storage_type()} to {expected}")
+            raise TypeFlowError(
+                f"cannot assign {actual.type_set.to_storage_type()} to {expected}"
+            )
 
     def _value_assignable_to_storage(
         self: _AssignabilityHost, actual: AbstractValue, expected: str
@@ -473,7 +508,10 @@ class Assignability:
         )
         entries = static_iterable_entries(actual)
         if entries is not None:
-            return all(value_assignable_to_storage(entry, expected_element) for entry in entries)
+            return all(
+                value_assignable_to_storage(entry, expected_element)
+                for entry in entries
+            )
         if empty_container_assignable_to(actual, f"list[{expected_element}]"):
             return True
         element_value = iter_element_value_from_storage(actual, "iterable item")
@@ -502,7 +540,11 @@ class Assignability:
             callable_ids=actual.callable_ids if include_callable_ids else frozenset(),
             origin=origin,
         )
-        return replace(coerced, const_value=actual.const_value) if preserve_const else coerced
+        return (
+            replace(coerced, const_value=actual.const_value)
+            if preserve_const
+            else coerced
+        )
 
     def _coerce_declared_storage_fast_paths(
         self: _AssignabilityHost,
@@ -604,7 +646,9 @@ class Assignability:
             and all(member.kind == TypeKind.CALLABLE for member in expected_members)
             and any(
                 member.kind == TypeKind.CALLABLE
-                and type_key_contains(member, lambda item: callable_generic_name(item) is not None)
+                and type_key_contains(
+                    member, lambda item: callable_generic_name(item) is not None
+                )
                 for member in callable_signature_members(actual)
             )
             and type_set_assignable_to(actual.type_set, expected)
@@ -661,7 +705,9 @@ class Assignability:
             self._coerce_declared_storage_fallback  # pyright: ignore[reportPrivateUsage]
         )
         expected_members = annotation_members(expected)
-        fast_path = coerce_declared_storage_fast_paths(expected, actual, expected_members)
+        fast_path = coerce_declared_storage_fast_paths(
+            expected, actual, expected_members
+        )
         if fast_path is not None:
             return fast_path
         return coerce_declared_storage_fallback(expected, actual, expected_members)
@@ -689,7 +735,8 @@ class Assignability:
         if actual.type_set.is_top or actual.type_set.is_bottom:
             return None
         if not all(
-            ref_type_storage_upcastable(member, expected_type) for member in actual.type_set.members
+            ref_type_storage_upcastable(member, expected_type)
+            for member in actual.type_set.members
         ):
             return None
         coerced = AbstractValue.from_type_set(

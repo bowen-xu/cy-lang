@@ -67,7 +67,9 @@ class _StopIterationCallsHost(Protocol):
         ..., tuple[AbstractValue, AbstractValue | None, AbstractValue | None]
     ]
     _iter_element_value_from_storage: Callable[..., AbstractValue]
-    _lazy_iterator_static_bool_reduction_plans: Callable[..., tuple[tuple[int, bool], ...]]
+    _lazy_iterator_static_bool_reduction_plans: Callable[
+        ..., tuple[tuple[int, bool], ...]
+    ]
     _static_iter_entries: Callable[..., tuple[AbstractValue, ...] | None]
     _static_iterable_entries: Callable[..., tuple[AbstractValue, ...] | None]
     _is_builtin_iterable_type: Callable[..., bool]
@@ -93,7 +95,9 @@ class _StopIterationCallsHost(Protocol):
     _apply_lazy_iterator_next_effects: Callable[..., TypeEnv]
     _apply_lazy_iterator_effect: Callable[..., TypeEnv]
     _apply_lazy_iterator_effect_batch: Callable[..., TypeEnv]
-    _lazy_iterator_current_arg_group_batch: Callable[..., tuple[tuple[AbstractValue, ...], ...]]
+    _lazy_iterator_current_arg_group_batch: Callable[
+        ..., tuple[tuple[AbstractValue, ...], ...]
+    ]
     _arg_storage_signature: Callable[..., tuple[str, ...]]
     _solve_method_summary: Callable[..., AbstractValue]
     _apply_summary_effects: Callable[..., TypeEnv]
@@ -166,7 +170,9 @@ class StopIterationCalls:
                     continue
                 if methods_may_raise(
                     (method_name,),
-                    value.with_type_set(TypeSet.of(operand_type), origin=f"{expr.name} receiver"),
+                    value.with_type_set(
+                        TypeSet.of(operand_type), origin=f"{expr.name} receiver"
+                    ),
                     None,
                 ):
                     return True
@@ -324,7 +330,9 @@ class StopIterationCalls:
             return sorted_key_may_raise("sorted", key, iterable, current)
         if expr.name in {"min", "max"}:
             try:
-                candidates, key, _, is_single_iterable = min_max_parts(expr.name, ordered)
+                candidates, key, _, is_single_iterable = min_max_parts(
+                    expr.name, ordered
+                )
             except TypeFlowError:
                 return env is None
             if is_single_iterable and candidates:
@@ -339,7 +347,9 @@ class StopIterationCalls:
             iterable = read_ref_like(ordered[index], current)
             if consumption_may_raise(iterable, current):
                 return True
-            iterable_expr = ordered_exprs[index] if index < len(ordered_exprs) else Literal(index)
+            iterable_expr = (
+                ordered_exprs[index] if index < len(ordered_exprs) else Literal(index)
+            )
             current = apply_consumption(iterable_expr, iterable, current)
         return False
 
@@ -459,7 +469,8 @@ class StopIterationCalls:
             return True
         if iterable.lazy_iterator_effects:
             return any(
-                lazy_effect_may_raise(effect, env) for effect in iterable.lazy_iterator_effects
+                lazy_effect_may_raise(effect, env)
+                for effect in iterable.lazy_iterator_effects
             )
         current = env or TypeEnv()
         for iterable_type in iterable.type_set.members:
@@ -474,7 +485,9 @@ class StopIterationCalls:
                     return True
                 continue
             if sequence_element_set(member_iterable, iterable_type) is not None:
-                index = AbstractValue.of_type("int64", origin="iterable consumption sequence index")
+                index = AbstractValue.of_type(
+                    "int64", origin="iterable consumption sequence index"
+                )
                 if sequence_len_may_raise(member_iterable, current):
                     return True
                 len_current = apply_sequence_len(Literal(0), member_iterable, current)
@@ -664,11 +677,15 @@ class StopIterationCalls:
                             name=f"{class_def.name}.{specialized.name}",
                             arg_storage_types=arg_storage_signature(call_args),
                             module=specialized.module,
-                            param_signature=tuple(param.annotation for param in specialized.params),
+                            param_signature=tuple(
+                                param.annotation for param in specialized.params
+                            ),
                         )
                         summary = summaries.get(key)
                         if summary is None:
-                            _ = solve_summary(class_def, specialized, narrowed_receiver, [])
+                            _ = solve_summary(
+                                class_def, specialized, narrowed_receiver, []
+                            )
                             summary = summaries.get(key)
                         if summary is not None:
                             current = apply_summary(

@@ -47,10 +47,17 @@ def _fixture_const(value: object) -> object:
         return "<unknown>"
     if isinstance(value, tuple):
         items = cast(tuple[object, ...], value)
-        if len(items) == 3 and items[0] == "tuple_static" and isinstance(items[2], tuple):
+        if (
+            len(items) == 3
+            and items[0] == "tuple_static"
+            and isinstance(items[2], tuple)
+        ):
             return [_fixture_const(item) for item in cast(tuple[object, ...], items[2])]
         if (
-            (len(items) == 2 or (len(items) == 4 and items[0] in {"list_prefix", "iter_prefix"}))
+            (
+                len(items) == 2
+                or (len(items) == 4 and items[0] in {"list_prefix", "iter_prefix"})
+            )
             and items[0] in {"list_prefix", "iter_static", "iter_prefix"}
             and isinstance(items[1], tuple)
         ):
@@ -64,7 +71,9 @@ def _fixture_const(value: object) -> object:
 def _initial_env(spec: dict[str, str]) -> TypeEnv:
     env = TypeEnv()
     for name, typ in spec.items():
-        env = env.assign(name, _initial_value_for_storage(typ), declared_type=typ, storage_type=typ)
+        env = env.assign(
+            name, _initial_value_for_storage(typ), declared_type=typ, storage_type=typ
+        )
     return env
 
 

@@ -39,7 +39,9 @@ class _FunctionCandidatesHost(Protocol):
         owner_name: str | None = None,
     ) -> None: ...
 
-    def _function_key(self, function: FunctionDef, args: list[AbstractValue]) -> FunctionKey: ...
+    def _function_key(
+        self, function: FunctionDef, args: list[AbstractValue]
+    ) -> FunctionKey: ...
 
     def _materialize_summary_return_for_call(
         self,

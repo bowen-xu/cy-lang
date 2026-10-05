@@ -77,21 +77,29 @@ def _apply_protocol_consumption_effects(
     # 跨职责 host contract。
     apply_sequence_len_effects = host._apply_sequence_len_effects  # pyright: ignore[reportPrivateUsage]
     # 跨职责 host contract。
-    sequence_getitem_may_raise_stop_iteration = host._sequence_getitem_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
+    sequence_getitem_may_raise_stop_iteration = (
+        host._sequence_getitem_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]  # 跨职责 contract
+    )
     # 跨职责 host contract。
     apply_sequence_getitem_effects = host._apply_sequence_getitem_effects  # pyright: ignore[reportPrivateUsage]
     # 跨职责 host contract。
     iterator_protocol_iter_value = host._iterator_protocol_iter_value  # pyright: ignore[reportPrivateUsage]
     # 跨职责 host contract。
-    iterator_iter_may_raise_stop_iteration = host._iterator_iter_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
+    iterator_iter_may_raise_stop_iteration = (
+        host._iterator_iter_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]  # 跨职责 contract
+    )
     # 跨职责 host contract。
     apply_iterator_iter_effects = host._apply_iterator_iter_effects  # pyright: ignore[reportPrivateUsage]
     # 跨职责 host contract。
-    iterator_next_may_raise_stop_iteration = host._iterator_next_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
+    iterator_next_may_raise_stop_iteration = (
+        host._iterator_next_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]  # 跨职责 contract
+    )
     # 跨职责 host contract。
     apply_iterator_next_effects = host._apply_iterator_next_effects  # pyright: ignore[reportPrivateUsage]
     if sequence_protocol_element_type_set(member_iterable, iterable_type) is not None:
-        index = AbstractValue.of_type("int64", origin="iterable consumption sequence index")
+        index = AbstractValue.of_type(
+            "int64", origin="iterable consumption sequence index"
+        )
         index_expr = Literal(0)
         if stop_iteration_only:
             branch = TypeEnv.unreachable()
@@ -105,8 +113,12 @@ def _apply_protocol_consumption_effects(
                     ),
                     max_members=host.max_variant_members,
                 )
-            len_current = apply_sequence_len_effects(iterable_expr, member_iterable, current)
-            if sequence_getitem_may_raise_stop_iteration(member_iterable, index, len_current):
+            len_current = apply_sequence_len_effects(
+                iterable_expr, member_iterable, current
+            )
+            if sequence_getitem_may_raise_stop_iteration(
+                member_iterable, index, len_current
+            ):
                 branch = branch.join(
                     apply_sequence_getitem_effects(
                         iterable_expr,
@@ -133,7 +145,9 @@ def _apply_protocol_consumption_effects(
         return None
     if stop_iteration_only:
         branch = TypeEnv.unreachable()
-        if iterator_iter_may_raise_stop_iteration(member_iterable, iterable_type, current):
+        if iterator_iter_may_raise_stop_iteration(
+            member_iterable, iterable_type, current
+        ):
             branch = branch.join(
                 apply_iterator_iter_effects(
                     iterable_expr,
@@ -143,7 +157,9 @@ def _apply_protocol_consumption_effects(
                 ),
                 max_members=host.max_variant_members,
             )
-        iter_current = apply_iterator_iter_effects(iterable_expr, member_iterable, current)
+        iter_current = apply_iterator_iter_effects(
+            iterable_expr, member_iterable, current
+        )
         if iterator_next_may_raise_stop_iteration(iterator, iter_current):
             branch = branch.join(
                 apply_iterator_next_effects(
@@ -204,8 +220,12 @@ class IterableConsumptionEffects:
                 )
                 for index, entry in enumerate(entries)
             )
-        element_type = iter_element_storage_type(iterable, iter_element_type_set(iterable))
-        item = iter_element_value_from_storage(iterable, f"{name} key item", element_type)
+        element_type = iter_element_storage_type(
+            iterable, iter_element_type_set(iterable)
+        )
+        item = iter_element_value_from_storage(
+            iterable, f"{name} key item", element_type
+        )
         return callable_value_may_raise_stop_iteration(
             key,
             [item],
@@ -251,9 +271,13 @@ class IterableConsumptionEffects:
             if entries is not None:
                 callback_values = list(entries)
             else:
-                element_type = iter_element_storage_type(iterable, iter_element_type_set(iterable))
+                element_type = iter_element_storage_type(
+                    iterable, iter_element_type_set(iterable)
+                )
                 callback_values = [
-                    iter_element_value_from_storage(iterable, f"{name} key item", element_type)
+                    iter_element_value_from_storage(
+                        iterable, f"{name} key item", element_type
+                    )
                 ]
         else:
             callback_values = candidates
@@ -334,7 +358,9 @@ class IterableConsumptionEffects:
             )
             if is_builtin_iterable_type(iterable_type):
                 if iterable_type.kind == TypeKind.ITER and not stop_iteration_only:
-                    current = exhaust_static_iterator_expr(iterable_expr, iterable, current)
+                    current = exhaust_static_iterator_expr(
+                        iterable_expr, iterable, current
+                    )
                 continue
             if is_ref_like_type(iterable_type):
                 inner = read_ref_like_value(member_iterable)
@@ -466,7 +492,9 @@ class IterableConsumptionEffects:
                 )
             consumed = apply_iterable_consumption_effects(iterable_expr, iterable, env)
             for index, item in enumerate(items):
-                if dunder_backed_builtin_value_may_raise_stop_iteration("bool", item, consumed):
+                if dunder_backed_builtin_value_may_raise_stop_iteration(
+                    "bool", item, consumed
+                ):
                     branch = branch.join(
                         apply_bool_like_value_effects(
                             Literal(index),
@@ -541,7 +569,9 @@ class IterableConsumptionEffects:
                 )
                 continue
             if is_builtin_iterable_type(iterable_type):
-                items.append(iter_element_value_from_storage(member_iterable, f"{name} item"))
+                items.append(
+                    iter_element_value_from_storage(member_iterable, f"{name} item")
+                )
                 continue
             index = AbstractValue.of_type("int64", origin=f"{name} sequence index")
             item = infer_sequence_getitem(member_iterable, iterable_type, index, env)
@@ -554,7 +584,9 @@ class IterableConsumptionEffects:
             for iterator_type in iterator.type_set.members:
                 item = infer_iterator_next_value(iterator, iterator_type, env)
                 if item is not None:
-                    items.append(item.with_type_set(item.type_set, origin=f"{name} item"))
+                    items.append(
+                        item.with_type_set(item.type_set, origin=f"{name} item")
+                    )
         if items:
             return tuple(items)
         try:

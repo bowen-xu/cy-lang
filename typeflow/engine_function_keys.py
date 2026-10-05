@@ -81,7 +81,9 @@ class _FunctionKeyAnalysisHost(Protocol):
 
     def _register_function(self, name: str, function: FunctionDef) -> None: ...
 
-    def _function_key(self, function: FunctionDef, args: list[AbstractValue]) -> FunctionKey: ...
+    def _function_key(
+        self, function: FunctionDef, args: list[AbstractValue]
+    ) -> FunctionKey: ...
 
     def _arg_storage_signature(self, args: list[AbstractValue]) -> tuple[str, ...]: ...
 
@@ -91,7 +93,9 @@ class _FunctionKeyAnalysisHost(Protocol):
         self, function: FunctionDef, args: list[AbstractValue]
     ) -> tuple[str, ...]: ...
 
-    def _preserve_param_const(self, param: FunctionParam, arg: AbstractValue) -> bool: ...
+    def _preserve_param_const(
+        self, param: FunctionParam, arg: AbstractValue
+    ) -> bool: ...
 
     def _is_static_scalar_param_const(self, value: object) -> bool: ...
 
@@ -101,19 +105,27 @@ class _FunctionKeyAnalysisHost(Protocol):
 
     def _static_array_slot_const_for_param(self, pattern: TypeKey) -> object: ...
 
-    def _is_param_ref_boundary(self, annotation: str | None, arg: AbstractValue) -> bool: ...
+    def _is_param_ref_boundary(
+        self, annotation: str | None, arg: AbstractValue
+    ) -> bool: ...
 
     def _static_const_signature(self, value: object) -> str: ...
 
-    def _record_generic_specialization(self, *args: object, **kwargs: object) -> None: ...
+    def _record_generic_specialization(
+        self, *args: object, **kwargs: object
+    ) -> None: ...
 
     def _narrow_or_bind_args_for_params(
         self, *args: object, **kwargs: object
     ) -> list[AbstractValue] | None: ...
 
-    def _autobind_cref_param_arg(self, *args: object, **kwargs: object) -> AbstractValue | None: ...
+    def _autobind_cref_param_arg(
+        self, *args: object, **kwargs: object
+    ) -> AbstractValue | None: ...
 
-    def _cref_param_target_annotation(self, function: FunctionDef, annotation: str) -> object: ...
+    def _cref_param_target_annotation(
+        self, function: FunctionDef, annotation: str
+    ) -> object: ...
 
     def _narrow_args_for_params(
         self, *args: object, **kwargs: object
@@ -139,7 +151,9 @@ class FunctionKeyAnalysis:
             self._is_heap_annotation  # pyright: ignore[reportPrivateUsage]
         )
         try:
-            typ = resolve_alias(self.type_resolver.resolve(annotation, module=self.current_module))
+            typ = resolve_alias(
+                self.type_resolver.resolve(annotation, module=self.current_module)
+            )
         except ValueError:
             return False
         if typ.kind in {TypeKind.VARIANT, TypeKind.UNION_CONSTRAINT}:
@@ -219,7 +233,9 @@ class FunctionKeyAnalysis:
                 name=function.name,
                 arg_storage_types=storage_signature(args),
                 module=function.module,
-                param_signature=tuple(param_signature_item(param) for param in function.params),
+                param_signature=tuple(
+                    param_signature_item(param) for param in function.params
+                ),
                 arg_static_values=static_signature(function, args),
             )
         finally:
@@ -230,7 +246,9 @@ class FunctionKeyAnalysis:
     ) -> tuple[str, ...]:
         return tuple(arg.storage_type or arg.type_set.to_storage_type() for arg in args)
 
-    def _param_signature_item(self: _FunctionKeyAnalysisHost, param: FunctionParam) -> str | None:
+    def _param_signature_item(
+        self: _FunctionKeyAnalysisHost, param: FunctionParam
+    ) -> str | None:
         if not param.is_args and not param.is_kwargs:
             return param.annotation
         prefix = "*" if param.is_args else "**"
@@ -300,7 +318,9 @@ class FunctionKeyAnalysis:
                 return True
         return pattern.kind == TypeKind.CREF and bool(pattern.args)
 
-    def _is_static_scalar_param_const(self: _FunctionKeyAnalysisHost, value: object) -> bool:
+    def _is_static_scalar_param_const(
+        self: _FunctionKeyAnalysisHost, value: object
+    ) -> bool:
         if isinstance(value, bool):
             return True
         if isinstance(value, int) and not isinstance(value, bool):
@@ -352,7 +372,9 @@ class FunctionKeyAnalysis:
         if size is None or size < 0 or size > self.max_static_iter_entries:
             return UNKNOWN_CONST
         element_type = target.args[0]
-        element_set = TypeSet.from_iterable(type_members_from_storage_type(element_type))
+        element_set = TypeSet.from_iterable(
+            type_members_from_storage_type(element_type)
+        )
         return tuple(
             AbstractValue.from_type_set(
                 element_set,
@@ -535,7 +557,9 @@ class FunctionKeyAnalysis:
         if pattern.kind != TypeKind.CREF or not pattern.args:
             return NOT_CREF_PARAM
         type_params = set(function.type_params)
-        if type_params and type_key_contains_named_generic(pattern.args[0], type_params):
+        if type_params and type_key_contains_named_generic(
+            pattern.args[0], type_params
+        ):
             return None
         return pattern.args[0]
 
@@ -634,7 +658,9 @@ class FunctionKeyAnalysis:
                 continue
             if type_params and contains_generic(param_annotation, type_params):
                 pattern = resolve_alias(
-                    self.type_resolver.resolve(param_annotation, module=self.current_module)
+                    self.type_resolver.resolve(
+                        param_annotation, module=self.current_module
+                    )
                 )
                 if not bind_generic(
                     pattern,
@@ -671,7 +697,9 @@ class FunctionKeyAnalysis:
             if coerced_type_object is not None:
                 narrowed.append(coerced_type_object)
                 continue
-            narrowed.append(arg.with_type_set(narrowed_set, origin=f"overload {function.name}"))
+            narrowed.append(
+                arg.with_type_set(narrowed_set, origin=f"overload {function.name}")
+            )
         for generic_name, bound in function.type_param_bounds.items():
             binding = generic_bindings.get(generic_name)
             if binding is not None and not type_set_assignable(binding, bound):

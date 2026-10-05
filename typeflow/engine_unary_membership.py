@@ -118,18 +118,24 @@ class UnaryMembership:
             for operand_type in candidate_types(member):
                 if op in {"+", "-"} and primitive_supports(operand_type, op):
                     if not stop_iteration_only:
-                        current = current.join(env, max_members=self.max_variant_members)
+                        current = current.join(
+                            env, max_members=self.max_variant_members
+                        )
                         matched = True
                     continue
                 if op == "~" and operand_type in INTEGER_LIKE_PRIMITIVES:
                     if not stop_iteration_only:
-                        current = current.join(env, max_members=self.max_variant_members)
+                        current = current.join(
+                            env, max_members=self.max_variant_members
+                        )
                         matched = True
                     continue
                 branch = apply_class_operator(
                     (unary_operator_method_name(op),),
                     operand_expr,
-                    operand.with_type_set(TypeSet.of(operand_type), origin=f"unary {op} receiver"),
+                    operand.with_type_set(
+                        TypeSet.of(operand_type), origin=f"unary {op} receiver"
+                    ),
                     None,
                     None,
                     env,
@@ -189,13 +195,17 @@ class UnaryMembership:
             for operand_type in candidate_types(member):
                 if not needs_method(name, operand_type):
                     if not stop_iteration_only:
-                        current = current.join(env, max_members=self.max_variant_members)
+                        current = current.join(
+                            env, max_members=self.max_variant_members
+                        )
                         matched = True
                     continue
                 branch = apply_class_operator(
                     (method_name,),
                     arg_exprs[0],
-                    value.with_type_set(TypeSet.of(operand_type), origin=f"{name} receiver"),
+                    value.with_type_set(
+                        TypeSet.of(operand_type), origin=f"{name} receiver"
+                    ),
                     None,
                     None,
                     env,
@@ -207,7 +217,9 @@ class UnaryMembership:
                     matched = True
         return current if matched else env
 
-    def _dunder_backed_builtin_method_name(self: _UnaryMembershipHost, name: str) -> str | None:
+    def _dunder_backed_builtin_method_name(
+        self: _UnaryMembershipHost, name: str
+    ) -> str | None:
         return {
             "abs": "__abs__",
             "bool": "__bool__",
@@ -267,7 +279,9 @@ class UnaryMembership:
                     continue
                 if may_raise_stop(
                     (method_name,),
-                    value.with_type_set(TypeSet.of(operand_type), origin=f"{name} receiver"),
+                    value.with_type_set(
+                        TypeSet.of(operand_type), origin=f"{name} receiver"
+                    ),
                     None,
                 ):
                     return True
@@ -289,11 +303,17 @@ class UnaryMembership:
         if not actual_method_names:
             return None
         args = [receiver] if argument is None else [receiver, argument]
-        arg_exprs = (receiver_expr,) if argument_expr is None else (receiver_expr, argument_expr)
+        arg_exprs = (
+            (receiver_expr,)
+            if argument_expr is None
+            else (receiver_expr, argument_expr)
+        )
         current = TypeEnv.unreachable()
         matched = False
         receiver_type = (
-            next(iter(receiver.type_set.members), None) if receiver.type_set.is_singleton else None
+            next(iter(receiver.type_set.members), None)
+            if receiver.type_set.is_singleton
+            else None
         )
         if receiver_type is None:
             return None
@@ -362,7 +382,9 @@ class UnaryMembership:
                     key = method_key(class_def, specialized, narrowed)
                     summary = summaries.get(key)
                     if summary is None:
-                        _ = solve_summary(class_def, specialized, narrowed[0], narrowed[1:])
+                        _ = solve_summary(
+                            class_def, specialized, narrowed[0], narrowed[1:]
+                        )
                         summary = summaries.get(key)
                     if summary is None:
                         continue
@@ -378,7 +400,10 @@ class UnaryMembership:
         return current if matched else None
 
     def _infer_membership_op(
-        self: _UnaryMembershipHost, op: str, item: AbstractValue, container: AbstractValue
+        self: _UnaryMembershipHost,
+        op: str,
+        item: AbstractValue,
+        container: AbstractValue,
     ) -> AbstractValue:
         if item.type_set.is_top or container.type_set.is_top:
             return AbstractValue.unknown(origin=f"membership {op}")
@@ -419,7 +444,9 @@ class UnaryMembership:
                     check_hashable(item, hash_context)
                 const_result = static_membership(item, container, container_type)
                 if const_result is not None:
-                    const_results.append(const_result if op == "in" else not const_result)
+                    const_results.append(
+                        const_result if op == "in" else not const_result
+                    )
                     continue
                 invalid.append(f"{container_type} has no comparable membership element")
                 continue
@@ -429,11 +456,14 @@ class UnaryMembership:
                     check_hashable(item, hash_context)
                 const_result = static_membership(item, container, container_type)
                 if const_result is not None:
-                    const_results.append(const_result if op == "in" else not const_result)
+                    const_results.append(
+                        const_result if op == "in" else not const_result
+                    )
                 continue
             if (
                 type_object_target(item) is not None
-                and type_object_target(AbstractValue.from_type_set(expected)) is not None
+                and type_object_target(AbstractValue.from_type_set(expected))
+                is not None
             ):
                 const_results.append(op != "in")
                 continue
@@ -443,7 +473,9 @@ class UnaryMembership:
                     check_hashable(item, hash_context)
                 const_result = static_membership(item, container, container_type)
                 if const_result is not None:
-                    const_results.append(const_result if op == "in" else not const_result)
+                    const_results.append(
+                        const_result if op == "in" else not const_result
+                    )
                     continue
             invalid.append(f"{item.type_set.to_storage_type()} {op} {container_type}")
         if invalid:
@@ -460,7 +492,9 @@ class UnaryMembership:
             )
         return AbstractValue.of_type("bool", origin=f"membership {op}")
 
-    def _membership_hash_context(self: _UnaryMembershipHost, container_type: TypeKey) -> str | None:
+    def _membership_hash_context(
+        self: _UnaryMembershipHost, container_type: TypeKey
+    ) -> str | None:
         if container_type.kind == TypeKind.SET:
             return "set element"
         if container_type.kind in {TypeKind.DICT, TypeKind.DICT_KEYS}:

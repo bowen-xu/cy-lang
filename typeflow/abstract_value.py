@@ -126,11 +126,15 @@ class AbstractValue:
         """根据类型集合构造并保留 ownership/ref 元数据的值。"""
 
         normalized_storage = (
-            normalize_storage_type(storage_type) if storage_type else type_set.to_storage_type()
+            normalize_storage_type(storage_type)
+            if storage_type
+            else type_set.to_storage_type()
         )
         current_type = type_set.singleton
         variant = variant_fact_for_storage(normalized_storage, type_set)
-        certainty = TypeCertainty.EXACT if type_set.is_singleton else TypeCertainty.UNION_EXACT
+        certainty = (
+            TypeCertainty.EXACT if type_set.is_singleton else TypeCertainty.UNION_EXACT
+        )
         if type_set.is_top:
             certainty = TypeCertainty.UNKNOWN
         return cls(
@@ -151,7 +155,9 @@ class AbstractValue:
             origins=origin_tuple(origin),
         )
 
-    def join(self, other: AbstractValue, *, max_members: int | None = None) -> AbstractValue:
+    def join(
+        self, other: AbstractValue, *, max_members: int | None = None
+    ) -> AbstractValue:
         """合并两个值的类型、所有权、引用和常量事实。"""
 
         if self.type_set.is_bottom:
@@ -164,12 +170,15 @@ class AbstractValue:
             if bound is not None:
                 joined_set = TypeSet.top(bound)
         if joined_set.is_top:
-            storage_type = join_storage_type(self.storage_type, other.storage_type, joined_set)
+            storage_type = join_storage_type(
+                self.storage_type, other.storage_type, joined_set
+            )
             return AbstractValue(
                 type_set=joined_set,
                 storage_type=storage_type or "unknown",
                 object_ids=self.object_ids | other.object_ids,
-                contained_object_ids=self.contained_object_ids | other.contained_object_ids,
+                contained_object_ids=self.contained_object_ids
+                | other.contained_object_ids,
                 ref_targets=self.ref_targets | other.ref_targets,
                 borrow_targets=self.borrow_targets | other.borrow_targets,
                 lvalue_targets=self.lvalue_targets | other.lvalue_targets,
@@ -191,12 +200,22 @@ class AbstractValue:
                     )
                 ),
             )
-        storage_type = join_storage_type(self.storage_type, other.storage_type, joined_set)
-        variant = self.variant.join(other.variant) if self.variant and other.variant else None
+        storage_type = join_storage_type(
+            self.storage_type, other.storage_type, joined_set
+        )
+        variant = (
+            self.variant.join(other.variant) if self.variant and other.variant else None
+        )
         if variant is None:
             variant = variant_fact_for_storage(storage_type, joined_set)
-        const_value = self.const_value if self.const_value == other.const_value else UNKNOWN_CONST
-        certainty = TypeCertainty.EXACT if joined_set.is_singleton else TypeCertainty.UNION_EXACT
+        const_value = (
+            self.const_value if self.const_value == other.const_value else UNKNOWN_CONST
+        )
+        certainty = (
+            TypeCertainty.EXACT
+            if joined_set.is_singleton
+            else TypeCertainty.UNION_EXACT
+        )
         return AbstractValue(
             type_set=joined_set,
             storage_type=storage_type,
@@ -231,7 +250,11 @@ class AbstractValue:
         certainty = (
             TypeCertainty.UNKNOWN
             if type_set.is_top
-            else (TypeCertainty.EXACT if type_set.is_singleton else TypeCertainty.UNION_EXACT)
+            else (
+                TypeCertainty.EXACT
+                if type_set.is_singleton
+                else TypeCertainty.UNION_EXACT
+            )
         )
         return AbstractValue(
             type_set=type_set,
@@ -248,7 +271,9 @@ class AbstractValue:
             lazy_iterator_effects=(
                 self.lazy_iterator_effects if type_set_may_be_iterator(type_set) else ()
             ),
-            const_value=self.const_value if type_set == self.type_set else UNKNOWN_CONST,
+            const_value=self.const_value
+            if type_set == self.type_set
+            else UNKNOWN_CONST,
             variant=variant,
             certainty=certainty,
             origins=tuple(dict.fromkeys((*self.origins, *origin_tuple(origin)))),

@@ -57,7 +57,9 @@ class _SummaryValuesHost(Protocol):
         env: TypeEnv,
     ) -> TypeEnv: ...
 
-    def _static_list_entries(self, receiver: AbstractValue) -> tuple[AbstractValue, ...] | None: ...
+    def _static_list_entries(
+        self, receiver: AbstractValue
+    ) -> tuple[AbstractValue, ...] | None: ...
 
     def _static_list_prefix_entries(
         self, receiver: AbstractValue
@@ -131,7 +133,9 @@ class SummaryValues:
             # 跨职责 host contract。
             self._replace_static_container_facts  # pyright: ignore[reportPrivateUsage]
         )
-        return replace_static_container_facts(receiver_expr, receiver, receiver.const_value, env)
+        return replace_static_container_facts(
+            receiver_expr, receiver, receiver.const_value, env
+        )
 
     def _mark_possible_index_field_values_maybe_deleted(
         self: _SummaryValuesHost,
@@ -154,7 +158,9 @@ class SummaryValues:
         for owner_value in possible_static_index_values(receiver):
             deleted_value = lookup_value_field_path(owner_value, field_path, source_env)
             if deleted_value is not None:
-                current = current.mark_object_ids_maybe_deleted(deleted_value.object_ids)
+                current = current.mark_object_ids_maybe_deleted(
+                    deleted_value.object_ids
+                )
         return current
 
     def _maybe_update_unknown_index_field_static_facts(

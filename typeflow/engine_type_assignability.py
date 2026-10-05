@@ -101,7 +101,10 @@ def _type_assignable_to_shape_target(
 ) -> bool | None:
     """处理 type object、array、callable 和同形泛型的直接 shape 判断。"""
 
-    if actual_type.kind == TypeKind.TYPE_OBJECT and expected_type.kind == TypeKind.TYPE_OBJECT:
+    if (
+        actual_type.kind == TypeKind.TYPE_OBJECT
+        and expected_type.kind == TypeKind.TYPE_OBJECT
+    ):
         return type_object_assignable_to(actual_type, expected_type)
     if (
         actual_type.kind == TypeKind.ARRAY
@@ -110,7 +113,10 @@ def _type_assignable_to_shape_target(
         and actual_type.name != expected_type.name
     ):
         return False
-    if actual_type.kind == TypeKind.CALLABLE and expected_type.kind == TypeKind.CALLABLE:
+    if (
+        actual_type.kind == TypeKind.CALLABLE
+        and expected_type.kind == TypeKind.CALLABLE
+    ):
         return callable_assignable_to(actual_type, expected_type)
     if (
         actual_type.kind == expected_type.kind
@@ -149,7 +155,9 @@ def _type_assignable_to_named_target(
         if (
             actual_class is not None
             and is_soft_interface_class(expected_class)
-            and class_satisfies_soft_interface(actual_class, expected_class, expected_name, {})
+            and class_satisfies_soft_interface(
+                actual_class, expected_class, expected_name, {}
+            )
         ):
             return True
     interface_name, _ = interface_constraint(expected_name)
@@ -243,7 +251,9 @@ class TypeAssignability:
             and actual_type.args
             and len(actual_type.args) == len(expected_type.args)
         ):
-            return type_args_equivalent_for_invariant_storage(actual_type.args, expected_type.args)
+            return type_args_equivalent_for_invariant_storage(
+                actual_type.args, expected_type.args
+            )
         if types_have_equivalent_class_identity(actual_type, expected_type):
             return True
         if str(expected_type) == "ExceptionRecord" and class_is_subclass(
@@ -368,7 +378,9 @@ class TypeAssignability:
             return canonical_class_identity_name(typ.name)
         if not typ.args:
             return str(typ)
-        return f"{typ.kind.value}[{', '.join(type_identity_key(arg) for arg in typ.args)}]"
+        return (
+            f"{typ.kind.value}[{', '.join(type_identity_key(arg) for arg in typ.args)}]"
+        )
 
     def _canonical_class_identity_name(self: _TypeAssignabilityHost, name: str) -> str:
         if "[" not in name or not name.endswith("]"):
@@ -410,9 +422,15 @@ class TypeAssignability:
             self._type_identity_key  # pyright: ignore[reportPrivateUsage]
         )
         identity_kinds = {TypeKind.CLASS, TypeKind.TYPE_OBJECT}
-        if actual_type.kind not in identity_kinds or expected_type.kind not in identity_kinds:
+        if (
+            actual_type.kind not in identity_kinds
+            or expected_type.kind not in identity_kinds
+        ):
             return False
-        if actual_type.kind == TypeKind.TYPE_OBJECT and expected_type.kind == TypeKind.TYPE_OBJECT:
+        if (
+            actual_type.kind == TypeKind.TYPE_OBJECT
+            and expected_type.kind == TypeKind.TYPE_OBJECT
+        ):
             if actual_type.args and expected_type.args:
                 return types_have_equivalent_class_identity(
                     actual_type.args[0], expected_type.args[0]
@@ -424,9 +442,13 @@ class TypeAssignability:
             if actual_class is not None and actual_class is expected_class:
                 if not actual_class.type_params:
                     return True
-                if not class_type_name_has_explicit_args(str(expected_type), expected_class):
+                if not class_type_name_has_explicit_args(
+                    str(expected_type), expected_class
+                ):
                     return True
-                if not class_type_name_has_explicit_args(str(actual_type), actual_class):
+                if not class_type_name_has_explicit_args(
+                    str(actual_type), actual_class
+                ):
                     return False
                 return class_type_surface_name(
                     str(actual_type), actual_class
@@ -499,7 +521,8 @@ class TypeAssignability:
             allow_storage_container_variance
             and actual_type.kind in storage_checked_container_kinds
             and any(
-                type_key_contains_storage_sum(expected_arg) for expected_arg in expected_type.args
+                type_key_contains_storage_sum(expected_arg)
+                for expected_arg in expected_type.args
             )
         ):
             return all(
@@ -513,14 +536,18 @@ class TypeAssignability:
                 )
             )
         if actual_type.kind in invariant_kinds:
-            return type_args_equivalent_for_invariant_storage(actual_type.args, expected_type.args)
+            return type_args_equivalent_for_invariant_storage(
+                actual_type.args, expected_type.args
+            )
         return all(
             type_assignable_to(
                 actual_arg,
                 expected_arg,
                 allow_storage_container_variance=allow_storage_container_variance,
             )
-            for actual_arg, expected_arg in zip(actual_type.args, expected_type.args, strict=True)
+            for actual_arg, expected_arg in zip(
+                actual_type.args, expected_type.args, strict=True
+            )
         )
 
     def _type_args_equivalent_for_invariant_storage(
@@ -557,7 +584,9 @@ class TypeAssignability:
             and actual_type.args
             and len(actual_type.args) == len(expected_type.args)
         ):
-            return type_args_equivalent_for_invariant_storage(actual_type.args, expected_type.args)
+            return type_args_equivalent_for_invariant_storage(
+                actual_type.args, expected_type.args
+            )
         return False
 
     def _callable_assignable_to(
@@ -591,18 +620,24 @@ class TypeAssignability:
         expected_type = resolve_callable_signature_type(expected_type)
         if len(actual_type.args) != len(expected_type.args):
             return False
-        if type_key_contains(actual_type, lambda item: callable_generic_name(item) is not None):
+        if type_key_contains(
+            actual_type, lambda item: callable_generic_name(item) is not None
+        ):
             return generic_callable_assignable_to(actual_type, expected_type)
         actual_params = actual_type.args[:-1]
         expected_params = expected_type.args[:-1]
         if not all(
             type_assignable_to(expected_param, actual_param)
-            for actual_param, expected_param in zip(actual_params, expected_params, strict=True)
+            for actual_param, expected_param in zip(
+                actual_params, expected_params, strict=True
+            )
         ):
             return False
         if not type_assignable_to(actual_type.args[-1], expected_type.args[-1]):
             return False
-        return effect_subset(callable_effects(actual_type), callable_effects(expected_type))
+        return effect_subset(
+            callable_effects(actual_type), callable_effects(expected_type)
+        )
 
     def _generic_callable_assignable_to(
         self: _TypeAssignabilityHost, actual_type: TypeKey, expected_type: TypeKey
@@ -638,23 +673,34 @@ class TypeAssignability:
         actual_params = actual_type.args[:-1]
         expected_params = expected_type.args[:-1]
         bindings: dict[str, TypeSet] = {}
-        for actual_param, expected_param in zip(actual_params, expected_params, strict=True):
+        for actual_param, expected_param in zip(
+            actual_params, expected_params, strict=True
+        ):
             if not bind_callable_generic_member(
                 actual_param, expected_param, bindings, invariant_context=False
             ):
                 return False
         actual_return = actual_type.args[-1]
-        if type_key_contains(actual_return, lambda item: callable_generic_name(item) is not None):
+        if type_key_contains(
+            actual_return, lambda item: callable_generic_name(item) is not None
+        ):
             expected_return = TypeSet.from_iterable(
                 type_members_from_storage_type(expected_type.args[-1])
             )
-            if not bind_callable_generic_annotation(actual_return, expected_return, bindings):
+            if not bind_callable_generic_annotation(
+                actual_return, expected_return, bindings
+            ):
                 return False
-        storage_bindings = {name: binding.to_storage_type() for name, binding in bindings.items()}
+        storage_bindings = {
+            name: binding.to_storage_type() for name, binding in bindings.items()
+        }
         instantiated_params = tuple(
-            substitute_callable_type_key(param, storage_bindings) for param in actual_params
+            substitute_callable_type_key(param, storage_bindings)
+            for param in actual_params
         )
-        instantiated_return = substitute_callable_type_key(actual_return, storage_bindings)
+        instantiated_return = substitute_callable_type_key(
+            actual_return, storage_bindings
+        )
         if not all(
             type_assignable_to(expected_param, instantiated_param)
             for instantiated_param, expected_param in zip(
@@ -664,7 +710,9 @@ class TypeAssignability:
             return False
         if not type_assignable_to(instantiated_return, expected_type.args[-1]):
             return False
-        return effect_subset(callable_effects(actual_type), callable_effects(expected_type))
+        return effect_subset(
+            callable_effects(actual_type), callable_effects(expected_type)
+        )
 
     def _narrow_type_set_to_annotation(
         self: _TypeAssignabilityHost, actual: TypeSet, expected: str
@@ -692,7 +740,9 @@ class TypeAssignability:
         if actual.is_bottom:
             return TypeSet.bottom()
         if actual.is_top:
-            return expand_target_type_set(TypeSet.from_iterable(annotation_members(expected)))
+            return expand_target_type_set(
+                TypeSet.from_iterable(annotation_members(expected))
+            )
         expected_storage = parse_type(resolve_annotation_storage(expected))
         kept = [
             member
@@ -702,7 +752,9 @@ class TypeAssignability:
         ]
         return TypeSet.from_iterable(kept)
 
-    def _expand_target_type_set(self: _TypeAssignabilityHost, target: TypeSet) -> TypeSet:
+    def _expand_target_type_set(
+        self: _TypeAssignabilityHost, target: TypeSet
+    ) -> TypeSet:
         interface_constraint = (
             # 跨职责 host contract。
             self._interface_constraint  # pyright: ignore[reportPrivateUsage]

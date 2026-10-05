@@ -102,19 +102,29 @@ class _ConditionFlowHost(Protocol):
     _refine_class_pattern_condition: Callable[..., tuple[TypeEnv, TypeEnv] | None]
     _refine_tuple_pattern_condition: Callable[..., tuple[TypeEnv, TypeEnv] | None]
     _refine_type_is_condition: Callable[..., tuple[TypeEnv, TypeEnv] | None]
-    _refine_type_object_identity_condition: Callable[..., tuple[TypeEnv, TypeEnv] | None]
-    _refine_typeof_contains_method_condition: Callable[..., tuple[TypeEnv, TypeEnv] | None]
+    _refine_type_object_identity_condition: Callable[
+        ..., tuple[TypeEnv, TypeEnv] | None
+    ]
+    _refine_typeof_contains_method_condition: Callable[
+        ..., tuple[TypeEnv, TypeEnv] | None
+    ]
     _refine_typeof_identity_condition: Callable[..., tuple[TypeEnv, TypeEnv] | None]
     _refine_typeof_membership_condition: Callable[..., tuple[TypeEnv, TypeEnv] | None]
     _infer_class_pattern_match: Callable[[ClassPatternMatch, TypeEnv], AbstractValue]
-    _infer_literal_pattern_match: Callable[[LiteralPatternMatch, TypeEnv], AbstractValue]
+    _infer_literal_pattern_match: Callable[
+        [LiteralPatternMatch, TypeEnv], AbstractValue
+    ]
     _infer_tuple_pattern_match: Callable[[TuplePatternMatch, TypeEnv], AbstractValue]
     _isinstance_refined_type_sets: Callable[..., tuple[TypeSet, TypeSet]]
     _isinstance_target_type_set: Callable[[AbstractValue], TypeSet | None]
     _refine_binding: Callable[..., TypeEnv]
     _refine_deref_isinstance_condition: Callable[..., tuple[TypeEnv, TypeEnv] | None]
-    _refine_field_access_isinstance_condition: Callable[..., tuple[TypeEnv, TypeEnv] | None]
-    _refine_index_access_isinstance_condition: Callable[..., tuple[TypeEnv, TypeEnv] | None]
+    _refine_field_access_isinstance_condition: Callable[
+        ..., tuple[TypeEnv, TypeEnv] | None
+    ]
+    _refine_index_access_isinstance_condition: Callable[
+        ..., tuple[TypeEnv, TypeEnv] | None
+    ]
     _refine_callable_call_condition: Callable[..., tuple[TypeEnv, TypeEnv] | None]
     _index_access_with_values: Callable[..., AbstractValue]
     _index_refinement_receiver: Callable[..., tuple[Expr | None, AbstractValue | None]]
@@ -187,7 +197,9 @@ class ConditionFlow:
         if key in seeded_summary_keys and summary.status == SummaryStatus.SOLVED:
             return materialize_summary_return_for_call(summary, key, call_args)
         value = solve_function_summary(specialized, key, call_args)
-        return materialize_summary_return_for_call(summary, key, call_args, fallback_value=value)
+        return materialize_summary_return_for_call(
+            summary, key, call_args, fallback_value=value
+        )
 
     def _method_expects_receiver(self: _ConditionFlowHost, method: FunctionDef) -> bool:
         return bool(method.params and method.params[0].name == "self")
@@ -287,7 +299,9 @@ class ConditionFlow:
                 method, receiver, args, arg_exprs, env, class_def=class_def
             )
             return (prepared,) if prepared is not None else ()
-        prepared_candidates: list[tuple[FunctionDef, AbstractValue, list[AbstractValue]]] = []
+        prepared_candidates: list[
+            tuple[FunctionDef, AbstractValue, list[AbstractValue]]
+        ] = []
         for branch_args in branch_arg_lists:
             if not branch_args:
                 continue
@@ -333,7 +347,9 @@ class ConditionFlow:
         else_result = analyze_block(stmt.else_body, false_env)
         return then_result.join(else_result, max_members=self.max_variant_members)
 
-    def _transfer_while(self: _ConditionFlowHost, stmt: While, env: TypeEnv) -> BlockResult:
+    def _transfer_while(
+        self: _ConditionFlowHost, stmt: While, env: TypeEnv
+    ) -> BlockResult:
         infer_expr_for_statement = (
             # 跨职责 host contract。
             self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage]
@@ -380,7 +396,9 @@ class ConditionFlow:
                     escape_sites=escape_sites,
                 )
             body_result = analyze_block(stmt.body, true_env)
-            returns = returns.join(body_result.returns, max_members=self.max_variant_members)
+            returns = returns.join(
+                body_result.returns, max_members=self.max_variant_members
+            )
             effect_env = effect_env.join(
                 body_result.effect_env, max_members=self.max_variant_members
             )
@@ -399,7 +417,9 @@ class ConditionFlow:
                 body_result.escape_sites,
                 max_members=self.max_variant_members,
             )
-            next_header = header.join(body_result.env, max_members=self.max_variant_members)
+            next_header = header.join(
+                body_result.env, max_members=self.max_variant_members
+            )
             if next_header == header:
                 return BlockResult(
                     env=exit_env,
@@ -413,7 +433,9 @@ class ConditionFlow:
         widened = widen_env(header)
         cond_value, condition_env = infer_expr_for_statement(stmt.condition, widened)
         check_bool_like(cond_value, "while condition")
-        _, false_env = refine_condition_after_statement(stmt.condition, cond_value, condition_env)
+        _, false_env = refine_condition_after_statement(
+            stmt.condition, cond_value, condition_env
+        )
         self.diagnostics.append("loop typeflow reached widening limit")
         return BlockResult(
             env=exit_env.join(false_env, max_members=self.max_variant_members),
@@ -432,17 +454,29 @@ class ConditionFlow:
             self._refine_condition  # pyright: ignore[reportPrivateUsage]
         )
         if isinstance(expr, BoolLiteral):
-            return (env, TypeEnv.unreachable()) if expr.value else (TypeEnv.unreachable(), env)
+            return (
+                (env, TypeEnv.unreachable())
+                if expr.value
+                else (TypeEnv.unreachable(), env)
+            )
         if isinstance(expr, Literal) and isinstance(expr.value, bool):
-            return (env, TypeEnv.unreachable()) if expr.value else (TypeEnv.unreachable(), env)
+            return (
+                (env, TypeEnv.unreachable())
+                if expr.value
+                else (TypeEnv.unreachable(), env)
+            )
         if isinstance(expr, BinOp) and expr.op == "and":
             left_true, left_false = refine_condition(expr.left, env)
             right_true, right_false = refine_condition(expr.right, left_true)
-            return right_true, left_false.join(right_false, max_members=self.max_variant_members)
+            return right_true, left_false.join(
+                right_false, max_members=self.max_variant_members
+            )
         if isinstance(expr, BinOp) and expr.op == "or":
             left_true, left_false = refine_condition(expr.left, env)
             right_true, right_false = refine_condition(expr.right, left_false)
-            return left_true.join(right_true, max_members=self.max_variant_members), right_false
+            return left_true.join(
+                right_true, max_members=self.max_variant_members
+            ), right_false
         if isinstance(expr, UnaryOp) and expr.op == "not":
             operand_true, operand_false = refine_condition(expr.operand, env)
             return operand_false, operand_true

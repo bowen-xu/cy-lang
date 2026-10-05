@@ -20,7 +20,9 @@ class _TypeObjectInvokeHost(Protocol):
 
     max_variant_members: int
 
-    def _callable_signature_members(self, value: AbstractValue) -> tuple[TypeKey, ...]: ...
+    def _callable_signature_members(
+        self, value: AbstractValue
+    ) -> tuple[TypeKey, ...]: ...
 
     def _infer_type_object_call_named(
         self,

@@ -81,9 +81,13 @@ class _SummarySolverHost(
     _effect_stack: list[EffectContext]
     _return_annotation_stack: list[str | None]
 
-    _solve_external_function_summary: Callable[[FunctionDef, FunctionSummary], AbstractValue]
+    _solve_external_function_summary: Callable[
+        [FunctionDef, FunctionSummary], AbstractValue
+    ]
     _initialize_summary_metadata: Callable[[FunctionDef, FunctionSummary], None]
-    _normalize_summary_return_value: Callable[[FunctionDef, BlockResult, str | None], AbstractValue]
+    _normalize_summary_return_value: Callable[
+        [FunctionDef, BlockResult, str | None], AbstractValue
+    ]
     _join_summary_global_and_captured_writes: Callable[
         ...,
         tuple[
@@ -134,7 +138,9 @@ class _SummarySolverHost(
     _effective_param_annotation: Callable[[object, AbstractValue], str | None]
 
     _direct_return_param_field: Callable[[FunctionDef], tuple[int, str] | None]
-    _direct_return_param_field_path: Callable[[FunctionDef], tuple[int, tuple[str, ...]] | None]
+    _direct_return_param_field_path: Callable[
+        [FunctionDef], tuple[int, tuple[str, ...]] | None
+    ]
     _direct_return_param_field_index: Callable[
         [FunctionDef], tuple[int, tuple[str, ...], object] | None
     ]
@@ -159,8 +165,12 @@ class _SummarySolverHost(
 
     _global_writes_from_result: Callable[[TypeEnv, TypeEnv], dict[str, BindingFact]]
     _captured_writes_from_result: Callable[[TypeEnv, TypeEnv], dict[str, BindingFact]]
-    _return_field_writes_from_result: Callable[..., dict[tuple[str, str], AbstractValue]]
-    _param_contained_field_writes_from_result: Callable[..., dict[tuple[int, str], AbstractValue]]
+    _return_field_writes_from_result: Callable[
+        ..., dict[tuple[str, str], AbstractValue]
+    ]
+    _param_contained_field_writes_from_result: Callable[
+        ..., dict[tuple[int, str], AbstractValue]
+    ]
     _param_deletes_from_result: Callable[..., frozenset[int]]
     _param_child_deletes_from_result: Callable[
         ...,
@@ -184,7 +194,10 @@ class _SummarySolverHost(
         dict[tuple[int, str], AbstractValue],
     ]
     _join_index_writes: Callable[
-        [dict[tuple[int, object], AbstractValue], dict[tuple[int, object], AbstractValue]],
+        [
+            dict[tuple[int, object], AbstractValue],
+            dict[tuple[int, object], AbstractValue],
+        ],
         dict[tuple[int, object], AbstractValue],
     ]
     _join_field_index_writes: Callable[
@@ -220,7 +233,9 @@ class _SummarySolverHost(
         ],
     ]
     _param_field_writes_from_result: Callable[..., dict[tuple[int, str], AbstractValue]]
-    _param_index_writes_from_result: Callable[..., dict[tuple[int, object], AbstractValue]]
+    _param_index_writes_from_result: Callable[
+        ..., dict[tuple[int, object], AbstractValue]
+    ]
     _param_field_index_writes_from_result: Callable[
         ..., dict[tuple[int, tuple[str, ...], object], AbstractValue]
     ]
@@ -477,8 +492,12 @@ class SummarySolver(ExternalFunctionSummaryPhase):
         )
         return join_summary_nested_writes(
             param_index_field_writes_from_result=param_index_field_writes_from_result,
-            param_field_index_field_writes_from_result=(param_field_index_field_writes_from_result),
-            param_contained_field_writes_from_result=(param_contained_field_writes_from_result),
+            param_field_index_field_writes_from_result=(
+                param_field_index_field_writes_from_result
+            ),
+            param_contained_field_writes_from_result=(
+                param_contained_field_writes_from_result
+            ),
             join_index_field_writes=join_index_field_writes,
             join_field_index_field_writes=join_field_index_field_writes,
             join_field_writes=join_field_writes,
@@ -579,9 +598,15 @@ class SummarySolver(ExternalFunctionSummaryPhase):
             self._join_global_writes  # pyright: ignore[reportPrivateUsage]
         )
         current_global_writes = global_writes_from_result(function_base_env, effect_env)
-        next_global_writes = join_global_writes(previous_global_writes, current_global_writes)
-        current_captured_writes = captured_writes_from_result(function_base_env, effect_env)
-        next_captured_writes = join_global_writes(previous_captured_writes, current_captured_writes)
+        next_global_writes = join_global_writes(
+            previous_global_writes, current_global_writes
+        )
+        current_captured_writes = captured_writes_from_result(
+            function_base_env, effect_env
+        )
+        next_captured_writes = join_global_writes(
+            previous_captured_writes, current_captured_writes
+        )
         return (
             current_global_writes,
             next_global_writes,
@@ -612,8 +637,12 @@ class SummarySolver(ExternalFunctionSummaryPhase):
         )
         current_writes = param_field_writes_from_result(key, effect_env)
         next_writes = join_field_writes(previous_writes, current_writes)
-        current_maybe_writes = param_field_writes_from_result(key, effect_env, include_maybe=True)
-        next_maybe_writes = join_field_writes(previous_maybe_writes, current_maybe_writes)
+        current_maybe_writes = param_field_writes_from_result(
+            key, effect_env, include_maybe=True
+        )
+        next_maybe_writes = join_field_writes(
+            previous_maybe_writes, current_maybe_writes
+        )
         return current_writes, next_writes, current_maybe_writes, next_maybe_writes
 
     def _join_summary_param_index_writes(
@@ -637,12 +666,16 @@ class SummarySolver(ExternalFunctionSummaryPhase):
             # 跨职责 host contract。
             self._join_index_writes  # pyright: ignore[reportPrivateUsage]
         )
-        current_writes = param_index_writes_from_result(effect_context.param_indices, effect_env)
+        current_writes = param_index_writes_from_result(
+            effect_context.param_indices, effect_env
+        )
         next_writes = join_index_writes(previous_writes, current_writes)
         current_maybe_writes = param_index_writes_from_result(
             effect_context.param_indices, effect_env, include_maybe=True
         )
-        next_maybe_writes = join_index_writes(previous_maybe_writes, current_maybe_writes)
+        next_maybe_writes = join_index_writes(
+            previous_maybe_writes, current_maybe_writes
+        )
         return current_writes, next_writes, current_maybe_writes, next_maybe_writes
 
     def _join_summary_param_field_index_writes(
@@ -673,7 +706,9 @@ class SummarySolver(ExternalFunctionSummaryPhase):
         current_maybe_writes = param_field_index_writes_from_result(
             effect_context.param_indices, effect_env, include_maybe=True
         )
-        next_maybe_writes = join_field_index_writes(previous_maybe_writes, current_maybe_writes)
+        next_maybe_writes = join_field_index_writes(
+            previous_maybe_writes, current_maybe_writes
+        )
         return current_writes, next_writes, current_maybe_writes, next_maybe_writes
 
     def _initialize_summary_metadata(
@@ -733,14 +768,20 @@ class SummarySolver(ExternalFunctionSummaryPhase):
                 direct_return_param_field=direct_return_param_field,
                 direct_return_param_field_path=direct_return_param_field_path,
                 direct_return_param_field_index=direct_return_param_field_index,
-                direct_return_param_field_index_param=(direct_return_param_field_index_param),
+                direct_return_param_field_index_param=(
+                    direct_return_param_field_index_param
+                ),
                 direct_return_param_field_index_param_field=(
                     direct_return_param_field_index_param_field
                 ),
-                direct_return_param_field_index_field=(direct_return_param_field_index_field),
+                direct_return_param_field_index_field=(
+                    direct_return_param_field_index_field
+                ),
                 direct_return_param_index=direct_return_param_index,
                 direct_return_param_index_param=(direct_return_param_index_param),
-                direct_return_param_index_param_field=(direct_return_param_index_param_field),
+                direct_return_param_index_param_field=(
+                    direct_return_param_index_param_field
+                ),
                 direct_return_param_index_field=(direct_return_param_index_field),
                 direct_return_deref_param=direct_return_deref_param,
             ),
@@ -758,7 +799,9 @@ class SummarySolver(ExternalFunctionSummaryPhase):
             # 跨职责 host contract。
             self._summary_parameter_callbacks  # pyright: ignore[reportPrivateUsage]
         )
-        return prepare_summary_parameters(summary_parameter_callbacks(), function, key, args, env)
+        return prepare_summary_parameters(
+            summary_parameter_callbacks(), function, key, args, env
+        )
 
     def _summary_parameter_callbacks(
         self: _SummarySolverHost,

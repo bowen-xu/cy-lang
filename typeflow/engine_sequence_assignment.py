@@ -86,9 +86,13 @@ class _SequenceAssignmentHost(Protocol):
         self: _SequenceAssignmentHost, owner: object, param_exprs: dict[str, Expr]
     ) -> Expr | None: ...
 
-    def _apply_sequence_setitem_effects(self, *args: object, **kwargs: object) -> TypeEnv: ...
+    def _apply_sequence_setitem_effects(
+        self, *args: object, **kwargs: object
+    ) -> TypeEnv: ...
 
-    def _assign_mapped_summary_lvalue_target(self, *args: object, **kwargs: object) -> TypeEnv: ...
+    def _assign_mapped_summary_lvalue_target(
+        self, *args: object, **kwargs: object
+    ) -> TypeEnv: ...
 
     def _mapped_summary_dynamic_index_value(
         self, marker: object, param_values: dict[str, AbstractValue]
@@ -250,9 +254,13 @@ class SequenceAssignment:
                         origin="sequence __setitem__ ref receiver",
                     )
                 )
-                inner_result = sequence_setitem_may_raise_stop_iteration(inner, index, value, env)
+                inner_result = sequence_setitem_may_raise_stop_iteration(
+                    inner, index, value, env
+                )
                 saw_applicable = (
-                    saw_applicable or inner_result or value_may_support_index_access(inner)
+                    saw_applicable
+                    or inner_result
+                    or value_may_support_index_access(inner)
                 )
                 if inner_result:
                     return True
@@ -504,15 +512,23 @@ class SequenceAssignment:
         if not target_items:
             return env
         kind = target_items[0] if isinstance(target_items[0], str) else None
-        if kind == "field" and len(target_items) == 3 and isinstance(target_items[2], str):
-            receiver_expr = mapped_summary_lvalue_owner_expr(target_items[1], param_exprs)
+        if (
+            kind == "field"
+            and len(target_items) == 3
+            and isinstance(target_items[2], str)
+        ):
+            receiver_expr = mapped_summary_lvalue_owner_expr(
+                target_items[1], param_exprs
+            )
             return (
                 assign_field_value(receiver_expr, target_items[2], value, env)
                 if receiver_expr is not None
                 else env
             )
         if kind == "index" and len(target_items) == 3:
-            receiver_expr = mapped_summary_lvalue_owner_expr(target_items[1], param_exprs)
+            receiver_expr = mapped_summary_lvalue_owner_expr(
+                target_items[1], param_exprs
+            )
             if receiver_expr is None:
                 return env
             return assign_index_value(
@@ -523,11 +539,15 @@ class SequenceAssignment:
                 allow_tuple_index_assignment=True,
             )
         if kind == "index_dynamic" and len(target_items) in {2, 3}:
-            receiver_expr = mapped_summary_lvalue_owner_expr(target_items[1], param_exprs)
+            receiver_expr = mapped_summary_lvalue_owner_expr(
+                target_items[1], param_exprs
+            )
             if receiver_expr is None:
                 return env
             if len(target_items) == 3:
-                index_value = mapped_summary_dynamic_index_value(target_items[2], param_values)
+                index_value = mapped_summary_dynamic_index_value(
+                    target_items[2], param_values
+                )
                 if index_value is not None:
                     return assign_index_value(
                         receiver_expr,
@@ -582,12 +602,22 @@ class SequenceAssignment:
             return None
         owner_items = cast(tuple[object, ...], owner)
         kind = owner_items[0] if isinstance(owner_items[0], str) else None
-        if kind == "field" and len(owner_items) == 3 and isinstance(owner_items[2], str):
+        if (
+            kind == "field"
+            and len(owner_items) == 3
+            and isinstance(owner_items[2], str)
+        ):
             receiver = mapped_summary_lvalue_owner_expr(owner_items[1], param_exprs)
-            return FieldAccess(receiver, owner_items[2]) if receiver is not None else None
+            return (
+                FieldAccess(receiver, owner_items[2]) if receiver is not None else None
+            )
         if kind == "index" and len(owner_items) == 3:
             receiver = mapped_summary_lvalue_owner_expr(owner_items[1], param_exprs)
-            return IndexAccess(receiver, Literal(owner_items[2])) if receiver is not None else None
+            return (
+                IndexAccess(receiver, Literal(owner_items[2]))
+                if receiver is not None
+                else None
+            )
         return None
 
     def _assign_lvalue_expr_value(

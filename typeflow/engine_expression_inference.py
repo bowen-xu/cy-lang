@@ -58,7 +58,9 @@ class _ExpressionInferenceHost(Protocol):
     """语句表达式推导所需的 dispatch、effect 与 lvalue 协作契约。"""
 
     _infer_conditional_expr_for_statement: Callable[..., tuple[AbstractValue, TypeEnv]]
-    _infer_short_circuit_boolop_for_statement: Callable[..., tuple[AbstractValue, TypeEnv]]
+    _infer_short_circuit_boolop_for_statement: Callable[
+        ..., tuple[AbstractValue, TypeEnv]
+    ]
     _call_expected_annotations: Callable[
         ..., tuple[tuple[str | None, ...] | None, dict[str, str | None] | None]
     ]
@@ -133,20 +135,28 @@ class _ExpressionInferenceHost(Protocol):
     _infer_static_star_arg_literal_for_statement: Callable[
         ..., tuple[list[AbstractValue], list[Expr], TypeEnv]
     ]
-    _infer_expr_for_statement_with_expected: Callable[..., tuple[AbstractValue, TypeEnv]]
+    _infer_expr_for_statement_with_expected: Callable[
+        ..., tuple[AbstractValue, TypeEnv]
+    ]
 
     _infer_expr_for_statement: Callable[..., tuple[AbstractValue, TypeEnv]]
     _infer_call_for_statement: Callable[..., tuple[AbstractValue, TypeEnv]]
     _infer_method_call_for_statement: Callable[..., tuple[AbstractValue, TypeEnv]]
-    _infer_collection_literal_for_statement: Callable[..., tuple[AbstractValue, TypeEnv]]
+    _infer_collection_literal_for_statement: Callable[
+        ..., tuple[AbstractValue, TypeEnv]
+    ]
     _infer_binary_for_statement: Callable[..., tuple[AbstractValue, TypeEnv]]
     _infer_unary_for_statement: Callable[..., tuple[AbstractValue, TypeEnv]]
     _infer_field_or_index_for_statement: Callable[..., tuple[AbstractValue, TypeEnv]]
-    _infer_reference_expression_for_statement: Callable[..., tuple[AbstractValue, TypeEnv]]
+    _infer_reference_expression_for_statement: Callable[
+        ..., tuple[AbstractValue, TypeEnv]
+    ]
     _infer_raise_value_for_statement: Callable[..., TypeEnv]
     _infer_call_args: Callable[..., list[AbstractValue]]
     _infer_call_args_and_exprs: Callable[..., tuple[list[AbstractValue], list[Expr]]]
-    _infer_call_arg_for_statement: Callable[..., tuple[list[AbstractValue], list[Expr], TypeEnv]]
+    _infer_call_arg_for_statement: Callable[
+        ..., tuple[list[AbstractValue], list[Expr], TypeEnv]
+    ]
     _infer_call_arg_for_statement_with_expected: Callable[
         ..., tuple[list[AbstractValue], list[Expr], TypeEnv]
     ]
@@ -278,7 +288,9 @@ class ExpressionInference:
             return infer_placement_new(expr, env)
         if isinstance(expr, PlacementArray):
             return infer_placement_array(expr, env)
-        if isinstance(expr, (ListLiteral, ArrayLiteral, SetLiteral, TupleLiteral, DictLiteral)):
+        if isinstance(
+            expr, (ListLiteral, ArrayLiteral, SetLiteral, TupleLiteral, DictLiteral)
+        ):
             return infer_collection_literal(expr, env)
         if isinstance(expr, BinOp):
             return infer_binary(expr, env)
@@ -317,7 +329,9 @@ class ExpressionInference:
         if isinstance(expr, ClassPatternMatch):
             value, current = infer_expr_for_statement(expr.subject, env)
             current = infer_match_pattern_literals((expr.pattern,), current)
-            return class_pattern_match_value(expr.subject, value, expr.pattern, current), current
+            return class_pattern_match_value(
+                expr.subject, value, expr.pattern, current
+            ), current
         value = self.infer_expr(expr, env)
         return value, env
 
@@ -366,11 +380,17 @@ class ExpressionInference:
                 element_value, current = infer_expr_for_statement(element, current)
                 element_values.append(element_value)
             if isinstance(expr, ListLiteral):
-                return list_literal_from_values(expr, element_values, env=current), current
+                return list_literal_from_values(
+                    expr, element_values, env=current
+                ), current
             if isinstance(expr, ArrayLiteral):
-                return array_literal_from_values(expr, tuple(element_values), env=current), current
+                return array_literal_from_values(
+                    expr, tuple(element_values), env=current
+                ), current
             if isinstance(expr, SetLiteral):
-                return set_literal_from_values(expr, element_values, env=current), current
+                return set_literal_from_values(
+                    expr, element_values, env=current
+                ), current
             return tuple_literal_from_values(element_values, env=current), current
         raise TypeFlowError("unsupported collection literal")
 
@@ -478,7 +498,9 @@ class ExpressionInference:
             if isinstance(expr.receiver, Name):
                 binding = env.lookup(expr.receiver.name)
                 if binding is None or not binding.initialized:
-                    module_attr = module_namespace_attr_value(expr.receiver.name, expr.field_name)
+                    module_attr = module_namespace_attr_value(
+                        expr.receiver.name, expr.field_name
+                    )
                     if module_attr is not None:
                         return module_attr, env
             receiver, current = infer_expr_for_statement(expr.receiver, env)
@@ -556,8 +578,8 @@ class ExpressionInference:
 
         if isinstance(expr.target, IndexAccess):
             current = env
-            receiver, current, receiver_name, lvalue_owner = infer_lvalue_expr_for_statement(
-                expr.target.receiver, current
+            receiver, current, receiver_name, lvalue_owner = (
+                infer_lvalue_expr_for_statement(expr.target.receiver, current)
             )
             index, current = infer_expr_for_statement(expr.target.index, current)
             value = infer_index_ref_of_with_lvalue(
@@ -568,8 +590,8 @@ class ExpressionInference:
             )
             return value, current
         if isinstance(expr.target, FieldAccess):
-            receiver, current, receiver_name, lvalue_owner = infer_lvalue_expr_for_statement(
-                expr.target.receiver, env
+            receiver, current, receiver_name, lvalue_owner = (
+                infer_lvalue_expr_for_statement(expr.target.receiver, env)
             )
             return infer_field_ref_of_with_lvalue(
                 expr, receiver, receiver_name, lvalue_owner, current
@@ -688,7 +710,9 @@ class ExpressionInference:
         )
         current = env
         receiver, current = infer_expr_for_statement(expr.receiver, current)
-        call_receiver = method_call_surface_receiver(receiver, current, expr.method_name)
+        call_receiver = method_call_surface_receiver(
+            receiver, current, expr.method_name
+        )
         positional_expected, keyword_expected = method_expected_annotations(
             expr, call_receiver, current
         )
@@ -859,7 +883,9 @@ class ExpressionInference:
                 env,
             )
         if is_potential_lvalue_expression(arg_expr):
-            value, env, _, lvalue_target = infer_lvalue_expr_for_statement(arg_expr, env)
+            value, env, _, lvalue_target = infer_lvalue_expr_for_statement(
+                arg_expr, env
+            )
             stable_expr = lvalue_owner_expression_from_target(lvalue_target)
             return [value], [stable_expr or arg_expr], env
         value, env = (

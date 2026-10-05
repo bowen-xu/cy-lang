@@ -86,7 +86,9 @@ def _mapping(value: object) -> dict[str, object]:
     """Return one fixture object mapping or reject malformed input."""
 
     if not isinstance(value, dict):
-        raise TypeError(f"fixture node expects an object mapping, got {type(value).__name__}")
+        raise TypeError(
+            f"fixture node expects an object mapping, got {type(value).__name__}"
+        )
     return cast(dict[str, object], value)
 
 
@@ -94,7 +96,9 @@ def _items(value: object) -> tuple[object, ...]:
     """Return a tuple for one fixture list-like field."""
 
     if isinstance(value, (str, bytes)) or not isinstance(value, Iterable):
-        raise TypeError(f"fixture node expects an iterable field, got {type(value).__name__}")
+        raise TypeError(
+            f"fixture node expects an iterable field, got {type(value).__name__}"
+        )
     return tuple(value)
 
 
@@ -224,9 +228,13 @@ def _stmt(item: dict[str, object]) -> Stmt:
             _expr(item["value"]),
         )
     if kind == "field_assign":
-        return FieldAssign(_expr(item["receiver"]), _string(item, "field"), _expr(item["value"]))
+        return FieldAssign(
+            _expr(item["receiver"]), _string(item, "field"), _expr(item["value"])
+        )
     if kind == "index_assign":
-        return IndexAssign(_expr(item["receiver"]), _expr(item["index"]), _expr(item["value"]))
+        return IndexAssign(
+            _expr(item["receiver"]), _expr(item["index"]), _expr(item["value"])
+        )
     if kind == "ref_assign":
         return RefAssign(_expr(item["ref"]), _expr(item["value"]))
     if kind == "del":
@@ -288,15 +296,23 @@ def _stmt(item: dict[str, object]) -> Stmt:
                 MatchCase(
                     body=_stmts(case_map.get("body", ())),
                     type_name=_optional_string(case_map, "type"),
-                    literal=_expr(case_map["literal"]) if "literal" in case_map else None,
-                    tuple_pattern=tuple(_pattern(pattern) for pattern in _items(case_map["tuple"]))
+                    literal=_expr(case_map["literal"])
+                    if "literal" in case_map
+                    else None,
+                    tuple_pattern=tuple(
+                        _pattern(pattern) for pattern in _items(case_map["tuple"])
+                    )
                     if "tuple" in case_map
                     else None,
-                    class_pattern=_pattern(case_map["class"]) if "class" in case_map else None,
+                    class_pattern=_pattern(case_map["class"])
+                    if "class" in case_map
+                    else None,
                     guard=_expr(case_map["guard"]) if "guard" in case_map else None,
                     bind_name=_optional_string(case_map, "bind"),
                 )
-                for case_map in (_mapping(case) for case in _items(item.get("cases", ())))
+                for case_map in (
+                    _mapping(case) for case in _items(item.get("cases", ()))
+                )
             ],
         )
     raise ValueError(f"unsupported fixture statement: {kind}")
@@ -335,7 +351,9 @@ def _expr(item: object) -> Expr:
     if kind == "unary":
         return UnaryOp(_string(item, "op"), _expr(item["operand"]))
     if kind == "conditional":
-        return ConditionalExpr(_expr(item["condition"]), _expr(item["then"]), _expr(item["else"]))
+        return ConditionalExpr(
+            _expr(item["condition"]), _expr(item["then"]), _expr(item["else"])
+        )
     if kind == "call":
         return Call(
             _string(item, "name"),
@@ -499,7 +517,9 @@ def _param_index(item: object, param_names: tuple[str, ...]) -> int:
     return int(cast(str | int | float, item))
 
 
-def _return_param_field(item: object, param_names: tuple[str, ...]) -> tuple[int, str] | None:
+def _return_param_field(
+    item: object, param_names: tuple[str, ...]
+) -> tuple[int, str] | None:
     if item is None:
         return None
     if isinstance(item, str):

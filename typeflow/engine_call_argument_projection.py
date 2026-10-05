@@ -26,7 +26,9 @@ from typeflow.model import (
     StarArg,
 )
 
-_ExpectedAnnotations = tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None
+_ExpectedAnnotations = (
+    tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None
+)
 
 
 class _CallArgumentProjectionHost(Protocol):
@@ -36,16 +38,22 @@ class _CallArgumentProjectionHost(Protocol):
     _infer_lvalue_expr_for_statement: Callable[
         ..., tuple[AbstractValue, TypeEnv, str | None, object]
     ]
-    _infer_expr_for_statement_with_expected: Callable[..., tuple[AbstractValue, TypeEnv]]
+    _infer_expr_for_statement_with_expected: Callable[
+        ..., tuple[AbstractValue, TypeEnv]
+    ]
     _infer_expr_for_statement: Callable[..., tuple[AbstractValue, TypeEnv]]
     _infer_call_arg_for_statement_with_expected: Callable[
         ..., tuple[list[AbstractValue], list[Expr], TypeEnv]
     ]
-    _infer_call_kwarg_for_statement: Callable[..., tuple[str, AbstractValue, Expr, TypeEnv]]
+    _infer_call_kwarg_for_statement: Callable[
+        ..., tuple[str, AbstractValue, Expr, TypeEnv]
+    ]
     _infer_kwarg_unpack_for_statement: Callable[
         ..., tuple[list[tuple[str, AbstractValue]], list[tuple[str, Expr]], TypeEnv]
     ]
-    _positional_expected_for_arg_expr: Callable[..., str | tuple[str | None, ...] | None]
+    _positional_expected_for_arg_expr: Callable[
+        ..., str | tuple[str | None, ...] | None
+    ]
     _projected_positional_arg_exprs: Callable[..., tuple[Expr, ...] | None]
     _projected_call_kwargs: Callable[..., tuple[tuple[str, Expr], ...] | None]
     _star_arg_literal_elements: Callable[..., tuple[Expr, ...] | None]
@@ -53,7 +61,9 @@ class _CallArgumentProjectionHost(Protocol):
     _expected_accepts_type: Callable[..., bool]
     _expected_accepts_bool: Callable[..., bool]
     _fixed_builtin_param_expected_annotations: Callable[..., _ExpectedAnnotations]
-    _direct_primitive_constructor_call_expected_annotations: Callable[..., _ExpectedAnnotations]
+    _direct_primitive_constructor_call_expected_annotations: Callable[
+        ..., _ExpectedAnnotations
+    ]
     _next_call_expected_annotations: Callable[..., _ExpectedAnnotations]
     _sum_call_expected_annotations: Callable[..., _ExpectedAnnotations]
     _min_max_call_expected_annotations: Callable[..., _ExpectedAnnotations]
@@ -62,7 +72,9 @@ class _CallArgumentProjectionHost(Protocol):
     _zip_call_expected_annotations: Callable[..., _ExpectedAnnotations]
     _iter_call_expected_annotations: Callable[..., _ExpectedAnnotations]
     _enumerate_call_expected_annotations: Callable[..., _ExpectedAnnotations]
-    _iterable_bool_reduction_call_expected_annotations: Callable[..., _ExpectedAnnotations]
+    _iterable_bool_reduction_call_expected_annotations: Callable[
+        ..., _ExpectedAnnotations
+    ]
     _hasattr_call_expected_annotations: Callable[..., _ExpectedAnnotations]
     _print_call_expected_annotations: Callable[..., _ExpectedAnnotations]
     _str_call_expected_annotations: Callable[..., _ExpectedAnnotations]
@@ -76,12 +88,16 @@ class _CallArgumentProjectionHost(Protocol):
     _len_call_expected_annotations: Callable[..., _ExpectedAnnotations]
     _type_call_expected_annotations: Callable[..., _ExpectedAnnotations]
     _fixed_builtin_call_expected_annotations: Callable[..., _ExpectedAnnotations]
-    _container_constructor_call_expected_annotations: Callable[..., _ExpectedAnnotations]
+    _container_constructor_call_expected_annotations: Callable[
+        ..., _ExpectedAnnotations
+    ]
     _iterable_to_list_call_expected_annotations: Callable[..., _ExpectedAnnotations]
     _dict_call_expected_annotations: Callable[..., _ExpectedAnnotations]
     _isinstance_subject_expected_annotation_from_expr: Callable[..., str | None]
     _issubclass_subject_expected_annotation_from_expr: Callable[..., str | None]
-    _call_layout_expected_annotations_from_param_map: Callable[..., _ExpectedAnnotations]
+    _call_layout_expected_annotations_from_param_map: Callable[
+        ..., _ExpectedAnnotations
+    ]
     _iterable_source_expected_annotation: Callable[..., str | None]
 
 
@@ -205,7 +221,9 @@ class CallArgumentProjection:
                 values.append(value)
                 exprs.append(stable_expr or element)
                 continue
-            element_expected = expected_elements[index] if expected_elements is not None else None
+            element_expected = (
+                expected_elements[index] if expected_elements is not None else None
+            )
             value, current = (
                 infer_expr_with_expected(element, current, element_expected)
                 if element_expected is not None
@@ -266,7 +284,9 @@ class CallArgumentProjection:
         keyword_values: list[tuple[str, AbstractValue]] = []
         keyword_exprs: list[tuple[str, Expr]] = []
         for name, value_expr in kwargs:
-            expected = keyword_expected.get(name) if keyword_expected is not None else None
+            expected = (
+                keyword_expected.get(name) if keyword_expected is not None else None
+            )
             name, value, stable_expr, current = infer_call_kwarg(
                 name,
                 value_expr,
@@ -317,9 +337,7 @@ class CallArgumentProjection:
             return None
         if any(expected is None for expected in expected_slice):
             return expected_slice
-        return (
-            f"tuple[{', '.join(expected for expected in expected_slice if expected is not None)}]"
-        )
+        return f"tuple[{', '.join(expected for expected in expected_slice if expected is not None)}]"
 
     def _projected_positional_arg_count(
         self: _CallArgumentProjectionHost, args: tuple[Expr, ...]
@@ -351,7 +369,9 @@ class CallArgumentProjection:
             if not isinstance(source_expr, DictLiteral):
                 return None
             for key_expr, value_expr in source_expr.entries:
-                if not isinstance(key_expr, Literal) or not isinstance(key_expr.value, str):
+                if not isinstance(key_expr, Literal) or not isinstance(
+                    key_expr.value, str
+                ):
                     return None
                 if key_expr.value in seen:
                     return None
@@ -615,11 +635,16 @@ class CallArgumentProjection:
         )
         if source_expr is None:
             return None
-        source_expected = iterable_source_expected_annotation(source_expr, expected_return)
+        source_expected = iterable_source_expected_annotation(
+            source_expr, expected_return
+        )
         positional_expected: list[str | None] = []
         for index, _ in enumerate(projected_args):
-            positional_expected.append(source_expected if index == 0 else expected_return)
+            positional_expected.append(
+                source_expected if index == 0 else expected_return
+            )
         keyword_expected = {
-            name: source_expected if name == "iterable" else expected_return for name in keyword_map
+            name: source_expected if name == "iterable" else expected_return
+            for name in keyword_map
         }
         return tuple(positional_expected), keyword_expected

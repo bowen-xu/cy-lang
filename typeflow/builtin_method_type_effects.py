@@ -22,9 +22,13 @@ class BuiltinMethodTypeEffectsHost(Protocol):
     _infer_builtin_method: Callable[..., AbstractValue | None]
     _normalize_builtin_method_expr_kwargs: Callable[..., list[Expr] | None]
     _builtin_method_mutates_receiver: Callable[..., bool]
-    _list_sort_key_reverse_args: Callable[..., tuple[AbstractValue | None, AbstractValue | None]]
+    _list_sort_key_reverse_args: Callable[
+        ..., tuple[AbstractValue | None, AbstractValue | None]
+    ]
     _arg_expr_for_value_slot: Callable[..., Expr]
-    _apply_bool_like_stop_prefix_and_normal_effects: Callable[..., tuple[TypeEnv, TypeEnv]]
+    _apply_bool_like_stop_prefix_and_normal_effects: Callable[
+        ..., tuple[TypeEnv, TypeEnv]
+    ]
     _sort_key_callback_may_raise_stop_iteration: Callable[..., bool]
     _apply_sort_key_callback_effects: Callable[..., TypeEnv]
     _apply_builtin_method_iterable_consumption_effects: Callable[..., TypeEnv]
@@ -56,11 +60,13 @@ def _apply_stop_iteration_only_builtin_effects(
                 member_builtin_args, member_arg_exprs, reverse
             )
             # 跨职责 stop-prefix contract
-            reverse_branch, prefix = host._apply_bool_like_stop_prefix_and_normal_effects(  # pyright: ignore[reportPrivateUsage]
-                reverse_expr,
-                reverse,
-                prefix,
-                call_site=f"{call_site}:reverse",
+            reverse_branch, prefix = (
+                host._apply_bool_like_stop_prefix_and_normal_effects(  # pyright: ignore[reportPrivateUsage]  # 跨职责
+                    reverse_expr,
+                    reverse,
+                    prefix,
+                    call_site=f"{call_site}:reverse",
+                )
             )
             branch = branch.join(reverse_branch, max_members=host.max_variant_members)
         # 跨职责 callback effect contract
@@ -132,10 +138,13 @@ def apply_named_builtin_type_effects(
         host._apply_builtin_readonly_method_effects  # pyright: ignore[reportPrivateUsage]
     )
 
-    member_builtin_args = normalize_kwargs(expr.method_name, member_receiver, args, kwargs)
+    member_builtin_args = normalize_kwargs(
+        expr.method_name, member_receiver, args, kwargs
+    )
     if (
         member_builtin_args is None
-        or infer_builtin_method(expr.method_name, member_receiver, member_builtin_args) is None
+        or infer_builtin_method(expr.method_name, member_receiver, member_builtin_args)
+        is None
     ):
         return TypeEnv.unreachable(), False
     member_builtin_arg_exprs = normalize_expr_kwargs(

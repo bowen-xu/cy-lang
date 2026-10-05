@@ -23,7 +23,9 @@ class BuiltinMethodCustomEffectsHost(Protocol):
     max_variant_members: int
     _summaries: dict[FunctionKey, FunctionSummary]
     _dispatch_classes_for_type: Callable[..., tuple[ClassDef, ...]]
-    _lookup_method_layers: Callable[..., tuple[tuple[ClassDef, tuple[FunctionDef, ...]], ...]]
+    _lookup_method_layers: Callable[
+        ..., tuple[tuple[ClassDef, tuple[FunctionDef, ...]], ...]
+    ]
     _substitute_method_for_receiver_type: Callable[..., FunctionDef]
     _method_expects_receiver: Callable[..., bool]
     _complete_call_args: Callable[..., list[AbstractValue] | None]
@@ -195,10 +197,14 @@ def _apply_instance_method_effects(
         host._apply_summary_effects  # pyright: ignore[reportPrivateUsage]
     )
     ordered_tail = complete_call_args(method.params[1:], args, kwargs, env)
-    ordered_tail_exprs = complete_call_exprs(method.params[1:], positional_exprs, kwarg_exprs)
+    ordered_tail_exprs = complete_call_exprs(
+        method.params[1:], positional_exprs, kwarg_exprs
+    )
     if ordered_tail is None or ordered_tail_exprs is None:
         return current, False
-    dispatch_receiver = receiver.with_type_set(TypeSet.of(typ), origin=f"method effects {typ}")
+    dispatch_receiver = receiver.with_type_set(
+        TypeSet.of(typ), origin=f"method effects {typ}"
+    )
     if is_interface_type(typ):
         dispatch_receiver = receiver.with_type_set(
             TypeSet.of(class_def.name),

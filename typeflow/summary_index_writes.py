@@ -52,14 +52,19 @@ def apply_summary_index_writes(
     # 跨模块 contract
     summary_effect_index_is_unknown = host._summary_effect_index_is_unknown  # pyright: ignore[reportPrivateUsage]
     # 跨模块 contract
-    maybe_update_unknown_index_static_facts = host._maybe_update_unknown_index_static_facts  # pyright: ignore[reportPrivateUsage]
+    maybe_update_unknown_index_static_facts = (
+        host._maybe_update_unknown_index_static_facts  # pyright: ignore[reportPrivateUsage]  # 跨模块 contract
+    )
     # 跨模块 contract
     update_static_index_fact = host._update_static_index_fact  # pyright: ignore[reportPrivateUsage]
     # 跨模块 contract
     existing_static_index_fact = host._existing_static_index_fact  # pyright: ignore[reportPrivateUsage]
 
     for (index, index_value), value in summary.param_index_writes.items():
-        if index >= len(args) or (index, index_value) in deleted_param_index_write_slots:
+        if (
+            index >= len(args)
+            or (index, index_value) in deleted_param_index_write_slots
+        ):
             continue
         receiver_expr = arg_exprs[index] if index < len(arg_exprs) else Literal(None)
         receiver = infer_expr(receiver_expr, delete_lookup_env)

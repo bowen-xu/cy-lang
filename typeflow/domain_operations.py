@@ -148,7 +148,9 @@ def join_possible_field_index_field_write_facts(
     max_members: int | None,
 ) -> dict[tuple[str, tuple[str, ...], object, tuple[str, ...]], AbstractValue]:
     """合并字段、索引和字段路径写入事实。"""
-    facts: dict[tuple[str, tuple[str, ...], object, tuple[str, ...]], AbstractValue] = {}
+    facts: dict[
+        tuple[str, tuple[str, ...], object, tuple[str, ...]], AbstractValue
+    ] = {}
     for key in set(left) | set(right):
         left_value = left.get(key)
         right_value = right.get(key)

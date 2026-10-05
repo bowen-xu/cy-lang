@@ -44,7 +44,9 @@ class _AllocationCallsHost(Protocol):
 
     def _type_set_assignable_to(self, value: TypeSet, expected: str) -> bool: ...
 
-    def _alloc_site_key(self, call_site: str, storage_type: str) -> tuple[str, str, str]: ...
+    def _alloc_site_key(
+        self, call_site: str, storage_type: str
+    ) -> tuple[str, str, str]: ...
 
     def _alloc_object_id(self, site_key: object, generation: int) -> str: ...
 
@@ -87,7 +89,9 @@ class _AllocationCallsHost(Protocol):
         call_site: str | None = None,
     ) -> AbstractValue: ...
 
-    def _builtin_call_keyword_signature(self, name: str) -> tuple[tuple[str, ...], int] | None: ...
+    def _builtin_call_keyword_signature(
+        self, name: str
+    ) -> tuple[tuple[str, ...], int] | None: ...
 
     def _resolve_function_lookup(self, name: str) -> str | None: ...
 
@@ -104,7 +108,9 @@ class _AllocationCallsHost(Protocol):
         call_site: str | None = None,
     ) -> AbstractValue: ...
 
-    def _type_object_call_target(self, name: str, env: TypeEnv) -> AbstractValue | None: ...
+    def _type_object_call_target(
+        self, name: str, env: TypeEnv
+    ) -> AbstractValue | None: ...
 
     def _infer_type_object_call_named(
         self,
@@ -118,21 +124,31 @@ class _AllocationCallsHost(Protocol):
         call_site: str | None = None,
     ) -> AbstractValue: ...
 
-    def _type_of_value(self, value: AbstractValue, env: TypeEnv | None = None) -> AbstractValue: ...
+    def _type_of_value(
+        self, value: AbstractValue, env: TypeEnv | None = None
+    ) -> AbstractValue: ...
 
-    def _has_attr_value(self, value: AbstractValue, attr_name: str) -> AbstractValue: ...
+    def _has_attr_value(
+        self, value: AbstractValue, attr_name: str
+    ) -> AbstractValue: ...
 
-    def _infer_isinstance_call(self, args: list[AbstractValue], env: TypeEnv) -> AbstractValue: ...
+    def _infer_isinstance_call(
+        self, args: list[AbstractValue], env: TypeEnv
+    ) -> AbstractValue: ...
 
     def _infer_issubclass_call(self, args: list[AbstractValue]) -> AbstractValue: ...
 
-    def _infer_callable_builtin_call(self, args: list[AbstractValue]) -> AbstractValue: ...
+    def _infer_callable_builtin_call(
+        self, args: list[AbstractValue]
+    ) -> AbstractValue: ...
 
     def _infer_hash_call(
         self, args: list[AbstractValue], env: TypeEnv | None = None
     ) -> AbstractValue: ...
 
-    def _infer_repr_call(self, name: str, args: list[AbstractValue]) -> AbstractValue: ...
+    def _infer_repr_call(
+        self, name: str, args: list[AbstractValue]
+    ) -> AbstractValue: ...
 
     def _infer_call(
         self,
@@ -299,7 +315,9 @@ class AllocationCalls:
             object_ids: tuple[str, ...] = ()
             if call_site is not None:
                 site_key = alloc_site_key(call_site, str(member.args[0]))
-                object_id = alloc_object_id(site_key, env.allocation_generation(site_key))
+                object_id = alloc_object_id(
+                    site_key, env.allocation_generation(site_key)
+                )
                 object_ids = (object_id,)
             result = result.join(
                 AbstractValue.of_type(
@@ -338,7 +356,9 @@ class AllocationCalls:
             current_generation = current.allocation_generation(site_key)
             if current_generation >= WIDENED_ALLOC_GENERATION:
                 continue
-            current = current.with_allocation_generation(site_key, current_generation + 1)
+            current = current.with_allocation_generation(
+                site_key, current_generation + 1
+            )
         return current
 
     def _alloc_site_key(
@@ -346,7 +366,9 @@ class AllocationCalls:
     ) -> tuple[str, str, str]:
         return ("alloc", call_site, storage_type)
 
-    def _alloc_object_id(self: _AllocationCallsHost, site_key: object, generation: int) -> str:
+    def _alloc_object_id(
+        self: _AllocationCallsHost, site_key: object, generation: int
+    ) -> str:
         allocation_sites = (
             # 跨职责 host contract。
             self._allocation_sites  # pyright: ignore[reportPrivateUsage]
@@ -366,7 +388,9 @@ class AllocationCalls:
             return base_id
         return f"{base_id}@{generation}"
 
-    def _infer_dealloc_call(self: _AllocationCallsHost, args: list[AbstractValue]) -> AbstractValue:
+    def _infer_dealloc_call(
+        self: _AllocationCallsHost, args: list[AbstractValue]
+    ) -> AbstractValue:
         if len(args) != 1:
             raise TypeFlowError("dealloc(...) expects 1 argument")
         value = args[0]
@@ -375,7 +399,10 @@ class AllocationCalls:
         invalid = [
             member
             for member in value.type_set.members
-            if not ((member.kind == TypeKind.REF and member.args) or member.kind == TypeKind.UREF)
+            if not (
+                (member.kind == TypeKind.REF and member.args)
+                or member.kind == TypeKind.UREF
+            )
         ]
         if invalid:
             raise TypeFlowError(
@@ -383,7 +410,9 @@ class AllocationCalls:
             )
         return AbstractValue.of_type("NoneType", origin="dealloc")
 
-    def _infer_slice_call(self: _AllocationCallsHost, args: list[AbstractValue]) -> AbstractValue:
+    def _infer_slice_call(
+        self: _AllocationCallsHost, args: list[AbstractValue]
+    ) -> AbstractValue:
         check_slice_call_argument = (
             # 跨职责 host contract。
             self._check_slice_call_argument  # pyright: ignore[reportPrivateUsage]
@@ -453,7 +482,10 @@ class AllocationCalls:
         )
         if not receiver.local_ref_targets:
             return frozenset()
-        if any(type_may_carry_local_ref_target(element_type) for element_type in element_types):
+        if any(
+            type_may_carry_local_ref_target(element_type)
+            for element_type in element_types
+        ):
             return receiver.local_ref_targets
         return frozenset()
 
@@ -469,7 +501,10 @@ class AllocationCalls:
         contained = receiver.object_ids | receiver.contained_object_ids
         if not contained:
             return frozenset()
-        if any(type_may_carry_local_ref_target(element_type) for element_type in element_types):
+        if any(
+            type_may_carry_local_ref_target(element_type)
+            for element_type in element_types
+        ):
             return contained
         return frozenset()
 
@@ -508,7 +543,9 @@ class AllocationCalls:
             self._is_builtin_iterable_type  # pyright: ignore[reportPrivateUsage]
         )
         if is_ref_like_type(typ):
-            inner_types = TypeSet.from_iterable(type_members_from_storage_type(typ.args[0]))
+            inner_types = TypeSet.from_iterable(
+                type_members_from_storage_type(typ.args[0])
+            )
             return all(is_builtin_iterable_type(inner) for inner in inner_types.members)
         return (
             typ == parse_type("str")
@@ -598,7 +635,9 @@ class AllocationCalls:
                 kwarg_exprs,
                 call_site=call_site,
             )
-        builtin_args = normalize_builtin_call_kwargs(name, args, kwargs) if kwargs else None
+        builtin_args = (
+            normalize_builtin_call_kwargs(name, args, kwargs) if kwargs else None
+        )
         if builtin_args is not None:
             builtin_exprs = normalize_builtin_call_expr_kwargs(
                 name,
@@ -687,7 +726,9 @@ class AllocationCalls:
                 raise TypeFlowError("hasattr(...) expects value and attribute name")
             attr_name = args[1].const_value
             if not isinstance(attr_name, str):
-                raise TypeFlowError("hasattr(...) expects a statically known string attribute name")
+                raise TypeFlowError(
+                    "hasattr(...) expects a statically known string attribute name"
+                )
             return has_attr_value(args[0], attr_name)
         if name == "isinstance":
             return infer_isinstance_call(args, env)
@@ -700,11 +741,17 @@ class AllocationCalls:
         if name in {"repr", "ascii"}:
             return infer_repr_call(name, args)
         if name == "len" and len(args) == 1:
-            return infer_call(name, [read_ref_like_value(args[0], env)], env, call_site=call_site)
+            return infer_call(
+                name, [read_ref_like_value(args[0], env)], env, call_site=call_site
+            )
         if name == "map":
-            return infer_map_call(args, env, arg_exprs=positional_exprs, call_site=call_site)
+            return infer_map_call(
+                args, env, arg_exprs=positional_exprs, call_site=call_site
+            )
         if name == "filter":
-            return infer_filter_call(args, env, arg_exprs=positional_exprs, call_site=call_site)
+            return infer_filter_call(
+                args, env, arg_exprs=positional_exprs, call_site=call_site
+            )
         return infer_call(name, args, env, call_site=call_site)
 
     def _builtin_call_keyword_signature(
@@ -831,7 +878,9 @@ class AllocationCalls:
             return None
         names, required_count = signature
         kwargs = normalize_builtin_call_keyword_aliases(name, kwargs)
-        return normalize_keyword_argument_layout(name, names, required_count, positional, kwargs)
+        return normalize_keyword_argument_layout(
+            name, names, required_count, positional, kwargs
+        )
 
     def _normalize_builtin_call_expr_kwargs(
         self: _AllocationCallsHost,

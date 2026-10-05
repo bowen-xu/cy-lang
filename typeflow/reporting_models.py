@@ -95,21 +95,29 @@ class SemanticHIREnforcementPlan:
         """返回等待受控写回的决策数量。"""
 
         return sum(
-            1 for decision in self.decisions if decision.enforcement_status == "pending_write"
+            1
+            for decision in self.decisions
+            if decision.enforcement_status == "pending_write"
         )
 
     @property
     def accepted_count(self) -> int:
         """返回已接受决策的数量。"""
 
-        return sum(1 for decision in self.decisions if decision.enforcement_status == "accepted")
+        return sum(
+            1
+            for decision in self.decisions
+            if decision.enforcement_status == "accepted"
+        )
 
     def counts(self) -> dict[str, int]:
         """按门禁状态统计决策数量。"""
 
         result: dict[str, int] = {}
         for decision in self.decisions:
-            result[decision.enforcement_status] = result.get(decision.enforcement_status, 0) + 1
+            result[decision.enforcement_status] = (
+                result.get(decision.enforcement_status, 0) + 1
+            )
         return result
 
 
@@ -140,10 +148,16 @@ class SemanticHIRBatchReport:
 
         return self.differential_report.counts()
 
-    def by_category(self, category: DifferentialCategory) -> tuple[SemanticHIRFunctionReport, ...]:
+    def by_category(
+        self, category: DifferentialCategory
+    ) -> tuple[SemanticHIRFunctionReport, ...]:
         """返回指定差异类别的函数报告。"""
 
-        return tuple(report for report in self.reports if report.entry.result.category == category)
+        return tuple(
+            report
+            for report in self.reports
+            if report.entry.result.category == category
+        )
 
     @property
     def ok_count(self) -> int:

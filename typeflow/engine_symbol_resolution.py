@@ -111,12 +111,16 @@ class SymbolResolution:
             return env
         return None
 
-    def _function_base_env(self: _SymbolResolutionHost, function: FunctionDef) -> TypeEnv:
+    def _function_base_env(
+        self: _SymbolResolutionHost, function: FunctionDef
+    ) -> TypeEnv:
         initialize_module = (
             # 跨职责 host contract。
             self._initialize_module  # pyright: ignore[reportPrivateUsage]
         )
-        env = TypeEnv() if function.module is None else initialize_module(function.module)
+        env = (
+            TypeEnv() if function.module is None else initialize_module(function.module)
+        )
         for name, annotation in sorted(function.generic_bindings.items()):
             env = env.assign(
                 name,
@@ -131,8 +135,12 @@ class SymbolResolution:
             )
         return env
 
-    def _function_lookup_name(self: _SymbolResolutionHost, function: FunctionDef) -> str:
-        return f"{function.module}.{function.name}" if function.module else function.name
+    def _function_lookup_name(
+        self: _SymbolResolutionHost, function: FunctionDef
+    ) -> str:
+        return (
+            f"{function.module}.{function.name}" if function.module else function.name
+        )
 
     def _resolve_function_lookup(self: _SymbolResolutionHost, name: str) -> str | None:
         resolve_import_alias_name = (
@@ -156,7 +164,9 @@ class SymbolResolution:
                     return imported
         return None
 
-    def _unique_imported_function_lookup(self: _SymbolResolutionHost, name: str) -> str | None:
+    def _unique_imported_function_lookup(
+        self: _SymbolResolutionHost, name: str
+    ) -> str | None:
         module_dependencies = (
             # 跨职责 host contract。
             self._module_dependencies  # pyright: ignore[reportPrivateUsage]
@@ -173,7 +183,9 @@ class SymbolResolution:
         )
         return matches[0] if len(matches) == 1 else None
 
-    def _static_function_value(self: _SymbolResolutionHost, name: str) -> AbstractValue | None:
+    def _static_function_value(
+        self: _SymbolResolutionHost, name: str
+    ) -> AbstractValue | None:
         resolve_function_lookup = (
             # 跨职责 host contract。
             self._resolve_function_lookup  # pyright: ignore[reportPrivateUsage]
@@ -205,10 +217,15 @@ class SymbolResolution:
         callable_ids: list[str] = []
         for index, function in enumerate(self.functions.get(lookup_name, ())):
             param_types = tuple(
-                function_value_annotation(function, param.annotation) for param in function.params
+                function_value_annotation(function, param.annotation)
+                for param in function.params
             )
-            return_type = function_value_annotation(function, function.return_annotation)
-            members.append(parse_type(f"callable[[{', '.join(param_types)}], {return_type}]"))
+            return_type = function_value_annotation(
+                function, function.return_annotation
+            )
+            members.append(
+                parse_type(f"callable[[{', '.join(param_types)}], {return_type}]")
+            )
             callable_id = static_function_callable_id(lookup_name, index)
             lambda_defs[callable_id] = (
                 function,
@@ -277,7 +294,9 @@ class SymbolResolution:
             return name
         return f"{target}.{rest}"
 
-    def _resolve_import_alias_type(self: _SymbolResolutionHost, typ: TypeKey) -> TypeKey:
+    def _resolve_import_alias_type(
+        self: _SymbolResolutionHost, typ: TypeKey
+    ) -> TypeKey:
         resolve_import_alias_name = (
             # 跨职责 host contract。
             self._resolve_import_alias_name  # pyright: ignore[reportPrivateUsage]
@@ -289,9 +308,13 @@ class SymbolResolution:
         if typ.args:
             return TypeKey(
                 typ.kind,
-                name=resolve_import_alias_name(typ.name) if typ.name is not None else None,
+                name=resolve_import_alias_name(typ.name)
+                if typ.name is not None
+                else None,
                 args=tuple(resolve_import_alias_type(arg) for arg in typ.args),
-                module=resolve_import_alias_name(typ.module) if typ.module is not None else None,
+                module=resolve_import_alias_name(typ.module)
+                if typ.module is not None
+                else None,
             )
         if typ.kind == TypeKind.CLASS and typ.name is not None:
             return TypeKey(
@@ -301,7 +324,9 @@ class SymbolResolution:
             )
         return typ
 
-    def _normalize_import_alias_annotation(self: _SymbolResolutionHost, annotation: str) -> str:
+    def _normalize_import_alias_annotation(
+        self: _SymbolResolutionHost, annotation: str
+    ) -> str:
         resolve_import_alias_type = (
             # 跨职责 host contract。
             self._resolve_import_alias_type  # pyright: ignore[reportPrivateUsage]
@@ -333,10 +358,14 @@ class SymbolResolution:
             return None
         unique = tuple(dict.fromkeys(matches))
         if len(unique) > 1:
-            raise TypeFlowError(f"wildcard import name '{name}' is ambiguous: {', '.join(unique)}")
+            raise TypeFlowError(
+                f"wildcard import name '{name}' is ambiguous: {', '.join(unique)}"
+            )
         return matches[0]
 
-    def _module_exports_symbol(self: _SymbolResolutionHost, module_name: str, name: str) -> bool:
+    def _module_exports_symbol(
+        self: _SymbolResolutionHost, module_name: str, name: str
+    ) -> bool:
         classes_by_qualified_name = (
             # 跨职责 host contract。
             self._classes_by_qualified_name  # pyright: ignore[reportPrivateUsage]
@@ -387,7 +416,9 @@ class SymbolResolution:
                 return qualified
         return None
 
-    def _check_alias_annotation_visible(self: _SymbolResolutionHost, annotation: str) -> None:
+    def _check_alias_annotation_visible(
+        self: _SymbolResolutionHost, annotation: str
+    ) -> None:
         alias_refs_in_annotation = (
             # 跨职责 host contract。
             self._alias_refs_in_annotation  # pyright: ignore[reportPrivateUsage]
@@ -416,7 +447,9 @@ class SymbolResolution:
                 f"module '{self.current_module}' cannot use type alias '{key}' without import"
             )
 
-    def _alias_refs_in_annotation(self: _SymbolResolutionHost, annotation: str) -> tuple[str, ...]:
+    def _alias_refs_in_annotation(
+        self: _SymbolResolutionHost, annotation: str
+    ) -> tuple[str, ...]:
         try:
             root = parse_type(annotation)
         except (TypeError, ValueError):
@@ -443,7 +476,9 @@ class SymbolResolution:
         except ValueError as exc:
             raise TypeFlowError(str(exc)) from exc
 
-    def _resolve_annotation(self: _SymbolResolutionHost, annotation: str | None) -> str | None:
+    def _resolve_annotation(
+        self: _SymbolResolutionHost, annotation: str | None
+    ) -> str | None:
         check_alias_annotation_visible = (
             # 跨职责 host contract。
             self._check_alias_annotation_visible  # pyright: ignore[reportPrivateUsage]
@@ -468,7 +503,9 @@ class SymbolResolution:
         validate_vref_annotation(resolved)
         return resolved
 
-    def _annotation_members(self: _SymbolResolutionHost, annotation: str) -> tuple[TypeKey, ...]:
+    def _annotation_members(
+        self: _SymbolResolutionHost, annotation: str
+    ) -> tuple[TypeKey, ...]:
         check_alias_annotation_visible = (
             # 跨职责 host contract。
             self._check_alias_annotation_visible  # pyright: ignore[reportPrivateUsage]
@@ -491,7 +528,9 @@ class SymbolResolution:
         validate_vref_annotation(resolved)
         return self.type_resolver.members(resolved, module=self.current_module)
 
-    def _resolve_annotation_storage(self: _SymbolResolutionHost, annotation: str) -> str:
+    def _resolve_annotation_storage(
+        self: _SymbolResolutionHost, annotation: str
+    ) -> str:
         normalize_import_alias_annotation = (
             # 跨职责 host contract。
             self._normalize_import_alias_annotation  # pyright: ignore[reportPrivateUsage]
@@ -500,14 +539,20 @@ class SymbolResolution:
             # 跨职责 host contract。
             self._close_class_defaults_in_type_key  # pyright: ignore[reportPrivateUsage]
         )
-        resolved = self.type_resolver.storage_type(annotation, module=self.current_module)
+        resolved = self.type_resolver.storage_type(
+            annotation, module=self.current_module
+        )
         normalized = normalize_import_alias_annotation(resolved)
         if normalized != resolved:
-            normalized = self.type_resolver.storage_type(normalized, module=self.current_module)
+            normalized = self.type_resolver.storage_type(
+                normalized, module=self.current_module
+            )
             normalized = normalize_import_alias_annotation(normalized)
         return str(close_class_defaults_in_type_key(parse_type(normalized)))
 
-    def _close_class_defaults_in_type_key(self: _SymbolResolutionHost, typ: TypeKey) -> TypeKey:
+    def _close_class_defaults_in_type_key(
+        self: _SymbolResolutionHost, typ: TypeKey
+    ) -> TypeKey:
         close_class_defaults_in_type_key = (
             # 跨职责 host contract。
             self._close_class_defaults_in_type_key  # pyright: ignore[reportPrivateUsage]
@@ -533,7 +578,9 @@ class SymbolResolution:
             if closed_args == typ.args:
                 return typ
             return TypeKey(typ.kind, name=typ.name, args=closed_args, module=typ.module)
-        class_name = str(TypeKey(typ.kind, name=typ.name, args=closed_args, module=typ.module))
+        class_name = str(
+            TypeKey(typ.kind, name=typ.name, args=closed_args, module=typ.module)
+        )
         class_def = lookup_class_by_name(class_name)
         if class_def is None or not class_def.type_params:
             if closed_args == typ.args:
@@ -548,7 +595,9 @@ class SymbolResolution:
             # 跨职责 host contract。
             self._validate_vref_member  # pyright: ignore[reportPrivateUsage]
         )
-        for member in self.type_resolver.members(annotation, module=self.current_module):
+        for member in self.type_resolver.members(
+            annotation, module=self.current_module
+        ):
             validate_vref_member(member)
 
     def _validate_vref_member(self: _SymbolResolutionHost, member: TypeKey) -> None:
@@ -591,12 +640,16 @@ class SymbolResolution:
                 lookup_class_by_name(name) is None
                 and lookup_interface_by_name(interface_name) is None
             ):
-                raise TypeFlowError(f"vref target '{inner}' must be a class or interface surface")
+                raise TypeFlowError(
+                    f"vref target '{inner}' must be a class or interface surface"
+                )
             if lookup_interface_by_name(interface_name) is not None:
                 validate_interface_constraint_keys(name)
                 missing = [
                     assoc_name
-                    for assoc_name, default in interface_associated_types(interface_name).items()
+                    for assoc_name, default in interface_associated_types(
+                        interface_name
+                    ).items()
                     if default is None and assoc_name not in bindings
                 ]
                 if missing:
@@ -605,14 +658,18 @@ class SymbolResolution:
                         f"vref target '{inner}' is not closed; missing associated type binding(s): {missing_names}"
                     )
 
-    def _check_type_annotation_visible(self: _SymbolResolutionHost, annotation: str) -> None:
+    def _check_type_annotation_visible(
+        self: _SymbolResolutionHost, annotation: str
+    ) -> None:
         check_type_visible = (
             # 跨职责 host contract。
             self._check_type_visible  # pyright: ignore[reportPrivateUsage]
         )
         if self.current_module is None:
             return
-        for member in self.type_resolver.members(annotation, module=self.current_module):
+        for member in self.type_resolver.members(
+            annotation, module=self.current_module
+        ):
             check_type_visible(member)
 
     def _check_type_visible(self: _SymbolResolutionHost, typ: TypeKey) -> None:
@@ -707,13 +764,17 @@ class SymbolResolution:
             f"module '{self.current_module}' cannot access '{lookup_name}' without import"
         )
 
-    def _qualified_lookup_module_name(self: _SymbolResolutionHost, lookup_name: str) -> str:
+    def _qualified_lookup_module_name(
+        self: _SymbolResolutionHost, lookup_name: str
+    ) -> str:
         for module_name in sorted(self.modules, key=len, reverse=True):
             if lookup_name == module_name or lookup_name.startswith(f"{module_name}."):
                 return module_name
         return lookup_name.split(".", 1)[0]
 
-    def _module_dependencies(self: _SymbolResolutionHost, module: ModuleDef) -> tuple[str, ...]:
+    def _module_dependencies(
+        self: _SymbolResolutionHost, module: ModuleDef
+    ) -> tuple[str, ...]:
         return module_import_dependencies(module, self.modules)
 
     def _validate_class_inheritance(self: _SymbolResolutionHost) -> None:

@@ -45,7 +45,9 @@ class _TypeObjectBuiltinsHost(Protocol):
     max_variant_members: int
     _summaries: dict[FunctionKey, FunctionSummary]
     _is_ref_like_type: Callable[[TypeKey], bool]
-    _static_or_dynamic_sized_iterable_entries: Callable[..., tuple[AbstractValue, ...] | None]
+    _static_or_dynamic_sized_iterable_entries: Callable[
+        ..., tuple[AbstractValue, ...] | None
+    ]
     _static_tuple_entries: Callable[..., tuple[AbstractValue, ...] | None]
     _tuple_runtime_const: Callable[..., object]
     _dispatch_classes_for_type: Callable[[TypeKey], tuple[ClassDef, ...]]
@@ -66,7 +68,9 @@ class _TypeObjectBuiltinsHost(Protocol):
     _static_list_entries: Callable[..., tuple[AbstractValue, ...] | None]
     _static_set_entry_maybe_present: Callable[[AbstractValue], bool]
     _static_dict_entries: Callable[..., tuple[tuple[object, AbstractValue], ...] | None]
-    _static_dict_view_entries: Callable[..., tuple[tuple[object, AbstractValue], ...] | None]
+    _static_dict_view_entries: Callable[
+        ..., tuple[tuple[object, AbstractValue], ...] | None
+    ]
     _static_range_bounds: Callable[..., tuple[int, int, int] | None]
     _static_iter_entries: Callable[..., tuple[AbstractValue, ...] | None]
     _static_iterable_entries: Callable[..., tuple[AbstractValue, ...] | None]
@@ -78,7 +82,9 @@ class _TypeObjectBuiltinsHost(Protocol):
     _static_iterable_len: Callable[..., int | None]
 
     _dict_constructor_pair_type: Callable[..., tuple[TypeKey, TypeKey] | None]
-    _static_dict_constructor_entries: Callable[..., tuple[tuple[object, AbstractValue], ...] | None]
+    _static_dict_constructor_entries: Callable[
+        ..., tuple[tuple[object, AbstractValue], ...] | None
+    ]
     _static_pair_values: Callable[..., tuple[AbstractValue, AbstractValue] | None]
     _infer_class_str_overload: Callable[..., AbstractValue | None]
     _infer_class_str_like_overload: Callable[..., AbstractValue | None]
@@ -112,7 +118,10 @@ class TypeObjectBuiltins:
         if source.storage_type is None:
             return fallback_key, fallback_value
         storage = parse_type(source.storage_type)
-        if storage.kind in {TypeKind.DICT, TypeKind.DICT_ITEMS} and len(storage.args) == 2:
+        if (
+            storage.kind in {TypeKind.DICT, TypeKind.DICT_ITEMS}
+            and len(storage.args) == 2
+        ):
             return storage.args[0], storage.args[1]
         if (
             storage.kind
@@ -181,7 +190,9 @@ class TypeObjectBuiltins:
             )
         if key_set.is_bottom or value_set.is_bottom:
             return None
-        return parse_type(key_set.to_storage_type()), parse_type(value_set.to_storage_type())
+        return parse_type(key_set.to_storage_type()), parse_type(
+            value_set.to_storage_type()
+        )
 
     def _static_dict_constructor_entries(
         self: _TypeObjectBuiltinsHost, source: AbstractValue
@@ -205,7 +216,9 @@ class TypeObjectBuiltins:
             key_value, item_value = pair
             if not is_static_dict_key(key_value.const_value):
                 if key_value.const_value is UNKNOWN_CONST:
-                    dict_entries.append((dynamic_dict_key_marker(key_value), item_value))
+                    dict_entries.append(
+                        (dynamic_dict_key_marker(key_value), item_value)
+                    )
                     continue
                 return None
             dict_entries.append((key_value.const_value, item_value))
@@ -235,8 +248,12 @@ class TypeObjectBuiltins:
             typ = next(iter(value.type_set.members))
             if typ.kind == TypeKind.TUPLE and len(typ.args) == 2:
                 return (
-                    AbstractValue.of_type(str(typ.args[0]), origin="dict constructor key"),
-                    AbstractValue.of_type(str(typ.args[1]), origin="dict constructor value"),
+                    AbstractValue.of_type(
+                        str(typ.args[0]), origin="dict constructor key"
+                    ),
+                    AbstractValue.of_type(
+                        str(typ.args[1]), origin="dict constructor value"
+                    ),
                 )
         runtime_const = tuple_runtime_const(value)
         if not isinstance(runtime_const, tuple):
@@ -257,7 +274,9 @@ class TypeObjectBuiltins:
             key_type = str(typ.args[0])
             value_type = str(typ.args[1])
         return (
-            AbstractValue.of_type(key_type, const_value=pair[0], origin="dict constructor key"),
+            AbstractValue.of_type(
+                key_type, const_value=pair[0], origin="dict constructor key"
+            ),
             AbstractValue.of_type(
                 value_type,
                 const_value=pair[1],
@@ -301,7 +320,9 @@ class TypeObjectBuiltins:
             # 跨职责 host contract。
             self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage]
         )
-        receiver = value.with_type_set(TypeSet.of(value_type), origin=f"{builtin_name} receiver")
+        receiver = value.with_type_set(
+            TypeSet.of(value_type), origin=f"{builtin_name} receiver"
+        )
         result = AbstractValue.bottom()
         matched = False
         for class_def in dispatch_classes_for_type(value_type):
@@ -329,7 +350,12 @@ class TypeObjectBuiltins:
             self._is_type_object_value  # pyright: ignore[reportPrivateUsage]
         )
         binding = env.lookup(name)
-        if binding is None or not binding.initialized or binding.deleted or binding.moved:
+        if (
+            binding is None
+            or not binding.initialized
+            or binding.deleted
+            or binding.moved
+        ):
             return None
         if is_type_object_value(binding.value):
             return binding.value
@@ -430,7 +456,9 @@ class TypeObjectBuiltins:
                 result.append(target)
         return tuple(result)
 
-    def _primitive_zero_value(self: _TypeObjectBuiltinsHost, typ: TypeKey) -> AbstractValue:
+    def _primitive_zero_value(
+        self: _TypeObjectBuiltinsHost, typ: TypeKey
+    ) -> AbstractValue:
         primitive_zero_const = (
             # 跨职责 host contract。
             self._primitive_zero_const  # pyright: ignore[reportPrivateUsage]
@@ -501,7 +529,10 @@ class TypeObjectBuiltins:
                     for class_def in dispatch_classes
                 )
                 continue
-            if target.kind == TypeKind.CLASS and lookup_class_by_name(class_name) is not None:
+            if (
+                target.kind == TypeKind.CLASS
+                and lookup_class_by_name(class_name) is not None
+            ):
                 class_names.append(class_name)
                 continue
             invalid.append(str(member))
@@ -523,7 +554,10 @@ class TypeObjectBuiltins:
             # 跨职责 host contract。
             self._qualified_class_name  # pyright: ignore[reportPrivateUsage]
         )
-        if target.kind == TypeKind.CLASS and lookup_class_by_name(str(target)) is class_def:
+        if (
+            target.kind == TypeKind.CLASS
+            and lookup_class_by_name(str(target)) is class_def
+        ):
             return str(target)
         return qualified_class_name(class_def)
 
@@ -537,7 +571,9 @@ class TypeObjectBuiltins:
             self._supports_len  # pyright: ignore[reportPrivateUsage]
         )
         if is_ref_like_type(typ):
-            inner_types = TypeSet.from_iterable(type_members_from_storage_type(typ.args[0]))
+            inner_types = TypeSet.from_iterable(
+                type_members_from_storage_type(typ.args[0])
+            )
             return all(supports_len(inner) for inner in inner_types.members)
         return (
             typ == parse_type("str")
@@ -591,7 +627,9 @@ class TypeObjectBuiltins:
             return None if entries is None else len(entries)
         if typ.kind == TypeKind.SET:
             entries = static_list_entries(value)
-            if entries is None or any(static_set_entry_maybe_present(entry) for entry in entries):
+            if entries is None or any(
+                static_set_entry_maybe_present(entry) for entry in entries
+            ):
                 return None
             return len(entries)
         if typ.kind == TypeKind.ARRAY:
@@ -603,12 +641,16 @@ class TypeObjectBuiltins:
             return None
         if typ.kind == TypeKind.DICT:
             entries = static_dict_entries(value)
-            if entries is None or any(is_dynamic_dict_key_marker(key) for key, _ in entries):
+            if entries is None or any(
+                is_dynamic_dict_key_marker(key) for key, _ in entries
+            ):
                 return None
             return len({key for key, _ in entries})
         if typ.kind in {TypeKind.DICT_KEYS, TypeKind.DICT_VALUES, TypeKind.DICT_ITEMS}:
             entries = static_dict_view_entries(value)
-            if entries is None or any(is_dynamic_dict_key_marker(key) for key, _ in entries):
+            if entries is None or any(
+                is_dynamic_dict_key_marker(key) for key, _ in entries
+            ):
                 return None
             return len({key for key, _ in entries})
         if typ.kind == TypeKind.ITER:
@@ -625,7 +667,9 @@ class TypeObjectBuiltins:
             return len(value.const_value.encode("utf-8"))
         return None
 
-    def _static_iter_len_value(self: _TypeObjectBuiltinsHost, value: AbstractValue) -> int | None:
+    def _static_iter_len_value(
+        self: _TypeObjectBuiltinsHost, value: AbstractValue
+    ) -> int | None:
         static_iter_entries = (
             # 跨职责 host contract。
             self._static_iter_entries  # pyright: ignore[reportPrivateUsage]
@@ -639,11 +683,17 @@ class TypeObjectBuiltins:
         if len(runtime_const) != 2:
             return None
         marker, length = runtime_const
-        if marker != "iter_len" or not isinstance(length, int) or isinstance(length, bool):
+        if (
+            marker != "iter_len"
+            or not isinstance(length, int)
+            or isinstance(length, bool)
+        ):
             return None
         return length
 
-    def _static_iter_const(self: _TypeObjectBuiltinsHost, value: AbstractValue) -> object:
+    def _static_iter_const(
+        self: _TypeObjectBuiltinsHost, value: AbstractValue
+    ) -> object:
         static_iterable_entries = (
             # 跨职责 host contract。
             self._static_iterable_entries  # pyright: ignore[reportPrivateUsage]

@@ -41,7 +41,9 @@ class _ExpressionStopIterationHost(Protocol):
     """表达式 StopIteration 风险分析所需的最小宿主协作契约。"""
 
     _type_object_call_target: Callable[[str, TypeEnv], AbstractValue | None]
-    _type_object_constructible_class_names: Callable[[str, AbstractValue], tuple[str, ...]]
+    _type_object_constructible_class_names: Callable[
+        [str, AbstractValue], tuple[str, ...]
+    ]
     _new_object_constructor_may_raise_stop_iteration: Callable[..., bool]
     _condition_may_raise_stop_iteration: Callable[..., bool]
     _expr_may_raise_stop_iteration: Callable[..., bool]
@@ -56,10 +58,14 @@ class _ExpressionStopIterationHost(Protocol):
     _is_ref_like_type: Callable[[TypeKey], bool]
     _read_ref_like_value: Callable[..., AbstractValue]
     _lazy_iterator_effect_may_raise_stop_iteration: Callable[..., bool]
-    _sequence_protocol_element_type_set: Callable[[AbstractValue, TypeKey], TypeSet | None]
+    _sequence_protocol_element_type_set: Callable[
+        [AbstractValue, TypeKey], TypeSet | None
+    ]
     _sequence_len_may_raise_stop_iteration: Callable[..., bool]
     _sequence_getitem_may_raise_stop_iteration: Callable[..., bool]
-    _iterator_protocol_iter_value: Callable[[AbstractValue, TypeKey], AbstractValue | None]
+    _iterator_protocol_iter_value: Callable[
+        [AbstractValue, TypeKey], AbstractValue | None
+    ]
     _iterator_iter_may_raise_stop_iteration: Callable[..., bool]
     _iterator_next_may_raise_stop_iteration: Callable[..., bool]
     _dispatch_classes_for_type: Callable[[TypeKey], tuple[object, ...]]
@@ -143,12 +149,18 @@ class ExpressionStopIteration:
         if condition_may_raise(expr.condition, env):
             return True
         if env is None:
-            return expr_may_raise(expr.true_expr, env) or expr_may_raise(expr.false_expr, env)
+            return expr_may_raise(expr.true_expr, env) or expr_may_raise(
+                expr.false_expr, env
+            )
         try:
             condition_value, condition_env = infer_expr(expr.condition, env)
-            true_env, false_env = refine_condition(expr.condition, condition_value, condition_env)
+            true_env, false_env = refine_condition(
+                expr.condition, condition_value, condition_env
+            )
         except TypeFlowError:
-            return expr_may_raise(expr.true_expr, env) or expr_may_raise(expr.false_expr, env)
+            return expr_may_raise(expr.true_expr, env) or expr_may_raise(
+                expr.false_expr, env
+            )
         return (true_env.reachable and expr_may_raise(expr.true_expr, true_env)) or (
             false_env.reachable and expr_may_raise(expr.false_expr, false_env)
         )
@@ -288,7 +300,9 @@ class ExpressionStopIteration:
                     return True
                 continue
             if sequence_element_set(member_container, container_type) is not None:
-                index = AbstractValue.of_type("int64", origin="membership sequence index")
+                index = AbstractValue.of_type(
+                    "int64", origin="membership sequence index"
+                )
                 return sequence_len_may_raise(
                     member_container, current
                 ) or sequence_getitem_may_raise(
@@ -416,7 +430,10 @@ class ExpressionStopIteration:
             for expanded_left_type in candidate_types(left_type):
                 for right_type in right.type_set.members:
                     for expanded_right_type in candidate_types(right_type):
-                        if result_type(op, expanded_left_type, expanded_right_type) is not None:
+                        if (
+                            result_type(op, expanded_left_type, expanded_right_type)
+                            is not None
+                        ):
                             continue
                         if operator_methods(
                             operator_method_names(op),
@@ -473,7 +490,9 @@ class ExpressionStopIteration:
         if not method_names:
             return False
         receiver_type = (
-            next(iter(receiver.type_set.members), None) if receiver.type_set.is_singleton else None
+            next(iter(receiver.type_set.members), None)
+            if receiver.type_set.is_singleton
+            else None
         )
         if receiver_type is None:
             return False

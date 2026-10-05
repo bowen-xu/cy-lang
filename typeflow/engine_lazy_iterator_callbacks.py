@@ -259,7 +259,10 @@ class LazyIteratorCallbacks:
     ) -> tuple[tuple[tuple[AbstractValue, ...], ...], ...]:
         if effect.arg_group_batches:
             return tuple(
-                tuple(tuple(cast(AbstractValue, value) for value in group) for group in batch)
+                tuple(
+                    tuple(cast(AbstractValue, value) for value in group)
+                    for group in batch
+                )
                 for batch in effect.arg_group_batches
             )
         if effect.arg_groups:
@@ -303,8 +306,12 @@ class LazyIteratorCallbacks:
         if stop_iteration_only:
             branch = TypeEnv.unreachable()
             prefix = env
-            for source_expr, source_value in zip(source_exprs, effect.source_values, strict=True):
-                if lazy_iterator_source_may_stop(source_value, prefix, next_source=next_source):
+            for source_expr, source_value in zip(
+                source_exprs, effect.source_values, strict=True
+            ):
+                if lazy_iterator_source_may_stop(
+                    source_value, prefix, next_source=next_source
+                ):
                     branch = branch.join(
                         apply_lazy_iterator_source_effects(
                             source_expr,
@@ -336,7 +343,9 @@ class LazyIteratorCallbacks:
                 )
             return branch
         current = env
-        for source_expr, source_value in zip(source_exprs, effect.source_values, strict=True):
+        for source_expr, source_value in zip(
+            source_exprs, effect.source_values, strict=True
+        ):
             current = apply_lazy_iterator_source_effects(
                 source_expr,
                 source_value,
@@ -482,7 +491,9 @@ class LazyIteratorCallbacks:
         ):
             if iterable_consumption_may_raise_stop_iteration(source_value, current):
                 return True
-            current = apply_iterable_consumption_effects(source_expr, source_value, current)
+            current = apply_iterable_consumption_effects(
+                source_expr, source_value, current
+            )
         return lazy_iterator_callback_may_raise_stop_iteration(effect, current)
 
     def _lazy_iterator_callback_may_raise_stop_iteration(
@@ -511,7 +522,9 @@ class LazyIteratorCallbacks:
         if effect.kind == "filter_none":
             current = env or TypeEnv()
             for value in callback_args or effect.args:
-                if dunder_backed_builtin_value_may_raise_stop_iteration("bool", value, current):
+                if dunder_backed_builtin_value_may_raise_stop_iteration(
+                    "bool", value, current
+                ):
                     return True
                 current = apply_bool_like_value_effects(Literal(0), value, current)
             return False
@@ -580,11 +593,13 @@ class LazyIteratorCallbacks:
         class_type_bindings = class_type_arg_bindings(class_name, class_def)
         current = env or TypeEnv()
         try:
-            args, arg_exprs, kwargs, kwarg_exprs, current = infer_call_parts_for_statement(
-                expr.args,
-                expr.kwargs,
-                expr.kwarg_unpacks,
-                current,
+            args, arg_exprs, kwargs, kwarg_exprs, current = (
+                infer_call_parts_for_statement(
+                    expr.args,
+                    expr.kwargs,
+                    expr.kwarg_unpacks,
+                    current,
+                )
             )
         except TypeFlowError:
             return env is None
@@ -597,7 +612,9 @@ class LazyIteratorCallbacks:
                 else init
             )
             ordered = complete_call_args(candidate.params[1:], args, kwargs, current)
-            ordered_exprs = complete_call_exprs(candidate.params[1:], tuple(arg_exprs), kwarg_exprs)
+            ordered_exprs = complete_call_exprs(
+                candidate.params[1:], tuple(arg_exprs), kwarg_exprs
+            )
             if ordered is None or ordered_exprs is None:
                 continue
             prepared_candidates = prepare_method_call_candidates(
@@ -646,18 +663,22 @@ class LazyIteratorCallbacks:
         )
         current = env or TypeEnv()
         try:
-            args, arg_exprs, kwargs, kwarg_exprs, current = infer_call_parts_for_statement(
-                expr.args,
-                expr.kwargs,
-                expr.kwarg_unpacks,
-                current,
+            args, arg_exprs, kwargs, kwarg_exprs, current = (
+                infer_call_parts_for_statement(
+                    expr.args,
+                    expr.kwargs,
+                    expr.kwarg_unpacks,
+                    current,
+                )
             )
         except TypeFlowError:
             return env is None
         saw_applicable = False
         for function in self.functions.get(lookup_name, ()):
             ordered = complete_call_args(function.params, args, kwargs, current)
-            ordered_exprs = complete_call_exprs(function.params, tuple(arg_exprs), kwarg_exprs)
+            ordered_exprs = complete_call_exprs(
+                function.params, tuple(arg_exprs), kwarg_exprs
+            )
             if ordered is None or ordered_exprs is None:
                 continue
             for narrowed_args in function_call_narrowed_candidates(

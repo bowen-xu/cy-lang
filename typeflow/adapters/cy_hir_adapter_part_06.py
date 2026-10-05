@@ -33,7 +33,9 @@ class CyHIRAdapterPart06(  # pyright: ignore[reportImplicitAbstractClass]
     ) -> frozenset[tuple[int, object]]:
         raw = optional_attribute(
             node,
-            "_typeflow_maybe_param_index_deletes" if maybe else "_typeflow_param_index_deletes",
+            "_typeflow_maybe_param_index_deletes"
+            if maybe
+            else "_typeflow_param_index_deletes",
             None,
         )
         if raw is None:
@@ -77,7 +79,9 @@ class CyHIRAdapterPart06(  # pyright: ignore[reportImplicitAbstractClass]
         if raw is None:
             raw = optional_attribute(
                 node,
-                "maybe_param_field_index_deletes" if maybe else "param_field_index_deletes",
+                "maybe_param_field_index_deletes"
+                if maybe
+                else "param_field_index_deletes",
                 None,
             )
         if raw is None:
@@ -125,7 +129,9 @@ class CyHIRAdapterPart06(  # pyright: ignore[reportImplicitAbstractClass]
         if raw is None:
             raw = optional_attribute(
                 node,
-                "maybe_param_index_field_deletes" if maybe else "param_index_field_deletes",
+                "maybe_param_index_field_deletes"
+                if maybe
+                else "param_index_field_deletes",
                 None,
             )
         if raw is None:
@@ -236,12 +242,16 @@ class CyHIRAdapterPart06(  # pyright: ignore[reportImplicitAbstractClass]
         return param, index.removesuffix("]")
 
     @override
-    def _delete_param_index_for_effect(self: _CyHIRAdapterHost, item: str) -> tuple[str, object]:
+    def _delete_param_index_for_effect(
+        self: _CyHIRAdapterHost, item: str
+    ) -> tuple[str, object]:
         param, index = self._delete_param_index(item)
         return param, self._compact_index_marker(index)
 
     @override
-    def _delete_param_field_index(self: _CyHIRAdapterHost, item: str) -> tuple[str, str, str]:
+    def _delete_param_field_index(
+        self: _CyHIRAdapterHost, item: str
+    ) -> tuple[str, str, str]:
         owner, index = item.rsplit("[", 1)
         param, path = owner.split(".", 1)
         return param, path, index.removesuffix("]")
@@ -254,12 +264,16 @@ class CyHIRAdapterPart06(  # pyright: ignore[reportImplicitAbstractClass]
         return param, path, self._compact_index_marker(index)
 
     @override
-    def _delete_param_field_index_param(self: _CyHIRAdapterHost, item: str) -> tuple[str, str, str]:
+    def _delete_param_field_index_param(
+        self: _CyHIRAdapterHost, item: str
+    ) -> tuple[str, str, str]:
         param, path, index_param = self._delete_param_field_index(item)
         return param, path, self._dynamic_index_param(index_param)
 
     @override
-    def _delete_param_index_field(self: _CyHIRAdapterHost, item: str) -> tuple[str, str, str]:
+    def _delete_param_index_field(
+        self: _CyHIRAdapterHost, item: str
+    ) -> tuple[str, str, str]:
         param, rest = item.split("[", 1)
         index, path = rest.split("].", 1)
         return param, index, path
@@ -272,12 +286,16 @@ class CyHIRAdapterPart06(  # pyright: ignore[reportImplicitAbstractClass]
         return param, self._compact_index_marker(index), path
 
     @override
-    def _delete_param_index_param(self: _CyHIRAdapterHost, item: str) -> tuple[str, str]:
+    def _delete_param_index_param(
+        self: _CyHIRAdapterHost, item: str
+    ) -> tuple[str, str]:
         param, index_param = self._delete_param_index(item)
         return param, self._dynamic_index_param(index_param)
 
     @override
-    def _delete_param_index_param_field(self: _CyHIRAdapterHost, item: str) -> tuple[str, str, str]:
+    def _delete_param_index_param_field(
+        self: _CyHIRAdapterHost, item: str
+    ) -> tuple[str, str, str]:
         param, index_param, path = self._delete_param_index_field(item)
         return param, self._dynamic_index_param(index_param), path
 
@@ -294,14 +312,18 @@ class CyHIRAdapterPart06(  # pyright: ignore[reportImplicitAbstractClass]
     def _delete_param_field_index_field_for_effect(
         self: _CyHIRAdapterHost, item: str
     ) -> tuple[str, str, object, str]:
-        param, container_path, index, field_path = self._delete_param_field_index_field(item)
+        param, container_path, index, field_path = self._delete_param_field_index_field(
+            item
+        )
         return param, container_path, self._compact_index_marker(index), field_path
 
     @override
     def _delete_param_field_index_param_field(
         self: _CyHIRAdapterHost, item: str
     ) -> tuple[str, str, str, str]:
-        param, container_path, index_param, field_path = self._delete_param_field_index_field(item)
+        param, container_path, index_param, field_path = (
+            self._delete_param_field_index_field(item)
+        )
         return param, container_path, self._dynamic_index_param(index_param), field_path
 
     @override
@@ -311,7 +333,9 @@ class CyHIRAdapterPart06(  # pyright: ignore[reportImplicitAbstractClass]
         prefix = "param:"
         if index.startswith(prefix):
             if len(index) == len(prefix):
-                raise ValueError("dynamic index-param shorthand must use [param:<name>]")
+                raise ValueError(
+                    "dynamic index-param shorthand must use [param:<name>]"
+                )
             return Name(index[len(prefix) :])
         return index
 

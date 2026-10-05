@@ -39,9 +39,13 @@ class _MembershipConditionsHost(Protocol):
 
     infer_expr: Callable[[Expr, TypeEnv], AbstractValue]
     _deref_value: Callable[[AbstractValue, TypeEnv], AbstractValue]
-    _field_access_with_value: Callable[[FieldAccess, AbstractValue, TypeEnv], AbstractValue]
+    _field_access_with_value: Callable[
+        [FieldAccess, AbstractValue, TypeEnv], AbstractValue
+    ]
     _index_access_with_values: Callable[..., AbstractValue]
-    _index_refinement_receiver: Callable[[Expr, TypeEnv], tuple[Expr | None, AbstractValue | None]]
+    _index_refinement_receiver: Callable[
+        [Expr, TypeEnv], tuple[Expr | None, AbstractValue | None]
+    ]
     _refine_binding: Callable[..., TypeEnv]
     _refine_deref_access_env: Callable[..., TypeEnv]
     _refine_field_access_env: Callable[..., TypeEnv]
@@ -67,18 +71,28 @@ class _MembershipConditionsHost(Protocol):
     _type_identity_key: Callable[[TypeKey], str]
     _types_have_equivalent_class_identity: Callable[[TypeKey, TypeKey], bool]
 
-    _refine_bool_subject_condition: Callable[[Expr, TypeEnv], tuple[TypeEnv, TypeEnv] | None]
-    _refine_bool_call_condition: Callable[[Call, TypeEnv], tuple[TypeEnv, TypeEnv] | None]
-    _refine_membership_condition: Callable[[BinOp, TypeEnv], tuple[TypeEnv, TypeEnv] | None]
+    _refine_bool_subject_condition: Callable[
+        [Expr, TypeEnv], tuple[TypeEnv, TypeEnv] | None
+    ]
+    _refine_bool_call_condition: Callable[
+        [Call, TypeEnv], tuple[TypeEnv, TypeEnv] | None
+    ]
+    _refine_membership_condition: Callable[
+        [BinOp, TypeEnv], tuple[TypeEnv, TypeEnv] | None
+    ]
     _refine_contains_method_condition: Callable[
         [MethodCall, TypeEnv], tuple[TypeEnv, TypeEnv] | None
     ]
     _refine_membership_item_expr: Callable[..., TypeEnv | None]
-    _refine_typeof_membership_condition: Callable[[BinOp, TypeEnv], tuple[TypeEnv, TypeEnv] | None]
+    _refine_typeof_membership_condition: Callable[
+        [BinOp, TypeEnv], tuple[TypeEnv, TypeEnv] | None
+    ]
     _refine_typeof_contains_method_condition: Callable[
         [MethodCall, TypeEnv], tuple[TypeEnv, TypeEnv] | None
     ]
-    _refine_issubclass_call_condition: Callable[[Call, TypeEnv], tuple[TypeEnv, TypeEnv] | None]
+    _refine_issubclass_call_condition: Callable[
+        [Call, TypeEnv], tuple[TypeEnv, TypeEnv] | None
+    ]
     _refine_type_object_identity_condition: Callable[
         [BinOp, TypeEnv], tuple[TypeEnv, TypeEnv] | None
     ]
@@ -96,7 +110,9 @@ def _refine_type_object_identity_subject(
     # 跨职责 host contract。
     field_access_with_value = host._field_access_with_value  # pyright: ignore[reportPrivateUsage]
     # 跨职责 host contract。
-    type_object_identity_refined_type_sets = host._type_object_identity_refined_type_sets  # pyright: ignore[reportPrivateUsage]
+    type_object_identity_refined_type_sets = (
+        host._type_object_identity_refined_type_sets  # pyright: ignore[reportPrivateUsage]  # 跨职责 contract
+    )
     # 跨职责 host contract。
     refine_field_access_env = host._refine_field_access_env  # pyright: ignore[reportPrivateUsage]
     # 跨职责 host contract。
@@ -114,7 +130,9 @@ def _refine_type_object_identity_subject(
     if isinstance(subject, FieldAccess):
         receiver = host.infer_expr(subject.receiver, env)
         current = field_access_with_value(subject, receiver, env)
-        equal_set, not_equal_set = type_object_identity_refined_type_sets(current, target)
+        equal_set, not_equal_set = type_object_identity_refined_type_sets(
+            current, target
+        )
         equal_env = refine_field_access_env(
             subject,
             receiver,
@@ -138,7 +156,9 @@ def _refine_type_object_identity_subject(
             return None
         index = host.infer_expr(subject.index, env)
         current = index_access_with_values(subject, receiver, index)
-        equal_set, not_equal_set = type_object_identity_refined_type_sets(current, target)
+        equal_set, not_equal_set = type_object_identity_refined_type_sets(
+            current, target
+        )
         equal_env = refine_static_index_access_env(
             receiver_expr,
             receiver,
@@ -161,7 +181,9 @@ def _refine_type_object_identity_subject(
     if isinstance(subject, Deref):
         ref_value = host.infer_expr(subject.ref, env)
         current = deref_value(ref_value, env)
-        equal_set, not_equal_set = type_object_identity_refined_type_sets(current, target)
+        equal_set, not_equal_set = type_object_identity_refined_type_sets(
+            current, target
+        )
         equal_env = refine_deref_access_env(
             subject,
             ref_value,
@@ -184,8 +206,12 @@ def _refine_type_object_identity_subject(
     binding = env.lookup(subject.name)
     if binding is None or not binding.initialized:
         raise TypeFlowError(f"name '{subject.name}' is not definitely initialized")
-    equal_set, not_equal_set = type_object_identity_refined_type_sets(binding.value, target)
-    equal_env = refine_binding(env, binding, equal_set, f"type object identity true {subject.name}")
+    equal_set, not_equal_set = type_object_identity_refined_type_sets(
+        binding.value, target
+    )
+    equal_env = refine_binding(
+        env, binding, equal_set, f"type object identity true {subject.name}"
+    )
     not_equal_env = refine_binding(
         env,
         binding,
@@ -319,7 +345,9 @@ class MembershipConditions:
         if binding.value.type_set != bool_set:
             return None
         true_env = refine_binding(env, binding, bool_set, "bool true", const_value=True)
-        false_env = refine_binding(env, binding, bool_set, "bool false", const_value=False)
+        false_env = refine_binding(
+            env, binding, bool_set, "bool false", const_value=False
+        )
         return true_env, false_env
 
     def _refine_bool_call_condition(
@@ -347,10 +375,16 @@ class MembershipConditions:
         expected = membership_expected_item_type_set(self.infer_expr(expr.right, env))
         if expected is None:
             return None
-        membership_true_env = refine_membership_item_expr(expr.left, expected, env, "membership")
+        membership_true_env = refine_membership_item_expr(
+            expr.left, expected, env, "membership"
+        )
         if membership_true_env is None:
             return None
-        return (membership_true_env, env) if expr.op == "in" else (env, membership_true_env)
+        return (
+            (membership_true_env, env)
+            if expr.op == "in"
+            else (env, membership_true_env)
+        )
 
     def _refine_contains_method_condition(
         self: _MembershipConditionsHost, expr: MethodCall, env: TypeEnv
@@ -473,7 +507,9 @@ class MembershipConditions:
         subject = type_reflection_subject_expr(expr.left)
         if subject is None:
             return None
-        target = membership_type_object_target_type_set(self.infer_expr(expr.right, env))
+        target = membership_type_object_target_type_set(
+            self.infer_expr(expr.right, env)
+        )
         if target is None:
             return None
         return refine_typeof_subject_condition(
@@ -504,10 +540,14 @@ class MembershipConditions:
         subject = type_reflection_subject_expr(expr.args[0])
         if subject is None:
             return None
-        target = membership_type_object_target_type_set(self.infer_expr(expr.receiver, env))
+        target = membership_type_object_target_type_set(
+            self.infer_expr(expr.receiver, env)
+        )
         if target is None:
             return None
-        return refine_typeof_subject_condition(subject, target, env, "==", exact_target_set=True)
+        return refine_typeof_subject_condition(
+            subject, target, env, "==", exact_target_set=True
+        )
 
     def _membership_type_object_target_type_set(
         self: _MembershipConditionsHost, container: AbstractValue
@@ -523,7 +563,9 @@ class MembershipConditions:
         expected = membership_expected_item_type_set(container)
         if expected is None:
             return None
-        return type_object_target_type_set_if_known(AbstractValue.from_type_set(expected))
+        return type_object_target_type_set_if_known(
+            AbstractValue.from_type_set(expected)
+        )
 
     def _membership_expected_item_type_set(
         self: _MembershipConditionsHost, container: AbstractValue
@@ -562,7 +604,9 @@ class MembershipConditions:
         true_set = TypeSet.bottom()
         for member in runtime_storage_candidate_members(item.type_set):
             if type_sets_may_overlap(TypeSet.of(member), expected):
-                true_set = true_set.join(TypeSet.of(member), max_members=self.max_variant_members)
+                true_set = true_set.join(
+                    TypeSet.of(member), max_members=self.max_variant_members
+                )
         return true_set
 
     def _refine_issubclass_call_condition(
@@ -612,7 +656,9 @@ class MembershipConditions:
             return None
         subject, expected_expr = expr.args
         expected_value = self.infer_expr(expected_expr, env)
-        expected = type_object_target_type_set(expected_value, "issubclass", allow_container=True)
+        expected = type_object_target_type_set(
+            expected_value, "issubclass", allow_container=True
+        )
         if expected is None:
             return env, env
         if isinstance(subject, Deref):
@@ -668,7 +714,9 @@ class MembershipConditions:
         binding = env.lookup(subject.name)
         if binding is None or not binding.initialized:
             raise TypeFlowError(f"name '{subject.name}' is not definitely initialized")
-        true_set, false_set = issubclass_refined_type_object_sets(binding.value, expected)
+        true_set, false_set = issubclass_refined_type_object_sets(
+            binding.value, expected
+        )
         true_env = refine_binding(env, binding, true_set, "issubclass true")
         false_env = refine_binding(env, binding, false_set, "issubclass false")
         return true_env, false_env
@@ -682,7 +730,9 @@ class MembershipConditions:
         )
         subject: Expr | None = None
         target = static_type_object_identity_target(expr.right, env)
-        if target is not None and isinstance(expr.left, (Name, IndexAccess, FieldAccess, Deref)):
+        if target is not None and isinstance(
+            expr.left, (Name, IndexAccess, FieldAccess, Deref)
+        ):
             subject = expr.left
         else:
             target = static_type_object_identity_target(expr.left, env)
@@ -696,7 +746,11 @@ class MembershipConditions:
         if refined is None:
             return None
         equal_env, not_equal_env = refined
-        return (equal_env, not_equal_env) if expr.op == "is" else (not_equal_env, equal_env)
+        return (
+            (equal_env, not_equal_env)
+            if expr.op == "is"
+            else (not_equal_env, equal_env)
+        )
 
     def _static_type_object_identity_target(
         self: _MembershipConditionsHost, expr: Expr, env: TypeEnv
@@ -740,7 +794,9 @@ class MembershipConditions:
                     member.kind == TypeKind.TYPE_OBJECT
                     and member.args
                     and any(
-                        type_object_target_identity_matches(member.args[0], target_member)
+                        type_object_target_identity_matches(
+                            member.args[0], target_member
+                        )
                         for target_member in target.members
                     )
                 ):
@@ -764,6 +820,6 @@ class MembershipConditions:
             # 跨职责 host contract。
             self._type_identity_key  # pyright: ignore[reportPrivateUsage]
         )
-        return types_have_equivalent_class_identity(actual, expected) or type_identity_key(
-            actual
-        ) == type_identity_key(expected)
+        return types_have_equivalent_class_identity(
+            actual, expected
+        ) or type_identity_key(actual) == type_identity_key(expected)

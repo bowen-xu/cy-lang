@@ -61,7 +61,9 @@ class _AnalysisOrchestrationHost(Protocol):
 
     def _module_dependencies(self, module: ModuleDef) -> tuple[str, ...]: ...
 
-    def _analyze_cfg(self, cfg: ControlFlowGraph, initial_env: TypeEnv) -> BlockResult: ...
+    def _analyze_cfg(
+        self, cfg: ControlFlowGraph, initial_env: TypeEnv
+    ) -> BlockResult: ...
 
     def _apply_policy(self, result: TypeFlowResult) -> None: ...
 
@@ -77,7 +79,9 @@ class _AnalysisOrchestrationHost(Protocol):
 
     def _annotation_members(self, annotation: str) -> tuple[TypeKey, ...]: ...
 
-    def _type_assignable_to(self, actual_type: TypeKey, expected_type: TypeKey) -> bool: ...
+    def _type_assignable_to(
+        self, actual_type: TypeKey, expected_type: TypeKey
+    ) -> bool: ...
 
     def _is_stop_iteration_expr(self, expr: Expr) -> bool: ...
 
@@ -87,7 +91,9 @@ class _AnalysisOrchestrationHost(Protocol):
 
     def _resolve_import_alias_name(self, name: str) -> str: ...
 
-    def _lookup_class_by_name(self, name: str, module: str | None = None) -> ClassDef | None: ...
+    def _lookup_class_by_name(
+        self, name: str, module: str | None = None
+    ) -> ClassDef | None: ...
 
     def _build_cfg(self, statements: list[Stmt]) -> ControlFlowGraph: ...
 
@@ -95,7 +101,9 @@ class _AnalysisOrchestrationHost(Protocol):
         self, value: Expr | None, handlers: tuple[ExceptHandler, ...]
     ) -> ExceptionRoute: ...
 
-    def _static_exception_types(self, value: Expr | None) -> tuple[TypeKey, ...] | None: ...
+    def _static_exception_types(
+        self, value: Expr | None
+    ) -> tuple[TypeKey, ...] | None: ...
 
     def _conservative_exception_route(
         self, handlers: tuple[ExceptHandler, ...]
@@ -105,7 +113,9 @@ class _AnalysisOrchestrationHost(Protocol):
         self, raised_type: TypeKey, handlers: tuple[ExceptHandler, ...]
     ) -> int | None: ...
 
-    def _static_exception_class_types(self, name: str) -> tuple[TypeKey, ...] | None: ...
+    def _static_exception_class_types(
+        self, name: str
+    ) -> tuple[TypeKey, ...] | None: ...
 
     def _annotation_mentions_associated_placeholder(
         self, annotation: str, associated_names: set[str], owner_refs: set[str]
@@ -122,7 +132,9 @@ class _AnalysisOrchestrationHost(Protocol):
 
         ...
 
-    def _initialize_module(self, module_name: str, stack: tuple[str, ...] = ()) -> TypeEnv: ...
+    def _initialize_module(
+        self, module_name: str, stack: tuple[str, ...] = ()
+    ) -> TypeEnv: ...
 
 
 AnalysisOrchestrationHost = _AnalysisOrchestrationHost
@@ -133,7 +145,9 @@ class AnalysisOrchestration:
 
     current_module: str | None = None
     diagnostics: ClassVar[list[str]] = []
-    _effect_escape_site_contexts: ClassVar[dict[int, tuple[str, AbstractValue, TypeEnv]]] = {}
+    _effect_escape_site_contexts: ClassVar[
+        dict[int, tuple[str, AbstractValue, TypeEnv]]
+    ] = {}
     _initializing_module_globals: bool = False
 
     def _annotation_mentions_associated_placeholder(
@@ -211,7 +225,9 @@ class AnalysisOrchestration:
         finally:
             self.current_module = previous_module
 
-    def module_summary(self: _AnalysisOrchestrationHost, module_name: str) -> ModuleSummary:
+    def module_summary(
+        self: _AnalysisOrchestrationHost, module_name: str
+    ) -> ModuleSummary:
         """提供 TypeFlow 的 module_summary 操作。"""
         module = self.modules.get(module_name)
         if module is None:
@@ -237,7 +253,9 @@ class AnalysisOrchestration:
             if binding is not None
         }
         summaries = tuple(
-            summary for summary in summaries_store.values() if summary.key.module == module_name
+            summary
+            for summary in summaries_store.values()
+            if summary.key.module == module_name
         )
         return ModuleSummary(
             module_name,
@@ -247,7 +265,9 @@ class AnalysisOrchestration:
             function_summaries=summaries,
         )
 
-    def seed_module_summary(self: _AnalysisOrchestrationHost, summary: ModuleSummary) -> None:
+    def seed_module_summary(
+        self: _AnalysisOrchestrationHost, summary: ModuleSummary
+    ) -> None:
         """Seed cached module env and solved function summaries into this engine."""
 
         if summary.name not in self.modules:
@@ -324,7 +344,9 @@ class AnalysisOrchestration:
             # 跨职责 host contract。
             self._effect_escape_site_contexts = previous_effect_escape_site_contexts  # pyright: ignore[reportPrivateUsage]
 
-    def _build_cfg(self: _AnalysisOrchestrationHost, statements: list[Stmt]) -> ControlFlowGraph:
+    def _build_cfg(
+        self: _AnalysisOrchestrationHost, statements: list[Stmt]
+    ) -> ControlFlowGraph:
         stop_carrier = (
             # 跨职责 host contract。
             self._stop_iteration_carrier_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
@@ -500,7 +522,9 @@ class AnalysisOrchestration:
             env = env.overlay(imported_env)
         env = env.assign(
             "__name__",
-            AbstractValue.of_type("str", origin=f"module metadata {module_name}.__name__"),
+            AbstractValue.of_type(
+                "str", origin=f"module metadata {module_name}.__name__"
+            ),
             declared_type="str",
             storage_type="str",
             initialized=True,

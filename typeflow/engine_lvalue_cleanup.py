@@ -152,8 +152,12 @@ class LvalueCleanup:
         receiver = lvalue_owner_value_from_target(owner, env)
         if receiver is None:
             raise TypeFlowError("reference target is not statically known")
-        check_index_assignable(receiver, index, value, allow_tuple_index_assignment=True)
-        updated_receiver = indexed_receiver_value_after_assignment(receiver, index, value, env)
+        check_index_assignable(
+            receiver, index, value, allow_tuple_index_assignment=True
+        )
+        updated_receiver = indexed_receiver_value_after_assignment(
+            receiver, index, value, env
+        )
         return assign_lvalue_owner_value(owner, updated_receiver, env)
 
     def _clear_value_index_lvalue_target(
@@ -208,7 +212,9 @@ class LvalueCleanup:
             declared_type=receiver.storage_type,
             storage_type=receiver.storage_type,
         )
-        updated_env = update_static_index_fact(Name(temp_name), receiver, index, value, temp_env)
+        updated_env = update_static_index_fact(
+            Name(temp_name), receiver, index, value, temp_env
+        )
         updated = updated_env.lookup(temp_name)
         return updated.value if updated is not None else receiver
 
@@ -230,7 +236,11 @@ class LvalueCleanup:
         if isinstance(owner, tuple) and owner:
             owner_parts = cast(tuple[object, ...], owner)
             kind = owner_parts[0]
-            if kind == "object" and len(owner_parts) == 3 and isinstance(owner_parts[1], tuple):
+            if (
+                kind == "object"
+                and len(owner_parts) == 3
+                and isinstance(owner_parts[1], tuple)
+            ):
                 object_ids = frozenset(
                     str(item) for item in cast(tuple[object, ...], owner_parts[1])
                 )
@@ -242,7 +252,11 @@ class LvalueCleanup:
                         replace(binding, value=value, version=binding.version + 1)
                     )
                 return current
-            if kind == "field" and len(owner_parts) == 3 and isinstance(owner_parts[2], str):
+            if (
+                kind == "field"
+                and len(owner_parts) == 3
+                and isinstance(owner_parts[2], str)
+            ):
                 owner_value = lvalue_owner_value_from_target(owner_parts[1], env)
                 if owner_value is None:
                     raise TypeFlowError("reference target is not statically known")
@@ -253,7 +267,9 @@ class LvalueCleanup:
                     const_value=owner_parts[2],
                     origin="summary lvalue owner index",
                 )
-                return assign_value_index_lvalue_target(owner_parts[1], index, value, env)
+                return assign_value_index_lvalue_target(
+                    owner_parts[1], index, value, env
+                )
         raise TypeFlowError("reference target is not statically known")
 
     def _assign_value_field_path(
@@ -308,9 +324,13 @@ class LvalueCleanup:
         if isinstance(stmt.target, Name):
             binding = env.lookup(stmt.target.name)
             if binding is None or not binding.initialized:
-                raise TypeFlowError(f"name '{stmt.target.name}' is not definitely initialized")
+                raise TypeFlowError(
+                    f"name '{stmt.target.name}' is not definitely initialized"
+                )
             if binding.deleted:
-                raise TypeFlowError(f"ref variable {stmt.target.name} has already been deleted")
+                raise TypeFlowError(
+                    f"ref variable {stmt.target.name} has already been deleted"
+                )
             check_deletable_ref(binding.value)
             return env.mark_deleted(stmt.target.name)
         if isinstance(stmt.target, (FieldAccess, IndexAccess)):
@@ -351,7 +371,9 @@ class LvalueCleanup:
             )
         return env
 
-    def _deleted_slot_value(self: _LvalueCleanupHost, value: AbstractValue) -> AbstractValue:
+    def _deleted_slot_value(
+        self: _LvalueCleanupHost, value: AbstractValue
+    ) -> AbstractValue:
         return replace(
             value,
             const_value=DELETED_CONST,
@@ -430,7 +452,9 @@ class LvalueCleanup:
         _, next_env = infer_expr_for_statement(stmt.expr, env)
         return next_env
 
-    def _bind_for_iter(self: _LvalueCleanupHost, stmt: ForIterBinding, env: TypeEnv) -> TypeEnv:
+    def _bind_for_iter(
+        self: _LvalueCleanupHost, stmt: ForIterBinding, env: TypeEnv
+    ) -> TypeEnv:
         infer_expr_for_statement = (
             # 跨职责 host contract。
             self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage]
@@ -483,7 +507,9 @@ class LvalueCleanup:
         for target, target_value in zip(targets, element_values, strict=True):
             current = assign_value_to_target(
                 target,
-                target_value.with_type_set(target_value.type_set, origin=f"for {target}"),
+                target_value.with_type_set(
+                    target_value.type_set, origin=f"for {target}"
+                ),
                 current,
             )
         return advance_static_iterator_expr_by_one(stmt.iterable, iterable, current)
@@ -636,9 +662,12 @@ class LvalueCleanup:
             # 跨职责 host contract。
             self._distribute_tuple_contained_object_ids  # pyright: ignore[reportPrivateUsage]
         )
-        element_sets = tuple_target_element_sets(element_value.type_set, arity, context=context)
+        element_sets = tuple_target_element_sets(
+            element_value.type_set, arity, context=context
+        )
         values = [
-            AbstractValue.from_type_set(element_set, origin=context) for element_set in element_sets
+            AbstractValue.from_type_set(element_set, origin=context)
+            for element_set in element_sets
         ]
         values = list(distribute_tuple_local_ref_targets(element_value, values))
         return distribute_tuple_contained_object_ids(element_value, values)

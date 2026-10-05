@@ -43,9 +43,13 @@ class _BuiltinMethodEffectsHost(Protocol):
     _method_receiver_dispatch_types: Callable[[AbstractValue], tuple[TypeKey, ...]]
     _infer_builtin_method: Callable[..., AbstractValue | None]
     _builtin_method_mutates_receiver: Callable[..., bool]
-    _list_sort_key_reverse_args: Callable[..., tuple[AbstractValue | None, AbstractValue | None]]
+    _list_sort_key_reverse_args: Callable[
+        ..., tuple[AbstractValue | None, AbstractValue | None]
+    ]
     _arg_expr_for_value_slot: Callable[..., Expr]
-    _apply_bool_like_stop_prefix_and_normal_effects: Callable[..., tuple[TypeEnv, TypeEnv]]
+    _apply_bool_like_stop_prefix_and_normal_effects: Callable[
+        ..., tuple[TypeEnv, TypeEnv]
+    ]
     _sort_key_callback_may_raise_stop_iteration: Callable[..., bool]
     _apply_sort_key_callback_effects: Callable[..., TypeEnv]
     _apply_builtin_method_iterable_consumption_effects: Callable[..., TypeEnv]
@@ -197,7 +201,9 @@ class BuiltinMethodEffects:
         # 跨职责 host contract。
         arg_expr_for_value_slot = self._arg_expr_for_value_slot  # pyright: ignore[reportPrivateUsage]
         # 跨职责 host contract。
-        apply_iterable_consumption = self._apply_builtin_method_iterable_consumption_effects  # pyright: ignore[reportPrivateUsage]
+        apply_iterable_consumption = (
+            self._apply_builtin_method_iterable_consumption_effects  # pyright: ignore[reportPrivateUsage]  # 跨职责
+        )
         # 跨职责 host contract。
         apply_sort_key_callback = self._apply_sort_key_callback_effects  # pyright: ignore[reportPrivateUsage]
         # 跨职责 host contract。
@@ -215,7 +221,9 @@ class BuiltinMethodEffects:
             _, reverse = list_sort_key_reverse_args(member_builtin_args)
             if reverse is not None:
                 branch = apply_bool_like_value_effects(
-                    arg_expr_for_value_slot(member_builtin_args, member_arg_exprs, reverse),
+                    arg_expr_for_value_slot(
+                        member_builtin_args, member_arg_exprs, reverse
+                    ),
                     reverse,
                     branch,
                     call_site=f"{call_site}:reverse",
@@ -241,7 +249,9 @@ class BuiltinMethodEffects:
             expr.receiver,
             member_receiver,
             branch,
-            extra_values=builtin_mutation_written_values(expr.method_name, member_builtin_args),
+            extra_values=builtin_mutation_written_values(
+                expr.method_name, member_builtin_args
+            ),
         )
         return update_static_builtin_method_fact(
             expr,
@@ -293,7 +303,10 @@ class BuiltinMethodEffects:
     def _builtin_mutation_written_values(
         self: _BuiltinMethodEffectsHost, name: str, args: list[AbstractValue]
     ) -> tuple[AbstractValue, ...]:
-        if name in {"append", "extend", "add", "symmetric_difference_update"} and len(args) == 1:
+        if (
+            name in {"append", "extend", "add", "symmetric_difference_update"}
+            and len(args) == 1
+        ):
             return (args[0],)
         if name == "update":
             return tuple(args)

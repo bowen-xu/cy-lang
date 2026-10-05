@@ -74,7 +74,9 @@ class _MethodDispatchHost(Protocol):
     _lookup_field: Callable[..., FieldDef | None]
     _lookup_method: Callable[..., FunctionDef | None]
     _lookup_methods: Callable[..., tuple[FunctionDef, ...]]
-    _lookup_method_layers: Callable[..., tuple[tuple[ClassDef, tuple[FunctionDef, ...]], ...]]
+    _lookup_method_layers: Callable[
+        ..., tuple[tuple[ClassDef, tuple[FunctionDef, ...]], ...]
+    ]
     _is_readonly_builtin_method: Callable[..., bool]
 
 
@@ -136,7 +138,11 @@ class MethodDispatch:
         result = AbstractValue.bottom()
         matched = False
         for requirement in slot_methods(receiver_type, method_name):
-            params = requirement.params[1:] if expects_receiver(requirement) else requirement.params
+            params = (
+                requirement.params[1:]
+                if expects_receiver(requirement)
+                else requirement.params
+            )
             ordered = complete_args(params, args, kwargs, env)
             if ordered is None:
                 continue
@@ -320,7 +326,9 @@ class MethodDispatch:
         for current in interface_mro(qualified_name(interface)):
             interface_refs.add(current.name)
             interface_refs.add(qualified_name(current))
-        for name, value in sorted(bindings.items(), key=lambda item: len(item[0]), reverse=True):
+        for name, value in sorted(
+            bindings.items(), key=lambda item: len(item[0]), reverse=True
+        ):
             for interface_ref in sorted(interface_refs, key=len, reverse=True):
                 result = result.replace(f"{interface_ref}.{name}", value)
             result = result.replace(f"Self.{name}", value)
@@ -378,7 +386,9 @@ class MethodDispatch:
         invalid: list[TypeKey] = []
         for typ in receiver_value.type_set.members:
             candidate_types = (
-                type_members_from_storage_type(typ.args[0]) if is_ref_like(typ) else (typ,)
+                type_members_from_storage_type(typ.args[0])
+                if is_ref_like(typ)
+                else (typ,)
             )
             matched = False
             for candidate_type in candidate_types:
@@ -543,7 +553,9 @@ class MethodDispatch:
             self._class_mro  # pyright: ignore[reportPrivateUsage]
         )
         for current in class_mro(class_def):
-            methods = tuple(method for method in current.methods if method.name == method_name)
+            methods = tuple(
+                method for method in current.methods if method.name == method_name
+            )
             if methods:
                 return methods
         return ()
@@ -557,12 +569,16 @@ class MethodDispatch:
         )
         layers: list[tuple[ClassDef, tuple[FunctionDef, ...]]] = []
         for current in class_mro(class_def):
-            methods = tuple(method for method in current.methods if method.name == method_name)
+            methods = tuple(
+                method for method in current.methods if method.name == method_name
+            )
             if methods:
                 layers.append((current, methods))
         return tuple(layers)
 
-    def _is_readonly_builtin_method(self: _MethodDispatchHost, method_name: str) -> bool:
+    def _is_readonly_builtin_method(
+        self: _MethodDispatchHost, method_name: str
+    ) -> bool:
         return method_name in {
             "contains",
             "copy",

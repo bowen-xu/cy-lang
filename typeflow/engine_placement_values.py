@@ -50,10 +50,17 @@ class _PlacementValuesHost(Protocol):
     infer_expr: Callable[..., AbstractValue]
     _infer_kwarg_unpacks: Callable[..., tuple[tuple[str, AbstractValue], ...]]
     _kwarg_unpack_exprs: Callable[..., tuple[tuple[str, Expr], ...]]
-    _infer_call_arg_for_statement: Callable[..., tuple[list[AbstractValue], list[Expr], TypeEnv]]
-    _infer_call_kwarg_for_statement: Callable[..., tuple[str, AbstractValue, Expr, TypeEnv]]
+    _infer_call_arg_for_statement: Callable[
+        ..., tuple[list[AbstractValue], list[Expr], TypeEnv]
+    ]
+    _infer_call_kwarg_for_statement: Callable[
+        ..., tuple[str, AbstractValue, Expr, TypeEnv]
+    ]
     _infer_kwarg_unpack_for_statement: Callable[
-        ..., tuple[tuple[tuple[str, AbstractValue], ...], tuple[tuple[str, Expr], ...], TypeEnv]
+        ...,
+        tuple[
+            tuple[tuple[str, AbstractValue], ...], tuple[tuple[str, Expr], ...], TypeEnv
+        ],
     ]
     _apply_constructor_effects: Callable[..., TypeEnv]
     _lvalue_owner_target_for_expr: Callable[..., str | tuple[object, ...] | None]
@@ -188,7 +195,9 @@ class PlacementValues:
         inits = lookup_methods(class_def, "__init__")
         if not inits:
             if args or kwargs:
-                raise TypeFlowError(f"constructor '{expr.class_name}' does not accept arguments")
+                raise TypeFlowError(
+                    f"constructor '{expr.class_name}' does not accept arguments"
+                )
             return value
         saw_matching_arity = False
         for init in inits:
@@ -228,7 +237,9 @@ class PlacementValues:
                 )
             return value
         if not saw_matching_arity:
-            raise TypeFlowError(f"constructor '{expr.class_name}' does not accept argument type(s)")
+            raise TypeFlowError(
+                f"constructor '{expr.class_name}' does not accept argument type(s)"
+            )
         arg_types = ", ".join(
             [arg.type_set.to_storage_type() for arg in args]
             + [f"{name}={arg.type_set.to_storage_type()}" for name, arg in kwargs]
@@ -262,14 +273,18 @@ class PlacementValues:
             self._placement_new_ref_value  # pyright: ignore[reportPrivateUsage]
         )
         args, arg_exprs = infer_call_args_and_exprs(expr.args, current)
-        kwargs = tuple((name, self.infer_expr(value, current)) for name, value in expr.kwargs)
+        kwargs = tuple(
+            (name, self.infer_expr(value, current)) for name, value in expr.kwargs
+        )
         kwarg_exprs = tuple(expr.kwargs)
         kwargs = (*kwargs, *infer_kwarg_unpacks(expr.kwarg_unpacks, current))
         kwarg_exprs = (
             *kwarg_exprs,
             *kwarg_unpack_exprs(expr.kwarg_unpacks, current),
         )
-        new_expr = NewObject(expr.class_name, expr.args, expr.kwargs, expr.kwarg_unpacks)
+        new_expr = NewObject(
+            expr.class_name, expr.args, expr.kwargs, expr.kwarg_unpacks
+        )
         _ = infer_new_object_with_values(
             new_expr,
             args,
@@ -320,7 +335,9 @@ class PlacementValues:
         args: list[AbstractValue] = []
         arg_exprs: list[Expr] = []
         for arg_expr in expr.args:
-            expanded, expanded_exprs, current = infer_call_arg_for_statement(arg_expr, current)
+            expanded, expanded_exprs, current = infer_call_arg_for_statement(
+                arg_expr, current
+            )
             args.extend(expanded)
             arg_exprs.extend(expanded_exprs)
         kwargs: list[tuple[str, AbstractValue]] = []
@@ -337,7 +354,9 @@ class PlacementValues:
             )
             kwargs.extend(expanded)
             kwarg_exprs.extend(expanded_exprs)
-        new_expr = NewObject(expr.class_name, expr.args, expr.kwargs, expr.kwarg_unpacks)
+        new_expr = NewObject(
+            expr.class_name, expr.args, expr.kwargs, expr.kwarg_unpacks
+        )
         value = infer_new_object_with_values(
             new_expr,
             args,
@@ -356,8 +375,8 @@ class PlacementValues:
             tuple(kwargs),
             current,
         )
-        placement_value, current, root_name, lvalue_target = infer_placement_target_for_statement(
-            expr.placement, current
+        placement_value, current, root_name, lvalue_target = (
+            infer_placement_target_for_statement(expr.placement, current)
         )
         current = assign_placement_target_value(
             expr.placement, placement_value, root_name, lvalue_target, value, current
@@ -367,7 +386,10 @@ class PlacementValues:
         ), current
 
     def _assign_placement_new_target(
-        self: _PlacementValuesHost, expr: PlacementNew, value: AbstractValue, env: TypeEnv
+        self: _PlacementValuesHost,
+        expr: PlacementNew,
+        value: AbstractValue,
+        env: TypeEnv,
     ) -> TypeEnv:
         lvalue_owner_target_for_expr = (
             # 跨职责 host contract。
@@ -430,7 +452,9 @@ class PlacementValues:
             error_message="placement new target must be ref[T] or writable T lvalue",
         )
 
-    def _placement_target_is_ref_value(self: _PlacementValuesHost, value: AbstractValue) -> bool:
+    def _placement_target_is_ref_value(
+        self: _PlacementValuesHost, value: AbstractValue
+    ) -> bool:
         is_ref_like_type = (
             # 跨职责 host contract。
             self._is_ref_like_type  # pyright: ignore[reportPrivateUsage]
@@ -440,7 +464,8 @@ class PlacementValues:
         if not any(is_ref_like_type(member) for member in value.type_set.members):
             return False
         if all(
-            member.kind == TypeKind.REF and bool(member.args) for member in value.type_set.members
+            member.kind == TypeKind.REF and bool(member.args)
+            for member in value.type_set.members
         ):
             return True
         raise TypeFlowError("placement new target must be ref[T] or writable T lvalue")
@@ -533,15 +558,21 @@ class PlacementValues:
         )
         if placement_target_is_ref_value(placement_value):
             check_assignable(f"ref[{target_type}]", placement_value)
-            return placement_value.with_type_set(TypeSet.of(f"ref[{target_type}]"), origin=origin)
+            return placement_value.with_type_set(
+                TypeSet.of(f"ref[{target_type}]"), origin=origin
+            )
         if not isinstance(target, (Name, FieldAccess, IndexAccess)):
             raise TypeFlowError(error_message)
         if isinstance(lvalue_target, str):
             binding = env.lookup(lvalue_target)
             if binding is None or not binding.initialized:
-                raise TypeFlowError(f"name '{lvalue_target}' is not definitely initialized")
+                raise TypeFlowError(
+                    f"name '{lvalue_target}' is not definitely initialized"
+                )
             if binding.deleted:
-                raise TypeFlowError(f"ref variable {lvalue_target} has already been deleted")
+                raise TypeFlowError(
+                    f"ref variable {lvalue_target} has already been deleted"
+                )
             check_assignable(target_type, placement_value)
             return AbstractValue.of_type(
                 f"ref[{target_type}]",
@@ -555,7 +586,9 @@ class PlacementValues:
             if binding is None or not binding.initialized:
                 raise TypeFlowError(f"name '{root_name}' is not definitely initialized")
             if binding.deleted:
-                raise TypeFlowError(f"ref variable {root_name} has already been deleted")
+                raise TypeFlowError(
+                    f"ref variable {root_name} has already been deleted"
+                )
             return ref_value_for_lvalue(
                 kind="ref",
                 target_type=target_type,
@@ -601,8 +634,8 @@ class PlacementValues:
             self._placement_array_ref_value_from_target  # pyright: ignore[reportPrivateUsage]
         )
         array_value, current = infer_expr_for_statement(expr.array, env)
-        placement_value, current, root_name, lvalue_target = infer_placement_target_for_statement(
-            expr.placement, current
+        placement_value, current, root_name, lvalue_target = (
+            infer_placement_target_for_statement(expr.placement, current)
         )
         current = assign_placement_target_value(
             expr.placement,
@@ -617,7 +650,10 @@ class PlacementValues:
         ), current
 
     def _assign_placement_array_target(
-        self: _PlacementValuesHost, expr: PlacementArray, value: AbstractValue, env: TypeEnv
+        self: _PlacementValuesHost,
+        expr: PlacementArray,
+        value: AbstractValue,
+        env: TypeEnv,
     ) -> TypeEnv:
         lvalue_owner_target_for_expr = (
             # 跨职责 host contract。
@@ -635,7 +671,10 @@ class PlacementValues:
         )
 
     def _placement_array_ref_value(
-        self: _PlacementValuesHost, expr: PlacementArray, value: AbstractValue, env: TypeEnv
+        self: _PlacementValuesHost,
+        expr: PlacementArray,
+        value: AbstractValue,
+        env: TypeEnv,
     ) -> AbstractValue:
         lvalue_owner_target_for_expr = (
             # 跨职责 host contract。
@@ -718,7 +757,9 @@ class PlacementValues:
             if class_type_base_matches(base, class_def):
                 args = tuple(part for part in raw_args.split("__") if part)
                 if len(args) != len(class_def.type_params):
-                    split_args = split_mangled_class_type_args(raw_args, len(class_def.type_params))
+                    split_args = split_mangled_class_type_args(
+                        raw_args, len(class_def.type_params)
+                    )
                     if split_args:
                         args = split_args
         if len(args) > len(class_def.type_params):

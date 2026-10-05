@@ -105,7 +105,9 @@ class _StringMethodsHost(Protocol):
 
     def _check_str_argument(self, value: AbstractValue, context: str) -> None: ...
 
-    def _check_non_empty_static_str_argument(self, value: AbstractValue, context: str) -> None: ...
+    def _check_non_empty_static_str_argument(
+        self, value: AbstractValue, context: str
+    ) -> None: ...
 
     def _static_str_splitlines_result(
         self, receiver: AbstractValue, args: list[AbstractValue]
@@ -115,7 +117,9 @@ class _StringMethodsHost(Protocol):
         self, receiver: AbstractValue, iterable: AbstractValue
     ) -> str | None: ...
 
-    def _static_str_byte_at(self, receiver: AbstractValue, index: AbstractValue) -> int | None: ...
+    def _static_str_byte_at(
+        self, receiver: AbstractValue, index: AbstractValue
+    ) -> int | None: ...
 
     def _static_str_byte_slice(
         self,
@@ -130,9 +134,13 @@ class _StringMethodsHost(Protocol):
 
     def _static_ascii_grapheme_len(self, receiver: AbstractValue) -> int | None: ...
 
-    def _check_optional_str_bounds(self, args: Sequence[AbstractValue], context: str) -> None: ...
+    def _check_optional_str_bounds(
+        self, args: Sequence[AbstractValue], context: str
+    ) -> None: ...
 
-    def _static_str_bounds(self, args: Sequence[AbstractValue]) -> tuple[int, ...] | None: ...
+    def _static_str_bounds(
+        self, args: Sequence[AbstractValue]
+    ) -> tuple[int, ...] | None: ...
 
 
 class StringMethods:
@@ -172,9 +180,13 @@ class StringMethods:
             if args:
                 raise TypeFlowError(f"str.{name} expects 0 arguments")
             if isinstance(receiver.const_value, str):
-                predicate = cast(Callable[[], bool], getattr(receiver.const_value, name))
+                predicate = cast(
+                    Callable[[], bool], getattr(receiver.const_value, name)
+                )
                 const_value = predicate()
-                return AbstractValue.of_type("bool", const_value=const_value, origin=f"str.{name}")
+                return AbstractValue.of_type(
+                    "bool", const_value=const_value, origin=f"str.{name}"
+                )
             return AbstractValue.of_type("bool", origin=f"str.{name}")
         search_result = infer_str_search_method(name, receiver, args)
         if search_result is not None:
@@ -237,7 +249,9 @@ class StringMethods:
             if isinstance(receiver.const_value, str):
                 transform = cast(Callable[[], str], getattr(receiver.const_value, name))
                 value = transform()
-                return AbstractValue.of_type("str", const_value=value, origin=f"str.{name}")
+                return AbstractValue.of_type(
+                    "str", const_value=value, origin=f"str.{name}"
+                )
             return AbstractValue.of_type("str", origin=f"str.{name}")
         if name in {"center", "ljust", "rjust"}:
             if len(args) not in {1, 2}:
@@ -245,7 +259,10 @@ class StringMethods:
             check_int_index(args[0], f"str.{name} width")
             if len(args) == 2:
                 check_str_argument(args[1], f"str.{name}")
-                if isinstance(args[1].const_value, str) and len(args[1].const_value) != 1:
+                if (
+                    isinstance(args[1].const_value, str)
+                    and len(args[1].const_value) != 1
+                ):
                     raise TypeFlowError(
                         f"str.{name} fill character must be exactly one Unicode scalar"
                     )
@@ -255,15 +272,21 @@ class StringMethods:
                 and (len(args) == 1 or isinstance(args[1].const_value, str))
             ):
                 fill = cast(str, args[1].const_value if len(args) == 2 else " ")
-                align = cast(Callable[[int, str], str], getattr(receiver.const_value, name))
+                align = cast(
+                    Callable[[int, str], str], getattr(receiver.const_value, name)
+                )
                 value = align(args[0].const_value, fill)
-                return AbstractValue.of_type("str", const_value=value, origin=f"str.{name}")
+                return AbstractValue.of_type(
+                    "str", const_value=value, origin=f"str.{name}"
+                )
             return AbstractValue.of_type("str", origin=f"str.{name}")
         if name == "zfill":
             if len(args) != 1:
                 raise TypeFlowError("str.zfill expects 1 argument")
             check_int_index(args[0], "str.zfill width")
-            if isinstance(receiver.const_value, str) and isinstance(args[0].const_value, int):
+            if isinstance(receiver.const_value, str) and isinstance(
+                args[0].const_value, int
+            ):
                 return AbstractValue.of_type(
                     "str",
                     const_value=receiver.const_value.zfill(args[0].const_value),
@@ -279,7 +302,11 @@ class StringMethods:
         if isinstance(receiver.const_value, str) and (
             not args or isinstance(args[0].const_value, int)
         ):
-            tabsize = args[0].const_value if args and isinstance(args[0].const_value, int) else 8
+            tabsize = (
+                args[0].const_value
+                if args and isinstance(args[0].const_value, int)
+                else 8
+            )
             return AbstractValue.of_type(
                 "str",
                 const_value=receiver.const_value.expandtabs(tabsize),
@@ -307,7 +334,9 @@ class StringMethods:
                 not args or isinstance(args[0].const_value, str)
             ):
                 chars = (
-                    args[0].const_value if args and isinstance(args[0].const_value, str) else None
+                    args[0].const_value
+                    if args and isinstance(args[0].const_value, str)
+                    else None
                 )
                 if name == "strip":
                     value = receiver.const_value.strip(chars)
@@ -315,14 +344,18 @@ class StringMethods:
                     value = receiver.const_value.lstrip(chars)
                 else:
                     value = receiver.const_value.rstrip(chars)
-                return AbstractValue.of_type("str", const_value=value, origin=f"str.{name}")
+                return AbstractValue.of_type(
+                    "str", const_value=value, origin=f"str.{name}"
+                )
             return AbstractValue.of_type("str", origin=f"str.{name}")
         if name not in {"removeprefix", "removesuffix"}:
             return None
         if len(args) != 1:
             raise TypeFlowError(f"str.{name} expects 1 argument")
         check_str_argument(args[0], f"str.{name}")
-        if isinstance(receiver.const_value, str) and isinstance(args[0].const_value, str):
+        if isinstance(receiver.const_value, str) and isinstance(
+            args[0].const_value, str
+        ):
             value = (
                 receiver.const_value.removeprefix(args[0].const_value)
                 if name == "removeprefix"
@@ -430,9 +463,7 @@ class StringMethods:
                 for part in parts
             )
         object_ids = (
-            (container_site_id(call_expr, "list"),)
-            if call_expr is not None
-            else ()
+            (container_site_id(call_expr, "list"),) if call_expr is not None else ()
         )
         return AbstractValue.of_type(
             "list[str]",
@@ -466,9 +497,7 @@ class StringMethods:
         if args:
             check_bool_like(args[0], "str.splitlines keepends")
         object_ids = (
-            (container_site_id(call_expr, "list"),)
-            if call_expr is not None
-            else ()
+            (container_site_id(call_expr, "list"),) if call_expr is not None else ()
         )
         return AbstractValue.of_type(
             "list[str]",
@@ -565,7 +594,11 @@ class StringMethods:
             args and not isinstance(args[0].const_value, bool)
         ):
             return UNKNOWN_CONST
-        keepends = args[0].const_value if args and isinstance(args[0].const_value, bool) else False
+        keepends = (
+            args[0].const_value
+            if args and isinstance(args[0].const_value, bool)
+            else False
+        )
         parts = receiver.const_value.splitlines(keepends)
         return tuple(
             AbstractValue.of_type("str", const_value=part, origin="str.splitlines item")
@@ -611,7 +644,9 @@ class StringMethods:
             check_int_index(args[0], "str.byte_at")
             const_value = static_str_byte_at(receiver, args[0])
             return (
-                AbstractValue.of_type("uint8", const_value=const_value, origin="str.byte_at")
+                AbstractValue.of_type(
+                    "uint8", const_value=const_value, origin="str.byte_at"
+                )
                 if const_value is not None
                 else AbstractValue.of_type("uint8", origin="str.byte_at")
             )
@@ -622,7 +657,9 @@ class StringMethods:
             check_int_index(args[1], "str.byte_slice stop")
             const_value = static_str_byte_slice(receiver, args[0], args[1])
             return (
-                AbstractValue.of_type("str", const_value=const_value, origin="str.byte_slice")
+                AbstractValue.of_type(
+                    "str", const_value=const_value, origin="str.byte_slice"
+                )
                 if const_value is not None
                 else AbstractValue.of_type("str", origin="str.byte_slice")
             )
@@ -632,7 +669,9 @@ class StringMethods:
             check_int_index(args[0], "str.codepoint_at")
             const_value = static_str_codepoint_at(receiver, args[0])
             return (
-                AbstractValue.of_type("int64", const_value=const_value, origin="str.codepoint_at")
+                AbstractValue.of_type(
+                    "int64", const_value=const_value, origin="str.codepoint_at"
+                )
                 if const_value is not None
                 else AbstractValue.of_type("int64", origin="str.codepoint_at")
             )
@@ -652,7 +691,9 @@ class StringMethods:
             raise TypeFlowError("str.grapheme_len expects 0 arguments")
         const_value = static_ascii_grapheme_len(receiver)
         return (
-            AbstractValue.of_type("int64", const_value=const_value, origin="str.grapheme_len")
+            AbstractValue.of_type(
+                "int64", const_value=const_value, origin="str.grapheme_len"
+            )
             if const_value is not None
             else AbstractValue.of_type("int64", origin="str.grapheme_len")
         )
@@ -699,13 +740,17 @@ class StringMethods:
             if name == "startswith":
                 return AbstractValue.of_type(
                     "bool",
-                    const_value=receiver.const_value.startswith(args[0].const_value, *bounds),
+                    const_value=receiver.const_value.startswith(
+                        args[0].const_value, *bounds
+                    ),
                     origin="str.startswith",
                 )
             if name == "endswith":
                 return AbstractValue.of_type(
                     "bool",
-                    const_value=receiver.const_value.endswith(args[0].const_value, *bounds),
+                    const_value=receiver.const_value.endswith(
+                        args[0].const_value, *bounds
+                    ),
                     origin="str.endswith",
                 )
             if name == "find":
@@ -717,24 +762,36 @@ class StringMethods:
             if name == "rfind":
                 return AbstractValue.of_type(
                     "int64",
-                    const_value=receiver.const_value.rfind(args[0].const_value, *bounds),
+                    const_value=receiver.const_value.rfind(
+                        args[0].const_value, *bounds
+                    ),
                     origin="str.rfind",
                 )
             if name == "count":
                 return AbstractValue.of_type(
                     "int64",
-                    const_value=receiver.const_value.count(args[0].const_value, *bounds),
+                    const_value=receiver.const_value.count(
+                        args[0].const_value, *bounds
+                    ),
                     origin="str.count",
                 )
             if name == "index":
                 position = receiver.const_value.find(args[0].const_value, *bounds)
                 if position >= 0:
-                    return AbstractValue.of_type("int64", const_value=position, origin="str.index")
-                raise TypeFlowError(f"str.index missing static substring {args[0].const_value!r}")
+                    return AbstractValue.of_type(
+                        "int64", const_value=position, origin="str.index"
+                    )
+                raise TypeFlowError(
+                    f"str.index missing static substring {args[0].const_value!r}"
+                )
             position = receiver.const_value.rfind(args[0].const_value, *bounds)
             if position >= 0:
-                return AbstractValue.of_type("int64", const_value=position, origin="str.rindex")
-            raise TypeFlowError(f"str.rindex missing static substring {args[0].const_value!r}")
+                return AbstractValue.of_type(
+                    "int64", const_value=position, origin="str.rindex"
+                )
+            raise TypeFlowError(
+                f"str.rindex missing static substring {args[0].const_value!r}"
+            )
         return AbstractValue.of_type(
             "bool" if name in {"startswith", "endswith"} else "int64",
             origin=f"str.{name}",
@@ -743,7 +800,9 @@ class StringMethods:
     def _static_str_byte_at(
         self: _StringMethodsHost, receiver: AbstractValue, index: AbstractValue
     ) -> int | None:
-        if not isinstance(receiver.const_value, str) or not isinstance(index.const_value, int):
+        if not isinstance(receiver.const_value, str) or not isinstance(
+            index.const_value, int
+        ):
             return None
         data = receiver.const_value.encode("utf-8")
         position = index.const_value
@@ -776,7 +835,9 @@ class StringMethods:
     def _static_str_codepoint_at(
         self: _StringMethodsHost, receiver: AbstractValue, index: AbstractValue
     ) -> int | None:
-        if not isinstance(receiver.const_value, str) or not isinstance(index.const_value, int):
+        if not isinstance(receiver.const_value, str) or not isinstance(
+            index.const_value, int
+        ):
             return None
         byte_offset = index.const_value
         if byte_offset < 0:
@@ -790,8 +851,13 @@ class StringMethods:
                 return None
         return None
 
-    def _static_ascii_grapheme_len(self: _StringMethodsHost, receiver: AbstractValue) -> int | None:
-        if not isinstance(receiver.const_value, str) or not receiver.const_value.isascii():
+    def _static_ascii_grapheme_len(
+        self: _StringMethodsHost, receiver: AbstractValue
+    ) -> int | None:
+        if (
+            not isinstance(receiver.const_value, str)
+            or not receiver.const_value.isascii()
+        ):
             return None
         return len(receiver.const_value) - receiver.const_value.count("\r\n")
 
@@ -821,7 +887,9 @@ class StringMethods:
             parts.append(entry.const_value)
         return receiver.const_value.join(parts)
 
-    def _check_str_argument(self: _StringMethodsHost, value: AbstractValue, context: str) -> None:
+    def _check_str_argument(
+        self: _StringMethodsHost, value: AbstractValue, context: str
+    ) -> None:
         type_set_assignable_to = (
             # 跨职责 host contract。
             self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage]
@@ -871,7 +939,9 @@ class StringMethods:
             if receiver.const_value is not UNKNOWN_CONST
             else UNKNOWN_CONST
         )
-        return AbstractValue.of_type("str", const_value=const_value, origin="primitive.__str__")
+        return AbstractValue.of_type(
+            "str", const_value=const_value, origin="primitive.__str__"
+        )
 
     def _static_str_search_result(
         self,
@@ -880,7 +950,9 @@ class StringMethods:
         target: AbstractValue,
         bounds: tuple[int, ...] = (),
     ) -> int | object | None:
-        if not isinstance(receiver.const_value, str) or not isinstance(target.const_value, str):
+        if not isinstance(receiver.const_value, str) or not isinstance(
+            target.const_value, str
+        ):
             return None
         if name == "index":
             position = receiver.const_value.find(target.const_value, *bounds)

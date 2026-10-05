@@ -156,9 +156,9 @@ class ReferenceAssignment:
 
         if is_slice_value(index):
             if typ.kind == TypeKind.LIST and typ.args:
-                element_type = single_container_element_storage(receiver, TypeKind.LIST) or str(
-                    typ.args[0]
-                )
+                element_type = single_container_element_storage(
+                    receiver, TypeKind.LIST
+                ) or str(typ.args[0])
                 if not iterable_value_assignable_to_storage(value, element_type):
                     element_set = iter_element_type_set(value)
                     element_storage = iter_element_storage_type(value, element_set)
@@ -222,9 +222,9 @@ class ReferenceAssignment:
             return True
 
         if typ.kind == TypeKind.SET and typ.args:
-            element_type = single_container_element_storage(receiver, TypeKind.SET) or str(
-                typ.args[0]
-            )
+            element_type = single_container_element_storage(
+                receiver, TypeKind.SET
+            ) or str(typ.args[0])
             if not value_assignable_to_storage(value, element_type):
                 raise TypeFlowError(
                     "cannot assign "
@@ -380,7 +380,9 @@ class ReferenceAssignment:
             narrowed = narrow_args_for_params(getitem, [narrowed_receiver, index])
             if narrowed is None:
                 continue
-            item_ref = solve_method_summary(class_def, getitem, narrowed[0], narrowed[1:])
+            item_ref = solve_method_summary(
+                class_def, getitem, narrowed[0], narrowed[1:]
+            )
             item_set = writable_ref_value_type_set(item_ref)
             if item_set is None:
                 raise TypeFlowError(
@@ -402,7 +404,10 @@ class ReferenceAssignment:
             return TypeSet.top()
         result = TypeSet.bottom()
         for member in value.type_set.members:
-            if member.kind not in {TypeKind.REF, TypeKind.VREF, TypeKind.UREF} or not member.args:
+            if (
+                member.kind not in {TypeKind.REF, TypeKind.VREF, TypeKind.UREF}
+                or not member.args
+            ):
                 return None
             result = result.join(
                 TypeSet.from_iterable(type_members_from_storage_type(member.args[0])),
@@ -411,7 +416,9 @@ class ReferenceAssignment:
         return result
 
     def _is_slice_value(self: _ReferenceAssignmentHost, value: AbstractValue) -> bool:
-        return not value.type_set.is_top and parse_type("slice") in value.type_set.members
+        return (
+            not value.type_set.is_top and parse_type("slice") in value.type_set.members
+        )
 
     def _check_int_index(
         self: _ReferenceAssignmentHost, index: AbstractValue, context: str
@@ -427,7 +434,9 @@ class ReferenceAssignment:
                 f"{context} expects int64 index, got {index.type_set.to_storage_type()}"
             )
 
-    def _assign_ref(self: _ReferenceAssignmentHost, stmt: RefAssign, env: TypeEnv) -> TypeEnv:
+    def _assign_ref(
+        self: _ReferenceAssignmentHost, stmt: RefAssign, env: TypeEnv
+    ) -> TypeEnv:
         infer_expr_for_statement = (
             # 跨职责 host contract。
             self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage]
@@ -492,14 +501,18 @@ class ReferenceAssignment:
         if any(member.kind == TypeKind.CREF for member in ref_value.type_set.members):
             raise TypeFlowError("cannot assign through cref")
         if not is_writable_typed_ref_value(ref_value):
-            raise TypeFlowError(f"cannot assign through {ref_value.type_set.to_storage_type()}")
+            raise TypeFlowError(
+                f"cannot assign through {ref_value.type_set.to_storage_type()}"
+            )
         item_set = writable_ref_value_type_set(ref_value)
         stored_value = value
         if item_set is not None and not type_set_assignable_to(
             value.type_set, item_set.to_storage_type()
         ):
             read_value = read_ref_like_value(value, env)
-            if not type_set_assignable_to(read_value.type_set, item_set.to_storage_type()):
+            if not type_set_assignable_to(
+                read_value.type_set, item_set.to_storage_type()
+            ):
                 raise TypeFlowError(
                     "cannot assign "
                     + f"{value.type_set.to_storage_type()} through "
@@ -609,14 +622,18 @@ class ReferenceAssignment:
                     owner_expr, owner_value, target[2], value, env
                 )
                 if preserve_existing_possible and previous is not None:
-                    current = current.with_maybe_value_field(owner_value, target[2], previous)
+                    current = current.with_maybe_value_field(
+                        owner_value, target[2], previous
+                    )
                 return current
             owner_value = lvalue_owner_value_from_target(target[1], env)
             if owner_value is not None:
                 previous = possible_value_field(owner_value, target[2], env)
                 current = assign_value_field(owner_value, target[2], value, env)
                 if preserve_existing_possible and previous is not None:
-                    current = current.with_maybe_value_field(owner_value, target[2], previous)
+                    current = current.with_maybe_value_field(
+                        owner_value, target[2], previous
+                    )
                 return current
             raise TypeFlowError("reference target is not statically known")
         if kind == "index" and len(target) == 3:
@@ -629,7 +646,9 @@ class ReferenceAssignment:
             if owner_expr is not None:
                 if preserve_existing_possible:
                     receiver = self.infer_expr(owner_expr, env)
-                    current = env.invalidate_value_fields(receiver, preserve_possible=True)
+                    current = env.invalidate_value_fields(
+                        receiver, preserve_possible=True
+                    )
                     return clear_static_container_facts(
                         owner_expr, receiver, current, extra_values=(value,)
                     )
@@ -685,7 +704,9 @@ class ReferenceAssignment:
             owner_expr = lvalue_owner_expression_from_target(target[1])
             if owner_expr is not None:
                 receiver = self.infer_expr(owner_expr, env)
-                return field_access_with_value(FieldAccess(owner_expr, target[2]), receiver, env)
+                return field_access_with_value(
+                    FieldAccess(owner_expr, target[2]), receiver, env
+                )
             owner_value = lvalue_owner_value_from_target(target[1], env)
             if owner_value is None:
                 return None
@@ -734,14 +755,20 @@ class ReferenceAssignment:
             return None
         owner_items = cast(tuple[object, ...], owner)
         kind = owner_items[0]
-        if kind == "object" and len(owner_items) == 3 and isinstance(owner_items[1], tuple):
+        if (
+            kind == "object"
+            and len(owner_items) == 3
+            and isinstance(owner_items[1], tuple)
+        ):
             storage_type = owner_items[2] if isinstance(owner_items[2], str) else None
             object_items = cast(tuple[object, ...], owner_items[1])
             object_ids = frozenset(str(item) for item in object_items)
             recovered = AbstractValue.bottom()
             for binding in env.bindings.values():
                 if binding.value.object_ids & object_ids:
-                    recovered = recovered.join(binding.value, max_members=self.max_variant_members)
+                    recovered = recovered.join(
+                        binding.value, max_members=self.max_variant_members
+                    )
             if not recovered.type_set.is_bottom:
                 return recovered
             type_set = (
@@ -755,7 +782,11 @@ class ReferenceAssignment:
                 object_ids=object_ids,
                 origin="summary lvalue object",
             )
-        if kind == "field" and len(owner_items) == 3 and isinstance(owner_items[2], str):
+        if (
+            kind == "field"
+            and len(owner_items) == 3
+            and isinstance(owner_items[2], str)
+        ):
             base = lvalue_owner_value_from_target(owner_items[1], env)
             if base is None:
                 return None

@@ -43,7 +43,9 @@ class _BindingFactsHost(Protocol):
     _index_param_field_access_path: Callable[
         [Expr], tuple[Name | None, str | None, tuple[str, ...]]
     ]
-    _index_field_access_path: Callable[[Expr], tuple[Name | None, object, tuple[str, ...]]]
+    _index_field_access_path: Callable[
+        [Expr], tuple[Name | None, object, tuple[str, ...]]
+    ]
     _param_child_delete_path: Callable[[Expr], tuple[object, ...] | None]
     _typeof_equality_refined_type_sets: Callable[..., tuple[TypeSet, TypeSet]]
     _type_is_refined_type_sets: Callable[..., tuple[TypeSet, TypeSet]]
@@ -106,16 +108,20 @@ class BindingFacts:
         for member in candidates:
             reflected = type_of_storage_member_reflection_type_set(value, member, env)
             if reflected.is_top:
-                equal_set = equal_set.join(TypeSet.of(member), max_members=self.max_variant_members)
+                equal_set = equal_set.join(
+                    TypeSet.of(member), max_members=self.max_variant_members
+                )
                 not_equal_set = not_equal_set.join(
                     TypeSet.of(member), max_members=self.max_variant_members
                 )
                 continue
             if not reflected.meet(target).is_bottom:
-                equal_set = equal_set.join(TypeSet.of(member), max_members=self.max_variant_members)
-            if (not exact_target_set and not target.is_singleton) or not reflected.subtract(
-                target
-            ).is_bottom:
+                equal_set = equal_set.join(
+                    TypeSet.of(member), max_members=self.max_variant_members
+                )
+            if (
+                not exact_target_set and not target.is_singleton
+            ) or not reflected.subtract(target).is_bottom:
                 not_equal_set = not_equal_set.join(
                     TypeSet.of(member), max_members=self.max_variant_members
                 )
@@ -149,13 +155,21 @@ class BindingFacts:
         for member in candidates:
             reflected = type_of_storage_member_reflection_type_set(value, member, env)
             if reflected.is_top:
-                true_set = true_set.join(TypeSet.of(member), max_members=self.max_variant_members)
-                false_set = false_set.join(TypeSet.of(member), max_members=self.max_variant_members)
+                true_set = true_set.join(
+                    TypeSet.of(member), max_members=self.max_variant_members
+                )
+                false_set = false_set.join(
+                    TypeSet.of(member), max_members=self.max_variant_members
+                )
                 continue
             if not reflected.meet(target).is_bottom:
-                true_set = true_set.join(TypeSet.of(member), max_members=self.max_variant_members)
+                true_set = true_set.join(
+                    TypeSet.of(member), max_members=self.max_variant_members
+                )
             if not reflected.subtract(target).is_bottom:
-                false_set = false_set.join(TypeSet.of(member), max_members=self.max_variant_members)
+                false_set = false_set.join(
+                    TypeSet.of(member), max_members=self.max_variant_members
+                )
         return true_set, false_set
 
     def _hasattr_refined_type_sets(
@@ -178,9 +192,13 @@ class BindingFacts:
         for member in runtime_storage_candidate_members(value.type_set):
             state = type_has_attr_state(member, attr_name)
             if state in {True, None}:
-                true_set = true_set.join(TypeSet.of(member), max_members=self.max_variant_members)
+                true_set = true_set.join(
+                    TypeSet.of(member), max_members=self.max_variant_members
+                )
             if state in {False, None}:
-                false_set = false_set.join(TypeSet.of(member), max_members=self.max_variant_members)
+                false_set = false_set.join(
+                    TypeSet.of(member), max_members=self.max_variant_members
+                )
         return true_set, false_set
 
     def _runtime_storage_candidate_members(
@@ -211,10 +229,14 @@ class BindingFacts:
                 # 跨职责 host contract。
                 self._vref_runtime_target_type_set  # pyright: ignore[reportPrivateUsage]
             )
-            return vref_runtime_target_type_set(value, env) or TypeSet.of(member.args[0])
+            return vref_runtime_target_type_set(value, env) or TypeSet.of(
+                member.args[0]
+            )
         return TypeSet.of(member)
 
-    def _is_singleton_literal_type_set(self: _BindingFactsHost, type_set: TypeSet) -> bool:
+    def _is_singleton_literal_type_set(
+        self: _BindingFactsHost, type_set: TypeSet
+    ) -> bool:
         return type_set.is_singleton and type_set.singleton == parse_type("NoneType")
 
     def _refine_binding(
@@ -309,7 +331,11 @@ class BindingFacts:
         if not effect_stack:
             return env
         root, field_path = field_access_path(receiver_expr)
-        if root is None or not field_path or root.name not in effect_stack[-1].param_indices:
+        if (
+            root is None
+            or not field_path
+            or root.name not in effect_stack[-1].param_indices
+        ):
             return env
         marker = param_index_write_marker(index_expr, index_value)
         if marker is None:
@@ -357,10 +383,15 @@ class BindingFacts:
         )
         if not effect_stack:
             return env
-        root, container_path, index_param_name, field_path = field_index_param_field_access_path(
-            receiver_expr
+        root, container_path, index_param_name, field_path = (
+            field_index_param_field_access_path(receiver_expr)
         )
-        if root is not None and container_path and index_param_name is not None and field_path:
+        if (
+            root is not None
+            and container_path
+            and index_param_name is not None
+            and field_path
+        ):
             if root.name in effect_stack[-1].param_indices:
                 marker = param_child_delete_index_marker(index_param_name)
                 if marker is not None:
@@ -372,7 +403,9 @@ class BindingFacts:
                         value,
                     )
             return env
-        root, container_path, index_value, field_path = field_index_field_access_path(receiver_expr)
+        root, container_path, index_value, field_path = field_index_field_access_path(
+            receiver_expr
+        )
         if root is not None and container_path and field_path:
             if root.name in effect_stack[-1].param_indices:
                 return env.with_param_field_index_field_write(
@@ -383,7 +416,9 @@ class BindingFacts:
                     value,
                 )
             return env
-        root, index_param_name, field_path = index_param_field_access_path(receiver_expr)
+        root, index_param_name, field_path = index_param_field_access_path(
+            receiver_expr
+        )
         if root is not None and index_param_name is not None and field_path:
             if root.name in effect_stack[-1].param_indices:
                 marker = param_child_delete_index_marker(index_param_name)
@@ -512,7 +547,12 @@ class BindingFacts:
             root, container_path, index_param_name, field_path = (
                 field_index_param_field_access_path(expr)
             )
-            if root is not None and container_path and index_param_name is not None and field_path:
+            if (
+                root is not None
+                and container_path
+                and index_param_name is not None
+                and field_path
+            ):
                 index_marker = param_child_delete_index_marker(index_param_name)
                 if index_marker is not None:
                     effect_stack[-1].record_field_index_field_delete(
@@ -522,7 +562,9 @@ class BindingFacts:
                         field_path,
                     )
                     return
-            root, container_path, index_value, field_path = field_index_field_access_path(expr)
+            root, container_path, index_value, field_path = (
+                field_index_field_access_path(expr)
+            )
             if root is not None and container_path and field_path:
                 effect_stack[-1].record_field_index_field_delete(
                     root.name,
@@ -535,11 +577,15 @@ class BindingFacts:
             if root is not None and index_param_name is not None and field_path:
                 index_marker = param_child_delete_index_marker(index_param_name)
                 if index_marker is not None:
-                    effect_stack[-1].record_index_field_delete(root.name, index_marker, field_path)
+                    effect_stack[-1].record_index_field_delete(
+                        root.name, index_marker, field_path
+                    )
                     return
             root, index_value, field_path = index_field_access_path(expr)
             if root is not None and field_path:
-                effect_stack[-1].record_index_field_delete(root.name, index_value, field_path)
+                effect_stack[-1].record_index_field_delete(
+                    root.name, index_value, field_path
+                )
                 return
             root, field_path = field_access_path(expr)
             if root is not None and field_path:
@@ -565,14 +611,20 @@ class BindingFacts:
             root, field_path = field_access_path(expr.receiver)
             index_marker = param_child_delete_index_marker(expr.index.name)
             if root is not None and field_path and index_marker is not None:
-                effect_stack[-1].record_field_index_delete(root.name, field_path, index_marker)
+                effect_stack[-1].record_field_index_delete(
+                    root.name, field_path, index_marker
+                )
             return
         if isinstance(expr, IndexAccess) and isinstance(expr.index, Literal):
             root, field_path = field_access_path(expr.receiver)
             if root is not None and field_path:
-                effect_stack[-1].record_field_index_delete(root.name, field_path, expr.index.value)
+                effect_stack[-1].record_field_index_delete(
+                    root.name, field_path, expr.index.value
+                )
 
-    def _param_child_delete_index_marker(self: _BindingFactsHost, name: str) -> Name | None:
+    def _param_child_delete_index_marker(
+        self: _BindingFactsHost, name: str
+    ) -> Name | None:
         effect_stack = (
             # 跨职责 host contract。
             self._effect_stack  # pyright: ignore[reportPrivateUsage]
@@ -583,7 +635,9 @@ class BindingFacts:
             return None
         return Name(name)
 
-    def _mark_param_child_delete_fact(self: _BindingFactsHost, expr: Expr, env: TypeEnv) -> TypeEnv:
+    def _mark_param_child_delete_fact(
+        self: _BindingFactsHost, expr: Expr, env: TypeEnv
+    ) -> TypeEnv:
         effect_stack = (
             # 跨职责 host contract。
             self._effect_stack  # pyright: ignore[reportPrivateUsage]

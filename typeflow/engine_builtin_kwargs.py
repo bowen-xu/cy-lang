@@ -26,11 +26,17 @@ class _BuiltinKwargsHost(Protocol):
 
     max_variant_members: int
 
-    def _values_local_ref_targets(self, values: Sequence[AbstractValue]) -> frozenset[str]: ...
+    def _values_local_ref_targets(
+        self, values: Sequence[AbstractValue]
+    ) -> frozenset[str]: ...
 
-    def _values_contained_object_ids(self, values: Sequence[AbstractValue]) -> frozenset[str]: ...
+    def _values_contained_object_ids(
+        self, values: Sequence[AbstractValue]
+    ) -> frozenset[str]: ...
 
-    def _dict_update_dynamic_kwargs_source(self, value: AbstractValue) -> AbstractValue: ...
+    def _dict_update_dynamic_kwargs_source(
+        self, value: AbstractValue
+    ) -> AbstractValue: ...
 
     def _dict_update_static_kwargs_source(
         self, items: Sequence[tuple[str, AbstractValue]]
@@ -115,7 +121,9 @@ class BuiltinKwargs:
                 static_items.append((name, value))
         if static_items:
             result.append(
-                DictLiteral(tuple((Literal(name), value) for name, value in static_items))
+                DictLiteral(
+                    tuple((Literal(name), value) for name, value in static_items)
+                )
             )
         return result
 
@@ -133,7 +141,9 @@ class BuiltinKwargs:
         value_set = TypeSet.bottom()
         values: list[AbstractValue] = []
         for _, value in items:
-            value_set = value_set.join(value.type_set, max_members=self.max_variant_members)
+            value_set = value_set.join(
+                value.type_set, max_members=self.max_variant_members
+            )
             values.append(value)
         value_type = value_set.to_storage_type() if values else "NoneType"
         return AbstractValue.of_type(

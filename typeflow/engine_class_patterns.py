@@ -45,13 +45,21 @@ class _ClassPatternsHost(Protocol):
     _refine_deref_access_env: Callable[..., TypeEnv]
     _typeof_equality_refined_type_sets: Callable[..., tuple[TypeSet, TypeSet]]
 
-    _refine_tuple_pattern_field_access_condition: Callable[..., tuple[TypeEnv, TypeEnv] | None]
-    _refine_tuple_pattern_index_access_condition: Callable[..., tuple[TypeEnv, TypeEnv] | None]
+    _refine_tuple_pattern_field_access_condition: Callable[
+        ..., tuple[TypeEnv, TypeEnv] | None
+    ]
+    _refine_tuple_pattern_index_access_condition: Callable[
+        ..., tuple[TypeEnv, TypeEnv] | None
+    ]
     _tuple_pattern_refined_type_sets: Callable[..., tuple[TypeSet, TypeSet]]
     _refine_class_pattern_condition: Callable[..., tuple[TypeEnv, TypeEnv] | None]
     _refine_class_pattern_deref_condition: Callable[..., tuple[TypeEnv, TypeEnv] | None]
-    _refine_class_pattern_field_access_condition: Callable[..., tuple[TypeEnv, TypeEnv] | None]
-    _refine_class_pattern_index_access_condition: Callable[..., tuple[TypeEnv, TypeEnv] | None]
+    _refine_class_pattern_field_access_condition: Callable[
+        ..., tuple[TypeEnv, TypeEnv] | None
+    ]
+    _refine_class_pattern_index_access_condition: Callable[
+        ..., tuple[TypeEnv, TypeEnv] | None
+    ]
     _class_pattern_refined_type_sets: Callable[..., tuple[TypeSet, TypeSet]]
     _refine_typeof_equality_condition: Callable[..., tuple[TypeEnv, TypeEnv] | None]
     _refine_typeof_subject_condition: Callable[..., tuple[TypeEnv, TypeEnv] | None]
@@ -87,7 +95,9 @@ class ClassPatterns:
         )
         receiver = infer_expr(expr.receiver, env)
         current = field_access_with_value(expr, receiver, env)
-        true_set, false_set = tuple_pattern_refined_type_sets(current.type_set, elements)
+        true_set, false_set = tuple_pattern_refined_type_sets(
+            current.type_set, elements
+        )
         true_env = refine_field_access_env(
             expr,
             receiver,
@@ -134,7 +144,9 @@ class ClassPatterns:
             return None
         index = infer_expr(expr.index, env)
         current = index_access_with_values(expr, receiver, index)
-        true_set, false_set = tuple_pattern_refined_type_sets(current.type_set, elements)
+        true_set, false_set = tuple_pattern_refined_type_sets(
+            current.type_set, elements
+        )
         true_env = refine_static_index_access_env(
             receiver_expr,
             receiver,
@@ -204,15 +216,23 @@ class ClassPatterns:
         if isinstance(expr.subject, Deref):
             return refine_class_pattern_deref_condition(expr.subject, expr.pattern, env)
         if isinstance(expr.subject, FieldAccess):
-            return refine_class_pattern_field_access_condition(expr.subject, expr.pattern, env)
+            return refine_class_pattern_field_access_condition(
+                expr.subject, expr.pattern, env
+            )
         if isinstance(expr.subject, IndexAccess):
-            return refine_class_pattern_index_access_condition(expr.subject, expr.pattern, env)
+            return refine_class_pattern_index_access_condition(
+                expr.subject, expr.pattern, env
+            )
         if not isinstance(expr.subject, Name):
             return None
         binding = env.lookup(expr.subject.name)
         if binding is None or not binding.initialized:
-            raise TypeFlowError(f"name '{expr.subject.name}' is not definitely initialized")
-        true_set, false_set = class_pattern_refined_type_sets(binding.value.type_set, expr.pattern)
+            raise TypeFlowError(
+                f"name '{expr.subject.name}' is not definitely initialized"
+            )
+        true_set, false_set = class_pattern_refined_type_sets(
+            binding.value.type_set, expr.pattern
+        )
         true_env = refine_binding(env, binding, true_set, "class match true")
         false_env = refine_binding(env, binding, false_set, "class match false")
         return true_env, false_env
@@ -455,7 +475,9 @@ class ClassPatterns:
             env,
             exact_target_set=exact_target_set,
         )
-        equal_env = refine_binding(env, binding, equal_set, f"type equality true {subject.name}")
+        equal_env = refine_binding(
+            env, binding, equal_set, f"type equality true {subject.name}"
+        )
         not_equal_env = refine_binding(
             env, binding, not_equal_set, f"type equality false {subject.name}"
         )
@@ -471,9 +493,13 @@ class ClassPatterns:
             # 跨职责 host contract。
             self._refine_typeof_equality_condition  # pyright: ignore[reportPrivateUsage]
         )
-        return refine_typeof_equality_condition(BinOp(equality_op, expr.left, expr.right), env)
+        return refine_typeof_equality_condition(
+            BinOp(equality_op, expr.left, expr.right), env
+        )
 
-    def _type_reflection_subject_expr(self: _ClassPatternsHost, expr: Expr) -> Expr | None:
+    def _type_reflection_subject_expr(
+        self: _ClassPatternsHost, expr: Expr
+    ) -> Expr | None:
         if isinstance(expr, TypeOf):
             return expr.expr
         if (
@@ -627,4 +653,6 @@ class ClassPatterns:
             for member in value.type_set.members
         ):
             return None
-        return TypeSet.from_iterable(member.args[0] for member in value.type_set.members)
+        return TypeSet.from_iterable(
+            member.args[0] for member in value.type_set.members
+        )

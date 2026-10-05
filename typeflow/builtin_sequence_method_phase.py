@@ -31,11 +31,15 @@ class _BuiltinSequenceMethodHost(Protocol):
 
     max_variant_members: int
 
-    def _container_copy_result_type(self, receiver: AbstractValue, typ: TypeKey) -> TypeKey: ...
+    def _container_copy_result_type(
+        self, receiver: AbstractValue, typ: TypeKey
+    ) -> TypeKey: ...
 
     def _container_site_id(self, expr: object, prefix: str) -> str: ...
 
-    def _static_list_entries(self, receiver: AbstractValue) -> tuple[AbstractValue, ...] | None: ...
+    def _static_list_entries(
+        self, receiver: AbstractValue
+    ) -> tuple[AbstractValue, ...] | None: ...
 
     def _static_list_prefix_entries(
         self, receiver: AbstractValue
@@ -61,7 +65,9 @@ class _BuiltinSequenceMethodHost(Protocol):
         self, receiver: AbstractValue, kind: TypeKind
     ) -> str | None: ...
 
-    def _value_assignable_to_storage(self, actual: AbstractValue, expected: str) -> bool: ...
+    def _value_assignable_to_storage(
+        self, actual: AbstractValue, expected: str
+    ) -> bool: ...
 
     def _iterable_value_assignable_to_storage(
         self, actual: AbstractValue, expected_element: str
@@ -110,12 +116,18 @@ def _infer_copy_method(
         result_type = container_copy_result_type(receiver, typ)
         result_kind = TypeKind.LIST if typ.kind == TypeKind.ILIST else typ.kind
         object_ids = (
-            (container_site_id(call_expr, result_kind.value),) if call_expr is not None else ()
+            (container_site_id(call_expr, result_kind.value),)
+            if call_expr is not None
+            else ()
         )
         const_value = UNKNOWN_CONST
         if typ.kind in {TypeKind.LIST, TypeKind.ILIST, TypeKind.SET}:
             entries = static_list_entries(receiver)
-            prefix = static_list_prefix_entries(receiver) if typ.kind == TypeKind.LIST else None
+            prefix = (
+                static_list_prefix_entries(receiver)
+                if typ.kind == TypeKind.LIST
+                else None
+            )
             if entries is not None:
                 const_value = entries
             elif prefix is not None:
@@ -228,7 +240,9 @@ def _infer_list_mutation_method(
     for typ in receiver.type_set.members:
         if typ.kind != TypeKind.LIST or not typ.args:
             return None
-        element_type = single_container_element_storage(receiver, TypeKind.LIST) or str(typ.args[0])
+        element_type = single_container_element_storage(receiver, TypeKind.LIST) or str(
+            typ.args[0]
+        )
         if name == "append":
             if len(args) != 1:
                 raise TypeFlowError("list.append expects 1 argument")

@@ -62,8 +62,12 @@ class _BinaryEffectsHost(Protocol):
     _can_rewrite_static_iterator_cursor: Callable[[AbstractValue], bool]
     _static_iter_entries: Callable[..., tuple[AbstractValue, ...] | None]
     _static_iter_prefix_entries: Callable[..., tuple[AbstractValue, ...] | None]
-    _dynamic_entries_from_sized_iterable: Callable[..., tuple[AbstractValue, ...] | None]
-    _lazy_iterator_static_membership_consumption_plans: Callable[..., tuple[tuple[int, bool], ...]]
+    _dynamic_entries_from_sized_iterable: Callable[
+        ..., tuple[AbstractValue, ...] | None
+    ]
+    _lazy_iterator_static_membership_consumption_plans: Callable[
+        ..., tuple[tuple[int, bool], ...]
+    ]
     _replace_iter_prefix_value: Callable[..., AbstractValue]
     _values_local_ref_targets: Callable[..., frozenset[str]]
     _values_contained_object_ids: Callable[..., frozenset[str]]
@@ -93,17 +97,26 @@ def _apply_protocol_membership_effects(
     # 跨职责 host contract。
     apply_sequence_len_effects = host._apply_sequence_len_effects  # pyright: ignore[reportPrivateUsage]
     # 跨职责 host contract。
-    sequence_getitem_may_raise_stop_iteration = host._sequence_getitem_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
+    sequence_getitem_may_raise_stop_iteration = (
+        # 跨职责 host contract。
+        host._sequence_getitem_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
+    )
     # 跨职责 host contract。
     apply_sequence_getitem_effects = host._apply_sequence_getitem_effects  # pyright: ignore[reportPrivateUsage]
     # 跨职责 host contract。
     iterator_protocol_iter_value = host._iterator_protocol_iter_value  # pyright: ignore[reportPrivateUsage]
     # 跨职责 host contract。
-    iterator_iter_may_raise_stop_iteration = host._iterator_iter_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
+    iterator_iter_may_raise_stop_iteration = (
+        # 跨职责 host contract。
+        host._iterator_iter_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
+    )
     # 跨职责 host contract。
     apply_iterator_iter_effects = host._apply_iterator_iter_effects  # pyright: ignore[reportPrivateUsage]
     # 跨职责 host contract。
-    iterator_next_may_raise_stop_iteration = host._iterator_next_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
+    iterator_next_may_raise_stop_iteration = (
+        # 跨职责 host contract。
+        host._iterator_next_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
+    )
     # 跨职责 host contract。
     apply_iterator_next_effects = host._apply_iterator_next_effects  # pyright: ignore[reportPrivateUsage]
     if sequence_protocol_element_type_set(member_container, container_type) is not None:
@@ -121,8 +134,12 @@ def _apply_protocol_membership_effects(
                     ),
                     max_members=host.max_variant_members,
                 )
-            len_current = apply_sequence_len_effects(container_expr, member_container, current)
-            if sequence_getitem_may_raise_stop_iteration(member_container, index, len_current):
+            len_current = apply_sequence_len_effects(
+                container_expr, member_container, current
+            )
+            if sequence_getitem_may_raise_stop_iteration(
+                member_container, index, len_current
+            ):
                 branch = branch.join(
                     apply_sequence_getitem_effects(
                         container_expr,
@@ -149,7 +166,9 @@ def _apply_protocol_membership_effects(
         return None
     if stop_iteration_only:
         branch = TypeEnv.unreachable()
-        if iterator_iter_may_raise_stop_iteration(member_container, container_type, current):
+        if iterator_iter_may_raise_stop_iteration(
+            member_container, container_type, current
+        ):
             branch = branch.join(
                 apply_iterator_iter_effects(
                     container_expr,
@@ -159,7 +178,9 @@ def _apply_protocol_membership_effects(
                 ),
                 max_members=host.max_variant_members,
             )
-        iter_current = apply_iterator_iter_effects(container_expr, member_container, current)
+        iter_current = apply_iterator_iter_effects(
+            container_expr, member_container, current
+        )
         if iterator_next_may_raise_stop_iteration(iterator, iter_current):
             branch = branch.join(
                 apply_iterator_next_effects(
@@ -209,8 +230,12 @@ class BinaryEffects:
         method_names = operator_method_names(op)
         if not method_names:
             return None
-        receiver = left.with_type_set(TypeSet.of(left_type), origin=f"operator {op} receiver")
-        argument = right.with_type_set(TypeSet.of(right_type), origin=f"operator {op} argument")
+        receiver = left.with_type_set(
+            TypeSet.of(left_type), origin=f"operator {op} receiver"
+        )
+        argument = right.with_type_set(
+            TypeSet.of(right_type), origin=f"operator {op} argument"
+        )
         result = AbstractValue.bottom()
         matched = False
         for class_def in dispatch_classes_for_type(left_type):
@@ -225,7 +250,9 @@ class BinaryEffects:
                     if narrowed is None:
                         continue
                     matched = True
-                    value = solve_method_summary(class_def, method, narrowed[0], narrowed[1:])
+                    value = solve_method_summary(
+                        class_def, method, narrowed[0], narrowed[1:]
+                    )
                     if op in {
                         "==",
                         "!=",
@@ -292,7 +319,9 @@ class BinaryEffects:
                     if narrowed is None:
                         continue
                     matched = True
-                    value = solve_method_summary(class_def, method, narrowed[0], narrowed[1:])
+                    value = solve_method_summary(
+                        class_def, method, narrowed[0], narrowed[1:]
+                    )
                     if op in {
                         "==",
                         "!=",
@@ -354,17 +383,23 @@ class BinaryEffects:
         if left.type_set.is_top or right.type_set.is_top:
             if stop_iteration_only or self.policy.unknown_external_calls != "allow":
                 return env
-            return apply_unknown_external_call_effects((left_expr, right_expr), [left, right], env)
+            return apply_unknown_external_call_effects(
+                (left_expr, right_expr), [left, right], env
+            )
         current = TypeEnv.unreachable()
         matched = False
         for left_type in left.type_set.members:
             for expanded_left_type in binop_candidate_types(left_type):
                 for right_type in right.type_set.members:
                     for expanded_right_type in binop_candidate_types(right_type):
-                        primitive = binop_result_type(op, expanded_left_type, expanded_right_type)
+                        primitive = binop_result_type(
+                            op, expanded_left_type, expanded_right_type
+                        )
                         if primitive is not None:
                             if not stop_iteration_only:
-                                current = current.join(env, max_members=self.max_variant_members)
+                                current = current.join(
+                                    env, max_members=self.max_variant_members
+                                )
                                 matched = True
                             continue
                         branch = apply_class_operator_method_effects(
@@ -384,7 +419,9 @@ class BinaryEffects:
                             stop_iteration_only=stop_iteration_only,
                         )
                         if branch is not None:
-                            current = current.join(branch, max_members=self.max_variant_members)
+                            current = current.join(
+                                branch, max_members=self.max_variant_members
+                            )
                             matched = True
                             continue
                         branch = apply_class_operator_method_effects(
@@ -404,7 +441,9 @@ class BinaryEffects:
                             stop_iteration_only=stop_iteration_only,
                         )
                         if branch is not None:
-                            current = current.join(branch, max_members=self.max_variant_members)
+                            current = current.join(
+                                branch, max_members=self.max_variant_members
+                            )
                             matched = True
         return current if matched else env
 
@@ -552,7 +591,9 @@ class BinaryEffects:
         if entries is None:
             entries = static_iter_prefix_entries(iterator)
             if entries is None:
-                entries = dynamic_entries_from_sized_iterable(iterator, "membership iterator")
+                entries = dynamic_entries_from_sized_iterable(
+                    iterator, "membership iterator"
+                )
                 if entries is None:
                     return None
             else:

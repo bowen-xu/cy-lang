@@ -48,20 +48,32 @@ class _AccessConditionsHost(Protocol):
     _update_static_index_fact: Callable[..., TypeEnv]
     _assign_ref_lvalue_target: Callable[..., TypeEnv]
     _has_derefable_ref_type: Callable[[AbstractValue], bool]
-    _refine_field_access_isinstance_condition: Callable[..., tuple[TypeEnv, TypeEnv] | None]
+    _refine_field_access_isinstance_condition: Callable[
+        ..., tuple[TypeEnv, TypeEnv] | None
+    ]
     _refine_deref_isinstance_condition: Callable[..., tuple[TypeEnv, TypeEnv] | None]
     _refine_isinstance_condition: Callable[..., tuple[TypeEnv, TypeEnv] | None]
     _refine_type_is_condition: Callable[..., tuple[TypeEnv, TypeEnv] | None]
-    _refine_type_is_index_access_condition: Callable[..., tuple[TypeEnv, TypeEnv] | None]
-    _refine_type_is_field_access_condition: Callable[..., tuple[TypeEnv, TypeEnv] | None]
-    _refine_index_access_isinstance_condition: Callable[..., tuple[TypeEnv, TypeEnv] | None]
+    _refine_type_is_index_access_condition: Callable[
+        ..., tuple[TypeEnv, TypeEnv] | None
+    ]
+    _refine_type_is_field_access_condition: Callable[
+        ..., tuple[TypeEnv, TypeEnv] | None
+    ]
+    _refine_index_access_isinstance_condition: Callable[
+        ..., tuple[TypeEnv, TypeEnv] | None
+    ]
     _refine_static_index_access_env: Callable[..., TypeEnv]
     _refine_deref_access_env: Callable[..., TypeEnv]
     _refine_field_access_env: Callable[..., TypeEnv]
     _refine_hasattr_condition: Callable[..., tuple[TypeEnv, TypeEnv] | None]
     _refine_hasattr_deref_condition: Callable[..., tuple[TypeEnv, TypeEnv] | None]
-    _refine_hasattr_index_access_condition: Callable[..., tuple[TypeEnv, TypeEnv] | None]
-    _refine_hasattr_field_access_condition: Callable[..., tuple[TypeEnv, TypeEnv] | None]
+    _refine_hasattr_index_access_condition: Callable[
+        ..., tuple[TypeEnv, TypeEnv] | None
+    ]
+    _refine_hasattr_field_access_condition: Callable[
+        ..., tuple[TypeEnv, TypeEnv] | None
+    ]
     _refine_hasattr_call_condition: Callable[..., tuple[TypeEnv, TypeEnv] | None]
     _refine_callable_call_condition: Callable[..., tuple[TypeEnv, TypeEnv] | None]
 
@@ -168,10 +180,16 @@ class AccessConditions:
             return None
         binding = env.lookup(expr.expr.name)
         if binding is None or not binding.initialized:
-            raise TypeFlowError(f"name '{expr.expr.name}' is not definitely initialized")
+            raise TypeFlowError(
+                f"name '{expr.expr.name}' is not definitely initialized"
+            )
         true_set, false_set = isinstance_refined_type_sets(binding.value, target, env)
-        true_env = refine_binding(env, binding, true_set, f"isinstance true {expr.type_name}")
-        false_env = refine_binding(env, binding, false_set, f"isinstance false {expr.type_name}")
+        true_env = refine_binding(
+            env, binding, true_set, f"isinstance true {expr.type_name}"
+        )
+        false_env = refine_binding(
+            env, binding, false_set, f"isinstance false {expr.type_name}"
+        )
         return true_env, false_env
 
     def _refine_type_is_condition(
@@ -226,17 +244,27 @@ class AccessConditions:
             )
             return true_env, false_env
         if isinstance(expr.expr, FieldAccess):
-            return refine_type_is_field_access_condition(expr.expr, target, env, expr.type_name)
+            return refine_type_is_field_access_condition(
+                expr.expr, target, env, expr.type_name
+            )
         if isinstance(expr.expr, IndexAccess):
-            return refine_type_is_index_access_condition(expr.expr, target, env, expr.type_name)
+            return refine_type_is_index_access_condition(
+                expr.expr, target, env, expr.type_name
+            )
         if not isinstance(expr.expr, Name):
             return None
         binding = env.lookup(expr.expr.name)
         if binding is None or not binding.initialized:
-            raise TypeFlowError(f"name '{expr.expr.name}' is not definitely initialized")
+            raise TypeFlowError(
+                f"name '{expr.expr.name}' is not definitely initialized"
+            )
         true_set, false_set = type_is_refined_type_sets(binding.value, target, env)
-        true_env = refine_binding(env, binding, true_set, f"type is true {expr.type_name}")
-        false_env = refine_binding(env, binding, false_set, f"type is false {expr.type_name}")
+        true_env = refine_binding(
+            env, binding, true_set, f"type is true {expr.type_name}"
+        )
+        false_env = refine_binding(
+            env, binding, false_set, f"type is false {expr.type_name}"
+        )
         return true_env, false_env
 
     def _refine_type_is_index_access_condition(
@@ -334,7 +362,9 @@ class AccessConditions:
         if isinstance(receiver_expr, Name):
             binding = env.lookup(receiver_expr.name)
             if binding is None or not binding.initialized:
-                raise TypeFlowError(f"name '{receiver_expr.name}' is not definitely initialized")
+                raise TypeFlowError(
+                    f"name '{receiver_expr.name}' is not definitely initialized"
+                )
             receiver = binding.value
             if has_derefable_ref_type(receiver):
                 receiver = read_ref_like_value(receiver, env)
@@ -379,7 +409,9 @@ class AccessConditions:
             refined_value = replace(refined_value, const_value=const_value)
         if static_list_index_value(receiver, index) is None:
             return env
-        return update_static_index_fact(receiver_expr, receiver, index, refined_value, env)
+        return update_static_index_fact(
+            receiver_expr, receiver, index, refined_value, env
+        )
 
     def _refine_deref_access_env(
         self: _AccessConditionsHost,
@@ -405,7 +437,9 @@ class AccessConditions:
             target = next(iter(ref_value.ref_targets))
             binding = env.lookup(target)
             if binding is None or not binding.initialized:
-                raise TypeFlowError(f"reference target '{target}' is not definitely initialized")
+                raise TypeFlowError(
+                    f"reference target '{target}' is not definitely initialized"
+                )
             return env.assign(
                 target,
                 refined_value,
@@ -418,7 +452,11 @@ class AccessConditions:
             return assign_ref_lvalue_target(target, refined_value, env)
         if isinstance(expr.ref, Name):
             binding = env.lookup(expr.ref.name)
-            if binding is not None and binding.initialized and len(binding.value.ref_targets) == 1:
+            if (
+                binding is not None
+                and binding.initialized
+                and len(binding.value.ref_targets) == 1
+            ):
                 target = next(iter(binding.value.ref_targets))
                 target_binding = env.lookup(target)
                 if target_binding is None or not target_binding.initialized:
@@ -490,7 +528,9 @@ class AccessConditions:
             raise TypeFlowError(f"name '{subject.name}' is not definitely initialized")
         true_set, false_set = hasattr_refined_type_sets(binding.value, attr_name)
         true_env = refine_binding(env, binding, true_set, f"hasattr true {attr_name}")
-        false_env = refine_binding(env, binding, false_set, f"hasattr false {attr_name}")
+        false_env = refine_binding(
+            env, binding, false_set, f"hasattr false {attr_name}"
+        )
         return true_env, false_env
 
     def _refine_hasattr_deref_condition(
@@ -610,7 +650,9 @@ class AccessConditions:
         attr_value = self.infer_expr(attr_expr, env)
         attr_name = attr_value.const_value
         if not isinstance(attr_name, str):
-            raise TypeFlowError("hasattr(...) expects a statically known string attribute name")
+            raise TypeFlowError(
+                "hasattr(...) expects a statically known string attribute name"
+            )
         return refine_hasattr_condition(subject, attr_name, env)
 
     def _refine_callable_call_condition(

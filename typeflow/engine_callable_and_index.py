@@ -48,7 +48,9 @@ class _CallableAndIndexHost(Protocol):
 
     def _resolve_callable_signature_type(self, typ: TypeKey) -> TypeKey: ...
 
-    def _substitute_callable_type_key(self, typ: TypeKey, bindings: dict[str, str]) -> TypeKey: ...
+    def _substitute_callable_type_key(
+        self, typ: TypeKey, bindings: dict[str, str]
+    ) -> TypeKey: ...
 
     def _generic_actual_members(self, actual: TypeSet) -> tuple[TypeKey, ...]: ...
 
@@ -125,7 +127,9 @@ class CallableAndIndex:
             else str(param_type.args[0])
         )
         try:
-            bound = infer_ref_of(RefOf(arg_expr, kind="cref", target_type=target_type), env)
+            bound = infer_ref_of(
+                RefOf(arg_expr, kind="cref", target_type=target_type), env
+            )
             return replace(bound, ref_targets=frozenset())
         except TypeFlowError as exc:
             message = str(exc)
@@ -150,7 +154,9 @@ class CallableAndIndex:
                 continue
             key, raw_values = item.split("=", 1)
             if key == "raises":
-                raises_stop_iteration = raises_stop_iteration or raw_values == "StopIteration"
+                raises_stop_iteration = (
+                    raises_stop_iteration or raw_values == "StopIteration"
+                )
                 continue
             target = (
                 mutates
@@ -197,7 +203,9 @@ class CallableAndIndex:
                     members.append(resolved)
         return tuple(members)
 
-    def _resolve_callable_signature_type(self: _CallableAndIndexHost, typ: TypeKey) -> TypeKey:
+    def _resolve_callable_signature_type(
+        self: _CallableAndIndexHost, typ: TypeKey
+    ) -> TypeKey:
         resolve_import_alias_type = (
             # 跨职责 host contract。
             self._resolve_import_alias_type  # pyright: ignore[reportPrivateUsage]
@@ -283,7 +291,10 @@ class CallableAndIndex:
             if (
                 (
                     invariant_context
-                    or (invariant_bindings is not None and generic_name in invariant_bindings)
+                    or (
+                        invariant_bindings is not None
+                        and generic_name in invariant_bindings
+                    )
                 )
                 and generic_name in bindings
                 and bindings[generic_name] != value

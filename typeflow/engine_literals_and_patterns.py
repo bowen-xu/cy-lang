@@ -59,7 +59,9 @@ class _LiteralPatternHost(Protocol):
         self, type_set: TypeSet, pattern: MatchPattern
     ) -> tuple[tuple[str, MatchPattern], ...]: ...
 
-    def _narrow_type_set_to_annotation(self, actual: TypeSet, expected: str) -> TypeSet: ...
+    def _narrow_type_set_to_annotation(
+        self, actual: TypeSet, expected: str
+    ) -> TypeSet: ...
 
     def _literal_pattern_matching_type_set(
         self, subject: TypeSet, literal: AbstractValue
@@ -95,9 +97,13 @@ class _LiteralPatternHost(Protocol):
 
     def _check_type_key_class_bounds(self, typ: TypeKey) -> None: ...
 
-    def _lookup_class_by_name(self, name: str, module: str | None = None) -> ClassDef | None: ...
+    def _lookup_class_by_name(
+        self, name: str, module: str | None = None
+    ) -> ClassDef | None: ...
 
-    def _lookup_methods(self, class_def: ClassDef, method_name: str) -> tuple[FunctionDef, ...]: ...
+    def _lookup_methods(
+        self, class_def: ClassDef, method_name: str
+    ) -> tuple[FunctionDef, ...]: ...
 
     def _type_set_assignable_to(self, actual: TypeSet, expected: str) -> bool: ...
 
@@ -113,7 +119,9 @@ class _LiteralPatternHost(Protocol):
     def _bind_match_pattern(
         self, subject: Expr, pattern: MatchPattern, env: TypeEnv
     ) -> TypeEnv: ...
-    def _match_bound_value(self, value: AbstractValue, pattern: MatchPattern) -> AbstractValue: ...
+    def _match_bound_value(
+        self, value: AbstractValue, pattern: MatchPattern
+    ) -> AbstractValue: ...
     def _tuple_rest_bound_value(
         self,
         subject_value: AbstractValue,
@@ -127,7 +135,9 @@ class _LiteralPatternHost(Protocol):
         element_values: list[AbstractValue],
         env: TypeEnv | None = None,
     ) -> AbstractValue: ...
-    def _infer_array_literal(self, expr: ArrayLiteral, env: TypeEnv) -> AbstractValue: ...
+    def _infer_array_literal(
+        self, expr: ArrayLiteral, env: TypeEnv
+    ) -> AbstractValue: ...
     def _array_literal_from_values(
         self,
         expr: ArrayLiteral,
@@ -144,7 +154,9 @@ class _LiteralPatternHost(Protocol):
         element_values: list[AbstractValue],
         env: TypeEnv | None = None,
     ) -> AbstractValue: ...
-    def _infer_tuple_literal(self, expr: TupleLiteral, env: TypeEnv) -> AbstractValue: ...
+    def _infer_tuple_literal(
+        self, expr: TupleLiteral, env: TypeEnv
+    ) -> AbstractValue: ...
     def _tuple_literal_from_values(
         self, element_values: list[AbstractValue], env: TypeEnv | None = None
     ) -> AbstractValue: ...
@@ -177,7 +189,9 @@ class _LiteralPatternHost(Protocol):
 class LiteralPatternAnalysis:
     """处理模式绑定、literal 构造和容器 hashability。"""
 
-    def _type_may_carry_local_ref_target(self: _LiteralPatternHost, typ: TypeKey) -> bool:
+    def _type_may_carry_local_ref_target(
+        self: _LiteralPatternHost, typ: TypeKey
+    ) -> bool:
         if typ.kind == TypeKind.PRIMITIVE:
             return False
         if typ.kind in {TypeKind.TYPE_OBJECT, TypeKind.NEVER}:
@@ -220,7 +234,9 @@ class LiteralPatternAnalysis:
                         tuple_rest_bound_value(value, pattern.elements, element),
                         initialized=True,
                     )
-            for index, element in tuple_pattern_bound_elements(value.type_set, pattern.elements):
+            for index, element in tuple_pattern_bound_elements(
+                value.type_set, pattern.elements
+            ):
                 if match_pattern_has_binding(element):
                     current = bind_match_pattern(
                         IndexAccess(subject, Literal(index)), element, current
@@ -257,7 +273,9 @@ class LiteralPatternAnalysis:
         if pattern.kind == "type" and pattern.type_name is not None:
             narrowed = narrow_type_set_to_annotation(value.type_set, pattern.type_name)
             if not narrowed.is_bottom:
-                return value.with_type_set(narrowed, origin=f"match bind {pattern.bind_name}")
+                return value.with_type_set(
+                    narrowed, origin=f"match bind {pattern.bind_name}"
+                )
         if pattern.kind == "literal" and pattern.literal is not None:
             literal = self.infer_expr(pattern.literal, TypeEnv())
             if not literal_pattern_matching_type_set(value.type_set, literal).is_bottom:
@@ -265,11 +283,15 @@ class LiteralPatternAnalysis:
         if pattern.kind == "class":
             narrowed = class_pattern_matching_type_set(value.type_set, pattern)
             if not narrowed.is_bottom:
-                return value.with_type_set(narrowed, origin=f"match bind {pattern.bind_name}")
+                return value.with_type_set(
+                    narrowed, origin=f"match bind {pattern.bind_name}"
+                )
         if pattern.kind == "tuple":
             narrowed = tuple_pattern_matching_type_set(value.type_set, pattern.elements)
             if not narrowed.is_bottom:
-                return value.with_type_set(narrowed, origin=f"match bind {pattern.bind_name}")
+                return value.with_type_set(
+                    narrowed, origin=f"match bind {pattern.bind_name}"
+                )
         if pattern.kind == "rest":
             return value
         return value
@@ -305,7 +327,9 @@ class LiteralPatternAnalysis:
             self._type_may_carry_local_ref_target  # pyright: ignore[reportPrivateUsage]
         )
         if subject_value.type_set.is_top:
-            return AbstractValue.unknown(origin=f"match rest bind {rest_pattern.bind_name}")
+            return AbstractValue.unknown(
+                origin=f"match rest bind {rest_pattern.bind_name}"
+            )
         result = TypeSet.bottom()
         const_items: list[object] = []
         local_ref_targets: set[str] = set()
@@ -321,13 +345,16 @@ class LiteralPatternAnalysis:
                 continue
             rest_element_types = tuple(typ.args[index] for index in indices)
             rest_type = TypeKey(TypeKind.TUPLE, args=rest_element_types)
-            result = result.join(TypeSet.of(rest_type), max_members=self.max_variant_members)
+            result = result.join(
+                TypeSet.of(rest_type), max_members=self.max_variant_members
+            )
             if static_items is not None and len(static_items) == len(typ.args):
                 rest_values = tuple(static_items[index] for index in indices)
                 local_ref_targets.update(values_local_ref_targets(rest_values))
                 contained_object_ids.update(values_contained_object_ids(rest_values))
             elif any(
-                type_may_carry_local_ref_target(element_type) for element_type in rest_element_types
+                type_may_carry_local_ref_target(element_type)
+                for element_type in rest_element_types
             ):
                 local_ref_targets.update(subject_value.local_ref_targets)
                 contained_object_ids.update(
@@ -401,7 +428,9 @@ class LiteralPatternAnalysis:
             # 跨职责 host contract。
             self._array_literal_from_values  # pyright: ignore[reportPrivateUsage]
         )
-        element_values = tuple(self.infer_expr(element, env) for element in expr.elements)
+        element_values = tuple(
+            self.infer_expr(element, env) for element in expr.elements
+        )
         return array_literal_from_values(expr, element_values, env=env)
 
     def _array_literal_from_values(
@@ -438,7 +467,9 @@ class LiteralPatternAnalysis:
         size = expr.size
         if size in {None, "..."}:
             if expr.default_initialized and size == "...":
-                raise TypeFlowError("default-initialized array requires a concrete size")
+                raise TypeFlowError(
+                    "default-initialized array requires a concrete size"
+                )
             size = len(element_values)
         if not isinstance(size, int):
             raise TypeFlowError(
@@ -453,7 +484,9 @@ class LiteralPatternAnalysis:
             default_value = static_default_initialized_array_value(element_type)
             if default_value is not None:
                 const_value = tuple(
-                    default_value.with_type_set(default_value.type_set, origin="array default item")
+                    default_value.with_type_set(
+                        default_value.type_set, origin="array default item"
+                    )
                     for _ in range(size)
                 )
         return AbstractValue.of_type(
@@ -561,7 +594,9 @@ class LiteralPatternAnalysis:
             # 跨职责 host contract。
             self._tuple_const_from_values  # pyright: ignore[reportPrivateUsage]
         )
-        element_types = tuple(value.type_set.to_storage_type() for value in element_values)
+        element_types = tuple(
+            value.type_set.to_storage_type() for value in element_values
+        )
         return AbstractValue.of_type(
             f"tuple[{', '.join(element_types)}]",
             local_ref_targets=values_local_ref_targets(element_values, env),
@@ -614,17 +649,25 @@ class LiteralPatternAnalysis:
         const_is_static_map = True
         for key_value, item_value in entries:
             check_hashable_value(key_value, "dict key")
-            key_set = key_set.join(key_value.type_set, max_members=self.max_variant_members)
-            value_set = value_set.join(item_value.type_set, max_members=self.max_variant_members)
+            key_set = key_set.join(
+                key_value.type_set, max_members=self.max_variant_members
+            )
+            value_set = value_set.join(
+                item_value.type_set, max_members=self.max_variant_members
+            )
             if is_static_dict_key(key_value.const_value):
                 const_entries.append((key_value.const_value, item_value))
             else:
                 const_is_static_map = False
         key_storage = (
-            "unknown" if key_set.is_bottom or key_set.is_top else key_set.to_storage_type()
+            "unknown"
+            if key_set.is_bottom or key_set.is_top
+            else key_set.to_storage_type()
         )
         value_storage = (
-            "unknown" if value_set.is_bottom or value_set.is_top else value_set.to_storage_type()
+            "unknown"
+            if value_set.is_bottom or value_set.is_top
+            else value_set.to_storage_type()
         )
         const_value = tuple(const_entries) if const_is_static_map else UNKNOWN_CONST
         return AbstractValue.of_type(
@@ -672,7 +715,9 @@ class LiteralPatternAnalysis:
         if invalid:
             raise TypeFlowError("; ".join(dict.fromkeys(invalid)))
 
-    def _check_hashable_type(self: _LiteralPatternHost, typ: TypeKey, context: str) -> None:
+    def _check_hashable_type(
+        self: _LiteralPatternHost, typ: TypeKey, context: str
+    ) -> None:
         hashability_errors_for_type = (
             # 跨职责 host contract。
             self._hashability_errors_for_type  # pyright: ignore[reportPrivateUsage]
@@ -681,7 +726,9 @@ class LiteralPatternAnalysis:
         if invalid:
             raise TypeFlowError("; ".join(dict.fromkeys(invalid)))
 
-    def _check_storage_hashability(self: _LiteralPatternHost, storage: str | None) -> None:
+    def _check_storage_hashability(
+        self: _LiteralPatternHost, storage: str | None
+    ) -> None:
         resolve_annotation = (
             # 跨职责 host contract。
             self._resolve_annotation  # pyright: ignore[reportPrivateUsage]
@@ -705,7 +752,9 @@ class LiteralPatternAnalysis:
         if invalid:
             raise TypeFlowError("; ".join(dict.fromkeys(invalid)))
 
-    def _storage_hashability_errors_for_type(self: _LiteralPatternHost, typ: TypeKey) -> list[str]:
+    def _storage_hashability_errors_for_type(
+        self: _LiteralPatternHost, typ: TypeKey
+    ) -> list[str]:
         storage_hashability_errors_for_type = (
             # 跨职责 host contract。
             self._storage_hashability_errors_for_type  # pyright: ignore[reportPrivateUsage]
@@ -778,7 +827,8 @@ class LiteralPatternAnalysis:
             missing.append(f"__eq__(self, other: cref[{class_def.name}]) -> bool")
         if missing:
             return [
-                f"class {class_def.name} used as {context} must define " + " and ".join(missing)
+                f"class {class_def.name} used as {context} must define "
+                + " and ".join(missing)
             ]
         return []
 
@@ -795,7 +845,9 @@ class LiteralPatternAnalysis:
             # 跨职责 host contract。
             self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage]
         )
-        receiver = AbstractValue.of_type(class_def.name, origin=f"{class_def.name} hash receiver")
+        receiver = AbstractValue.of_type(
+            class_def.name, origin=f"{class_def.name} hash receiver"
+        )
         for method in lookup_methods(class_def, "__hash__"):
             if method.return_annotation is None or not type_set_assignable_to(
                 TypeSet.of(method.return_annotation), "int64"
@@ -818,7 +870,9 @@ class LiteralPatternAnalysis:
             # 跨职责 host contract。
             self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage]
         )
-        receiver = AbstractValue.of_type(class_def.name, origin=f"{class_def.name} eq receiver")
+        receiver = AbstractValue.of_type(
+            class_def.name, origin=f"{class_def.name} eq receiver"
+        )
         other = AbstractValue.of_type(
             f"cref[{class_def.name}]", origin=f"{class_def.name} eq other"
         )
@@ -837,7 +891,9 @@ class LiteralPatternAnalysis:
         env: TypeEnv | None = None,
     ) -> frozenset[str]:
         if env is None:
-            return frozenset(target for value in values for target in value.local_ref_targets)
+            return frozenset(
+                target for value in values for target in value.local_ref_targets
+            )
         return frozenset(
             target for value in values for target in env.value_local_ref_targets(value)
         )
@@ -854,7 +910,9 @@ class LiteralPatternAnalysis:
                 for object_id in (value.object_ids | value.contained_object_ids)
             )
         return frozenset(
-            object_id for value in values for object_id in env.value_contained_object_ids(value)
+            object_id
+            for value in values
+            for object_id in env.value_contained_object_ids(value)
         )
 
     def _dict_view_local_ref_targets(

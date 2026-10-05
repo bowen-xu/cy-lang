@@ -79,8 +79,12 @@ class _CallEffectAnalysisHost(Protocol):
     _infer_user_call: Callable[..., AbstractValue]
     _infer_user_call_named: Callable[..., AbstractValue]
     _function_call_narrowed_candidates: Callable[..., tuple[list[AbstractValue], ...]]
-    _generic_invariant_variant_branch_args: Callable[..., tuple[list[AbstractValue], ...]]
-    _generic_invariant_variant_arg_candidates: Callable[..., tuple[AbstractValue, ...] | None]
+    _generic_invariant_variant_branch_args: Callable[
+        ..., tuple[list[AbstractValue], ...]
+    ]
+    _generic_invariant_variant_arg_candidates: Callable[
+        ..., tuple[AbstractValue, ...] | None
+    ]
 
 
 class CallEffectAnalysis:
@@ -141,7 +145,9 @@ class CallEffectAnalysis:
             if root_name is not None:
                 record_param_mutation(root_name)
             current = apply_ref_argument_mutation(args[index], current)
-            current = invalidate_mutated_argument_value(arg_exprs[index], args[index], current)
+            current = invalidate_mutated_argument_value(
+                arg_exprs[index], args[index], current
+            )
         for index in sorted(effects.consumes_params):
             if index >= len(args):
                 continue
@@ -240,7 +246,9 @@ class CallEffectAnalysis:
         updated = replace(
             arg,
             const_value=UNKNOWN_CONST,
-            local_ref_targets=updated_container_local_ref_targets(arg, UNKNOWN_CONST, env),
+            local_ref_targets=updated_container_local_ref_targets(
+                arg, UNKNOWN_CONST, env
+            ),
         )
         current = env
         if isinstance(arg_expr, (Name, FieldAccess, IndexAccess, Deref)):
@@ -296,7 +304,9 @@ class CallEffectAnalysis:
             )
         return current
 
-    def _consume_argument(self: _CallEffectAnalysisHost, name: str, env: TypeEnv) -> TypeEnv:
+    def _consume_argument(
+        self: _CallEffectAnalysisHost, name: str, env: TypeEnv
+    ) -> TypeEnv:
         live_callable_capture_borrowers_for = (
             # 跨职责 host contract。
             self._live_callable_capture_borrowers_for  # pyright: ignore[reportPrivateUsage]
@@ -323,7 +333,9 @@ class CallEffectAnalysis:
             )
         unique_ids = env.unique_owned_object_ids(name)
         if binding.value.object_ids - unique_ids:
-            raise TypeFlowError(f"cannot consume non-unique or escaped binding '{name}'")
+            raise TypeFlowError(
+                f"cannot consume non-unique or escaped binding '{name}'"
+            )
         return env.mark_moved(name)
 
     def _live_callable_capture_borrowers_for(
@@ -339,7 +351,12 @@ class CallEffectAnalysis:
         source_object_ids = source.value.object_ids
         borrowers: set[str] = set()
         for borrower, binding in env.bindings.items():
-            if borrower == name or not binding.initialized or binding.deleted or binding.moved:
+            if (
+                borrower == name
+                or not binding.initialized
+                or binding.deleted
+                or binding.moved
+            ):
                 continue
             for callable_id in binding.value.callable_ids:
                 if callable_captures_binding(
@@ -381,7 +398,12 @@ class CallEffectAnalysis:
         next_visited = frozenset((*visited, callable_id))
         for capture_name in captures:
             captured = captured_env.lookup(capture_name)
-            if captured is None or not captured.initialized or captured.deleted or captured.moved:
+            if (
+                captured is None
+                or not captured.initialized
+                or captured.deleted
+                or captured.moved
+            ):
                 continue
             if name in captured.value.ref_targets:
                 return True
@@ -419,11 +441,15 @@ class CallEffectAnalysis:
             ordered = complete_call_args(function.params, args, (), env)
             if ordered is None:
                 continue
-            for narrowed_args in function_call_narrowed_candidates(function, ordered, None, None):
+            for narrowed_args in function_call_narrowed_candidates(
+                function, ordered, None, None
+            ):
                 candidates.append((function, narrowed_args))
         if not candidates:
             arg_types = ", ".join(arg.type_set.to_storage_type() for arg in args)
-            arities = sorted({len(function.params) for function in self.functions[name]})
+            arities = sorted(
+                {len(function.params) for function in self.functions[name]}
+            )
             raise TypeFlowError(
                 f"no overload of function '{name}' accepts argument type(s): {arg_types}; "
                 + f"arity candidates: {arities}"
@@ -483,7 +509,9 @@ class CallEffectAnalysis:
                 [arg.type_set.to_storage_type() for arg in args]
                 + [f"{name}={arg.type_set.to_storage_type()}" for name, arg in kwargs]
             )
-            arities = sorted({len(function.params) for function in self.functions[name]})
+            arities = sorted(
+                {len(function.params) for function in self.functions[name]}
+            )
             raise TypeFlowError(
                 f"no overload of function '{name}' accepts argument type(s): {arg_types}; "
                 + f"arity candidates: {arities}"
@@ -523,7 +551,9 @@ class CallEffectAnalysis:
                 if branch_narrowed is not None:
                     narrowed.append(branch_narrowed)
             return tuple(narrowed)
-        single_narrowed = narrow_or_bind_args_for_params(function, ordered, ordered_exprs, env)
+        single_narrowed = narrow_or_bind_args_for_params(
+            function, ordered, ordered_exprs, env
+        )
         if single_narrowed is None:
             return ()
         return (single_narrowed,)
@@ -571,7 +601,11 @@ class CallEffectAnalysis:
                     return ()
             branches: list[list[AbstractValue]] = [[]]
             for candidates in candidate_sets:
-                branches = [[*prefix, candidate] for prefix in branches for candidate in candidates]
+                branches = [
+                    [*prefix, candidate]
+                    for prefix in branches
+                    for candidate in candidates
+                ]
             return tuple(branch for branch in branches)
         except (TypeFlowError, ValueError):
             return ()
@@ -626,11 +660,15 @@ class CallEffectAnalysis:
             return None
         candidates: list[AbstractValue] = []
         for member in actual_members:
-            if not bind_generic_member(pattern, member, type_params, {}, invariant_context=False):
+            if not bind_generic_member(
+                pattern, member, type_params, {}, invariant_context=False
+            ):
                 return None
             candidates.append(
                 replace(
-                    arg.with_type_set(TypeSet.of(member), origin="generic variant branch"),
+                    arg.with_type_set(
+                        TypeSet.of(member), origin="generic variant branch"
+                    ),
                     storage_type=str(member),
                 )
             )

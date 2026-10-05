@@ -62,7 +62,9 @@ class _ContainerHelpersHost(Protocol):
         self, value: AbstractValue
     ) -> tuple[AbstractValue, AbstractValue] | None: ...
 
-    def _iter_element_contained_object_ids(self, iterable: AbstractValue) -> frozenset[str]: ...
+    def _iter_element_contained_object_ids(
+        self, iterable: AbstractValue
+    ) -> frozenset[str]: ...
 
     def _iter_element_type_set(self, value: AbstractValue) -> TypeSet: ...
 
@@ -88,13 +90,17 @@ class _ContainerHelpersHost(Protocol):
 
     def _accept_all_arg_type_set(self, value: AbstractValue) -> TypeSet: ...
 
-    def _callable_signature_members(self, callable_value: AbstractValue) -> tuple[TypeKey, ...]: ...
+    def _callable_signature_members(
+        self, callable_value: AbstractValue
+    ) -> tuple[TypeKey, ...]: ...
 
     def _effective_param_annotation(
         self, param: FunctionParam, arg: AbstractValue
     ) -> str | None: ...
 
-    def _annotation_contains_generic(self, annotation: str, type_params: set[str]) -> bool: ...
+    def _annotation_contains_generic(
+        self, annotation: str, type_params: set[str]
+    ) -> bool: ...
 
     def _resolve_import_alias_type(self, typ: TypeKey) -> TypeKey: ...
 
@@ -107,7 +113,9 @@ class _ContainerHelpersHost(Protocol):
         invariant_bindings: set[str] | None = None,
     ) -> bool: ...
 
-    def _value_assignable_to_storage(self, actual: AbstractValue, expected: str) -> bool: ...
+    def _value_assignable_to_storage(
+        self, actual: AbstractValue, expected: str
+    ) -> bool: ...
 
     def _callable_generic_name(self, typ: TypeKey) -> str | None: ...
 
@@ -125,7 +133,9 @@ class _ContainerHelpersHost(Protocol):
         self, expected_members: tuple[TypeKey, ...], actual: AbstractValue
     ) -> AbstractValue | None: ...
 
-    def _empty_container_assignable_to(self, actual: AbstractValue, expected: str) -> bool: ...
+    def _empty_container_assignable_to(
+        self, actual: AbstractValue, expected: str
+    ) -> bool: ...
 
     def _coerce_value_for_declared_storage(
         self, expected: str, actual: AbstractValue
@@ -165,8 +175,12 @@ class ContainerHelpers:
             if update_types is None:
                 return None
             key_type, value_type = update_types
-            key_set = key_set.join(TypeSet.of(key_type), max_members=self.max_variant_members)
-            value_set = value_set.join(TypeSet.of(value_type), max_members=self.max_variant_members)
+            key_set = key_set.join(
+                TypeSet.of(key_type), max_members=self.max_variant_members
+            )
+            value_set = value_set.join(
+                TypeSet.of(value_type), max_members=self.max_variant_members
+            )
         if key_set.is_bottom or value_set.is_bottom:
             return None
         key_value = AbstractValue.from_type_set(
@@ -174,7 +188,9 @@ class ContainerHelpers:
             storage_type=key_set.to_storage_type(),
             origin="dict.update dynamic key",
         )
-        if require_disjoint and not static_dict_dynamic_key_cannot_match(entries, key_value):
+        if require_disjoint and not static_dict_dynamic_key_cannot_match(
+            entries, key_value
+        ):
             return None
         value = AbstractValue.from_type_set(
             value_set,
@@ -214,7 +230,9 @@ class ContainerHelpers:
             key_value, item_value = pair
             if is_static_dict_key(key_value.const_value):
                 updated = tuple(
-                    (key, value) for key, value in updated if key != key_value.const_value
+                    (key, value)
+                    for key, value in updated
+                    if key != key_value.const_value
                 )
                 updated = (*updated, (key_value.const_value, item_value))
                 continue
@@ -224,7 +242,9 @@ class ContainerHelpers:
                 )
                 continue
             return None
-        dynamic_tail = static_dict_dynamic_update_entry(updated, source, require_disjoint=False)
+        dynamic_tail = static_dict_dynamic_update_entry(
+            updated, source, require_disjoint=False
+        )
         if dynamic_tail is None:
             return None
         return normalize_static_dict_entries((*updated, dynamic_tail))
@@ -234,7 +254,10 @@ class ContainerHelpers:
             "dict.update keyword arguments",
             "dict.update dynamic keyword arguments",
         }
-        return any(any(origin.reason in keyword_origins for origin in arg.origins) for arg in args)
+        return any(
+            any(origin.reason in keyword_origins for origin in arg.origins)
+            for arg in args
+        )
 
     def _set_binary_result_local_ref_targets(
         self: _ContainerHelpersHost,
@@ -327,7 +350,9 @@ class ContainerHelpers:
             ):
                 return str(storage.args[0])
             if storage.kind == TypeKind.DICT_ITEMS and len(storage.args) == 2:
-                return str(TypeKey(TypeKind.TUPLE, args=(storage.args[0], storage.args[1])))
+                return str(
+                    TypeKey(TypeKind.TUPLE, args=(storage.args[0], storage.args[1]))
+                )
             if storage.kind == TypeKind.DICT and len(storage.args) == 2:
                 return str(storage.args[0])
             if storage.kind == TypeKind.TUPLE:
@@ -399,12 +424,15 @@ class ContainerHelpers:
             function, _ = lambda_def
             ordered = complete_call_args(function.params, args, (), env)
             if ordered is None:
-                raise TypeFlowError(f"{name}(...) callback does not accept {len(args)} argument(s)")
+                raise TypeFlowError(
+                    f"{name}(...) callback does not accept {len(args)} argument(s)"
+                )
             check_function_params_accept_all(name, function, ordered)
         if not callback.callable_ids or missing_definition:
             signatures = callable_signature_members(callback)
             if signatures and not any(
-                callable_signature_accepts_all_args(signature, args) for signature in signatures
+                callable_signature_accepts_all_args(signature, args)
+                for signature in signatures
             ):
                 arg_types = ", ".join(
                     arg.storage_type or arg.type_set.to_storage_type() for arg in args
@@ -454,9 +482,13 @@ class ContainerHelpers:
                 param_annotation = effective_param_annotation(param, arg)
                 if param_annotation is None:
                     continue
-                if type_params and annotation_contains_generic(param_annotation, type_params):
+                if type_params and annotation_contains_generic(
+                    param_annotation, type_params
+                ):
                     pattern = resolve_import_alias_type(
-                        self.type_resolver.resolve(param_annotation, module=self.current_module)
+                        self.type_resolver.resolve(
+                            param_annotation, module=self.current_module
+                        )
                     )
                     if bind_generic_annotation(
                         pattern,
@@ -503,7 +535,9 @@ class ContainerHelpers:
         generic_bindings: dict[str, TypeSet] = {}
         invariant_generic_bindings: set[str] = set()
         for param_type, arg in zip(params, args, strict=True):
-            if type_key_contains(param_type, lambda item: callable_generic_name(item) is not None):
+            if type_key_contains(
+                param_type, lambda item: callable_generic_name(item) is not None
+            ):
                 if bind_callable_generic_annotation(
                     param_type,
                     accept_all_arg_type_set(arg),
@@ -516,11 +550,15 @@ class ContainerHelpers:
                 return False
         return True
 
-    def _accept_all_arg_type_set(self: _ContainerHelpersHost, value: AbstractValue) -> TypeSet:
+    def _accept_all_arg_type_set(
+        self: _ContainerHelpersHost, value: AbstractValue
+    ) -> TypeSet:
         if value.storage_type is None:
             return value.type_set
         try:
-            return TypeSet.from_iterable(type_members_from_storage_type(value.storage_type))
+            return TypeSet.from_iterable(
+                type_members_from_storage_type(value.storage_type)
+            )
         except ValueError:
             return value.type_set
 

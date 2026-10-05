@@ -30,27 +30,41 @@ class _LazyIteratorConsumptionHost(Protocol):
         self, *args: object, **kwargs: object
     ) -> tuple[tuple[tuple[AbstractValue, ...], ...], ...]: ...
 
-    def _apply_lazy_iterator_effect_batch(self, *args: object, **kwargs: object) -> TypeEnv: ...
+    def _apply_lazy_iterator_effect_batch(
+        self, *args: object, **kwargs: object
+    ) -> TypeEnv: ...
 
-    def _apply_lazy_iterator_effect(self, *args: object, **kwargs: object) -> TypeEnv: ...
+    def _apply_lazy_iterator_effect(
+        self, *args: object, **kwargs: object
+    ) -> TypeEnv: ...
 
     def _lazy_iterator_effect_after_pending_groups(
         self, effect: LazyIteratorEffect
     ) -> LazyIteratorEffect: ...
 
-    def _apply_lazy_iterator_next_effects(self, *args: object, **kwargs: object) -> TypeEnv: ...
+    def _apply_lazy_iterator_next_effects(
+        self, *args: object, **kwargs: object
+    ) -> TypeEnv: ...
 
-    def _lazy_iterator_source_exprs(self, effect: LazyIteratorEffect) -> tuple[Expr, ...]: ...
+    def _lazy_iterator_source_exprs(
+        self, effect: LazyIteratorEffect
+    ) -> tuple[Expr, ...]: ...
 
-    def _lazy_iterator_source_may_stop(self, *args: object, **kwargs: object) -> bool: ...
+    def _lazy_iterator_source_may_stop(
+        self, *args: object, **kwargs: object
+    ) -> bool: ...
 
-    def _apply_lazy_iterator_source_effects(self, *args: object, **kwargs: object) -> TypeEnv: ...
+    def _apply_lazy_iterator_source_effects(
+        self, *args: object, **kwargs: object
+    ) -> TypeEnv: ...
 
     def _lazy_iterator_callback_may_raise_stop_iteration(
         self, *args: object, **kwargs: object
     ) -> bool: ...
 
-    def _apply_lazy_iterator_callback_effect(self, *args: object, **kwargs: object) -> TypeEnv: ...
+    def _apply_lazy_iterator_callback_effect(
+        self, *args: object, **kwargs: object
+    ) -> TypeEnv: ...
 
     def _dict_type_object_has_builtin_method(
         self, type_name: TypeKind | object, name: str
@@ -62,9 +76,13 @@ class _LazyIteratorConsumptionHost(Protocol):
         self, *args: object, **kwargs: object
     ) -> tuple[TypeEnv, TypeEnv]: ...
 
-    def _read_ref_like_value(self, *args: object, **kwargs: object) -> AbstractValue: ...
+    def _read_ref_like_value(
+        self, *args: object, **kwargs: object
+    ) -> AbstractValue: ...
 
-    def _apply_iterable_consumption_effects(self, *args: object, **kwargs: object) -> TypeEnv: ...
+    def _apply_iterable_consumption_effects(
+        self, *args: object, **kwargs: object
+    ) -> TypeEnv: ...
 
     def _list_sort_key_reverse_args(
         self, args: list[AbstractValue]
@@ -74,7 +92,9 @@ class _LazyIteratorConsumptionHost(Protocol):
         self, *args: object, **kwargs: object
     ) -> bool: ...
 
-    def _apply_bool_like_value_effects(self, *args: object, **kwargs: object) -> TypeEnv: ...
+    def _apply_bool_like_value_effects(
+        self, *args: object, **kwargs: object
+    ) -> TypeEnv: ...
 
     def _sort_key_callback_may_raise_stop_iteration(
         self, *args: object, **kwargs: object
@@ -173,7 +193,9 @@ class LazyIteratorConsumption:
                     stop_iteration_only=True,
                 )
                 if tail_stopped.reachable:
-                    branch = branch.join(tail_stopped, max_members=self.max_variant_members)
+                    branch = branch.join(
+                        tail_stopped, max_members=self.max_variant_members
+                    )
             if effect.stop_arg_groups:
                 stopped = apply_lazy_iterator_effect_batch(
                     iterator_expr,
@@ -243,7 +265,9 @@ class LazyIteratorConsumption:
                     effect.source_values,
                     strict=True,
                 ):
-                    if lazy_iterator_source_may_stop(source_value, prefix, next_source=next_source):
+                    if lazy_iterator_source_may_stop(
+                        source_value, prefix, next_source=next_source
+                    ):
                         branch = branch.join(
                             apply_lazy_iterator_source_effects(
                                 source_expr,
@@ -444,21 +468,31 @@ class LazyIteratorConsumption:
         current = env
         if stop_iteration_only:
             branch = TypeEnv.unreachable()
-            for index in builtin_method_consumed_iterable_indices(method_name, receiver, args):
+            for index in builtin_method_consumed_iterable_indices(
+                method_name, receiver, args
+            ):
                 if index >= len(args):
                     continue
-                iterable_expr = arg_exprs[index] if index < len(arg_exprs) else Literal(index)
-                stopped, current = apply_iterable_consumption_stop_prefix_and_normal_effects(
-                    iterable_expr,
-                    read_ref_like_value(args[index], current),
-                    current,
+                iterable_expr = (
+                    arg_exprs[index] if index < len(arg_exprs) else Literal(index)
+                )
+                stopped, current = (
+                    apply_iterable_consumption_stop_prefix_and_normal_effects(
+                        iterable_expr,
+                        read_ref_like_value(args[index], current),
+                        current,
+                    )
                 )
                 branch = branch.join(stopped, max_members=self.max_variant_members)
             return branch if branch.reachable else env
-        for index in builtin_method_consumed_iterable_indices(method_name, receiver, args):
+        for index in builtin_method_consumed_iterable_indices(
+            method_name, receiver, args
+        ):
             if index >= len(args):
                 continue
-            iterable_expr = arg_exprs[index] if index < len(arg_exprs) else Literal(index)
+            iterable_expr = (
+                arg_exprs[index] if index < len(arg_exprs) else Literal(index)
+            )
             current = apply_iterable_consumption_effects(
                 iterable_expr,
                 read_ref_like_value(args[index], current),
@@ -510,20 +544,31 @@ class LazyIteratorConsumption:
         current = env or TypeEnv()
         if method_name == "sort":
             key, reverse = list_sort_key_reverse_args(args)
-            if reverse is not None and dunder_backed_builtin_value_may_raise_stop_iteration(
-                "bool", reverse, current
+            if (
+                reverse is not None
+                and dunder_backed_builtin_value_may_raise_stop_iteration(
+                    "bool", reverse, current
+                )
             ):
                 return True
             if reverse is not None:
                 current = apply_bool_like_value_effects(Literal(0), reverse, current)
-            if sort_key_callback_may_raise_stop_iteration("list.sort", key, receiver, current):
+            if sort_key_callback_may_raise_stop_iteration(
+                "list.sort", key, receiver, current
+            ):
                 return True
-        for index in builtin_method_consumed_iterable_indices(method_name, receiver, args):
+        for index in builtin_method_consumed_iterable_indices(
+            method_name, receiver, args
+        ):
             if index >= len(args):
                 continue
             iterable = read_ref_like_value(args[index], current)
             if iterable_consumption_may_raise_stop_iteration(iterable, current):
                 return True
-            iterable_expr = arg_exprs[index] if index < len(arg_exprs) else Literal(index)
-            current = apply_iterable_consumption_effects(iterable_expr, iterable, current)
+            iterable_expr = (
+                arg_exprs[index] if index < len(arg_exprs) else Literal(index)
+            )
+            current = apply_iterable_consumption_effects(
+                iterable_expr, iterable, current
+            )
         return False

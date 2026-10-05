@@ -185,7 +185,9 @@ class TypeFlowIncrementalSession:
             return
         self._revisions[module_name] = self._revisions.get(module_name, 0) + 1
         _ = self._summary_cache.pop(module_name, None)
-        self._replace_reverse_import_edges(module_name, self._module_dependencies(old), ())
+        self._replace_reverse_import_edges(
+            module_name, self._module_dependencies(old), ()
+        )
         self.mark_dirty(module_name)
 
     def mark_dirty(self, module_name: str) -> None:
@@ -243,14 +245,20 @@ class TypeFlowIncrementalSession:
                 cached = self._summary_cache.get(name)
                 engine_signature = self._module_summary_signature(engine_summary)
                 cached_signature = self._cached_summary_signature(cached)
-                if cached is None or name in recomputed_set or engine_signature != cached_signature:
+                if (
+                    cached is None
+                    or name in recomputed_set
+                    or engine_signature != cached_signature
+                ):
                     _ = self._cache_module_summary(name, engine_summary)
                 elif not self._cached_summary_valid(name, cached):
                     self._summary_cache[name] = IncrementalModuleSummary(
                         module_name=name,
                         summary=cached.summary,
                         revisions=self._reachable_revisions(name),
-                        dependency_signatures=self._reachable_dependency_signatures(name),
+                        dependency_signatures=self._reachable_dependency_signatures(
+                            name
+                        ),
                         definitions_revision=self._definitions_revision,
                         options_revision=self._options_revision,
                     )
@@ -306,9 +314,13 @@ class TypeFlowIncrementalSession:
             return False
         if cached.options_revision != self._options_revision:
             return False
-        return cached.dependency_signatures == self._reachable_dependency_signatures(module_name)
+        return cached.dependency_signatures == self._reachable_dependency_signatures(
+            module_name
+        )
 
-    def _refresh_reachable_summaries(self, module_name: str, *, recomputed: list[str]) -> None:
+    def _refresh_reachable_summaries(
+        self, module_name: str, *, recomputed: list[str]
+    ) -> None:
         """Refresh dirty/stale summaries in dependency order.
 
         A changed dependency only forces an importer recompute when its exported
@@ -338,7 +350,9 @@ class TypeFlowIncrementalSession:
                         module_name=name,
                         summary=cached.summary,
                         revisions=self._reachable_revisions(name),
-                        dependency_signatures=self._reachable_dependency_signatures(name),
+                        dependency_signatures=self._reachable_dependency_signatures(
+                            name
+                        ),
                         definitions_revision=self._definitions_revision,
                         options_revision=self._options_revision,
                     )
@@ -376,7 +390,9 @@ class TypeFlowIncrementalSession:
             return False
         if cached.options_revision != self._options_revision:
             return False
-        return cached.dependency_signatures == self._reachable_dependency_signatures(module_name)
+        return cached.dependency_signatures == self._reachable_dependency_signatures(
+            module_name
+        )
 
     def _cache_module_summary(
         self, module_name: str, summary: ModuleSummary
@@ -444,7 +460,10 @@ class TypeFlowIncrementalSession:
             for function in engine.functions.get(lookup_name, ()):
                 if function.module != module_name:
                     continue
-                if self._function_param_signature(engine, function) == key.param_signature:
+                if (
+                    self._function_param_signature(engine, function)
+                    == key.param_signature
+                ):
                     return function
                 if not function.type_params:
                     continue
@@ -452,7 +471,10 @@ class TypeFlowIncrementalSession:
                     specialized = specialize_function(function, args)
                 except (TypeFlowError, ValueError):
                     continue
-                if self._function_param_signature(engine, specialized) == key.param_signature:
+                if (
+                    self._function_param_signature(engine, specialized)
+                    == key.param_signature
+                ):
                     return specialized
         return None
 
@@ -534,7 +556,9 @@ class TypeFlowIncrementalSession:
             entries.append(const_value)
         return tuple(entries)
 
-    def _split_top_level_storage_signature(self, signature: str) -> tuple[str, str] | None:
+    def _split_top_level_storage_signature(
+        self, signature: str
+    ) -> tuple[str, str] | None:
         quote: str | None = None
         escaped = False
         paren_depth = 0
@@ -648,7 +672,9 @@ class TypeFlowIncrementalSession:
                 signatures[name] = self._module_summary_signature(cached.summary)
         return dict(sorted(signatures.items()))
 
-    def _cached_summary_signature(self, cached: IncrementalModuleSummary | None) -> object:
+    def _cached_summary_signature(
+        self, cached: IncrementalModuleSummary | None
+    ) -> object:
         if cached is None:
             return None
         return self._module_summary_signature(cached.summary)
@@ -656,7 +682,10 @@ class TypeFlowIncrementalSession:
     def _binding_map_signature(self, values: Mapping[_MapKey, BindingFact]) -> object:
         return tuple(
             sorted(
-                ((key, self._binding_signature(value)) for key, value in values.items()),
+                (
+                    (key, self._binding_signature(value))
+                    for key, value in values.items()
+                ),
                 key=lambda item: repr(item[0]),
             )
         )
@@ -680,7 +709,10 @@ class TypeFlowIncrementalSession:
             summary.name,
             tuple(summary.imports),
             self._binding_map_signature(summary.globals),
-            tuple(self._function_summary_signature(item) for item in summary.function_summaries),
+            tuple(
+                self._function_summary_signature(item)
+                for item in summary.function_summaries
+            ),
             self._env_signature(summary.env),
         )
 
@@ -790,7 +822,9 @@ class TypeFlowIncrementalSession:
             self._stable_set_signature(value.param_ref_targets),
             self._stable_set_signature(value.callable_ids),
             value.lazy_iterator_effects,
-            value.const_value if hashable(value.const_value) else repr(value.const_value),
+            value.const_value
+            if hashable(value.const_value)
+            else repr(value.const_value),
             value.variant,
             value.certainty,
         )

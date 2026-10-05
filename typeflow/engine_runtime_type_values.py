@@ -103,7 +103,9 @@ class RuntimeTypeValues:
                 continue
             if member.kind in {TypeKind.REF, TypeKind.CREF} and member.args:
                 reflected = reflected.join(
-                    TypeSet.from_iterable(type_members_from_storage_type(member.args[0])),
+                    TypeSet.from_iterable(
+                        type_members_from_storage_type(member.args[0])
+                    ),
                     max_members=self.max_variant_members,
                 )
                 continue
@@ -115,11 +117,15 @@ class RuntimeTypeValues:
                 target_set = vref_runtime_target_type_set(value, env)
                 reflected = reflected.join(
                     target_set
-                    or TypeSet.from_iterable(type_members_from_storage_type(member.args[0])),
+                    or TypeSet.from_iterable(
+                        type_members_from_storage_type(member.args[0])
+                    ),
                     max_members=self.max_variant_members,
                 )
                 continue
-            reflected = reflected.join(TypeSet.of(member), max_members=self.max_variant_members)
+            reflected = reflected.join(
+                TypeSet.of(member), max_members=self.max_variant_members
+            )
         return reflected
 
     def _type_of_value(
@@ -140,7 +146,9 @@ class RuntimeTypeValues:
                 )
                 continue
             if member.kind == TypeKind.TYPE_OBJECT:
-                reflected = reflected.join(TypeSet.of(member), max_members=self.max_variant_members)
+                reflected = reflected.join(
+                    TypeSet.of(member), max_members=self.max_variant_members
+                )
                 continue
             if member.kind in {TypeKind.REF, TypeKind.CREF} and member.args:
                 reflected = reflected.join(
@@ -158,11 +166,14 @@ class RuntimeTypeValues:
                     max_members=self.max_variant_members,
                 )
                 continue
-            reflected = reflected.join(TypeSet.of(member), max_members=self.max_variant_members)
+            reflected = reflected.join(
+                TypeSet.of(member), max_members=self.max_variant_members
+            )
         if reflected.is_top:
             return AbstractValue.unknown(origin="type(...)")
         type_objects = tuple(
-            TypeKey(TypeKind.TYPE_OBJECT, args=(member,)) for member in reflected.members
+            TypeKey(TypeKind.TYPE_OBJECT, args=(member,))
+            for member in reflected.members
         )
         result = AbstractValue.from_type_set(
             TypeSet.from_iterable(type_objects), origin="type(...)"
@@ -179,12 +190,21 @@ class RuntimeTypeValues:
         result = TypeSet.bottom()
         for target in sorted(value.ref_targets):
             binding = env.lookup(target)
-            if binding is None or not binding.initialized or binding.deleted or binding.moved:
+            if (
+                binding is None
+                or not binding.initialized
+                or binding.deleted
+                or binding.moved
+            ):
                 continue
-            result = result.join(binding.value.type_set, max_members=self.max_variant_members)
+            result = result.join(
+                binding.value.type_set, max_members=self.max_variant_members
+            )
         return None if result.is_bottom else result
 
-    def _infer_has_attr(self: _RuntimeTypeValuesHost, expr: HasAttr, env: TypeEnv) -> AbstractValue:
+    def _infer_has_attr(
+        self: _RuntimeTypeValuesHost, expr: HasAttr, env: TypeEnv
+    ) -> AbstractValue:
         value = self.infer_expr(expr.expr, env)
         has_attr_value = (
             # 跨职责 host contract。
@@ -206,7 +226,9 @@ class RuntimeTypeValues:
             # 跨职责 host contract。
             self._isinstance_refined_type_sets  # pyright: ignore[reportPrivateUsage]
         )
-        target = type_object_target_type_set(type_arg, "isinstance", allow_container=True)
+        target = type_object_target_type_set(
+            type_arg, "isinstance", allow_container=True
+        )
         if target is None:
             return AbstractValue.of_type("bool", origin="isinstance")
         if target.is_bottom:
@@ -219,7 +241,10 @@ class RuntimeTypeValues:
         return AbstractValue.of_type("bool", origin="isinstance")
 
     def _infer_isinstance_expr(
-        self: _RuntimeTypeValuesHost, expr: IsInstance, value: AbstractValue, env: TypeEnv
+        self: _RuntimeTypeValuesHost,
+        expr: IsInstance,
+        value: AbstractValue,
+        env: TypeEnv,
     ) -> AbstractValue:
         annotation_members = (
             # 跨职责 host contract。
@@ -286,7 +311,9 @@ class RuntimeTypeValues:
                 f"{call_name}(...) expects a statically known type object, got "
                 + ", ".join(str(item) for item in sorted(invalid))
             )
-        return TypeSet.from_iterable(member.args[0] for member in type_arg.type_set.members)
+        return TypeSet.from_iterable(
+            member.args[0] for member in type_arg.type_set.members
+        )
 
     def _static_type_object_container_target_type_set(
         self: _RuntimeTypeValuesHost, container: AbstractValue
@@ -329,7 +356,11 @@ class RuntimeTypeValues:
             # 跨职责 host contract。
             self._tuple_runtime_const  # pyright: ignore[reportPrivateUsage]
         )
-        if value.type_set.is_top or value.type_set.is_bottom or len(value.type_set.members) != 1:
+        if (
+            value.type_set.is_top
+            or value.type_set.is_bottom
+            or len(value.type_set.members) != 1
+        ):
             return None
         typ = next(iter(value.type_set.members))
         if typ.kind in {TypeKind.LIST, TypeKind.ILIST, TypeKind.SET, TypeKind.ARRAY}:
@@ -368,7 +399,9 @@ class RuntimeTypeValues:
             self._static_subclass_relation  # pyright: ignore[reportPrivateUsage]
         )
         actual = type_object_target_type_set(args[0], "issubclass")
-        expected = type_object_target_type_set(args[1], "issubclass", allow_container=True)
+        expected = type_object_target_type_set(
+            args[1], "issubclass", allow_container=True
+        )
         if actual is None or expected is None:
             return AbstractValue.of_type("bool", origin="issubclass")
         if actual.is_bottom or expected.is_bottom:
@@ -415,9 +448,13 @@ class RuntimeTypeValues:
                 static_subclass_relation(actual_type, expected_type)
                 for expected_type in expected.members
             ):
-                true_set = true_set.join(TypeSet.of(member), max_members=self.max_variant_members)
+                true_set = true_set.join(
+                    TypeSet.of(member), max_members=self.max_variant_members
+                )
             else:
-                false_set = false_set.join(TypeSet.of(member), max_members=self.max_variant_members)
+                false_set = false_set.join(
+                    TypeSet.of(member), max_members=self.max_variant_members
+                )
         return true_set, false_set
 
     def _static_subclass_relation(
@@ -492,7 +529,9 @@ class RuntimeTypeValues:
             # 跨职责 host contract。
             self._type_member_callable_state  # pyright: ignore[reportPrivateUsage]
         )
-        states = tuple(type_member_callable_state(member) for member in value.type_set.members)
+        states = tuple(
+            type_member_callable_state(member) for member in value.type_set.members
+        )
         if all(state is True for state in states):
             return AbstractValue.of_type("bool", const_value=True, origin="callable")
         if all(state is False for state in states):
@@ -535,7 +574,9 @@ class RuntimeTypeValues:
                     )
         return true_set, false_set
 
-    def _type_member_callable_state(self: _RuntimeTypeValuesHost, typ: TypeKey) -> bool | None:
+    def _type_member_callable_state(
+        self: _RuntimeTypeValuesHost, typ: TypeKey
+    ) -> bool | None:
         if typ.kind in {TypeKind.CALLABLE, TypeKind.TYPE_OBJECT}:
             return True
         if typ.kind != TypeKind.VARIANT or not typ.args:
@@ -668,9 +709,13 @@ class RuntimeTypeValues:
             for member in runtime_storage_candidate_members(value.type_set)
         )
         if all(state is True for state in states):
-            return AbstractValue.of_type("bool", const_value=True, origin=f"hasattr({attr_name})")
+            return AbstractValue.of_type(
+                "bool", const_value=True, origin=f"hasattr({attr_name})"
+            )
         if all(state is False for state in states):
-            return AbstractValue.of_type("bool", const_value=False, origin=f"hasattr({attr_name})")
+            return AbstractValue.of_type(
+                "bool", const_value=False, origin=f"hasattr({attr_name})"
+            )
         return AbstractValue.of_type("bool", origin=f"hasattr({attr_name})")
 
     def _infer_literal_pattern_match(
@@ -689,7 +734,10 @@ class RuntimeTypeValues:
     ) -> AbstractValue:
         if subject.type_set.is_bottom or literal.type_set.is_bottom:
             return AbstractValue.bottom()
-        if subject.const_value is not UNKNOWN_CONST and literal.const_value is not UNKNOWN_CONST:
+        if (
+            subject.const_value is not UNKNOWN_CONST
+            and literal.const_value is not UNKNOWN_CONST
+        ):
             return AbstractValue.of_type(
                 "bool",
                 const_value=subject.const_value == literal.const_value,
@@ -701,5 +749,7 @@ class RuntimeTypeValues:
         )
         matching = literal_pattern_matching_type_set(subject.type_set, literal)
         if matching.is_bottom:
-            return AbstractValue.of_type("bool", const_value=False, origin="literal match")
+            return AbstractValue.of_type(
+                "bool", const_value=False, origin="literal match"
+            )
         return AbstractValue.of_type("bool", origin="literal match")

@@ -93,7 +93,9 @@ def join_static_set_entries(
     """合并两组静态集合事实并保持稳定顺序。"""
 
     entries = list(left)
-    known = {entry.const_value for entry in left if entry.const_value is not UNKNOWN_CONST}
+    known = {
+        entry.const_value for entry in left if entry.const_value is not UNKNOWN_CONST
+    }
     for entry in right:
         if entry.const_value is UNKNOWN_CONST:
             entries.append(entry)
@@ -162,7 +164,9 @@ def is_dynamic_dict_key_marker(value: object) -> TypeGuard[_DynamicDictKeyMarker
 def is_dynamic_dict_remove_key_marker(value: object) -> bool:
     """判断对象是否为动态删除字典键 marker。"""
 
-    return is_dynamic_dict_key_marker(value) and value[0] == DICT_DYNAMIC_REMOVE_KEY_MARKER
+    return (
+        is_dynamic_dict_key_marker(value) and value[0] == DICT_DYNAMIC_REMOVE_KEY_MARKER
+    )
 
 
 def dynamic_dict_key_type_set(value: object) -> TypeSet:

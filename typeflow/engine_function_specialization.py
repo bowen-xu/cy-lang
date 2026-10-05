@@ -60,7 +60,9 @@ class _FunctionSpecializationHost(Protocol):
         self, arg: AbstractValue, expected: str
     ) -> AbstractValue | None: ...
 
-    def _ref_type_param_upcastable(self, actual_type: TypeKey, expected_type: TypeKey) -> bool: ...
+    def _ref_type_param_upcastable(
+        self, actual_type: TypeKey, expected_type: TypeKey
+    ) -> bool: ...
 
     def _specialize_function(
         self, function: FunctionDef, args: list[AbstractValue]
@@ -106,7 +108,9 @@ class _FunctionSpecializationHost(Protocol):
         self, value: object, bindings: dict[str, str]
     ) -> object: ...
 
-    def _annotation_contains_generic(self, annotation: str, type_params: set[str]) -> bool: ...
+    def _annotation_contains_generic(
+        self, annotation: str, type_params: set[str]
+    ) -> bool: ...
 
     def _build_specialized_function(
         self, function: FunctionDef, storage_bindings: dict[str, str]
@@ -161,7 +165,11 @@ class FunctionSpecialization:
         )
         if arg.const_value != ():
             return None
-        if arg.type_set.is_top or arg.type_set.is_bottom or len(arg.type_set.members) != 1:
+        if (
+            arg.type_set.is_top
+            or arg.type_set.is_bottom
+            or len(arg.type_set.members) != 1
+        ):
             return None
         actual = next(iter(arg.type_set.members))
         if actual.kind != TypeKind.DICT or len(actual.args) != 2:
@@ -217,7 +225,8 @@ class FunctionSpecialization:
         if arg.type_set.is_top or arg.type_set.is_bottom:
             return None
         if not all(
-            ref_type_param_upcastable(member, expected_type) for member in arg.type_set.members
+            ref_type_param_upcastable(member, expected_type)
+            for member in arg.type_set.members
         ):
             return None
         coerced = AbstractValue.from_type_set(
@@ -240,7 +249,11 @@ class FunctionSpecialization:
         actual_type: TypeKey,
         expected_type: TypeKey,
     ) -> bool:
-        if actual_type.kind != expected_type.kind or not actual_type.args or not expected_type.args:
+        if (
+            actual_type.kind != expected_type.kind
+            or not actual_type.args
+            or not expected_type.args
+        ):
             return False
         actual_inner = actual_type.args[0]
         expected_inner = expected_type.args[0]
@@ -307,9 +320,12 @@ class FunctionSpecialization:
             )
             for param in function.params
         )
-        return_annotation = substitute_annotation(function.return_annotation, storage_bindings)
+        return_annotation = substitute_annotation(
+            function.return_annotation, storage_bindings
+        )
         body = tuple(
-            substitute_ir_type_annotations(stmt, storage_bindings) for stmt in function.body
+            substitute_ir_type_annotations(stmt, storage_bindings)
+            for stmt in function.body
         )
         return replace(
             function,
@@ -424,14 +440,18 @@ class FunctionSpecialization:
             # 跨职责 host contract。
             self._substitute_annotation  # pyright: ignore[reportPrivateUsage]
         )
-        storage_bindings = {name: binding.to_storage_type() for name, binding in bindings.items()}
+        storage_bindings = {
+            name: binding.to_storage_type() for name, binding in bindings.items()
+        }
         for name in function.type_params:
             if name in storage_bindings:
                 continue
             default = function.type_param_defaults.get(name)
             if default is None:
                 continue
-            storage_bindings[name] = substitute_annotation(default, storage_bindings) or default
+            storage_bindings[name] = (
+                substitute_annotation(default, storage_bindings) or default
+            )
         return storage_bindings
 
     def _check_generic_default_bounds(
@@ -582,7 +602,8 @@ class FunctionSpecialization:
             )
         if isinstance(value, list):
             return [
-                substitute_ir_type_annotations(item, bindings) for item in cast(list[object], value)
+                substitute_ir_type_annotations(item, bindings)
+                for item in cast(list[object], value)
             ]
         if not is_dataclass(value):
             return value

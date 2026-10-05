@@ -84,7 +84,9 @@ def apply_summary_contained_and_return_field_writes(
             env=current,
             materialization_site=materialization_site,
         )
-        current = current.with_value_field(materialized_object, field_name, materialized_value)
+        current = current.with_value_field(
+            materialized_object, field_name, materialized_value
+        )
 
     for (object_id, field_name), value in summary.maybe_return_field_writes.items():
         materialized_object = materialize_return(

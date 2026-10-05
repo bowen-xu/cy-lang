@@ -34,7 +34,9 @@ from typeflow.types import (
     type_members_from_storage_type,
 )
 
-_ExpectedAnnotations = tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None
+_ExpectedAnnotations = (
+    tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None
+)
 
 
 class _BuiltinCallsHost(Protocol):
@@ -51,7 +53,9 @@ class _BuiltinCallsHost(Protocol):
     _expected_accepts_type: Callable[..., bool]
     _projected_positional_arg_exprs: Callable[..., tuple[Expr, ...] | None]
     _projected_call_kwargs: Callable[..., tuple[tuple[str, Expr], ...] | None]
-    _call_layout_expected_annotations_from_param_map: Callable[..., _ExpectedAnnotations]
+    _call_layout_expected_annotations_from_param_map: Callable[
+        ..., _ExpectedAnnotations
+    ]
     _class_defs: Callable[..., tuple[ClassDef, ...]]
     _is_soft_interface_class: Callable[..., bool]
     _str_argument_expected_annotation: Callable[..., str | None]
@@ -75,11 +79,15 @@ class _BuiltinCallsHost(Protocol):
     _print_call_expected_annotations: Callable[..., _ExpectedAnnotations]
     _hasattr_call_expected_annotations: Callable[..., _ExpectedAnnotations]
     _fixed_builtin_param_expected_annotations: Callable[..., _ExpectedAnnotations]
-    _callable_param_expected_annotations_from_expr: Callable[..., tuple[str, ...] | None]
+    _callable_param_expected_annotations_from_expr: Callable[
+        ..., tuple[str, ...] | None
+    ]
     _callable_expected_annotation: Callable[..., str]
     _dict_call_expected_annotations: Callable[..., _ExpectedAnnotations]
     _dict_constructor_source_expected_annotation: Callable[..., str]
-    _container_constructor_call_expected_annotations: Callable[..., _ExpectedAnnotations]
+    _container_constructor_call_expected_annotations: Callable[
+        ..., _ExpectedAnnotations
+    ]
 
 
 class BuiltinCalls:
@@ -226,7 +234,9 @@ class BuiltinCalls:
             ]
             return type_candidates_expected_annotation(candidates)
         if typ in INTEGER_PRIMITIVES or typ in FLOAT_PRIMITIVES:
-            return type_candidates_expected_annotation(numeric_primitive_expected_candidates())
+            return type_candidates_expected_annotation(
+                numeric_primitive_expected_candidates()
+            )
         return None
 
     def _bool_overload_class_expected_candidates(
@@ -260,7 +270,8 @@ class BuiltinCalls:
             if not methods:
                 continue
             if not any(
-                method_return_annotation_accepts_expected(method, "bool") for method in methods
+                method_return_annotation_accepts_expected(method, "bool")
+                for method in methods
             ):
                 continue
             candidates.append(parse_type(qualified_class_name(class_def)))
@@ -425,9 +436,9 @@ class BuiltinCalls:
             for name, _ in projected_kwargs
         }
         positional_expected = tuple(value_expected for _ in projected_args)
-        if not any(expected is not None for expected in positional_expected) and not any(
-            expected is not None for expected in keyword_expected.values()
-        ):
+        if not any(
+            expected is not None for expected in positional_expected
+        ) and not any(expected is not None for expected in keyword_expected.values()):
             return None
         return positional_expected, keyword_expected
 
@@ -608,7 +619,9 @@ class BuiltinCalls:
             return f"dict[{key_expected}, {value_expected}]"
         source_value = static_expected_binding_value_for_expr(source_expr, env)
         if source_value is not None:
-            source_storage = source_value.storage_type or source_value.type_set.to_storage_type()
+            source_storage = (
+                source_value.storage_type or source_value.type_set.to_storage_type()
+            )
             try:
                 source_type = parse_type(source_storage)
             except ValueError:
@@ -648,7 +661,9 @@ class BuiltinCalls:
             return None
         if len(projected_args) > 1 or ("value" in keyword_map and projected_args):
             return None
-        source_expr: Expr | None = projected_args[0] if projected_args else keyword_map.get("value")
+        source_expr: Expr | None = (
+            projected_args[0] if projected_args else keyword_map.get("value")
+        )
         if source_expr is None:
             return None
         source_expected = container_constructor_source_expected_annotation(
@@ -658,6 +673,10 @@ class BuiltinCalls:
         )
         if source_expected is None:
             return None
-        positional_expected: tuple[str | None, ...] = tuple(source_expected for _ in projected_args)
-        keyword_expected: dict[str, str | None] = {name: source_expected for name in keyword_map}
+        positional_expected: tuple[str | None, ...] = tuple(
+            source_expected for _ in projected_args
+        )
+        keyword_expected: dict[str, str | None] = {
+            name: source_expected for name in keyword_map
+        }
         return positional_expected, keyword_expected

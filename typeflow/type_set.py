@@ -125,7 +125,9 @@ class TypeSet:
         if self.is_bottom:
             return True
         if other.is_top:
-            return other.top_bound is None or (self.is_top and self.top_bound == other.top_bound)
+            return other.top_bound is None or (
+                self.is_top and self.top_bound == other.top_bound
+            )
         if self.is_top:
             return other.is_top
         if other.is_bottom:

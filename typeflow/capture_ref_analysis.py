@@ -208,7 +208,9 @@ def _targets_in_statement(
     elif isinstance(statement, Raise):
         expressions = () if statement.value is None else (statement.value,)
     elif isinstance(statement, Try):
-        nested_items: list[tuple[Sequence[Stmt], set[str]]] = [(statement.try_body, set(bound))]
+        nested_items: list[tuple[Sequence[Stmt], set[str]]] = [
+            (statement.try_body, set(bound))
+        ]
         for handler in statement.handlers:
             handler_bound = set(bound)
             if handler.name is not None:
@@ -332,7 +334,9 @@ def _expression_children(expr: Expr) -> tuple[Expr, ...]:
     if isinstance(expr, IndexAccess):
         return (expr.receiver, expr.index)
     if isinstance(expr, SliceExpr):
-        return tuple(part for part in (expr.start, expr.stop, expr.step) if part is not None)
+        return tuple(
+            part for part in (expr.start, expr.stop, expr.step) if part is not None
+        )
     if isinstance(expr, RefOf):
         return (expr.target,)
     if isinstance(expr, Deref):

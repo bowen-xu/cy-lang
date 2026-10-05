@@ -37,9 +37,13 @@ class _MethodEffectsHost(Protocol):
     _apply_type_object_method_call_effects: Callable[..., TypeEnv]
     _infer_builtin_method: Callable[..., AbstractValue | None]
     _builtin_method_mutates_receiver: Callable[..., bool]
-    _list_sort_key_reverse_args: Callable[..., tuple[AbstractValue | None, AbstractValue | None]]
+    _list_sort_key_reverse_args: Callable[
+        ..., tuple[AbstractValue | None, AbstractValue | None]
+    ]
     _arg_expr_for_value_slot: Callable[..., Expr]
-    _apply_bool_like_stop_prefix_and_normal_effects: Callable[..., tuple[TypeEnv, TypeEnv]]
+    _apply_bool_like_stop_prefix_and_normal_effects: Callable[
+        ..., tuple[TypeEnv, TypeEnv]
+    ]
     _sort_key_callback_may_raise_stop_iteration: Callable[..., bool]
     _apply_sort_key_callback_effects: Callable[..., TypeEnv]
     _apply_builtin_method_iterable_consumption_effects: Callable[..., TypeEnv]
@@ -50,7 +54,9 @@ class _MethodEffectsHost(Protocol):
     _clear_static_container_facts: Callable[..., TypeEnv]
     _builtin_mutation_written_values: Callable[..., tuple[AbstractValue, ...]]
     _dispatch_classes_for_type: Callable[..., tuple[ClassDef, ...]]
-    _lookup_method_layers: Callable[..., tuple[tuple[ClassDef, tuple[FunctionDef, ...]], ...]]
+    _lookup_method_layers: Callable[
+        ..., tuple[tuple[ClassDef, tuple[FunctionDef, ...]], ...]
+    ]
     _substitute_method_for_receiver_type: Callable[..., FunctionDef]
     _method_expects_receiver: Callable[..., bool]
     _complete_call_args: Callable[..., list[AbstractValue] | None]
@@ -280,7 +286,9 @@ class MethodEffects:
             if root_name is not None:
                 record_param_mutation(root_name)
             if self.policy.unknown_external_calls == "allow":
-                current = apply_unknown_external_call_effects(arg_exprs[1:], args[1:], current)
+                current = apply_unknown_external_call_effects(
+                    arg_exprs[1:], args[1:], current
+                )
             return current
         if is_type_object_value(receiver):
             return apply_type_object_method_call_effects(
@@ -335,7 +343,9 @@ class MethodEffects:
                 stop_iteration_only=stop_iteration_only,
             )
             if custom_matched:
-                current = current.join(custom_branch, max_members=self.max_variant_members)
+                current = current.join(
+                    custom_branch, max_members=self.max_variant_members
+                )
                 matched = True
         return current if matched else env
 

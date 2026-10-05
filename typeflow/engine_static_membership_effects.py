@@ -32,12 +32,16 @@ class _StaticMembershipEffectsHost(Protocol):
     _apply_lazy_iterator_static_consumption_effect: Callable[..., TypeEnv]
     _apply_lazy_iterator_next_effects: Callable[..., TypeEnv]
     _static_iter_entries: Callable[[AbstractValue], tuple[AbstractValue, ...] | None]
-    _static_iter_prefix_entries: Callable[[AbstractValue], tuple[AbstractValue, ...] | None]
+    _static_iter_prefix_entries: Callable[
+        [AbstractValue], tuple[AbstractValue, ...] | None
+    ]
     _lazy_iterator_all_arg_group_batches: Callable[
         [LazyIteratorEffect], tuple[tuple[tuple[AbstractValue, ...], ...], ...]
     ]
     _apply_lazy_iterator_effect: Callable[..., TypeEnv]
-    _lazy_iterator_effect_after_pending_groups: Callable[[LazyIteratorEffect], LazyIteratorEffect]
+    _lazy_iterator_effect_after_pending_groups: Callable[
+        [LazyIteratorEffect], LazyIteratorEffect
+    ]
     _advance_lazy_iterator_effects_by_count: Callable[
         [tuple[LazyIteratorEffect, ...], int], tuple[LazyIteratorEffect, ...]
     ]
@@ -51,7 +55,9 @@ class _StaticMembershipEffectsHost(Protocol):
         self, name: str, entries: tuple[AbstractValue, ...], batch_count: int
     ) -> tuple[tuple[int, bool], ...]: ...
 
-    def _static_bool_reduction_entry_truth(self, entry: AbstractValue) -> bool | None: ...
+    def _static_bool_reduction_entry_truth(
+        self, entry: AbstractValue
+    ) -> bool | None: ...
 
     def _apply_lazy_iterator_membership_effects(
         self, *args: object, **kwargs: object
@@ -118,7 +124,9 @@ class StaticMembershipEffects:
                 batch,
                 next_source=True,
             )
-            if dunder_backed_builtin_value_may_raise_stop_iteration("bool", entries[index], prefix):
+            if dunder_backed_builtin_value_may_raise_stop_iteration(
+                "bool", entries[index], prefix
+            ):
                 stopped = apply_bool_like_value_effects(
                     Literal(index),
                     entries[index],
@@ -308,7 +316,9 @@ class StaticMembershipEffects:
         batches = lazy_iterator_all_arg_group_batches(effect)
         if entries is None or not batches:
             return TypeEnv.unreachable()
-        plans = lazy_iterator_static_membership_consumption_plans(item, entries, len(batches))
+        plans = lazy_iterator_static_membership_consumption_plans(
+            item, entries, len(batches)
+        )
         branch = TypeEnv.unreachable()
         for count, include_exhaustion in plans:
             current = env
@@ -357,7 +367,9 @@ class StaticMembershipEffects:
                 replace_iter_prefix_value(
                     iterator,
                     remaining,
-                    lazy_iterator_effects=lazy_iterator_effects if prefix_mode or remaining else (),
+                    lazy_iterator_effects=lazy_iterator_effects
+                    if prefix_mode or remaining
+                    else (),
                 )
                 if prefix_mode
                 else replace(
@@ -368,7 +380,9 @@ class StaticMembershipEffects:
                     lazy_iterator_effects=lazy_iterator_effects if remaining else (),
                 )
             )
-            current = assign_static_iterator_expr(iterator_expr, updated_iterator, current)
+            current = assign_static_iterator_expr(
+                iterator_expr, updated_iterator, current
+            )
             branch = branch.join(current, max_members=self.max_variant_members)
         return branch
 
@@ -402,7 +416,10 @@ class StaticMembershipEffects:
             # 跨职责 host contract。
             self._type_sets_may_overlap  # pyright: ignore[reportPrivateUsage]
         )
-        if item.const_value is not UNKNOWN_CONST and entry.const_value is not UNKNOWN_CONST:
+        if (
+            item.const_value is not UNKNOWN_CONST
+            and entry.const_value is not UNKNOWN_CONST
+        ):
             return item.const_value == entry.const_value
         if not type_sets_may_overlap(item.type_set, entry.type_set):
             return False

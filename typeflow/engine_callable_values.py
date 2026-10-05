@@ -151,17 +151,23 @@ class CallableValues:
             ordered_exprs = complete_call_exprs(function.params, arg_exprs, kwarg_exprs)
             if ordered is None or ordered_exprs is None:
                 continue
-            narrowed_args = narrow_or_bind_args_for_params(function, ordered, ordered_exprs, env)
+            narrowed_args = narrow_or_bind_args_for_params(
+                function, ordered, ordered_exprs, env
+            )
             if narrowed_args is None:
                 continue
             specialized = specialize_function(function, narrowed_args)
             record_generic_specialization(function, specialized, narrowed_args)
-            if stop_iteration_only and not function_may_raise_stop_iteration(specialized):
+            if stop_iteration_only and not function_may_raise_stop_iteration(
+                specialized
+            ):
                 continue
             key = function_key(specialized, narrowed_args)
             summary = summaries.get(key)
             if summary is None:
-                _ = infer_callable_candidate(function, captured_env, ordered, ordered_exprs, env)
+                _ = infer_callable_candidate(
+                    function, captured_env, ordered, ordered_exprs, env
+                )
                 summary = summaries.get(key)
             if summary is not None:
                 current = apply_summary_effects(
@@ -222,7 +228,10 @@ class CallableValues:
                 call_site=call_site,
                 stop_iteration_only=stop_iteration_only,
             )
-        if callable_value.type_set.is_top and self.policy.unknown_external_calls == "allow":
+        if (
+            callable_value.type_set.is_top
+            and self.policy.unknown_external_calls == "allow"
+        ):
             keyword_values = tuple(value for _, value in kwargs)
             keyword_expr_values = tuple(expr for _, expr in kwarg_exprs)
             return apply_unknown_external_call_effects(
@@ -264,7 +273,9 @@ class CallableValues:
             )
         if not callable_value.callable_ids:
             if kwargs:
-                return current.join(type_object_effect_env, max_members=self.max_variant_members)
+                return current.join(
+                    type_object_effect_env, max_members=self.max_variant_members
+                )
             current = apply_callable_storage_effects(
                 callable_value,
                 arg_exprs,
@@ -272,7 +283,9 @@ class CallableValues:
                 current,
                 stop_iteration_only=stop_iteration_only,
             )
-        current = current.join(type_object_effect_env, max_members=self.max_variant_members)
+        current = current.join(
+            type_object_effect_env, max_members=self.max_variant_members
+        )
         return current
 
     def _apply_mixed_type_object_invoke_effects(
@@ -396,7 +409,9 @@ class CallableValues:
             # 跨职责 host contract。
             self._solve_function_summary  # pyright: ignore[reportPrivateUsage]
         )
-        narrowed_args = narrow_or_bind_args_for_params(function, args, arg_exprs, call_env)
+        narrowed_args = narrow_or_bind_args_for_params(
+            function, args, arg_exprs, call_env
+        )
         if narrowed_args is None:
             raise TypeFlowError(
                 f"callable '{function.name}' does not accept argument "
@@ -426,7 +441,9 @@ class CallableValues:
                 env=call_env,
                 materialization_site=materialization_site,
             )
-        value = solve_function_summary(function, key, narrowed_args, base_env=captured_env)
+        value = solve_function_summary(
+            function, key, narrowed_args, base_env=captured_env
+        )
         return materialize_summary_return_for_call(
             summary,
             key,
@@ -491,7 +508,9 @@ class CallableValues:
                 return_type,
                 lambda item: callable_generic_name(item) is not None,
             ):
-                expected_members = TypeSet.from_iterable(annotation_members(expected_return))
+                expected_members = TypeSet.from_iterable(
+                    annotation_members(expected_return)
+                )
                 if not bind_callable_generic_annotation(
                     return_type, expected_members, generic_bindings
                 ):
@@ -499,7 +518,10 @@ class CallableValues:
                     continue
             substituted = substitute_callable_type_key(
                 return_type,
-                {name: value.to_storage_type() for name, value in generic_bindings.items()},
+                {
+                    name: value.to_storage_type()
+                    for name, value in generic_bindings.items()
+                },
             )
             result = result.join(
                 TypeSet.from_iterable(type_members_from_storage_type(substituted)),
@@ -597,7 +619,9 @@ class CallableValues:
         prepared_args: list[AbstractValue] = []
         for index, (param_type, arg) in enumerate(zip(params, args, strict=True)):
             candidate = arg
-            if type_key_contains(param_type, lambda item: callable_generic_name(item) is not None):
+            if type_key_contains(
+                param_type, lambda item: callable_generic_name(item) is not None
+            ):
                 if not bind_callable_generic_annotation(
                     param_type,
                     candidate.type_set,
@@ -626,9 +650,13 @@ class CallableValues:
                     candidate = bound
                 prepared_args.append(candidate)
                 continue
-            narrowed = narrow_type_set_to_annotation(candidate.type_set, str(param_type))
+            narrowed = narrow_type_set_to_annotation(
+                candidate.type_set, str(param_type)
+            )
             if narrowed.is_bottom:
-                numeric = coerce_numeric_value_to_declared_primitive((param_type,), candidate)
+                numeric = coerce_numeric_value_to_declared_primitive(
+                    (param_type,), candidate
+                )
                 if numeric is not None:
                     prepared_args.append(numeric)
                     continue
@@ -640,7 +668,9 @@ class CallableValues:
                 )
                 if bound is None:
                     return None
-                narrowed = narrow_type_set_to_annotation(bound.type_set, str(param_type))
+                narrowed = narrow_type_set_to_annotation(
+                    bound.type_set, str(param_type)
+                )
                 if narrowed.is_bottom:
                     return None
                 candidate = bound

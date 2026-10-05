@@ -113,7 +113,9 @@ def _apply_definite_param_index_deletes(
         index_fact = summary_effect_index_value(summary, index_value, args)
         deleted_value = existing_static_index_fact(args[index], index_fact)
         if deleted_value is not None:
-            receiver_expr = arg_exprs[index] if index < len(arg_exprs) else Literal(index)
+            receiver_expr = (
+                arg_exprs[index] if index < len(arg_exprs) else Literal(index)
+            )
             current = update_static_index_fact(
                 receiver_expr,
                 args[index],
@@ -173,7 +175,9 @@ def _apply_definite_param_field_index_deletes(
         # 跨职责 host contract。
         host._mark_possible_index_values_maybe_deleted  # pyright: ignore[reportPrivateUsage]
     )
-    for index, field_path, index_value in sorted(summary.param_field_index_deletes, key=repr):
+    for index, field_path, index_value in sorted(
+        summary.param_field_index_deletes, key=repr
+    ):
         if index >= len(args):
             continue
         container_value = lookup_value_field_path(args[index], field_path, lookup_env)
@@ -188,7 +192,9 @@ def _apply_definite_param_field_index_deletes(
                 deleted_slot_value(deleted_value),
                 current,
             )
-            current = assign_value_field_path(args[index], field_path, updated_container, current)
+            current = assign_value_field_path(
+                args[index], field_path, updated_container, current
+            )
             current = mark_region_deleted(deleted_value, current)
         elif summary_effect_index_is_unknown(index_fact):
             current = mark_possible_index_values_maybe_deleted(container_value, current)
@@ -237,7 +243,9 @@ def _apply_definite_param_index_field_deletes(
         # 跨职责 host contract。
         host._mark_region_deleted  # pyright: ignore[reportPrivateUsage]
     )
-    for index, index_value, field_path in sorted(summary.param_index_field_deletes, key=repr):
+    for index, index_value, field_path in sorted(
+        summary.param_index_field_deletes, key=repr
+    ):
         if index >= len(args):
             continue
         index_fact = summary_effect_index_value(summary, index_value, args)
@@ -307,7 +315,9 @@ def _apply_definite_param_field_index_field_deletes(
     ):
         if index >= len(args):
             continue
-        container_value = lookup_value_field_path(args[index], container_path, lookup_env)
+        container_value = lookup_value_field_path(
+            args[index], container_path, lookup_env
+        )
         if container_value is None:
             continue
         index_fact = summary_effect_index_value(summary, index_value, args)
@@ -427,7 +437,9 @@ def apply_summary_maybe_deletes(
             current = current.mark_object_ids_maybe_deleted(deleted_value.object_ids)
         elif summary_effect_index_is_unknown(index_fact):
             current = mark_possible_index_values_maybe_deleted(args[index], current)
-    for index, field_path, index_value in sorted(summary.maybe_param_field_index_deletes, key=repr):
+    for index, field_path, index_value in sorted(
+        summary.maybe_param_field_index_deletes, key=repr
+    ):
         if index >= len(args):
             continue
         container_value = lookup_value_field_path(args[index], field_path, current)
@@ -439,7 +451,9 @@ def apply_summary_maybe_deletes(
             current = current.mark_object_ids_maybe_deleted(deleted_value.object_ids)
         elif summary_effect_index_is_unknown(index_fact):
             current = mark_possible_index_values_maybe_deleted(container_value, current)
-    for index, index_value, field_path in sorted(summary.maybe_param_index_field_deletes, key=repr):
+    for index, index_value, field_path in sorted(
+        summary.maybe_param_index_field_deletes, key=repr
+    ):
         if index >= len(args):
             continue
         index_fact = summary_effect_index_value(summary, index_value, args)

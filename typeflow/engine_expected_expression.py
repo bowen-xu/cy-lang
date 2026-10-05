@@ -71,7 +71,9 @@ class _ExpectedExpressionHost(Protocol):
     _deref_value: Callable[..., AbstractValue]
     _typeof_subject_expected_annotation: Callable[..., str | None]
     _type_of_value: Callable[..., AbstractValue]
-    _infer_call_for_statement_with_expected: Callable[..., tuple[AbstractValue, TypeEnv] | None]
+    _infer_call_for_statement_with_expected: Callable[
+        ..., tuple[AbstractValue, TypeEnv] | None
+    ]
     _infer_method_call_for_statement_with_expected: Callable[
         ..., tuple[AbstractValue, TypeEnv] | None
     ]
@@ -84,14 +86,18 @@ class _ExpectedExpressionHost(Protocol):
     _infer_typeof_comparison_for_statement_with_expected: Callable[
         ..., tuple[AbstractValue, TypeEnv] | None
     ]
-    _infer_binop_for_statement_with_expected: Callable[..., tuple[AbstractValue, TypeEnv] | None]
+    _infer_binop_for_statement_with_expected: Callable[
+        ..., tuple[AbstractValue, TypeEnv] | None
+    ]
     _variant_cons_value_expected_annotation: Callable[..., str | None]
     _infer_variant_cons: Callable[..., AbstractValue]
     _infer_unsafe_cast: Callable[..., AbstractValue]
     _infer_isinstance_for_statement_with_expected: Callable[
         ..., tuple[AbstractValue, TypeEnv] | None
     ]
-    _infer_type_is_for_statement_with_expected: Callable[..., tuple[AbstractValue, TypeEnv] | None]
+    _infer_type_is_for_statement_with_expected: Callable[
+        ..., tuple[AbstractValue, TypeEnv] | None
+    ]
     _infer_literal_pattern_match_for_statement_with_expected: Callable[
         ..., tuple[AbstractValue, TypeEnv] | None
     ]
@@ -112,7 +118,9 @@ class _ExpectedExpressionHost(Protocol):
     _set_literal_from_values: Callable[..., AbstractValue]
     _expected_dict_entry_annotations: Callable[..., tuple[str, str] | None]
     _dict_literal_from_values: Callable[..., AbstractValue]
-    _infer_expected_collection_literal: Callable[..., tuple[AbstractValue, TypeEnv] | None]
+    _infer_expected_collection_literal: Callable[
+        ..., tuple[AbstractValue, TypeEnv] | None
+    ]
     _annotation_members: Callable[..., tuple[TypeKey, ...]]
     _check_bool_like: Callable[..., None]
     _refine_condition_after_statement: Callable[..., tuple[TypeEnv, TypeEnv]]
@@ -132,9 +140,13 @@ class _ExpectedExpressionHost(Protocol):
     _is_type_object_value: Callable[..., bool]
     _type_object_value_name: Callable[..., str]
 
-    _infer_expr_for_statement_with_expected: Callable[..., tuple[AbstractValue, TypeEnv]]
+    _infer_expr_for_statement_with_expected: Callable[
+        ..., tuple[AbstractValue, TypeEnv]
+    ]
     _infer_expected_special_form: Callable[..., tuple[AbstractValue, TypeEnv] | None]
-    _infer_expected_operator_or_cast: Callable[..., tuple[AbstractValue, TypeEnv] | None]
+    _infer_expected_operator_or_cast: Callable[
+        ..., tuple[AbstractValue, TypeEnv] | None
+    ]
     _expected_callable_type: Callable[..., TypeKey | None]
     _infer_conditional_expr_for_statement_with_expected: Callable[
         ..., tuple[AbstractValue, TypeEnv]
@@ -218,13 +230,17 @@ class ExpectedExpressionAnalysis:
         if isinstance(expr, LambdaExpr):
             return infer_lambda(expr, env, expected_callable_type(expected)), env
         if isinstance(expr, LocalFunctionExpr):
-            return infer_local_function(expr, env, expected_callable_type(expected)), env
+            return infer_local_function(
+                expr, env, expected_callable_type(expected)
+            ), env
         if isinstance(expr, Invoke):
             return infer_invoke_for_statement(expr, env, expected_return=expected)
         if isinstance(expr, NewObject):
             expected_expr = new_object_expr_with_expected_class(expr, expected)
             if expected_expr is not None:
-                return infer_new_object_for_statement(expected_expr, env, allocation_site_key=expr)
+                return infer_new_object_for_statement(
+                    expected_expr, env, allocation_site_key=expr
+                )
         if isinstance(expr, RefOf) and not isinstance(
             expr.target, (Name, FieldAccess, IndexAccess)
         ):
@@ -240,7 +256,9 @@ class ExpectedExpressionAnalysis:
                 return infer_rvalue_ref_of_with_value(expr, value), current
         if isinstance(expr, Deref):
             ref_expected = deref_ref_expected_annotation(expected)
-            ref_value, current = infer_expr_for_statement_with_expected(expr.ref, env, ref_expected)
+            ref_value, current = infer_expr_for_statement_with_expected(
+                expr.ref, env, ref_expected
+            )
             return deref_value(ref_value, current), current
         if isinstance(expr, TypeOf):
             subject_expected = typeof_subject_expected_annotation(expected)
@@ -345,7 +363,9 @@ class ExpectedExpressionAnalysis:
         if isinstance(expr, UnsafeCast):
             target = resolve_annotation(expr.target_type)
             if target is not None:
-                value, current = infer_expr_for_statement_with_expected(expr.value, env, target)
+                value, current = infer_expr_for_statement_with_expected(
+                    expr.value, env, target
+                )
                 return infer_unsafe_cast(expr, value), current
         return None
 
@@ -437,21 +457,31 @@ class ExpectedExpressionAnalysis:
             if value is not None:
                 return value
         if isinstance(expr, LiteralPatternMatch):
-            value = infer_literal_pattern_match_for_statement_with_expected(expr, env, expected)
+            value = infer_literal_pattern_match_for_statement_with_expected(
+                expr, env, expected
+            )
             if value is not None:
                 return value
         if isinstance(expr, TuplePatternMatch):
-            value = infer_tuple_pattern_match_for_statement_with_expected(expr, env, expected)
+            value = infer_tuple_pattern_match_for_statement_with_expected(
+                expr, env, expected
+            )
             if value is not None:
                 return value
         if isinstance(expr, ClassPatternMatch):
-            value = infer_class_pattern_match_for_statement_with_expected(expr, env, expected)
+            value = infer_class_pattern_match_for_statement_with_expected(
+                expr, env, expected
+            )
             if value is not None:
                 return value
         if isinstance(expr, ConditionalExpr):
-            return infer_conditional_expr_for_statement_with_expected(expr, env, expected)
+            return infer_conditional_expr_for_statement_with_expected(
+                expr, env, expected
+            )
         if isinstance(expr, IndexAccess):
-            value = infer_static_index_access_for_statement_with_expected(expr, env, expected)
+            value = infer_static_index_access_for_statement_with_expected(
+                expr, env, expected
+            )
             if value is not None:
                 return value
         value = infer_expected_collection_literal(expr, env, expected)
@@ -503,12 +533,16 @@ class ExpectedExpressionAnalysis:
             self._dict_literal_from_values  # pyright: ignore[reportPrivateUsage]
         )
         if isinstance(expr, TupleLiteral):
-            element_expected = expected_tuple_element_annotations(expected, len(expr.elements))
+            element_expected = expected_tuple_element_annotations(
+                expected, len(expr.elements)
+            )
             if element_expected is None:
                 return None
             current = env
             element_values: list[AbstractValue] = []
-            for element, element_annotation in zip(expr.elements, element_expected, strict=True):
+            for element, element_annotation in zip(
+                expr.elements, element_expected, strict=True
+            ):
                 element_value, current = infer_expr_for_statement_with_expected(
                     element, current, element_annotation
                 )
@@ -536,7 +570,9 @@ class ExpectedExpressionAnalysis:
             if isinstance(expr, ListLiteral):
                 value = list_literal_from_values(expr, container_values, env=current)
             elif isinstance(expr, ArrayLiteral):
-                value = array_literal_from_values(expr, tuple(container_values), env=current)
+                value = array_literal_from_values(
+                    expr, tuple(container_values), env=current
+                )
             else:
                 value = set_literal_from_values(expr, container_values, env=current)
             return value, current
@@ -559,7 +595,9 @@ class ExpectedExpressionAnalysis:
             entries.append((key_value, value))
         return dict_literal_from_values(expr, entries, env=current), current
 
-    def _expected_callable_type(self: _ExpectedExpressionHost, expected: str) -> TypeKey | None:
+    def _expected_callable_type(
+        self: _ExpectedExpressionHost, expected: str
+    ) -> TypeKey | None:
         annotation_members = (
             # 跨职责 host contract。
             self._annotation_members  # pyright: ignore[reportPrivateUsage]
@@ -628,7 +666,9 @@ class ExpectedExpressionAnalysis:
             # 跨职责 host contract。
             self._field_access_with_value  # pyright: ignore[reportPrivateUsage]
         )
-        receiver_expected = field_access_receiver_expected_annotation(expr, env, expected)
+        receiver_expected = field_access_receiver_expected_annotation(
+            expr, env, expected
+        )
         if receiver_expected is None:
             return None
         receiver, current = infer_expr_for_statement_with_expected(
@@ -715,7 +755,9 @@ class ExpectedExpressionAnalysis:
                 )
             )
             bindings: dict[str, TypeSet] = {}
-            if not bind_generic_annotation(pattern, expected_members, type_params, bindings):
+            if not bind_generic_annotation(
+                pattern, expected_members, type_params, bindings
+            ):
                 return None
         except (TypeFlowError, ValueError):
             return None
@@ -729,7 +771,9 @@ class ExpectedExpressionAnalysis:
         if len(storage_bindings) != len(class_def.type_params):
             return None
         try:
-            check_class_type_arg_bounds(class_def, storage_bindings, len(class_def.type_params))
+            check_class_type_arg_bounds(
+                class_def, storage_bindings, len(class_def.type_params)
+            )
         except TypeFlowError:
             return None
         return closed_class_value_name(
@@ -768,19 +812,27 @@ class ExpectedExpressionAnalysis:
         if isinstance(receiver, NewObject):
             return resolve_import_alias_name(receiver.class_name)
         if isinstance(receiver, Call):
-            if receiver.kwarg_unpacks or any(isinstance(arg, StarArg) for arg in receiver.args):
+            if receiver.kwarg_unpacks or any(
+                isinstance(arg, StarArg) for arg in receiver.args
+            ):
                 return None
             type_object = type_object_call_target(receiver.name, env)
             if type_object is None:
                 return None
-            class_names = type_object_constructible_class_names(receiver.name, type_object)
+            class_names = type_object_constructible_class_names(
+                receiver.name, type_object
+            )
             if len(class_names) != 1:
                 return None
             return class_names[0]
         if isinstance(receiver, Invoke):
-            if receiver.kwarg_unpacks or any(isinstance(arg, StarArg) for arg in receiver.args):
+            if receiver.kwarg_unpacks or any(
+                isinstance(arg, StarArg) for arg in receiver.args
+            ):
                 return None
-            type_object = static_expected_binding_value_for_expr(receiver.callable_expr, env)
+            type_object = static_expected_binding_value_for_expr(
+                receiver.callable_expr, env
+            )
             if type_object is None or not is_type_object_value(type_object):
                 return None
             class_names = type_object_constructible_class_names(

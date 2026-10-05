@@ -34,7 +34,9 @@ class _ExpectedMethodCallHost(Protocol):
     max_variant_members: int
     current_module: str | None = None
     type_resolver: TypeAliasResolver
-    _infer_expr_for_statement_with_expected: Callable[..., tuple[AbstractValue, TypeEnv]]
+    _infer_expr_for_statement_with_expected: Callable[
+        ..., tuple[AbstractValue, TypeEnv]
+    ]
     _infer_expr_for_statement: Callable[..., tuple[AbstractValue, TypeEnv]]
     _method_call_surface_receiver: Callable[..., AbstractValue]
     _method_expected_annotations: Callable[
@@ -153,7 +155,9 @@ class ExpectedMethodCallAnalysis:
         current = env
         receiver_expected = receiver_expected_annotation(expr, current, expected_return)
         if receiver_expected is not None:
-            receiver, current = infer_expr_with_expected(expr.receiver, current, receiver_expected)
+            receiver, current = infer_expr_with_expected(
+                expr.receiver, current, receiver_expected
+            )
         else:
             receiver, current = infer_expr(expr.receiver, current)
         call_receiver = surface_receiver(receiver, current, expr.method_name)
@@ -295,10 +299,14 @@ class ExpectedMethodCallAnalysis:
                 return None
             expected_members = TypeSet.from_iterable(annotation_members(expected))
             pattern = resolve_import_alias_type(
-                self.type_resolver.resolve(method.return_annotation, module=self.current_module)
+                self.type_resolver.resolve(
+                    method.return_annotation, module=self.current_module
+                )
             )
             bindings: dict[str, TypeSet] = {}
-            if not bind_generic_annotation(pattern, expected_members, type_params, bindings):
+            if not bind_generic_annotation(
+                pattern, expected_members, type_params, bindings
+            ):
                 return None
         except (TypeFlowError, ValueError):
             return None
@@ -312,7 +320,9 @@ class ExpectedMethodCallAnalysis:
         if len(storage_bindings) != len(class_def.type_params):
             return None
         try:
-            check_class_type_arg_bounds(class_def, storage_bindings, len(class_def.type_params))
+            check_class_type_arg_bounds(
+                class_def, storage_bindings, len(class_def.type_params)
+            )
         except TypeFlowError:
             return None
         return closed_class_value_name(
@@ -399,12 +409,16 @@ class ExpectedMethodCallAnalysis:
         if expr.method_name == "pop":
             return pop_expected(expected, projected_args, projected_kwargs, env)
         if expr.method_name in {"get", "setdefault"}:
-            return dict_value_method_expected(expected, projected_args, projected_kwargs, env)
+            return dict_value_method_expected(
+                expected, projected_args, projected_kwargs, env
+            )
         str_expected = str_method_expected(expr.method_name, expected)
         if str_expected is not None:
             return str_expected
         if expr.method_name in {"issubset", "issuperset", "isdisjoint"}:
-            return set_relation_expected(expected, projected_args, projected_kwargs, env)
+            return set_relation_expected(
+                expected, projected_args, projected_kwargs, env
+            )
         if expr.method_name in {
             "intersection_update",
             "difference_update",
@@ -527,7 +541,9 @@ class ExpectedMethodCallAnalysis:
             # 跨职责 host contract。
             self._expected_container_element_annotation  # pyright: ignore[reportPrivateUsage]
         )
-        element_expected = expected_container_element_annotation(expected, {TypeKind.SET})
+        element_expected = expected_container_element_annotation(
+            expected, {TypeKind.SET}
+        )
         if element_expected is None:
             return None
         return f"set[{element_expected}]"
@@ -613,7 +629,9 @@ class ExpectedMethodCallAnalysis:
             try:
                 element_types = element_types.join(
                     TypeSet.from_iterable(
-                        type_members_from_storage_type(iter_element_storage_type(source_value))
+                        type_members_from_storage_type(
+                            iter_element_storage_type(source_value)
+                        )
                     ),
                     max_members=self.max_variant_members,
                 )

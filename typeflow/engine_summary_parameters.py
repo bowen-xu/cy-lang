@@ -54,7 +54,9 @@ def prepare_summary_parameters(
             callbacks.check_assignable(param_annotation, arg)
             arg = callbacks.coerce_value_for_declared_storage(param_annotation, arg)
         object_placeholder_ids: frozenset[str] = (
-            frozenset({summary_param_object_id(key, index)}) if arg.object_ids else frozenset()
+            frozenset({summary_param_object_id(key, index)})
+            if arg.object_ids
+            else frozenset()
         )
         contained_placeholder_ids: frozenset[str] = (
             frozenset({summary_param_contained_object_id(key, index)})
@@ -83,7 +85,9 @@ def prepare_summary_parameters(
             param.name,
             arg,
             declared_type=param_annotation,
-            storage_type=param_annotation or arg.storage_type or arg.type_set.to_storage_type(),
+            storage_type=param_annotation
+            or arg.storage_type
+            or arg.type_set.to_storage_type(),
             scope="local",
         )
     return current

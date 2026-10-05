@@ -50,7 +50,9 @@ class _OperatorsHost(Protocol):
     _index_param_field_access_path: Callable[
         [Expr], tuple[Name | None, str | None, tuple[str, ...]]
     ]
-    _index_field_access_path: Callable[[Expr], tuple[Name | None, object, tuple[str, ...]]]
+    _index_field_access_path: Callable[
+        [Expr], tuple[Name | None, object, tuple[str, ...]]
+    ]
     _field_access_path: Callable[[Expr], tuple[Name | None, tuple[str, ...]]]
     _infer_membership_op: Callable[..., AbstractValue]
     _binop_result_type: Callable[[str, TypeKey, TypeKey], str | None]
@@ -87,9 +89,13 @@ class _OperatorsHost(Protocol):
         self, *args: object, **kwargs: object
     ) -> tuple[str, object] | None: ...
 
-    def _infer_list_concat_op(self, *args: object, **kwargs: object) -> AbstractValue | None: ...
+    def _infer_list_concat_op(
+        self, *args: object, **kwargs: object
+    ) -> AbstractValue | None: ...
 
-    def _infer_tuple_concat_op(self, *args: object, **kwargs: object) -> AbstractValue | None: ...
+    def _infer_tuple_concat_op(
+        self, *args: object, **kwargs: object
+    ) -> AbstractValue | None: ...
 
     def _static_tuple_search_entries_for_value(
         self, value: AbstractValue
@@ -103,7 +109,9 @@ class Operators:
 
     _next_container_site: int = 0
 
-    def _param_child_delete_path(self: _OperatorsHost, expr: Expr) -> tuple[object, ...] | None:
+    def _param_child_delete_path(
+        self: _OperatorsHost, expr: Expr
+    ) -> tuple[object, ...] | None:
         field_index_param_field_access_path = (
             # 跨职责 host contract。
             self._field_index_param_field_access_path  # pyright: ignore[reportPrivateUsage]
@@ -132,7 +140,12 @@ class Operators:
             root, container_path, index_param_name, field_path = (
                 field_index_param_field_access_path(expr)
             )
-            if root is not None and container_path and index_param_name is not None and field_path:
+            if (
+                root is not None
+                and container_path
+                and index_param_name is not None
+                and field_path
+            ):
                 index_marker = param_child_delete_index_marker(index_param_name)
                 if index_marker is not None:
                     return (
@@ -142,7 +155,9 @@ class Operators:
                         index_marker,
                         field_path,
                     )
-            root, container_path, index_value, field_path = field_index_field_access_path(expr)
+            root, container_path, index_value, field_path = (
+                field_index_field_access_path(expr)
+            )
             if root is not None and container_path and field_path:
                 return (
                     "field_index_field",
@@ -209,7 +224,9 @@ class Operators:
             # 跨职责 host contract。
             self._lambda_captures  # pyright: ignore[reportPrivateUsage]
         )
-        visited_callables = frozenset() if visited_callables is None else visited_callables
+        visited_callables = (
+            frozenset() if visited_callables is None else visited_callables
+        )
         visited_values = frozenset() if visited_values is None else visited_values
         value_id = id(value)
         if value_id in visited_values:
@@ -324,7 +341,9 @@ class Operators:
             for expanded_left_type in binop_candidate_types(left_type):
                 for right_type in right.type_set.members:
                     for expanded_right_type in binop_candidate_types(right_type):
-                        resolved = binop_result_type(op, expanded_left_type, expanded_right_type)
+                        resolved = binop_result_type(
+                            op, expanded_left_type, expanded_right_type
+                        )
                         if resolved is not None:
                             const_value = static_binop_const(
                                 op,
@@ -371,10 +390,14 @@ class Operators:
                         if overloaded is None:
                             invalid.append((expanded_left_type, expanded_right_type))
                         else:
-                            result = result.join(overloaded, max_members=self.max_variant_members)
+                            result = result.join(
+                                overloaded, max_members=self.max_variant_members
+                            )
         if invalid:
             pairs = ", ".join(f"{l} {op} {r}" for l, r in invalid)
-            raise TypeFlowError(f"operator '{op}' is not valid for possible type pair(s): {pairs}")
+            raise TypeFlowError(
+                f"operator '{op}' is not valid for possible type pair(s): {pairs}"
+            )
         if op in {"==", "!="}:
             compared = static_equality_result(left, None, right, None)
             if compared is not UNKNOWN_CONST:
@@ -422,7 +445,9 @@ class Operators:
         const_value = static_identity_result(left, right)
         if const_value is not UNKNOWN_CONST and op == "is not":
             const_value = not const_value
-        return AbstractValue.of_type("bool", const_value=const_value, origin=f"identity {op}")
+        return AbstractValue.of_type(
+            "bool", const_value=const_value, origin=f"identity {op}"
+        )
 
     def _static_identity_result(
         self: _OperatorsHost, left: AbstractValue, right: AbstractValue
@@ -452,7 +477,11 @@ class Operators:
         right_identity = static_reference_identity(right)
         if left_identity is not None and right_identity is not None:
             return left_identity == right_identity
-        if left.object_ids and right.object_ids and left.object_ids.isdisjoint(right.object_ids):
+        if (
+            left.object_ids
+            and right.object_ids
+            and left.object_ids.isdisjoint(right.object_ids)
+        ):
             return False
         return UNKNOWN_CONST
 
@@ -631,7 +660,9 @@ class Operators:
         )
         return replace(
             value,
-            const_value=tuple_const_from_values(entries) if entries is not None else UNKNOWN_CONST,
+            const_value=tuple_const_from_values(entries)
+            if entries is not None
+            else UNKNOWN_CONST,
         )
 
     def _static_tuple_search_entries_for_value(
@@ -648,7 +679,9 @@ class Operators:
             return None
         return static_tuple_search_entries(value, typ)
 
-    def _binop_candidate_types(self: _OperatorsHost, typ: TypeKey) -> tuple[TypeKey, ...]:
+    def _binop_candidate_types(
+        self: _OperatorsHost, typ: TypeKey
+    ) -> tuple[TypeKey, ...]:
         if typ.kind == TypeKind.VARIANT:
             return typ.args
         return (typ,)

@@ -89,7 +89,9 @@ class ClassInterfaceRelations:
         for base_name in class_def.bases:
             base = lookup_class_by_name(base_name, module=class_def.module)
             if base is None:
-                raise TypeFlowError(f"class '{class_def.name}' extends unknown base '{base_name}'")
+                raise TypeFlowError(
+                    f"class '{class_def.name}' extends unknown base '{base_name}'"
+                )
             result.extend(class_mro(base, (*stack, class_key)))
         deduped: list[ClassDef] = []
         seen: set[str] = set()
@@ -182,9 +184,9 @@ class ClassInterfaceRelations:
                 return True
             if not class_type_name_has_explicit_args(actual_name, actual_class):
                 return False
-            return class_type_surface_name(actual_name, actual_class) == class_type_surface_name(
-                expected_name, expected_class
-            )
+            return class_type_surface_name(
+                actual_name, actual_class
+            ) == class_type_surface_name(expected_name, expected_class)
         try:
             return type_identity_key(parse_type(actual_name)) == type_identity_key(
                 parse_type(expected_name)
@@ -224,7 +226,8 @@ class ClassInterfaceRelations:
         )
         canonical = canonical_class_value_name(class_name, class_def)
         return ("[" in canonical and canonical.endswith("]")) or (
-            "__" in canonical and class_type_base_matches(canonical.split("__", 1)[0], class_def)
+            "__" in canonical
+            and class_type_base_matches(canonical.split("__", 1)[0], class_def)
         )
 
     def _class_name_matches(
@@ -291,7 +294,9 @@ class ClassInterfaceRelations:
         result = [interface]
         for inherited in interface.bases:
             inherited_name, _ = interface_constraint(inherited)
-            inherited_interface = lookup_interface_by_name(inherited_name, module=interface.module)
+            inherited_interface = lookup_interface_by_name(
+                inherited_name, module=interface.module
+            )
             if inherited_interface is None:
                 raise TypeFlowError(
                     f"interface '{base_name}' extends unknown interface '{inherited}'"
@@ -338,7 +343,9 @@ class ClassInterfaceRelations:
         actual_base, _ = interface_constraint(actual_name)
         expected_base, _ = interface_constraint(expected_name)
         actual_interface = lookup_interface_by_name(actual_base, module=actual_module)
-        expected_interface = lookup_interface_by_name(expected_base, module=expected_module)
+        expected_interface = lookup_interface_by_name(
+            expected_base, module=expected_module
+        )
         if actual_interface is None or expected_interface is None:
             return False
         if actual_interface is expected_interface:
@@ -393,7 +400,9 @@ class ClassInterfaceRelations:
             return class_def
         return None
 
-    def _is_soft_interface_class(self: _ClassInterfaceRelationsHost, class_def: ClassDef) -> bool:
+    def _is_soft_interface_class(
+        self: _ClassInterfaceRelationsHost, class_def: ClassDef
+    ) -> bool:
         is_soft_interface_class = (
             # 跨职责 host contract。
             self._is_soft_interface_class  # pyright: ignore[reportPrivateUsage]
@@ -403,7 +412,8 @@ class ClassInterfaceRelations:
             self._class_mro  # pyright: ignore[reportPrivateUsage]
         )
         if any(
-            method.external and not method.name.startswith("__") for method in class_def.methods
+            method.external and not method.name.startswith("__")
+            for method in class_def.methods
         ):
             return True
         if class_def.fields:
@@ -509,7 +519,8 @@ class ClassInterfaceRelations:
             class_name=class_name,
         )
         return all(
-            actual_bindings.get(name) == expected for name, expected in required_bindings.items()
+            actual_bindings.get(name) == expected
+            for name, expected in required_bindings.items()
         )
 
     def _class_satisfies_interface(
@@ -584,7 +595,9 @@ class ClassInterfaceRelations:
             return class_satisfies_soft_interface(
                 class_def, soft_interface, interface_name, required_bindings
             )
-        if is_soft_interface_class(class_def) and class_name_matches(class_def, target_name):
+        if is_soft_interface_class(class_def) and class_name_matches(
+            class_def, target_name
+        ):
             return False
         if required_bindings:
             actual_bindings = class_associated_bindings_for_interface(
@@ -754,7 +767,9 @@ class ClassInterfaceRelations:
             interface_class.name,
             qualified_class_name(interface_class),
         }
-        for name, value in sorted(bindings.items(), key=lambda item: len(item[0]), reverse=True):
+        for name, value in sorted(
+            bindings.items(), key=lambda item: len(item[0]), reverse=True
+        ):
             for interface_ref in sorted(interface_refs, key=len, reverse=True):
                 result = result.replace(f"{interface_ref}.{name}", value)
             result = result.replace(f"Self.{name}", value)

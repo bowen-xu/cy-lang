@@ -6661,3 +6661,9 @@ type-object methods、initialization、summary、named call 或 callable/index �
 2026-10-05 PRE-001 tools callable-storage gate reason-comment batch：`tools/compiler_gate_steps/callable_storage_verify_01..11.py`
 统一 gate 跨对象 contract 的 pyright 原因注释位置，未引入动态访问或改变 gate 状态流。tools gate Ruff/BasedPyright `0/0/0`，
 相关 gate 精准回归 `9 passed / 52 subtests`；全仓 strict 发现由 `557` 降至 `506`。
+
+2026-10-05 PRE-001 TypeFlow deferred formatting closure：对剩余 TypeFlow 手写模块执行 Ruff 规范换行，并修复括号式
+host-contract 赋值在 BasedPyright 中的注释归属；未改变推导、effect、iterator、call、summary、ownership 或 ABI 语义。
+验证 compileall、Ruff、BasedPyright 均通过，TypeFlow 全量单元 `2129 passed / 383 subtests`；全仓 strict 最新快照为
+`497` 条发现，全部为 `line-too-long`。三大 composition root 完整 session/collaborator 迁移、`cyc/` 全量类型债务和
+PRE-013 最终门禁仍未完成。

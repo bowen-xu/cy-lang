@@ -197,10 +197,16 @@ def build_next_summary(
     next_summary.param_index_writes = write_state.next_param_index_writes
     next_summary.maybe_param_index_writes = write_state.next_maybe_param_index_writes
     next_summary.param_field_index_writes = write_state.next_param_field_index_writes
-    next_summary.maybe_param_field_index_writes = write_state.next_maybe_param_field_index_writes
+    next_summary.maybe_param_field_index_writes = (
+        write_state.next_maybe_param_field_index_writes
+    )
     next_summary.param_index_field_writes = write_state.next_param_index_field_writes
-    next_summary.maybe_param_index_field_writes = write_state.next_maybe_param_index_field_writes
-    next_summary.param_field_index_field_writes = write_state.next_param_field_index_field_writes
+    next_summary.maybe_param_index_field_writes = (
+        write_state.next_maybe_param_index_field_writes
+    )
+    next_summary.param_field_index_field_writes = (
+        write_state.next_param_field_index_field_writes
+    )
     next_summary.maybe_param_field_index_field_writes = (
         write_state.next_maybe_param_field_index_field_writes
     )
@@ -215,11 +221,17 @@ def build_next_summary(
     next_summary.param_index_deletes = delete_state.next_param_index_deletes
     next_summary.param_field_index_deletes = delete_state.next_param_field_index_deletes
     next_summary.param_index_field_deletes = delete_state.next_param_index_field_deletes
-    next_summary.param_field_index_field_deletes = delete_state.next_param_field_index_field_deletes
+    next_summary.param_field_index_field_deletes = (
+        delete_state.next_param_field_index_field_deletes
+    )
     next_summary.maybe_param_field_deletes = delete_state.next_maybe_param_field_deletes
     next_summary.maybe_param_index_deletes = delete_state.next_maybe_param_index_deletes
-    next_summary.maybe_param_field_index_deletes = delete_state.next_maybe_param_field_index_deletes
-    next_summary.maybe_param_index_field_deletes = delete_state.next_maybe_param_index_field_deletes
+    next_summary.maybe_param_field_index_deletes = (
+        delete_state.next_maybe_param_field_index_deletes
+    )
+    next_summary.maybe_param_index_field_deletes = (
+        delete_state.next_maybe_param_index_field_deletes
+    )
     next_summary.maybe_param_field_index_field_deletes = (
         delete_state.next_maybe_param_field_index_field_deletes
     )

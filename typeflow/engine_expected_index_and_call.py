@@ -35,7 +35,9 @@ from typeflow.types import TypeKey, TypeKind
 class _ExpectedIndexCallHost(Protocol):
     """expected index/call 分析所需的最小宿主协作契约。"""
 
-    _infer_expr_for_statement_with_expected: Callable[..., tuple[AbstractValue, TypeEnv]]
+    _infer_expr_for_statement_with_expected: Callable[
+        ..., tuple[AbstractValue, TypeEnv]
+    ]
     _infer_expr_for_statement: Callable[..., tuple[AbstractValue, TypeEnv]]
     _tuple_literal_from_values: Callable[..., AbstractValue]
     _list_literal_from_values: Callable[..., AbstractValue]
@@ -163,7 +165,9 @@ class ExpectedIndexCallAnalysis:
         element_values: list[AbstractValue] = []
         for index, element in enumerate(elements):
             if index == normalized:
-                element_value, current = infer_expr_with_expected(element, current, expected)
+                element_value, current = infer_expr_with_expected(
+                    element, current, expected
+                )
             else:
                 element_value, current = infer_expr_for_statement(element, current)
             element_values.append(element_value)
@@ -227,7 +231,9 @@ class ExpectedIndexCallAnalysis:
         slice_expr = static_slice_expr_for_expected_context(expr.index, env)
         if slice_expr is None:
             return None
-        selected = static_slice_selected_indices(len(expr.receiver.elements), slice_expr)
+        selected = static_slice_selected_indices(
+            len(expr.receiver.elements), slice_expr
+        )
         if selected is None:
             return None
         expected_by_index = static_slice_receiver_expected_annotations(
@@ -279,7 +285,9 @@ class ExpectedIndexCallAnalysis:
             value,
             type_set=expected_set,
             storage_type=expected_set.to_storage_type(),
-            current_type=next(iter(expected_set.members)) if expected_set.is_singleton else None,
+            current_type=next(iter(expected_set.members))
+            if expected_set.is_singleton
+            else None,
         )
 
     def _static_slice_expr_for_expected_context(
@@ -358,7 +366,8 @@ class ExpectedIndexCallAnalysis:
         if element_expected is None:
             return None
         return {
-            index: annotation for index, annotation in zip(selected, element_expected, strict=True)
+            index: annotation
+            for index, annotation in zip(selected, element_expected, strict=True)
         }
 
     def _infer_static_dict_index_access_for_statement_with_expected(
@@ -471,7 +480,9 @@ class ExpectedIndexCallAnalysis:
             # 跨职责 host contract。
             self._apply_constructor_effects  # pyright: ignore[reportPrivateUsage]
         )
-        positional_expected, keyword_expected = constructor_expected_annotations(expr, env)
+        positional_expected, keyword_expected = constructor_expected_annotations(
+            expr, env
+        )
         args, arg_exprs, kwargs, kwarg_exprs, current = infer_call_parts_for_statement(
             expr.args,
             expr.kwargs,
@@ -695,7 +706,9 @@ class ExpectedIndexCallAnalysis:
         type_object = type_object_call_target(name, env)
         if type_object is None:
             return None
-        return type_object_constructor_expr_for_expected_value(name, type_object, expected_return)
+        return type_object_constructor_expr_for_expected_value(
+            name, type_object, expected_return
+        )
 
     def _type_object_constructor_expr_for_expected_value(
         self: _ExpectedIndexCallHost,
@@ -714,4 +727,6 @@ class ExpectedIndexCallAnalysis:
         class_names = type_object_constructible_class_names(name, type_object)
         if len(class_names) != 1:
             return None
-        return new_object_expr_with_expected_class(NewObject(class_names[0]), expected_return)
+        return new_object_expr_with_expected_class(
+            NewObject(class_names[0]), expected_return
+        )

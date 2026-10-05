@@ -46,7 +46,8 @@ class EffectSet:
             escapes_params=self.escapes_params | other.escapes_params,
             consumes_params=self.consumes_params | other.consumes_params,
             deletes_params=self.deletes_params | other.deletes_params,
-            raises_stop_iteration=self.raises_stop_iteration or other.raises_stop_iteration,
+            raises_stop_iteration=self.raises_stop_iteration
+            or other.raises_stop_iteration,
         )
 
 
@@ -70,7 +71,9 @@ class FunctionDef:
     declared_return_param_field: tuple[int, str] | None = None
     declared_return_param_field_path: tuple[int, tuple[str, ...]] | None = None
     declared_return_param_field_index: tuple[int, tuple[str, ...], object] | None = None
-    declared_return_param_field_index_param: tuple[int, tuple[str, ...], int] | None = None
+    declared_return_param_field_index_param: tuple[int, tuple[str, ...], int] | None = (
+        None
+    )
     declared_return_param_field_index_param_field: (
         tuple[int, tuple[str, ...], int, tuple[str, ...]] | None
     ) = None
@@ -80,51 +83,69 @@ class FunctionDef:
     declared_return_param_contained_field: tuple[int, str] | None = None
     declared_return_param_index: tuple[int, object] | None = None
     declared_return_param_index_param: tuple[int, int] | None = None
-    declared_return_param_index_param_field: tuple[int, int, tuple[str, ...]] | None = None
+    declared_return_param_index_param_field: tuple[int, int, tuple[str, ...]] | None = (
+        None
+    )
     declared_return_param_index_field: tuple[int, object, tuple[str, ...]] | None = None
     declared_return_deref_param: int | None = None
-    declared_param_field_writes: dict[tuple[int, str], str] = field(default_factory=dict)
-    declared_maybe_param_field_writes: dict[tuple[int, str], str] = field(default_factory=dict)
-    declared_param_index_writes: dict[tuple[int, object], str] = field(default_factory=dict)
-    declared_maybe_param_index_writes: dict[tuple[int, object], str] = field(default_factory=dict)
-    declared_param_field_index_writes: dict[tuple[int, tuple[str, ...], object], str] = field(
+    declared_param_field_writes: dict[tuple[int, str], str] = field(
         default_factory=dict
     )
-    declared_maybe_param_field_index_writes: dict[tuple[int, tuple[str, ...], object], str] = field(
+    declared_maybe_param_field_writes: dict[tuple[int, str], str] = field(
         default_factory=dict
     )
-    declared_param_index_field_writes: dict[tuple[int, object, tuple[str, ...]], str] = field(
+    declared_param_index_writes: dict[tuple[int, object], str] = field(
         default_factory=dict
     )
-    declared_maybe_param_index_field_writes: dict[tuple[int, object, tuple[str, ...]], str] = field(
+    declared_maybe_param_index_writes: dict[tuple[int, object], str] = field(
         default_factory=dict
     )
+    declared_param_field_index_writes: dict[
+        tuple[int, tuple[str, ...], object], str
+    ] = field(default_factory=dict)
+    declared_maybe_param_field_index_writes: dict[
+        tuple[int, tuple[str, ...], object], str
+    ] = field(default_factory=dict)
+    declared_param_index_field_writes: dict[
+        tuple[int, object, tuple[str, ...]], str
+    ] = field(default_factory=dict)
+    declared_maybe_param_index_field_writes: dict[
+        tuple[int, object, tuple[str, ...]], str
+    ] = field(default_factory=dict)
     declared_param_field_index_field_writes: dict[
         tuple[int, tuple[str, ...], object, tuple[str, ...]], str
     ] = field(default_factory=dict)
     declared_maybe_param_field_index_field_writes: dict[
         tuple[int, tuple[str, ...], object, tuple[str, ...]], str
     ] = field(default_factory=dict)
-    declared_param_contained_field_writes: dict[tuple[int, str], str] = field(default_factory=dict)
+    declared_param_contained_field_writes: dict[tuple[int, str], str] = field(
+        default_factory=dict
+    )
     declared_maybe_param_contained_field_writes: dict[tuple[int, str], str] = field(
         default_factory=dict
     )
     declared_param_field_deletes: frozenset[tuple[int, tuple[str, ...]]] = frozenset()
     declared_param_index_deletes: frozenset[tuple[int, object]] = frozenset()
-    declared_param_field_index_deletes: frozenset[tuple[int, tuple[str, ...], object]] = frozenset()
-    declared_param_index_field_deletes: frozenset[tuple[int, object, tuple[str, ...]]] = frozenset()
+    declared_param_field_index_deletes: frozenset[
+        tuple[int, tuple[str, ...], object]
+    ] = frozenset()
+    declared_param_index_field_deletes: frozenset[
+        tuple[int, object, tuple[str, ...]]
+    ] = frozenset()
     declared_param_field_index_field_deletes: frozenset[
         tuple[int, tuple[str, ...], object, tuple[str, ...]]
     ] = frozenset()
     declared_maybe_param_deletes: frozenset[int] = frozenset()
-    declared_maybe_param_field_deletes: frozenset[tuple[int, tuple[str, ...]]] = frozenset()
+    declared_maybe_param_field_deletes: frozenset[tuple[int, tuple[str, ...]]] = (
+        frozenset()
+    )
     declared_maybe_param_index_deletes: frozenset[tuple[int, object]] = frozenset()
-    declared_maybe_param_field_index_deletes: frozenset[tuple[int, tuple[str, ...], object]] = (
-        frozenset()
-    )
-    declared_maybe_param_index_field_deletes: frozenset[tuple[int, object, tuple[str, ...]]] = (
-        frozenset()
-    )
+    declared_maybe_param_field_index_deletes: frozenset[
+        tuple[int, tuple[str, ...], object]
+    ] = frozenset()
+    declared_maybe_param_index_field_deletes: frozenset[
+        tuple[int, object, tuple[str, ...]]
+    ] = frozenset()
     declared_maybe_param_field_index_field_deletes: frozenset[
         tuple[int, tuple[str, ...], object, tuple[str, ...]]
     ] = frozenset()
@@ -226,9 +247,9 @@ class FunctionSummary:
     return_param_field_index_param_field: (
         tuple[int, tuple[str, ...], int, tuple[str, ...]] | None
     ) = None
-    return_param_field_index_field: tuple[int, tuple[str, ...], object, tuple[str, ...]] | None = (
-        None
-    )
+    return_param_field_index_field: (
+        tuple[int, tuple[str, ...], object, tuple[str, ...]] | None
+    ) = None
     return_param_contained_field: tuple[int, str] | None = None
     return_param_index: tuple[int, object] | None = None
     return_param_index_param: tuple[int, int] | None = None
@@ -240,47 +261,69 @@ class FunctionSummary:
     global_writes: dict[str, BindingFact] = field(default_factory=dict)
     maybe_global_writes: dict[str, BindingFact] = field(default_factory=dict)
     captured_writes: dict[str, BindingFact] = field(default_factory=dict)
-    param_field_writes: dict[tuple[int, str], AbstractValue] = field(default_factory=dict)
-    maybe_param_field_writes: dict[tuple[int, str], AbstractValue] = field(default_factory=dict)
-    param_index_writes: dict[tuple[int, object], AbstractValue] = field(default_factory=dict)
-    maybe_param_index_writes: dict[tuple[int, object], AbstractValue] = field(default_factory=dict)
-    param_field_index_writes: dict[tuple[int, tuple[str, ...], object], AbstractValue] = field(
+    param_field_writes: dict[tuple[int, str], AbstractValue] = field(
         default_factory=dict
     )
-    maybe_param_field_index_writes: dict[tuple[int, tuple[str, ...], object], AbstractValue] = (
-        field(default_factory=dict)
-    )
-    param_index_field_writes: dict[tuple[int, object, tuple[str, ...]], AbstractValue] = field(
+    maybe_param_field_writes: dict[tuple[int, str], AbstractValue] = field(
         default_factory=dict
     )
-    maybe_param_index_field_writes: dict[tuple[int, object, tuple[str, ...]], AbstractValue] = (
-        field(default_factory=dict)
+    param_index_writes: dict[tuple[int, object], AbstractValue] = field(
+        default_factory=dict
     )
+    maybe_param_index_writes: dict[tuple[int, object], AbstractValue] = field(
+        default_factory=dict
+    )
+    param_field_index_writes: dict[
+        tuple[int, tuple[str, ...], object], AbstractValue
+    ] = field(default_factory=dict)
+    maybe_param_field_index_writes: dict[
+        tuple[int, tuple[str, ...], object], AbstractValue
+    ] = field(default_factory=dict)
+    param_index_field_writes: dict[
+        tuple[int, object, tuple[str, ...]], AbstractValue
+    ] = field(default_factory=dict)
+    maybe_param_index_field_writes: dict[
+        tuple[int, object, tuple[str, ...]], AbstractValue
+    ] = field(default_factory=dict)
     param_field_index_field_writes: dict[
         tuple[int, tuple[str, ...], object, tuple[str, ...]], AbstractValue
     ] = field(default_factory=dict)
     maybe_param_field_index_field_writes: dict[
         tuple[int, tuple[str, ...], object, tuple[str, ...]], AbstractValue
     ] = field(default_factory=dict)
-    param_contained_field_writes: dict[tuple[int, str], AbstractValue] = field(default_factory=dict)
+    param_contained_field_writes: dict[tuple[int, str], AbstractValue] = field(
+        default_factory=dict
+    )
     maybe_param_contained_field_writes: dict[tuple[int, str], AbstractValue] = field(
         default_factory=dict
     )
-    return_field_writes: dict[tuple[str, str], AbstractValue] = field(default_factory=dict)
-    maybe_return_field_writes: dict[tuple[str, str], AbstractValue] = field(default_factory=dict)
+    return_field_writes: dict[tuple[str, str], AbstractValue] = field(
+        default_factory=dict
+    )
+    maybe_return_field_writes: dict[tuple[str, str], AbstractValue] = field(
+        default_factory=dict
+    )
     param_deletes: frozenset[int] = frozenset()
     maybe_param_deletes: frozenset[int] = frozenset()
     param_field_deletes: frozenset[tuple[int, tuple[str, ...]]] = frozenset()
     param_index_deletes: frozenset[tuple[int, object]] = frozenset()
-    param_field_index_deletes: frozenset[tuple[int, tuple[str, ...], object]] = frozenset()
-    param_index_field_deletes: frozenset[tuple[int, object, tuple[str, ...]]] = frozenset()
+    param_field_index_deletes: frozenset[tuple[int, tuple[str, ...], object]] = (
+        frozenset()
+    )
+    param_index_field_deletes: frozenset[tuple[int, object, tuple[str, ...]]] = (
+        frozenset()
+    )
     param_field_index_field_deletes: frozenset[
         tuple[int, tuple[str, ...], object, tuple[str, ...]]
     ] = frozenset()
     maybe_param_field_deletes: frozenset[tuple[int, tuple[str, ...]]] = frozenset()
     maybe_param_index_deletes: frozenset[tuple[int, object]] = frozenset()
-    maybe_param_field_index_deletes: frozenset[tuple[int, tuple[str, ...], object]] = frozenset()
-    maybe_param_index_field_deletes: frozenset[tuple[int, object, tuple[str, ...]]] = frozenset()
+    maybe_param_field_index_deletes: frozenset[tuple[int, tuple[str, ...], object]] = (
+        frozenset()
+    )
+    maybe_param_index_field_deletes: frozenset[tuple[int, object, tuple[str, ...]]] = (
+        frozenset()
+    )
     maybe_param_field_index_field_deletes: frozenset[
         tuple[int, tuple[str, ...], object, tuple[str, ...]]
     ] = frozenset()

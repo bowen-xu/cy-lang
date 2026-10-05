@@ -42,7 +42,9 @@ def map_summary_object_ids(
                 changed = True
                 break
         if not mapped:
-            mapped_ids.add(summary_return_object_id(key, materialization_site, object_id))
+            mapped_ids.add(
+                summary_return_object_id(key, materialization_site, object_id)
+            )
             changed = True
     for object_id in value.contained_object_ids:
         mapped = False

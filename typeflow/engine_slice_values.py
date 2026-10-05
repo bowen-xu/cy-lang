@@ -58,7 +58,9 @@ class _SliceValuesHost(Protocol):
     _apply_summary_effects: Callable[..., TypeEnv]
     _container_site_id: Callable[[Expr | None, str], str]
     _static_list_entries: Callable[[AbstractValue], tuple[AbstractValue, ...] | None]
-    _static_list_prefix_entries: Callable[[AbstractValue], tuple[AbstractValue, ...] | None]
+    _static_list_prefix_entries: Callable[
+        [AbstractValue], tuple[AbstractValue, ...] | None
+    ]
     _values_local_ref_targets: Callable[[tuple[AbstractValue, ...]], frozenset[str]]
     _values_contained_object_ids: Callable[[tuple[AbstractValue, ...]], frozenset[str]]
     _list_prefix_const_preserving_tail: Callable[..., object]
@@ -103,7 +105,9 @@ def _apply_protocol_setitem_stop_effects(
     receiver_type: TypeKey,
     dispatch_classes_for_type: Callable[..., tuple[ClassDef, ...]],
     lookup_methods: Callable[..., tuple[FunctionDef, ...]],
-    prepare_method_call: Callable[..., tuple[FunctionDef, AbstractValue, list[AbstractValue]] | None],
+    prepare_method_call: Callable[
+        ..., tuple[FunctionDef, AbstractValue, list[AbstractValue]] | None
+    ],
     function_may_raise_stop_iteration: Callable[..., bool],
     apply_protocol_effects: Callable[..., TypeEnv],
 ) -> TypeEnv:
@@ -318,23 +322,30 @@ class SliceValues:
             TypeKind.DICT,
         }
 
-    def _read_sequence_item_value(self: _SliceValuesHost, value: AbstractValue) -> AbstractValue:
+    def _read_sequence_item_value(
+        self: _SliceValuesHost, value: AbstractValue
+    ) -> AbstractValue:
         if value.type_set.is_top:
             return AbstractValue.unknown(origin="sequence __getitem__")
         read_set = TypeSet.bottom()
         saw_ref_like = False
         for member in value.type_set.members:
             if (
-                member.kind in {TypeKind.REF, TypeKind.CREF, TypeKind.VREF, TypeKind.UREF}
+                member.kind
+                in {TypeKind.REF, TypeKind.CREF, TypeKind.VREF, TypeKind.UREF}
                 and member.args
             ):
                 saw_ref_like = True
                 read_set = read_set.join(
-                    TypeSet.from_iterable(type_members_from_storage_type(member.args[0])),
+                    TypeSet.from_iterable(
+                        type_members_from_storage_type(member.args[0])
+                    ),
                     max_members=self.max_variant_members,
                 )
             else:
-                read_set = read_set.join(TypeSet.of(member), max_members=self.max_variant_members)
+                read_set = read_set.join(
+                    TypeSet.of(member), max_members=self.max_variant_members
+                )
         if not saw_ref_like:
             return value.with_type_set(read_set, origin="sequence __getitem__")
         return AbstractValue.from_type_set(read_set, origin="sequence __getitem__")
@@ -507,7 +518,9 @@ class SliceValues:
                         sliced_storage_type,
                         object_ids=(container_site_id(access_expr, "list"),),
                         local_ref_targets=values_local_ref_targets(sliced_entries),
-                        contained_object_ids=values_contained_object_ids(sliced_entries),
+                        contained_object_ids=values_contained_object_ids(
+                            sliced_entries
+                        ),
                         const_value=sliced_entries,
                         origin="index",
                     )
@@ -524,7 +537,8 @@ class SliceValues:
                                 )
                             sliced_element_storage = (
                                 "unknown"
-                                if sliced_element_set.is_bottom or sliced_element_set.is_top
+                                if sliced_element_set.is_bottom
+                                or sliced_element_set.is_top
                                 else sliced_element_set.to_storage_type()
                             )
                             sliced_storage_type = f"list[{sliced_element_storage}]"
@@ -536,7 +550,9 @@ class SliceValues:
                             const_value=selected,
                             origin="index",
                         )
-                    selected_prefix = list_prefix_static_slice_prefix_entries(prefix, slice_expr)
+                    selected_prefix = list_prefix_static_slice_prefix_entries(
+                        prefix, slice_expr
+                    )
                     if selected_prefix is not None:
                         return AbstractValue.of_type(
                             storage_type,
@@ -557,7 +573,9 @@ class SliceValues:
                     return AbstractValue.of_type(
                         storage_type,
                         local_ref_targets=values_local_ref_targets(sliced_entries),
-                        contained_object_ids=values_contained_object_ids(sliced_entries),
+                        contained_object_ids=values_contained_object_ids(
+                            sliced_entries
+                        ),
                         const_value=tuple_const_from_values(sliced_entries),
                         origin="index",
                     )
@@ -565,7 +583,9 @@ class SliceValues:
                 if isinstance(const_tuple, tuple):
                     return AbstractValue.of_type(
                         storage_type,
-                        const_value=tuple(cast(tuple[object, ...], const_tuple)[selection]),
+                        const_value=tuple(
+                            cast(tuple[object, ...], const_tuple)[selection]
+                        ),
                         origin="index",
                     )
         object_ids: tuple[str, ...] = ()

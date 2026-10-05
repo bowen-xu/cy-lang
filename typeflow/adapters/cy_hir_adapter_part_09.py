@@ -55,11 +55,18 @@ class CyHIRAdapterPart09(  # pyright: ignore[reportImplicitAbstractClass]
             class_name = self._class_alias_name(node.callee)
             if class_name is not None:
                 return NewObject(class_name, args, kwargs, kwarg_unpacks)
-            if node.callee.name == "type" and len(args) == 1 and not kwargs and not kwarg_unpacks:
+            if (
+                node.callee.name == "type"
+                and len(args) == 1
+                and not kwargs
+                and not kwarg_unpacks
+            ):
                 return TypeOf(args[0])
             type_object_name = self._type_object_name_ref_target(node.callee)
             if type_object_name is not None:
-                return Invoke(TypeLiteral(type_object_name), args, kwargs, kwarg_unpacks)
+                return Invoke(
+                    TypeLiteral(type_object_name), args, kwargs, kwarg_unpacks
+                )
             if self._is_captured_function_alias_call(node.callee):
                 return Invoke(Name(node.callee.name), args, kwargs, kwarg_unpacks)
             if self._is_local_function_name(node.callee):
@@ -69,12 +76,16 @@ class CyHIRAdapterPart09(  # pyright: ignore[reportImplicitAbstractClass]
                 return Call(resolved_call_name, args, kwargs, kwarg_unpacks)
             if self._is_callable_value_name(node.callee):
                 return Invoke(Name(node.callee.name), args, kwargs, kwarg_unpacks)
-            return Call(self._call_function_name(node.callee), args, kwargs, kwarg_unpacks)
+            return Call(
+                self._call_function_name(node.callee), args, kwargs, kwarg_unpacks
+            )
         if isinstance(node.callee, cy.HirAttr):
             module_call_name = self._module_attr_call_name(node.callee)
             if module_call_name is not None:
                 return Call(module_call_name, args, kwargs, kwarg_unpacks)
-            if isinstance(optional_attribute(node.callee, "resolved_type"), cy.HirFuncType):
+            if isinstance(
+                optional_attribute(node.callee, "resolved_type"), cy.HirFuncType
+            ):
                 return Invoke(
                     FieldAccess(self.adapt_expr(node.callee.obj), node.callee.name),
                     args,
@@ -117,10 +128,16 @@ class CyHIRAdapterPart09(  # pyright: ignore[reportImplicitAbstractClass]
         return node.name
 
     @override
-    def _resolved_call_function_name(self: _CyHIRAdapterHost, node: object) -> str | None:
-        if not isinstance(node, cy.HirCall) or not isinstance(node.callee, cy.HirNameRef):
+    def _resolved_call_function_name(
+        self: _CyHIRAdapterHost, node: object
+    ) -> str | None:
+        if not isinstance(node, cy.HirCall) or not isinstance(
+            node.callee, cy.HirNameRef
+        ):
             return None
-        if not isinstance(optional_attribute(node.callee, "resolved_def"), cy.HirFunction):
+        if not isinstance(
+            optional_attribute(node.callee, "resolved_def"), cy.HirFunction
+        ):
             return None
         resolved = optional_attribute(node, "resolved_func")
         if not isinstance(resolved, cy.HirFunction):
@@ -131,7 +148,9 @@ class CyHIRAdapterPart09(  # pyright: ignore[reportImplicitAbstractClass]
         return resolved.name
 
     @override
-    def _imported_dependency_function_name(self: _CyHIRAdapterHost, function: object) -> str | None:
+    def _imported_dependency_function_name(
+        self: _CyHIRAdapterHost, function: object
+    ) -> str | None:
         if not isinstance(function, cy.HirFunction):
             return None
         if not function.provenance.imported_dependency:
@@ -149,7 +168,9 @@ class CyHIRAdapterPart09(  # pyright: ignore[reportImplicitAbstractClass]
         return f"{module_name}.{source_name}"
 
     @override
-    def _type_object_name_ref_target(self: _CyHIRAdapterHost, node: object) -> str | None:
+    def _type_object_name_ref_target(
+        self: _CyHIRAdapterHost, node: object
+    ) -> str | None:
         if not isinstance(node, cy.HirNameRef):
             return None
         resolved = optional_attribute(node, "resolved_def")
@@ -174,7 +195,12 @@ class CyHIRAdapterPart09(  # pyright: ignore[reportImplicitAbstractClass]
 
     @override
     def _is_ref_like_load_call(self: _CyHIRAdapterHost, node: object) -> bool:
-        if not isinstance(node, cy.HirCall) or node.args or node.kwargs or node.kw_unpack_args:
+        if (
+            not isinstance(node, cy.HirCall)
+            or node.args
+            or node.kwargs
+            or node.kw_unpack_args
+        ):
             return False
         return isinstance(
             optional_attribute(node.callee, "resolved_type"),
@@ -216,7 +242,9 @@ class CyHIRAdapterPart09(  # pyright: ignore[reportImplicitAbstractClass]
         )
 
     @override
-    def _function_value_expr(self: _CyHIRAdapterHost, node: object) -> LocalFunctionExpr | None:
+    def _function_value_expr(
+        self: _CyHIRAdapterHost, node: object
+    ) -> LocalFunctionExpr | None:
         if not isinstance(node, cy.HirNameRef):
             return None
         target = node.resolved_def
@@ -257,7 +285,10 @@ class CyHIRAdapterPart09(  # pyright: ignore[reportImplicitAbstractClass]
             return False
         if node.name != "__name__":
             return False
-        return isinstance(node.initializer, cy.HirLiteral) and node.initializer.kind == "str"
+        return (
+            isinstance(node.initializer, cy.HirLiteral)
+            and node.initializer.kind == "str"
+        )
 
     @override
     def _push_alias_scope(self: _CyHIRAdapterHost, nodes: Sequence[object]) -> None:
@@ -273,7 +304,9 @@ class CyHIRAdapterPart09(  # pyright: ignore[reportImplicitAbstractClass]
                 continue
             class_alias = node.class_alias_target
             if isinstance(class_alias, cy.HirClass):
-                class_aliases[node.name] = self._resolve_local_type_name(class_alias.name)
+                class_aliases[node.name] = self._resolve_local_type_name(
+                    class_alias.name
+                )
             type_alias = self._type_alias_target(node)
             if type_alias is not None:
                 type_aliases[node.name] = type_alias
@@ -305,7 +338,9 @@ class CyHIRAdapterPart09(  # pyright: ignore[reportImplicitAbstractClass]
         return name
 
     @override
-    def _adapt_call_args(self: _CyHIRAdapterHost, args: Sequence[object]) -> tuple[Expr, ...]:
+    def _adapt_call_args(
+        self: _CyHIRAdapterHost, args: Sequence[object]
+    ) -> tuple[Expr, ...]:
         adapted: list[Expr] = []
         for arg in args:
             if isinstance(arg, cy.HirStarArg):

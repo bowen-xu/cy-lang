@@ -55,7 +55,11 @@ def semantic_hir_module_functions(
         typed_decl = cast(HIRFunctionContract, decl)
         function_name = typed_decl.source_name or typed_decl.name
         actual_name = typed_decl.name or function_name
-        if wanted is not None and function_name not in wanted and actual_name not in wanted:
+        if (
+            wanted is not None
+            and function_name not in wanted
+            and actual_name not in wanted
+        ):
             continue
         matched.add(function_name)
         matched.add(actual_name)
@@ -147,11 +151,15 @@ def semantic_hir_return_statements(statements: Iterable[object]) -> tuple[object
                 returns.extend(semantic_hir_return_statements(body))
             returns.extend(semantic_hir_return_statements(typed_stmt.else_body or ()))
         elif kind in {"HirWhile", "HirFor"}:
-            returns.extend(semantic_hir_return_statements(cast(HIRLoopContract, stmt).body))
+            returns.extend(
+                semantic_hir_return_statements(cast(HIRLoopContract, stmt).body)
+            )
         elif kind == "HirMatch":
             for case in cast(HIRMatchContract, stmt).cases:
                 returns.extend(
-                    semantic_hir_return_statements(cast(HIRMatchCaseContract, case).body)
+                    semantic_hir_return_statements(
+                        cast(HIRMatchCaseContract, case).body
+                    )
                 )
         elif kind == "HirTry":
             typed_stmt = cast(HIRTryContract, stmt)
@@ -162,7 +170,9 @@ def semantic_hir_return_statements(statements: Iterable[object]) -> tuple[object
     return tuple(returns)
 
 
-def last_semantic_hir_return(function: object, *, require_resolved: bool = False) -> object:
+def last_semantic_hir_return(
+    function: object, *, require_resolved: bool = False
+) -> object:
     """返回函数最后一个可用的语义 HIR 返回语句。"""
     typed_function = cast(HIRFunctionContract, function)
     returns = semantic_hir_return_statements(typed_function.body)
@@ -175,7 +185,9 @@ def last_semantic_hir_return(function: object, *, require_resolved: bool = False
         )
     if not returns:
         name = typed_function.name
-        suffix = " resolved return expressions" if require_resolved else " return statements"
+        suffix = (
+            " resolved return expressions" if require_resolved else " return statements"
+        )
         raise ValueError(f"function {name} has no{suffix}")
     return returns[-1]
 
@@ -264,7 +276,9 @@ def _semantic_hir_function_initial_env(
             function_param.annotation,
             param_ref_targets=(
                 (function_param.name,)
-                if _semantic_hir_param_annotation_is_ref_boundary(function_param.annotation)
+                if _semantic_hir_param_annotation_is_ref_boundary(
+                    function_param.annotation
+                )
                 else ()
             ),
             origin=origin,
@@ -352,11 +366,17 @@ def analyze_semantic_hir_function_with_typeflow(
         modules=tuple(typed_adapter.adapt_module(item) for item in modules),
         classes=(
             *tuple(builtin_classes),
-            *(class_def for item in modules for class_def in typed_adapter.adapt_classes(item)),
+            *(
+                class_def
+                for item in modules
+                for class_def in typed_adapter.adapt_classes(item)
+            ),
         ),
         functions=tuple(builtin_functions),
         interfaces=tuple(
-            interface for item in modules for interface in typed_adapter.adapt_protocols(item)
+            interface
+            for item in modules
+            for interface in typed_adapter.adapt_protocols(item)
         ),
     )
     return engine.analyze_module(

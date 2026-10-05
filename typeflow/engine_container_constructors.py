@@ -56,17 +56,27 @@ class _ContainerConstructorsHost(Protocol):
     _check_hashable_type: Callable[..., None]
     _static_dict_entries: Callable[..., tuple[tuple[object, AbstractValue], ...] | None]
     _dict_constructor_pair_type: Callable[..., tuple[TypeKey, TypeKey] | None]
-    _static_dict_constructor_entries: Callable[..., tuple[tuple[object, AbstractValue], ...] | None]
+    _static_dict_constructor_entries: Callable[
+        ..., tuple[tuple[object, AbstractValue], ...] | None
+    ]
     _static_dict_prefix_update_entries: Callable[
         ..., tuple[tuple[object, AbstractValue], ...] | None
     ]
     _dict_update_source_key_value_types: Callable[..., tuple[TypeKey, TypeKey] | None]
-    _static_dict_dynamic_update_entry: Callable[..., tuple[object, AbstractValue] | None]
+    _static_dict_dynamic_update_entry: Callable[
+        ..., tuple[object, AbstractValue] | None
+    ]
     _static_dict_dynamic_key_cannot_match: Callable[..., bool]
     _infer_container_constructor_call: Callable[..., AbstractValue]
-    _dynamic_tuple_entries_from_sized_iterable: Callable[..., tuple[AbstractValue, ...] | None]
-    _dynamic_entries_from_sized_iterable: Callable[..., tuple[AbstractValue, ...] | None]
-    _static_or_dynamic_sized_iterable_entries: Callable[..., tuple[AbstractValue, ...] | None]
+    _dynamic_tuple_entries_from_sized_iterable: Callable[
+        ..., tuple[AbstractValue, ...] | None
+    ]
+    _dynamic_entries_from_sized_iterable: Callable[
+        ..., tuple[AbstractValue, ...] | None
+    ]
+    _static_or_dynamic_sized_iterable_entries: Callable[
+        ..., tuple[AbstractValue, ...] | None
+    ]
     _container_constructor_element_storage: Callable[..., str]
     _infer_dict_constructor_call: Callable[..., AbstractValue]
     _infer_multi_source_dict_constructor_call: Callable[..., AbstractValue]
@@ -238,7 +248,9 @@ def _infer_list_or_set_constructor(
             origin=f"{name} constructor",
         )
     element_set = iter_element_type_set(args[0])
-    element_storage_type = container_constructor_element_storage(name, args[0], element_set)
+    element_storage_type = container_constructor_element_storage(
+        name, args[0], element_set
+    )
     if name == "set":
         check_hashable_type_set(
             TypeSet.from_iterable(type_members_from_storage_type(element_storage_type)),
@@ -254,7 +266,9 @@ def _infer_list_or_set_constructor(
     entries = static_iterable_entries(args[0])
     if entries is None:
         if name == "list":
-            dynamic_result = _materialize_dynamic_list_constructor(host, args[0], result)
+            dynamic_result = _materialize_dynamic_list_constructor(
+                host, args[0], result
+            )
             if dynamic_result is not None:
                 return dynamic_result
         if name == "set":
@@ -350,7 +364,9 @@ def _merge_multi_source_dict_source(
             source_key_set = TypeSet.of("unknown")
             source_value_set = TypeSet.of("unknown")
         else:
-            raise TypeFlowError("dict(...) expects a dict or iterable of key/value pairs")
+            raise TypeFlowError(
+                "dict(...) expects a dict or iterable of key/value pairs"
+            )
     state.key_set = state.key_set.join(
         source_key_set, max_members=host.max_variant_members
     )
@@ -381,7 +397,9 @@ def _merge_multi_source_dict_source(
             return
         entries = (dynamic_entry,)
     state.local_ref_targets |= values_local_ref_targets(value for _, value in entries)
-    state.contained_object_ids |= values_contained_object_ids(value for _, value in entries)
+    state.contained_object_ids |= values_contained_object_ids(
+        value for _, value in entries
+    )
     merged_entries = state.static_entries
     for key, value in entries:
         if is_dynamic_dict_key_marker(key):
@@ -392,7 +410,9 @@ def _merge_multi_source_dict_source(
             if not static_dict_dynamic_key_cannot_match(merged_entries, key_value):
                 state.static_known = False
                 return
-            merged_entries = normalize_static_dict_entries((*merged_entries, (key, value)))
+            merged_entries = normalize_static_dict_entries(
+                (*merged_entries, (key, value))
+            )
             continue
         merged_entries = tuple(
             (existing_key, existing_value)
@@ -510,9 +530,15 @@ class ContainerConstructors:
         for member in source.type_set.members:
             if member.kind == TypeKind.TUPLE:
                 continue
-            if member.kind == TypeKind.ARRAY and static_len_value(source, member) is not None:
+            if (
+                member.kind == TypeKind.ARRAY
+                and static_len_value(source, member) is not None
+            ):
                 continue
-            if member.kind == TypeKind.ITER and static_iter_len_value(source) is not None:
+            if (
+                member.kind == TypeKind.ITER
+                and static_iter_len_value(source) is not None
+            ):
                 continue
             return False
         return True
@@ -620,8 +646,9 @@ class ContainerConstructors:
                     )
                 contained_object_ids = source.contained_object_ids
                 if entries is not None:
-                    contained_object_ids = contained_object_ids | values_contained_object_ids(
-                        value for _, value in entries
+                    contained_object_ids = (
+                        contained_object_ids
+                        | values_contained_object_ids(value for _, value in entries)
                     )
                 result = result.join(
                     AbstractValue.of_type(
@@ -640,7 +667,9 @@ class ContainerConstructors:
                 continue
             handled = True
             key_type, value_type = pair_type
-            key_type, value_type = dict_constructor_storage_types(source, key_type, value_type)
+            key_type, value_type = dict_constructor_storage_types(
+                source, key_type, value_type
+            )
             check_hashable_type(key_type, "dict key")
             value = AbstractValue.of_type(
                 f"dict[{key_type}, {value_type}]",
@@ -689,8 +718,16 @@ class ContainerConstructors:
         )
         for source in args:
             _merge_multi_source_dict_source(self, state, source)
-        key_type = state.key_set.to_storage_type() if not state.key_set.is_bottom else "unknown"
-        value_type = state.value_set.to_storage_type() if not state.value_set.is_bottom else "unknown"
+        key_type = (
+            state.key_set.to_storage_type()
+            if not state.key_set.is_bottom
+            else "unknown"
+        )
+        value_type = (
+            state.value_set.to_storage_type()
+            if not state.value_set.is_bottom
+            else "unknown"
+        )
         return AbstractValue.of_type(
             f"dict[{key_type}, {value_type}]",
             object_ids=object_ids,

@@ -36,7 +36,9 @@ class _SummaryEffectBindingHost(Protocol):
     _summary_effect_index_value: Callable[
         [FunctionSummary, object, list[AbstractValue]], AbstractValue
     ]
-    _existing_static_index_fact: Callable[[AbstractValue, AbstractValue], AbstractValue | None]
+    _existing_static_index_fact: Callable[
+        [AbstractValue, AbstractValue], AbstractValue | None
+    ]
     _update_static_index_fact: Callable[..., TypeEnv]
     _summary_effect_index_is_unknown: Callable[[AbstractValue], bool]
     _mark_possible_index_values_maybe_deleted: Callable[..., TypeEnv]
@@ -105,7 +107,9 @@ class SummaryEffectBindingPhase:
         lookup_env: TypeEnv,
     ) -> TypeEnv:
         """应用 summary 的 maybe-deleted field/index facts。"""
-        return apply_summary_maybe_deletes(self, summary, args, env, lookup_env=lookup_env)
+        return apply_summary_maybe_deletes(
+            self, summary, args, env, lookup_env=lookup_env
+        )
 
     def _apply_summary_direct_binding_writes(
         self: _SummaryEffectBindingHost,

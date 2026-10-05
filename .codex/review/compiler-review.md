@@ -4302,3 +4302,11 @@ contract 位置；未改变推导、effect、iterator、call 或 summary 语义�
 
 `callable_storage_verify_01..11.py` 统一 gate 跨对象 contract 的 pyright 原因注释位置，未引入动态访问或改变 gate 状态流。
 tools gate Ruff/BasedPyright `0/0/0`，相关 gate 精准回归 `9 passed / 52 subtests`；全仓 strict 发现降至 `506`。
+
+### 2026-10-05 PRE-001 TypeFlow deferred formatting closure
+
+对剩余 TypeFlow 手写模块执行 Ruff 规范换行，并将括号式 host-contract 赋值的 `reportPrivateUsage` 忽略保持在实际属性
+行；未改变推导、effect、iterator、call、summary、ownership 或 ABI 语义。验证 compileall、Ruff、BasedPyright
+`0 errors / 0 warnings / 0 notes`，TypeFlow 全量单元 `2129 passed / 383 subtests`；全仓 strict 最新快照为 `497` 条，
+全部是 `line-too-long`。三大 composition root 完整 session/collaborator 迁移、`cyc/` 全量类型债务和 PRE-013 最终门禁
+仍未完成。

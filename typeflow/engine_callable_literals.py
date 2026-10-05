@@ -68,7 +68,9 @@ class _CallableLiteralsHost(Protocol):
 
     def _lambda_capture_names(self, expr: LambdaExpr) -> frozenset[str]: ...
 
-    def _local_function_capture_names(self, expr: LocalFunctionExpr) -> frozenset[str]: ...
+    def _local_function_capture_names(
+        self, expr: LocalFunctionExpr
+    ) -> frozenset[str]: ...
 
     def _lambda_local_capture_targets(
         self,
@@ -104,7 +106,9 @@ class CallableLiterals:
             return frozenset()
         return values_contained_object_ids((value for _, value in entries), env)
 
-    def _value_needs_static_tuple_fact(self: _CallableLiteralsHost, value: AbstractValue) -> bool:
+    def _value_needs_static_tuple_fact(
+        self: _CallableLiteralsHost, value: AbstractValue
+    ) -> bool:
         return bool(
             value.object_ids
             or value.contained_object_ids
@@ -214,7 +218,9 @@ class CallableLiterals:
         lambda_defs[callable_id] = (function, env)
         captures = lambda_capture_names(expr)
         lambda_captures[callable_id] = captures
-        param_types = [resolve_annotation(param.annotation) or "unknown" for param in params]
+        param_types = [
+            resolve_annotation(param.annotation) or "unknown" for param in params
+        ]
         return_type = resolve_annotation(return_annotation) or "unknown"
         storage = f"callable[[{', '.join(param_types)}], {return_type}]"
         return AbstractValue.of_type(
@@ -294,7 +300,9 @@ class CallableLiterals:
             module=self.current_module,
         )
         captures = local_function_capture_names(expr)
-        param_types = [resolve_annotation(param.annotation) or "unknown" for param in params]
+        param_types = [
+            resolve_annotation(param.annotation) or "unknown" for param in params
+        ]
         return_type = resolve_annotation(return_annotation) or "unknown"
         storage = f"callable[[{', '.join(param_types)}], {return_type}]"
         value = AbstractValue.of_type(
@@ -360,7 +368,9 @@ class CallableLiterals:
             return None
         return str(expected_return)
 
-    def _lambda_capture_names(self: _CallableLiteralsHost, expr: LambdaExpr) -> frozenset[str]:
+    def _lambda_capture_names(
+        self: _CallableLiteralsHost, expr: LambdaExpr
+    ) -> frozenset[str]:
         bound = {param.name for param in expr.params}
         return free_names_in_statements(expr.body, bound=bound)
 
@@ -381,7 +391,12 @@ class CallableLiterals:
         targets: set[str] = set()
         for name in captures:
             binding = env.lookup(name)
-            if binding is None or not binding.initialized or binding.deleted or binding.moved:
+            if (
+                binding is None
+                or not binding.initialized
+                or binding.deleted
+                or binding.moved
+            ):
                 continue
             targets.update(env.value_local_ref_targets(binding.value))
         if body:

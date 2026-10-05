@@ -45,25 +45,29 @@ class TypeEnv:
 
     field_facts: dict[tuple[str, str], AbstractValue] = field(default_factory=dict)
 
-    maybe_field_facts: dict[tuple[str, str], AbstractValue] = field(default_factory=dict)
+    maybe_field_facts: dict[tuple[str, str], AbstractValue] = field(
+        default_factory=dict
+    )
 
-    param_index_write_facts: dict[tuple[str, object], AbstractValue] = field(default_factory=dict)
+    param_index_write_facts: dict[tuple[str, object], AbstractValue] = field(
+        default_factory=dict
+    )
 
     maybe_param_index_write_facts: dict[tuple[str, object], AbstractValue] = field(
         default_factory=dict
     )
 
-    param_field_index_write_facts: dict[tuple[str, tuple[str, ...], object], AbstractValue] = field(
-        default_factory=dict
-    )
+    param_field_index_write_facts: dict[
+        tuple[str, tuple[str, ...], object], AbstractValue
+    ] = field(default_factory=dict)
 
     maybe_param_field_index_write_facts: dict[
         tuple[str, tuple[str, ...], object], AbstractValue
     ] = field(default_factory=dict)
 
-    param_index_field_write_facts: dict[tuple[str, object, tuple[str, ...]], AbstractValue] = field(
-        default_factory=dict
-    )
+    param_index_field_write_facts: dict[
+        tuple[str, object, tuple[str, ...]], AbstractValue
+    ] = field(default_factory=dict)
 
     maybe_param_index_field_write_facts: dict[
         tuple[str, object, tuple[str, ...]], AbstractValue
@@ -118,7 +122,9 @@ class TypeEnv:
             value = value.join(fact)
         return value
 
-    def ownership_facts(self, value: AbstractValue | None = None) -> tuple[OwnershipFact, ...]:
+    def ownership_facts(
+        self, value: AbstractValue | None = None
+    ) -> tuple[OwnershipFact, ...]:
         """执行 TypeEnv 的 `ownership_facts` 操作。"""
 
         object_ids = (
@@ -147,7 +153,9 @@ class TypeEnv:
                 and not binding.moved
                 and object_id in binding.value.object_ids
             )
-            facts.append(OwnershipFact(object_id=object_id, owners=owners, escaped=escaped))
+            facts.append(
+                OwnershipFact(object_id=object_id, owners=owners, escaped=escaped)
+            )
         return tuple(facts)
 
     def ownership_for(self, name: str) -> tuple[OwnershipFact, ...]:
@@ -161,7 +169,9 @@ class TypeEnv:
     def unique_owned_object_ids(self, name: str) -> frozenset[str]:
         """执行 TypeEnv 的 `unique_owned_object_ids` 操作。"""
 
-        return frozenset(fact.object_id for fact in self.ownership_for(name) if fact.unique)
+        return frozenset(
+            fact.object_id for fact in self.ownership_for(name) if fact.unique
+        )
 
     def live_ref_borrowers_for(self, name: str) -> frozenset[str]:
         """执行 TypeEnv 的 `live_ref_borrowers_for` 操作。"""
@@ -173,7 +183,10 @@ class TypeEnv:
                 borrower != name
                 and not binding.deleted
                 and not binding.moved
-                and (name in binding.value.ref_targets or name in binding.value.borrow_targets)
+                and (
+                    name in binding.value.ref_targets
+                    or name in binding.value.borrow_targets
+                )
             )
         )
 
@@ -266,7 +279,9 @@ class TypeEnv:
             reachable=self.reachable,
         )
 
-    def with_field(self, object_name: str, field_name: str, value: AbstractValue) -> TypeEnv:
+    def with_field(
+        self, object_name: str, field_name: str, value: AbstractValue
+    ) -> TypeEnv:
         """执行 TypeEnv 的 `with_field` 操作。"""
 
         if not self.reachable:
@@ -283,7 +298,9 @@ class TypeEnv:
         for key in keys:
             field_facts[key] = value
             maybe_field_facts[key] = value
-        return replace(self, field_facts=field_facts, maybe_field_facts=maybe_field_facts)
+        return replace(
+            self, field_facts=field_facts, maybe_field_facts=maybe_field_facts
+        )
 
     def with_value_field(
         self, object_value: AbstractValue, field_name: str, value: AbstractValue
@@ -297,7 +314,9 @@ class TypeEnv:
         for object_id in object_value.object_ids:
             field_facts[(object_id, field_name)] = value
             maybe_field_facts[(object_id, field_name)] = value
-        return replace(self, field_facts=field_facts, maybe_field_facts=maybe_field_facts)
+        return replace(
+            self, field_facts=field_facts, maybe_field_facts=maybe_field_facts
+        )
 
     def with_maybe_value_field(
         self, object_value: AbstractValue, field_name: str, value: AbstractValue
@@ -335,7 +354,9 @@ class TypeEnv:
         existing = facts.get(key)
         facts[key] = value if existing is None else existing.join(value)
         maybe_existing = maybe_facts.get(key)
-        maybe_facts[key] = value if maybe_existing is None else maybe_existing.join(value)
+        maybe_facts[key] = (
+            value if maybe_existing is None else maybe_existing.join(value)
+        )
         return replace(
             self,
             param_index_write_facts=facts,
@@ -370,7 +391,9 @@ class TypeEnv:
         existing = facts.get(key)
         facts[key] = value if existing is None else existing.join(value)
         maybe_existing = maybe_facts.get(key)
-        maybe_facts[key] = value if maybe_existing is None else maybe_existing.join(value)
+        maybe_facts[key] = (
+            value if maybe_existing is None else maybe_existing.join(value)
+        )
         return replace(
             self,
             param_field_index_write_facts=facts,
@@ -405,7 +428,9 @@ class TypeEnv:
         existing = facts.get(key)
         facts[key] = value if existing is None else existing.join(value)
         maybe_existing = maybe_facts.get(key)
-        maybe_facts[key] = value if maybe_existing is None else maybe_existing.join(value)
+        maybe_facts[key] = (
+            value if maybe_existing is None else maybe_existing.join(value)
+        )
         return replace(
             self,
             param_index_field_write_facts=facts,
@@ -441,7 +466,9 @@ class TypeEnv:
         existing = facts.get(key)
         facts[key] = value if existing is None else existing.join(value)
         maybe_existing = maybe_facts.get(key)
-        maybe_facts[key] = value if maybe_existing is None else maybe_existing.join(value)
+        maybe_facts[key] = (
+            value if maybe_existing is None else maybe_existing.join(value)
+        )
         return replace(
             self,
             param_field_index_field_write_facts=facts,
@@ -499,10 +526,14 @@ class TypeEnv:
                 version=binding.version,
             )
         field_facts = {
-            key: fact for key, fact in self.field_facts.items() if key[0] not in escaped_ids
+            key: fact
+            for key, fact in self.field_facts.items()
+            if key[0] not in escaped_ids
         }
         maybe_field_facts = {
-            key: fact for key, fact in self.maybe_field_facts.items() if key[0] not in escaped_ids
+            key: fact
+            for key, fact in self.maybe_field_facts.items()
+            if key[0] not in escaped_ids
         }
         for key, fact in self.possible_field_facts().items():
             if key[0] not in escaped_ids:
@@ -679,7 +710,9 @@ class TypeEnv:
                 )
         return frozenset(contained)
 
-    def static_child_values(self, value: AbstractValue) -> tuple[tuple[str, AbstractValue], ...]:
+    def static_child_values(
+        self, value: AbstractValue
+    ) -> tuple[tuple[str, AbstractValue], ...]:
         """返回值中由常量结构编码的静态子值。"""
         return tuple(static_child_values(value))
 
@@ -701,7 +734,8 @@ class TypeEnv:
             initialized=binding.initialized,
             escaped=binding.escaped,
             value_escaped=True,
-            escaped_local_ref_targets=binding.escaped_local_ref_targets | escaped_local_ref_targets,
+            escaped_local_ref_targets=binding.escaped_local_ref_targets
+            | escaped_local_ref_targets,
             deleted=binding.deleted,
             moved=binding.moved,
             version=binding.version,
@@ -716,7 +750,9 @@ class TypeEnv:
             return self
         invalidated_ids = value.object_ids
         field_facts = {
-            key: fact for key, fact in self.field_facts.items() if key[0] not in invalidated_ids
+            key: fact
+            for key, fact in self.field_facts.items()
+            if key[0] not in invalidated_ids
         }
         maybe_field_facts = {
             key: fact
@@ -728,8 +764,12 @@ class TypeEnv:
                 if key[0] not in invalidated_ids:
                     continue
                 existing = maybe_field_facts.get(key)
-                maybe_field_facts[key] = fact if existing is None else existing.join(fact)
-        return replace(self, field_facts=field_facts, maybe_field_facts=maybe_field_facts)
+                maybe_field_facts[key] = (
+                    fact if existing is None else existing.join(fact)
+                )
+        return replace(
+            self, field_facts=field_facts, maybe_field_facts=maybe_field_facts
+        )
 
     def assign(
         self,
@@ -751,7 +791,11 @@ class TypeEnv:
             if name in self.nonlocal_declarations
             else (existing.scope if existing else "local")
         )
-        inherited = existing if existing is not None and existing.scope == binding_scope else None
+        inherited = (
+            existing
+            if existing is not None and existing.scope == binding_scope
+            else None
+        )
         declared_type = (
             normalize_storage_type(declared_type)
             if declared_type
@@ -832,7 +876,8 @@ class TypeEnv:
             self,
             bindings=bindings,
             deleted_object_ids=self.deleted_object_ids | binding.value.object_ids,
-            maybe_deleted_object_ids=self.maybe_deleted_object_ids | binding.value.object_ids,
+            maybe_deleted_object_ids=self.maybe_deleted_object_ids
+            | binding.value.object_ids,
         )
 
     def mark_moved(self, name: str) -> TypeEnv:
@@ -882,7 +927,9 @@ class TypeEnv:
         deleted_ids = frozenset(object_ids)
         if not deleted_ids:
             return self
-        return replace(self, maybe_deleted_object_ids=self.maybe_deleted_object_ids | deleted_ids)
+        return replace(
+            self, maybe_deleted_object_ids=self.maybe_deleted_object_ids | deleted_ids
+        )
 
     def mark_param_child_path_deleted(self, path: tuple[object, ...]) -> TypeEnv:
         """执行 TypeEnv 的 `mark_param_child_path_deleted` 操作。"""
@@ -892,7 +939,8 @@ class TypeEnv:
         return replace(
             self,
             deleted_param_child_paths=self.deleted_param_child_paths | {path},
-            maybe_deleted_param_child_paths=self.maybe_deleted_param_child_paths | {path},
+            maybe_deleted_param_child_paths=self.maybe_deleted_param_child_paths
+            | {path},
         )
 
     def allocation_generation(self, site_key: object) -> int:
@@ -986,12 +1034,16 @@ class TypeEnv:
         param_field_index_write_keys = set(self.param_field_index_write_facts) | set(
             other.param_field_index_write_facts
         )
-        param_field_index_write_facts: dict[tuple[str, tuple[str, ...], object], AbstractValue] = {}
+        param_field_index_write_facts: dict[
+            tuple[str, tuple[str, ...], object], AbstractValue
+        ] = {}
         for key in param_field_index_write_keys:
             left = self.param_field_index_write_facts.get(key)
             right = other.param_field_index_write_facts.get(key)
             if left is not None and right is not None:
-                param_field_index_write_facts[key] = left.join(right, max_members=max_members)
+                param_field_index_write_facts[key] = left.join(
+                    right, max_members=max_members
+                )
         maybe_param_field_index_write_facts = join_possible_field_index_write_facts(
             self.possible_param_field_index_write_facts(),
             other.possible_param_field_index_write_facts(),
@@ -1000,20 +1052,24 @@ class TypeEnv:
         param_index_field_write_keys = set(self.param_index_field_write_facts) | set(
             other.param_index_field_write_facts
         )
-        param_index_field_write_facts: dict[tuple[str, object, tuple[str, ...]], AbstractValue] = {}
+        param_index_field_write_facts: dict[
+            tuple[str, object, tuple[str, ...]], AbstractValue
+        ] = {}
         for key in param_index_field_write_keys:
             left = self.param_index_field_write_facts.get(key)
             right = other.param_index_field_write_facts.get(key)
             if left is not None and right is not None:
-                param_index_field_write_facts[key] = left.join(right, max_members=max_members)
+                param_index_field_write_facts[key] = left.join(
+                    right, max_members=max_members
+                )
         maybe_param_index_field_write_facts = join_possible_index_field_write_facts(
             self.possible_param_index_field_write_facts(),
             other.possible_param_index_field_write_facts(),
             max_members=max_members,
         )
-        param_field_index_field_write_keys = set(self.param_field_index_field_write_facts) | set(
-            other.param_field_index_field_write_facts
-        )
+        param_field_index_field_write_keys = set(
+            self.param_field_index_field_write_facts
+        ) | set(other.param_field_index_field_write_facts)
         param_field_index_field_write_facts: dict[
             tuple[str, tuple[str, ...], object, tuple[str, ...]], AbstractValue
         ] = {}
@@ -1021,11 +1077,15 @@ class TypeEnv:
             left = self.param_field_index_field_write_facts.get(key)
             right = other.param_field_index_field_write_facts.get(key)
             if left is not None and right is not None:
-                param_field_index_field_write_facts[key] = left.join(right, max_members=max_members)
-        maybe_param_field_index_field_write_facts = join_possible_field_index_field_write_facts(
-            self.possible_param_field_index_field_write_facts(),
-            other.possible_param_field_index_field_write_facts(),
-            max_members=max_members,
+                param_field_index_field_write_facts[key] = left.join(
+                    right, max_members=max_members
+                )
+        maybe_param_field_index_field_write_facts = (
+            join_possible_field_index_field_write_facts(
+                self.possible_param_field_index_field_write_facts(),
+                other.possible_param_field_index_field_write_facts(),
+                max_members=max_members,
+            )
         )
         return TypeEnv(
             bindings=bindings,
@@ -1040,13 +1100,16 @@ class TypeEnv:
             param_field_index_field_write_facts=param_field_index_field_write_facts,
             maybe_param_field_index_field_write_facts=maybe_param_field_index_field_write_facts,
             global_declarations=self.global_declarations | other.global_declarations,
-            nonlocal_declarations=self.nonlocal_declarations | other.nonlocal_declarations,
+            nonlocal_declarations=self.nonlocal_declarations
+            | other.nonlocal_declarations,
             deleted_object_ids=self.deleted_object_ids & other.deleted_object_ids,
-            maybe_deleted_object_ids=self.maybe_deleted_object_ids | other.maybe_deleted_object_ids,
+            maybe_deleted_object_ids=self.maybe_deleted_object_ids
+            | other.maybe_deleted_object_ids,
             deleted_param_child_paths=self.deleted_param_child_paths
             & other.deleted_param_child_paths,
             maybe_deleted_param_child_paths=(
-                self.maybe_deleted_param_child_paths | other.maybe_deleted_param_child_paths
+                self.maybe_deleted_param_child_paths
+                | other.maybe_deleted_param_child_paths
             ),
             allocation_generations=join_allocation_generations(
                 self.allocation_generations, other.allocation_generations
@@ -1072,14 +1135,26 @@ class TypeEnv:
         maybe_param_index_write_facts.update(other.possible_param_index_write_facts())
         param_field_index_write_facts = dict(self.param_field_index_write_facts)
         param_field_index_write_facts.update(other.param_field_index_write_facts)
-        maybe_param_field_index_write_facts = dict(self.possible_param_field_index_write_facts())
-        maybe_param_field_index_write_facts.update(other.possible_param_field_index_write_facts())
+        maybe_param_field_index_write_facts = dict(
+            self.possible_param_field_index_write_facts()
+        )
+        maybe_param_field_index_write_facts.update(
+            other.possible_param_field_index_write_facts()
+        )
         param_index_field_write_facts = dict(self.param_index_field_write_facts)
         param_index_field_write_facts.update(other.param_index_field_write_facts)
-        maybe_param_index_field_write_facts = dict(self.possible_param_index_field_write_facts())
-        maybe_param_index_field_write_facts.update(other.possible_param_index_field_write_facts())
-        param_field_index_field_write_facts = dict(self.param_field_index_field_write_facts)
-        param_field_index_field_write_facts.update(other.param_field_index_field_write_facts)
+        maybe_param_index_field_write_facts = dict(
+            self.possible_param_index_field_write_facts()
+        )
+        maybe_param_index_field_write_facts.update(
+            other.possible_param_index_field_write_facts()
+        )
+        param_field_index_field_write_facts = dict(
+            self.param_field_index_field_write_facts
+        )
+        param_field_index_field_write_facts.update(
+            other.param_field_index_field_write_facts
+        )
         maybe_param_field_index_field_write_facts = dict(
             self.possible_param_field_index_field_write_facts()
         )
@@ -1099,14 +1174,17 @@ class TypeEnv:
             param_field_index_field_write_facts=param_field_index_field_write_facts,
             maybe_param_field_index_field_write_facts=maybe_param_field_index_field_write_facts,
             global_declarations=self.global_declarations | other.global_declarations,
-            nonlocal_declarations=self.nonlocal_declarations | other.nonlocal_declarations,
+            nonlocal_declarations=self.nonlocal_declarations
+            | other.nonlocal_declarations,
             deleted_object_ids=self.deleted_object_ids | other.deleted_object_ids,
-            maybe_deleted_object_ids=self.maybe_deleted_object_ids | other.maybe_deleted_object_ids,
+            maybe_deleted_object_ids=self.maybe_deleted_object_ids
+            | other.maybe_deleted_object_ids,
             deleted_param_child_paths=(
                 self.deleted_param_child_paths | other.deleted_param_child_paths
             ),
             maybe_deleted_param_child_paths=(
-                self.maybe_deleted_param_child_paths | other.maybe_deleted_param_child_paths
+                self.maybe_deleted_param_child_paths
+                | other.maybe_deleted_param_child_paths
             ),
             allocation_generations=join_allocation_generations(
                 self.allocation_generations,

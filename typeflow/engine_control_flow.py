@@ -58,7 +58,9 @@ class _ControlFlowHost(Protocol):
     max_loop_iterations: int
     diagnostics: list[str]
 
-    _infer_return_expr_for_statement: Callable[[Expr, TypeEnv], tuple[AbstractValue, TypeEnv]]
+    _infer_return_expr_for_statement: Callable[
+        [Expr, TypeEnv], tuple[AbstractValue, TypeEnv]
+    ]
     _infer_raise_value_for_statement: Callable[[Expr, TypeEnv], TypeEnv]
     _infer_expr_for_statement: Callable[[Expr, TypeEnv], tuple[AbstractValue, TypeEnv]]
     _refine_condition_for_statement: Callable[[Expr, TypeEnv], tuple[TypeEnv, TypeEnv]]
@@ -93,7 +95,9 @@ class _ControlFlowHost(Protocol):
     _match_non_exhaustive: Callable[[MatchNonExhaustive, TypeEnv], TypeEnv]
 
     _static_iterable_len: Callable[[AbstractValue], int | None]
-    _static_iterable_prefix_entries: Callable[[AbstractValue], tuple[AbstractValue, ...] | None]
+    _static_iterable_prefix_entries: Callable[
+        [AbstractValue], tuple[AbstractValue, ...] | None
+    ]
     _can_assign_static_iterator_expr: Callable[[Expr], bool]
     _can_rewrite_static_iterator_cursor: Callable[[AbstractValue], bool]
     _exhaust_static_iterator_expr: Callable[[Expr, AbstractValue, TypeEnv], TypeEnv]
@@ -101,27 +105,45 @@ class _ControlFlowHost(Protocol):
     _stop_iteration_edge_may_raise_stop_iteration: Callable[..., bool]
     _apply_stop_iteration_edge_prefix_effects: Callable[..., TypeEnv]
     _for_iteration_may_stop: Callable[[AbstractValue, TypeEnv], bool]
-    _apply_for_iteration_repeat_success_effects: Callable[[Expr, AbstractValue, TypeEnv], TypeEnv]
-    _apply_for_iteration_repeat_stop_effects: Callable[[Expr, AbstractValue, TypeEnv], TypeEnv]
-    _apply_for_iteration_success_effects: Callable[[Expr, AbstractValue, TypeEnv], TypeEnv]
+    _apply_for_iteration_repeat_success_effects: Callable[
+        [Expr, AbstractValue, TypeEnv], TypeEnv
+    ]
+    _apply_for_iteration_repeat_stop_effects: Callable[
+        [Expr, AbstractValue, TypeEnv], TypeEnv
+    ]
+    _apply_for_iteration_success_effects: Callable[
+        [Expr, AbstractValue, TypeEnv], TypeEnv
+    ]
     _apply_for_iteration_stop_effects: Callable[[Expr, AbstractValue, TypeEnv], TypeEnv]
     _explicit_iterator_protocol_value: Callable[[AbstractValue], AbstractValue | None]
-    _iterator_next_may_raise_stop_iteration: Callable[[AbstractValue, TypeEnv | None], bool]
-    _lazy_iterator_next_may_raise_stop_iteration: Callable[[AbstractValue, TypeEnv | None], bool]
+    _iterator_next_may_raise_stop_iteration: Callable[
+        [AbstractValue, TypeEnv | None], bool
+    ]
+    _lazy_iterator_next_may_raise_stop_iteration: Callable[
+        [AbstractValue, TypeEnv | None], bool
+    ]
     _apply_iterator_next_effects: Callable[..., TypeEnv]
     _apply_lazy_iterator_next_effects: Callable[..., TypeEnv]
     _apply_lazy_iterator_remaining_success_effects: Callable[
         [Expr, AbstractValue, TypeEnv], TypeEnv
     ]
-    _apply_lazy_iterator_current_success_effects: Callable[[Expr, AbstractValue, TypeEnv], TypeEnv]
-    _apply_lazy_iterator_after_first_stop_effects: Callable[[Expr, AbstractValue, TypeEnv], TypeEnv]
-    _apply_lazy_iterator_current_stop_effects: Callable[[Expr, AbstractValue, TypeEnv], TypeEnv]
+    _apply_lazy_iterator_current_success_effects: Callable[
+        [Expr, AbstractValue, TypeEnv], TypeEnv
+    ]
+    _apply_lazy_iterator_after_first_stop_effects: Callable[
+        [Expr, AbstractValue, TypeEnv], TypeEnv
+    ]
+    _apply_lazy_iterator_current_stop_effects: Callable[
+        [Expr, AbstractValue, TypeEnv], TypeEnv
+    ]
 
 
 class ControlFlowAnalysis:
     """实现语句块、CFG 边和迭代控制流分析。"""
 
-    def _analyze_block(self: _ControlFlowHost, statements: list[Stmt], env: TypeEnv) -> BlockResult:
+    def _analyze_block(
+        self: _ControlFlowHost, statements: list[Stmt], env: TypeEnv
+    ) -> BlockResult:
         infer_return_expr_for_statement = (
             # 跨职责 host contract。
             self._infer_return_expr_for_statement  # pyright: ignore[reportPrivateUsage]
@@ -143,9 +165,13 @@ class ControlFlowAnalysis:
                 if stmt.value is None:
                     value = AbstractValue.of_type("NoneType", origin="return")
                 else:
-                    value, current = infer_return_expr_for_statement(stmt.value, current)
+                    value, current = infer_return_expr_for_statement(
+                        stmt.value, current
+                    )
                 returns = returns.join(value, max_members=self.max_variant_members)
-                return_sites[id(stmt)] = return_sites.get(id(stmt), AbstractValue.bottom()).join(
+                return_sites[id(stmt)] = return_sites.get(
+                    id(stmt), AbstractValue.bottom()
+                ).join(
                     value,
                     max_members=self.max_variant_members,
                 )
@@ -155,12 +181,16 @@ class ControlFlowAnalysis:
                     current,
                     max_members=self.max_variant_members,
                 )
-                effect_env = effect_env.join(current, max_members=self.max_variant_members)
+                effect_env = effect_env.join(
+                    current, max_members=self.max_variant_members
+                )
                 current = TypeEnv.unreachable()
                 break
             stmt_result = transfer_stmt(stmt, current)
             current = stmt_result.env
-            returns = returns.join(stmt_result.returns, max_members=self.max_variant_members)
+            returns = returns.join(
+                stmt_result.returns, max_members=self.max_variant_members
+            )
             effect_env = effect_env.join(
                 stmt_result.effect_env, max_members=self.max_variant_members
             )
@@ -259,7 +289,9 @@ class ControlFlowAnalysis:
             return transfer_while(stmt, env)
         raise TypeFlowError(f"unsupported statement: {stmt!r}")
 
-    def _transfer_linear_stmt(self: _ControlFlowHost, stmt: Stmt, env: TypeEnv) -> TypeEnv:
+    def _transfer_linear_stmt(
+        self: _ControlFlowHost, stmt: Stmt, env: TypeEnv
+    ) -> TypeEnv:
         declare = (
             # 跨职责 host contract。
             self._declare  # pyright: ignore[reportPrivateUsage]
@@ -438,7 +470,9 @@ class ControlFlowAnalysis:
                 if block.return_value is None:
                     value = AbstractValue.of_type("NoneType", origin="return")
                 else:
-                    value, env = infer_return_expr_for_statement(block.return_value, env)
+                    value, env = infer_return_expr_for_statement(
+                        block.return_value, env
+                    )
                 return_values[block_id] = return_values[block_id].join(
                     value,
                     max_members=self.max_variant_members,
@@ -460,7 +494,9 @@ class ControlFlowAnalysis:
                 )
                 out_new = TypeEnv.unreachable()
             elif block.raises:
-                if block.raise_value is not None and is_stop_iteration_expr(block.raise_value):
+                if block.raise_value is not None and is_stop_iteration_expr(
+                    block.raise_value
+                ):
                     record_stop_iteration_raise()
                 effect_envs[block_id] = effect_envs[block_id].join(
                     env, max_members=self.max_variant_members
@@ -483,7 +519,9 @@ class ControlFlowAnalysis:
 
             for edge in cfg.successors(block_id):
                 edge_env = transfer_edge(edge, out_new)
-                joined = in_envs[edge.target].join(edge_env, max_members=self.max_variant_members)
+                joined = in_envs[edge.target].join(
+                    edge_env, max_members=self.max_variant_members
+                )
                 if joined != in_envs[edge.target]:
                     in_envs[edge.target] = joined
                     worklist.append(edge.target)
@@ -562,10 +600,13 @@ class ControlFlowAnalysis:
         )
         stop_iteration_expr = edge.stop_iteration_expr
         stop_iteration_condition = edge.stop_iteration_condition
-        if stop_iteration_expr is not None and not stop_iteration_edge_may_raise_stop_iteration(
-            stop_iteration_expr,
-            env,
-            condition=stop_iteration_condition,
+        if (
+            stop_iteration_expr is not None
+            and not stop_iteration_edge_may_raise_stop_iteration(
+                stop_iteration_expr,
+                env,
+                condition=stop_iteration_condition,
+            )
         ):
             return TypeEnv.unreachable()
         if stop_iteration_expr is not None:
@@ -584,7 +625,9 @@ class ControlFlowAnalysis:
         if condition is None:
             return env
         if isinstance(condition, ForIterableNonEmpty):
-            iterable_value, effect_env = infer_expr_for_statement(condition.iterable, env)
+            iterable_value, effect_env = infer_expr_for_statement(
+                condition.iterable, env
+            )
             length = static_iterable_len(iterable_value)
             nonempty = None if length is None else length > 0
             if nonempty is None:
@@ -627,7 +670,9 @@ class ControlFlowAnalysis:
                 return apply_for_iteration_success_effects(
                     condition.iterable, iterable_value, effect_env
                 )
-            return apply_for_iteration_stop_effects(condition.iterable, iterable_value, effect_env)
+            return apply_for_iteration_stop_effects(
+                condition.iterable, iterable_value, effect_env
+            )
         true_env, false_env = refine_condition_for_statement(condition, env)
         return true_env if truthy is True else false_env
 
@@ -649,7 +694,9 @@ class ControlFlowAnalysis:
         if iterable_value.lazy_iterator_effects:
             return lazy_iterator_next_may_raise_stop_iteration(iterable_value, env)
         iterator = explicit_iterator_protocol_value(iterable_value)
-        return iterator is not None and iterator_next_may_raise_stop_iteration(iterator, env)
+        return iterator is not None and iterator_next_may_raise_stop_iteration(
+            iterator, env
+        )
 
     def _apply_for_iteration_repeat_success_effects(
         self: _ControlFlowHost,
@@ -672,7 +719,9 @@ class ControlFlowAnalysis:
         current = env
         if iterable_value.lazy_iterator_effects:
             current = (
-                apply_lazy_iterator_current_success_effects(iterable_expr, iterable_value, current)
+                apply_lazy_iterator_current_success_effects(
+                    iterable_expr, iterable_value, current
+                )
                 if can_assign_static_iterator_expr(iterable_expr)
                 else apply_lazy_iterator_remaining_success_effects(
                     iterable_expr, iterable_value, current
@@ -705,7 +754,9 @@ class ControlFlowAnalysis:
         current = env
         if iterable_value.lazy_iterator_effects:
             current = (
-                apply_lazy_iterator_current_stop_effects(iterable_expr, iterable_value, current)
+                apply_lazy_iterator_current_stop_effects(
+                    iterable_expr, iterable_value, current
+                )
                 if can_assign_static_iterator_expr(iterable_expr)
                 else apply_lazy_iterator_after_first_stop_effects(
                     iterable_expr, iterable_value, current
@@ -733,7 +784,9 @@ class ControlFlowAnalysis:
         )
         current = env
         if iterable_value.lazy_iterator_effects:
-            current = apply_lazy_iterator_next_effects(iterable_expr, iterable_value, current)
+            current = apply_lazy_iterator_next_effects(
+                iterable_expr, iterable_value, current
+            )
             return current
         iterator = explicit_iterator_protocol_value(iterable_value)
         if iterator is None:
@@ -791,4 +844,6 @@ class ControlFlowAnalysis:
             return env
         if not iterator_next_may_raise_stop_iteration(iterator, env):
             return env
-        return apply_iterator_next_effects(iterable_expr, iterator, env, stop_iteration_only=True)
+        return apply_iterator_next_effects(
+            iterable_expr, iterator, env, stop_iteration_only=True
+        )

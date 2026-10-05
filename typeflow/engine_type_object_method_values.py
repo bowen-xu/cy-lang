@@ -25,7 +25,9 @@ class _TypeObjectMethodValuesHost(Protocol):
 
     max_variant_members: int
 
-    def _type_object_value_members(self, value: AbstractValue) -> tuple[TypeKey, ...]: ...
+    def _type_object_value_members(
+        self, value: AbstractValue
+    ) -> tuple[TypeKey, ...]: ...
 
     def _is_interface_type(self, typ: TypeKey) -> bool: ...
 
@@ -33,9 +35,13 @@ class _TypeObjectMethodValuesHost(Protocol):
 
     def _dispatch_classes_for_type(self, typ: TypeKey) -> tuple[ClassDef, ...]: ...
 
-    def _type_object_dispatch_classes_for_target(self, target: TypeKey) -> tuple[ClassDef, ...]: ...
+    def _type_object_dispatch_classes_for_target(
+        self, target: TypeKey
+    ) -> tuple[ClassDef, ...]: ...
 
-    def _lookup_class_by_name(self, name: str, module: str | None = None) -> ClassDef | None: ...
+    def _lookup_class_by_name(
+        self, name: str, module: str | None = None
+    ) -> ClassDef | None: ...
 
     def _lookup_method_layers(
         self, class_def: ClassDef, method_name: str
@@ -83,7 +89,9 @@ class _TypeObjectMethodValuesHost(Protocol):
         owner_name: str | None = None,
     ) -> None: ...
 
-    def _method_specialization_owner(self, class_def: ClassDef, method: FunctionDef) -> str: ...
+    def _method_specialization_owner(
+        self, class_def: ClassDef, method: FunctionDef
+    ) -> str: ...
 
     def _solve_static_method_summary(
         self,
@@ -99,7 +107,9 @@ class _TypeObjectMethodValuesHost(Protocol):
 class TypeObjectMethodValues:
     """推导 type-object method dispatch 和 target values。"""
 
-    def _method_receiver_dispatch_types(self, receiver_value: AbstractValue) -> tuple[TypeKey, ...]:
+    def _method_receiver_dispatch_types(
+        self, receiver_value: AbstractValue
+    ) -> tuple[TypeKey, ...]:
         if receiver_value.type_set.is_top or receiver_value.type_set.is_bottom:
             return ()
         members: list[TypeKey] = []
@@ -185,7 +195,9 @@ class TypeObjectMethodValues:
                 invalid.append(typ)
                 continue
             target = typ.args[0]
-            if is_interface_type(target) and not interface_type_has_method(target, method_name):
+            if is_interface_type(target) and not interface_type_has_method(
+                target, method_name
+            ):
                 invalid.append(typ)
                 continue
             dispatch_classes = type_object_dispatch_classes_for_target(target)
@@ -194,15 +206,21 @@ class TypeObjectMethodValues:
                 continue
             dispatched = False
             for class_def in dispatch_classes:
-                for method_owner, methods in lookup_method_layers(class_def, method_name):
+                for method_owner, methods in lookup_method_layers(
+                    class_def, method_name
+                ):
                     layer_dispatched = False
                     for method in methods:
-                        method = substitute_method_for_receiver_type(method, target, method_owner)
+                        method = substitute_method_for_receiver_type(
+                            method, target, method_owner
+                        )
                         if method_expects_receiver(method):
                             continue
                         ordered = complete_call_args(method.params, args, kwargs, env)
                         ordered_exprs = (
-                            complete_call_exprs(method.params, positional_exprs, kwarg_exprs)
+                            complete_call_exprs(
+                                method.params, positional_exprs, kwarg_exprs
+                            )
                             if positional_exprs is not None
                             else None
                         )
@@ -216,7 +234,9 @@ class TypeObjectMethodValues:
                                 method,
                                 specialized,
                                 narrowed_args,
-                                owner_name=method_specialization_owner(method_owner, method),
+                                owner_name=method_specialization_owner(
+                                    method_owner, method
+                                ),
                             )
                             summary_value = solve_static_method_summary(
                                 method_owner,

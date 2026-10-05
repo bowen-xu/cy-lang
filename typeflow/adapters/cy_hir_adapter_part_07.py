@@ -87,7 +87,9 @@ class _CyHIRAdapterPart07Host(Protocol):
 
     def _adapt_local_function_expr(self, node: object) -> LocalFunctionExpr: ...
 
-    def _adapt_except_binding_annotation(self, node: object, index: int) -> str | None: ...
+    def _adapt_except_binding_annotation(
+        self, node: object, index: int
+    ) -> str | None: ...
 
     def _adapt_match_case(self, case: HirMatchCase) -> MatchCase: ...
 
@@ -125,7 +127,9 @@ class CyHIRAdapterPart07:
             return {}
         if isinstance(raw, dict):
             raw_mapping = cast(dict[object, object], raw)
-            return {str(name): str(annotation) for name, annotation in raw_mapping.items()}
+            return {
+                str(name): str(annotation) for name, annotation in raw_mapping.items()
+            }
         writes: dict[str, str] = {}
         if not isinstance(raw, Iterable):
             raise UnsupportedHIRNode(node)
@@ -146,7 +150,9 @@ class CyHIRAdapterPart07:
             writes[str(name)] = str(annotation)
         return writes
 
-    def _adapt_param_index(self: _CyHIRAdapterPart07Host, node: object, param: object) -> int:
+    def _adapt_param_index(
+        self: _CyHIRAdapterPart07Host, node: object, param: object
+    ) -> int:
         if isinstance(param, int):
             return param
         if isinstance(param, str):
@@ -183,7 +189,9 @@ class CyHIRAdapterPart07:
                 return ExprStmt(Literal(None))
             return VarDecl(
                 node.name,
-                self.adapt_expr(node.initializer) if node.initializer is not None else None,
+                self.adapt_expr(node.initializer)
+                if node.initializer is not None
+                else None,
                 self.adapt_type(node.type_annotation),
             )
         if isinstance(node, cy.HirFunction):
@@ -197,7 +205,9 @@ class CyHIRAdapterPart07:
         if isinstance(node, cy.HirNonlocal):
             return NonlocalDecl(tuple(node.names))
         if isinstance(node, cy.HirReturn):
-            return Return(self.adapt_expr(node.value) if node.value is not None else None)
+            return Return(
+                self.adapt_expr(node.value) if node.value is not None else None
+            )
         if isinstance(node, cy.HirExprStmt):
             return ExprStmt(self.adapt_expr(node.expr))
         if isinstance(node, cy.HirIf):
@@ -228,7 +238,9 @@ class CyHIRAdapterPart07:
                         as_name,
                         adapt_except_binding_annotation(node, index),
                     )
-                    for index, (exc_type, as_name, body) in enumerate(node.except_clauses)
+                    for index, (exc_type, as_name, body) in enumerate(
+                        node.except_clauses
+                    )
                 ],
                 finally_body=self.adapt_stmts(node.finally_body),
             )
@@ -241,7 +253,9 @@ class CyHIRAdapterPart07:
             return Pass()
         raise UnsupportedHIRNode(node)
 
-    def _adapt_match_case(self: _CyHIRAdapterPart07Host, case: HirMatchCase) -> MatchCase:
+    def _adapt_match_case(
+        self: _CyHIRAdapterPart07Host, case: HirMatchCase
+    ) -> MatchCase:
         # 跨职责 host contract。
         adapt_match_pattern = self._adapt_match_pattern  # pyright: ignore[reportPrivateUsage]
         guard = self.adapt_expr(case.guard) if case.guard is not None else None
@@ -277,7 +291,9 @@ class CyHIRAdapterPart07:
                 guard=guard,
             )
         if case.kind == "wildcard":
-            return MatchCase(self.adapt_stmts(case.body), guard=guard, bind_name=case.bind_name)
+            return MatchCase(
+                self.adapt_stmts(case.body), guard=guard, bind_name=case.bind_name
+            )
         raise UnsupportedHIRNode(case)
 
     def _adapt_except_binding_annotation(
@@ -294,7 +310,9 @@ class CyHIRAdapterPart07:
         annotation = decl.type_annotation or decl.resolved_type
         return self.adapt_type(annotation)
 
-    def _adapt_match_pattern(self: _CyHIRAdapterPart07Host, case: HirMatchCase) -> MatchPattern:
+    def _adapt_match_pattern(
+        self: _CyHIRAdapterPart07Host, case: HirMatchCase
+    ) -> MatchPattern:
         # 跨职责 host contract。
         adapt_match_pattern = self._adapt_match_pattern  # pyright: ignore[reportPrivateUsage]
         if optional_attribute(case, "guard", None) is not None:
@@ -322,7 +340,9 @@ class CyHIRAdapterPart07:
         if case.kind == "tuple":
             return MatchPattern(
                 "tuple",
-                elements=tuple(adapt_match_pattern(element) for element in case.pattern_elements),
+                elements=tuple(
+                    adapt_match_pattern(element) for element in case.pattern_elements
+                ),
                 bind_name=case.bind_name,
             )
         if case.kind == "class":
@@ -333,7 +353,9 @@ class CyHIRAdapterPart07:
             return MatchPattern(
                 "class",
                 type_name=self.adapt_type(case.pattern_type),
-                elements=tuple(adapt_match_pattern(element) for element in case.pattern_elements),
+                elements=tuple(
+                    adapt_match_pattern(element) for element in case.pattern_elements
+                ),
                 fields=tuple(
                     (field.field_name, adapt_match_pattern(field))
                     for field in case.pattern_fields
@@ -343,7 +365,9 @@ class CyHIRAdapterPart07:
             )
         raise UnsupportedHIRNode(case)
 
-    def adapt_stmts(self: _CyHIRAdapterPart07Host, nodes: Sequence[object]) -> list[Stmt]:
+    def adapt_stmts(
+        self: _CyHIRAdapterPart07Host, nodes: Sequence[object]
+    ) -> list[Stmt]:
         """提供 TypeFlow 的 adapt_stmts 操作。"""
         # 跨职责 host contract。
         local_function_scopes = self._local_function_scopes  # pyright: ignore[reportPrivateUsage]
@@ -351,7 +375,9 @@ class CyHIRAdapterPart07:
         push_alias_scope = self._push_alias_scope  # pyright: ignore[reportPrivateUsage]
         # 跨职责 host contract。
         pop_alias_scope = self._pop_alias_scope  # pyright: ignore[reportPrivateUsage]
-        local_functions = frozenset(node.name for node in nodes if isinstance(node, cy.HirFunction))
+        local_functions = frozenset(
+            node.name for node in nodes if isinstance(node, cy.HirFunction)
+        )
         local_function_scopes.append(local_functions)
         push_alias_scope(nodes)
         try:

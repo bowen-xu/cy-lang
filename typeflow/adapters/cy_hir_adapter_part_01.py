@@ -90,7 +90,9 @@ class CyHIRAdapterPart01(  # pyright: ignore[reportImplicitAbstractClass]
             import_aliases = self._adapt_import_aliases(body)
             import_symbols = self._adapt_import_symbols(body)
             import_wildcards = tuple(
-                item.module for item in body if isinstance(item, cy.HirImport) and item.is_wildcard
+                item.module
+                for item in body
+                if isinstance(item, cy.HirImport) and item.is_wildcard
             )
             type_aliases = {
                 item.name: self.adapt_type(item.target_type) or "unknown"
@@ -123,7 +125,9 @@ class CyHIRAdapterPart01(  # pyright: ignore[reportImplicitAbstractClass]
     ) -> tuple[object, ...]:
         result: list[object] = []
         seen: set[str] = set()
-        declarations = metadata_sequence(optional_attribute(node, "declarations", ()), node)
+        declarations = metadata_sequence(
+            optional_attribute(node, "declarations", ()), node
+        )
         for item in (*body, *declarations):
             if not isinstance(item, cy.HirFunction):
                 continue
@@ -138,7 +142,9 @@ class CyHIRAdapterPart01(  # pyright: ignore[reportImplicitAbstractClass]
         return tuple(result)
 
     @override
-    def _adapt_import_modules(self: _CyHIRAdapterHost, body: Sequence[object]) -> tuple[str, ...]:
+    def _adapt_import_modules(
+        self: _CyHIRAdapterHost, body: Sequence[object]
+    ) -> tuple[str, ...]:
         modules: list[str] = []
         seen: set[str] = set()
         for item in body:
@@ -155,7 +161,9 @@ class CyHIRAdapterPart01(  # pyright: ignore[reportImplicitAbstractClass]
         return tuple(modules)
 
     @override
-    def _adapt_import_aliases(self: _CyHIRAdapterHost, body: Sequence[object]) -> dict[str, str]:
+    def _adapt_import_aliases(
+        self: _CyHIRAdapterHost, body: Sequence[object]
+    ) -> dict[str, str]:
         aliases: dict[str, str] = {}
         for item in body:
             if not isinstance(item, cy.HirImport):
@@ -169,7 +177,9 @@ class CyHIRAdapterPart01(  # pyright: ignore[reportImplicitAbstractClass]
         return aliases
 
     @override
-    def _adapt_import_symbols(self: _CyHIRAdapterHost, body: Sequence[object]) -> dict[str, str]:
+    def _adapt_import_symbols(
+        self: _CyHIRAdapterHost, body: Sequence[object]
+    ) -> dict[str, str]:
         symbols: dict[str, str] = {}
         for item in body:
             if isinstance(item, cy.HirResolvedImport):
@@ -200,7 +210,9 @@ class CyHIRAdapterPart01(  # pyright: ignore[reportImplicitAbstractClass]
         )
 
     @override
-    def adapt_protocols(self: _CyHIRAdapterHost, node: object) -> tuple[InterfaceDef, ...]:
+    def adapt_protocols(
+        self: _CyHIRAdapterHost, node: object
+    ) -> tuple[InterfaceDef, ...]:
         """提供 TypeFlow 的 adapt_protocols 操作。"""
         if not isinstance(node, cy.HirModule):
             raise UnsupportedHIRNode(node)
@@ -212,11 +224,15 @@ class CyHIRAdapterPart01(  # pyright: ignore[reportImplicitAbstractClass]
         )
 
     @override
-    def _module_class_protocol_items(self: _CyHIRAdapterHost, node: object) -> tuple[object, ...]:
+    def _module_class_protocol_items(
+        self: _CyHIRAdapterHost, node: object
+    ) -> tuple[object, ...]:
         items: list[object] = []
         seen: set[int] = set()
         body = metadata_sequence(optional_attribute(node, "body", ()), node)
-        declarations = metadata_sequence(optional_attribute(node, "declarations", ()), node)
+        declarations = metadata_sequence(
+            optional_attribute(node, "declarations", ()), node
+        )
         for item in (*body, *declarations):
             if not isinstance(item, (cy.HirClass, cy.HirProtocol)):
                 continue

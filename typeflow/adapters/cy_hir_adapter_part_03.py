@@ -42,7 +42,9 @@ class CyHIRAdapterPart03(  # pyright: ignore[reportImplicitAbstractClass]
         if isinstance(value, cy.HirNewExpr):
             return self.adapt_type(value.target_type)
         if isinstance(value, cy.HirGenericClassConsExpr):
-            resolved_name = self.adapt_type(optional_attribute(value, "resolved_type", None))
+            resolved_name = self.adapt_type(
+                optional_attribute(value, "resolved_type", None)
+            )
             if resolved_name is not None and "Unresolved_" not in resolved_name:
                 return resolved_name
             return self._generic_class_name(value.class_name, value.type_args)
@@ -78,7 +80,9 @@ class CyHIRAdapterPart03(  # pyright: ignore[reportImplicitAbstractClass]
             for method in node.all_methods or node.methods
         )
         bases = tuple(
-            name for name in (self.adapt_type(base) for base in node.base_types) if name is not None
+            name
+            for name in (self.adapt_type(base) for base in node.base_types)
+            if name is not None
         )
         return InterfaceDef(
             node.name,
@@ -129,8 +133,14 @@ class CyHIRAdapterPart03(  # pyright: ignore[reportImplicitAbstractClass]
         try:
             typ = parse_type(annotation)
         except ValueError:
-            return f"{owner_ref}.{annotation}" if annotation in associated_names else annotation
-        return str(self._qualify_owner_associated_type_key(typ, owner_ref, associated_names))
+            return (
+                f"{owner_ref}.{annotation}"
+                if annotation in associated_names
+                else annotation
+            )
+        return str(
+            self._qualify_owner_associated_type_key(typ, owner_ref, associated_names)
+        )
 
     @override
     def _qualify_owner_associated_type_key(
@@ -147,7 +157,9 @@ class CyHIRAdapterPart03(  # pyright: ignore[reportImplicitAbstractClass]
             typ.kind,
             name=typ.name,
             args=tuple(
-                self._qualify_owner_associated_type_key(arg, owner_ref, associated_names)
+                self._qualify_owner_associated_type_key(
+                    arg, owner_ref, associated_names
+                )
                 for arg in typ.args
             ),
             module=typ.module,

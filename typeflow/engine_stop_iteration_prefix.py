@@ -61,7 +61,9 @@ class _StopIterationPrefixHost(Protocol):
     _infer_call_arg_for_statement: Callable[
         [Expr, TypeEnv], tuple[list[AbstractValue], list[Expr], TypeEnv]
     ]
-    _infer_call_kwarg_for_statement: Callable[..., tuple[str, AbstractValue, Expr, TypeEnv]]
+    _infer_call_kwarg_for_statement: Callable[
+        ..., tuple[str, AbstractValue, Expr, TypeEnv]
+    ]
     _infer_kwarg_unpack_for_statement: Callable[
         ..., tuple[list[tuple[str, AbstractValue]], list[tuple[str, Expr]], TypeEnv]
     ]
@@ -523,7 +525,9 @@ class StopIterationPrefix:
                 expanded, expanded_exprs, current = infer_unpack(kwarg_unpack, current)
                 kwargs.extend(expanded)
                 kwarg_exprs.extend(expanded_exprs)
-            new_expr = NewObject(expr.class_name, expr.args, expr.kwargs, expr.kwarg_unpacks)
+            new_expr = NewObject(
+                expr.class_name, expr.args, expr.kwargs, expr.kwarg_unpacks
+            )
             value = infer_object(
                 new_expr,
                 args,
@@ -580,7 +584,9 @@ class StopIterationPrefix:
             if condition_may_raise(expr.condition, env):
                 return apply_condition(expr.condition, env)
             condition_value, condition_env = infer_expr(expr.condition, env)
-            true_env, false_env = refine_condition(expr.condition, condition_value, condition_env)
+            true_env, false_env = refine_condition(
+                expr.condition, condition_value, condition_env
+            )
             result = TypeEnv.unreachable()
             if true_env.reachable and expr_may_raise(expr.true_expr, true_env):
                 result = result.join(

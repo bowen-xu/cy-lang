@@ -54,14 +54,20 @@ class _IteratorAndUnpackHost(Protocol):
     _infer_lvalue_expr_for_statement: Callable[
         ..., tuple[AbstractValue, TypeEnv, str | None, object]
     ]
-    _infer_expr_for_statement_with_expected: Callable[..., tuple[AbstractValue, TypeEnv]]
+    _infer_expr_for_statement_with_expected: Callable[
+        ..., tuple[AbstractValue, TypeEnv]
+    ]
     _infer_expr_for_statement: Callable[..., tuple[AbstractValue, TypeEnv]]
-    _dynamic_tuple_entries_from_sized_iterable: Callable[..., tuple[AbstractValue, ...] | None]
+    _dynamic_tuple_entries_from_sized_iterable: Callable[
+        ..., tuple[AbstractValue, ...] | None
+    ]
     _static_tuple_entries: Callable[..., tuple[AbstractValue, ...] | None]
     _static_entries_within_limit: Callable[..., bool]
     _tuple_runtime_const: Callable[..., object]
     _static_list_entries: Callable[..., tuple[AbstractValue, ...] | None]
-    _normalize_builtin_call_expr_kwargs: Callable[..., tuple[tuple[str, Expr], ...] | None]
+    _normalize_builtin_call_expr_kwargs: Callable[
+        ..., tuple[tuple[str, Expr], ...] | None
+    ]
     infer_expr: Callable[..., AbstractValue]
     _static_iter_entries: Callable[..., tuple[AbstractValue, ...] | None]
     _values_local_ref_targets: Callable[..., frozenset[str]]
@@ -77,7 +83,9 @@ class _IteratorAndUnpackHost(Protocol):
     _dict_literal_from_values: Callable[..., AbstractValue]
 
     _function_param_expected_annotation: Callable[..., str | None]
-    _infer_call_kwarg_for_statement: Callable[..., tuple[str, AbstractValue, Expr, TypeEnv]]
+    _infer_call_kwarg_for_statement: Callable[
+        ..., tuple[str, AbstractValue, Expr, TypeEnv]
+    ]
     _expand_star_arg: Callable[..., list[AbstractValue]]
     _declared_star_arg_tuple_members: Callable[..., tuple[TypeKey, ...] | None]
     _static_star_arg_entries: Callable[..., tuple[AbstractValue, ...] | None]
@@ -129,9 +137,12 @@ class IteratorAndUnpack:
             annotation = param.annotation
             if generic_bindings:
                 storage_bindings = {
-                    name: binding.to_storage_type() for name, binding in generic_bindings.items()
+                    name: binding.to_storage_type()
+                    for name, binding in generic_bindings.items()
                 }
-                annotation = substitute_annotation(annotation, storage_bindings) or annotation
+                annotation = (
+                    substitute_annotation(annotation, storage_bindings) or annotation
+                )
             return resolve_annotation(annotation)
         finally:
             object.__setattr__(self, "current_module", previous_module)
@@ -156,7 +167,9 @@ class IteratorAndUnpack:
             self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage]
         )
         if is_potential_lvalue_expression(value_expr):
-            value, env, _, lvalue_target = infer_lvalue_expr_for_statement(value_expr, env)
+            value, env, _, lvalue_target = infer_lvalue_expr_for_statement(
+                value_expr, env
+            )
             stable_expr = lvalue_owner_expression_from_target(lvalue_target)
             return name, value, stable_expr or value_expr, env
         value, env = (
@@ -166,7 +179,9 @@ class IteratorAndUnpack:
         )
         return name, value, value_expr, env
 
-    def _expand_star_arg(self: _IteratorAndUnpackHost, value: AbstractValue) -> list[AbstractValue]:
+    def _expand_star_arg(
+        self: _IteratorAndUnpackHost, value: AbstractValue
+    ) -> list[AbstractValue]:
         static_star_arg_entries = (
             # 跨职责 host contract。
             self._static_star_arg_entries  # pyright: ignore[reportPrivateUsage]
@@ -180,16 +195,23 @@ class IteratorAndUnpack:
             self._dynamic_tuple_entries_from_sized_iterable  # pyright: ignore[reportPrivateUsage]
         )
         if value.type_set.is_top:
-            raise TypeFlowError("dynamic *args requires a statically known tuple/list value")
+            raise TypeFlowError(
+                "dynamic *args requires a statically known tuple/list value"
+            )
         static_entries = static_star_arg_entries(value)
         if static_entries is not None:
-            return [entry.with_type_set(entry.type_set, origin="*args") for entry in static_entries]
+            return [
+                entry.with_type_set(entry.type_set, origin="*args")
+                for entry in static_entries
+            ]
         declared_tuple_members = declared_star_arg_tuple_members(value)
         if declared_tuple_members is not None:
             tuple_members = declared_tuple_members
         else:
             tuple_members = tuple(
-                member for member in value.type_set.members if member.kind == TypeKind.TUPLE
+                member
+                for member in value.type_set.members
+                if member.kind == TypeKind.TUPLE
             )
             if len(tuple_members) != len(value.type_set.members):
                 dynamic_entries = dynamic_tuple_entries_from_sized_iterable(value)
@@ -232,7 +254,9 @@ class IteratorAndUnpack:
             return None
         assert storage_type is not None
         members = type_members_from_storage_type(storage_type)
-        tuple_members = tuple(member for member in members if member.kind == TypeKind.TUPLE)
+        tuple_members = tuple(
+            member for member in members if member.kind == TypeKind.TUPLE
+        )
         if len(tuple_members) != len(members):
             raise TypeFlowError(f"*args expects tuple value, got {value.storage_type}")
         return tuple_members
@@ -271,7 +295,9 @@ class IteratorAndUnpack:
                 if len(runtime_items) > self.max_static_iter_entries:
                     return None
                 return tuple(
-                    AbstractValue.of_type(str(arg_type), const_value=item, origin="*args")
+                    AbstractValue.of_type(
+                        str(arg_type), const_value=item, origin="*args"
+                    )
                     for arg_type, item in zip(typ.args, runtime_items, strict=True)
                 )
             return None
@@ -298,13 +324,20 @@ class IteratorAndUnpack:
         )
         if expr.name != "next":
             return env
-        ordered_exprs = normalize_builtin_call_expr_kwargs("next", positional_exprs, kwarg_exprs)
+        ordered_exprs = normalize_builtin_call_expr_kwargs(
+            "next", positional_exprs, kwarg_exprs
+        )
         if ordered_exprs is None or len(ordered_exprs) not in {1, 2}:
             return env
         iterator_expr = ordered_exprs[0]
         if isinstance(iterator_expr, Name):
             binding = env.lookup(iterator_expr.name)
-            if binding is None or not binding.initialized or binding.deleted or binding.moved:
+            if (
+                binding is None
+                or not binding.initialized
+                or binding.deleted
+                or binding.moved
+            ):
                 return env
             iterator_value = binding.value
         elif isinstance(iterator_expr, (FieldAccess, IndexAccess, Deref)):
@@ -343,7 +376,9 @@ class IteratorAndUnpack:
     ) -> bool:
         if iterator_value.type_set.is_top or iterator_value.type_set.is_bottom:
             return False
-        return all(member.kind == TypeKind.ITER for member in iterator_value.type_set.members)
+        return all(
+            member.kind == TypeKind.ITER for member in iterator_value.type_set.members
+        )
 
     def _advance_static_iterator_expr_by_one(
         self: _IteratorAndUnpackHost,
@@ -449,7 +484,9 @@ class IteratorAndUnpack:
         )
         if iterator_value.type_set.is_top or iterator_value.type_set.is_bottom:
             return False
-        if any(member.kind != TypeKind.ITER for member in iterator_value.type_set.members):
+        if any(
+            member.kind != TypeKind.ITER for member in iterator_value.type_set.members
+        ):
             return False
         return (
             static_iter_entries(iterator_value) is not None
@@ -478,7 +515,12 @@ class IteratorAndUnpack:
         )
         if isinstance(iterator_expr, Name):
             binding = env.lookup(iterator_expr.name)
-            if binding is None or not binding.initialized or binding.deleted or binding.moved:
+            if (
+                binding is None
+                or not binding.initialized
+                or binding.deleted
+                or binding.moved
+            ):
                 return env
             return env.assign(
                 iterator_expr.name,
@@ -488,14 +530,20 @@ class IteratorAndUnpack:
                 scope=binding.scope,
             )
         if isinstance(iterator_expr, FieldAccess):
-            return assign_field_value(iterator_expr.receiver, iterator_expr.field_name, value, env)
+            return assign_field_value(
+                iterator_expr.receiver, iterator_expr.field_name, value, env
+            )
         if isinstance(iterator_expr, Deref):
             return assign_ref_value(iterator_expr.ref, value, env)
         if isinstance(iterator_expr, IndexAccess):
-            return assign_index_value(iterator_expr.receiver, iterator_expr.index, value, env)
+            return assign_index_value(
+                iterator_expr.receiver, iterator_expr.index, value, env
+            )
         return env
 
-    def _can_assign_static_iterator_expr(self: _IteratorAndUnpackHost, iterator_expr: Expr) -> bool:
+    def _can_assign_static_iterator_expr(
+        self: _IteratorAndUnpackHost, iterator_expr: Expr
+    ) -> bool:
         return isinstance(iterator_expr, (Name, FieldAccess, IndexAccess, Deref))
 
     def _next_call_is_definitely_exhausted(
@@ -518,7 +566,9 @@ class IteratorAndUnpack:
         )
         if expr.name != "next":
             return False
-        ordered_args = normalize_builtin_call_kwargs("next", args, kwargs) if kwargs else args
+        ordered_args = (
+            normalize_builtin_call_kwargs("next", args, kwargs) if kwargs else args
+        )
         if ordered_args is None or len(ordered_args) != 1:
             return False
         return (
@@ -534,7 +584,9 @@ class IteratorAndUnpack:
         for effect in effects:
             updates: dict[str, object] = {}
             if effect.arg_groups:
-                drop = len(effect.arg_group_batches[0]) if effect.arg_group_batches else 1
+                drop = (
+                    len(effect.arg_group_batches[0]) if effect.arg_group_batches else 1
+                )
                 if not effect.arg_group_batches and effect.pending_arg_groups:
                     drop = len(effect.pending_arg_groups)
                 updates["arg_groups"] = effect.arg_groups[drop:]
@@ -556,7 +608,9 @@ class IteratorAndUnpack:
         )
         kwargs: list[tuple[str, AbstractValue]] = []
         for kwarg_unpack in kwarg_unpacks:
-            kwargs.extend(expand_kwstar_arg(self.infer_expr(kwstar_value(kwarg_unpack), env)))
+            kwargs.extend(
+                expand_kwstar_arg(self.infer_expr(kwstar_value(kwarg_unpack), env))
+            )
         return tuple(kwargs)
 
     def _kwarg_unpack_exprs(
@@ -656,11 +710,14 @@ class IteratorAndUnpack:
             else:
                 expected = (
                     keyword_expected.get(key_value.const_value)
-                    if keyword_expected is not None and isinstance(key_value.const_value, str)
+                    if keyword_expected is not None
+                    and isinstance(key_value.const_value, str)
                     else None
                 )
                 value, current = (
-                    infer_expr_for_statement_with_expected(value_expr, current, expected)
+                    infer_expr_for_statement_with_expected(
+                        value_expr, current, expected
+                    )
                     if expected is not None
                     else infer_expr_for_statement(value_expr, current)
                 )

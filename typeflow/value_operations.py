@@ -75,7 +75,9 @@ def normalize_storage_type(typ: str) -> str:
     return str(parse_type(typ))
 
 
-def variant_fact_for_storage(storage_type: str | None, type_set: TypeSet) -> VariantFact | None:
+def variant_fact_for_storage(
+    storage_type: str | None, type_set: TypeSet
+) -> VariantFact | None:
     """根据存储类型和成员集合构造 variant fact。"""
 
     if not storage_type or type_set.is_top or type_set.is_bottom:
@@ -86,7 +88,9 @@ def variant_fact_for_storage(storage_type: str | None, type_set: TypeSet) -> Var
     return VariantFact.from_types(members, type_set.members)
 
 
-def join_storage_type(left: str | None, right: str | None, type_set: TypeSet) -> str | None:
+def join_storage_type(
+    left: str | None, right: str | None, type_set: TypeSet
+) -> str | None:
     """合并两个存储类型并处理 bottom/top 情况。"""
 
     if left and right and normalize_storage_type(left) == normalize_storage_type(right):

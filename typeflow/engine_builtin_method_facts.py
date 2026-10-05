@@ -155,7 +155,9 @@ class _BuiltinMethodFactsHost(Protocol):
         self, name: str, args: list[AbstractValue]
     ) -> tuple[AbstractValue, ...]: ...
 
-    def _static_list_entries(self, receiver: AbstractValue) -> tuple[AbstractValue, ...] | None: ...
+    def _static_list_entries(
+        self, receiver: AbstractValue
+    ) -> tuple[AbstractValue, ...] | None: ...
 
     def _static_list_prefix_entries(
         self, receiver: AbstractValue
@@ -280,7 +282,9 @@ class _BuiltinMethodFactsHost(Protocol):
 
     def _normalize_list_insert_index(self, index: int, length: int) -> int: ...
 
-    def _static_set_maybe_present_entry(self, value: AbstractValue) -> AbstractValue: ...
+    def _static_set_maybe_present_entry(
+        self, value: AbstractValue
+    ) -> AbstractValue: ...
 
     def _static_set_multi_entries(
         self, name: str, receiver: AbstractValue, args: Sequence[AbstractValue]
@@ -292,9 +296,13 @@ class _BuiltinMethodFactsHost(Protocol):
 
     def _type_set_assignable_to(self, actual: TypeSet, expected: str) -> bool: ...
 
-    def _iter_element_local_ref_targets(self, iterable: AbstractValue) -> frozenset[str]: ...
+    def _iter_element_local_ref_targets(
+        self, iterable: AbstractValue
+    ) -> frozenset[str]: ...
 
-    def _iter_element_contained_object_ids(self, iterable: AbstractValue) -> frozenset[str]: ...
+    def _iter_element_contained_object_ids(
+        self, iterable: AbstractValue
+    ) -> frozenset[str]: ...
 
     def _values_local_ref_targets(
         self, values: Iterable[AbstractValue], env: TypeEnv | None = None
@@ -425,9 +433,13 @@ class BuiltinMethodFacts:
         )
         list_entries = static_list_entries(receiver)
         if list_entries is not None and receiver_has_kind(receiver, TypeKind.LIST):
-            list_element_type = single_container_element_storage(receiver, TypeKind.LIST)
+            list_element_type = single_container_element_storage(
+                receiver, TypeKind.LIST
+            )
             if expr.method_name == "append" and len(args) == 1:
-                item = coerce_value_for_static_container_storage(args[0], list_element_type)
+                item = coerce_value_for_static_container_storage(
+                    args[0], list_element_type
+                )
                 return replace_static_container_facts(
                     expr.receiver, receiver, (*list_entries, item), env
                 )
@@ -494,18 +506,28 @@ class BuiltinMethodFacts:
         if expr.method_name == "insert" and len(args) == 2:
             item = coerce_value_for_static_container_storage(args[1], list_element_type)
             if not isinstance(args[0].const_value, int):
-                if not list_entries and type_set_assignable_to(args[0].type_set, "int64"):
-                    return replace_static_container_facts(expr.receiver, receiver, (item,), env)
+                if not list_entries and type_set_assignable_to(
+                    args[0].type_set, "int64"
+                ):
+                    return replace_static_container_facts(
+                        expr.receiver, receiver, (item,), env
+                    )
                 if type_set_assignable_to(args[0].type_set, "int64"):
                     updated = dynamic_static_list_insert_entries(list_entries, item)
-                    return replace_static_container_facts(expr.receiver, receiver, updated, env)
+                    return replace_static_container_facts(
+                        expr.receiver, receiver, updated, env
+                    )
                 return clear_static_container_facts(
                     expr.receiver, receiver, env, extra_values=(item,)
                 )
-            position = normalize_list_insert_index(args[0].const_value, len(list_entries))
+            position = normalize_list_insert_index(
+                args[0].const_value, len(list_entries)
+            )
             updated = list(list_entries)
             updated.insert(position, item)
-            return replace_static_container_facts(expr.receiver, receiver, tuple(updated), env)
+            return replace_static_container_facts(
+                expr.receiver, receiver, tuple(updated), env
+            )
         if expr.method_name != "pop":
             return None
         if not list_entries:
@@ -522,7 +544,9 @@ class BuiltinMethodFacts:
                 raise TypeFlowError(f"list index {args[0].const_value} is out of range")
             updated = list(list_entries)
             _ = updated.pop(position)
-            return replace_static_container_facts(expr.receiver, receiver, tuple(updated), env)
+            return replace_static_container_facts(
+                expr.receiver, receiver, tuple(updated), env
+            )
         if len(args) == 1 and type_set_assignable_to(args[0].type_set, "int64"):
             updated = dynamic_static_list_pop_entries(list_entries)
             return replace_static_container_facts(expr.receiver, receiver, updated, env)
@@ -762,9 +786,13 @@ class BuiltinMethodFacts:
                     extra_values=(args[0],),
                 )
             if expr.method_name == "pop":
-                return update_static_list_prefix_pop(expr, receiver, list_prefix, args, env)
+                return update_static_list_prefix_pop(
+                    expr, receiver, list_prefix, args, env
+                )
             if expr.method_name == "insert" and len(args) == 2:
-                return update_static_list_prefix_insert(expr, receiver, list_prefix, args, env)
+                return update_static_list_prefix_insert(
+                    expr, receiver, list_prefix, args, env
+                )
             if expr.method_name == "remove" and len(args) == 1:
                 updated = static_list_remove_entries(list_prefix, args[0])
                 if updated is not None:
@@ -772,8 +800,12 @@ class BuiltinMethodFacts:
                         updated_entries = tuple(
                             item for item in updated if isinstance(item, AbstractValue)
                         )
-                        updated = list_prefix_const_preserving_tail(receiver, updated_entries)
-                    return replace_static_container_facts(expr.receiver, receiver, updated, env)
+                        updated = list_prefix_const_preserving_tail(
+                            receiver, updated_entries
+                        )
+                    return replace_static_container_facts(
+                        expr.receiver, receiver, updated, env
+                    )
                 return clear_static_container_facts(expr.receiver, receiver, env)
             if expr.method_name in {"reverse", "sort"}:
                 return clear_static_container_facts(expr.receiver, receiver, env)
@@ -855,7 +887,9 @@ class BuiltinMethodFacts:
                 env,
                 extra_values=(item,),
             )
-        return clear_static_container_facts(expr.receiver, receiver, env, extra_values=(item,))
+        return clear_static_container_facts(
+            expr.receiver, receiver, env, extra_values=(item,)
+        )
 
     def _update_static_list_prefix_pop(
         self: _BuiltinMethodFactsHost,
@@ -893,7 +927,11 @@ class BuiltinMethodFacts:
                 list_prefix_const_preserving_tail(receiver, list_prefix[:-1]),
                 env,
             )
-        if len(args) == 1 and isinstance(args[0].const_value, int) and args[0].const_value >= 0:
+        if (
+            len(args) == 1
+            and isinstance(args[0].const_value, int)
+            and args[0].const_value >= 0
+        ):
             position = args[0].const_value
             if position < len(list_prefix):
                 updated = list(list_prefix)
@@ -910,7 +948,11 @@ class BuiltinMethodFacts:
                 list_prefix_const_preserving_tail(receiver, list_prefix),
                 env,
             )
-        if len(args) == 1 and isinstance(args[0].const_value, int) and args[0].const_value < 0:
+        if (
+            len(args) == 1
+            and isinstance(args[0].const_value, int)
+            and args[0].const_value < 0
+        ):
             keep = max(0, len(list_prefix) + args[0].const_value)
             return replace_static_container_facts(
                 expr.receiver,
@@ -979,15 +1021,21 @@ class BuiltinMethodFacts:
         if receiver_has_kind(receiver, TypeKind.SET):
             set_entries = static_list_entries(receiver)
             if set_entries is not None:
-                set_element_type = single_container_element_storage(receiver, TypeKind.SET)
+                set_element_type = single_container_element_storage(
+                    receiver, TypeKind.SET
+                )
                 if expr.method_name == "add" and len(args) == 1:
-                    item = coerce_value_for_static_container_storage(args[0], set_element_type)
+                    item = coerce_value_for_static_container_storage(
+                        args[0], set_element_type
+                    )
                     if item.const_value is UNKNOWN_CONST:
                         maybe_item = static_set_maybe_present_entry(item)
                         return replace_static_container_facts(
                             expr.receiver, receiver, (*set_entries, maybe_item), env
                         )
-                    if any(entry.const_value == item.const_value for entry in set_entries):
+                    if any(
+                        entry.const_value == item.const_value for entry in set_entries
+                    ):
                         return replace_static_container_facts(
                             expr.receiver, receiver, set_entries, env
                         )
@@ -1000,13 +1048,18 @@ class BuiltinMethodFacts:
                         return clear_static_container_facts(
                             expr.receiver, receiver, env, extra_values=args
                         )
-                    return replace_static_container_facts(expr.receiver, receiver, updated, env)
+                    return replace_static_container_facts(
+                        expr.receiver, receiver, updated, env
+                    )
                 if expr.method_name in {
                     "intersection_update",
                     "difference_update",
                     "symmetric_difference_update",
                 }:
-                    if expr.method_name == "symmetric_difference_update" and len(args) != 1:
+                    if (
+                        expr.method_name == "symmetric_difference_update"
+                        and len(args) != 1
+                    ):
                         return clear_static_container_facts(
                             expr.receiver, receiver, env, extra_values=args
                         )
@@ -1014,15 +1067,21 @@ class BuiltinMethodFacts:
                     updated = static_set_multi_entries(op_name, receiver, args)
                     if updated is None:
                         extra_values = (
-                            args if expr.method_name == "symmetric_difference_update" else ()
+                            args
+                            if expr.method_name == "symmetric_difference_update"
+                            else ()
                         )
                         return clear_static_container_facts(
                             expr.receiver, receiver, env, extra_values=extra_values
                         )
-                    return replace_static_container_facts(expr.receiver, receiver, updated, env)
+                    return replace_static_container_facts(
+                        expr.receiver, receiver, updated, env
+                    )
                 if expr.method_name in {"remove", "discard"} and len(args) == 1:
                     updated = static_set_remove_entries(set_entries, args[0])
-                    return replace_static_container_facts(expr.receiver, receiver, updated, env)
+                    return replace_static_container_facts(
+                        expr.receiver, receiver, updated, env
+                    )
                 if expr.method_name == "pop" and not args:
                     return replace_static_container_facts(
                         expr.receiver,
@@ -1031,7 +1090,9 @@ class BuiltinMethodFacts:
                         env,
                     )
                 if expr.method_name == "clear" and not args:
-                    return replace_static_container_facts(expr.receiver, receiver, (), env)
+                    return replace_static_container_facts(
+                        expr.receiver, receiver, (), env
+                    )
 
     def _update_static_dict_fact(
         self: _BuiltinMethodFactsHost,
@@ -1072,20 +1133,30 @@ class BuiltinMethodFacts:
         dict_entries = static_dict_entries(receiver)
         if dict_entries is not None:
             if expr.method_name == "update" and not args:
-                return replace_static_container_facts(expr.receiver, receiver, dict_entries, env)
+                return replace_static_container_facts(
+                    expr.receiver, receiver, dict_entries, env
+                )
             if expr.method_name == "update" and args:
-                return update_static_dict_update_fact(expr, receiver, dict_entries, args, env)
+                return update_static_dict_update_fact(
+                    expr, receiver, dict_entries, args, env
+                )
             if expr.method_name == "remove":
-                handled = update_static_dict_remove_fact(expr, receiver, dict_entries, args, env)
+                handled = update_static_dict_remove_fact(
+                    expr, receiver, dict_entries, args, env
+                )
                 if handled is not None:
                     return handled
             if expr.method_name == "pop":
-                handled = update_static_dict_pop_fact(expr, receiver, dict_entries, args, env)
+                handled = update_static_dict_pop_fact(
+                    expr, receiver, dict_entries, args, env
+                )
                 if handled is not None:
                     return handled
             if expr.method_name == "popitem" and not args:
                 updated = static_dict_popitem_updated_entries(dict_entries)
-                return replace_static_container_facts(expr.receiver, receiver, updated, env)
+                return replace_static_container_facts(
+                    expr.receiver, receiver, updated, env
+                )
             if expr.method_name == "setdefault":
                 handled = update_static_dict_setdefault_fact(
                     expr, receiver, dict_entries, args, env
@@ -1127,7 +1198,9 @@ class BuiltinMethodFacts:
             )
             return replace_static_container_facts(expr.receiver, receiver, updated, env)
         if static_dict_dynamic_key_cannot_match(dict_entries, key):
-            return replace_static_container_facts(expr.receiver, receiver, dict_entries, env)
+            return replace_static_container_facts(
+                expr.receiver, receiver, dict_entries, env
+            )
         updated = static_dict_dynamic_remove_entries(dict_entries, key)
         if updated is not None:
             return replace_static_container_facts(expr.receiver, receiver, updated, env)
@@ -1163,13 +1236,19 @@ class BuiltinMethodFacts:
         key = args[0]
         if not is_static_dict_key(key.const_value):
             if static_dict_dynamic_key_cannot_match(dict_entries, key):
-                return replace_static_container_facts(expr.receiver, receiver, dict_entries, env)
+                return replace_static_container_facts(
+                    expr.receiver, receiver, dict_entries, env
+                )
             updated = static_dict_dynamic_remove_entries(dict_entries, key)
             if updated is not None:
-                return replace_static_container_facts(expr.receiver, receiver, updated, env)
+                return replace_static_container_facts(
+                    expr.receiver, receiver, updated, env
+                )
             return clear_static_container_facts(expr.receiver, receiver, env)
         updated = tuple(
-            (entry_key, item) for entry_key, item in dict_entries if entry_key != key.const_value
+            (entry_key, item)
+            for entry_key, item in dict_entries
+            if entry_key != key.const_value
         )
         return replace_static_container_facts(expr.receiver, receiver, updated, env)
 
@@ -1202,7 +1281,9 @@ class BuiltinMethodFacts:
             )
             return replace_static_container_facts(expr.receiver, receiver, updated, env)
         if any(entry_key == key.const_value for entry_key, _ in dict_entries):
-            return replace_static_container_facts(expr.receiver, receiver, dict_entries, env)
+            return replace_static_container_facts(
+                expr.receiver, receiver, dict_entries, env
+            )
         return replace_static_container_facts(
             expr.receiver, receiver, (*dict_entries, (key.const_value, default)), env
         )
@@ -1261,7 +1342,9 @@ class BuiltinMethodFacts:
                 if dynamic_update is not None:
                     updated = normalize_static_dict_entries((*updated, dynamic_update))
                     continue
-                return clear_static_container_facts(expr.receiver, receiver, env, extra_values=args)
+                return clear_static_container_facts(
+                    expr.receiver, receiver, env, extra_values=args
+                )
             updated = apply_static_dict_update_entries(updated, updates)
         return replace_static_container_facts(expr.receiver, receiver, updated, env)
 

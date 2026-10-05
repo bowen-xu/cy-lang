@@ -48,7 +48,9 @@ class _SummaryEffectApplicationHost(Protocol):
     _update_static_index_fact: Callable[
         [Expr, AbstractValue, AbstractValue, AbstractValue, TypeEnv], TypeEnv
     ]
-    _existing_static_index_fact: Callable[[AbstractValue, AbstractValue], AbstractValue | None]
+    _existing_static_index_fact: Callable[
+        [AbstractValue, AbstractValue], AbstractValue | None
+    ]
     _field_path_expr: Callable[[Expr, tuple[str, ...]], Expr]
     _lookup_value_field_path: Callable[
         [AbstractValue, tuple[str, ...], TypeEnv], AbstractValue | None

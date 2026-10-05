@@ -107,7 +107,9 @@ class SequenceValues:
         possible = static_dict_possible_values(receiver, key_value)
         if possible is None:
             return AbstractValue.from_type_set(
-                TypeSet.from_iterable(type_members_from_storage_type(value_storage_type)),
+                TypeSet.from_iterable(
+                    type_members_from_storage_type(value_storage_type)
+                ),
                 object_ids=receiver.contained_object_ids,
                 local_ref_targets=receiver.local_ref_targets,
                 origin=origin,
@@ -115,7 +117,8 @@ class SequenceValues:
         if receiver.local_ref_targets:
             possible = replace(
                 possible,
-                local_ref_targets=possible.local_ref_targets | receiver.local_ref_targets,
+                local_ref_targets=possible.local_ref_targets
+                | receiver.local_ref_targets,
             )
         if receiver.contained_object_ids:
             possible = replace(
@@ -193,11 +196,15 @@ class SequenceValues:
         if len(tuple_items) != len(typ.args):
             return None
         return tuple(
-            AbstractValue.of_type(str(element_type), const_value=item, origin="tuple search item")
+            AbstractValue.of_type(
+                str(element_type), const_value=item, origin="tuple search item"
+            )
             for element_type, item in zip(typ.args, tuple_items, strict=True)
         )
 
-    def _tuple_runtime_const(self: _SequenceValuesHost, receiver: AbstractValue) -> object:
+    def _tuple_runtime_const(
+        self: _SequenceValuesHost, receiver: AbstractValue
+    ) -> object:
         if not isinstance(receiver.const_value, tuple):
             return receiver.const_value
         raw_const = cast(tuple[object, ...], receiver.const_value)
@@ -227,7 +234,11 @@ class SequenceValues:
                 raise TypeFlowError(f"list index {index.const_value} is out of range")
             return entries[position]
         prefix = static_list_prefix_entries(receiver)
-        if prefix is not None and index.const_value >= 0 and index.const_value < len(prefix):
+        if (
+            prefix is not None
+            and index.const_value >= 0
+            and index.const_value < len(prefix)
+        ):
             return prefix[index.const_value]
         return None
 
@@ -252,13 +263,17 @@ class SequenceValues:
         entries = static_list_entries(receiver)
         if entries:
             if not args:
-                return entries[-1].with_type_set(entries[-1].type_set, origin="list.pop")
+                return entries[-1].with_type_set(
+                    entries[-1].type_set, origin="list.pop"
+                )
             if len(args) == 1 and isinstance(args[0].const_value, int):
                 position = args[0].const_value
                 if position < 0:
                     position += len(entries)
                 if position < 0 or position >= len(entries):
-                    raise TypeFlowError(f"list index {args[0].const_value} is out of range")
+                    raise TypeFlowError(
+                        f"list index {args[0].const_value} is out of range"
+                    )
                 return entries[position].with_type_set(
                     entries[position].type_set, origin="list.pop"
                 )
@@ -270,10 +285,16 @@ class SequenceValues:
         if entries == ():
             raise TypeFlowError("list.pop on statically empty list")
         prefix = static_list_prefix_entries(receiver)
-        if prefix is not None and len(args) == 1 and isinstance(args[0].const_value, int):
+        if (
+            prefix is not None
+            and len(args) == 1
+            and isinstance(args[0].const_value, int)
+        ):
             position = args[0].const_value
             if position >= 0 and position < len(prefix):
-                return prefix[position].with_type_set(prefix[position].type_set, origin="list.pop")
+                return prefix[position].with_type_set(
+                    prefix[position].type_set, origin="list.pop"
+                )
         return AbstractValue.from_type_set(
             TypeSet.from_iterable(type_members_from_storage_type(element_type)),
             object_ids=receiver.contained_object_ids,
@@ -306,7 +327,9 @@ class SequenceValues:
     def _static_list_entries(
         self: _SequenceValuesHost, receiver: AbstractValue
     ) -> tuple[AbstractValue, ...] | None:
-        if receiver.const_value is UNKNOWN_CONST or not isinstance(receiver.const_value, tuple):
+        if receiver.const_value is UNKNOWN_CONST or not isinstance(
+            receiver.const_value, tuple
+        ):
             return None
         raw_entries = cast(tuple[object, ...], receiver.const_value)
         entries: list[AbstractValue] = []
@@ -330,7 +353,11 @@ class SequenceValues:
         prefix = tuple(entries)
         tail_local_ref_targets = tail_local_ref_targets or frozenset()
         tail_contained_object_ids = tail_contained_object_ids or frozenset()
-        if tail_child_facts_known or tail_local_ref_targets or tail_contained_object_ids:
+        if (
+            tail_child_facts_known
+            or tail_local_ref_targets
+            or tail_contained_object_ids
+        ):
             return (
                 "list_prefix",
                 prefix,
@@ -372,7 +399,10 @@ class SequenceValues:
             contained_object_ids, frozenset
         ):
             return None
-        if not all(isinstance(item, str) for item in (*local_ref_targets, *contained_object_ids)):
+        if not all(
+            isinstance(item, str)
+            for item in (*local_ref_targets, *contained_object_ids)
+        ):
             return None
         return (
             frozenset(item for item in local_ref_targets if isinstance(item, str)),
@@ -414,7 +444,9 @@ class SequenceValues:
     def _static_dict_entries(
         self: _SequenceValuesHost, receiver: AbstractValue
     ) -> tuple[tuple[object, AbstractValue], ...] | None:
-        if receiver.const_value is UNKNOWN_CONST or not isinstance(receiver.const_value, tuple):
+        if receiver.const_value is UNKNOWN_CONST or not isinstance(
+            receiver.const_value, tuple
+        ):
             return None
         raw_entries = cast(tuple[object, ...], receiver.const_value)
         entries: list[tuple[object, AbstractValue]] = []
@@ -425,9 +457,9 @@ class SequenceValues:
             if len(item_tuple) != 2:
                 return None
             key, value = item_tuple
-            if not (is_static_dict_key(key) or is_dynamic_dict_key_marker(key)) or not isinstance(
-                value, AbstractValue
-            ):
+            if not (
+                is_static_dict_key(key) or is_dynamic_dict_key_marker(key)
+            ) or not isinstance(value, AbstractValue):
                 return None
             entries.append((key, value))
         return normalize_static_dict_entries(tuple(entries))
@@ -514,7 +546,9 @@ class SequenceValues:
             if narrowed is None:
                 continue
             matched = True
-            item = solve_method_summary(class_def, method, narrowed[0], narrowed[1:], env=env)
+            item = solve_method_summary(
+                class_def, method, narrowed[0], narrowed[1:], env=env
+            )
             result = result.join(item, max_members=self.max_variant_members)
         return result if matched else None
 
@@ -575,9 +609,13 @@ class SequenceValues:
                         origin="sequence __getitem__ ref receiver",
                     )
                 )
-                inner_result = sequence_getitem_may_raise_stop_iteration(inner, index, env)
+                inner_result = sequence_getitem_may_raise_stop_iteration(
+                    inner, index, env
+                )
                 saw_applicable = (
-                    saw_applicable or inner_result or value_may_support_index_access(inner)
+                    saw_applicable
+                    or inner_result
+                    or value_may_support_index_access(inner)
                 )
                 if inner_result:
                     return True
@@ -668,7 +706,9 @@ class SequenceValues:
         if receiver.type_set.is_top:
             current = env.invalidate_value_fields(receiver, preserve_possible=True)
             if self.policy.unknown_external_calls == "allow":
-                current = apply_unknown_external_call_effects((index_expr,), [index], current)
+                current = apply_unknown_external_call_effects(
+                    (index_expr,), [index], current
+                )
             return current
         current = env
         for receiver_type in receiver.type_set.members:
@@ -706,14 +746,18 @@ class SequenceValues:
                     if prepared is None:
                         continue
                     specialized, narrowed_receiver, narrowed_tail = prepared
-                    if stop_iteration_only and not function_may_raise_stop_iteration(specialized):
+                    if stop_iteration_only and not function_may_raise_stop_iteration(
+                        specialized
+                    ):
                         continue
                     call_args = [narrowed_receiver, *narrowed_tail]
                     key = FunctionKey(
                         name=f"{class_def.name}.{specialized.name}",
                         arg_storage_types=arg_storage_signature(call_args),
                         module=specialized.module,
-                        param_signature=tuple(param.annotation for param in specialized.params),
+                        param_signature=tuple(
+                            param.annotation for param in specialized.params
+                        ),
                     )
                     summary = summaries.get(key)
                     if summary is None:

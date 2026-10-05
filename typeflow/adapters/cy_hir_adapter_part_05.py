@@ -44,7 +44,9 @@ class CyHIRAdapterPart05(  # pyright: ignore[reportImplicitAbstractClass]
                 "index_param",
                 raw.get("index_param_name", raw.get("index_param_index")),
             )
-            path = raw.get("path", raw.get("fields", raw.get("field_path", raw.get("field"))))
+            path = raw.get(
+                "path", raw.get("fields", raw.get("field_path", raw.get("field")))
+            )
         else:
             param, index_param, path = metadata_tuple(raw, 3, node)
         if param is None or index_param is None or path is None:
@@ -70,7 +72,9 @@ class CyHIRAdapterPart05(  # pyright: ignore[reportImplicitAbstractClass]
             raw = cast(dict[str, object], raw)
             param = raw.get("param", raw.get("param_name"))
             index = raw.get("index")
-            path = raw.get("path", raw.get("fields", raw.get("field_path", raw.get("field"))))
+            path = raw.get(
+                "path", raw.get("fields", raw.get("field_path", raw.get("field")))
+            )
         else:
             param, index, path = metadata_tuple(raw, 3, node)
         if param is None or path is None:
@@ -300,9 +304,16 @@ class CyHIRAdapterPart05(  # pyright: ignore[reportImplicitAbstractClass]
                 )
                 annotation = item.get("annotation", item.get("type"))
             else:
-                param, container_path, index, field_path, annotation = metadata_tuple(item, 5, node)
+                param, container_path, index, field_path, annotation = metadata_tuple(
+                    item, 5, node
+                )
                 index = self._effect_index_marker(index)
-            if param is None or container_path is None or field_path is None or annotation is None:
+            if (
+                param is None
+                or container_path is None
+                or field_path is None
+                or annotation is None
+            ):
                 raise UnsupportedHIRNode(node)
             writes[
                 (
@@ -334,7 +345,9 @@ class CyHIRAdapterPart05(  # pyright: ignore[reportImplicitAbstractClass]
     ) -> frozenset[tuple[int, tuple[str, ...]]]:
         raw = optional_attribute(
             node,
-            "_typeflow_maybe_param_field_deletes" if maybe else "_typeflow_param_field_deletes",
+            "_typeflow_maybe_param_field_deletes"
+            if maybe
+            else "_typeflow_param_field_deletes",
         )
         if raw is None:
             raw = optional_attribute(
@@ -358,5 +371,7 @@ class CyHIRAdapterPart05(  # pyright: ignore[reportImplicitAbstractClass]
                 param, path = metadata_tuple(item, 2, node)
             if param is None or path is None:
                 raise UnsupportedHIRNode(node)
-            deletes.add((self._adapt_param_index(node, param), self._adapt_field_path(path)))
+            deletes.add(
+                (self._adapt_param_index(node, param), self._adapt_field_path(path))
+            )
         return frozenset(deletes)

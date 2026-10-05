@@ -73,7 +73,9 @@ class CFGBuilder:
         self,
         stop_iteration_expr: TypingCallable[[Expr | Stmt], bool] | None = None,
         condition_stop_iteration_expr: TypingCallable[[Expr], bool] | None = None,
-        exception_route: TypingCallable[[Expr | None, tuple[ExceptHandler, ...]], ExceptionRoute]
+        exception_route: TypingCallable[
+            [Expr | None, tuple[ExceptHandler, ...]], ExceptionRoute
+        ]
         | None = None,
     ) -> None:
         self._blocks: dict[BlockId, BasicBlock] = {}
@@ -172,7 +174,9 @@ class CFGBuilder:
                     raise TypeError("break outside loop")
                 _, break_target = self._loop_stack[-1]
                 break_entries = self._build_active_case_cleanup(current)
-                break_entries = self._build_active_finally_cleanup(break_entries, loop_jump=True)
+                break_entries = self._build_active_finally_cleanup(
+                    break_entries, loop_jump=True
+                )
                 for block_id in break_entries:
                     self._add_edge(block_id, break_target)
                     self._blocks[block_id].jumps = True
@@ -198,7 +202,9 @@ class CFGBuilder:
                     and not is_stop_iteration_raise(stmt)
                     and self._stop_iteration_expr(stmt.value)
                 ):
-                    raise_entries = self._build_stop_iteration_split(raise_entries, stmt.value)
+                    raise_entries = self._build_stop_iteration_split(
+                        raise_entries, stmt.value
+                    )
                 raise_entries = self._build_active_case_cleanup(raise_entries)
                 for block_id in raise_entries:
                     if self._for_break_stack and is_stop_iteration_raise(stmt):
@@ -249,7 +255,9 @@ class CFGBuilder:
             block.return_value = value
             block.return_stmt = stmt
 
-    def _build_linear_stmt(self, stmt: Stmt, current: tuple[BlockId, ...]) -> tuple[BlockId, ...]:
+    def _build_linear_stmt(
+        self, stmt: Stmt, current: tuple[BlockId, ...]
+    ) -> tuple[BlockId, ...]:
         stop_iteration_expr = self._linear_stmt_stop_iteration_expr(stmt)
         if stop_iteration_expr is not None:
             current = self._build_stop_iteration_split(current, stop_iteration_expr)
@@ -302,13 +310,16 @@ class CFGBuilder:
         if isinstance(stmt, VarDecl):
             return (
                 stmt.initializer
-                if stmt.initializer is not None and self._stop_iteration_expr(stmt.initializer)
+                if stmt.initializer is not None
+                and self._stop_iteration_expr(stmt.initializer)
                 else None
             )
         if isinstance(stmt, Assign):
             return stmt.value if self._stop_iteration_expr(stmt.value) else None
         if isinstance(stmt, FieldAssign):
-            if self._stop_iteration_expr(stmt.receiver) or self._stop_iteration_expr(stmt.value):
+            if self._stop_iteration_expr(stmt.receiver) or self._stop_iteration_expr(
+                stmt.value
+            ):
                 return stmt
             return stmt if self._stop_iteration_expr(stmt) else None
         if isinstance(stmt, IndexAssign):
@@ -320,7 +331,9 @@ class CFGBuilder:
                 return stmt
             return stmt if self._stop_iteration_expr(stmt) else None
         if isinstance(stmt, RefAssign):
-            if self._stop_iteration_expr(stmt.ref) or self._stop_iteration_expr(stmt.value):
+            if self._stop_iteration_expr(stmt.ref) or self._stop_iteration_expr(
+                stmt.value
+            ):
                 return stmt
             return stmt if self._stop_iteration_expr(stmt) else None
         if isinstance(stmt, Del):
@@ -343,8 +356,12 @@ class CFGBuilder:
         else_entry = self._new_block()
         join_block = self._new_block()
 
-        self._add_edge(condition_block, then_entry, condition=stmt.condition, truthy=True)
-        self._add_edge(condition_block, else_entry, condition=stmt.condition, truthy=False)
+        self._add_edge(
+            condition_block, then_entry, condition=stmt.condition, truthy=True
+        )
+        self._add_edge(
+            condition_block, else_entry, condition=stmt.condition, truthy=False
+        )
 
         then_exits = self._build_sequence(stmt.then_body, (then_entry,))
         else_exits = self._build_sequence(stmt.else_body, (else_entry,))
@@ -352,7 +369,9 @@ class CFGBuilder:
             self._add_edge(block_id, join_block)
         return (join_block,)
 
-    def _build_while(self, stmt: While, current: tuple[BlockId, ...]) -> tuple[BlockId, ...]:
+    def _build_while(
+        self, stmt: While, current: tuple[BlockId, ...]
+    ) -> tuple[BlockId, ...]:
         preheader = self._coalesce(current)
         header = self._empty_successor(preheader)
         condition_entries = (header,)
@@ -364,8 +383,12 @@ class CFGBuilder:
         body_entry = self._new_block()
         after_loop = self._new_block()
 
-        self._add_edge(condition_block, body_entry, condition=stmt.condition, truthy=True)
-        self._add_edge(condition_block, after_loop, condition=stmt.condition, truthy=False)
+        self._add_edge(
+            condition_block, body_entry, condition=stmt.condition, truthy=True
+        )
+        self._add_edge(
+            condition_block, after_loop, condition=stmt.condition, truthy=False
+        )
 
         self._loop_stack.append((header, after_loop))
         body_exits = self._build_sequence(stmt.body, (body_entry,))
@@ -374,11 +397,15 @@ class CFGBuilder:
             self._add_edge(block_id, header)
         return (after_loop,)
 
-    def _build_for(self, stmt: For, current: tuple[BlockId, ...]) -> tuple[BlockId, ...]:
+    def _build_for(
+        self, stmt: For, current: tuple[BlockId, ...]
+    ) -> tuple[BlockId, ...]:
         preheader = self._coalesce(current)
         preheader_entries = (preheader,)
         if self._stop_iteration_expr(stmt.iterable):
-            preheader_entries = self._build_stop_iteration_split(preheader_entries, stmt.iterable)
+            preheader_entries = self._build_stop_iteration_split(
+                preheader_entries, stmt.iterable
+            )
         preheader = self._coalesce(preheader_entries)
         body_entry = self._new_block()
         repeat_header = self._new_block()
@@ -388,9 +415,15 @@ class CFGBuilder:
         self._add_edge(preheader, body_entry, condition=nonempty, truthy=True)
         self._add_edge(preheader, after_loop, condition=nonempty, truthy=False)
         repeat_condition = ForIterableNonEmpty(stmt.iterable, after_first=True)
-        self._add_edge(repeat_header, body_entry, condition=repeat_condition, truthy=True)
-        self._add_edge(repeat_header, after_loop, condition=repeat_condition, truthy=False)
-        self._blocks[body_entry].statements.append(ForIterBinding(stmt.target, stmt.iterable))
+        self._add_edge(
+            repeat_header, body_entry, condition=repeat_condition, truthy=True
+        )
+        self._add_edge(
+            repeat_header, after_loop, condition=repeat_condition, truthy=False
+        )
+        self._blocks[body_entry].statements.append(
+            ForIterBinding(stmt.target, stmt.iterable)
+        )
 
         self._loop_stack.append((repeat_header, after_loop))
         self._for_break_stack.append(after_loop)
@@ -401,7 +434,9 @@ class CFGBuilder:
             self._add_edge(block_id, repeat_header)
         return (after_loop,)
 
-    def _build_try(self, stmt: Try, current: tuple[BlockId, ...]) -> tuple[BlockId, ...]:
+    def _build_try(
+        self, stmt: Try, current: tuple[BlockId, ...]
+    ) -> tuple[BlockId, ...]:
         preheader = self._coalesce(current)
         try_entry = self._empty_successor(preheader)
         handlers = tuple(stmt.handlers)
@@ -411,7 +446,9 @@ class CFGBuilder:
         if handler_entries or finally_body:
             self._exception_stack.append((handlers, handler_entries, finally_body))
         if finally_body:
-            self._control_finally_stack.append(ControlFinally(finally_body, len(self._loop_stack)))
+            self._control_finally_stack.append(
+                ControlFinally(finally_body, len(self._loop_stack))
+            )
         try:
             try_exits = self._build_sequence(stmt.try_body, (try_entry,))
         finally:
@@ -426,7 +463,9 @@ class CFGBuilder:
             for current_handler_entry, handler in zip(handler_entries, handlers):
                 if handler.name:
                     self._blocks[current_handler_entry].statements.append(
-                        ExceptionBind(handler.name, handler.type_name, handler.binding_annotation)
+                        ExceptionBind(
+                            handler.name, handler.type_name, handler.binding_annotation
+                        )
                     )
                 if finally_body:
                     self._exception_stack.append(((), (), finally_body))
@@ -434,7 +473,9 @@ class CFGBuilder:
                         ControlFinally(finally_body, len(self._loop_stack))
                     )
                 try:
-                    exits.extend(self._build_sequence(handler.body, (current_handler_entry,)))
+                    exits.extend(
+                        self._build_sequence(handler.body, (current_handler_entry,))
+                    )
                 finally:
                     if finally_body:
                         _ = self._control_finally_stack.pop()
@@ -574,14 +615,18 @@ class CFGBuilder:
         ]
         return self._build_sequence(lowered, current)
 
-    def _build_match(self, stmt: Match, current: tuple[BlockId, ...]) -> tuple[BlockId, ...]:
+    def _build_match(
+        self, stmt: Match, current: tuple[BlockId, ...]
+    ) -> tuple[BlockId, ...]:
         if not isinstance(stmt.subject, Name):
             temp_name = self._new_temp_name("__typeflow_match_subject")
             lowered: list[Stmt] = [
                 VarDecl(temp_name, stmt.subject),
                 Match(Name(temp_name), stmt.cases),
             ]
-            match_exits = self._build_match_with_subject_cleanup(lowered, current, (temp_name,))
+            match_exits = self._build_match_with_subject_cleanup(
+                lowered, current, (temp_name,)
+            )
             if not match_exits:
                 return match_exits
             return self._build_sequence([MatchUnbind((temp_name,))], match_exits)
@@ -598,16 +643,22 @@ class CFGBuilder:
                 self._add_edge(unmatched, case_entry)
                 self._blocks[case_entry].statements.extend(bindings)
                 exits.extend(
-                    self._match_case_body(case.body, (case_entry,), self._match_bound_names(case))
+                    self._match_case_body(
+                        case.body, (case_entry,), self._match_bound_names(case)
+                    )
                 )
                 return self._join_exits(exits)
 
             next_unmatched = self._new_block()
-            bind_block = self._new_block() if bindings or case.guard is not None else case_entry
+            bind_block = (
+                self._new_block() if bindings or case.guard is not None else case_entry
+            )
             if pattern_condition is None:
                 self._add_edge(unmatched, bind_block)
             else:
-                pattern_matched = bind_block if (bindings or case.guard is not None) else case_entry
+                pattern_matched = (
+                    bind_block if (bindings or case.guard is not None) else case_entry
+                )
                 pattern_source = unmatched
                 if self._condition_stop_iteration_expr(pattern_condition):
                     pattern_source = self._coalesce(
@@ -639,13 +690,19 @@ class CFGBuilder:
                             (guard_source,), case.guard, condition=True
                         )
                     )
-                self._add_edge(guard_source, case_entry, condition=case.guard, truthy=True)
-                self._add_edge(guard_source, next_unmatched, condition=case.guard, truthy=False)
+                self._add_edge(
+                    guard_source, case_entry, condition=case.guard, truthy=True
+                )
+                self._add_edge(
+                    guard_source, next_unmatched, condition=case.guard, truthy=False
+                )
             elif pattern_condition is None or bindings:
                 self._add_edge(bind_block, case_entry)
 
             exits.extend(
-                self._match_case_body(case.body, (case_entry,), self._match_bound_names(case))
+                self._match_case_body(
+                    case.body, (case_entry,), self._match_bound_names(case)
+                )
             )
             unmatched = next_unmatched
 
@@ -676,7 +733,9 @@ class CFGBuilder:
             return ClassPatternMatch(stmt.subject, case.class_pattern)
         return None
 
-    def _match_case_bindings(self, stmt: Match, case: MatchCase) -> tuple[MatchBind, ...]:
+    def _match_case_bindings(
+        self, stmt: Match, case: MatchCase
+    ) -> tuple[MatchBind, ...]:
         pattern = self._match_case_pattern(case)
         if pattern is None or not match_pattern_has_binding(pattern):
             return ()
@@ -684,11 +743,17 @@ class CFGBuilder:
 
     def _match_case_pattern(self, case: MatchCase) -> MatchPattern | None:
         if case.type_name is not None:
-            return MatchPattern("type", type_name=case.type_name, bind_name=case.bind_name)
+            return MatchPattern(
+                "type", type_name=case.type_name, bind_name=case.bind_name
+            )
         if case.literal is not None:
-            return MatchPattern("literal", literal=case.literal, bind_name=case.bind_name)
+            return MatchPattern(
+                "literal", literal=case.literal, bind_name=case.bind_name
+            )
         if case.tuple_pattern is not None:
-            return MatchPattern("tuple", elements=case.tuple_pattern, bind_name=case.bind_name)
+            return MatchPattern(
+                "tuple", elements=case.tuple_pattern, bind_name=case.bind_name
+            )
         if case.class_pattern is not None:
             if case.bind_name is None:
                 return case.class_pattern
@@ -735,7 +800,9 @@ class CFGBuilder:
         self._collect_pattern_bound_names(pattern, names)
         return tuple(dict.fromkeys(names))
 
-    def _collect_pattern_bound_names(self, pattern: MatchPattern, names: list[str]) -> None:
+    def _collect_pattern_bound_names(
+        self, pattern: MatchPattern, names: list[str]
+    ) -> None:
         if pattern.bind_name is not None:
             names.append(pattern.bind_name)
         for element in pattern.elements:
@@ -772,7 +839,11 @@ class CFGBuilder:
 
     def _empty_successor(self, block_id: BlockId) -> BlockId:
         block = self._blocks[block_id]
-        if not block.statements and not block.terminated and not self._has_successor(block_id):
+        if (
+            not block.statements
+            and not block.terminated
+            and not self._has_successor(block_id)
+        ):
             return block_id
         successor = self._new_block()
         self._add_edge(block_id, successor)
@@ -781,7 +852,9 @@ class CFGBuilder:
     def _has_successor(self, block_id: BlockId) -> bool:
         return any(edge.source == block_id for edge in self._edges)
 
-    def _build_active_case_cleanup(self, current: tuple[BlockId, ...]) -> tuple[BlockId, ...]:
+    def _build_active_case_cleanup(
+        self, current: tuple[BlockId, ...]
+    ) -> tuple[BlockId, ...]:
         if not current or not self._case_cleanup_stack:
             return current
         cleanup_entries = current
@@ -807,7 +880,9 @@ class CFGBuilder:
         current_try = self._pop_matching_exception_finally(finally_entry.body)
         try:
             cleanup_exits = self._build_sequence(list(finally_entry.body), current)
-            return self._build_active_finally_cleanup(cleanup_exits, loop_jump=loop_jump)
+            return self._build_active_finally_cleanup(
+                cleanup_exits, loop_jump=loop_jump
+            )
         finally:
             if current_try is not None:
                 self._exception_stack.append(current_try)
@@ -832,7 +907,10 @@ class CFGBuilder:
     def _pop_matching_control_finally(
         self, finally_body: tuple[Stmt, ...]
     ) -> ControlFinally | None:
-        if self._control_finally_stack and self._control_finally_stack[-1].body == finally_body:
+        if (
+            self._control_finally_stack
+            and self._control_finally_stack[-1].body == finally_body
+        ):
             return self._control_finally_stack.pop()
         return None
 

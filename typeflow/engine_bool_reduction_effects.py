@@ -27,7 +27,9 @@ class _BoolReductionEffectsHost(Protocol):
 
     def _can_rewrite_static_iterator_cursor(self, value: AbstractValue) -> bool: ...
 
-    def _static_iter_entries(self, value: AbstractValue) -> tuple[AbstractValue, ...] | None: ...
+    def _static_iter_entries(
+        self, value: AbstractValue
+    ) -> tuple[AbstractValue, ...] | None: ...
 
     def _static_iter_prefix_entries(
         self, value: AbstractValue
@@ -37,15 +39,25 @@ class _BoolReductionEffectsHost(Protocol):
         self, *args: object, **kwargs: object
     ) -> tuple[tuple[int, bool], ...]: ...
 
-    def _replace_iter_prefix_value(self, *args: object, **kwargs: object) -> AbstractValue: ...
+    def _replace_iter_prefix_value(
+        self, *args: object, **kwargs: object
+    ) -> AbstractValue: ...
 
-    def _values_local_ref_targets(self, values: tuple[AbstractValue, ...]) -> frozenset[str]: ...
+    def _values_local_ref_targets(
+        self, values: tuple[AbstractValue, ...]
+    ) -> frozenset[str]: ...
 
-    def _values_contained_object_ids(self, values: tuple[AbstractValue, ...]) -> frozenset[str]: ...
+    def _values_contained_object_ids(
+        self, values: tuple[AbstractValue, ...]
+    ) -> frozenset[str]: ...
 
-    def _assign_static_iterator_expr(self, *args: object, **kwargs: object) -> TypeEnv: ...
+    def _assign_static_iterator_expr(
+        self, *args: object, **kwargs: object
+    ) -> TypeEnv: ...
 
-    def _apply_bool_like_value_effects(self, *args: object, **kwargs: object) -> TypeEnv: ...
+    def _apply_bool_like_value_effects(
+        self, *args: object, **kwargs: object
+    ) -> TypeEnv: ...
 
     def _dunder_backed_builtin_value_may_raise_stop_iteration(
         self, *args: object, **kwargs: object
@@ -55,7 +67,9 @@ class _BoolReductionEffectsHost(Protocol):
         self, *args: object, **kwargs: object
     ) -> TypeEnv: ...
 
-    def _apply_lazy_iterator_effect(self, *args: object, **kwargs: object) -> TypeEnv: ...
+    def _apply_lazy_iterator_effect(
+        self, *args: object, **kwargs: object
+    ) -> TypeEnv: ...
 
     def _lazy_iterator_all_arg_group_batches(
         self, *args: object, **kwargs: object
@@ -65,7 +79,9 @@ class _BoolReductionEffectsHost(Protocol):
         self, *args: object, **kwargs: object
     ) -> TypeEnv: ...
 
-    def _apply_lazy_iterator_effect_batch(self, *args: object, **kwargs: object) -> TypeEnv: ...
+    def _apply_lazy_iterator_effect_batch(
+        self, *args: object, **kwargs: object
+    ) -> TypeEnv: ...
 
     def _lazy_iterator_effect_after_pending_groups(
         self, effect: LazyIteratorEffect
@@ -85,7 +101,9 @@ class _BoolReductionEffectsHost(Protocol):
         self, *args: object, **kwargs: object
     ) -> TypeEnv: ...
 
-    def _apply_lazy_iterator_effects(self, *args: object, **kwargs: object) -> TypeEnv: ...
+    def _apply_lazy_iterator_effects(
+        self, *args: object, **kwargs: object
+    ) -> TypeEnv: ...
 
     def _apply_lazy_iterator_static_bool_reduction_effect(
         self, *args: object, **kwargs: object
@@ -179,7 +197,9 @@ def _apply_lazy_iterator_static_bool_reduction_plan(
         replace_prefix(
             iterator,
             remaining,
-            lazy_iterator_effects=lazy_iterator_effects if prefix_mode or remaining else (),
+            lazy_iterator_effects=lazy_iterator_effects
+            if prefix_mode or remaining
+            else (),
         )
         if prefix_mode
         else replace(

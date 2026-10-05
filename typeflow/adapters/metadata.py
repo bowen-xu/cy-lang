@@ -19,14 +19,18 @@ def metadata_sequence(value: object, owner: object) -> tuple[object, ...]:
 
 
 @overload
-def metadata_tuple(value: object, size: Literal[2], owner: object) -> tuple[object, object]:
+def metadata_tuple(
+    value: object, size: Literal[2], owner: object
+) -> tuple[object, object]:
     """验证并返回二元 metadata。"""
 
     raise NotImplementedError
 
 
 @overload
-def metadata_tuple(value: object, size: Literal[3], owner: object) -> tuple[object, object, object]:
+def metadata_tuple(
+    value: object, size: Literal[3], owner: object
+) -> tuple[object, object, object]:
     """验证并返回三元 metadata。"""
 
     raise NotImplementedError
@@ -59,7 +63,9 @@ def metadata_tuple(value: object, size: int, owner: object) -> tuple[object, ...
     return items
 
 
-def optional_attribute(node: object, name: str, default: object | None = None) -> object | None:
+def optional_attribute(
+    node: object, name: str, default: object | None = None
+) -> object | None:
     """读取外部 HIR 的可选字段。
 
     Args:

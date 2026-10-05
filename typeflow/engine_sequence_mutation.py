@@ -35,7 +35,9 @@ class _SequenceMutationHost(Protocol):
 
     max_variant_members: int
 
-    def _static_list_entries(self, receiver: AbstractValue) -> tuple[AbstractValue, ...] | None: ...
+    def _static_list_entries(
+        self, receiver: AbstractValue
+    ) -> tuple[AbstractValue, ...] | None: ...
 
     def _static_list_prefix_entries(
         self, receiver: AbstractValue
@@ -121,15 +123,25 @@ class SequenceMutation:
             self._slice_has_constant_bounds  # pyright: ignore[reportPrivateUsage]
         )
         entries = static_list_entries(receiver)
-        replacement = static_or_dynamic_sized_iterable_entries(value, "list slice assignment")
-        if entries is None or replacement is None or not slice_has_constant_bounds(slice_expr):
+        replacement = static_or_dynamic_sized_iterable_entries(
+            value, "list slice assignment"
+        )
+        if (
+            entries is None
+            or replacement is None
+            or not slice_has_constant_bounds(slice_expr)
+        ):
             return None
         start = slice_const(slice_expr.start)
         stop = slice_const(slice_expr.stop)
         step = slice_const(slice_expr.step)
         updated = list(entries)
         selection = slice(start, stop, step)
-        if step is not None and step != 1 and len(updated[selection]) != len(replacement):
+        if (
+            step is not None
+            and step != 1
+            and len(updated[selection]) != len(replacement)
+        ):
             return None
         updated[selection] = list(replacement)
         return tuple(updated)
@@ -148,7 +160,9 @@ class SequenceMutation:
             # 跨职责 host contract。
             self._slice_has_constant_bounds  # pyright: ignore[reportPrivateUsage]
         )
-        replacement = static_or_dynamic_sized_iterable_entries(value, "list slice assignment")
+        replacement = static_or_dynamic_sized_iterable_entries(
+            value, "list slice assignment"
+        )
         if replacement is None or not slice_has_constant_bounds(slice_expr):
             return None
         start = slice_const(slice_expr.start)
@@ -184,7 +198,11 @@ class SequenceMutation:
             return False
         start = slice_const(slice_expr.start)
         step = slice_const(slice_expr.step)
-        return isinstance(start, int) and start >= len(prefix) and (step is None or step > 0)
+        return (
+            isinstance(start, int)
+            and start >= len(prefix)
+            and (step is None or step > 0)
+        )
 
     def _list_prefix_slice_assignment_safe_prefix_entries(
         self: _SequenceMutationHost,
@@ -237,7 +255,9 @@ class SequenceMutation:
                     source = position
                 else:
                     source = position + 1
-                possible = possible.join(entries[source], max_members=self.max_variant_members)
+                possible = possible.join(
+                    entries[source], max_members=self.max_variant_members
+                )
             updated.append(possible)
         return tuple(updated)
 
@@ -250,7 +270,9 @@ class SequenceMutation:
         for position in range(len(entries) + 1):
             possible = item
             if position < len(entries):
-                possible = possible.join(entries[position], max_members=self.max_variant_members)
+                possible = possible.join(
+                    entries[position], max_members=self.max_variant_members
+                )
             if position > 0:
                 possible = possible.join(
                     entries[position - 1], max_members=self.max_variant_members
@@ -267,7 +289,9 @@ class SequenceMutation:
         for position in range(len(prefix)):
             possible = item.join(prefix[position], max_members=self.max_variant_members)
             if position > 0:
-                possible = possible.join(prefix[position - 1], max_members=self.max_variant_members)
+                possible = possible.join(
+                    prefix[position - 1], max_members=self.max_variant_members
+                )
             updated.append(possible)
         return tuple(updated)
 
@@ -282,7 +306,9 @@ class SequenceMutation:
         possible = replace(possible, const_value=UNKNOWN_CONST)
         return tuple(possible for _ in range(len(entries) - 1))
 
-    def _normalize_list_insert_index(self: _SequenceMutationHost, index: int, length: int) -> int:
+    def _normalize_list_insert_index(
+        self: _SequenceMutationHost, index: int, length: int
+    ) -> int:
         if index < 0:
             index += length
         if index < 0:
@@ -495,7 +521,8 @@ class SequenceMutation:
             indices = indices[slice(start, stop)]
         if target.const_value is UNKNOWN_CONST:
             possible_match = any(
-                type_sets_may_overlap(entries[index].type_set, target.type_set) for index in indices
+                type_sets_may_overlap(entries[index].type_set, target.type_set)
+                for index in indices
             )
             if possible_match:
                 return None
@@ -504,7 +531,8 @@ class SequenceMutation:
             index
             for index in indices
             for entry in (entries[index],)
-            if entry.const_value is not UNKNOWN_CONST and entry.const_value == target.const_value
+            if entry.const_value is not UNKNOWN_CONST
+            and entry.const_value == target.const_value
         ]
         if name == "index":
             possible_prior_match = False

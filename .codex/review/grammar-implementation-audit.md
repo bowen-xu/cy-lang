@@ -4765,3 +4765,9 @@ TypeFlow `2129 passed / 383 subtests`，全仓 strict 发现降至 `557`。剩�
 
 2026-10-05 PRE-001 tools callable-storage gate reason-comment batch：gate step 的跨对象 pyright 原因注释已统一，相关
 Ruff/BasedPyright `0/0/0`、精准回归 `9 passed / 52 subtests`；全仓 strict 发现降至 `506`。
+
+2026-10-05 PRE-001 TypeFlow deferred formatting closure：剩余 TypeFlow 手写模块完成 Ruff 规范换行，并修复
+`reportPrivateUsage` 注释归属。该批次仅调整格式与静态 contract 说明，不改变语法单元实现、推导顺序、异常/cleanup、
+payload ownership、MIR/LLVM ABI 或 LLJIT/native IR 边界。compileall、Ruff、BasedPyright `0/0/0`，TypeFlow 全量
+单元 `2129 passed / 383 subtests`；全仓 strict 最新快照 `497` 条，全部为超长行。三大 composition root 完整解耦和
+最终全量门禁仍记录为未完成。

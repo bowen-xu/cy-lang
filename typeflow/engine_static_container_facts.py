@@ -53,9 +53,13 @@ class _StaticContainerFactsHost(Protocol):
         self, value: AbstractValue
     ) -> tuple[frozenset[str], frozenset[str]] | None: ...
 
-    def _iter_element_local_ref_targets(self, iterable: AbstractValue) -> frozenset[str]: ...
+    def _iter_element_local_ref_targets(
+        self, iterable: AbstractValue
+    ) -> frozenset[str]: ...
 
-    def _iter_element_contained_object_ids(self, iterable: AbstractValue) -> frozenset[str]: ...
+    def _iter_element_contained_object_ids(
+        self, iterable: AbstractValue
+    ) -> frozenset[str]: ...
 
     def _static_len_value(self, value: AbstractValue, typ: TypeKey) -> int | None: ...
 
@@ -64,9 +68,13 @@ class _StaticContainerFactsHost(Protocol):
 
         ...
 
-    def _static_iter_entries(self, value: AbstractValue) -> tuple[AbstractValue, ...] | None: ...
+    def _static_iter_entries(
+        self, value: AbstractValue
+    ) -> tuple[AbstractValue, ...] | None: ...
 
-    def _static_list_entries(self, receiver: AbstractValue) -> tuple[AbstractValue, ...] | None: ...
+    def _static_list_entries(
+        self, receiver: AbstractValue
+    ) -> tuple[AbstractValue, ...] | None: ...
 
     def _static_tuple_entries(
         self, receiver: AbstractValue
@@ -146,11 +154,15 @@ class _StaticContainerFactsHost(Protocol):
         update_entries: tuple[tuple[object, AbstractValue], ...],
     ) -> tuple[tuple[object, AbstractValue], ...]: ...
 
-    def _static_entries_within_limit(self, entries: tuple[object, ...] | None) -> bool: ...
+    def _static_entries_within_limit(
+        self, entries: tuple[object, ...] | None
+    ) -> bool: ...
 
     def _static_range_const(self, args: list[AbstractValue]) -> object: ...
 
-    def _static_range_bounds(self, value: AbstractValue) -> tuple[int, int, int] | None: ...
+    def _static_range_bounds(
+        self, value: AbstractValue
+    ) -> tuple[int, int, int] | None: ...
 
     def _static_range_search_result(
         self, name: str, bounds: tuple[int, int, int], target: AbstractValue
@@ -184,8 +196,15 @@ def _static_tuple_iterable_entries(
     if entries is not None:
         return entries if static_entries_within_limit(entries) else None
     runtime_const = tuple_runtime_const(value)
-    runtime_tuple = cast(tuple[object, ...], runtime_const) if isinstance(runtime_const, tuple) else ()
-    if len(runtime_tuple) != len(typ.args) or len(runtime_tuple) > host.max_static_iter_entries:
+    runtime_tuple = (
+        cast(tuple[object, ...], runtime_const)
+        if isinstance(runtime_const, tuple)
+        else ()
+    )
+    if (
+        len(runtime_tuple) != len(typ.args)
+        or len(runtime_tuple) > host.max_static_iter_entries
+    ):
         return None
     return tuple(
         AbstractValue.of_type(str(arg_type), const_value=item, origin="tuple iter item")
@@ -343,7 +362,9 @@ class StaticContainerFacts:
         object_ids.update(tail_object_ids)
         return frozenset(local_refs), frozenset(object_ids)
 
-    def _static_iterable_len(self: _StaticContainerFactsHost, value: AbstractValue) -> int | None:
+    def _static_iterable_len(
+        self: _StaticContainerFactsHost, value: AbstractValue
+    ) -> int | None:
         static_len_value = (
             # 跨职责 host contract。
             self._static_len_value  # pyright: ignore[reportPrivateUsage]
@@ -388,7 +409,11 @@ class StaticContainerFacts:
             # 跨职责 host contract。
             self._static_entries_within_limit  # pyright: ignore[reportPrivateUsage]
         )
-        if value.type_set.is_top or value.type_set.is_bottom or len(value.type_set.members) != 1:
+        if (
+            value.type_set.is_top
+            or value.type_set.is_bottom
+            or len(value.type_set.members) != 1
+        ):
             return None
         typ = next(iter(value.type_set.members))
         if typ.kind == TypeKind.ITER:
@@ -419,7 +444,9 @@ class StaticContainerFacts:
         if is_dynamic_dict_key_marker(key):
             key_set = dynamic_dict_key_type_set(key)
             if key_set.is_top or key_set.is_bottom:
-                key_set = TypeSet.from_iterable(type_members_from_storage_type(key_storage_type))
+                key_set = TypeSet.from_iterable(
+                    type_members_from_storage_type(key_storage_type)
+                )
             return AbstractValue.from_type_set(
                 key_set, storage_type=key_storage_type, origin=origin
             )
@@ -444,7 +471,9 @@ class StaticContainerFacts:
         if marker_static_key is not UNKNOWN_CONST:
             marker_type = TypeSet.of(literal_type(marker_static_key))
             if is_dynamic_dict_key_marker(entry_key):
-                return type_sets_may_overlap(dynamic_dict_key_type_set(entry_key), marker_type)
+                return type_sets_may_overlap(
+                    dynamic_dict_key_type_set(entry_key), marker_type
+                )
             return entry_key == marker_static_key
         entry_type = (
             dynamic_dict_key_type_set(entry_key)
@@ -516,23 +545,29 @@ class StaticContainerFacts:
         )
 
         maybe_popped_entries: list[tuple[object, AbstractValue]] = []
-        later_entries_may_be_absent = static_dict_entry_may_be_absent_from_remove_markers(
-            base_entries[-1][0],
-            trailing_remove_entries,
+        later_entries_may_be_absent = (
+            static_dict_entry_may_be_absent_from_remove_markers(
+                base_entries[-1][0],
+                trailing_remove_entries,
+            )
         )
         for entry_key, entry_value in reversed(updated_base):
             if not later_entries_may_be_absent:
                 break
-            if not is_dynamic_dict_key_marker(entry_key) and is_static_dict_key(entry_key):
+            if not is_dynamic_dict_key_marker(entry_key) and is_static_dict_key(
+                entry_key
+            ):
                 maybe_popped_entries.append(
                     (
                         dynamic_dict_remove_key_marker(entry_value, entry_key),
                         entry_value,
                     )
                 )
-            later_entries_may_be_absent = static_dict_entry_may_be_absent_from_remove_markers(
-                entry_key,
-                trailing_remove_entries,
+            later_entries_may_be_absent = (
+                static_dict_entry_may_be_absent_from_remove_markers(
+                    entry_key,
+                    trailing_remove_entries,
+                )
             )
 
         return normalize_static_dict_entries(
@@ -556,9 +591,13 @@ class StaticContainerFacts:
             updated = target_entries
             for update_key, update_value in update_entries:
                 if is_dynamic_dict_key_marker(update_key):
-                    updated = normalize_static_dict_entries((*updated, (update_key, update_value)))
+                    updated = normalize_static_dict_entries(
+                        (*updated, (update_key, update_value))
+                    )
                     continue
-                updated = tuple((key, item) for key, item in updated if key != update_key)
+                updated = tuple(
+                    (key, item) for key, item in updated if key != update_key
+                )
                 updated = (*updated, (update_key, update_value))
             return updated
 
@@ -573,14 +612,19 @@ class StaticContainerFacts:
             if is_dynamic_dict_remove_key_marker(update_key):
                 continue
             if is_dynamic_dict_key_marker(update_key):
-                updated = normalize_static_dict_entries((*updated, (update_key, update_value)))
+                updated = normalize_static_dict_entries(
+                    (*updated, (update_key, update_value))
+                )
                 continue
             update_key_type = TypeSet.of(literal_type(update_key))
             maybe_absent = any(
-                type_sets_may_overlap(update_key_type, remove_type) for remove_type in remove_types
+                type_sets_may_overlap(update_key_type, remove_type)
+                for remove_type in remove_types
             )
             if not maybe_absent:
-                updated = tuple((key, item) for key, item in updated if key != update_key)
+                updated = tuple(
+                    (key, item) for key, item in updated if key != update_key
+                )
                 updated = (*updated, (update_key, update_value))
                 continue
             existing_value = None
@@ -589,8 +633,12 @@ class StaticContainerFacts:
                     existing_value = item
                     break
             if existing_value is not None:
-                joined = existing_value.join(update_value, max_members=self.max_variant_members)
-                updated = tuple((key, item) for key, item in updated if key != update_key)
+                joined = existing_value.join(
+                    update_value, max_members=self.max_variant_members
+                )
+                updated = tuple(
+                    (key, item) for key, item in updated if key != update_key
+                )
                 updated = (
                     *updated,
                     (
@@ -618,7 +666,9 @@ class StaticContainerFacts:
                     )
                 )
         if dynamic_possible_writes:
-            updated = normalize_static_dict_entries((*updated, *dynamic_possible_writes))
+            updated = normalize_static_dict_entries(
+                (*updated, *dynamic_possible_writes)
+            )
         return updated
 
     def _static_entries_within_limit(
@@ -626,7 +676,9 @@ class StaticContainerFacts:
     ) -> bool:
         return entries is not None and len(entries) <= self.max_static_iter_entries
 
-    def _static_range_const(self: _StaticContainerFactsHost, args: list[AbstractValue]) -> object:
+    def _static_range_const(
+        self: _StaticContainerFactsHost, args: list[AbstractValue]
+    ) -> object:
         if not all(
             isinstance(arg.const_value, int) and not isinstance(arg.const_value, bool)
             for arg in args
@@ -654,7 +706,8 @@ class StaticContainerFacts:
         if marker != "range":
             return None
         if not all(
-            isinstance(item, int) and not isinstance(item, bool) for item in (start, stop, step)
+            isinstance(item, int) and not isinstance(item, bool)
+            for item in (start, stop, step)
         ):
             return None
         if step == 0:
@@ -685,7 +738,9 @@ class StaticContainerFacts:
             if not empty:
                 return None
             return 0 if name == "count" else STATIC_SEARCH_MISSING
-        if not isinstance(target.const_value, int) or isinstance(target.const_value, bool):
+        if not isinstance(target.const_value, int) or isinstance(
+            target.const_value, bool
+        ):
             return None
         value = target.const_value
         if value not in range(*bounds):

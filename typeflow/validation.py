@@ -111,7 +111,9 @@ def validate_lowering_ready(
     return tuple(issues)
 
 
-def _validate_binding(name: str, binding: BindingFact, issues: list[ValidationIssue]) -> None:
+def _validate_binding(
+    name: str, binding: BindingFact, issues: list[ValidationIssue]
+) -> None:
     if not binding.initialized:
         issues.append(ValidationIssue(name, "binding is not definitely initialized"))
         return
@@ -161,10 +163,16 @@ def _validate_value(
         try:
             storage = parse_type(value.storage_type)
         except ValueError as exc:
-            issues.append(_issue(subject, f"storage type is not parseable: {exc}", value))
+            issues.append(
+                _issue(subject, f"storage type is not parseable: {exc}", value)
+            )
             return
         if _type_key_contains_unknown(storage):
-            issues.append(_issue(subject, "storage type contains unresolved unknown member", value))
+            issues.append(
+                _issue(
+                    subject, "storage type contains unresolved unknown member", value
+                )
+            )
 
 
 def _validate_escaped_value_children(
@@ -257,7 +265,9 @@ def _validate_deallocated_region_value(
                 value,
             )
         )
-    maybe_deleted_ids = (value_object_ids & env.maybe_deleted_object_ids) - env.deleted_object_ids
+    maybe_deleted_ids = (
+        value_object_ids & env.maybe_deleted_object_ids
+    ) - env.deleted_object_ids
     if maybe_deleted_ids:
         regions = ", ".join(sorted(maybe_deleted_ids))
         issues.append(
@@ -320,12 +330,15 @@ def _validate_deallocated_region_object_fields(
             )
 
 
-def _object_field_roots(value: AbstractValue, env: TypeEnv) -> tuple[tuple[str, str], ...]:
+def _object_field_roots(
+    value: AbstractValue, env: TypeEnv
+) -> tuple[tuple[str, str], ...]:
     roots = [(object_id, "") for object_id in sorted(value.object_ids)]
     if env.static_child_values(value):
         return tuple(roots)
     roots.extend(
-        (object_id, "[*]") for object_id in sorted(value.contained_object_ids - value.object_ids)
+        (object_id, "[*]")
+        for object_id in sorted(value.contained_object_ids - value.object_ids)
     )
     return tuple(roots)
 
@@ -342,4 +355,6 @@ def _type_set_contains_unknown(value: AbstractValue) -> bool:
 
 
 def _type_key_contains_unknown(typ: TypeKey) -> bool:
-    return typ.kind == TypeKind.UNKNOWN or any(_type_key_contains_unknown(arg) for arg in typ.args)
+    return typ.kind == TypeKind.UNKNOWN or any(
+        _type_key_contains_unknown(arg) for arg in typ.args
+    )

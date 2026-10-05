@@ -91,13 +91,17 @@ class _StaticOperatorsHost(Protocol):
 
     def _dispatch_classes_for_type(self, typ: TypeKey) -> tuple[ClassDef, ...]: ...
 
-    def _lookup_methods(self, class_def: ClassDef, method_name: str) -> tuple[FunctionDef, ...]: ...
+    def _lookup_methods(
+        self, class_def: ClassDef, method_name: str
+    ) -> tuple[FunctionDef, ...]: ...
 
     def _narrow_args_for_params(
         self, *args: object, **kwargs: object
     ) -> list[AbstractValue] | None: ...
 
-    def _solve_method_summary(self, *args: object, **kwargs: object) -> AbstractValue: ...
+    def _solve_method_summary(
+        self, *args: object, **kwargs: object
+    ) -> AbstractValue: ...
 
     def _is_static_int_const(self, value: object) -> TypeGuard[int]: ...
 
@@ -109,17 +113,25 @@ class _StaticOperatorsHost(Protocol):
         self, value: AbstractValue, typ: TypeKey
     ) -> tuple[AbstractValue, ...] | None: ...
 
-    def _static_equality_key(self, value: AbstractValue, typ: TypeKey | None) -> object: ...
+    def _static_equality_key(
+        self, value: AbstractValue, typ: TypeKey | None
+    ) -> object: ...
 
-    def _membership_item_type_set(self, *args: object, **kwargs: object) -> TypeSet | None: ...
+    def _membership_item_type_set(
+        self, *args: object, **kwargs: object
+    ) -> TypeSet | None: ...
 
     def _static_unary_const(self, *args: object, **kwargs: object) -> object: ...
 
     def _static_equality_result(self, *args: object, **kwargs: object) -> object: ...
 
-    def _static_tuple_ordering_result(self, *args: object, **kwargs: object) -> object: ...
+    def _static_tuple_ordering_result(
+        self, *args: object, **kwargs: object
+    ) -> object: ...
 
-    def _static_integer_binop_const(self, *args: object, **kwargs: object) -> object: ...
+    def _static_integer_binop_const(
+        self, *args: object, **kwargs: object
+    ) -> object: ...
 
     def _static_float_binop_const(self, *args: object, **kwargs: object) -> object: ...
 
@@ -153,15 +165,21 @@ class StaticOperators:
             )
             storage_element = single_storage(container, container_type.kind)
             if storage_element is not None:
-                return TypeSet.from_iterable(type_members_from_storage_type(storage_element))
-            return TypeSet.from_iterable(type_members_from_storage_type(container_type.args[0]))
+                return TypeSet.from_iterable(
+                    type_members_from_storage_type(storage_element)
+                )
+            return TypeSet.from_iterable(
+                type_members_from_storage_type(container_type.args[0])
+            )
         is_ref_like = (
             # 跨职责 host contract。
             self._is_ref_like_type  # pyright: ignore[reportPrivateUsage]
         )
         if is_ref_like(container_type):
             inner = AbstractValue.from_type_set(
-                TypeSet.from_iterable(type_members_from_storage_type(container_type.args[0])),
+                TypeSet.from_iterable(
+                    type_members_from_storage_type(container_type.args[0])
+                ),
                 origin="ref-like membership",
             )
             result = TypeSet.bottom()
@@ -224,9 +242,13 @@ class StaticOperators:
             )
             check_bool_like(operand, f"unary {op}")
             const_value = (
-                not operand.const_value if isinstance(operand.const_value, bool) else UNKNOWN_CONST
+                not operand.const_value
+                if isinstance(operand.const_value, bool)
+                else UNKNOWN_CONST
             )
-            return AbstractValue.of_type("bool", const_value=const_value, origin=f"unary {op}")
+            return AbstractValue.of_type(
+                "bool", const_value=const_value, origin=f"unary {op}"
+            )
         if op in {"+", "-"}:
             if operand.type_set.is_top:
                 return AbstractValue.unknown(origin=f"unary {op}")
@@ -251,7 +273,9 @@ class StaticOperators:
             for member in operand.type_set.members:
                 for operand_type in candidate_types(member):
                     if supports_unary(operand_type, op):
-                        const_value = static_unary(op, operand, operand_type, str(operand_type))
+                        const_value = static_unary(
+                            op, operand, operand_type, str(operand_type)
+                        )
                         result = result.join(
                             AbstractValue.of_type(
                                 operand_type,
@@ -265,7 +289,9 @@ class StaticOperators:
                     if overloaded is None:
                         invalid_numeric.append(operand_type)
                     else:
-                        result = result.join(overloaded, max_members=self.max_variant_members)
+                        result = result.join(
+                            overloaded, max_members=self.max_variant_members
+                        )
             if invalid_numeric:
                 raise TypeFlowError(
                     f"unary '{op}' is not valid for possible type(s): "
@@ -292,7 +318,9 @@ class StaticOperators:
             for member in operand.type_set.members:
                 for operand_type in candidate_types(member):
                     if operand_type in INTEGER_LIKE_PRIMITIVES:
-                        const_value = static_unary(op, operand, operand_type, str(operand_type))
+                        const_value = static_unary(
+                            op, operand, operand_type, str(operand_type)
+                        )
                         result = result.join(
                             AbstractValue.of_type(
                                 operand_type,
@@ -306,7 +334,9 @@ class StaticOperators:
                     if overloaded is None:
                         invalid_bitwise.append(operand_type)
                     else:
-                        result = result.join(overloaded, max_members=self.max_variant_members)
+                        result = result.join(
+                            overloaded, max_members=self.max_variant_members
+                        )
             if invalid_bitwise:
                 raise TypeFlowError(
                     "unary '~' is not valid for possible type(s): "
@@ -324,7 +354,9 @@ class StaticOperators:
         method_name = unary_operator_method_name(op)
         if method_name is None:
             return None
-        receiver = operand.with_type_set(TypeSet.of(operand_type), origin=f"unary {op} receiver")
+        receiver = operand.with_type_set(
+            TypeSet.of(operand_type), origin=f"unary {op} receiver"
+        )
         result = AbstractValue.bottom()
         matched = False
         dispatch_classes = (
@@ -401,23 +433,43 @@ class StaticOperators:
                     if compared is UNKNOWN_CONST:
                         return UNKNOWN_CONST
                     value = compared if op == "==" else not compared
-                    return value if resolved_key == parse_type("bool") else UNKNOWN_CONST
-                if left_type.kind == TypeKind.TUPLE and right_type.kind == TypeKind.TUPLE:
+                    return (
+                        value if resolved_key == parse_type("bool") else UNKNOWN_CONST
+                    )
+                if (
+                    left_type.kind == TypeKind.TUPLE
+                    and right_type.kind == TypeKind.TUPLE
+                ):
                     value = tuple_ordering(op, left, left_type, right, right_type)
                     if value is not UNKNOWN_CONST:
-                        return value if resolved_key == parse_type("bool") else UNKNOWN_CONST
-                if left.const_value is UNKNOWN_CONST or right.const_value is UNKNOWN_CONST:
+                        return (
+                            value
+                            if resolved_key == parse_type("bool")
+                            else UNKNOWN_CONST
+                        )
+                if (
+                    left.const_value is UNKNOWN_CONST
+                    or right.const_value is UNKNOWN_CONST
+                ):
                     return UNKNOWN_CONST
                 value = _ordered_const_result(op, left.const_value, right.const_value)
                 return value if resolved_key == parse_type("bool") else UNKNOWN_CONST
             if left.const_value is UNKNOWN_CONST or right.const_value is UNKNOWN_CONST:
                 return UNKNOWN_CONST
-            if op == "+" and left_type == parse_type("str") and right_type == parse_type("str"):
-                if isinstance(left.const_value, str) and isinstance(right.const_value, str):
+            if (
+                op == "+"
+                and left_type == parse_type("str")
+                and right_type == parse_type("str")
+            ):
+                if isinstance(left.const_value, str) and isinstance(
+                    right.const_value, str
+                ):
                     return left.const_value + right.const_value
                 return UNKNOWN_CONST
             if resolved_key in INTEGER_PRIMITIVES:
-                if not is_static_int(left.const_value) or not is_static_int(right.const_value):
+                if not is_static_int(left.const_value) or not is_static_int(
+                    right.const_value
+                ):
                     return UNKNOWN_CONST
                 value = integer_binop(op, left.const_value, right.const_value)
                 if value is UNKNOWN_CONST:
@@ -482,7 +534,9 @@ class StaticOperators:
             return left >> right
         return UNKNOWN_CONST
 
-    def _truncating_integer_division(self: _StaticOperatorsHost, left: int, right: int) -> int:
+    def _truncating_integer_division(
+        self: _StaticOperatorsHost, left: int, right: int
+    ) -> int:
         quotient: int = abs(left) // abs(right)
         return -quotient if (left < 0) != (right < 0) else quotient
 
@@ -581,15 +635,24 @@ class StaticOperators:
         )
         left_entries = tuple_entries(left, left_type)
         right_entries = tuple_entries(right, right_type)
-        if left_entries is None or right_entries is None or len(left_entries) != len(right_entries):
+        if (
+            left_entries is None
+            or right_entries is None
+            or len(left_entries) != len(right_entries)
+        ):
             return UNKNOWN_CONST
         for left_entry, right_entry in zip(left_entries, right_entries, strict=True):
-            if left_entry.const_value is UNKNOWN_CONST or right_entry.const_value is UNKNOWN_CONST:
+            if (
+                left_entry.const_value is UNKNOWN_CONST
+                or right_entry.const_value is UNKNOWN_CONST
+            ):
                 return UNKNOWN_CONST
             try:
                 if left_entry.const_value == right_entry.const_value:
                     continue
-                return _ordered_const_result(op, left_entry.const_value, right_entry.const_value)
+                return _ordered_const_result(
+                    op, left_entry.const_value, right_entry.const_value
+                )
             except (ArithmeticError, OverflowError, TypeError, ValueError):
                 return UNKNOWN_CONST
         return op in {"<=", ">="}
