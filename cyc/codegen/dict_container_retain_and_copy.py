@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
-from typing import TYPE_CHECKING, Protocol
+from typing import override
 
 from cyc.codegen.container_runtime_contracts import ContainerIRValueLike
 from cyc.codegen.dict_container_contracts import (
@@ -11,143 +10,23 @@ from cyc.codegen.dict_container_contracts import (
     projected_dict_value_metadata,
 )
 from cyc.codegen.dict_container_host import DictContainerHost
-from cyc.hir.nodes import HirDictType, HirType
+from cyc.hir.nodes import HirDictType
 from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.ir import MirVar
-
-if TYPE_CHECKING:
-    class _DictContainerHostBase:
-        pass
-else:
-    _DictContainerHostBase = DictContainerHost
 
 __all__: list[str] = ["DictContainerRetainAndCopyMixin"]
 
 type _NestedCallableAbis = tuple[tuple[str | None, ...] | None, ...]
 
 
-class _DictRetainHost(Protocol):
-    """声明 dict boundary retain 只消费的复制能力。"""
-
-    def _emit_dict_copy_value(
-        self,
-        dict_pointer: ContainerIRValueLike,
-        dict_type: HirDictType,
-        name: str,
-        *,
-        callable_storage_abi: CallableStorageAbi | None = None,
-        value_callable_abi: str | None = None,
-        value_list_elem_callable_abi: str | None = None,
-        value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
-        value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
-        value_tuple_elem_tuple_elem_callable_abis: _NestedCallableAbis | None = None,
-        value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...]
-        | None = None,
-    ) -> ContainerIRValueLike: ...
-
-
-class _DictCopyHost(Protocol):
-    """声明 dict copy loop 实际消费的窄 IR 与 ownership 能力。"""
-
-    _int64: object
-
-    def _llvm_type(self, hir_type: HirType | None) -> object: ...
-    def _llvm_dict_value_type(
-        self,
-        hir_type: HirType,
-        *,
-        callable_storage_abi: CallableStorageAbi | None = None,
-        clean_callable: bool = False,
-        tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
-        tuple_elem_tuple_elem_callable_abis: _NestedCallableAbis | None = None,
-    ) -> object: ...
-    def _hash_lifecycle_callbacks_for_type(
-        self, hir_type: HirType
-    ) -> tuple[object, object, object]: ...
-    def _get_global(self, name: str, module: object | None = None) -> object: ...
-    def _const_i64(self, value: int) -> ContainerIRValueLike: ...
-    def _abi_sizeof(self, typ: object) -> int: ...
-    def _hash_key_kind(self, hir_type: HirType) -> int: ...
-    def _call(
-        self,
-        function: object,
-        args: Iterable[object],
-        *,
-        name: str = "",
-    ) -> ContainerIRValueLike: ...
-    def _alloca(self, typ: object, *, name: str = "") -> ContainerIRValueLike: ...
-    def _store(self, value: object, pointer: object) -> object: ...
-    def _current_function(self) -> object: ...
-    def _append_basic_block(self, function: object, name: str) -> object: ...
-    def _branch(self, block: object) -> object: ...
-    def _position_at_end(self, block: object) -> None: ...
-    def _load(self, pointer: object, *, name: str = "") -> ContainerIRValueLike: ...
-    def _icmp_unsigned(
-        self,
-        operator: str,
-        left: object,
-        right: object,
-        *,
-        name: str = "",
-    ) -> ContainerIRValueLike: ...
-    def _cbranch(
-        self,
-        condition: object,
-        true_block: object,
-        false_block: object,
-    ) -> object: ...
-    def _bitcast(
-        self,
-        value: object,
-        target_type: object,
-        *,
-        name: str = "",
-    ) -> ContainerIRValueLike: ...
-    def _ptr_to(self, typ: object) -> object: ...
-    def _retain_value_for_container_boundary(
-        self,
-        value: ContainerIRValueLike,
-        hir_type: HirType,
-        source_var: MirVar | None = None,
-        *,
-        callable_storage_abi: CallableStorageAbi | None = None,
-        clean_callable: bool = False,
-        list_elem_callable_abi: str | None = None,
-        tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
-        tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
-        tuple_elem_tuple_elem_callable_abis: _NestedCallableAbis | None = None,
-        tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
-        dict_value_callable_abi: str | None = None,
-        dict_value_list_elem_callable_abi: str | None = None,
-        dict_value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
-        dict_value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...]
-        | None = None,
-        dict_value_tuple_elem_tuple_elem_callable_abis: _NestedCallableAbis | None = None,
-        dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...]
-        | None = None,
-    ) -> ContainerIRValueLike: ...
-    def _emit_dict_set(
-        self,
-        dict_pointer: ContainerIRValueLike,
-        key: ContainerIRValueLike,
-        value: ContainerIRValueLike,
-        key_type: object,
-        value_type: object,
-    ) -> None: ...
-    def _add(
-        self,
-        left: object,
-        right: object,
-        *,
-        name: str = "",
-    ) -> ContainerIRValueLike: ...
-
-
-class DictContainerRetainAndCopyMixin(_DictContainerHostBase):
+class DictContainerRetainAndCopyMixin(  # pyright: ignore[reportImplicitAbstractClass]  # 宿主
+    DictContainerHost,
+):
     """转移 owned dict，或按 key/value lifecycle 创建 retained copy。"""
 
+    @override
     def _retain_dict_for_value_boundary(
-        self: _DictRetainHost,
+        self,
         dict_pointer: ContainerIRValueLike,
         dict_type: HirDictType,
         source_var: MirVar | None = None,
@@ -196,8 +75,9 @@ class DictContainerRetainAndCopyMixin(_DictContainerHostBase):
             ),
         )
 
+    @override
     def _emit_dict_copy_value(
-        self: _DictCopyHost,
+        self,
         dict_pointer: ContainerIRValueLike,
         dict_type: HirDictType,
         name: str,

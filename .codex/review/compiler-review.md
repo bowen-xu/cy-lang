@@ -4062,3 +4062,10 @@ compileall、Ruff、BasedPyright `0/0/0`，container runtime/cleanup/list/dict/s
 `VariantCodegenHost`，并补齐三个析构职责的 override 标注。variant tag dispatch、class destructor 调用、recursive
 owned cleanup、callable-storage metadata 与 zero-cost cleanup 顺序保持不变；目标 compileall、Ruff、BasedPyright
 `0/0/0`，variant/container structure `16 passed / 31 subtests`。
+
+### 2026-10-05 PRE-004 dict retain/copy host contract
+
+`dict_container_retain_and_copy.py` 删除重复的 retain/copy 局部 Protocol，直接消费公开 `DictContainerHost`，并
+补齐 retained-boundary 与 copy-loop 两个职责的 override。dict ownership move、per-entry key/value retain、callable-
+storage metadata、runtime iteration 与 dict ABI 均保持不变；目标 compileall、Ruff、BasedPyright `0/0/0`，dict/runtime
+structure `14 passed / 23 subtests`。

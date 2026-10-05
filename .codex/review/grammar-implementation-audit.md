@@ -4589,3 +4589,7 @@ Ruff、BasedPyright `0/0/0`，function structure `6 passed / 7 subtests`。
 cleanup Protocol，直接使用公开 `VariantCodegenHost`；未修改 variant tag dispatch、class destructor、recursive owned
 cleanup、callable-storage metadata 或 zero-cost cleanup 顺序。目标 compileall、Ruff、BasedPyright `0/0/0`，
 variant/container structure `16 passed / 31 subtests`。
+
+2026-10-05 PRE-004 dict retain/copy host contract：dict retain/copy fragment 删除重复局部 Protocol，直接使用公开
+`DictContainerHost`；未修改 ownership move、per-entry retain、callable-storage metadata、runtime iteration 或 dict ABI。
+目标 compileall、Ruff、BasedPyright `0/0/0`，dict/runtime structure `14 passed / 23 subtests`。

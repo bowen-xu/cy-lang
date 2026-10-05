@@ -6467,3 +6467,7 @@ BasedPyright `0/0/0`，container runtime/cleanup/list/dict/set structure `36 pas
 2026-10-05 PRE-004 variant destruction host contract：`variant_codegen_destruction.py` 删除重复局部 Protocol，直接
 消费公开 `VariantCodegenHost`，并补齐析构职责 override；目标 compileall、Ruff、BasedPyright `0/0/0`，variant/container
 structure `16 passed / 31 subtests`。variant cleanup boundary 已收口，完整 codegen facade/session 仍待完成。
+
+2026-10-05 PRE-004 dict retain/copy host contract：`dict_container_retain_and_copy.py` 删除重复 retain/copy Protocol，
+直接消费公开 `DictContainerHost`，并补齐两个职责 override；目标 compileall、Ruff、BasedPyright `0/0/0`，dict/runtime
+structure `14 passed / 23 subtests`。dict ownership/copy boundary 已收口，完整 codegen facade/session 仍待完成。
