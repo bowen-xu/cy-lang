@@ -6612,3 +6612,8 @@ index/call 分派。目标模块 compileall、Ruff、BasedPyright `0/0/0`，Type
 host-contract 赋值统一为规范折行，并修复 17 处 pyright 注释归属；未改变 reference、assignability、container、allocation、
 field assignment、generic expected 或 membership 分派。目标模块 compileall、Ruff、BasedPyright `0/0/0`，TypeFlow 全量
 单元 `2129 passed / 383 subtests`；全仓 strict 发现由 `3463` 降至 `3021`。
+
+2026-10-05 PRE-001 TypeFlow pattern/call/statement batch：十个高密度 TypeFlow 模块的 host-contract 赋值统一为规范
+折行，并修复 3 处既有括号式 pyright 注释归属；未改变 pattern、call projection/expected、map/filter、statement transfer、
+lvalue cleanup、named call 或 dict-index 分派。目标模块 compileall、Ruff、BasedPyright `0/0/0`，TypeFlow 全量单元
+`2129 passed / 383 subtests`；全仓 strict 发现由 `3021` 降至 `2559`。

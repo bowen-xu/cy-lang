@@ -4241,3 +4241,9 @@ TypeFlow 全量单元 `2129 passed / 383 subtests`；全仓 strict 发现降至 
 十个高密度 TypeFlow 模块的 host-contract 赋值统一为规范折行，并修复 17 处 pyright 注释归属；未改变 reference、
 assignability、container/allocation、field assignment、generic expected 或 membership 分派。目标 compileall/Ruff/
 BasedPyright `0/0/0`，TypeFlow 全量单元 `2129 passed / 383 subtests`；全仓 strict 发现降至 `3,021`。
+
+### 2026-10-05 PRE-001 TypeFlow pattern/call/statement batch
+
+十个高密度 TypeFlow 模块的 host-contract 赋值统一为规范折行，并修复 3 处既有括号式 pyright 注释归属；未改变
+pattern、call projection/expected、map/filter、statement transfer、lvalue cleanup、named call 或 dict-index 分派。
+目标 compileall/Ruff/BasedPyright `0/0/0`，TypeFlow 全量单元 `2129 passed / 383 subtests`；全仓 strict 发现降至 `2,559`。

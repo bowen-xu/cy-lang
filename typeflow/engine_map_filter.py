@@ -84,14 +84,38 @@ class MapFilter:
         arg_exprs: tuple[Expr, ...] | None = None,
         call_site: str | None,
     ) -> AbstractValue:
-        iter_element_value_from_storage = self._iter_element_value_from_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        check_higher_order_callable_accepts_all = self._check_higher_order_callable_accepts_all  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_invoke_with_values = self._infer_invoke_with_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_map_iter_const = self._static_map_iter_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        map_result_child_facts = self._map_result_child_facts  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        lazy_iterator_effect = self._lazy_iterator_effect  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_lazy_map_arg_groups = self._static_lazy_map_arg_groups  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_lazy_map_arg_group_batches = self._static_lazy_map_arg_group_batches  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        iter_element_value_from_storage = (
+            # 跨职责 host contract。
+            self._iter_element_value_from_storage  # pyright: ignore[reportPrivateUsage]
+        )
+        check_higher_order_callable_accepts_all = (
+            # 跨职责 host contract。
+            self._check_higher_order_callable_accepts_all  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_invoke_with_values = (
+            # 跨职责 host contract。
+            self._infer_invoke_with_values  # pyright: ignore[reportPrivateUsage]
+        )
+        static_map_iter_const = (
+            # 跨职责 host contract。
+            self._static_map_iter_const  # pyright: ignore[reportPrivateUsage]
+        )
+        map_result_child_facts = (
+            # 跨职责 host contract。
+            self._map_result_child_facts  # pyright: ignore[reportPrivateUsage]
+        )
+        lazy_iterator_effect = (
+            # 跨职责 host contract。
+            self._lazy_iterator_effect  # pyright: ignore[reportPrivateUsage]
+        )
+        static_lazy_map_arg_groups = (
+            # 跨职责 host contract。
+            self._static_lazy_map_arg_groups  # pyright: ignore[reportPrivateUsage]
+        )
+        static_lazy_map_arg_group_batches = (
+            # 跨职责 host contract。
+            self._static_lazy_map_arg_group_batches  # pyright: ignore[reportPrivateUsage]
+        )
         if len(args) < 2:
             raise TypeFlowError("map(...) expects callable and at least 1 iterable")
         callback = args[0]
@@ -136,9 +160,18 @@ class MapFilter:
         dynamic_item: AbstractValue,
         env: TypeEnv,
     ) -> tuple[frozenset[str], frozenset[str]]:
-        values_local_ref_targets = self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        values_contained_object_ids = self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        iter_prefix_tail_child_facts_from_const = self._iter_prefix_tail_child_facts_from_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        values_local_ref_targets = (
+            # 跨职责 host contract。
+            self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage]
+        )
+        values_contained_object_ids = (
+            # 跨职责 host contract。
+            self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage]
+        )
+        iter_prefix_tail_child_facts_from_const = (
+            # 跨职责 host contract。
+            self._iter_prefix_tail_child_facts_from_const  # pyright: ignore[reportPrivateUsage]
+        )
         if isinstance(const_value, tuple):
             const_values = cast(tuple[object, ...], const_value)
         else:
@@ -177,13 +210,34 @@ class MapFilter:
         *,
         call_site: str | None,
     ) -> object:
-        static_iterable_len = self._static_iterable_len  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_iterable_entries = self._static_iterable_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_iterable_prefix_entries = self._static_iterable_prefix_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        dynamic_entries_from_sized_iterable = self._dynamic_entries_from_sized_iterable  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_map_entries = self._static_map_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_map_tail_child_facts = self._static_map_tail_child_facts  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        iter_prefix_const = self._iter_prefix_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_iterable_len = (
+            # 跨职责 host contract。
+            self._static_iterable_len  # pyright: ignore[reportPrivateUsage]
+        )
+        static_iterable_entries = (
+            # 跨职责 host contract。
+            self._static_iterable_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        static_iterable_prefix_entries = (
+            # 跨职责 host contract。
+            self._static_iterable_prefix_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        dynamic_entries_from_sized_iterable = (
+            # 跨职责 host contract。
+            self._dynamic_entries_from_sized_iterable  # pyright: ignore[reportPrivateUsage]
+        )
+        static_map_entries = (
+            # 跨职责 host contract。
+            self._static_map_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        static_map_tail_child_facts = (
+            # 跨职责 host contract。
+            self._static_map_tail_child_facts  # pyright: ignore[reportPrivateUsage]
+        )
+        iter_prefix_const = (
+            # 跨职责 host contract。
+            self._iter_prefix_const  # pyright: ignore[reportPrivateUsage]
+        )
         lengths = [static_iterable_len(value) for value in iterables]
         known_lengths = [length for length in lengths if length is not None]
         if any(length == 0 for length in lengths if length is not None):
@@ -252,10 +306,22 @@ class MapFilter:
         *,
         call_site: str | None,
     ) -> tuple[frozenset[str], frozenset[str]]:
-        static_iterable_child_facts_after_prefix = self._static_iterable_child_facts_after_prefix  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        iter_element_type_set = self._iter_element_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        iter_element_storage_type = self._iter_element_storage_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_static_callable_item = self._infer_static_callable_item  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_iterable_child_facts_after_prefix = (
+            # 跨职责 host contract。
+            self._static_iterable_child_facts_after_prefix  # pyright: ignore[reportPrivateUsage]
+        )
+        iter_element_type_set = (
+            # 跨职责 host contract。
+            self._iter_element_type_set  # pyright: ignore[reportPrivateUsage]
+        )
+        iter_element_storage_type = (
+            # 跨职责 host contract。
+            self._iter_element_storage_type  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_static_callable_item = (
+            # 跨职责 host contract。
+            self._infer_static_callable_item  # pyright: ignore[reportPrivateUsage]
+        )
         tail_args: list[AbstractValue] = []
         for iterable, prefix_entries in zip(iterables, prefix_sets, strict=True):
             tail_local_refs, tail_object_ids = static_iterable_child_facts_after_prefix(
@@ -292,7 +358,10 @@ class MapFilter:
         call_site: str | None,
         limit: int | None,
     ) -> tuple[AbstractValue, ...]:
-        infer_static_callable_item = self._infer_static_callable_item  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_static_callable_item = (
+            # 跨职责 host contract。
+            self._infer_static_callable_item  # pyright: ignore[reportPrivateUsage]
+        )
         mapped: list[AbstractValue] = []
         groups = zip(*(entries[:limit] if limit is not None else entries for entries in entry_sets))
         for index, group in enumerate(groups):
@@ -308,8 +377,14 @@ class MapFilter:
     def _static_lazy_map_arg_groups(
         self: _MapFilterHost, iterables: list[AbstractValue]
     ) -> tuple[tuple[AbstractValue, ...], ...]:
-        static_iterable_entries = self._static_iterable_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_iterable_prefix_entries = self._static_iterable_prefix_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_iterable_entries = (
+            # 跨职责 host contract。
+            self._static_iterable_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        static_iterable_prefix_entries = (
+            # 跨职责 host contract。
+            self._static_iterable_prefix_entries  # pyright: ignore[reportPrivateUsage]
+        )
         entry_sets: list[tuple[AbstractValue, ...]] = []
         for value in iterables:
             entries = static_iterable_entries(value)
@@ -326,7 +401,10 @@ class MapFilter:
         self: _MapFilterHost,
         iterables: list[AbstractValue],
     ) -> tuple[tuple[tuple[AbstractValue, ...], ...], ...]:
-        static_lazy_map_arg_groups = self._static_lazy_map_arg_groups  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_lazy_map_arg_groups = (
+            # 跨职责 host contract。
+            self._static_lazy_map_arg_groups  # pyright: ignore[reportPrivateUsage]
+        )
         return tuple((group,) for group in static_lazy_map_arg_groups(iterables))
 
     def _infer_filter_call(
@@ -337,17 +415,50 @@ class MapFilter:
         arg_exprs: tuple[Expr, ...] | None = None,
         call_site: str | None,
     ) -> AbstractValue:
-        iter_element_type_set = self._iter_element_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        iter_element_storage_type = self._iter_element_storage_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        iter_element_value_from_storage = self._iter_element_value_from_storage  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        filter_predicate_is_none = self._filter_predicate_is_none  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        check_higher_order_callable_accepts_all = self._check_higher_order_callable_accepts_all  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        check_filter_predicate = self._check_filter_predicate  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_filter_iter_const = self._static_filter_iter_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_lazy_filter_arg_groups = self._static_lazy_filter_arg_groups  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_lazy_filter_arg_group_batches = self._static_lazy_filter_arg_group_batches  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        filter_result_child_facts = self._filter_result_child_facts  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        lazy_iterator_effect = self._lazy_iterator_effect  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        iter_element_type_set = (
+            # 跨职责 host contract。
+            self._iter_element_type_set  # pyright: ignore[reportPrivateUsage]
+        )
+        iter_element_storage_type = (
+            # 跨职责 host contract。
+            self._iter_element_storage_type  # pyright: ignore[reportPrivateUsage]
+        )
+        iter_element_value_from_storage = (
+            # 跨职责 host contract。
+            self._iter_element_value_from_storage  # pyright: ignore[reportPrivateUsage]
+        )
+        filter_predicate_is_none = (
+            # 跨职责 host contract。
+            self._filter_predicate_is_none  # pyright: ignore[reportPrivateUsage]
+        )
+        check_higher_order_callable_accepts_all = (
+            # 跨职责 host contract。
+            self._check_higher_order_callable_accepts_all  # pyright: ignore[reportPrivateUsage]
+        )
+        check_filter_predicate = (
+            # 跨职责 host contract。
+            self._check_filter_predicate  # pyright: ignore[reportPrivateUsage]
+        )
+        static_filter_iter_const = (
+            # 跨职责 host contract。
+            self._static_filter_iter_const  # pyright: ignore[reportPrivateUsage]
+        )
+        static_lazy_filter_arg_groups = (
+            # 跨职责 host contract。
+            self._static_lazy_filter_arg_groups  # pyright: ignore[reportPrivateUsage]
+        )
+        static_lazy_filter_arg_group_batches = (
+            # 跨职责 host contract。
+            self._static_lazy_filter_arg_group_batches  # pyright: ignore[reportPrivateUsage]
+        )
+        filter_result_child_facts = (
+            # 跨职责 host contract。
+            self._filter_result_child_facts  # pyright: ignore[reportPrivateUsage]
+        )
+        lazy_iterator_effect = (
+            # 跨职责 host contract。
+            self._lazy_iterator_effect  # pyright: ignore[reportPrivateUsage]
+        )
         if len(args) != 2:
             raise TypeFlowError("filter(...) expects predicate and iterable")
         predicate, iterable = args
@@ -399,12 +510,30 @@ class MapFilter:
         const_value: object,
         env: TypeEnv,
     ) -> tuple[frozenset[str], frozenset[str]]:
-        values_local_ref_targets = self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        values_contained_object_ids = self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        iter_prefix_tail_child_facts_from_const = self._iter_prefix_tail_child_facts_from_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_iterable_prefix_tail_child_facts = self._static_iterable_prefix_tail_child_facts  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        iter_element_local_ref_targets = self._iter_element_local_ref_targets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        iter_element_contained_object_ids = self._iter_element_contained_object_ids  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        values_local_ref_targets = (
+            # 跨职责 host contract。
+            self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage]
+        )
+        values_contained_object_ids = (
+            # 跨职责 host contract。
+            self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage]
+        )
+        iter_prefix_tail_child_facts_from_const = (
+            # 跨职责 host contract。
+            self._iter_prefix_tail_child_facts_from_const  # pyright: ignore[reportPrivateUsage]
+        )
+        static_iterable_prefix_tail_child_facts = (
+            # 跨职责 host contract。
+            self._static_iterable_prefix_tail_child_facts  # pyright: ignore[reportPrivateUsage]
+        )
+        iter_element_local_ref_targets = (
+            # 跨职责 host contract。
+            self._iter_element_local_ref_targets  # pyright: ignore[reportPrivateUsage]
+        )
+        iter_element_contained_object_ids = (
+            # 跨职责 host contract。
+            self._iter_element_contained_object_ids  # pyright: ignore[reportPrivateUsage]
+        )
         if isinstance(const_value, tuple):
             const_values = cast(tuple[object, ...], const_value)
         else:
@@ -436,8 +565,14 @@ class MapFilter:
     def _static_lazy_filter_arg_groups(
         self: _MapFilterHost, iterable: AbstractValue
     ) -> tuple[tuple[AbstractValue, ...], ...]:
-        static_iterable_entries = self._static_iterable_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_iterable_prefix_entries = self._static_iterable_prefix_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_iterable_entries = (
+            # 跨职责 host contract。
+            self._static_iterable_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        static_iterable_prefix_entries = (
+            # 跨职责 host contract。
+            self._static_iterable_prefix_entries  # pyright: ignore[reportPrivateUsage]
+        )
         entries = static_iterable_entries(iterable)
         if entries is None:
             entries = static_iterable_prefix_entries(iterable)
@@ -457,12 +592,30 @@ class MapFilter:
         tuple[tuple[AbstractValue, ...], ...],
         tuple[tuple[AbstractValue, ...], ...],
     ]:
-        static_iterable_entries = self._static_iterable_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_iterable_prefix_entries = self._static_iterable_prefix_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        filter_predicate_is_none = self._filter_predicate_is_none  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_bool_like_value_truth = self._static_bool_like_value_truth  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_static_callable_item = self._infer_static_callable_item  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        check_bool_like = self._check_bool_like  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_iterable_entries = (
+            # 跨职责 host contract。
+            self._static_iterable_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        static_iterable_prefix_entries = (
+            # 跨职责 host contract。
+            self._static_iterable_prefix_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        filter_predicate_is_none = (
+            # 跨职责 host contract。
+            self._filter_predicate_is_none  # pyright: ignore[reportPrivateUsage]
+        )
+        static_bool_like_value_truth = (
+            # 跨职责 host contract。
+            self._static_bool_like_value_truth  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_static_callable_item = (
+            # 跨职责 host contract。
+            self._infer_static_callable_item  # pyright: ignore[reportPrivateUsage]
+        )
+        check_bool_like = (
+            # 跨职责 host contract。
+            self._check_bool_like  # pyright: ignore[reportPrivateUsage]
+        )
         entries = static_iterable_entries(iterable)
         exact_entries = entries is not None
         if entries is None:

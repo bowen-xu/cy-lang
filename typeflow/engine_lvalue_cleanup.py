@@ -99,8 +99,14 @@ class LvalueCleanup:
         value: AbstractValue,
         env: TypeEnv,
     ) -> TypeEnv:
-        field_assignment_storage_type = self._field_assignment_storage_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        check_assignable = self._check_assignable  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        field_assignment_storage_type = (
+            # 跨职责 host contract。
+            self._field_assignment_storage_type  # pyright: ignore[reportPrivateUsage]
+        )
+        check_assignable = (
+            # 跨职责 host contract。
+            self._check_assignable  # pyright: ignore[reportPrivateUsage]
+        )
         storage_type = field_assignment_storage_type(receiver_value, field_name, value)
         check_assignable(storage_type, value)
         stored = AbstractValue.from_type_set(
@@ -127,10 +133,22 @@ class LvalueCleanup:
         value: AbstractValue,
         env: TypeEnv,
     ) -> TypeEnv:
-        lvalue_owner_value_from_target = self._lvalue_owner_value_from_target  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        check_index_assignable = self._check_index_assignable  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        indexed_receiver_value_after_assignment = self._indexed_receiver_value_after_assignment  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        assign_lvalue_owner_value = self._assign_lvalue_owner_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lvalue_owner_value_from_target = (
+            # 跨职责 host contract。
+            self._lvalue_owner_value_from_target  # pyright: ignore[reportPrivateUsage]
+        )
+        check_index_assignable = (
+            # 跨职责 host contract。
+            self._check_index_assignable  # pyright: ignore[reportPrivateUsage]
+        )
+        indexed_receiver_value_after_assignment = (
+            # 跨职责 host contract。
+            self._indexed_receiver_value_after_assignment  # pyright: ignore[reportPrivateUsage]
+        )
+        assign_lvalue_owner_value = (
+            # 跨职责 host contract。
+            self._assign_lvalue_owner_value  # pyright: ignore[reportPrivateUsage]
+        )
         receiver = lvalue_owner_value_from_target(owner, env)
         if receiver is None:
             raise TypeFlowError("reference target is not statically known")
@@ -141,10 +159,22 @@ class LvalueCleanup:
     def _clear_value_index_lvalue_target(
         self: _LvalueCleanupHost, owner: object, value: AbstractValue, env: TypeEnv
     ) -> TypeEnv:
-        lvalue_owner_value_from_target = self._lvalue_owner_value_from_target  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        updated_container_local_ref_targets = self._updated_container_local_ref_targets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        updated_container_contained_object_ids = self._updated_container_contained_object_ids  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        assign_lvalue_owner_value = self._assign_lvalue_owner_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lvalue_owner_value_from_target = (
+            # 跨职责 host contract。
+            self._lvalue_owner_value_from_target  # pyright: ignore[reportPrivateUsage]
+        )
+        updated_container_local_ref_targets = (
+            # 跨职责 host contract。
+            self._updated_container_local_ref_targets  # pyright: ignore[reportPrivateUsage]
+        )
+        updated_container_contained_object_ids = (
+            # 跨职责 host contract。
+            self._updated_container_contained_object_ids  # pyright: ignore[reportPrivateUsage]
+        )
+        assign_lvalue_owner_value = (
+            # 跨职责 host contract。
+            self._assign_lvalue_owner_value  # pyright: ignore[reportPrivateUsage]
+        )
         receiver = lvalue_owner_value_from_target(owner, env)
         if receiver is None:
             raise TypeFlowError("reference target is not statically known")
@@ -168,7 +198,10 @@ class LvalueCleanup:
         env: TypeEnv,
     ) -> AbstractValue:
         temp_name = "__typeflow_summary_lvalue_receiver"
-        update_static_index_fact = self._update_static_index_fact  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        update_static_index_fact = (
+            # 跨职责 host contract。
+            self._update_static_index_fact  # pyright: ignore[reportPrivateUsage]
+        )
         temp_env = env.assign(
             temp_name,
             receiver,
@@ -182,9 +215,18 @@ class LvalueCleanup:
     def _assign_lvalue_owner_value(
         self: _LvalueCleanupHost, owner: object, value: AbstractValue, env: TypeEnv
     ) -> TypeEnv:
-        lvalue_owner_value_from_target = self._lvalue_owner_value_from_target  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        assign_value_field = self._assign_value_field  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        assign_value_index_lvalue_target = self._assign_value_index_lvalue_target  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lvalue_owner_value_from_target = (
+            # 跨职责 host contract。
+            self._lvalue_owner_value_from_target  # pyright: ignore[reportPrivateUsage]
+        )
+        assign_value_field = (
+            # 跨职责 host contract。
+            self._assign_value_field  # pyright: ignore[reportPrivateUsage]
+        )
+        assign_value_index_lvalue_target = (
+            # 跨职责 host contract。
+            self._assign_value_index_lvalue_target  # pyright: ignore[reportPrivateUsage]
+        )
         if isinstance(owner, tuple) and owner:
             owner_parts = cast(tuple[object, ...], owner)
             kind = owner_parts[0]
@@ -221,8 +263,14 @@ class LvalueCleanup:
         value: AbstractValue,
         env: TypeEnv,
     ) -> TypeEnv:
-        assign_value_field = self._assign_value_field  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        lookup_value_field_path = self._lookup_value_field_path  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        assign_value_field = (
+            # 跨职责 host contract。
+            self._assign_value_field  # pyright: ignore[reportPrivateUsage]
+        )
+        lookup_value_field_path = (
+            # 跨职责 host contract。
+            self._lookup_value_field_path  # pyright: ignore[reportPrivateUsage]
+        )
         if not field_path:
             return env
         if len(field_path) == 1:
@@ -233,12 +281,30 @@ class LvalueCleanup:
         return assign_value_field(owner, field_path[-1], value, env)
 
     def _delete(self: _LvalueCleanupHost, stmt: Del, env: TypeEnv) -> TypeEnv:
-        check_deletable_ref = self._check_deletable_ref  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_expr_for_statement = self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        mark_param_child_delete_fact = self._mark_param_child_delete_fact  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        record_param_child_delete = self._record_param_child_delete  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        mark_lvalue_slot_deleted = self._mark_lvalue_slot_deleted  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        mark_region_deleted = self._mark_region_deleted  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        check_deletable_ref = (
+            # 跨职责 host contract。
+            self._check_deletable_ref  # pyright: ignore[reportPrivateUsage]
+        )
+        infer_expr_for_statement = (
+            # 跨职责 host contract。
+            self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage]
+        )
+        mark_param_child_delete_fact = (
+            # 跨职责 host contract。
+            self._mark_param_child_delete_fact  # pyright: ignore[reportPrivateUsage]
+        )
+        record_param_child_delete = (
+            # 跨职责 host contract。
+            self._record_param_child_delete  # pyright: ignore[reportPrivateUsage]
+        )
+        mark_lvalue_slot_deleted = (
+            # 跨职责 host contract。
+            self._mark_lvalue_slot_deleted  # pyright: ignore[reportPrivateUsage]
+        )
+        mark_region_deleted = (
+            # 跨职责 host contract。
+            self._mark_region_deleted  # pyright: ignore[reportPrivateUsage]
+        )
         if isinstance(stmt.target, Name):
             binding = env.lookup(stmt.target.name)
             if binding is None or not binding.initialized:
@@ -261,9 +327,18 @@ class LvalueCleanup:
     def _mark_lvalue_slot_deleted(
         self: _LvalueCleanupHost, target: Expr, value: AbstractValue, env: TypeEnv
     ) -> TypeEnv:
-        deleted_slot_value = self._deleted_slot_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        assign_value_field = self._assign_value_field  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        update_static_index_fact = self._update_static_index_fact  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        deleted_slot_value = (
+            # 跨职责 host contract。
+            self._deleted_slot_value  # pyright: ignore[reportPrivateUsage]
+        )
+        assign_value_field = (
+            # 跨职责 host contract。
+            self._assign_value_field  # pyright: ignore[reportPrivateUsage]
+        )
+        update_static_index_fact = (
+            # 跨职责 host contract。
+            self._update_static_index_fact  # pyright: ignore[reportPrivateUsage]
+        )
         deleted = deleted_slot_value(value)
         if isinstance(target, FieldAccess):
             receiver_value = self.infer_expr(target.receiver, env)
@@ -315,16 +390,28 @@ class LvalueCleanup:
             )
 
     def _escape(self: _LvalueCleanupHost, stmt: Escape, env: TypeEnv) -> TypeEnv:
-        escape_with_value = self._escape_with_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        escape_with_value = (
+            # 跨职责 host contract。
+            self._escape_with_value  # pyright: ignore[reportPrivateUsage]
+        )
         _, current = escape_with_value(stmt, env)
         return current
 
     def _escape_with_value(
         self: _LvalueCleanupHost, stmt: Escape, env: TypeEnv
     ) -> tuple[AbstractValue, TypeEnv]:
-        infer_expr_for_statement = self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        record_param_escape = self._record_param_escape  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        escape_value = self._escape_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_expr_for_statement = (
+            # 跨职责 host contract。
+            self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage]
+        )
+        record_param_escape = (
+            # 跨职责 host contract。
+            self._record_param_escape  # pyright: ignore[reportPrivateUsage]
+        )
+        escape_value = (
+            # 跨职责 host contract。
+            self._escape_value  # pyright: ignore[reportPrivateUsage]
+        )
         value, current = infer_expr_for_statement(stmt.value, env)
         if isinstance(stmt.value, Name):
             record_param_escape(stmt.value.name)
@@ -336,18 +423,42 @@ class LvalueCleanup:
         return value, escape_value(value, current)
 
     def _expr_stmt(self: _LvalueCleanupHost, stmt: ExprStmt, env: TypeEnv) -> TypeEnv:
-        infer_expr_for_statement = self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_expr_for_statement = (
+            # 跨职责 host contract。
+            self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage]
+        )
         _, next_env = infer_expr_for_statement(stmt.expr, env)
         return next_env
 
     def _bind_for_iter(self: _LvalueCleanupHost, stmt: ForIterBinding, env: TypeEnv) -> TypeEnv:
-        infer_expr_for_statement = self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_iterable_entries = self._static_iterable_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        assign_value_to_target = self._assign_value_to_target  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        iter_element_value = self._iter_element_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        advance_static_iterator_expr_by_one = self._advance_static_iterator_expr_by_one  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        iter_tuple_target_values = self._iter_tuple_target_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        tuple_target_element_values = self._tuple_target_element_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_expr_for_statement = (
+            # 跨职责 host contract。
+            self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage]
+        )
+        static_iterable_entries = (
+            # 跨职责 host contract。
+            self._static_iterable_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        assign_value_to_target = (
+            # 跨职责 host contract。
+            self._assign_value_to_target  # pyright: ignore[reportPrivateUsage]
+        )
+        iter_element_value = (
+            # 跨职责 host contract。
+            self._iter_element_value  # pyright: ignore[reportPrivateUsage]
+        )
+        advance_static_iterator_expr_by_one = (
+            # 跨职责 host contract。
+            self._advance_static_iterator_expr_by_one  # pyright: ignore[reportPrivateUsage]
+        )
+        iter_tuple_target_values = (
+            # 跨职责 host contract。
+            self._iter_tuple_target_values  # pyright: ignore[reportPrivateUsage]
+        )
+        tuple_target_element_values = (
+            # 跨职责 host contract。
+            self._tuple_target_element_values  # pyright: ignore[reportPrivateUsage]
+        )
         iterable, env = infer_expr_for_statement(stmt.iterable, env)
         entries = static_iterable_entries(iterable)
         if entries == ():
@@ -380,11 +491,26 @@ class LvalueCleanup:
     def _iter_element_value(
         self: _LvalueCleanupHost, iterable: AbstractValue, *, origin: str
     ) -> AbstractValue:
-        static_iterable_entries = self._static_iterable_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        iter_element_type_set = self._iter_element_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        iter_element_storage_type = self._iter_element_storage_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        iter_element_contained_object_ids = self._iter_element_contained_object_ids  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        iter_element_local_ref_targets = self._iter_element_local_ref_targets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_iterable_entries = (
+            # 跨职责 host contract。
+            self._static_iterable_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        iter_element_type_set = (
+            # 跨职责 host contract。
+            self._iter_element_type_set  # pyright: ignore[reportPrivateUsage]
+        )
+        iter_element_storage_type = (
+            # 跨职责 host contract。
+            self._iter_element_storage_type  # pyright: ignore[reportPrivateUsage]
+        )
+        iter_element_contained_object_ids = (
+            # 跨职责 host contract。
+            self._iter_element_contained_object_ids  # pyright: ignore[reportPrivateUsage]
+        )
+        iter_element_local_ref_targets = (
+            # 跨职责 host contract。
+            self._iter_element_local_ref_targets  # pyright: ignore[reportPrivateUsage]
+        )
         entries = static_iterable_entries(iterable)
         if entries:
             result = AbstractValue.bottom()
@@ -440,8 +566,14 @@ class LvalueCleanup:
     def _iter_tuple_target_values(
         self: _LvalueCleanupHost, iterable: AbstractValue, arity: int
     ) -> tuple[AbstractValue, ...] | None:
-        static_iterable_entries = self._static_iterable_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        tuple_assignment_values = self._tuple_assignment_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_iterable_entries = (
+            # 跨职责 host contract。
+            self._static_iterable_entries  # pyright: ignore[reportPrivateUsage]
+        )
+        tuple_assignment_values = (
+            # 跨职责 host contract。
+            self._tuple_assignment_values  # pyright: ignore[reportPrivateUsage]
+        )
         entries = static_iterable_entries(iterable)
         if not entries:
             return None
@@ -492,9 +624,18 @@ class LvalueCleanup:
         *,
         context: str = "for",
     ) -> tuple[AbstractValue, ...]:
-        tuple_target_element_sets = self._tuple_target_element_sets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        distribute_tuple_local_ref_targets = self._distribute_tuple_local_ref_targets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        distribute_tuple_contained_object_ids = self._distribute_tuple_contained_object_ids  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        tuple_target_element_sets = (
+            # 跨职责 host contract。
+            self._tuple_target_element_sets  # pyright: ignore[reportPrivateUsage]
+        )
+        distribute_tuple_local_ref_targets = (
+            # 跨职责 host contract。
+            self._distribute_tuple_local_ref_targets  # pyright: ignore[reportPrivateUsage]
+        )
+        distribute_tuple_contained_object_ids = (
+            # 跨职责 host contract。
+            self._distribute_tuple_contained_object_ids  # pyright: ignore[reportPrivateUsage]
+        )
         element_sets = tuple_target_element_sets(element_value.type_set, arity, context=context)
         values = [
             AbstractValue.from_type_set(element_set, origin=context) for element_set in element_sets
@@ -507,7 +648,10 @@ class LvalueCleanup:
         element_value: AbstractValue,
         values: list[AbstractValue],
     ) -> tuple[AbstractValue, ...]:
-        type_may_carry_local_ref_target = self._type_may_carry_local_ref_target  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_may_carry_local_ref_target = (
+            # 跨职责 host contract。
+            self._type_may_carry_local_ref_target  # pyright: ignore[reportPrivateUsage]
+        )
         if not element_value.local_ref_targets:
             return tuple(values)
         for typ in element_value.type_set.members:
@@ -528,7 +672,10 @@ class LvalueCleanup:
         element_value: AbstractValue,
         values: list[AbstractValue],
     ) -> tuple[AbstractValue, ...]:
-        type_may_carry_local_ref_target = self._type_may_carry_local_ref_target  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_may_carry_local_ref_target = (
+            # 跨职责 host contract。
+            self._type_may_carry_local_ref_target  # pyright: ignore[reportPrivateUsage]
+        )
         if not element_value.contained_object_ids and not element_value.object_ids:
             return tuple(values)
         contained = element_value.object_ids | element_value.contained_object_ids

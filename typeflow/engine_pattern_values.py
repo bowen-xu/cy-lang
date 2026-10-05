@@ -157,8 +157,14 @@ class PatternValues:
     def _literal_pattern_matching_type_set(
         self: _PatternValuesHost, subject: TypeSet, literal: AbstractValue
     ) -> TypeSet:
-        type_assignable_to_any = self._type_assignable_to_any  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        type_set_assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_assignable_to_any = (
+            # 跨职责 host contract。
+            self._type_assignable_to_any  # pyright: ignore[reportPrivateUsage]
+        )
+        type_set_assignable_to = (
+            # 跨职责 host contract。
+            self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage]
+        )
         if subject.is_bottom or literal.type_set.is_bottom:
             return TypeSet.bottom()
         if subject.is_top or literal.type_set.is_top:
@@ -182,7 +188,10 @@ class PatternValues:
     def _infer_tuple_pattern_match(
         self: _PatternValuesHost, expr: TuplePatternMatch, env: TypeEnv
     ) -> AbstractValue:
-        tuple_pattern_match_value = self._tuple_pattern_match_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        tuple_pattern_match_value = (
+            # 跨职责 host contract。
+            self._tuple_pattern_match_value  # pyright: ignore[reportPrivateUsage]
+        )
         value = self.infer_expr(expr.subject, env)
         return tuple_pattern_match_value(value, expr.elements)
 
@@ -191,10 +200,22 @@ class PatternValues:
         value: AbstractValue,
         elements: tuple[MatchPattern, ...],
     ) -> AbstractValue:
-        runtime_storage_candidate_members = self._runtime_storage_candidate_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        tuple_pattern_matching_type_set = self._tuple_pattern_matching_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        tuple_runtime_const = self._tuple_runtime_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        tuple_pattern_matches_const = self._tuple_pattern_matches_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        runtime_storage_candidate_members = (
+            # 跨职责 host contract。
+            self._runtime_storage_candidate_members  # pyright: ignore[reportPrivateUsage]
+        )
+        tuple_pattern_matching_type_set = (
+            # 跨职责 host contract。
+            self._tuple_pattern_matching_type_set  # pyright: ignore[reportPrivateUsage]
+        )
+        tuple_runtime_const = (
+            # 跨职责 host contract。
+            self._tuple_runtime_const  # pyright: ignore[reportPrivateUsage]
+        )
+        tuple_pattern_matches_const = (
+            # 跨职责 host contract。
+            self._tuple_pattern_matches_const  # pyright: ignore[reportPrivateUsage]
+        )
         if value.type_set.is_bottom:
             return AbstractValue.bottom()
         if value.type_set.is_top:
@@ -217,7 +238,10 @@ class PatternValues:
     def _tuple_pattern_matching_type_set(
         self: _PatternValuesHost, type_set: TypeSet, elements: tuple[MatchPattern, ...]
     ) -> TypeSet:
-        tuple_type_matches_pattern = self._tuple_type_matches_pattern  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        tuple_type_matches_pattern = (
+            # 跨职责 host contract。
+            self._tuple_type_matches_pattern  # pyright: ignore[reportPrivateUsage]
+        )
         if type_set.is_bottom:
             return TypeSet.bottom()
         if type_set.is_top:
@@ -229,8 +253,14 @@ class PatternValues:
     def _tuple_type_matches_pattern(
         self: _PatternValuesHost, typ: TypeKey, elements: tuple[MatchPattern, ...]
     ) -> bool:
-        tuple_pattern_slots = self._tuple_pattern_slots  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        tuple_element_type_matches_pattern = self._tuple_element_type_matches_pattern  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        tuple_pattern_slots = (
+            # 跨职责 host contract。
+            self._tuple_pattern_slots  # pyright: ignore[reportPrivateUsage]
+        )
+        tuple_element_type_matches_pattern = (
+            # 跨职责 host contract。
+            self._tuple_element_type_matches_pattern  # pyright: ignore[reportPrivateUsage]
+        )
         if typ.kind != TypeKind.TUPLE:
             return False
         slots = tuple_pattern_slots(len(typ.args), elements)
@@ -243,9 +273,18 @@ class PatternValues:
     def _tuple_element_type_matches_pattern(
         self: _PatternValuesHost, typ: TypeKey, pattern: MatchPattern
     ) -> bool:
-        narrow_type_set_to_annotation = self._narrow_type_set_to_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        literal_pattern_matching_type_set = self._literal_pattern_matching_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        tuple_type_matches_pattern = self._tuple_type_matches_pattern  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        narrow_type_set_to_annotation = (
+            # 跨职责 host contract。
+            self._narrow_type_set_to_annotation  # pyright: ignore[reportPrivateUsage]
+        )
+        literal_pattern_matching_type_set = (
+            # 跨职责 host contract。
+            self._literal_pattern_matching_type_set  # pyright: ignore[reportPrivateUsage]
+        )
+        tuple_type_matches_pattern = (
+            # 跨职责 host contract。
+            self._tuple_type_matches_pattern  # pyright: ignore[reportPrivateUsage]
+        )
         if pattern.kind == "wildcard":
             return True
         if pattern.kind == "type":
@@ -264,8 +303,14 @@ class PatternValues:
     def _tuple_pattern_matches_const(
         self: _PatternValuesHost, value: object, elements: tuple[MatchPattern, ...]
     ) -> bool | None:
-        tuple_pattern_slots = self._tuple_pattern_slots  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        tuple_const_item_matches_pattern = self._tuple_const_item_matches_pattern  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        tuple_pattern_slots = (
+            # 跨职责 host contract。
+            self._tuple_pattern_slots  # pyright: ignore[reportPrivateUsage]
+        )
+        tuple_const_item_matches_pattern = (
+            # 跨职责 host contract。
+            self._tuple_const_item_matches_pattern  # pyright: ignore[reportPrivateUsage]
+        )
         if not isinstance(value, tuple):
             return False
         tuple_value = cast(tuple[object, ...], value)
@@ -318,7 +363,10 @@ class PatternValues:
     def _tuple_pattern_bound_elements(
         self: _PatternValuesHost, type_set: TypeSet, elements: tuple[MatchPattern, ...]
     ) -> tuple[tuple[int, MatchPattern], ...]:
-        tuple_pattern_slots = self._tuple_pattern_slots  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        tuple_pattern_slots = (
+            # 跨职责 host contract。
+            self._tuple_pattern_slots  # pyright: ignore[reportPrivateUsage]
+        )
         if type_set.is_top or type_set.is_bottom:
             return tuple(
                 (index, pattern) for index, pattern in enumerate(elements) if pattern.kind != "rest"
@@ -338,8 +386,14 @@ class PatternValues:
     def _tuple_const_item_matches_pattern(
         self: _PatternValuesHost, value: object, pattern: MatchPattern
     ) -> bool | None:
-        tuple_pattern_matches_const = self._tuple_pattern_matches_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        narrow_type_set_to_annotation = self._narrow_type_set_to_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        tuple_pattern_matches_const = (
+            # 跨职责 host contract。
+            self._tuple_pattern_matches_const  # pyright: ignore[reportPrivateUsage]
+        )
+        narrow_type_set_to_annotation = (
+            # 跨职责 host contract。
+            self._narrow_type_set_to_annotation  # pyright: ignore[reportPrivateUsage]
+        )
         if pattern.kind == "wildcard":
             return True
         if pattern.kind == "literal":
@@ -363,7 +417,10 @@ class PatternValues:
     def _infer_class_pattern_match(
         self: _PatternValuesHost, expr: ClassPatternMatch, env: TypeEnv
     ) -> AbstractValue:
-        class_pattern_match_value = self._class_pattern_match_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        class_pattern_match_value = (
+            # 跨职责 host contract。
+            self._class_pattern_match_value  # pyright: ignore[reportPrivateUsage]
+        )
         value = self.infer_expr(expr.subject, env)
         return class_pattern_match_value(expr.subject, value, expr.pattern, env)
 
@@ -374,9 +431,18 @@ class PatternValues:
         pattern: MatchPattern,
         env: TypeEnv,
     ) -> AbstractValue:
-        runtime_storage_candidate_members = self._runtime_storage_candidate_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        class_pattern_matching_type_set = self._class_pattern_matching_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        class_pattern_known_match = self._class_pattern_known_match  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        runtime_storage_candidate_members = (
+            # 跨职责 host contract。
+            self._runtime_storage_candidate_members  # pyright: ignore[reportPrivateUsage]
+        )
+        class_pattern_matching_type_set = (
+            # 跨职责 host contract。
+            self._class_pattern_matching_type_set  # pyright: ignore[reportPrivateUsage]
+        )
+        class_pattern_known_match = (
+            # 跨职责 host contract。
+            self._class_pattern_known_match  # pyright: ignore[reportPrivateUsage]
+        )
         if value.type_set.is_bottom:
             return AbstractValue.bottom()
         if value.type_set.is_top:
@@ -394,7 +460,10 @@ class PatternValues:
     def _class_pattern_matching_type_set(
         self: _PatternValuesHost, type_set: TypeSet, pattern: MatchPattern
     ) -> TypeSet:
-        type_matches_class_pattern = self._type_matches_class_pattern  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        type_matches_class_pattern = (
+            # 跨职责 host contract。
+            self._type_matches_class_pattern  # pyright: ignore[reportPrivateUsage]
+        )
         if pattern.kind != "class" or pattern.type_name is None:
             return TypeSet.bottom()
         if type_set.is_bottom:
@@ -408,11 +477,26 @@ class PatternValues:
     def _type_matches_class_pattern(
         self: _PatternValuesHost, typ: TypeKey, pattern: MatchPattern
     ) -> bool:
-        class_pattern_surface_type = self._class_pattern_surface_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        resolve_import_alias_type = self._resolve_import_alias_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        type_assignable_to = self._type_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        class_field_pattern_may_match = self._class_field_pattern_may_match  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        class_pattern_fields = self._class_pattern_fields  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        class_pattern_surface_type = (
+            # 跨职责 host contract。
+            self._class_pattern_surface_type  # pyright: ignore[reportPrivateUsage]
+        )
+        resolve_import_alias_type = (
+            # 跨职责 host contract。
+            self._resolve_import_alias_type  # pyright: ignore[reportPrivateUsage]
+        )
+        type_assignable_to = (
+            # 跨职责 host contract。
+            self._type_assignable_to  # pyright: ignore[reportPrivateUsage]
+        )
+        class_field_pattern_may_match = (
+            # 跨职责 host contract。
+            self._class_field_pattern_may_match  # pyright: ignore[reportPrivateUsage]
+        )
+        class_pattern_fields = (
+            # 跨职责 host contract。
+            self._class_pattern_fields  # pyright: ignore[reportPrivateUsage]
+        )
         surface = class_pattern_surface_type(typ)
         if surface is None or pattern.type_name is None:
             return False
@@ -434,7 +518,10 @@ class PatternValues:
     def _class_pattern_fields(
         self: _PatternValuesHost, surface: TypeKey, pattern: MatchPattern
     ) -> tuple[tuple[str, MatchPattern], ...]:
-        class_pattern_positional_fields = self._class_pattern_positional_fields  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        class_pattern_positional_fields = (
+            # 跨职责 host contract。
+            self._class_pattern_positional_fields  # pyright: ignore[reportPrivateUsage]
+        )
         field_patterns = list(pattern.fields)
         if pattern.elements:
             positional = class_pattern_positional_fields(surface, pattern)
@@ -449,8 +536,14 @@ class PatternValues:
     def _class_pattern_positional_fields(
         self: _PatternValuesHost, surface: TypeKey, pattern: MatchPattern
     ) -> tuple[str, ...]:
-        lookup_class_by_name = self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        class_mro = self._class_mro  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_class_by_name = (
+            # 跨职责 host contract。
+            self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage]
+        )
+        class_mro = (
+            # 跨职责 host contract。
+            self._class_mro  # pyright: ignore[reportPrivateUsage]
+        )
         class_name = pattern.type_name or str(surface)
         class_def = lookup_class_by_name(class_name) or lookup_class_by_name(str(surface))
         if class_def is None:
@@ -470,8 +563,14 @@ class PatternValues:
         field_name: str,
         pattern: MatchPattern,
     ) -> bool:
-        static_class_field_value = self._static_class_field_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        pattern_may_match_value = self._pattern_may_match_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_class_field_value = (
+            # 跨职责 host contract。
+            self._static_class_field_value  # pyright: ignore[reportPrivateUsage]
+        )
+        pattern_may_match_value = (
+            # 跨职责 host contract。
+            self._pattern_may_match_value  # pyright: ignore[reportPrivateUsage]
+        )
         field_value = static_class_field_value(TypeSet.of(surface), field_name)
         if field_value is None:
             return False
@@ -484,10 +583,22 @@ class PatternValues:
         pattern: MatchPattern,
         env: TypeEnv,
     ) -> bool | None:
-        class_pattern_matching_type_set = self._class_pattern_matching_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        class_pattern_fields_for_value = self._class_pattern_fields_for_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        class_pattern_field_value = self._class_pattern_field_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        pattern_known_match_value = self._pattern_known_match_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        class_pattern_matching_type_set = (
+            # 跨职责 host contract。
+            self._class_pattern_matching_type_set  # pyright: ignore[reportPrivateUsage]
+        )
+        class_pattern_fields_for_value = (
+            # 跨职责 host contract。
+            self._class_pattern_fields_for_value  # pyright: ignore[reportPrivateUsage]
+        )
+        class_pattern_field_value = (
+            # 跨职责 host contract。
+            self._class_pattern_field_value  # pyright: ignore[reportPrivateUsage]
+        )
+        pattern_known_match_value = (
+            # 跨职责 host contract。
+            self._pattern_known_match_value  # pyright: ignore[reportPrivateUsage]
+        )
         matching = class_pattern_matching_type_set(value.type_set, pattern)
         if matching.is_bottom:
             return False
@@ -507,8 +618,14 @@ class PatternValues:
     def _class_pattern_fields_for_value(
         self: _PatternValuesHost, type_set: TypeSet, pattern: MatchPattern
     ) -> tuple[tuple[str, MatchPattern], ...]:
-        class_pattern_surface_type = self._class_pattern_surface_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        class_pattern_positional_fields = self._class_pattern_positional_fields  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        class_pattern_surface_type = (
+            # 跨职责 host contract。
+            self._class_pattern_surface_type  # pyright: ignore[reportPrivateUsage]
+        )
+        class_pattern_positional_fields = (
+            # 跨职责 host contract。
+            self._class_pattern_positional_fields  # pyright: ignore[reportPrivateUsage]
+        )
         if type_set.is_top or type_set.is_bottom:
             return pattern.fields
         fields: list[tuple[str, MatchPattern]] = list(pattern.fields)
@@ -531,7 +648,10 @@ class PatternValues:
         field_name: str,
         env: TypeEnv,
     ) -> AbstractValue | None:
-        field_access_with_value = self._field_access_with_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        field_access_with_value = (
+            # 跨职责 host contract。
+            self._field_access_with_value  # pyright: ignore[reportPrivateUsage]
+        )
         try:
             return field_access_with_value(FieldAccess(subject, field_name), value, env)
         except TypeFlowError:
@@ -540,10 +660,22 @@ class PatternValues:
     def _static_class_field_value(
         self: _PatternValuesHost, type_set: TypeSet, field_name: str
     ) -> AbstractValue | None:
-        class_pattern_surface_type = self._class_pattern_surface_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        lookup_class_by_name = self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        lookup_field = self._lookup_field  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        annotation_members = self._annotation_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        class_pattern_surface_type = (
+            # 跨职责 host contract。
+            self._class_pattern_surface_type  # pyright: ignore[reportPrivateUsage]
+        )
+        lookup_class_by_name = (
+            # 跨职责 host contract。
+            self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage]
+        )
+        lookup_field = (
+            # 跨职责 host contract。
+            self._lookup_field  # pyright: ignore[reportPrivateUsage]
+        )
+        annotation_members = (
+            # 跨职责 host contract。
+            self._annotation_members  # pyright: ignore[reportPrivateUsage]
+        )
         if type_set.is_bottom:
             return AbstractValue.bottom()
         if type_set.is_top:
@@ -564,9 +696,18 @@ class PatternValues:
     def _pattern_may_match_value(
         self: _PatternValuesHost, value: AbstractValue, pattern: MatchPattern
     ) -> bool:
-        pattern_known_match_value = self._pattern_known_match_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        tuple_pattern_matching_type_set = self._tuple_pattern_matching_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        class_pattern_matching_type_set = self._class_pattern_matching_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        pattern_known_match_value = (
+            # 跨职责 host contract。
+            self._pattern_known_match_value  # pyright: ignore[reportPrivateUsage]
+        )
+        tuple_pattern_matching_type_set = (
+            # 跨职责 host contract。
+            self._tuple_pattern_matching_type_set  # pyright: ignore[reportPrivateUsage]
+        )
+        class_pattern_matching_type_set = (
+            # 跨职责 host contract。
+            self._class_pattern_matching_type_set  # pyright: ignore[reportPrivateUsage]
+        )
         matched = pattern_known_match_value(value, pattern, TypeEnv())
         if matched is not None:
             return matched
@@ -582,13 +723,34 @@ class PatternValues:
         pattern: MatchPattern,
         env: TypeEnv,
     ) -> bool | None:
-        narrow_type_set_to_annotation = self._narrow_type_set_to_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        literal_pattern_matching_type_set = self._literal_pattern_matching_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        tuple_pattern_matching_type_set = self._tuple_pattern_matching_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        tuple_runtime_const = self._tuple_runtime_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        tuple_pattern_matches_const = self._tuple_pattern_matches_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        pattern_is_type_total = self._pattern_is_type_total  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        class_pattern_matching_type_set = self._class_pattern_matching_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        narrow_type_set_to_annotation = (
+            # 跨职责 host contract。
+            self._narrow_type_set_to_annotation  # pyright: ignore[reportPrivateUsage]
+        )
+        literal_pattern_matching_type_set = (
+            # 跨职责 host contract。
+            self._literal_pattern_matching_type_set  # pyright: ignore[reportPrivateUsage]
+        )
+        tuple_pattern_matching_type_set = (
+            # 跨职责 host contract。
+            self._tuple_pattern_matching_type_set  # pyright: ignore[reportPrivateUsage]
+        )
+        tuple_runtime_const = (
+            # 跨职责 host contract。
+            self._tuple_runtime_const  # pyright: ignore[reportPrivateUsage]
+        )
+        tuple_pattern_matches_const = (
+            # 跨职责 host contract。
+            self._tuple_pattern_matches_const  # pyright: ignore[reportPrivateUsage]
+        )
+        pattern_is_type_total = (
+            # 跨职责 host contract。
+            self._pattern_is_type_total  # pyright: ignore[reportPrivateUsage]
+        )
+        class_pattern_matching_type_set = (
+            # 跨职责 host contract。
+            self._class_pattern_matching_type_set  # pyright: ignore[reportPrivateUsage]
+        )
         if pattern.kind == "wildcard":
             return True
         if pattern.kind == "type":
