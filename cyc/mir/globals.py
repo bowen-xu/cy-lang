@@ -465,7 +465,9 @@ class GlobalVariableLoweringOrchestrator:
         """收集当前模块需要 materialize 的全局声明。"""
 
         host = cast(GlobalVariableLoweringMixin, cast(object, self.host))
-        return host.collect_module_globals(hir_module)
+        return GlobalVariableLoweringMixin._collect_module_globals(  # pyright: ignore[reportPrivateUsage]  # 兼容 global mixin 的窄 host contract
+            host, hir_module
+        )
 
     def collect_module_global_decls(
         self, hir_module: HirModule
@@ -473,16 +475,22 @@ class GlobalVariableLoweringOrchestrator:
         """收集模块全局声明及其初始化依赖闭包。"""
 
         host = cast(GlobalVariableLoweringMixin, cast(object, self.host))
-        return host.collect_module_global_decls(hir_module)
+        return GlobalVariableLoweringMixin._collect_module_global_decls(  # pyright: ignore[reportPrivateUsage]  # 兼容 global mixin 的窄 host contract
+            host, hir_module
+        )
 
     def emit_module_global_initializers(self) -> None:
         """发射模块全局初始化路径。"""
 
         host = cast(GlobalVariableLoweringMixin, cast(object, self.host))
-        host.emit_module_global_initializers()
+        GlobalVariableLoweringMixin._emit_module_global_initializers(  # pyright: ignore[reportPrivateUsage]  # 兼容 global mixin 的窄 host contract
+            host
+        )
 
     def emit_module_global_finalizers(self) -> None:
         """发射模块全局终结 cleanup 路径。"""
 
         host = cast(GlobalVariableLoweringMixin, cast(object, self.host))
-        host.emit_module_global_finalizers()
+        GlobalVariableLoweringMixin._emit_module_global_finalizers(  # pyright: ignore[reportPrivateUsage]  # 兼容 global mixin 的窄 host contract
+            host
+        )

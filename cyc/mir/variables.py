@@ -574,5 +574,6 @@ class VariableLoweringOrchestrator:
     def lower_var_decl(self, decl: HirVarDecl) -> None:
         """降低变量声明并保留旧变量 mixin 作为兼容内核。"""
 
-        host = cast(VariableLoweringMixin, cast(object, self.host))
-        host.lower_var_decl(decl)
+        VariableLoweringMixin._lower_var_decl(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportPrivateUsage]  # 兼容 variable mixin 的窄 host contract
+            self.host, decl
+        )
