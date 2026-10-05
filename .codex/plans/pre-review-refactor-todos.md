@@ -6722,3 +6722,8 @@ accessor 补齐窄 cast 与局部容器类型，并将 match collaborator 对宿
 `build_block`/`build_type` 公开 contract。HIR 全目录 BasedPyright 达到 `0 errors / 0 warnings`，Ruff/compileall 通过，
 scope/overloader integration `112 passed`；未改变 CST 解析、HIR 构造或语义行为。MIR composition-root/session 和 PRE-013
 最终门禁仍未完成。
+
+2026-10-05 PRE-002 MIR tuple metadata typing：为 tuple loop/subscript 的 callable-storage child ABI 列表补齐显式元素
+类型，消除 10 条 Unknown member/variable/argument warning；目标 Ruff、compileall、BasedPyright error gate 通过，相关
+MIR lower/EH/lvalue/assignment 回归保持 `171 passed / 21 subtests`。不改变 payload ownership、CFG 或 ABI；其余 MIR
+protected-use 库存、完整 composition-root/session 迁移和 PRE-013 最终门禁仍未完成。

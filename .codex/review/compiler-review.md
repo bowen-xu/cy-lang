@@ -719,6 +719,13 @@ coding-standard strict `876 modules / 0 findings` 与完整 TypeFlow `2129 passe
 全目录静态快照降至 `3878 errors / 13199 warnings`。其余类型债务、composition-root owner 迁移和 PRE-013
 最终门禁仍未完成。
 
+### 2026-10-05 PRE-002 MIR tuple metadata typing
+
+为 tuple loop/subscript 的 callable-storage child ABI 列表补齐显式元素类型，消除 10 条 Unknown member/variable/argument
+warning；目标 Ruff、compileall、BasedPyright error gate 通过，相关 MIR lower/EH/lvalue/assignment 回归保持
+`171 passed / 21 subtests`。不改变 payload ownership、CFG 或 ABI；其余 MIR protected-use 库存、完整 composition-root/session
+迁移和 PRE-013 最终门禁仍未完成。
+
 2026-09-30 完成 PRE-004 class layout host contract：新增 `class_codegen_host` 静态 contract，明确 HIR class map、
 callable-storage metadata、field layout 与 LLVM type provider；`classes.py` 不再依赖开放式 `self`，LLVM composition
 root 在调用边界适配。目标 BasedPyright `0 errors / 1 warning`，Ruff/compileall、compiler coding-standard

@@ -1495,6 +1495,11 @@ effect joins、delete sets 和 ownership facts。compileall、Ruff、coding-stan
 `2335 passed / 383 subtests`；summary effect extraction、PRE-004 composition-root/session 解耦和 PRE-013 最终全量门禁
 仍未完成。
 
+2026-10-05 PRE-002 MIR tuple metadata typing：tuple loop/subscript 的 callable-storage child ABI 列表已声明显式元素类型，
+消除 10 条 Unknown 类型诊断；compileall、Ruff、目标 BasedPyright error gate 与 `171 passed / 21 subtests` 的 MIR 精准
+回归通过。payload ownership、CFG、MIR/LLVM ABI 保持不变；其余 MIR protected-use、composition-root/session 与 PRE-013
+最终门禁仍未完成。
+
 2026-10-05 PRE-002 HIR builder container typing batch：为参数、泛型参数、类成员、字典 literal、lambda/call 参数和
 try/block 结果补齐具体容器类型，并在 ANTLR 单值/列表访问处增加窄 cast；四个 builder 的 BasedPyright warnings 由 78
 降至 38，error 保持 0。Ruff、compileall 与 `112 passed` 的 scope/overloader integration 通过；剩余 Unknown 主要来自
