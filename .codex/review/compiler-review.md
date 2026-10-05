@@ -3657,6 +3657,13 @@ variant payload 与 cast target 顺序。目标 compileall、Ruff、BasedPyright
 `44 passed / 23 subtests`，完整 TypeFlow `2129 passed / 383 subtests`，提交 `41c7e055`；summary/builtin 总项和
 composition-root 解耦仍未完成。
 
+### 2026-10-05 PRE-002 MIR iterator-state host edges
+
+为 `iterator_state.py` 的 cursor load、temporary allocation 与 block emission 补充最小范围的跨职责 host contract 说明，
+消除 6 条 protected-use 静态 warning；不改变 iterator cursor、ownership 或 MIR opcode 语义。compileall、Ruff、BasedPyright
+`0 errors / 0 warnings / 0 notes` 与相关结构测试 `17 passed / 21 subtests` 通过，提交 `934c1f5b`；其余 MIR warning、
+lowering session 和 composition-root 解耦仍未完成。
+
 ### 2026-10-05 PRE-011 compiler gate aggregation
 
 `tools/compiler_gate_combine.py` 已将 gate command reader/duplicate/schema aggregation 抽为 `_prepare_gate_aggregation`，

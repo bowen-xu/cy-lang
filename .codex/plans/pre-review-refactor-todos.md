@@ -6259,3 +6259,7 @@ warning、lowering session 和 composition-root 解耦仍列为未完成。
 fragment 补充显式 host contract/override 和最小 protected-use 原因，目标 compileall、Ruff、BasedPyright 全绿，相关结构与
 container 回归 `144 passed / 117 subtests`，提交 `c0384c4f`。其余 MIR warning、lowering session 和 composition-root 解耦
 仍列为未完成。
+
+2026-10-05 PRE-002 MIR iterator-state host edges：为 iterator cursor 的 load、temporary allocation 和 block 写入补充最小
+跨职责 contract 说明，目标 compileall、Ruff、BasedPyright 全绿，结构测试 `17 passed / 21 subtests`，提交 `934c1f5b`。其余
+MIR warning、lowering session 和 composition-root 解耦仍列为未完成。

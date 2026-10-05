@@ -4402,3 +4402,7 @@ assignment orchestration 的 3 个跨职责 host 边界已显式标注原因并�
 fragment 补充显式 host contract/override 与最小 protected-use 原因，消除 5 条静态 warning；compileall、Ruff、BasedPyright
 全绿，相关结构与 container 回归 `144 passed / 117 subtests`，提交 `c0384c4f`。其余 MIR warning、lowering session 和
 composition-root 解耦继续列为未完成。
+
+2026-10-05 PRE-002 MIR iterator-state host edges：为 iterator cursor 的 load、temporary 与 block 写入补充窄范围跨职责
+contract 说明，消除 6 条 protected-use warning；compileall、Ruff、BasedPyright 全绿，结构测试 `17 passed / 21 subtests`，
+提交 `934c1f5b`。其余 MIR warning、lowering session 和 composition-root 解耦继续列为未完成。
