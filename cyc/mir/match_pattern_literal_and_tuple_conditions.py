@@ -146,7 +146,7 @@ class MatchPatternLiteralAndTupleConditionsMixin:
         )
 
         # 组合根负责初始化 block；fragment 只切换当前控制流位置。
-        self._current_block = compare_block  # pyright: ignore[reportUninitializedInstanceVariable]
+        self._current_block = compare_block  # pyright: ignore[reportUninitializedInstanceVariable, reportUnannotatedClassAttribute]  # 当前 block 由组合根初始化
         member_value = self._lower_match_binding_value_for_subject_type(
             variant_type,
             value,

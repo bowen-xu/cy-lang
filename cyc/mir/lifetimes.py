@@ -282,7 +282,7 @@ class LifetimeLoweringMixin(LifetimeArrayAllocationMixin):
         if (
             ctor is None
             or class_name is None
-            or not isinstance(array_type, HirArrayType)
+            or array_type is None
         ):
             return
         count = self._array_static_size_value(array_type)
