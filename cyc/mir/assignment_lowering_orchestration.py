@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import cast
 
 from cyc.hir.class_assignment import resolved_class_assign_function
@@ -29,7 +30,24 @@ from cyc.mir.assignment_lowering_contract import (
 )
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
-__all__: list[str] = ["AssignmentOrchestrationMixin"]
+__all__: list[str] = [
+    "AssignmentLoweringOrchestrator",
+    "AssignmentOrchestrationMixin",
+]
+
+
+@dataclass(slots=True)
+class AssignmentLoweringOrchestrator:
+    """拥有赋值语法单元入口，并隔离 assignment host contract。"""
+
+    host: AssignmentLoweringHost
+
+    def lower_assign(self, stmt: HirAssign) -> None:
+        """降低赋值并保留目标存储、覆盖析构与解构语义。"""
+
+        AssignmentOrchestrationMixin._lower_assign(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportPrivateUsage]  # 兼容 assignment mixin 的窄 host contract
+            self.host, stmt
+        )
 
 
 class AssignmentOrchestrationMixin:

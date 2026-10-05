@@ -21,6 +21,7 @@ from cyc.grounding.grounding_space import GroundingSpace
 from cyc.hir.class_assignment import ClassAssignmentOwner
 from cyc.hir.nodes import (
     HirArrayType,
+    HirAssign,
     HirBinOp,
     HirCall,
     HirClass,
@@ -53,6 +54,8 @@ from cyc.mir.array_membership import (
     or_array_membership_bool,
 )
 from cyc.mir.array_membership_host import ArrayMembershipLoweringHost
+from cyc.mir.assignment_lowering_contract import AssignmentLoweringHost
+from cyc.mir.assignment_lowering_orchestration import AssignmentLoweringOrchestrator
 from cyc.mir.assignments import AssignmentLoweringMixin
 from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.class_assign import (
@@ -206,6 +209,7 @@ class MirLowerer(
     _lifetime_orchestrator: LifetimeLoweringOrchestrator
     _variable_orchestrator: VariableLoweringOrchestrator
     _control_flow_orchestrator: ControlFlowLoweringOrchestrator
+    _assignment_orchestrator: AssignmentLoweringOrchestrator
 
     def _lower_array_membership(
         self,
@@ -388,6 +392,12 @@ class MirLowerer(
         """通过显式 variable collaborator lower 变量声明。"""
 
         self._variable_orchestrator.lower_var_decl(decl)
+
+    @override
+    def _lower_assign(self, stmt: HirAssign) -> None:
+        """通过显式 assignment collaborator lower 赋值。"""
+
+        self._assignment_orchestrator.lower_assign(stmt)
 
     @override
     def _lower_if(self, stmt: HirIf) -> None:
@@ -813,6 +823,9 @@ class MirLowerer(
         )
         self._control_flow_orchestrator = ControlFlowLoweringOrchestrator(
             cast(MatchControlFlowHost, cast(object, self))
+        )
+        self._assignment_orchestrator = AssignmentLoweringOrchestrator(
+            cast(AssignmentLoweringHost, cast(object, self))
         )
         # HIR 已完成语义解析后 effect 不再变化；按 function identity 缓存根查询，
         # 避免 eligibility 与各 lowering consumer 重复遍历同一调用图。
