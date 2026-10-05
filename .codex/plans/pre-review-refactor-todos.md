@@ -6787,3 +6787,7 @@ protected-use 库存、完整 composition-root/session 迁移和 PRE-013 最终�
 > `LoopLoweringHost` contract，root 只负责显式 `_lower_for` forwarding；range、list/array/dict/set/tuple、iterator 与
 > sequence-protocol 内核保持原有分派、scope、cleanup 和 loop-state 语义。目标 compileall、Ruff、BasedPyright error gate 通过，
 > scope/container/vref 回归 `573 passed / 4 subtests`；完整 loop fragment 拆分与 MirLowerer session migration 仍未完成。
+> 2026-10-06 PRE-013 final relevant snapshot：手写源码 compileall、Ruff（排除生成 `cyc/grammar/antlr`）、coding-standard
+> strict `1008 modules / 0 findings`、dependency `613 modules / 2324 edges / 0 SCC`、feature ownership 全绿；BasedPyright
+> `1025 files / 0 errors / 1616 warnings`。LLJIT/native provider、callable storage、MIR EH、exception、vref、heap 相关门禁
+> `975 passed / 47 subtests`。剩余 warnings 与完整 MirLowerer session/collaborator 迁移仍未关闭，不能宣称目标完成。

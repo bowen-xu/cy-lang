@@ -4891,3 +4891,6 @@ host contract 的单处静态兼容诊断保留窄规则与中文原因；目标
 2026-10-06 for-loop dispatch seam：`for` 入口已由 `LoopLoweringOrchestrator` 显式转发，使用公开 `LoopLoweringHost` contract；
 range、容器、iterator、sequence protocol 与 cleanup 行为保持，相关回归 `573 passed / 4 subtests`。具体 loop fragments 仍依赖
 兼容 mixin，完整 session/state owner 迁移继续列为未完成。
+2026-10-06 PRE-013 relevant snapshot：手写源码静态门禁与依赖/ownership 审计全绿，LLJIT/native、callable-storage、MIR EH、
+exception、vref、heap 回归 `975 passed / 47 subtests`；BasedPyright `1025 files / 0 errors / 1616 warnings`。ANTLR 生成代码未
+纳入人工 Ruff 债务，剩余 protected-use/unused-parameter 与完整 root/session 解耦继续列为未完成。

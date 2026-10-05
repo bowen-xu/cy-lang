@@ -4507,3 +4507,9 @@ compileall、Ruff、目标 BasedPyright error gate 通过，scope/container 回�
 forwarding；range、容器、iterator、sequence protocol 的具体 lowering kernel 保持不变。compileall、Ruff、目标 BasedPyright
 error gate 通过，scope/container/vref 回归 `573 passed / 4 subtests`；该入口 seam 不等同于 loop fragments 或完整
 MirLowerer session migration 已完成。
+### 2026-10-06 PRE-013 final relevant snapshot
+
+手写源码 compileall、Ruff（排除生成 `cyc/grammar/antlr`）、coding-standard strict `1008 modules / 0 findings`、dependency
+`613 modules / 2324 edges / 0 SCC` 与 feature ownership gate 全绿；BasedPyright `1025 files / 0 errors / 1616 warnings`。
+LLJIT/native provider、callable storage、MIR EH、exception、vref、heap 相关回归 `975 passed / 47 subtests`。剩余 warning 库存与
+完整 MirLowerer session/collaborator 迁移仍未完成。
