@@ -28,6 +28,7 @@ from cyc.hir.nodes import (
     HirDel,
     HirDictType,
     HirExpression,
+    HirFor,
     HirFunction,
     HirHasattr,
     HirIf,
@@ -124,7 +125,11 @@ from cyc.mir.list_membership import (
     ListMembershipLoweringHost,
     ListMembershipLoweringOrchestrator,
 )
-from cyc.mir.loops import LoopLoweringMixin
+from cyc.mir.loops import (
+    LoopLoweringHost,
+    LoopLoweringMixin,
+    LoopLoweringOrchestrator,
+)
 from cyc.mir.lower_aggregate_returns import (
     AggregateReturnLoweringOrchestrator,
 )
@@ -210,6 +215,7 @@ class MirLowerer(
     _variable_orchestrator: VariableLoweringOrchestrator
     _control_flow_orchestrator: ControlFlowLoweringOrchestrator
     _assignment_orchestrator: AssignmentLoweringOrchestrator
+    _loop_orchestrator: LoopLoweringOrchestrator
 
     def _lower_array_membership(
         self,
@@ -398,6 +404,12 @@ class MirLowerer(
         """通过显式 assignment collaborator lower 赋值。"""
 
         self._assignment_orchestrator.lower_assign(stmt)
+
+    @override
+    def _lower_for(self, stmt: HirFor) -> None:
+        """通过显式 loop collaborator lower for。"""
+
+        self._loop_orchestrator.lower_for(stmt)
 
     @override
     def _lower_if(self, stmt: HirIf) -> None:
@@ -826,6 +838,9 @@ class MirLowerer(
         )
         self._assignment_orchestrator = AssignmentLoweringOrchestrator(
             cast(AssignmentLoweringHost, cast(object, self))
+        )
+        self._loop_orchestrator = LoopLoweringOrchestrator(
+            cast(LoopLoweringHost, cast(object, self))
         )
         # HIR 已完成语义解析后 effect 不再变化；按 function identity 缓存根查询，
         # 避免 eligibility 与各 lowering consumer 重复遍历同一调用图。

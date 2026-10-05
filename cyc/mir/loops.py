@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol, override
 
 from cyc.hir.nodes import (
@@ -33,7 +34,11 @@ from cyc.mir.tuple_iterator_loops import TupleIteratorLoweringMixin
 if TYPE_CHECKING:
     from cyc.mir.lower_host import LoweringHost
 
-__all__: list[str] = ["LoopLoweringMixin"]
+__all__: list[str] = [
+    "LoopLoweringHost",
+    "LoopLoweringMixin",
+    "LoopLoweringOrchestrator",
+]
 
 
 if TYPE_CHECKING:
@@ -115,6 +120,23 @@ else:
 
     class _LoopHost:
         """运行时空基类；静态检查阶段由 loop contract 替代。"""
+
+
+LoopLoweringHost = _LoopHost
+
+
+@dataclass(slots=True)
+class LoopLoweringOrchestrator:
+    """拥有 for-loop 入口，并把具体 iterable lowering 留在 loop fragments。"""
+
+    host: LoopLoweringHost
+
+    def lower_for(self, stmt: HirFor) -> None:
+        """降低 for 循环并保留各 iterable 分支的 cleanup 语义。"""
+
+        LoopLoweringMixin._lower_for(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportPrivateUsage]  # 兼容 loop mixin 的窄 host contract
+            self.host, stmt
+        )
 
 
 class LoopLoweringMixin(
