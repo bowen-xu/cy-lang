@@ -78,6 +78,8 @@ class TupleSubscriptLoweringMixin:
         tuple_ptr = self._tuple_subscript_source_addr(expr)
         index_var, _ = self._lower_expr(expr.index)
         result_type = self._canonical_type(expr.resolved_type)
+        if result_type is None:
+            raise TypeError("dynamic tuple subscript must have a resolved result type")
         result_callable_storage_abi = self._dynamic_tuple_subscript_callable_storage_abi(
             tuple_ptr, tuple_type, result_type
         )
