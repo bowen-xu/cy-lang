@@ -37,10 +37,7 @@ from typeflow.functions import (
     FunctionSummary,
     SummaryStatus,
 )
-from typeflow.summary_analysis import (
-    SummaryAnalysisCallbacks,
-    analyze_summary_iteration,
-)
+from typeflow.summary_analysis import SummaryAnalysisCallbacks
 from typeflow.summary_delete_join import (
     SummaryDeleteState,
     join_summary_param_deletes,
@@ -49,7 +46,10 @@ from typeflow.summary_direct_writes import (
     SummaryDirectWriteState,
     join_summary_direct_writes,
 )
-from typeflow.summary_iteration import build_summary_iteration
+from typeflow.summary_iteration import (
+    SummaryIterationCallbacks,
+    compose_summary_iteration,
+)
 from typeflow.summary_metadata import (
     SummaryReturnMetadataResolvers,
     initialize_summary_metadata,
@@ -265,6 +265,17 @@ class SummarySolver(ExternalFunctionSummaryPhase):
         join_summary_return_field_writes = self._join_summary_return_field_writes  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         copy_summary_effect_state = self._copy_summary_effect_state  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         summary = summaries[key]
+        iteration_callbacks = SummaryIterationCallbacks(
+            analysis=SummaryAnalysisCallbacks(
+                prepare_summary_parameters=prepare_summary_parameters,
+                function_base_env=function_base_env_for_summary,
+                build_cfg=build_cfg,
+                analyze_cfg=analyze_cfg,
+            ),
+            normalize_return=normalize_summary_return_value,
+            join_writes=join_summary_writes,
+            join_deletes=join_summary_param_deletes,
+        )
         previous_module = self.current_module
         try:
             if function.module is not None:
@@ -277,7 +288,7 @@ class SummarySolver(ExternalFunctionSummaryPhase):
                 previous = summary.return_value
                 summary.status = SummaryStatus.IN_PROGRESS
                 summary.iterations = iteration + 1
-                result, function_base_env, effect_context = analyze_summary_iteration(
+                next_summary = compose_summary_iteration(
                     function=function,
                     key=key,
                     args=args,
@@ -286,42 +297,12 @@ class SummarySolver(ExternalFunctionSummaryPhase):
                     active_summaries=active_summaries,
                     effect_stack=effect_stack,
                     return_annotation_stack=return_annotation_stack,
-                    callbacks=SummaryAnalysisCallbacks(
-                        prepare_summary_parameters=prepare_summary_parameters,
-                        function_base_env=function_base_env_for_summary,
-                        build_cfg=build_cfg,
-                        analyze_cfg=analyze_cfg,
-                    ),
-                )
-                return_value = normalize_summary_return_value(
-                    function, result, resolved_return_annotation
-                )
-                write_state = join_summary_writes(
-                    key=key,
-                    effect_context=effect_context,
-                    effect_env=result.effect_env,
-                    function_base_env=function_base_env,
-                    summary=summary,
-                )
-                delete_state = join_summary_param_deletes(
-                    key=key,
-                    effect_context=effect_context,
-                    effect_env=result.effect_env,
-                    summary=summary,
-                )
-                next_summary = build_summary_iteration(
-                    function=function,
-                    key=key,
                     summary=summary,
                     previous_return_value=previous,
-                    return_value=return_value,
-                    result=result,
-                    effect_context=effect_context,
-                    write_state=write_state,
-                    delete_state=delete_state,
                     max_variant_members=self.max_variant_members,
                     effect_subset=effect_subset,
                     join_return_field_writes=join_summary_return_field_writes,
+                    callbacks=iteration_callbacks,
                 )
                 if next_summary == summary:
                     summary.status = SummaryStatus.SOLVED
@@ -403,8 +384,8 @@ class SummarySolver(ExternalFunctionSummaryPhase):
         """合并 index/field-index/contained 的深层 parameter writes。"""
         param_index_field_writes_from_result = self._param_index_field_writes_from_result  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         param_field_index_field_writes_from_result = (
-            self._param_field_index_field_writes_from_result
-        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            self._param_field_index_field_writes_from_result  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        )
         param_contained_field_writes_from_result = self._param_contained_field_writes_from_result  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         join_index_field_writes = self._join_index_field_writes  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         join_field_index_field_writes = self._join_field_index_field_writes  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
@@ -582,8 +563,8 @@ class SummarySolver(ExternalFunctionSummaryPhase):
         direct_return_param_field_index = self._direct_return_param_field_index  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         direct_return_param_field_index_param = self._direct_return_param_field_index_param  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         direct_return_param_field_index_param_field = (
-            self._direct_return_param_field_index_param_field
-        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            self._direct_return_param_field_index_param_field  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        )
         direct_return_param_field_index_field = self._direct_return_param_field_index_field  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         direct_return_param_index = self._direct_return_param_index  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         direct_return_param_index_param = self._direct_return_param_index_param  # pyright: ignore[reportPrivateUsage] 跨职责 host contract

@@ -3,19 +3,105 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import dataclass
 
-from typeflow.domain import AbstractValue
+from typeflow.domain import AbstractValue, TypeEnv
 from typeflow.engine_model import BlockResult, EffectContext, TypeFlowError
 from typeflow.engine_summary_next_state import build_next_summary
 from typeflow.functions import EffectSet, FunctionDef, FunctionKey, FunctionSummary
+from typeflow.summary_analysis import (
+    SummaryAnalysisCallbacks,
+    analyze_summary_iteration,
+)
 from typeflow.summary_delete_join import SummaryDeleteState
 from typeflow.summary_write_state import SummaryWriteState
 
-__all__: list[str] = ["build_summary_iteration"]
+__all__: list[str] = [
+    "SummaryIterationCallbacks",
+    "build_summary_iteration",
+    "compose_summary_iteration",
+]
 
 
 _ReturnFieldWrites = dict[tuple[str, str], AbstractValue]
 _JoinReturnFieldWrites = Callable[..., tuple[_ReturnFieldWrites, _ReturnFieldWrites]]
+_NormalizeSummaryReturn = Callable[[FunctionDef, BlockResult, str | None], AbstractValue]
+_JoinSummaryWrites = Callable[..., SummaryWriteState]
+_JoinSummaryDeletes = Callable[..., SummaryDeleteState]
+
+
+@dataclass(frozen=True, slots=True)
+class SummaryIterationCallbacks:
+    """保存一次 summary iteration 的分析、归一化与 effect 合并协作。"""
+
+    analysis: SummaryAnalysisCallbacks
+    normalize_return: _NormalizeSummaryReturn
+    join_writes: _JoinSummaryWrites
+    join_deletes: _JoinSummaryDeletes
+
+
+def compose_summary_iteration(
+    *,
+    function: FunctionDef,
+    key: FunctionKey,
+    args: list[AbstractValue],
+    base_env: TypeEnv | None,
+    resolved_return_annotation: str | None,
+    active_summaries: set[FunctionKey],
+    effect_stack: list[EffectContext],
+    return_annotation_stack: list[str | None],
+    summary: FunctionSummary,
+    previous_return_value: AbstractValue,
+    max_variant_members: int,
+    effect_subset: Callable[[EffectSet, EffectSet], bool],
+    join_return_field_writes: _JoinReturnFieldWrites,
+    callbacks: SummaryIterationCallbacks,
+) -> FunctionSummary:
+    """执行一次 summary 分析并构造下一轮快照。"""
+
+    result, function_base_env, effect_context = analyze_summary_iteration(
+        function=function,
+        key=key,
+        args=args,
+        base_env=base_env,
+        resolved_return_annotation=resolved_return_annotation,
+        active_summaries=active_summaries,
+        effect_stack=effect_stack,
+        return_annotation_stack=return_annotation_stack,
+        callbacks=callbacks.analysis,
+    )
+    return_value = callbacks.normalize_return(
+        function,
+        result,
+        resolved_return_annotation,
+    )
+    write_state = callbacks.join_writes(
+        key=key,
+        effect_context=effect_context,
+        effect_env=result.effect_env,
+        function_base_env=function_base_env,
+        summary=summary,
+    )
+    delete_state = callbacks.join_deletes(
+        key=key,
+        effect_context=effect_context,
+        effect_env=result.effect_env,
+        summary=summary,
+    )
+    return build_summary_iteration(
+        function=function,
+        key=key,
+        summary=summary,
+        previous_return_value=previous_return_value,
+        return_value=return_value,
+        result=result,
+        effect_context=effect_context,
+        write_state=write_state,
+        delete_state=delete_state,
+        max_variant_members=max_variant_members,
+        effect_subset=effect_subset,
+        join_return_field_writes=join_return_field_writes,
+    )
 
 
 def build_summary_iteration(
