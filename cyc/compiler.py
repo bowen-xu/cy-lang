@@ -24,9 +24,9 @@ from cyc.hir.modules import ModuleLoadError, load_semantic_hir
 from cyc.hir.nodes import HirClass, HirModule, HirProtocol
 from cyc.hir.semantic_analysis import (
     NameResolutionError,
-    NameResolver,
     TypeInferError,
-    TypeInferrer,
+    new_name_resolver,
+    new_type_inferrer,
 )
 from cyc.hir.semantic_analysis.monomorphize import Monomorphizer
 from cyc.mir.lower import MirLowerer
@@ -46,6 +46,33 @@ __all__: list[str] = [
 
 class CompileError(Exception):
     """表示编译流水线任一阶段产生的用户可见错误。"""
+
+
+def _new_mir_lowerer(*, externalize_imported_dependencies: bool) -> MirLowerer:
+    """在编译 composition root 集中构造 MIR lowering host。
+
+    ``MirLowerer`` 的 feature mixin contract 由运行时 MRO 完成；保留类名在
+    本模块的 patch seam，使测试和插件可以替换 lowering root。
+    """
+
+    return MirLowerer(  # pyright: ignore[reportAbstractUsage] lowering root 提供完整实现
+        externalize_imported_dependencies=externalize_imported_dependencies
+    )
+
+
+def _new_llvm_codegen(
+    module_name: str,
+    *,
+    ir_backend_provider: IRBackendProvider | None,
+    declaration_context: CodegenDeclarationContext,
+) -> LLVMCodeGen:
+    """在编译 composition root 集中构造 LLVM codegen host。"""
+
+    return LLVMCodeGen(  # pyright: ignore[reportAbstractUsage] codegen root 提供完整实现
+        module_name,
+        ir_backend_provider=ir_backend_provider,
+        declaration_context=declaration_context,
+    )
 
 
 class _CompilerProfiler(Protocol):
@@ -178,8 +205,7 @@ def compile_file(
         with profiler.stage("mir.lower", module=module_name):
             # split-object 构建把 imported definition 外部化，使主模块链接
             # dependency object，而不是再次生成相同定义。
-            lowerer_type = cast(type[MirLowerer], MirLowerer)
-            lowerer = lowerer_type(
+            lowerer = _new_mir_lowerer(
                 externalize_imported_dependencies=externalize_imported_dependencies
             )
             mir_module = lowerer.lower_module(hir_module)
@@ -198,8 +224,7 @@ def compile_file(
             if isinstance(declaration, HirProtocol)
         ),
     )
-    codegen_type = cast(type[LLVMCodeGen], LLVMCodeGen)
-    codegen = codegen_type(
+    codegen = _new_llvm_codegen(
         module_name,
         ir_backend_provider=ir_backend_provider,
         declaration_context=declaration_context,
@@ -278,12 +303,12 @@ def _resolve_and_infer_hir(
 
     try:
         with profiler.stage(f"{stage_prefix}.name_resolution"):
-            hir_module = NameResolver().resolve(hir_module)
+            hir_module = new_name_resolver().resolve(hir_module)
     except NameResolutionError as error:
         raise CompileError(str(error)) from error
     try:
         with profiler.stage(f"{stage_prefix}.type_inference"):
-            return TypeInferrer().infer(hir_module)
+            return new_type_inferrer().infer(hir_module)
     except TypeInferError as error:
         raise CompileError(f"Type error: {error}") from error
 
@@ -307,8 +332,7 @@ def _attach_typeflow_report_modules(hir_module: HirModule) -> None:
         seen.add(marker)
         modules.append(module)
         for imported in module.module_metadata.resolved_import_modules:
-            if isinstance(imported, HirModule):
-                visit(imported)
+            visit(imported)
 
     # 第一步：入口模块必须排在首位，随后沿已解析 import 图递归收集依赖。
     visit(hir_module)
@@ -383,7 +407,7 @@ def _module_class_declarations(hir_module: HirModule) -> list[HirClass]:
     覆盖入口模块声明。
     """
     classes: list[HirClass] = []
-    top_level_names = set()
+    top_level_names: set[str] = set()
     for decl in hir_module.declarations:
         if isinstance(decl, HirClass):
             classes.append(decl)
@@ -407,7 +431,7 @@ def _source_hash(filepath: str) -> str:
         return hashlib.sha256(f.read().encode()).hexdigest()
 
 
-def _ir_backend_provider_cache_key(provider: IRBackendProvider | None) -> str:
+def _ir_backend_provider_cache_key(provider: object | None) -> str:
     """返回 IR backend provider 对应的编译缓存区分键。
 
     provider 可能改变生成的 LLVM IR，所以其稳定身份必须进入

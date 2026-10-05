@@ -41,9 +41,9 @@ from cyc.hir.nodes import (
 )
 from cyc.hir.semantic_analysis import (
     NameResolutionError,
-    NameResolver,
     TypeInferError,
-    TypeInferrer,
+    new_name_resolver,
+    new_type_inferrer,
 )
 from cyc.profiler import NULL_COMPILER_PROFILER
 
@@ -62,18 +62,6 @@ PROJECT_ROOT = os.path.dirname(
 )
 BUILTINS_DIR = os.path.join(PROJECT_ROOT, "builtins")
 BUILTINS_HIR: dict[str, list[HirNode]] = {}
-
-
-def _new_name_resolver() -> NameResolver:
-    """构造由多个 Protocol fragment 组合的名称解析 root。"""
-
-    return NameResolver()  # pyright: ignore[reportAbstractUsage] fragment root 提供完整实现
-
-
-def _new_type_inferrer() -> TypeInferrer:
-    """构造由多个 Protocol fragment 组合的类型推断 root。"""
-
-    return TypeInferrer()  # pyright: ignore[reportAbstractUsage] fragment root 提供完整实现
 
 
 class _CompilerProfiler(Protocol):
@@ -168,12 +156,12 @@ def compile_builtins() -> None:
         if not isinstance(hir_module, HirModule):
             continue
         try:
-            hir_module = _new_name_resolver().resolve(hir_module)
+            hir_module = new_name_resolver().resolve(hir_module)
         except NameResolutionError:
             continue
 
         try:
-            hir_module = _new_type_inferrer().infer(hir_module)
+            hir_module = new_type_inferrer().infer(hir_module)
         except TypeInferError:
             continue
 
@@ -307,7 +295,7 @@ def load_semantic_hir(
     try:
         # 执行名称绑定、作用域链接和重载解析。
         with profiler.stage("name_resolution", module=module_name):
-            hir_module = _new_name_resolver().resolve(hir_module)
+            hir_module = new_name_resolver().resolve(hir_module)
         profiler.snapshot(
             "hir.after_name_resolution",
             hir_module,
@@ -329,7 +317,7 @@ def load_semantic_hir(
                     strict=typeflow_return_bootstrap_strict,
                 )
         with profiler.stage("type_inference", module=module_name):
-            hir_module = _new_type_inferrer().infer(hir_module)
+            hir_module = new_type_inferrer().infer(hir_module)
         profiler.snapshot(
             "hir.after_type_inference",
             hir_module,
