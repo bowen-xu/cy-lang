@@ -4345,6 +4345,13 @@ MIR/LLVM ABI 或 LLJIT/native IR；全量 unit 需从修复点重新验证。
 兼容导出，单项复现与后半段重跑均通过，最终结果为 `2660 passed / 790 subtests`。该别名只恢复公共测试/扩展注入边界，不改变
 `new_type_inferrer()` 工厂、推导顺序或 HIR 行为；统一入口全量 unit 与 PRE-013 ABI/LLJIT/native 仍待最终重跑。
 
+### 2026-10-05 PRE-001 grounding metadata source repair
+
+修复 `generate_basictype_ops.py` 对单参数 grounding 生成字符串括号而非单元素 tuple 的问题，并让私有 primitive
+registration helper 明确返回 `None`；随后重新生成 `cyc/grounding/primitive_types.py`。生成器/产物 Ruff、compileall、
+BasedPyright 均通过，grounding smoke test 与 `test_support_runtime_policy.py`（`24 passed / 8 subtests`）通过。该批
+保持 primitive opcode、grounding registry、ABI 和运行时行为不变；`cyc/` 余下类型债务及 PRE-013 最终门禁仍未完成。
+
 ### 2026-10-05 PRE-002 MIR tuple host-contract typing repair
 
 `tuple_index_loops` 现在显式声明 scope/body lowering 能力，删除了不成立的 `@override` 标注；动态 tuple subscript 在

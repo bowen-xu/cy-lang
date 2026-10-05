@@ -6693,6 +6693,13 @@ tuple membership、match 条件、dict-view scan、ownership 或 MIR ABI。相�
 exception、container、vref、ABI 与 LLJIT backend 回归 `1090 passed / 146 subtests`。全量 `tests/unit` 收集到 `4580` 项，
 直接运行长期无输出后中止，故仍记录为未完成长测，不宣称全量 unit 全绿。
 
+2026-10-05 PRE-001 grounding metadata source repair：修复 `generate_basictype_ops.py` 对单参数 grounding 生成
+`("type")` 而非单元素 tuple 的问题，并让私有 primitive registration helper 明确返回 `None`；重新生成
+`cyc/grounding/primitive_types.py`，不直接手改生成产物。生成器/产物 Ruff、compileall、BasedPyright 均通过，
+grounding metadata smoke test 与 `test_support_runtime_policy.py`（`24 passed / 8 subtests`）通过。该批只修复静态
+类型表达与生成源一致性，不改变 primitive opcode、grounding registry、ABI 或运行时行为；剩余 `cyc/` 类型债务与
+PRE-013 最终门禁仍未完成。
+
 2026-10-05 PRE-002 MIR tuple host-contract typing repair：补齐 `tuple_index_loops` 对 scope/body lowering 能力的显式
 TYPE_CHECKING contract，并移除不成立的 `@override` 标注；动态 tuple subscript 在消费 callable-storage metadata 前
 显式要求已解析结果类型。该批次未改变 tuple loop/subscript CFG、payload ownership、cleanup 或 MIR/LLVM ABI；目标文件

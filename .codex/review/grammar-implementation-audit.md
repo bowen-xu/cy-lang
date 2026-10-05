@@ -4795,6 +4795,11 @@ container、vref、ABI 与 LLJIT backend 回归 `1090 passed / 146 subtests`；�
 `cyc.hir.modules.TypeInferrer` 旧 patch seam 缺失，已恢复兼容导出；不改变 semantic-analysis factory、HIR 推导顺序或语法单元
 行为。前半段与后半段证据均已记录，但统一入口全量 unit 和最终 ABI/LLJIT/native 门禁仍未宣称完成。
 
+2026-10-05 PRE-001 grounding metadata source repair：修复生成器的单参数 grounding tuple 表达，并将私有 primitive
+registration helper 的返回契约收窄为 `None`；重新生成 `cyc/grounding/primitive_types.py`。compileall、Ruff、BasedPyright
+均通过，grounding smoke test 与 `24 passed / 8 subtests` 的 support-runtime 精准测试通过。该修改不改变 primitive
+opcode、grounding registry、ABI 或运行时行为；余下 `cyc/` 类型债务和 PRE-013 最终门禁仍未完成。
+
 2026-10-05 PRE-002 MIR tuple host-contract typing repair：补齐 tuple index loop 的 scope/body lowering 静态 contract，并在
 动态 tuple subscript 的 callable-storage 分析前拒绝未解析结果类型。该修复仅强化语法单元之间的输入契约，保留 tuple
 loop/subscript 的 CFG、cleanup、payload ownership 和 ABI 边界；compileall、Ruff、目标 BasedPyright error gate 与
