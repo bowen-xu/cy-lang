@@ -432,32 +432,36 @@ class TupleLoweringOrchestrator(TupleLoweringMixin):
 
     @override
     def _canonical_type(self, typ: HirType | None) -> HirType | None:
-        return self.host._canonical_type(  # pyright: ignore[reportPrivateUsage]  # 窄 host contract
-            typ
-        )
+        # 通过窄 host contract 访问 root 的类型规范化能力。
+        return self.host._canonical_type(typ)  # pyright: ignore[reportPrivateUsage]  # 窄接口
 
     @override
     def _is_lowerable_lvalue_expr(self, expr: HirExpression) -> bool:
-        return self.host._is_lowerable_lvalue_expr(  # pyright: ignore[reportPrivateUsage]  # 窄 host contract
-            expr
-        )
+        # 通过窄 host contract 查询 lvalue 能力。
+        host = self.host
+        # 窄接口。
+        lowerable = host._is_lowerable_lvalue_expr  # pyright: ignore[reportPrivateUsage]
+        return lowerable(expr)
 
     @override
     def _lower_lvalue_addr(self, expression: HirExpression) -> MirVar:
-        return self.host._lower_lvalue_addr(  # pyright: ignore[reportPrivateUsage]  # 窄 host contract
-            expression
-        )
+        # 通过窄 host contract 物化 lvalue 地址。
+        host = self.host
+        # 窄接口。
+        lower_addr = host._lower_lvalue_addr  # pyright: ignore[reportPrivateUsage]
+        return lower_addr(expression)
 
     def _match_narrowed_expr_var(self, expr: HirExpression) -> MirVar | None:
-        return self.host._match_narrowed_expr_var(  # pyright: ignore[reportPrivateUsage]  # 窄 host contract
-            expr
-        )
+        # 通过窄 host contract 查询 narrowing 结果。
+        host = self.host
+        # 窄接口。
+        match_narrowed = host._match_narrowed_expr_var  # pyright: ignore[reportPrivateUsage]
+        return match_narrowed(expr)
 
     @override
     def _types_match(self, left: HirType, right: HirType) -> bool:
-        return self.host._types_match(  # pyright: ignore[reportPrivateUsage]  # 窄 host contract
-            left, right
-        )
+        host = self.host
+        return host._types_match(left, right)  # pyright: ignore[reportPrivateUsage]  # 窄接口
 
     def _callable_storage_has_child_coverage(
         self,
@@ -465,9 +469,11 @@ class TupleLoweringOrchestrator(TupleLoweringMixin):
         kind: str,
         count: int,
     ) -> bool:
-        return self.host._callable_storage_has_child_coverage(  # pyright: ignore[reportPrivateUsage]  # 窄 host contract
-            abi, kind, count
-        )
+        # 窄 host contract。
+        host = self.host
+        # 窄接口。
+        coverage = host._callable_storage_has_child_coverage  # pyright: ignore[reportPrivateUsage]
+        return coverage(abi, kind, count)
 
     @override
     def _tuple_child_callable_storage_abi(
@@ -475,9 +481,11 @@ class TupleLoweringOrchestrator(TupleLoweringMixin):
         abi: CallableStorageAbi,
         index: int,
     ) -> CallableStorageAbi | None:
-        return self.host._tuple_child_callable_storage_abi(  # pyright: ignore[reportPrivateUsage]  # 窄 host contract
-            abi, index
-        )
+        # 窄 host contract。
+        host = self.host
+        # 窄接口。
+        fn = host._tuple_child_callable_storage_abi  # pyright: ignore[reportPrivateUsage]
+        return fn(abi, index)
 
     def _coerce_tuple_iter_value(
         self,
@@ -485,9 +493,11 @@ class TupleLoweringOrchestrator(TupleLoweringMixin):
         value_type: HirType,
         target_type: HirType | None,
     ) -> MirVar:
-        return self.host._coerce_tuple_iter_value(  # pyright: ignore[reportPrivateUsage]  # 窄 host contract
-            value, value_type, target_type
-        )
+        # 窄 host contract。
+        host = self.host
+        # 窄接口。
+        fn = host._coerce_tuple_iter_value  # pyright: ignore[reportPrivateUsage]
+        return fn(value, value_type, target_type)
 
     @override
     def _project_tuple_element_callable_metadata(
@@ -496,7 +506,11 @@ class TupleLoweringOrchestrator(TupleLoweringMixin):
         index: int,
         tuple_callable_storage_abi: CallableStorageAbi | None,
     ) -> CallableStorageMetadata:
-        return self.host._project_tuple_element_callable_metadata(  # pyright: ignore[reportPrivateUsage]  # 窄 host contract
+        # 窄 host contract。
+        host = self.host
+        # 窄接口。
+        fn = host._project_tuple_element_callable_metadata  # pyright: ignore[reportPrivateUsage]
+        return fn(
             tuple_ptr,
             index,
             tuple_callable_storage_abi,
@@ -509,7 +523,11 @@ class TupleLoweringOrchestrator(TupleLoweringMixin):
         target_type: HirType | None,
         metadata: Mapping[str, object],
     ) -> None:
-        self.host._apply_projected_callable_storage_metadata(  # pyright: ignore[reportPrivateUsage]  # 窄 host contract
+        # 窄 host contract。
+        host = self.host
+        # 窄接口。
+        fn = host._apply_projected_callable_storage_metadata  # pyright: ignore[reportPrivateUsage]
+        fn(
             target,
             target_type,
             metadata,
@@ -520,15 +538,19 @@ class TupleLoweringOrchestrator(TupleLoweringMixin):
         self,
         expression: HirExpression,
     ) -> ExpressionLoweringResult:
-        return self.host._lower_expr(  # pyright: ignore[reportPrivateUsage]  # 窄 host contract
-            expression
-        )
+        # 窄 host contract。
+        host = self.host
+        # 窄接口。
+        fn = host._lower_expr  # pyright: ignore[reportPrivateUsage]
+        return fn(expression)
 
     @override
     def _copy_callable_storage_abi(self, target: MirVar, source: MirVar) -> None:
-        self.host._copy_callable_storage_abi(  # pyright: ignore[reportPrivateUsage]  # 窄 host contract
-            target, source
-        )
+        # 窄 host contract。
+        host = self.host
+        # 窄接口。
+        fn = host._copy_callable_storage_abi  # pyright: ignore[reportPrivateUsage]
+        fn(target, source)
 
     def is_comparison(self, expr: HirBinOp) -> bool:
         """判断表达式是否应由 tuple comparison lowering 处理。"""
