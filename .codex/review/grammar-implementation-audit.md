@@ -4666,5 +4666,5 @@ BasedPyright `0 errors / 0 warnings / 0 notes`，受影响 codegen/MIR cleanup/E
 2026-10-05 PRE-004 list membership composition-root dispatch：`ListMembershipLoweringMixin` 已从 `MirLowerer` 直接
 继承链移出，改由 `ListMembershipLoweringOrchestrator(host)` 持有 scan 实现；root 只做显式 dispatch，list scan CFG、元素
 比较、cleanup/ownership 与 ABI metadata 保持不变。目标 compileall、Ruff 通过，MIR lower dependency/EH/expression 回归
-`160 passed / 21 subtests`；目标文件 BasedPyright 为 `0 errors / 54 warnings`，warnings 仍属于待处理的 protected-use
-库存，不能据此宣称全仓类型门禁完成。
+`160 passed / 21 subtests`；目标文件 BasedPyright 已收口为 `0 errors / 0 warnings / 0 notes`。该局部收口不等价于全仓
+手写 Python 类型门禁完成，剩余 composition-root 和其他 lowering family 仍列为待办。

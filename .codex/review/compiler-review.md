@@ -4159,6 +4159,5 @@ strict 为 `613 modules / 0 findings`，目标 codegen BasedPyright `0 errors / 
 `ListMembershipLoweringMixin` 已从 `MirLowerer` 的直接继承链移出，改由稳定的
 `ListMembershipLoweringOrchestrator(host)` 持有 list scan 实现；兼容 mixin 仅作为 collaborator 的实现承载，root 只保留
 `_lower_list_membership` 显式 dispatch。list CFG、元素比较、cleanup/ownership 和 ABI metadata 行为保持不变；目标
-compileall、Ruff 通过，MIR lower dependency/EH/expression 回归 `160 passed / 21 subtests`。该模块仍有既有
-protected-use BasedPyright warning 库存（`0 errors / 54 warnings`），不宣称全量 warning 门禁完成；其他 lowering family
-仍待迁移。
+compileall、Ruff 通过，MIR lower dependency/EH/expression 回归 `160 passed / 21 subtests`；目标文件 BasedPyright
+`0 errors / 0 warnings / 0 notes`。其他 lowering family 仍待迁移，全量手写 Python warning 门禁仍未完成。

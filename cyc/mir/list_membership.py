@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Protocol, TypedDict, cast
+from typing import TYPE_CHECKING, Protocol, TypedDict, cast, override
 
 from cyc.hir.nodes import (
     HirExpression,
@@ -97,12 +97,6 @@ else:
 _ListMembershipHost = ListMembershipLoweringHost
 
 
-def _set_current_block(host: ListMembershipLoweringHost, block: MirBasicBlock) -> None:
-    """通过 lowering host 切换当前 block。"""
-
-    host._set_current_block(block)
-
-
 def lower_list_membership(
     host: ListMembershipLoweringHost,
     list_expr: HirExpression,
@@ -111,26 +105,10 @@ def lower_list_membership(
 ) -> MirVar:
     """通过显式 host lower list membership。"""
 
-    bool_type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
-    int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
-    list_var, _ = host._lower_expr(list_expr)
-    needle_var, _ = host._lower_expr(needle_expr)
-    result_alloc = host._alloc_zeroed_membership_slot("list_contains_addr", bool_type)
-    idx_alloc = host._alloc_zeroed_membership_slot("list_contains_idx_addr", int64_type)
-    len_var = host._lower_list_membership_len(list_var)
-    blocks = host._new_list_membership_blocks()
-    host._current_block.terminator = MirInstr(
-        opcode=Opcode.BR,
-        lhs=MirOperand(kind="const", value=blocks["cond"].label),
+    mixin = cast(ListMembershipLoweringMixin, cast(object, host))
+    return mixin._lower_list_membership(  # pyright: ignore[reportPrivateUsage]  # 兼容入口
+        list_expr, needle_expr, list_type
     )
-    idx_val = host._lower_list_membership_cond(idx_alloc, len_var, bool_type, blocks)
-    host._lower_list_membership_body(
-        list_var, list_type, idx_val, needle_var, bool_type, blocks
-    )
-    host._lower_list_membership_found(result_alloc, bool_type, blocks)
-    host._lower_list_membership_step(idx_alloc, blocks["cond"].label, blocks)
-    _set_current_block(host, blocks["merge"])
-    return host._load_list_membership_result(result_alloc, bool_type)
 
 
 class ListMembershipLoweringMixin:
@@ -138,22 +116,58 @@ class ListMembershipLoweringMixin:
 
     if TYPE_CHECKING:
         @property
+        def _current_func(self) -> MirFunction: ...
+
+        @property
         def _current_block(self) -> MirBasicBlock: ...
         @_current_block.setter
-        def _current_block(self, value: MirBasicBlock) -> None: ...
+        def _current_block(self, _value: MirBasicBlock) -> None: ...
+
+        def _set_current_block(self, _block: MirBasicBlock) -> None: ...
+
+        def _zero_value(
+            self, _function: object, _value_type: HirType | None
+        ) -> MirVar: ...
+
+        def _lower_expr(
+            self, _expression: HirExpression
+        ) -> tuple[MirVar, HirType | None]: ...
 
     def _lower_list_membership(
-        self: object,
+        self: ListMembershipLoweringMixin,
         list_expr: HirExpression,
         needle_expr: HirExpression,
         list_type: HirListType,
     ) -> MirVar:
-        return lower_list_membership(
-            cast(_ListMembershipHost, self), list_expr, needle_expr, list_type
+        bool_type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
+        int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
+        list_var, _ = self._lower_expr(list_expr)
+        needle_var, _ = self._lower_expr(needle_expr)
+        result_alloc = self._alloc_zeroed_membership_slot(
+            "list_contains_addr", bool_type
         )
+        idx_alloc = self._alloc_zeroed_membership_slot(
+            "list_contains_idx_addr", int64_type
+        )
+        len_var = self._lower_list_membership_len(list_var)
+        blocks = self._new_list_membership_blocks()
+        self._current_block.terminator = MirInstr(
+            opcode=Opcode.BR,
+            lhs=MirOperand(kind="const", value=blocks["cond"].label),
+        )
+        idx_val = self._lower_list_membership_cond(
+            idx_alloc, len_var, bool_type, blocks
+        )
+        self._lower_list_membership_body(
+            list_var, list_type, idx_val, needle_var, bool_type, blocks
+        )
+        self._lower_list_membership_found(result_alloc, bool_type, blocks)
+        self._lower_list_membership_step(idx_alloc, blocks["cond"].label, blocks)
+        self._set_current_block(blocks["merge"])
+        return self._load_list_membership_result(result_alloc, bool_type)
 
     def _alloc_zeroed_membership_slot(
-        self: _ListMembershipHost, name: str, typ: HirType
+        self: ListMembershipLoweringMixin, name: str, typ: HirType
     ) -> MirVar:
         slot = self._current_func.new_var(name)
         slot.type = typ
@@ -171,7 +185,7 @@ class ListMembershipLoweringMixin:
         return slot
 
     def _lower_list_membership_len(
-        self: _ListMembershipHost, list_var: MirVar
+        self: ListMembershipLoweringMixin, list_var: MirVar
     ) -> MirVar:
         len_var = self._current_func.new_var("list_contains_len")
         len_var.type = HirPrimitiveType(kind=PrimitiveKind.INT64)
@@ -185,7 +199,7 @@ class ListMembershipLoweringMixin:
         return len_var
 
     def _new_list_membership_blocks(
-        self: _ListMembershipHost,
+        self: ListMembershipLoweringMixin,
     ) -> _ListMembershipBlocks:
         mf = self._current_func
         return {
@@ -197,7 +211,7 @@ class ListMembershipLoweringMixin:
         }
 
     def _lower_list_membership_cond(
-        self: _ListMembershipHost,
+        self: ListMembershipLoweringMixin,
         idx_alloc: MirVar,
         len_var: MirVar,
         bool_type: HirPrimitiveType,
@@ -236,7 +250,7 @@ class ListMembershipLoweringMixin:
         return idx_val
 
     def _lower_list_membership_body(
-        self: _ListMembershipHost,
+        self: ListMembershipLoweringMixin,
         list_var: MirVar,
         list_type: HirListType,
         idx_val: MirVar,
@@ -290,7 +304,7 @@ class ListMembershipLoweringMixin:
         )
 
     def _lower_list_membership_found(
-        self: _ListMembershipHost,
+        self: ListMembershipLoweringMixin,
         result_alloc: MirVar,
         bool_type: HirPrimitiveType,
         blocks: _ListMembershipBlocks,
@@ -319,7 +333,7 @@ class ListMembershipLoweringMixin:
         )
 
     def _lower_list_membership_step(
-        self: _ListMembershipHost,
+        self: ListMembershipLoweringMixin,
         idx_alloc: MirVar,
         cond_label: str,
         blocks: _ListMembershipBlocks,
@@ -369,7 +383,7 @@ class ListMembershipLoweringMixin:
         )
 
     def _load_list_membership_result(
-        self: _ListMembershipHost,
+        self: ListMembershipLoweringMixin,
         result_alloc: MirVar,
         bool_type: HirPrimitiveType,
     ) -> MirVar:
@@ -392,27 +406,39 @@ class ListMembershipLoweringOrchestrator(ListMembershipLoweringMixin):
     host: _ListMembershipHost
 
     @property
+    @override
     def _current_func(self) -> MirFunction:
-        return self.host._current_func
+        return self.host._current_func  # pyright: ignore[reportPrivateUsage]  # 窄 host contract
 
     @property
+    @override
     def _current_block(self) -> MirBasicBlock:
-        return self.host._current_block
+        return self.host._current_block  # pyright: ignore[reportPrivateUsage]  # 窄 host contract
 
     @_current_block.setter
     def _current_block(self, value: MirBasicBlock) -> None:
-        self.host._current_block = value
+        self.host._current_block = value  # pyright: ignore[reportPrivateUsage]  # 窄 host contract
 
+    @override
     def _set_current_block(self, block: MirBasicBlock) -> None:
-        self.host._set_current_block(block)
+        # 通过窄 host contract 切换当前 block。
+        self.host._set_current_block(  # pyright: ignore[reportPrivateUsage]
+            block
+        )
 
+    @override
     def _zero_value(self, function: object, value_type: HirType | None) -> MirVar:
-        return self.host._zero_value(function, value_type)
+        return self.host._zero_value(  # pyright: ignore[reportPrivateUsage]  # 窄 host contract
+            function, value_type
+        )
 
+    @override
     def _lower_expr(
         self, expression: HirExpression
     ) -> tuple[MirVar, HirType | None]:
-        return self.host._lower_expr(expression)
+        return self.host._lower_expr(  # pyright: ignore[reportPrivateUsage]  # 窄 host contract
+            expression
+        )
 
     def lower(
         self,
@@ -422,4 +448,4 @@ class ListMembershipLoweringOrchestrator(ListMembershipLoweringMixin):
     ) -> MirVar:
         """降低 list membership，并保持 root 只负责显式 dispatch。"""
 
-        return lower_list_membership(self, list_expr, needle_expr, list_type)
+        return self._lower_list_membership(list_expr, needle_expr, list_type)
