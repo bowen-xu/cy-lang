@@ -143,34 +143,42 @@ def _call_like_expr_may_raise_stop_iteration(
             return True
         if any(recurse(kwstar_value(value), env) for value in expr.kwarg_unpacks):
             return True
-        if host._len_call_may_raise_stop_iteration(  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        # 跨职责 host contract。
+        if host._len_call_may_raise_stop_iteration(  # pyright: ignore[reportPrivateUsage]
             expr, env
         ):
             return True
-        if host._next_call_may_raise_stop_iteration(  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        # 跨职责 host contract。
+        if host._next_call_may_raise_stop_iteration(  # pyright: ignore[reportPrivateUsage]
             expr, env
         ):
             return True
-        if host._dunder_backed_builtin_call_may_raise_stop_iteration(  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        # 跨职责 host contract。
+        if host._dunder_backed_builtin_call_may_raise_stop_iteration(  # pyright: ignore[reportPrivateUsage]
             expr, env
         ):
             return True
-        if host._print_call_may_raise_stop_iteration(  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        # 跨职责 host contract。
+        if host._print_call_may_raise_stop_iteration(  # pyright: ignore[reportPrivateUsage]
             expr, env
         ):
             return True
-        if host._builtin_iterable_consumption_call_may_raise_stop_iteration(  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        # 跨职责 host contract。
+        if host._builtin_iterable_consumption_call_may_raise_stop_iteration(  # pyright: ignore[reportPrivateUsage]
             expr, env
         ):
             return True
-        lookup_name = host._resolve_function_lookup(  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        # 跨职责 host contract。
+        lookup_name = host._resolve_function_lookup(  # pyright: ignore[reportPrivateUsage]
             expr.name
         )
         if lookup_name is not None:
-            return host._function_call_may_raise_stop_iteration(  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            return host._function_call_may_raise_stop_iteration(  # pyright: ignore[reportPrivateUsage]
                 lookup_name, expr, env
             )
-        return host._type_object_call_may_raise_stop_iteration(  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        # 跨职责 host contract。
+        return host._type_object_call_may_raise_stop_iteration(  # pyright: ignore[reportPrivateUsage]
             expr, env
         )
 
@@ -180,7 +188,8 @@ def _call_like_expr_may_raise_stop_iteration(
             or any(recurse(arg, env) for arg in expr.args)
             or any(recurse(value, env) for _, value in expr.kwargs)
             or any(recurse(kwstar_value(value), env) for value in expr.kwarg_unpacks)
-            or host._method_call_may_raise_stop_iteration(  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            or host._method_call_may_raise_stop_iteration(  # pyright: ignore[reportPrivateUsage]
                 expr, env
             )
         )
@@ -191,7 +200,8 @@ def _call_like_expr_may_raise_stop_iteration(
             or any(recurse(arg, env) for arg in expr.args)
             or any(recurse(value, env) for _, value in expr.kwargs)
             or any(recurse(kwstar_value(value), env) for value in expr.kwarg_unpacks)
-            or host._invoke_may_raise_stop_iteration(  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            or host._invoke_may_raise_stop_iteration(  # pyright: ignore[reportPrivateUsage]
                 expr, env
             )
         )
@@ -203,7 +213,8 @@ def _call_like_expr_may_raise_stop_iteration(
             return True
         if any(recurse(kwstar_value(value), env) for value in expr.kwarg_unpacks):
             return True
-        return host._new_object_constructor_may_raise_stop_iteration(  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        # 跨职责 host contract。
+        return host._new_object_constructor_may_raise_stop_iteration(  # pyright: ignore[reportPrivateUsage]
             expr, env
         )
 
@@ -213,7 +224,8 @@ def _call_like_expr_may_raise_stop_iteration(
         return True
     if any(recurse(kwstar_value(value), env) for value in expr.kwarg_unpacks):
         return True
-    if host._new_object_constructor_may_raise_stop_iteration(  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    # 跨职责 host contract。
+    if host._new_object_constructor_may_raise_stop_iteration(  # pyright: ignore[reportPrivateUsage]
         NewObject(expr.class_name, expr.args, expr.kwargs, expr.kwarg_unpacks),
         env,
     ):

@@ -43,15 +43,22 @@ def _apply_definite_index_field_writes(
     materialization_site: str | None,
 ) -> TypeEnv:
     """应用参数 index 所指对象的 definite field 写入。"""
-    restore_static_container_fact = host._restore_static_container_fact  # pyright: ignore[reportPrivateUsage] 跨模块 contract
-    materialize_summary_return = host._materialize_summary_return  # pyright: ignore[reportPrivateUsage] 跨模块 contract
-    summary_effect_index_value = host._summary_effect_index_value  # pyright: ignore[reportPrivateUsage] 跨模块 contract
-    summary_effect_index_is_unknown = host._summary_effect_index_is_unknown  # pyright: ignore[reportPrivateUsage] 跨模块 contract
+    # 跨模块 contract
+    restore_static_container_fact = host._restore_static_container_fact  # pyright: ignore[reportPrivateUsage]
+    # 跨模块 contract
+    materialize_summary_return = host._materialize_summary_return  # pyright: ignore[reportPrivateUsage]
+    # 跨模块 contract
+    summary_effect_index_value = host._summary_effect_index_value  # pyright: ignore[reportPrivateUsage]
+    # 跨模块 contract
+    summary_effect_index_is_unknown = host._summary_effect_index_is_unknown  # pyright: ignore[reportPrivateUsage]
     maybe_update_unknown_index_field_static_facts = (
-        host._maybe_update_unknown_index_field_static_facts
-    )  # pyright: ignore[reportPrivateUsage] 跨模块 contract
-    existing_static_index_fact = host._existing_static_index_fact  # pyright: ignore[reportPrivateUsage] 跨模块 contract
-    assign_value_field_path = host._assign_value_field_path  # pyright: ignore[reportPrivateUsage] 跨模块 contract
+        # 跨模块 contract
+        host._maybe_update_unknown_index_field_static_facts  # pyright: ignore[reportPrivateUsage]
+    )
+    # 跨模块 contract
+    existing_static_index_fact = host._existing_static_index_fact  # pyright: ignore[reportPrivateUsage]
+    # 跨模块 contract
+    assign_value_field_path = host._assign_value_field_path  # pyright: ignore[reportPrivateUsage]
     for (
         index,
         index_value,
@@ -99,16 +106,24 @@ def _apply_maybe_index_field_writes(
     materialization_site: str | None,
 ) -> TypeEnv:
     """应用参数 index 所指对象的 maybe field 写入。"""
-    restore_static_container_fact = host._restore_static_container_fact  # pyright: ignore[reportPrivateUsage] 跨模块 contract
-    materialize_summary_return = host._materialize_summary_return  # pyright: ignore[reportPrivateUsage] 跨模块 contract
-    summary_effect_index_value = host._summary_effect_index_value  # pyright: ignore[reportPrivateUsage] 跨模块 contract
-    summary_effect_index_is_unknown = host._summary_effect_index_is_unknown  # pyright: ignore[reportPrivateUsage] 跨模块 contract
+    # 跨模块 contract
+    restore_static_container_fact = host._restore_static_container_fact  # pyright: ignore[reportPrivateUsage]
+    # 跨模块 contract
+    materialize_summary_return = host._materialize_summary_return  # pyright: ignore[reportPrivateUsage]
+    # 跨模块 contract
+    summary_effect_index_value = host._summary_effect_index_value  # pyright: ignore[reportPrivateUsage]
+    # 跨模块 contract
+    summary_effect_index_is_unknown = host._summary_effect_index_is_unknown  # pyright: ignore[reportPrivateUsage]
     maybe_update_unknown_index_field_static_facts = (
-        host._maybe_update_unknown_index_field_static_facts
-    )  # pyright: ignore[reportPrivateUsage] 跨模块 contract
-    existing_static_index_fact = host._existing_static_index_fact  # pyright: ignore[reportPrivateUsage] 跨模块 contract
-    lookup_value_field_path = host._lookup_value_field_path  # pyright: ignore[reportPrivateUsage] 跨模块 contract
-    assign_value_field_path = host._assign_value_field_path  # pyright: ignore[reportPrivateUsage] 跨模块 contract
+        # 跨模块 contract
+        host._maybe_update_unknown_index_field_static_facts  # pyright: ignore[reportPrivateUsage]
+    )
+    # 跨模块 contract
+    existing_static_index_fact = host._existing_static_index_fact  # pyright: ignore[reportPrivateUsage]
+    # 跨模块 contract
+    lookup_value_field_path = host._lookup_value_field_path  # pyright: ignore[reportPrivateUsage]
+    # 跨模块 contract
+    assign_value_field_path = host._assign_value_field_path  # pyright: ignore[reportPrivateUsage]
     for (
         index,
         index_value,

@@ -255,7 +255,8 @@ class ReferenceAssignment:
         if receiver.type_set.is_top:
             return
         check_index_for_type = (
-            self._check_index_assignable_for_type  # pyright: ignore[reportPrivateUsage] 窄职责协作者
+            # 窄职责协作者
+            self._check_index_assignable_for_type  # pyright: ignore[reportPrivateUsage]
         )
         invalid: list[TypeKey] = []
         for typ in receiver.type_set.members:

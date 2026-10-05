@@ -169,10 +169,12 @@ def _static_tuple_iterable_entries(
     """将静态 tuple 或 runtime tuple 常量投影为迭代元素。"""
 
     static_tuple_entries = (
-        host._static_tuple_entries  # pyright: ignore[reportPrivateUsage] 跨职责
+        # 跨职责
+        host._static_tuple_entries  # pyright: ignore[reportPrivateUsage]
     )
     static_entries_within_limit = (
-        host._static_entries_within_limit  # pyright: ignore[reportPrivateUsage] 跨职责
+        # 跨职责
+        host._static_entries_within_limit  # pyright: ignore[reportPrivateUsage]
     )
     tuple_runtime_const = (
         # 跨职责
@@ -199,22 +201,28 @@ def _static_dict_iterable_entries(
     """将静态 dict 及其 key/value/item 视图投影为迭代元素。"""
 
     static_dict_entries = (
-        host._static_dict_entries  # pyright: ignore[reportPrivateUsage] 跨职责
+        # 跨职责
+        host._static_dict_entries  # pyright: ignore[reportPrivateUsage]
     )
     static_dict_view_entries = (
-        host._static_dict_view_entries  # pyright: ignore[reportPrivateUsage] 跨职责
+        # 跨职责
+        host._static_dict_view_entries  # pyright: ignore[reportPrivateUsage]
     )
     static_dict_entries_have_dynamic_remove_marker = (
-        host._static_dict_entries_have_dynamic_remove_marker  # pyright: ignore[reportPrivateUsage] 跨职责
+        # 跨职责
+        host._static_dict_entries_have_dynamic_remove_marker  # pyright: ignore[reportPrivateUsage]
     )
     static_entries_within_limit = (
-        host._static_entries_within_limit  # pyright: ignore[reportPrivateUsage] 跨职责
+        # 跨职责
+        host._static_entries_within_limit  # pyright: ignore[reportPrivateUsage]
     )
     static_dict_entry_key_value = (
-        host._static_dict_entry_key_value  # pyright: ignore[reportPrivateUsage] 跨职责
+        # 跨职责
+        host._static_dict_entry_key_value  # pyright: ignore[reportPrivateUsage]
     )
     tuple_const_from_values = (
-        host._tuple_const_from_values  # pyright: ignore[reportPrivateUsage] 跨职责
+        # 跨职责
+        host._tuple_const_from_values  # pyright: ignore[reportPrivateUsage]
     )
     if typ.kind == TypeKind.DICT:
         entries = static_dict_entries(value)
@@ -451,7 +459,8 @@ class StaticContainerFacts:
         entries: tuple[tuple[object, AbstractValue], ...],
     ) -> bool:
         static_dict_remove_marker_may_affect_entry = (
-            self._static_dict_remove_marker_may_affect_entry  # pyright: ignore[reportPrivateUsage] 跨职责
+            # 跨职责
+            self._static_dict_remove_marker_may_affect_entry  # pyright: ignore[reportPrivateUsage]
         )
         return any(
             not is_dynamic_dict_remove_key_marker(entry_key)
@@ -465,7 +474,8 @@ class StaticContainerFacts:
         remove_entries: tuple[tuple[object, AbstractValue], ...],
     ) -> bool:
         static_dict_remove_marker_may_affect_entry = (
-            self._static_dict_remove_marker_may_affect_entry  # pyright: ignore[reportPrivateUsage] 跨职责
+            # 跨职责
+            self._static_dict_remove_marker_may_affect_entry  # pyright: ignore[reportPrivateUsage]
         )
         return any(
             static_dict_remove_marker_may_affect_entry(marker_key, entry_key)
@@ -477,10 +487,12 @@ class StaticContainerFacts:
         entries: tuple[tuple[object, AbstractValue], ...],
     ) -> tuple[tuple[object, AbstractValue], ...]:
         static_dict_remove_marker_may_affect_any_entry = (
-            self._static_dict_remove_marker_may_affect_any_entry  # pyright: ignore[reportPrivateUsage] 跨职责
+            # 跨职责
+            self._static_dict_remove_marker_may_affect_any_entry  # pyright: ignore[reportPrivateUsage]
         )
         static_dict_entry_may_be_absent_from_remove_markers = (
-            self._static_dict_entry_may_be_absent_from_remove_markers  # pyright: ignore[reportPrivateUsage] 跨职责
+            # 跨职责
+            self._static_dict_entry_may_be_absent_from_remove_markers  # pyright: ignore[reportPrivateUsage]
         )
         if not entries:
             return entries
@@ -533,7 +545,8 @@ class StaticContainerFacts:
         update_entries: tuple[tuple[object, AbstractValue], ...],
     ) -> tuple[tuple[object, AbstractValue], ...]:
         static_dict_entries_have_dynamic_remove_marker = (
-            self._static_dict_entries_have_dynamic_remove_marker  # pyright: ignore[reportPrivateUsage] 跨职责
+            # 跨职责
+            self._static_dict_entries_have_dynamic_remove_marker  # pyright: ignore[reportPrivateUsage]
         )
         type_sets_may_overlap = (
             # 跨职责 host contract。

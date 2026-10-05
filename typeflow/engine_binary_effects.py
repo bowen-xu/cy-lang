@@ -86,16 +86,26 @@ def _apply_protocol_membership_effects(
 ) -> TypeEnv | None:
     """应用 sequence/iterator protocol 的 membership effects。"""
 
-    sequence_protocol_element_type_set = host._sequence_protocol_element_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    sequence_len_may_raise_stop_iteration = host._sequence_len_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    apply_sequence_len_effects = host._apply_sequence_len_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    sequence_getitem_may_raise_stop_iteration = host._sequence_getitem_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    apply_sequence_getitem_effects = host._apply_sequence_getitem_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    iterator_protocol_iter_value = host._iterator_protocol_iter_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    iterator_iter_may_raise_stop_iteration = host._iterator_iter_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    apply_iterator_iter_effects = host._apply_iterator_iter_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    iterator_next_may_raise_stop_iteration = host._iterator_next_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    apply_iterator_next_effects = host._apply_iterator_next_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    # 跨职责 host contract。
+    sequence_protocol_element_type_set = host._sequence_protocol_element_type_set  # pyright: ignore[reportPrivateUsage]
+    # 跨职责 host contract。
+    sequence_len_may_raise_stop_iteration = host._sequence_len_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
+    # 跨职责 host contract。
+    apply_sequence_len_effects = host._apply_sequence_len_effects  # pyright: ignore[reportPrivateUsage]
+    # 跨职责 host contract。
+    sequence_getitem_may_raise_stop_iteration = host._sequence_getitem_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
+    # 跨职责 host contract。
+    apply_sequence_getitem_effects = host._apply_sequence_getitem_effects  # pyright: ignore[reportPrivateUsage]
+    # 跨职责 host contract。
+    iterator_protocol_iter_value = host._iterator_protocol_iter_value  # pyright: ignore[reportPrivateUsage]
+    # 跨职责 host contract。
+    iterator_iter_may_raise_stop_iteration = host._iterator_iter_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
+    # 跨职责 host contract。
+    apply_iterator_iter_effects = host._apply_iterator_iter_effects  # pyright: ignore[reportPrivateUsage]
+    # 跨职责 host contract。
+    iterator_next_may_raise_stop_iteration = host._iterator_next_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
+    # 跨职责 host contract。
+    apply_iterator_next_effects = host._apply_iterator_next_effects  # pyright: ignore[reportPrivateUsage]
     if sequence_protocol_element_type_set(member_container, container_type) is not None:
         index = AbstractValue.of_type("int64", origin="membership sequence index")
         index_expr = Literal(0)

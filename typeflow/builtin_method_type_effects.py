@@ -44,27 +44,32 @@ def _apply_stop_iteration_only_builtin_effects(
 ) -> TypeEnv:
     """应用 builtin method 的 StopIteration-only effect 分支。"""
     if expr.method_name == "sort":
-        key, reverse = host._list_sort_key_reverse_args(  # pyright: ignore[reportPrivateUsage] 跨职责 sort argument contract
+        # 跨职责 sort argument contract
+        key, reverse = host._list_sort_key_reverse_args(  # pyright: ignore[reportPrivateUsage]
             member_builtin_args
         )
         branch = TypeEnv.unreachable()
         prefix = env
         if reverse is not None:
-            reverse_expr = host._arg_expr_for_value_slot(  # pyright: ignore[reportPrivateUsage] 跨职责 value-slot contract
+            # 跨职责 value-slot contract
+            reverse_expr = host._arg_expr_for_value_slot(  # pyright: ignore[reportPrivateUsage]
                 member_builtin_args, member_arg_exprs, reverse
             )
-            reverse_branch, prefix = host._apply_bool_like_stop_prefix_and_normal_effects(  # pyright: ignore[reportPrivateUsage] 跨职责 stop-prefix contract
+            # 跨职责 stop-prefix contract
+            reverse_branch, prefix = host._apply_bool_like_stop_prefix_and_normal_effects(  # pyright: ignore[reportPrivateUsage]
                 reverse_expr,
                 reverse,
                 prefix,
                 call_site=f"{call_site}:reverse",
             )
             branch = branch.join(reverse_branch, max_members=host.max_variant_members)
-        if host._sort_key_callback_may_raise_stop_iteration(  # pyright: ignore[reportPrivateUsage] 跨职责 callback effect contract
+        # 跨职责 callback effect contract
+        if host._sort_key_callback_may_raise_stop_iteration(  # pyright: ignore[reportPrivateUsage]
             "list.sort", key, member_receiver, prefix
         ):
             branch = branch.join(
-                host._apply_sort_key_callback_effects(  # pyright: ignore[reportPrivateUsage] 跨职责 callback effect contract
+                # 跨职责 callback effect contract
+                host._apply_sort_key_callback_effects(  # pyright: ignore[reportPrivateUsage]
                     "list.sort",
                     key,
                     member_receiver,
@@ -75,7 +80,8 @@ def _apply_stop_iteration_only_builtin_effects(
                 max_members=host.max_variant_members,
             )
         return branch
-    return host._apply_builtin_method_iterable_consumption_effects(  # pyright: ignore[reportPrivateUsage] 跨职责 iterable effect contract
+    # 跨职责 iterable effect contract
+    return host._apply_builtin_method_iterable_consumption_effects(  # pyright: ignore[reportPrivateUsage]
         expr.method_name,
         member_arg_exprs,
         member_receiver,
@@ -102,22 +108,28 @@ def apply_named_builtin_type_effects(
 
     # 通过 typed host contract 绑定各 effect collaborator，保持 dispatch 顺序唯一。
     normalize_kwargs = (
-        host._normalize_builtin_method_kwargs  # pyright: ignore[reportPrivateUsage] 跨界
+        # 跨界
+        host._normalize_builtin_method_kwargs  # pyright: ignore[reportPrivateUsage]
     )
     infer_builtin_method = (
-        host._infer_builtin_method  # pyright: ignore[reportPrivateUsage] 跨界
+        # 跨界
+        host._infer_builtin_method  # pyright: ignore[reportPrivateUsage]
     )
     normalize_expr_kwargs = (
-        host._normalize_builtin_method_expr_kwargs  # pyright: ignore[reportPrivateUsage] 跨界
+        # 跨界
+        host._normalize_builtin_method_expr_kwargs  # pyright: ignore[reportPrivateUsage]
     )
     method_mutates_receiver = (
-        host._builtin_method_mutates_receiver  # pyright: ignore[reportPrivateUsage] 跨界
+        # 跨界
+        host._builtin_method_mutates_receiver  # pyright: ignore[reportPrivateUsage]
     )
     apply_mutation_effects = (
-        host._apply_builtin_mutation_effects  # pyright: ignore[reportPrivateUsage] 跨界
+        # 跨界
+        host._apply_builtin_mutation_effects  # pyright: ignore[reportPrivateUsage]
     )
     apply_readonly_effects = (
-        host._apply_builtin_readonly_method_effects  # pyright: ignore[reportPrivateUsage] 跨界
+        # 跨界
+        host._apply_builtin_readonly_method_effects  # pyright: ignore[reportPrivateUsage]
     )
 
     member_builtin_args = normalize_kwargs(expr.method_name, member_receiver, args, kwargs)

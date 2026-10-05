@@ -560,7 +560,8 @@ class PrimitiveMethods:
             return infer_chr_call(args)
         if name == "print":
             return infer_print_call(args)
-        range_or_len = self._infer_range_or_len_call(name, args)  # pyright: ignore[reportPrivateUsage] 窄职责协作者
+        # 窄职责协作者
+        range_or_len = self._infer_range_or_len_call(name, args)  # pyright: ignore[reportPrivateUsage]
         if range_or_len is not None:
             return range_or_len
         if self.policy.unknown_external_calls == "allow":

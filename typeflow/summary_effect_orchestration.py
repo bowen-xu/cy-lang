@@ -77,28 +77,36 @@ def apply_summary_effects(
 
     # 这些 callback 由各自职责阶段提供；此处只负责固定执行顺序。
     apply_binding_effects = (
-        host._apply_summary_binding_effects  # pyright: ignore[reportPrivateUsage] 跨界
+        # 跨界
+        host._apply_summary_binding_effects  # pyright: ignore[reportPrivateUsage]
     )
     apply_direct_field_writes = (
-        host._apply_summary_direct_field_writes  # pyright: ignore[reportPrivateUsage] 跨界
+        # 跨界
+        host._apply_summary_direct_field_writes  # pyright: ignore[reportPrivateUsage]
     )
     apply_field_index_writes = (
-        host._apply_summary_field_index_writes  # pyright: ignore[reportPrivateUsage] 跨界
+        # 跨界
+        host._apply_summary_field_index_writes  # pyright: ignore[reportPrivateUsage]
     )
     apply_index_field_writes = (
-        host._apply_summary_index_field_writes  # pyright: ignore[reportPrivateUsage] 跨界
+        # 跨界
+        host._apply_summary_index_field_writes  # pyright: ignore[reportPrivateUsage]
     )
     apply_field_index_field_writes = (
-        host._apply_summary_field_index_field_writes  # pyright: ignore[reportPrivateUsage] 跨界
+        # 跨界
+        host._apply_summary_field_index_field_writes  # pyright: ignore[reportPrivateUsage]
     )
     apply_index_writes = (
-        host._apply_summary_index_writes  # pyright: ignore[reportPrivateUsage] 跨界
+        # 跨界
+        host._apply_summary_index_writes  # pyright: ignore[reportPrivateUsage]
     )
     apply_contained_return_writes = (
-        host._apply_summary_contained_and_return_field_writes  # pyright: ignore[reportPrivateUsage] 跨界
+        # 跨界
+        host._apply_summary_contained_and_return_field_writes  # pyright: ignore[reportPrivateUsage]
     )
     apply_delete_effects = (
-        host._apply_summary_delete_effects  # pyright: ignore[reportPrivateUsage] 跨界
+        # 跨界
+        host._apply_summary_delete_effects  # pyright: ignore[reportPrivateUsage]
     )
 
     delete_lookup_env = env

@@ -93,15 +93,24 @@ def _refine_type_object_identity_subject(
 ) -> tuple[TypeEnv, TypeEnv] | None:
     """按 subject 形状收窄 type-object identity 的相等/不等分支。"""
 
-    field_access_with_value = host._field_access_with_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    type_object_identity_refined_type_sets = host._type_object_identity_refined_type_sets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    refine_field_access_env = host._refine_field_access_env  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    index_refinement_receiver = host._index_refinement_receiver  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    index_access_with_values = host._index_access_with_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    refine_static_index_access_env = host._refine_static_index_access_env  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    deref_value = host._deref_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    refine_deref_access_env = host._refine_deref_access_env  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    refine_binding = host._refine_binding  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    # 跨职责 host contract。
+    field_access_with_value = host._field_access_with_value  # pyright: ignore[reportPrivateUsage]
+    # 跨职责 host contract。
+    type_object_identity_refined_type_sets = host._type_object_identity_refined_type_sets  # pyright: ignore[reportPrivateUsage]
+    # 跨职责 host contract。
+    refine_field_access_env = host._refine_field_access_env  # pyright: ignore[reportPrivateUsage]
+    # 跨职责 host contract。
+    index_refinement_receiver = host._index_refinement_receiver  # pyright: ignore[reportPrivateUsage]
+    # 跨职责 host contract。
+    index_access_with_values = host._index_access_with_values  # pyright: ignore[reportPrivateUsage]
+    # 跨职责 host contract。
+    refine_static_index_access_env = host._refine_static_index_access_env  # pyright: ignore[reportPrivateUsage]
+    # 跨职责 host contract。
+    deref_value = host._deref_value  # pyright: ignore[reportPrivateUsage]
+    # 跨职责 host contract。
+    refine_deref_access_env = host._refine_deref_access_env  # pyright: ignore[reportPrivateUsage]
+    # 跨职责 host contract。
+    refine_binding = host._refine_binding  # pyright: ignore[reportPrivateUsage]
     if isinstance(subject, FieldAccess):
         receiver = host.infer_expr(subject.receiver, env)
         current = field_access_with_value(subject, receiver, env)

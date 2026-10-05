@@ -78,12 +78,18 @@ def _materialize_iterable_to_list_entries(
 ) -> AbstractValue:
     """Materialize sorted/reversed iterable entries and ownership facts."""
 
-    static_entries = host._static_iterable_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    dynamic_entries_from_sized_iterable = host._dynamic_entries_from_sized_iterable  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    values_local_ref_targets = host._values_local_ref_targets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    values_contained_object_ids = host._values_contained_object_ids  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    static_list_sort_entries_by_key = host._static_list_sort_entries_by_key  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    static_list_sort_entries = host._static_list_sort_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    # 跨职责 host contract。
+    static_entries = host._static_iterable_entries  # pyright: ignore[reportPrivateUsage]
+    # 跨职责 host contract。
+    dynamic_entries_from_sized_iterable = host._dynamic_entries_from_sized_iterable  # pyright: ignore[reportPrivateUsage]
+    # 跨职责 host contract。
+    values_local_ref_targets = host._values_local_ref_targets  # pyright: ignore[reportPrivateUsage]
+    # 跨职责 host contract。
+    values_contained_object_ids = host._values_contained_object_ids  # pyright: ignore[reportPrivateUsage]
+    # 跨职责 host contract。
+    static_list_sort_entries_by_key = host._static_list_sort_entries_by_key  # pyright: ignore[reportPrivateUsage]
+    # 跨职责 host contract。
+    static_list_sort_entries = host._static_list_sort_entries  # pyright: ignore[reportPrivateUsage]
     entries = static_entries(iterable)
     if entries is None:
         dynamic_entries = dynamic_entries_from_sized_iterable(iterable, name)

@@ -51,14 +51,22 @@ def materialize_external_function_summary(
     summary: FunctionSummary,
 ) -> AbstractValue:
     """把外部声明中的 ABI effect 复制到可消费摘要。"""
-    external_function_return = host._external_function_return  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    declared_param_field_writes = host._declared_param_field_writes  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    declared_param_index_writes = host._declared_param_index_writes  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    declared_param_field_index_writes = host._declared_param_field_index_writes  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    declared_param_index_field_writes = host._declared_param_index_field_writes  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    declared_param_field_index_field_writes = host._declared_param_field_index_field_writes  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    declared_return_field_writes = host._declared_return_field_writes  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    declared_global_writes = host._declared_global_writes  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    # 跨职责 host contract。
+    external_function_return = host._external_function_return  # pyright: ignore[reportPrivateUsage]
+    # 跨职责 host contract。
+    declared_param_field_writes = host._declared_param_field_writes  # pyright: ignore[reportPrivateUsage]
+    # 跨职责 host contract。
+    declared_param_index_writes = host._declared_param_index_writes  # pyright: ignore[reportPrivateUsage]
+    # 跨职责 host contract。
+    declared_param_field_index_writes = host._declared_param_field_index_writes  # pyright: ignore[reportPrivateUsage]
+    # 跨职责 host contract。
+    declared_param_index_field_writes = host._declared_param_index_field_writes  # pyright: ignore[reportPrivateUsage]
+    # 跨职责 host contract。
+    declared_param_field_index_field_writes = host._declared_param_field_index_field_writes  # pyright: ignore[reportPrivateUsage]
+    # 跨职责 host contract。
+    declared_return_field_writes = host._declared_return_field_writes  # pyright: ignore[reportPrivateUsage]
+    # 跨职责 host contract。
+    declared_global_writes = host._declared_global_writes  # pyright: ignore[reportPrivateUsage]
 
     return_value = external_function_return(function)
     summary.return_value = return_value

@@ -21,7 +21,8 @@ from typeflow.adapters.metadata import optional_attribute
 from typeflow.model import Expr, KwStarArg, StarArg
 
 
-class CyHIRAdapterPart10(  # pyright: ignore[reportImplicitAbstractClass]  # 仅静态继承 host contract
+# 仅静态继承 host contract
+class CyHIRAdapterPart10(  # pyright: ignore[reportImplicitAbstractClass]
     _CyHIRAdapterHost
 ):
     """保留原协作类方法契约的内部实现分片。"""

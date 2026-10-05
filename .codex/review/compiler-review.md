@@ -4291,3 +4291,9 @@ compileall/Ruff/BasedPyright `0/0/0`，TypeFlow 全量单元 `2129 passed / 383 
 types、lazy iterator、static membership effects、type-object methods、initialization、summary、named call 或 callable/index
 分派。目标 compileall/Ruff/BasedPyright `0/0/0`，TypeFlow 全量单元 `2129 passed / 383 subtests`；全仓 strict 发现降至
 `669`。
+
+### 2026-10-05 PRE-001 TypeFlow cross-module reason-comment normalization
+
+统一剩余 TypeFlow 手写模块的中文 `reportPrivateUsage` 原因注释位置，并修复 `summary_index_field_writes` 两处括号式
+contract 位置；未改变推导、effect、iterator、call 或 summary 语义。全量 TypeFlow Ruff/BasedPyright `0/0/0`，TypeFlow
+全量单元 `2129 passed / 383 subtests`；全仓 strict 发现降至 `557`。剩余主要是长调用/属性表达式与 tools gate 脚本。

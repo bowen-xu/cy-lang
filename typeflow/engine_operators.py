@@ -542,7 +542,8 @@ class Operators:
                 self._next_container_site  # pyright: ignore[reportPrivateUsage]
             )
             object_id = f"list_concat{next_container_site}"
-            self._next_container_site = next_container_site + 1  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            self._next_container_site = next_container_site + 1  # pyright: ignore[reportPrivateUsage]
         else:
             object_id = f"list_concat:{site_key}"
         return AbstractValue.of_type(

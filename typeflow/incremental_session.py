@@ -420,8 +420,10 @@ class TypeFlowIncrementalSession:
             function = self._function_for_summary_key(engine, module_name, key, args)
             if function is None:
                 continue
-            summaries = engine._summaries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-            solve_function_summary = engine._solve_function_summary  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            summaries = engine._summaries  # pyright: ignore[reportPrivateUsage]
+            # 跨职责 host contract。
+            solve_function_summary = engine._solve_function_summary  # pyright: ignore[reportPrivateUsage]
             summaries[key] = FunctionSummary(key=key)
             try:
                 _ = solve_function_summary(function, key, args)
@@ -435,7 +437,8 @@ class TypeFlowIncrementalSession:
         key: FunctionKey,
         args: list[AbstractValue],
     ) -> FunctionDef | None:
-        specialize_function = engine._specialize_function  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        # 跨职责 host contract。
+        specialize_function = engine._specialize_function  # pyright: ignore[reportPrivateUsage]
         lookup_names = (f"{module_name}.{key.name}", key.name)
         for lookup_name in lookup_names:
             for function in engine.functions.get(lookup_name, ()):
@@ -456,7 +459,8 @@ class TypeFlowIncrementalSession:
     def _function_param_signature(
         self, engine: _IncrementalEngineAPI, function: FunctionDef
     ) -> tuple[str | None, ...]:
-        param_signature_item = engine._param_signature_item  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        # 跨职责 host contract。
+        param_signature_item = engine._param_signature_item  # pyright: ignore[reportPrivateUsage]
         return tuple(param_signature_item(param) for param in function.params)
 
     def _args_for_summary_key(self, key: FunctionKey) -> list[AbstractValue] | None:

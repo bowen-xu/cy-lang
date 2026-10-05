@@ -584,7 +584,8 @@ class CallableValues:
             self._narrow_type_set_to_annotation  # pyright: ignore[reportPrivateUsage]
         )
         coerce_numeric_value_to_declared_primitive = (
-            self._coerce_numeric_value_to_declared_primitive  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            self._coerce_numeric_value_to_declared_primitive  # pyright: ignore[reportPrivateUsage]
         )
         if typ.kind != TypeKind.CALLABLE or not typ.args:
             return None

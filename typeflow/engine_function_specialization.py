@@ -596,7 +596,8 @@ class FunctionSpecialization:
                 if updated is not current:
                     updates[item.name] = updated
         if updates:
-            return cast(object, replace(value, **updates))  # pyright: ignore[reportArgumentType]  # 上游契约已收窄
+            # 上游契约已收窄
+            return cast(object, replace(value, **updates))  # pyright: ignore[reportArgumentType]
         return value
 
     def _annotation_contains_generic(

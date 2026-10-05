@@ -508,20 +508,31 @@ class ExpressionDispatch:
         literal_or_pattern = _infer_literal_or_pattern_expression(
             expr,
             env,
-            infer_list_literal=self._infer_list_literal,  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-            infer_array_literal=self._infer_array_literal,  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-            infer_set_literal=self._infer_set_literal,  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-            infer_tuple_literal=self._infer_tuple_literal,  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-            infer_dict_literal=self._infer_dict_literal,  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-            infer_tuple_pattern=self._infer_tuple_pattern_match,  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-            infer_class_pattern=self._infer_class_pattern_match,  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-            infer_literal_pattern=self._infer_literal_pattern_match,  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-            infer_lambda=self._infer_lambda,  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-            infer_local_function=self._infer_local_function,  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            infer_list_literal=self._infer_list_literal,  # pyright: ignore[reportPrivateUsage]
+            # 跨职责 host contract。
+            infer_array_literal=self._infer_array_literal,  # pyright: ignore[reportPrivateUsage]
+            # 跨职责 host contract。
+            infer_set_literal=self._infer_set_literal,  # pyright: ignore[reportPrivateUsage]
+            # 跨职责 host contract。
+            infer_tuple_literal=self._infer_tuple_literal,  # pyright: ignore[reportPrivateUsage]
+            # 跨职责 host contract。
+            infer_dict_literal=self._infer_dict_literal,  # pyright: ignore[reportPrivateUsage]
+            # 跨职责 host contract。
+            infer_tuple_pattern=self._infer_tuple_pattern_match,  # pyright: ignore[reportPrivateUsage]
+            # 跨职责 host contract。
+            infer_class_pattern=self._infer_class_pattern_match,  # pyright: ignore[reportPrivateUsage]
+            # 跨职责 host contract。
+            infer_literal_pattern=self._infer_literal_pattern_match,  # pyright: ignore[reportPrivateUsage]
+            # 跨职责 host contract。
+            infer_lambda=self._infer_lambda,  # pyright: ignore[reportPrivateUsage]
+            # 跨职责 host contract。
+            infer_local_function=self._infer_local_function,  # pyright: ignore[reportPrivateUsage]
         )
         if literal_or_pattern is not None:
             return literal_or_pattern
-        access = self._infer_access_expression(expr, env)  # pyright: ignore[reportPrivateUsage] 窄职责协作者
+        # 窄职责协作者
+        access = self._infer_access_expression(expr, env)  # pyright: ignore[reportPrivateUsage]
         if access is not None:
             return access
         if isinstance(expr, VariantCons):
@@ -551,9 +562,12 @@ class ExpressionDispatch:
                 expr,
                 env,
                 infer_expr=self.infer_expr,
-                infer_call_args=self._infer_call_args_and_exprs,  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-                infer_kwarg_unpacks=self._infer_kwarg_unpacks,  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-                kwarg_unpack_exprs=self._kwarg_unpack_exprs,  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+                # 跨职责 host contract。
+                infer_call_args=self._infer_call_args_and_exprs,  # pyright: ignore[reportPrivateUsage]
+                # 跨职责 host contract。
+                infer_kwarg_unpacks=self._infer_kwarg_unpacks,  # pyright: ignore[reportPrivateUsage]
+                # 跨职责 host contract。
+                kwarg_unpack_exprs=self._kwarg_unpack_exprs,  # pyright: ignore[reportPrivateUsage]
                 infer_call_named=infer_call_named,
             )
         raise TypeFlowError(f"unsupported expression: {expr!r}")

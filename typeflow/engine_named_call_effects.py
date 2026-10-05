@@ -653,7 +653,8 @@ class NamedCallEffects:
             self._normalize_builtin_method_expr_kwargs  # pyright: ignore[reportPrivateUsage]
         )
         apply_builtin_method_iterable_consumption_effects = (
-            self._apply_builtin_method_iterable_consumption_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            self._apply_builtin_method_iterable_consumption_effects  # pyright: ignore[reportPrivateUsage]
         )
         try:
             builtin_args = normalize_builtin_method_kwargs(method_name, receiver, args, kwargs)

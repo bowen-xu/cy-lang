@@ -83,12 +83,18 @@ def _infer_copy_method(
     call_expr: MethodCall | None,
 ) -> AbstractValue | None:
     """分析 list/dict/set copy，并保留静态常量和对象来源信息。"""
-    container_copy_result_type = host._container_copy_result_type  # pyright: ignore[reportPrivateUsage] 跨模块 contract
-    container_site_id = host._container_site_id  # pyright: ignore[reportPrivateUsage] 跨模块 contract
-    static_list_entries = host._static_list_entries  # pyright: ignore[reportPrivateUsage] 跨模块 contract
-    static_list_prefix_entries = host._static_list_prefix_entries  # pyright: ignore[reportPrivateUsage] 跨模块 contract
-    list_prefix_const_preserving_tail = host._list_prefix_const_preserving_tail  # pyright: ignore[reportPrivateUsage] 跨模块 contract
-    static_dict_entries = host._static_dict_entries  # pyright: ignore[reportPrivateUsage] 跨模块 contract
+    # 跨模块 contract
+    container_copy_result_type = host._container_copy_result_type  # pyright: ignore[reportPrivateUsage]
+    # 跨模块 contract
+    container_site_id = host._container_site_id  # pyright: ignore[reportPrivateUsage]
+    # 跨模块 contract
+    static_list_entries = host._static_list_entries  # pyright: ignore[reportPrivateUsage]
+    # 跨模块 contract
+    static_list_prefix_entries = host._static_list_prefix_entries  # pyright: ignore[reportPrivateUsage]
+    # 跨模块 contract
+    list_prefix_const_preserving_tail = host._list_prefix_const_preserving_tail  # pyright: ignore[reportPrivateUsage]
+    # 跨模块 contract
+    static_dict_entries = host._static_dict_entries  # pyright: ignore[reportPrivateUsage]
 
     if args:
         raise TypeFlowError("copy expects 0 arguments")
@@ -140,7 +146,8 @@ def _infer_string_method(
     call_expr: MethodCall | None,
 ) -> AbstractValue | None | object:
     """分析字符串 builtin，非字符串方法返回未处理标记。"""
-    infer_str_method = host._infer_str_method  # pyright: ignore[reportPrivateUsage] 跨模块 contract
+    # 跨模块 contract
+    infer_str_method = host._infer_str_method  # pyright: ignore[reportPrivateUsage]
 
     string_names = {
         "startswith",
@@ -203,12 +210,18 @@ def _infer_list_mutation_method(
     args: list[AbstractValue],
 ) -> AbstractValue | None | object:
     """分析 list 的 append/extend/insert 参数和返回值。"""
-    single_container_element_storage = host._single_container_element_storage  # pyright: ignore[reportPrivateUsage] 跨模块 contract
-    value_assignable_to_storage = host._value_assignable_to_storage  # pyright: ignore[reportPrivateUsage] 跨模块 contract
-    iterable_value_assignable_to_storage = host._iterable_value_assignable_to_storage  # pyright: ignore[reportPrivateUsage] 跨模块 contract
-    iter_element_type_set = host._iter_element_type_set  # pyright: ignore[reportPrivateUsage] 跨模块 contract
-    iter_element_storage_type = host._iter_element_storage_type  # pyright: ignore[reportPrivateUsage] 跨模块 contract
-    check_int_index = host._check_int_index  # pyright: ignore[reportPrivateUsage] 跨模块 contract
+    # 跨模块 contract
+    single_container_element_storage = host._single_container_element_storage  # pyright: ignore[reportPrivateUsage]
+    # 跨模块 contract
+    value_assignable_to_storage = host._value_assignable_to_storage  # pyright: ignore[reportPrivateUsage]
+    # 跨模块 contract
+    iterable_value_assignable_to_storage = host._iterable_value_assignable_to_storage  # pyright: ignore[reportPrivateUsage]
+    # 跨模块 contract
+    iter_element_type_set = host._iter_element_type_set  # pyright: ignore[reportPrivateUsage]
+    # 跨模块 contract
+    iter_element_storage_type = host._iter_element_storage_type  # pyright: ignore[reportPrivateUsage]
+    # 跨模块 contract
+    check_int_index = host._check_int_index  # pyright: ignore[reportPrivateUsage]
 
     if name not in {"append", "extend", "insert"}:
         return BUILTIN_METHOD_UNHANDLED

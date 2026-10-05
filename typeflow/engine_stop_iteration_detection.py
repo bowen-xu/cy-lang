@@ -60,36 +60,47 @@ class StopIterationDetection:
             if (
                 isinstance(stmt, Raise)
                 and stmt.value is not None
-                and self._is_stop_iteration_expr(stmt.value)  # pyright: ignore[reportPrivateUsage] 跨界
+                # 跨界
+                and self._is_stop_iteration_expr(stmt.value)  # pyright: ignore[reportPrivateUsage]
             ):
                 return True
-            if isinstance(stmt, IndexAssign) and self._index_assign_may_raise_stop_iteration(  # pyright: ignore[reportPrivateUsage] 跨界
+            # 跨界
+            if isinstance(stmt, IndexAssign) and self._index_assign_may_raise_stop_iteration(  # pyright: ignore[reportPrivateUsage]
                 stmt, None
             ):
                 return True
-            for expr in self._stmt_stop_iteration_effect_exprs(stmt):  # pyright: ignore[reportPrivateUsage] 跨界
-                if self._expr_may_raise_stop_iteration(expr, TypeEnv()):  # pyright: ignore[reportPrivateUsage] 跨界
+            # 跨界
+            for expr in self._stmt_stop_iteration_effect_exprs(stmt):  # pyright: ignore[reportPrivateUsage]
+                # 跨界
+                if self._expr_may_raise_stop_iteration(expr, TypeEnv()):  # pyright: ignore[reportPrivateUsage]
                     return True
             if isinstance(stmt, If):
-                if self._stmts_contain_stop_iteration_raise(  # pyright: ignore[reportPrivateUsage] 跨界
+                # 跨界
+                if self._stmts_contain_stop_iteration_raise(  # pyright: ignore[reportPrivateUsage]
                     stmt.then_body
-                ) or self._stmts_contain_stop_iteration_raise(stmt.else_body):  # pyright: ignore[reportPrivateUsage] 跨界
+                # 跨界
+                ) or self._stmts_contain_stop_iteration_raise(stmt.else_body):  # pyright: ignore[reportPrivateUsage]
                     return True
             elif isinstance(stmt, (While, For)):
-                if self._stmts_contain_stop_iteration_raise(stmt.body):  # pyright: ignore[reportPrivateUsage] 跨界
+                # 跨界
+                if self._stmts_contain_stop_iteration_raise(stmt.body):  # pyright: ignore[reportPrivateUsage]
                     return True
             elif isinstance(stmt, Try):
                 if (
-                    self._stmts_contain_stop_iteration_raise(stmt.try_body)  # pyright: ignore[reportPrivateUsage] 跨界
+                    # 跨界
+                    self._stmts_contain_stop_iteration_raise(stmt.try_body)  # pyright: ignore[reportPrivateUsage]
                     or any(
-                        self._stmts_contain_stop_iteration_raise(handler.body)  # pyright: ignore[reportPrivateUsage] 跨界
+                        # 跨界
+                        self._stmts_contain_stop_iteration_raise(handler.body)  # pyright: ignore[reportPrivateUsage]
                         for handler in stmt.handlers
                     )
-                    or self._stmts_contain_stop_iteration_raise(stmt.finally_body)  # pyright: ignore[reportPrivateUsage] 跨界
+                    # 跨界
+                    or self._stmts_contain_stop_iteration_raise(stmt.finally_body)  # pyright: ignore[reportPrivateUsage]
                 ):
                     return True
             elif isinstance(stmt, Match) and any(
-                self._stmts_contain_stop_iteration_raise(case.body)  # pyright: ignore[reportPrivateUsage] 跨界
+                # 跨界
+                self._stmts_contain_stop_iteration_raise(case.body)  # pyright: ignore[reportPrivateUsage]
                 for case in stmt.cases
             ):
                 return True

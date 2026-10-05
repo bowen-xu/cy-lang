@@ -6652,3 +6652,8 @@ sequence、string 或 call completion 分派。目标模块 compileall、Ruff、
 折行，并修复 10 处既有括号式 pyright 注释归属；未改变 expected types、lazy iterator、static membership effects、
 type-object methods、initialization、summary、named call 或 callable/index 分派。目标模块 compileall、Ruff、BasedPyright
 `0/0/0`，TypeFlow 全量单元 `2129 passed / 383 subtests`；全仓 strict 发现由 `758` 降至 `669`。
+
+2026-10-05 PRE-001 TypeFlow cross-module reason-comment normalization：对剩余 TypeFlow 手写模块统一将带中文原因的
+`reportPrivateUsage` 注释放到上一行，保留同一窄规则与原因；另修复 `summary_index_field_writes` 两处括号式 contract
+位置。未改变任何推导、effect、iterator、call 或 summary 语义。全量 TypeFlow Ruff/BasedPyright `0/0/0`，TypeFlow
+全量单元 `2129 passed / 383 subtests`；全仓 strict 发现降至 `557`。剩余主要是长调用/属性表达式与 tools gate 脚本。

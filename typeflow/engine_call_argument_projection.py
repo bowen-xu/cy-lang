@@ -93,13 +93,16 @@ def _builtin_type_predicate_expected_annotations(
 ) -> _ExpectedAnnotations:
     """推导 isinstance/issubclass 的 subject 期望类型。"""
 
-    expected_accepts_bool = host._expected_accepts_bool  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    # 跨职责 host contract。
+    expected_accepts_bool = host._expected_accepts_bool  # pyright: ignore[reportPrivateUsage]
     if expr.name not in {"isinstance", "issubclass"} or not expected_accepts_bool(
         expected_return
     ):
         return None
-    projected_positional_arg_exprs = host._projected_positional_arg_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    projected_call_kwargs = host._projected_call_kwargs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    # 跨职责 host contract。
+    projected_positional_arg_exprs = host._projected_positional_arg_exprs  # pyright: ignore[reportPrivateUsage]
+    # 跨职责 host contract。
+    projected_call_kwargs = host._projected_call_kwargs  # pyright: ignore[reportPrivateUsage]
     projected_args = projected_positional_arg_exprs(expr.args)
     projected_kwargs = projected_call_kwargs(expr.kwargs, expr.kwarg_unpacks)
     if projected_args is None or projected_kwargs is None or len(projected_args) > 2:
@@ -121,9 +124,11 @@ def _builtin_type_predicate_expected_annotations(
     if subject_expr is None or type_expr is None:
         return None
     subject_expected = (
-        host._isinstance_subject_expected_annotation_from_expr(type_expr, env)  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        # 跨职责 host contract。
+        host._isinstance_subject_expected_annotation_from_expr(type_expr, env)  # pyright: ignore[reportPrivateUsage]
         if expr.name == "isinstance"
-        else host._issubclass_subject_expected_annotation_from_expr(type_expr, env)  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        # 跨职责 host contract。
+        else host._issubclass_subject_expected_annotation_from_expr(type_expr, env)  # pyright: ignore[reportPrivateUsage]
     )
     if subject_expected is None:
         return None
@@ -143,10 +148,12 @@ def _builtin_repr_expected_annotations(
 ) -> _ExpectedAnnotations:
     """推导 repr/ascii 的单参数 object 期望类型。"""
 
-    expected_accepts_type = host._expected_accepts_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    # 跨职责 host contract。
+    expected_accepts_type = host._expected_accepts_type  # pyright: ignore[reportPrivateUsage]
     if not expected_accepts_type(expected_return, "str"):
         return None
-    fixed_builtin_param_expected = host._fixed_builtin_param_expected_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    # 跨职责 host contract。
+    fixed_builtin_param_expected = host._fixed_builtin_param_expected_annotations  # pyright: ignore[reportPrivateUsage]
     return fixed_builtin_param_expected(
         expr,
         ("obj",),

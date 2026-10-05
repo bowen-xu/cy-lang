@@ -106,24 +106,29 @@ def _builtin_method_call_may_raise_stop_iteration(
     """处理已知 builtin method，返回 ``None`` 表示交给用户方法分派。"""
 
     try:
-        builtin_args = host._normalize_builtin_method_kwargs(  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        # 跨职责 host contract。
+        builtin_args = host._normalize_builtin_method_kwargs(  # pyright: ignore[reportPrivateUsage]
             expr.method_name, receiver_value, args, kwargs
         )
         if builtin_args is None:
             return None
-        builtin = host._infer_builtin_method(  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        # 跨职责 host contract。
+        builtin = host._infer_builtin_method(  # pyright: ignore[reportPrivateUsage]
             expr.method_name, receiver_value, builtin_args, expr
         )
         if builtin is None:
             return None
-        builtin_arg_exprs = host._normalize_builtin_method_expr_kwargs(  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        # 跨职责 host contract。
+        builtin_arg_exprs = host._normalize_builtin_method_expr_kwargs(  # pyright: ignore[reportPrivateUsage]
             expr.method_name, receiver_value, tuple(arg_exprs), kwarg_exprs
         )
-        if host._builtin_readonly_method_may_raise_stop_iteration(  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        # 跨职责 host contract。
+        if host._builtin_readonly_method_may_raise_stop_iteration(  # pyright: ignore[reportPrivateUsage]
             expr.method_name, receiver_value, builtin_args, current
         ):
             return True
-        return host._builtin_method_iterable_consumption_may_raise_stop_iteration(  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        # 跨职责 host contract。
+        return host._builtin_method_iterable_consumption_may_raise_stop_iteration(  # pyright: ignore[reportPrivateUsage]
             expr.method_name,
             receiver_value,
             builtin_args,
@@ -272,7 +277,8 @@ class CallableStopIteration:
             self._builtin_readonly_method_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
         )
         builtin_iterable_consumption_may_raise = (
-            self._builtin_method_iterable_consumption_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            self._builtin_method_iterable_consumption_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
         )
         saw_applicable = False
         for typ in receiver_value.type_set.members:
@@ -393,7 +399,8 @@ class CallableStopIteration:
         if builtin_result is not None:
             return builtin_result
         user_method_layers = (
-            self._user_method_layers_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 窄职责协作者
+            # 窄职责协作者
+            self._user_method_layers_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
         )
         user_may_raise, saw_applicable = user_method_layers(
             expr,
@@ -432,7 +439,8 @@ class CallableStopIteration:
             self._normalize_builtin_method_expr_kwargs  # pyright: ignore[reportPrivateUsage]
         )
         builtin_iterable_consumption_may_raise = (
-            self._builtin_method_iterable_consumption_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            self._builtin_method_iterable_consumption_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
         )
         type_object_value_members = (
             # 跨职责 host contract。

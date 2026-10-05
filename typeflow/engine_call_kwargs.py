@@ -115,12 +115,14 @@ class CallKwargs:
         static_items: list[tuple[str, AbstractValue]] = []
         for name, value in kwargs:
             if name == DYNAMIC_KWARGS_NAME:
-                update_dynamic = self._dict_update_dynamic_kwargs_source  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+                # 跨职责 host contract。
+                update_dynamic = self._dict_update_dynamic_kwargs_source  # pyright: ignore[reportPrivateUsage]
                 result.append(update_dynamic(value))
             else:
                 static_items.append((name, value))
         if static_items:
-            update_static = self._dict_update_static_kwargs_source  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            update_static = self._dict_update_static_kwargs_source  # pyright: ignore[reportPrivateUsage]
             result.append(update_static(static_items))
         return result
 
@@ -224,7 +226,8 @@ class CallKwargs:
                 + "positional arguments"
             )
         values: dict[str, Expr] = {}
-        normalize_aliases = self._normalize_builtin_call_keyword_aliases  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        # 跨职责 host contract。
+        normalize_aliases = self._normalize_builtin_call_keyword_aliases  # pyright: ignore[reportPrivateUsage]
         for name, value in normalize_aliases("sorted", kwargs):
             if name not in {"obj", "key", "reverse"}:
                 raise TypeFlowError(f"sorted does not accept keyword argument '{name}'")
@@ -253,7 +256,8 @@ class CallKwargs:
         if any(keyword == DYNAMIC_KWARGS_NAME for keyword, _ in kwargs):
             raise TypeFlowError("zip does not accept dynamic **kwargs")
         values: dict[str, AbstractValue] = {}
-        normalize_aliases = self._normalize_builtin_call_keyword_aliases  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        # 跨职责 host contract。
+        normalize_aliases = self._normalize_builtin_call_keyword_aliases  # pyright: ignore[reportPrivateUsage]
         for keyword, value in normalize_aliases("zip", kwargs):
             if keyword not in {"obj", "strict"}:
                 raise TypeFlowError(f"zip does not accept keyword argument '{keyword}'")
@@ -266,7 +270,8 @@ class CallKwargs:
                 raise TypeFlowError("zip got multiple values for argument 'obj'")
             result.append(values["obj"])
         if "strict" in values:
-            zip_marker = self._zip_strict_marker  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            zip_marker = self._zip_strict_marker  # pyright: ignore[reportPrivateUsage]
             result.append(zip_marker(values["strict"]))
         return result
 
@@ -278,7 +283,8 @@ class CallKwargs:
         if any(keyword == DYNAMIC_KWARGS_NAME for keyword, _ in kwargs):
             raise TypeFlowError("zip does not accept dynamic **kwargs")
         values: dict[str, Expr] = {}
-        normalize_aliases = self._normalize_builtin_call_keyword_aliases  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        # 跨职责 host contract。
+        normalize_aliases = self._normalize_builtin_call_keyword_aliases  # pyright: ignore[reportPrivateUsage]
         for keyword, value in normalize_aliases("zip", kwargs):
             if keyword not in {"obj", "strict"}:
                 raise TypeFlowError(f"zip does not accept keyword argument '{keyword}'")
@@ -310,10 +316,12 @@ class CallKwargs:
             values[keyword] = value
         result = [*positional]
         if "sep" in values:
-            print_marker = self._print_keyword_marker  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            print_marker = self._print_keyword_marker  # pyright: ignore[reportPrivateUsage]
             result.append(print_marker(PRINT_SEP_MARKER, values["sep"], "print sep"))
         if "end" in values:
-            print_marker = self._print_keyword_marker  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            print_marker = self._print_keyword_marker  # pyright: ignore[reportPrivateUsage]
             result.append(print_marker(PRINT_END_MARKER, values["end"], "print end"))
         return result
 

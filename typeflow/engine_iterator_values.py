@@ -91,8 +91,10 @@ class _IteratorValuesHost(Protocol):
         self,
         entries: Iterable[AbstractValue],
         *,
-        tail_local_ref_targets: frozenset[str] = frozenset(),  # pyright: ignore[reportCallInDefaultInitializer] 不可变 contract 默认值
-        tail_contained_object_ids: frozenset[str] = frozenset(),  # pyright: ignore[reportCallInDefaultInitializer] 不可变 contract 默认值
+        # 不可变 contract 默认值
+        tail_local_ref_targets: frozenset[str] = frozenset(),  # pyright: ignore[reportCallInDefaultInitializer]
+        # 不可变 contract 默认值
+        tail_contained_object_ids: frozenset[str] = frozenset(),  # pyright: ignore[reportCallInDefaultInitializer]
         tail_child_facts_known: bool = False,
     ) -> (
         tuple[str, tuple[AbstractValue, ...]]
@@ -540,8 +542,10 @@ class IteratorValues:
         self: _IteratorValuesHost,
         entries: Iterable[AbstractValue],
         *,
-        tail_local_ref_targets: frozenset[str] = frozenset(),  # pyright: ignore[reportCallInDefaultInitializer] 不可变 contract 默认值
-        tail_contained_object_ids: frozenset[str] = frozenset(),  # pyright: ignore[reportCallInDefaultInitializer] 不可变 contract 默认值
+        # 不可变 contract 默认值
+        tail_local_ref_targets: frozenset[str] = frozenset(),  # pyright: ignore[reportCallInDefaultInitializer]
+        # 不可变 contract 默认值
+        tail_contained_object_ids: frozenset[str] = frozenset(),  # pyright: ignore[reportCallInDefaultInitializer]
         tail_child_facts_known: bool = False,
     ) -> (
         tuple[str, tuple[AbstractValue, ...]]

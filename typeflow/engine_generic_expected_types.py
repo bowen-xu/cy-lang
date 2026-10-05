@@ -358,11 +358,16 @@ class GenericExpectedTypes:
         self: _GenericExpectedTypesHost, expr: Expr, env: TypeEnv
     ) -> AbstractValue | None:
         for resolver in (
-            self._static_expected_binding_value_for_atom,  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-            self._static_expected_binding_value_for_predicate,  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-            self._static_expected_binding_value_for_access,  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-            self._static_expected_binding_value_for_operator,  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-            self._static_expected_binding_value_for_special,  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            self._static_expected_binding_value_for_atom,  # pyright: ignore[reportPrivateUsage]
+            # 跨职责 host contract。
+            self._static_expected_binding_value_for_predicate,  # pyright: ignore[reportPrivateUsage]
+            # 跨职责 host contract。
+            self._static_expected_binding_value_for_access,  # pyright: ignore[reportPrivateUsage]
+            # 跨职责 host contract。
+            self._static_expected_binding_value_for_operator,  # pyright: ignore[reportPrivateUsage]
+            # 跨职责 host contract。
+            self._static_expected_binding_value_for_special,  # pyright: ignore[reportPrivateUsage]
         ):
             value = resolver(expr, env)
             if value is not None:
@@ -380,11 +385,14 @@ class GenericExpectedTypes:
                 literal_type(expr.value), const_value=expr.value, origin=str(expr)
             )
         if isinstance(expr, TypeLiteral):
-            resolved = self._resolve_annotation(expr.type_name)  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            resolved = self._resolve_annotation(expr.type_name)  # pyright: ignore[reportPrivateUsage]
             if resolved is None:
                 return None
-            self._check_type_visible(parse_type(resolved))  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-            resolved = self._closed_type_literal_name(resolved)  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            self._check_type_visible(parse_type(resolved))  # pyright: ignore[reportPrivateUsage]
+            # 跨职责 host contract。
+            resolved = self._closed_type_literal_name(resolved)  # pyright: ignore[reportPrivateUsage]
             return AbstractValue.of_type(
                 f"type[{resolved}]", const_value=resolved, origin=f"type literal {resolved}"
             )
@@ -408,7 +416,8 @@ class GenericExpectedTypes:
             if value is None:
                 return None
             try:
-                return self._type_of_value(value, env)  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+                # 跨职责 host contract。
+                return self._type_of_value(value, env)  # pyright: ignore[reportPrivateUsage]
             except TypeFlowError:
                 return None
         if isinstance(expr, IsInstance):
@@ -416,7 +425,8 @@ class GenericExpectedTypes:
             if value is None:
                 return None
             try:
-                return self._infer_isinstance_expr(expr, value, env)  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+                # 跨职责 host contract。
+                return self._infer_isinstance_expr(expr, value, env)  # pyright: ignore[reportPrivateUsage]
             except TypeFlowError:
                 return None
         if isinstance(expr, TypeIs):
@@ -424,7 +434,8 @@ class GenericExpectedTypes:
             if value is None:
                 return None
             try:
-                return self._infer_type_is_expr(expr, value, env)  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+                # 跨职责 host contract。
+                return self._infer_type_is_expr(expr, value, env)  # pyright: ignore[reportPrivateUsage]
             except TypeFlowError:
                 return None
         if isinstance(expr, HasAttr):
@@ -432,7 +443,8 @@ class GenericExpectedTypes:
             if value is None:
                 return None
             try:
-                return self._has_attr_value(value, expr.attr_name)  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+                # 跨职责 host contract。
+                return self._has_attr_value(value, expr.attr_name)  # pyright: ignore[reportPrivateUsage]
             except TypeFlowError:
                 return None
         return None
@@ -450,7 +462,8 @@ class GenericExpectedTypes:
             if receiver is None:
                 return None
             try:
-                return self._field_access_with_value(expr, receiver, env)  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+                # 跨职责 host contract。
+                return self._field_access_with_value(expr, receiver, env)  # pyright: ignore[reportPrivateUsage]
             except TypeFlowError:
                 return None
         if isinstance(expr, IndexAccess):
@@ -459,7 +472,8 @@ class GenericExpectedTypes:
             if receiver is None or index is None:
                 return None
             try:
-                return self._index_access_with_values(expr, receiver, index, env)  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+                # 跨职责 host contract。
+                return self._index_access_with_values(expr, receiver, index, env)  # pyright: ignore[reportPrivateUsage]
             except TypeFlowError:
                 return None
         return None
@@ -474,17 +488,21 @@ class GenericExpectedTypes:
         )
         if isinstance(expr, BinOp):
             if expr.op in {"and", "or"}:
-                return self._static_expected_binding_value_for_boolop(expr, env)  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+                # 跨职责 host contract。
+                return self._static_expected_binding_value_for_boolop(expr, env)  # pyright: ignore[reportPrivateUsage]
             left = value_for_expr(expr.left, env)
             right = value_for_expr(expr.right, env)
             if left is None or right is None:
                 return None
-            if self._static_expected_binding_value_has_operator_overload_risk(  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            if self._static_expected_binding_value_has_operator_overload_risk(  # pyright: ignore[reportPrivateUsage]
                 left
-            ) or self._static_expected_binding_value_has_operator_overload_risk(right):  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            ) or self._static_expected_binding_value_has_operator_overload_risk(right):  # pyright: ignore[reportPrivateUsage]
                 return None
             try:
-                return self._infer_binop(  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+                # 跨职责 host contract。
+                return self._infer_binop(  # pyright: ignore[reportPrivateUsage]
                     expr.op, left, right, site_key=f"static-expected-binop:{id(expr)}"
                 )
             except TypeFlowError:
@@ -492,12 +510,14 @@ class GenericExpectedTypes:
         if not isinstance(expr, UnaryOp):
             return None
         operand = value_for_expr(expr.operand, env)
-        if operand is None or self._static_expected_binding_value_has_operator_overload_risk(  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        # 跨职责 host contract。
+        if operand is None or self._static_expected_binding_value_has_operator_overload_risk(  # pyright: ignore[reportPrivateUsage]
             operand
         ):
             return None
         try:
-            return self._infer_unaryop(expr.op, operand)  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            return self._infer_unaryop(expr.op, operand)  # pyright: ignore[reportPrivateUsage]
         except TypeFlowError:
             return None
 
@@ -510,8 +530,10 @@ class GenericExpectedTypes:
             self._static_expected_binding_value_for_expr  # pyright: ignore[reportPrivateUsage]
         )
         if isinstance(expr, ConditionalExpr):
-            return self._static_expected_binding_value_for_conditional(expr, env)  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        value = self._static_expected_binding_value_for_collection_literal(expr, env)  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            return self._static_expected_binding_value_for_conditional(expr, env)  # pyright: ignore[reportPrivateUsage]
+        # 跨职责 host contract。
+        value = self._static_expected_binding_value_for_collection_literal(expr, env)  # pyright: ignore[reportPrivateUsage]
         if value is not None:
             return value
         if isinstance(expr, SliceExpr):
@@ -526,12 +548,14 @@ class GenericExpectedTypes:
                 if part_value is None:
                     return None
                 try:
-                    self._check_int_index(part_value, f"slice {part_name}")  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+                    # 跨职责 host contract。
+                    self._check_int_index(part_value, f"slice {part_name}")  # pyright: ignore[reportPrivateUsage]
                 except TypeFlowError:
                     return None
             return AbstractValue.of_type(
                 "slice",
-                const_value=expr if self._slice_has_constant_bounds(expr) else UNKNOWN_CONST,  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+                # 跨职责 host contract。
+                const_value=expr if self._slice_has_constant_bounds(expr) else UNKNOWN_CONST,  # pyright: ignore[reportPrivateUsage]
                 origin="slice",
             )
         if isinstance(expr, VariantCons):
@@ -539,7 +563,8 @@ class GenericExpectedTypes:
             if value is None:
                 return None
             try:
-                return self._infer_variant_cons(expr, value)  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+                # 跨职责 host contract。
+                return self._infer_variant_cons(expr, value)  # pyright: ignore[reportPrivateUsage]
             except TypeFlowError:
                 return None
         if isinstance(expr, UnsafeCast):
@@ -547,7 +572,8 @@ class GenericExpectedTypes:
             if value is None:
                 return None
             try:
-                return self._infer_unsafe_cast(expr, value)  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+                # 跨职责 host contract。
+                return self._infer_unsafe_cast(expr, value)  # pyright: ignore[reportPrivateUsage]
             except TypeFlowError:
                 return None
         return None

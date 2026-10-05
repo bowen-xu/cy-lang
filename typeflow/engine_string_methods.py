@@ -340,19 +340,23 @@ class StringMethods:
     ) -> AbstractValue | None:
         """推导字符串 split、partition 与 join 的集合结果。"""
         if name in {"split", "rsplit"}:
-            return self._infer_str_split_method(  # pyright: ignore[reportPrivateUsage] 跨 host
+            # 跨 host
+            return self._infer_str_split_method(  # pyright: ignore[reportPrivateUsage]
                 name, receiver, args, call_expr
             )
         if name == "splitlines":
-            return self._infer_str_splitlines_method(  # pyright: ignore[reportPrivateUsage] 跨
+            # 跨
+            return self._infer_str_splitlines_method(  # pyright: ignore[reportPrivateUsage]
                 receiver, args, call_expr
             )
         if name in {"partition", "rpartition"}:
-            return self._infer_str_partition_method(  # pyright: ignore[reportPrivateUsage] 跨 host
+            # 跨 host
+            return self._infer_str_partition_method(  # pyright: ignore[reportPrivateUsage]
                 name, receiver, args
             )
         if name == "join":
-            return self._infer_str_join_method(  # pyright: ignore[reportPrivateUsage] 跨 host
+            # 跨 host
+            return self._infer_str_join_method(  # pyright: ignore[reportPrivateUsage]
                 receiver, args
             )
         return None
@@ -367,10 +371,12 @@ class StringMethods:
         """推导 split/rsplit，并保留可用的静态元素值。"""
 
         check_str_argument = (
-            self._check_str_argument  # pyright: ignore[reportPrivateUsage] 跨 host
+            # 跨 host
+            self._check_str_argument  # pyright: ignore[reportPrivateUsage]
         )
         check_non_empty = (
-            self._check_non_empty_static_str_argument  # pyright: ignore[reportPrivateUsage] 跨
+            # 跨
+            self._check_non_empty_static_str_argument  # pyright: ignore[reportPrivateUsage]
         )
         check_int_index = (
             # 跨 host
@@ -448,7 +454,8 @@ class StringMethods:
             self._check_bool_like  # pyright: ignore[reportPrivateUsage]
         )
         static_result = (
-            self._static_str_splitlines_result  # pyright: ignore[reportPrivateUsage] 跨 host
+            # 跨 host
+            self._static_str_splitlines_result  # pyright: ignore[reportPrivateUsage]
         )
         container_site_id = (
             # 跨 host
@@ -479,10 +486,12 @@ class StringMethods:
         """推导 partition/rpartition 的三元组结果。"""
 
         check_str_argument = (
-            self._check_str_argument  # pyright: ignore[reportPrivateUsage] 跨 host
+            # 跨 host
+            self._check_str_argument  # pyright: ignore[reportPrivateUsage]
         )
         check_non_empty = (
-            self._check_non_empty_static_str_argument  # pyright: ignore[reportPrivateUsage] 跨宿主
+            # 跨宿主
+            self._check_non_empty_static_str_argument  # pyright: ignore[reportPrivateUsage]
         )
         if len(args) != 1:
             raise TypeFlowError(f"str.{name} expects 1 argument")
@@ -520,10 +529,12 @@ class StringMethods:
         """推导 join 的元素约束和静态字符串结果。"""
 
         iter_element = (
-            self._iter_element_value_from_storage  # pyright: ignore[reportPrivateUsage] 跨 host
+            # 跨 host
+            self._iter_element_value_from_storage  # pyright: ignore[reportPrivateUsage]
         )
         type_set_assignable_to = (
-            self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨 host
+            # 跨 host
+            self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage]
         )
         static_join = (
             # 跨 host

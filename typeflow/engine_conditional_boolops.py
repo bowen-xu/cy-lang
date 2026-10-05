@@ -74,8 +74,10 @@ class ConditionalBoolOps:
     def _expand_kwstar_arg(
         self: _ConditionalBoolOpsHost, value: AbstractValue
     ) -> list[tuple[str, AbstractValue]]:
-        dynamic_kwstar_value = self._dynamic_kwstar_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        type_set_assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        # 跨职责 host contract。
+        dynamic_kwstar_value = self._dynamic_kwstar_value  # pyright: ignore[reportPrivateUsage]
+        # 跨职责 host contract。
+        type_set_assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage]
         if value.type_set.is_top:
             raise TypeFlowError(
                 "dynamic **kwargs requires dict[str, T] or a statically known string-key "
@@ -179,7 +181,8 @@ class ConditionalBoolOps:
     def _infer_conditional_expr(
         self: _ConditionalBoolOpsHost, expr: ConditionalExpr, env: TypeEnv
     ) -> AbstractValue:
-        refine_condition = self._refine_condition  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        # 跨职责 host contract。
+        refine_condition = self._refine_condition  # pyright: ignore[reportPrivateUsage]
         true_env, false_env = refine_condition(expr.condition, env)
         true_value = self.infer_expr(expr.true_expr, true_env)
         false_value = self.infer_expr(expr.false_expr, false_env)
@@ -188,9 +191,12 @@ class ConditionalBoolOps:
     def _infer_conditional_expr_for_statement(
         self: _ConditionalBoolOpsHost, expr: ConditionalExpr, env: TypeEnv
     ) -> tuple[AbstractValue, TypeEnv]:
-        infer_expr_for_statement = self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        check_bool_like = self._check_bool_like  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        refine_condition_after_statement = self._refine_condition_after_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        # 跨职责 host contract。
+        infer_expr_for_statement = self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage]
+        # 跨职责 host contract。
+        check_bool_like = self._check_bool_like  # pyright: ignore[reportPrivateUsage]
+        # 跨职责 host contract。
+        refine_condition_after_statement = self._refine_condition_after_statement  # pyright: ignore[reportPrivateUsage]
         condition_value, condition_env = infer_expr_for_statement(expr.condition, env)
         check_bool_like(condition_value, "conditional expression")
         true_env, false_env = refine_condition_after_statement(
@@ -205,8 +211,10 @@ class ConditionalBoolOps:
     def _infer_short_circuit_boolop(
         self: _ConditionalBoolOpsHost, expr: BinOp, env: TypeEnv
     ) -> AbstractValue:
-        check_bool_like = self._check_bool_like  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        refine_condition = self._refine_condition  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        # 跨职责 host contract。
+        check_bool_like = self._check_bool_like  # pyright: ignore[reportPrivateUsage]
+        # 跨职责 host contract。
+        refine_condition = self._refine_condition  # pyright: ignore[reportPrivateUsage]
         left = self.infer_expr(expr.left, env)
         check_bool_like(left, f"operator {expr.op}")
         if expr.op == "and":
@@ -241,9 +249,12 @@ class ConditionalBoolOps:
     def _infer_short_circuit_boolop_for_statement(
         self: _ConditionalBoolOpsHost, expr: BinOp, env: TypeEnv
     ) -> tuple[AbstractValue, TypeEnv]:
-        infer_expr_for_statement = self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        check_bool_like = self._check_bool_like  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        refine_condition_after_statement = self._refine_condition_after_statement  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        # 跨职责 host contract。
+        infer_expr_for_statement = self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage]
+        # 跨职责 host contract。
+        check_bool_like = self._check_bool_like  # pyright: ignore[reportPrivateUsage]
+        # 跨职责 host contract。
+        refine_condition_after_statement = self._refine_condition_after_statement  # pyright: ignore[reportPrivateUsage]
         left, left_out = infer_expr_for_statement(expr.left, env)
         check_bool_like(left, f"operator {expr.op}")
         if expr.op == "and":

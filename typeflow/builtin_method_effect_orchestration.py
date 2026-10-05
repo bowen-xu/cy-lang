@@ -48,13 +48,15 @@ def _apply_receiver_dispatch_effects(
     """按 receiver 的具体 type 合并 builtin/custom effect 分支。"""
     current = TypeEnv.unreachable()
     matched = False
-    for typ in host._method_receiver_dispatch_types(  # pyright: ignore[reportPrivateUsage] 跨职责 receiver dispatch contract
+    # 跨职责 receiver dispatch contract
+    for typ in host._method_receiver_dispatch_types(  # pyright: ignore[reportPrivateUsage]
         receiver
     ):
         member_receiver = receiver.with_type_set(
             TypeSet.of(typ), origin=f"builtin method effects {typ}"
         )
-        branch, branch_matched = host._apply_named_builtin_type_effects(  # pyright: ignore[reportPrivateUsage] 跨职责 builtin effect contract
+        # 跨职责 builtin effect contract
+        branch, branch_matched = host._apply_named_builtin_type_effects(  # pyright: ignore[reportPrivateUsage]
             expr,
             positional_exprs,
             kwarg_exprs,
@@ -69,7 +71,8 @@ def _apply_receiver_dispatch_effects(
             current = current.join(branch, max_members=host.max_variant_members)
             matched = True
             continue
-        custom_branch, custom_matched = host._apply_named_custom_type_effects(  # pyright: ignore[reportPrivateUsage] 跨职责 custom effect contract
+        # 跨职责 custom effect contract
+        custom_branch, custom_matched = host._apply_named_custom_type_effects(  # pyright: ignore[reportPrivateUsage]
             typ,
             expr,
             positional_exprs,
@@ -103,22 +106,28 @@ def apply_method_call_effects_named(
 
     # 通过 typed host contract 绑定四类分派，保持原 fallback 顺序唯一。
     apply_method_effects = (
-        host._apply_method_call_effects  # pyright: ignore[reportPrivateUsage] 跨模块
+        # 跨模块
+        host._apply_method_call_effects  # pyright: ignore[reportPrivateUsage]
     )
     apply_unknown_external_effects = (
-        host._apply_unknown_external_call_effects  # pyright: ignore[reportPrivateUsage] 跨界
+        # 跨界
+        host._apply_unknown_external_call_effects  # pyright: ignore[reportPrivateUsage]
     )
     is_type_object_value = (
-        host._is_type_object_value  # pyright: ignore[reportPrivateUsage] 跨模块
+        # 跨模块
+        host._is_type_object_value  # pyright: ignore[reportPrivateUsage]
     )
     apply_type_object_effects = (
-        host._apply_type_object_method_call_effects  # pyright: ignore[reportPrivateUsage] 跨界
+        # 跨界
+        host._apply_type_object_method_call_effects  # pyright: ignore[reportPrivateUsage]
     )
     normalize_kwargs = (
-        host._normalize_builtin_method_kwargs  # pyright: ignore[reportPrivateUsage] 跨界
+        # 跨界
+        host._normalize_builtin_method_kwargs  # pyright: ignore[reportPrivateUsage]
     )
     normalize_expr_kwargs = (
-        host._normalize_builtin_method_expr_kwargs  # pyright: ignore[reportPrivateUsage] 跨界
+        # 跨界
+        host._normalize_builtin_method_expr_kwargs  # pyright: ignore[reportPrivateUsage]
     )
     if not kwargs:
         return apply_method_effects(

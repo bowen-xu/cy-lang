@@ -76,9 +76,11 @@ class SummaryWrites:
             or value.type_set.is_bottom
         ):
             return None
-        if any(self._is_ref_like_type(member) for member in value.type_set.members):  # pyright: ignore[reportPrivateUsage] 跨界
+        # 跨界
+        if any(self._is_ref_like_type(member) for member in value.type_set.members):  # pyright: ignore[reportPrivateUsage]
             return None
-        summary = self._summaries.get(key)  # pyright: ignore[reportPrivateUsage] 跨界
+        # 跨界
+        summary = self._summaries.get(key)  # pyright: ignore[reportPrivateUsage]
         param_names = summary.param_names if summary is not None else ()
         result = AbstractValue.bottom()
         for target in sorted(value.param_ref_targets):
@@ -87,11 +89,13 @@ class SummaryWrites:
             index = param_names.index(target)
             if index >= len(args):
                 return None
-            read_value = self._read_ref_like_value(args[index], env)  # pyright: ignore[reportPrivateUsage] 跨界
+            # 跨界
+            read_value = self._read_ref_like_value(args[index], env)  # pyright: ignore[reportPrivateUsage]
             result = result.join(read_value, max_members=self.max_variant_members)
         if result.type_set.is_bottom:
             return None
-        if not self._type_set_assignable_to(result.type_set, value.type_set.to_storage_type()):  # pyright: ignore[reportPrivateUsage] 跨界
+        # 跨界
+        if not self._type_set_assignable_to(result.type_set, value.type_set.to_storage_type()):  # pyright: ignore[reportPrivateUsage]
             return None
         return result.with_type_set(result.type_set, origin="summary param ref read")
 
@@ -104,7 +108,8 @@ class SummaryWrites:
         env: TypeEnv | None = None,
         materialization_site: str | None = None,
     ) -> BindingFact:
-        value = self._materialize_summary_return(  # pyright: ignore[reportPrivateUsage] 跨界
+        # 跨界
+        value = self._materialize_summary_return(  # pyright: ignore[reportPrivateUsage]
             binding.value,
             key,
             args,
@@ -145,7 +150,8 @@ class SummaryWrites:
         writes: dict[tuple[int, str], AbstractValue] = {}
         field_facts = result_env.possible_field_facts() if include_maybe else result_env.field_facts
         for (object_id, field_name), value in field_facts.items():
-            index = self._summary_param_index_for_object_id(key, object_id)  # pyright: ignore[reportPrivateUsage] 跨界
+            # 跨界
+            index = self._summary_param_index_for_object_id(key, object_id)  # pyright: ignore[reportPrivateUsage]
             if index is None:
                 continue
             writes[(index, field_name)] = value
@@ -161,7 +167,8 @@ class SummaryWrites:
         writes: dict[tuple[int, str], AbstractValue] = {}
         field_facts = result_env.possible_field_facts() if include_maybe else result_env.field_facts
         for (object_id, field_name), value in field_facts.items():
-            index = self._summary_param_contained_index_for_object_id(key, object_id)  # pyright: ignore[reportPrivateUsage] 跨界
+            # 跨界
+            index = self._summary_param_contained_index_for_object_id(key, object_id)  # pyright: ignore[reportPrivateUsage]
             if index is None:
                 continue
             key_value = (index, field_name)

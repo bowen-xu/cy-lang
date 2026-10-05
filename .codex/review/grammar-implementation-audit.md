@@ -4758,3 +4758,7 @@ compileall、Ruff、BasedPyright `0/0/0`，TypeFlow 全量单元 `2129 passed / 
 边界折行并修复 10 处 pyright 注释归属；未改变 expected/iterator/static-membership/type-object/initialization/summary/named-call/
 callable/index 分派。目标 compileall、Ruff、BasedPyright `0/0/0`，TypeFlow 全量单元 `2129 passed / 383 subtests`；全仓
 strict 发现降至 `669`。
+
+2026-10-05 PRE-001 TypeFlow cross-module reason-comment normalization：剩余 TypeFlow 手写模块的中文
+`reportPrivateUsage` 原因注释已统一到上一行，并修复两处 summary contract 位置；全量 Ruff/BasedPyright `0/0/0`、
+TypeFlow `2129 passed / 383 subtests`，全仓 strict 发现降至 `557`。剩余主要是长调用/属性表达式与 tools gate 脚本。

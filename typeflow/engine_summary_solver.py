@@ -456,7 +456,8 @@ class SummarySolver(ExternalFunctionSummaryPhase):
             self._param_index_field_writes_from_result  # pyright: ignore[reportPrivateUsage]
         )
         param_field_index_field_writes_from_result = (
-            self._param_field_index_field_writes_from_result  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            self._param_field_index_field_writes_from_result  # pyright: ignore[reportPrivateUsage]
         )
         param_contained_field_writes_from_result = (
             # 跨职责 host contract。
@@ -698,7 +699,8 @@ class SummarySolver(ExternalFunctionSummaryPhase):
             self._direct_return_param_field_index_param  # pyright: ignore[reportPrivateUsage]
         )
         direct_return_param_field_index_param_field = (
-            self._direct_return_param_field_index_param_field  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            self._direct_return_param_field_index_param_field  # pyright: ignore[reportPrivateUsage]
         )
         direct_return_param_field_index_field = (
             # 跨职责 host contract。

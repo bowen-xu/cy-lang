@@ -211,10 +211,12 @@ class ExpressionStopIteration:
         except TypeFlowError:
             return False
         if expr.op in {"in", "not in"}:
-            return self._membership_may_raise_stop_iteration(left, right, current)  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            return self._membership_may_raise_stop_iteration(left, right, current)  # pyright: ignore[reportPrivateUsage]
         if left.type_set.is_top or right.type_set.is_top:
             return False
-        return self._operator_overload_may_raise_stop_iteration(expr.op, left, right)  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        # 跨职责 host contract。
+        return self._operator_overload_may_raise_stop_iteration(expr.op, left, right)  # pyright: ignore[reportPrivateUsage]
 
     def _membership_may_raise_stop_iteration(
         self: _ExpressionStopIterationHost,

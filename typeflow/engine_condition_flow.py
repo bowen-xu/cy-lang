@@ -647,10 +647,12 @@ class ConditionFlow:
             refined_typeof = refine_typeof_contains_method_condition(expr, env)
             if refined_typeof is not None:
                 return refined_typeof
-        refined_pattern = self._refine_pattern_condition(expr, env)  # pyright: ignore[reportPrivateUsage] 窄职责协作者
+        # 窄职责协作者
+        refined_pattern = self._refine_pattern_condition(expr, env)  # pyright: ignore[reportPrivateUsage]
         if refined_pattern is not None:
             return refined_pattern
-        refined_call = self._refine_call_condition(expr, env)  # pyright: ignore[reportPrivateUsage] 窄职责协作者
+        # 窄职责协作者
+        refined_call = self._refine_call_condition(expr, env)  # pyright: ignore[reportPrivateUsage]
         if refined_call is not None:
             return refined_call
         return env, env

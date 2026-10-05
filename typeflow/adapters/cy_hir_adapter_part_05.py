@@ -20,7 +20,8 @@ from typeflow.adapters.metadata import (
 )
 
 
-class CyHIRAdapterPart05(  # pyright: ignore[reportImplicitAbstractClass]  # 仅静态继承 host contract
+# 仅静态继承 host contract
+class CyHIRAdapterPart05(  # pyright: ignore[reportImplicitAbstractClass]
     _CyHIRAdapterHost
 ):
     """保留原协作类方法契约的内部实现分片。"""

@@ -585,7 +585,8 @@ class AggregateBuiltins:
             self._static_min_max_value  # pyright: ignore[reportPrivateUsage]
         )
         infer_single_iterable = (
-            self._infer_single_iterable_min_max_call  # pyright: ignore[reportPrivateUsage] 窄职责协作者
+            # 窄职责协作者
+            self._infer_single_iterable_min_max_call  # pyright: ignore[reportPrivateUsage]
         )
         candidates, key, default, is_single_iterable = min_max_call_parts(name, args)
         if not candidates:

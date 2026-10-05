@@ -186,16 +186,26 @@ class BuiltinMethodEffects:
     ) -> TypeEnv:
         """应用普通可变 builtin 的 receiver、参数与静态事实 effect。"""
 
-        field_assignment_root_name = self._field_assignment_root_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        record_param_mutation = self._record_param_mutation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        list_sort_key_reverse_args = self._list_sort_key_reverse_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_bool_like_value_effects = self._apply_bool_like_value_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        arg_expr_for_value_slot = self._arg_expr_for_value_slot  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_iterable_consumption = self._apply_builtin_method_iterable_consumption_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_sort_key_callback = self._apply_sort_key_callback_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        clear_static_container_facts = self._clear_static_container_facts  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        builtin_mutation_written_values = self._builtin_mutation_written_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        update_static_builtin_method_fact = self._update_static_builtin_method_fact  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        # 跨职责 host contract。
+        field_assignment_root_name = self._field_assignment_root_name  # pyright: ignore[reportPrivateUsage]
+        # 跨职责 host contract。
+        record_param_mutation = self._record_param_mutation  # pyright: ignore[reportPrivateUsage]
+        # 跨职责 host contract。
+        list_sort_key_reverse_args = self._list_sort_key_reverse_args  # pyright: ignore[reportPrivateUsage]
+        # 跨职责 host contract。
+        apply_bool_like_value_effects = self._apply_bool_like_value_effects  # pyright: ignore[reportPrivateUsage]
+        # 跨职责 host contract。
+        arg_expr_for_value_slot = self._arg_expr_for_value_slot  # pyright: ignore[reportPrivateUsage]
+        # 跨职责 host contract。
+        apply_iterable_consumption = self._apply_builtin_method_iterable_consumption_effects  # pyright: ignore[reportPrivateUsage]
+        # 跨职责 host contract。
+        apply_sort_key_callback = self._apply_sort_key_callback_effects  # pyright: ignore[reportPrivateUsage]
+        # 跨职责 host contract。
+        clear_static_container_facts = self._clear_static_container_facts  # pyright: ignore[reportPrivateUsage]
+        # 跨职责 host contract。
+        builtin_mutation_written_values = self._builtin_mutation_written_values  # pyright: ignore[reportPrivateUsage]
+        # 跨职责 host contract。
+        update_static_builtin_method_fact = self._update_static_builtin_method_fact  # pyright: ignore[reportPrivateUsage]
 
         root_name = field_assignment_root_name(expr.receiver)
         if root_name is not None:
@@ -314,7 +324,8 @@ class BuiltinMethodEffects:
         source: AbstractValue,
         member: TypeKey,
     ) -> tuple[TypeKey, TypeKey] | None:
-        dict_constructor_pair_type = self._dict_constructor_pair_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        # 跨职责 host contract。
+        dict_constructor_pair_type = self._dict_constructor_pair_type  # pyright: ignore[reportPrivateUsage]
         if source.storage_type is not None:
             storage = parse_type(source.storage_type)
             if storage.kind == TypeKind.DICT and len(storage.args) == 2:

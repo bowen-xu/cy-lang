@@ -165,7 +165,8 @@ def builtin_method_keyword_signature_for_type(
     """返回单一类型的 builtin keyword signature 与必需参数数量。"""
 
     dict_type_object_has_builtin_method = (
-        host._dict_type_object_has_builtin_method  # pyright: ignore[reportPrivateUsage] 跨界
+        # 跨界
+        host._dict_type_object_has_builtin_method  # pyright: ignore[reportPrivateUsage]
     )
     if (
         typ.kind == TypeKind.TYPE_OBJECT

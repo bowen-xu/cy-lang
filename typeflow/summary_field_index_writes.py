@@ -44,13 +44,20 @@ def _apply_definite_field_index_writes(
     materialization_site: str | None,
 ) -> TypeEnv:
     """应用参数字段路径下的 definite index 写入。"""
-    lookup_value_field_path = host._lookup_value_field_path  # pyright: ignore[reportPrivateUsage] 跨模块 contract
-    field_path_expr = host._field_path_expr  # pyright: ignore[reportPrivateUsage] 跨模块 contract
-    materialize_summary_return = host._materialize_summary_return  # pyright: ignore[reportPrivateUsage] 跨模块 contract
-    summary_effect_index_value = host._summary_effect_index_value  # pyright: ignore[reportPrivateUsage] 跨模块 contract
-    summary_effect_index_is_unknown = host._summary_effect_index_is_unknown  # pyright: ignore[reportPrivateUsage] 跨模块 contract
-    maybe_update_unknown_index_static_facts = host._maybe_update_unknown_index_static_facts  # pyright: ignore[reportPrivateUsage] 跨模块 contract
-    update_static_index_fact = host._update_static_index_fact  # pyright: ignore[reportPrivateUsage] 跨模块 contract
+    # 跨模块 contract
+    lookup_value_field_path = host._lookup_value_field_path  # pyright: ignore[reportPrivateUsage]
+    # 跨模块 contract
+    field_path_expr = host._field_path_expr  # pyright: ignore[reportPrivateUsage]
+    # 跨模块 contract
+    materialize_summary_return = host._materialize_summary_return  # pyright: ignore[reportPrivateUsage]
+    # 跨模块 contract
+    summary_effect_index_value = host._summary_effect_index_value  # pyright: ignore[reportPrivateUsage]
+    # 跨模块 contract
+    summary_effect_index_is_unknown = host._summary_effect_index_is_unknown  # pyright: ignore[reportPrivateUsage]
+    # 跨模块 contract
+    maybe_update_unknown_index_static_facts = host._maybe_update_unknown_index_static_facts  # pyright: ignore[reportPrivateUsage]
+    # 跨模块 contract
+    update_static_index_fact = host._update_static_index_fact  # pyright: ignore[reportPrivateUsage]
     for (
         index,
         field_path,
@@ -102,14 +109,22 @@ def _apply_maybe_field_index_writes(
     materialization_site: str | None,
 ) -> TypeEnv:
     """应用参数字段路径下的 maybe index 写入。"""
-    lookup_value_field_path = host._lookup_value_field_path  # pyright: ignore[reportPrivateUsage] 跨模块 contract
-    field_path_expr = host._field_path_expr  # pyright: ignore[reportPrivateUsage] 跨模块 contract
-    materialize_summary_return = host._materialize_summary_return  # pyright: ignore[reportPrivateUsage] 跨模块 contract
-    summary_effect_index_value = host._summary_effect_index_value  # pyright: ignore[reportPrivateUsage] 跨模块 contract
-    summary_effect_index_is_unknown = host._summary_effect_index_is_unknown  # pyright: ignore[reportPrivateUsage] 跨模块 contract
-    maybe_update_unknown_index_static_facts = host._maybe_update_unknown_index_static_facts  # pyright: ignore[reportPrivateUsage] 跨模块 contract
-    existing_static_index_fact = host._existing_static_index_fact  # pyright: ignore[reportPrivateUsage] 跨模块 contract
-    update_static_index_fact = host._update_static_index_fact  # pyright: ignore[reportPrivateUsage] 跨模块 contract
+    # 跨模块 contract
+    lookup_value_field_path = host._lookup_value_field_path  # pyright: ignore[reportPrivateUsage]
+    # 跨模块 contract
+    field_path_expr = host._field_path_expr  # pyright: ignore[reportPrivateUsage]
+    # 跨模块 contract
+    materialize_summary_return = host._materialize_summary_return  # pyright: ignore[reportPrivateUsage]
+    # 跨模块 contract
+    summary_effect_index_value = host._summary_effect_index_value  # pyright: ignore[reportPrivateUsage]
+    # 跨模块 contract
+    summary_effect_index_is_unknown = host._summary_effect_index_is_unknown  # pyright: ignore[reportPrivateUsage]
+    # 跨模块 contract
+    maybe_update_unknown_index_static_facts = host._maybe_update_unknown_index_static_facts  # pyright: ignore[reportPrivateUsage]
+    # 跨模块 contract
+    existing_static_index_fact = host._existing_static_index_fact  # pyright: ignore[reportPrivateUsage]
+    # 跨模块 contract
+    update_static_index_fact = host._update_static_index_fact  # pyright: ignore[reportPrivateUsage]
     for (
         index,
         field_path,

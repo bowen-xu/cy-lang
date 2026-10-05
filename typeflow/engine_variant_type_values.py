@@ -202,7 +202,8 @@ class VariantTypeValues:
             generic_bindings={**function.generic_bindings, **bindings},
         )
         substitute_function_write_annotations = (
-            self._substitute_function_write_annotations  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            self._substitute_function_write_annotations  # pyright: ignore[reportPrivateUsage]
         )
         return substitute_function_write_annotations(substituted, bindings)
 

@@ -100,7 +100,8 @@ class CyHIRAdapterPart07:
     def _adapt_return_field_spec(self: _CyHIRAdapterPart07Host, item: object) -> object:
         if isinstance(item, dict):
             result = dict(cast(dict[object, object], item))
-            adapt_return_field_writes = self._adapt_return_field_writes_from_raw  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            adapt_return_field_writes = self._adapt_return_field_writes_from_raw  # pyright: ignore[reportPrivateUsage]
             for key in ("fields", "field_writes", "return_field_writes"):
                 if key in result:
                     result[key] = adapt_return_field_writes(result[key])
@@ -159,14 +160,22 @@ class CyHIRAdapterPart07:
 
     def adapt_stmt(self: _CyHIRAdapterPart07Host, node: object) -> Stmt:
         """提供 TypeFlow 的 adapt_stmt 操作。"""
-        compile_time_alias_kind = self._compile_time_alias_kind  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        adapt_local_function_expr = self._adapt_local_function_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        adapt_assignment = self._adapt_assignment  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        adapt_if = self._adapt_if  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        adapt_for_target = self._adapt_for_target  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        adapt_exception_type = self._adapt_exception_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        adapt_except_binding_annotation = self._adapt_except_binding_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        adapt_match_case = self._adapt_match_case  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        # 跨职责 host contract。
+        compile_time_alias_kind = self._compile_time_alias_kind  # pyright: ignore[reportPrivateUsage]
+        # 跨职责 host contract。
+        adapt_local_function_expr = self._adapt_local_function_expr  # pyright: ignore[reportPrivateUsage]
+        # 跨职责 host contract。
+        adapt_assignment = self._adapt_assignment  # pyright: ignore[reportPrivateUsage]
+        # 跨职责 host contract。
+        adapt_if = self._adapt_if  # pyright: ignore[reportPrivateUsage]
+        # 跨职责 host contract。
+        adapt_for_target = self._adapt_for_target  # pyright: ignore[reportPrivateUsage]
+        # 跨职责 host contract。
+        adapt_exception_type = self._adapt_exception_type  # pyright: ignore[reportPrivateUsage]
+        # 跨职责 host contract。
+        adapt_except_binding_annotation = self._adapt_except_binding_annotation  # pyright: ignore[reportPrivateUsage]
+        # 跨职责 host contract。
+        adapt_match_case = self._adapt_match_case  # pyright: ignore[reportPrivateUsage]
         if isinstance(node, cy.HirTypeAlias):
             return ExprStmt(Literal(None))
         if isinstance(node, cy.HirVarDecl):
@@ -233,7 +242,8 @@ class CyHIRAdapterPart07:
         raise UnsupportedHIRNode(node)
 
     def _adapt_match_case(self: _CyHIRAdapterPart07Host, case: HirMatchCase) -> MatchCase:
-        adapt_match_pattern = self._adapt_match_pattern  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        # 跨职责 host contract。
+        adapt_match_pattern = self._adapt_match_pattern  # pyright: ignore[reportPrivateUsage]
         guard = self.adapt_expr(case.guard) if case.guard is not None else None
         if case.kind == "type":
             return MatchCase(
@@ -285,7 +295,8 @@ class CyHIRAdapterPart07:
         return self.adapt_type(annotation)
 
     def _adapt_match_pattern(self: _CyHIRAdapterPart07Host, case: HirMatchCase) -> MatchPattern:
-        adapt_match_pattern = self._adapt_match_pattern  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        # 跨职责 host contract。
+        adapt_match_pattern = self._adapt_match_pattern  # pyright: ignore[reportPrivateUsage]
         if optional_attribute(case, "guard", None) is not None:
             raise UnsupportedHIRNode(case)
         if optional_attribute(case, "is_rest", False):
@@ -334,9 +345,12 @@ class CyHIRAdapterPart07:
 
     def adapt_stmts(self: _CyHIRAdapterPart07Host, nodes: Sequence[object]) -> list[Stmt]:
         """提供 TypeFlow 的 adapt_stmts 操作。"""
-        local_function_scopes = self._local_function_scopes  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        push_alias_scope = self._push_alias_scope  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        pop_alias_scope = self._pop_alias_scope  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        # 跨职责 host contract。
+        local_function_scopes = self._local_function_scopes  # pyright: ignore[reportPrivateUsage]
+        # 跨职责 host contract。
+        push_alias_scope = self._push_alias_scope  # pyright: ignore[reportPrivateUsage]
+        # 跨职责 host contract。
+        pop_alias_scope = self._pop_alias_scope  # pyright: ignore[reportPrivateUsage]
         local_functions = frozenset(node.name for node in nodes if isinstance(node, cy.HirFunction))
         local_function_scopes.append(local_functions)
         push_alias_scope(nodes)

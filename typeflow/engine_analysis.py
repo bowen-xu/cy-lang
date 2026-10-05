@@ -299,12 +299,14 @@ class AnalysisOrchestration:
             # 跨职责 host contract。
             self._effect_escape_site_contexts  # pyright: ignore[reportPrivateUsage]
         )
-        self._effect_escape_site_contexts = {}  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        # 跨职责 host contract。
+        self._effect_escape_site_contexts = {}  # pyright: ignore[reportPrivateUsage]
         cfg = build_cfg(statements)
         try:
             result = analyze_cfg_impl(cfg, initial_env or TypeEnv())
             escape_site_contexts = dict(result.escape_sites)
-            escape_site_contexts.update(self._effect_escape_site_contexts)  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            escape_site_contexts.update(self._effect_escape_site_contexts)  # pyright: ignore[reportPrivateUsage]
             final = TypeFlowResult(
                 env=result.env,
                 return_value=result.returns,
@@ -319,7 +321,8 @@ class AnalysisOrchestration:
             final.diagnostics = list(self.diagnostics)
             return final
         finally:
-            self._effect_escape_site_contexts = previous_effect_escape_site_contexts  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            self._effect_escape_site_contexts = previous_effect_escape_site_contexts  # pyright: ignore[reportPrivateUsage]
 
     def _build_cfg(self: _AnalysisOrchestrationHost, statements: list[Stmt]) -> ControlFlowGraph:
         stop_carrier = (
@@ -509,7 +512,8 @@ class AnalysisOrchestration:
             self._initializing_module_globals  # pyright: ignore[reportPrivateUsage]
         )
         self.current_module = module_name
-        self._initializing_module_globals = True  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        # 跨职责 host contract。
+        self._initializing_module_globals = True  # pyright: ignore[reportPrivateUsage]
         module_envs[module_name] = env
         succeeded = False
         try:
@@ -519,6 +523,7 @@ class AnalysisOrchestration:
             if not succeeded and module_envs.get(module_name) == env:
                 del module_envs[module_name]
             self.current_module = previous_module
-            self._initializing_module_globals = previous_initializing  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            self._initializing_module_globals = previous_initializing  # pyright: ignore[reportPrivateUsage]
         module_envs[module_name] = result.env
         return result.env
