@@ -3499,3 +3499,7 @@ comment/error-text 排版；compiler strict 仍为 `612 modules / 0 findings`，
 ### 2026-10-05 PRE-010 TypeFlow builtin call effects dispatch
 
 `typeflow/engine_builtin_call_effects.py::_apply_builtin_call_effects` 已拆为普通 builtin/dunder/bool reduction 与 iterable consumption/dealloc 两个职责 helper；保留 `env`/`None` fallback、stop-iteration-only、summary effects 和 ownership cleanup 顺序。compileall、Ruff、目标 BasedPyright `0 errors / 10 existing warnings / 0 notes` 与完整 TypeFlow `2129 passed / 383 subtests` 通过；全手写 strict 保持 `4684`，剩余仍为 `line-too-long`。
+
+### 2026-10-05 PRE-010 TypeFlow primitive len dispatch
+
+`typeflow/engine_primitive_methods.py::_infer_call` 的 len 静态长度、协议长度与 variant join 已迁入 `_infer_len_call`；主入口保留 constructor/iterator/builtin 顺序及错误 fallback，top type、constant length、非法类型诊断和 unknown-call 行为不变。compileall、Ruff、目标 BasedPyright `0 errors / 0 warnings / 0 notes` 与完整 TypeFlow `2129 passed / 383 subtests` 通过；全手写 strict 保持 `4684`。

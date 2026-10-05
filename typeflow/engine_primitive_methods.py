@@ -94,6 +94,7 @@ class _PrimitiveMethodsHost(Protocol):
     _primitive_supports_unary_operator: Callable[..., bool]
     _primitive_supports_binary_operator: Callable[..., bool]
     _infer_iterator_constructor_call: Callable[..., AbstractValue | None]
+    _infer_len_call: Callable[..., AbstractValue | None]
 
     _is_dict_type_object_target: Callable[..., bool]
     _is_dict_type_object_value: Callable[..., bool]
@@ -377,9 +378,6 @@ class PrimitiveMethods:
         infer_print_call = self._infer_print_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         type_set_assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         static_range_const = self._static_range_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        supports_len = self._supports_len  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_len_value = self._static_len_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        infer_sequence_len = self._infer_sequence_len  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
         primitive_constructor = direct_primitive_constructor_type(name)
         if primitive_constructor is not None:
             return infer_direct_primitive_constructor_call(primitive_constructor, args)
@@ -439,45 +437,72 @@ class PrimitiveMethods:
             return AbstractValue.of_type(
                 "range", const_value=static_range_const(args), origin="range"
             )
-        if name == "len" and len(args) == 1:
-            arg = args[0]
-            if arg.type_set.is_top:
-                return AbstractValue.of_type("int64", origin="len")
-            invalid: list[TypeKey] = []
-            protocol_result = AbstractValue.bottom()
-            const_lengths: list[int] = []
-            for member in arg.type_set.members:
-                if supports_len(member):
-                    const_length = static_len_value(arg, member)
-                    if const_length is not None:
-                        const_lengths.append(const_length)
-                    continue
-                sequence_len = infer_sequence_len(arg, member)
-                if sequence_len is None:
-                    invalid.append(member)
-                else:
-                    protocol_result = protocol_result.join(
-                        sequence_len, max_members=self.max_variant_members
-                    )
-            if invalid:
-                invalid_types = ", ".join(str(item) for item in sorted(invalid))
-                raise TypeFlowError(f"len(...) is not valid for possible type(s): {invalid_types}")
-            if not protocol_result.type_set.is_bottom:
-                if len(const_lengths) == 1 and len(arg.type_set.members) == 1:
-                    return AbstractValue.of_type(
-                        "int64", const_value=const_lengths[0], origin="len"
-                    )
-                return AbstractValue.of_type("int64", origin="len")
-            if (
-                const_lengths
-                and len(set(const_lengths)) == 1
-                and len(const_lengths) == len(arg.type_set.members)
-            ):
-                return AbstractValue.of_type("int64", const_value=const_lengths[0], origin="len")
-            return AbstractValue.of_type("int64", origin="len")
+        if name == "len":
+            infer_len_call = (
+                self._infer_len_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            )
+            length_result = infer_len_call(args)
+            if length_result is not None:
+                return length_result
         if self.policy.unknown_external_calls == "allow":
             return AbstractValue.unknown(origin=f"external call {name}")
         raise TypeFlowError(f"unknown call target '{name}'")
+
+    def _infer_len_call(
+        self: _PrimitiveMethodsHost,
+        args: list[AbstractValue],
+    ) -> AbstractValue | None:
+        """推导 len 的静态长度、协议长度与 variant join。"""
+
+        if len(args) != 1:
+            return None
+        supports_len = self._supports_len  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        static_len_value = self._static_len_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_sequence_len = self._infer_sequence_len  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        arg = args[0]
+        if arg.type_set.is_top:
+            return AbstractValue.of_type("int64", origin="len")
+        invalid: list[TypeKey] = []
+        protocol_result = AbstractValue.bottom()
+        const_lengths: list[int] = []
+        for member in arg.type_set.members:
+            if supports_len(member):
+                const_length = static_len_value(arg, member)
+                if const_length is not None:
+                    const_lengths.append(const_length)
+                continue
+            sequence_len = infer_sequence_len(arg, member)
+            if sequence_len is None:
+                invalid.append(member)
+            else:
+                protocol_result = protocol_result.join(
+                    sequence_len,
+                    max_members=self.max_variant_members,
+                )
+        if invalid:
+            invalid_types = ", ".join(str(item) for item in sorted(invalid))
+            raise TypeFlowError(
+                f"len(...) is not valid for possible type(s): {invalid_types}"
+            )
+        if not protocol_result.type_set.is_bottom:
+            if len(const_lengths) == 1 and len(arg.type_set.members) == 1:
+                return AbstractValue.of_type(
+                    "int64",
+                    const_value=const_lengths[0],
+                    origin="len",
+                )
+            return AbstractValue.of_type("int64", origin="len")
+        if (
+            const_lengths
+            and len(set(const_lengths)) == 1
+            and len(const_lengths) == len(arg.type_set.members)
+        ):
+            return AbstractValue.of_type(
+                "int64",
+                const_value=const_lengths[0],
+                origin="len",
+            )
+        return AbstractValue.of_type("int64", origin="len")
 
     def _infer_iterator_constructor_call(
         self: _PrimitiveMethodsHost,
