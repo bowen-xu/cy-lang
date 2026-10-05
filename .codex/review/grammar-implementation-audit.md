@@ -4430,3 +4430,7 @@ block/function context 补充窄范围跨职责 contract 说明，消除 19 条 
 2026-10-05 PRE-002 MIR host-contract audit normalization：统一多个 MIR fragment 的窄范围 pyright 原因说明并修正超长行；
 compiler coding-standard 对相关模块为 0 findings，BasedPyright 目标文件全绿，相关回归 `322 passed / 65 subtests`，提交
 `020d9a0d`。该项仅修正规范证据，不代表全仓 BasedPyright 或 composition-root 完成。
+
+2026-10-05 PRE-002 compiler coding-standard closure：list membership 的 block setter contract 与 HIR pointer error message
+规范修正已完成，compiler scope coding-standard 为 `613 modules / 0 findings`；相关回归 `153 passed / 55 subtests`，提交
+`fe2fa0e1`。全仓 BasedPyright 与 composition-root 解耦继续列为未完成。

@@ -3828,3 +3828,9 @@ compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，cleanup/EH 
 context、external-dependency 与 iterator-state 批次，将 pyright 原因说明统一为项目可识别的窄范围中文 contract 注释，并
 修正超长行；行为、zero-cost EH、cleanup、ownership 与 ABI 不变。compiler coding-standard 对这些模块恢复为 0 findings，
 BasedPyright 目标文件全绿，相关回归 `322 passed / 65 subtests`，提交 `020d9a0d`。
+
+### 2026-10-05 PRE-002 compiler coding-standard closure
+
+补齐 list membership 的显式 block setter contract，并拆分 HIR pointer error message 的超长字符串；compiler scope coding
+standard 已恢复为 `613 modules / 0 findings`。相关 container、MIR dependency 与 HIR structure 回归 `153 passed /
+55 subtests`，提交 `fe2fa0e1`；全仓 BasedPyright 与 composition-root 解耦仍未完成。

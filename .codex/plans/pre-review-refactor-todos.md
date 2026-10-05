@@ -6287,3 +6287,7 @@ context 操作补充最小跨职责 contract 说明，目标 compileall、Ruff�
 2026-10-05 PRE-002 MIR host-contract audit normalization：统一 array/tuple/assignment/call/EH/static-condition/iterator
 fragment 的 pyright 原因说明并修正超长行，目标 coding-standard 相关模块 0 findings、目标 BasedPyright 全绿，相关回归
 `322 passed / 65 subtests`，提交 `020d9a0d`。其余 MIR warning、lowering session 和 composition-root 解耦仍列为未完成。
+
+2026-10-05 PRE-002 compiler coding-standard closure：补齐 list membership block setter contract 并拆分 HIR pointer error
+message，目标 compiler scope coding-standard `613 modules / 0 findings`，相关回归 `153 passed / 55 subtests`，提交
+`fe2fa0e1`。全仓 BasedPyright、lowering session 和 composition-root 解耦仍列为未完成。
