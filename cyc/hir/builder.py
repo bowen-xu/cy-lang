@@ -10,7 +10,7 @@ rules from ``Cy.g4`` into HIR declarations/expressions. Semantic meaning is
 completed later by ``NameResolver`` and ``TypeInferrer``.
 """
 
-from typing import TYPE_CHECKING, Protocol, cast
+from typing import TYPE_CHECKING, Protocol, cast, override
 
 from antlr4 import ParserRuleContext
 from antlr4.tree.Tree import TerminalNode
@@ -47,12 +47,12 @@ if TYPE_CHECKING:
     class _CyVisitorBase:
         """静态 visitor 最小表面，避免生成 visitor 的 None stub 污染 builder。"""
 
-        def visit(self, tree: ParserRuleContext) -> HirNode | None:
+        def visit(self, _tree: ParserRuleContext) -> HirNode | None:
             """访问单个 CST 节点。"""
 
             ...
 
-        def visitChildren(self, node: ParserRuleContext) -> HirNode | None:
+        def visitChildren(self, _node: ParserRuleContext) -> HirNode | None:
             """访问 CST 节点的直接子节点。"""
 
             ...
@@ -124,6 +124,10 @@ class HirBuilder(
     and synthetic ``main`` creation for top-level executable statements.
     """
 
+    module_name: str
+    _lambda_counter: int
+    _lambda_prefix: str
+
     def __init__(self, module_name: str = "main") -> None:
         self.module_name = module_name
         self._lambda_counter = 0
@@ -157,6 +161,7 @@ class HirBuilder(
         token = self._name(ctx, index)
         return _text(token) if token else "?"
 
+    @override
     def _names(self, ctx: ParserRuleContext) -> list[TerminalNode]:
         """Get all NAME tokens."""
         try:
@@ -165,6 +170,7 @@ class HirBuilder(
             return []
         return result if isinstance(result, list) else []
 
+    @override
     def _expr_list(self, ctx: ParserRuleContext) -> list[ParserRuleContext]:
         """Get list of expr() contexts."""
         try:
@@ -227,8 +233,7 @@ class HirBuilder(
                     is_main = isinstance(node, HirFunction) and node.name == "main"
                     if top_level_body:
                         raise ValueError(
-                            "Module declarations cannot appear after top-level "
-                            "executable statements"
+                            "Module declarations cannot appear after top-level executable statements"
                         )
                     if is_main:
                         if seen_main:
@@ -236,8 +241,6 @@ class HirBuilder(
                         seen_main = True
                     elif seen_main:
                         raise ValueError("Module declarations cannot appear after main")
-                    if not isinstance(node, HirNode):
-                        raise TypeError(f"top-level visitor returned {node!r}")
                     module.declarations.append(node)
                     module.body.append(node)
         if top_level_body:
@@ -400,6 +403,7 @@ class HirBuilder(
     # Functions
     # ============================================================
 
+    @override
     def visitFunc_def(self, ctx: CyParser.Func_defContext) -> HirFunction:
         """构造函数声明及其 decorator、泛型和参数。"""
 

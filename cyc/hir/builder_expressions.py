@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
-from typing import Protocol, TypeVar, cast
+from typing import Protocol, TypeVar, cast, override
 
 from antlr4 import ParserRuleContext
 
@@ -100,6 +100,8 @@ class ExpressionBuilderMixin(
     ReferenceExpressionBuilderMixin,
 ):
     """Build HIR expression nodes from ANTLR expression contexts."""
+
+    _lambda_counter: int
 
     @staticmethod
     def _required_context(ctx: _T | None, context: str) -> _T:
@@ -432,6 +434,7 @@ class ExpressionBuilderMixin(
             return HirAttr(obj=obj, name=_text(attr_trailer.NAME()))
         return obj
 
+    @override
     def _visit_arglist(
         self,
         ctx: CyParser.ArglistContext | None,
@@ -477,6 +480,7 @@ class ExpressionBuilderMixin(
             kw_unpack_args=arglist.kw_unpack_args,
         )
 
+    @override
     def _reject_kw_unpack(self, arglist: HirArgList, context: str) -> None:
         if arglist.kw_unpack_args:
             raise ValueError(f"{context} does not accept ** keyword unpacking")
@@ -501,6 +505,7 @@ class ExpressionBuilderMixin(
         start, stop, step = parts
         return HirSubscript(obj=obj, index=HirSlice(start=start, stop=stop, step=step))
 
+    @override
     def visitAssignment(self, ctx: CyParser.AssignmentContext) -> HirAssign:
         """构造普通或解构赋值。"""
 
@@ -512,6 +517,7 @@ class ExpressionBuilderMixin(
             return HirAssign(target=HirTupleLiteral(elements=targets), value=value)
         return HirAssign(target=targets[0], value=value)
 
+    @override
     def visitTyped_assignment(
         self,
         ctx: CyParser.Typed_assignmentContext,

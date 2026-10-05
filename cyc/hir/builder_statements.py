@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Protocol, TypeGuard, TypeVar, cast
+from typing import TYPE_CHECKING, Protocol, TypeGuard, TypeVar, cast, override
 
 from antlr4 import ParserRuleContext
 
@@ -60,7 +60,7 @@ class _ElsePlaceholder:
     """Temporary node for else block during if/elif/else merging."""
 
     def __init__(self, else_body: list[HirStatement]) -> None:
-        self.else_body = else_body
+        self.else_body: list[HirStatement] = else_body
 
 
 def _is_else_stmt(node: object) -> TypeGuard[_ElsePlaceholder]:
@@ -126,16 +126,13 @@ class StatementBuilderMixin(_StatementBuilderHostBase):
 
     def visitSuite(self, ctx: CyParser.SuiteContext) -> list[HirStatement]:
         """Suite is: (stmt | NEWLINE)*."""
-        if not ctx:
-            return []
-
-        stmts = []
+        stmts: list[HirStatement] = []
         for child in ctx.getChildren():
             if type(child).__name__ != "StmtContext":
                 continue
             node = self.visit(cast(ParserRuleContext, child))
             if node is not None:
-                stmts.append(node)
+                stmts.append(cast(HirStatement, node))
         return stmts
 
     def visitStmt(self, ctx: CyParser.StmtContext) -> HirNode | None:
@@ -465,6 +462,7 @@ class StatementBuilderMixin(_StatementBuilderHostBase):
 
         return _ElsePlaceholder(else_body=self._visit_block(ctx.block()))
 
+    @override
     def visitLiteral(self, ctx: CyParser.LiteralContext) -> HirLiteral:
         """构造 primitive 字面量。"""
 
@@ -524,6 +522,7 @@ class StatementBuilderMixin(_StatementBuilderHostBase):
             i += 1
         return "".join(decoded)
 
+    @override
     def visitList_literal(self, ctx: CyParser.List_literalContext) -> HirListLiteral:
         """构造列表字面量。"""
 
@@ -534,6 +533,7 @@ class StatementBuilderMixin(_StatementBuilderHostBase):
             ]
         )
 
+    @override
     def visitTuple_literal(self, ctx: CyParser.Tuple_literalContext) -> HirTupleLiteral:
         """构造元组字面量。"""
 

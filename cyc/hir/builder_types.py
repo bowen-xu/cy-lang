@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import TYPE_CHECKING, Protocol, cast
+from typing import TYPE_CHECKING, Protocol, cast, override
 
 from cyc.grammar.antlr.CyParser import CyParser
 from cyc.hir.nodes import (
@@ -79,6 +79,7 @@ class TypeBuilderMixin(_TypeBuilderHostBase):
             raise ValueError("type expression is missing a required argument")
         return type_exprs[index]
 
+    @override
     def _visit_type(
         self,
         ctx: CyParser.Type_exprContext
