@@ -222,7 +222,7 @@ class ContainerSliceCleanupCodegenMixin(  # pyright: ignore[reportImplicitAbstra
             current_func, "list_slice_dtor_stepped"
         )
         done_block = self._append_basic_block(current_func, "list_slice_dtor_done")
-        self._cbranch(is_step_one, contiguous_block, stepped_block)
+        _ = self._cbranch(is_step_one, contiguous_block, stepped_block)
 
         self._position_at_end(contiguous_block)
         start_gt_stop = self._icmp_signed(
@@ -245,7 +245,7 @@ class ContainerSliceCleanupCodegenMixin(  # pyright: ignore[reportImplicitAbstra
             "list_slice_dtor_contig",
         )
         if not self._block_is_terminated():
-            self._branch(done_block)
+            _ = self._branch(done_block)
 
         self._position_at_end(stepped_block)
         is_step_positive = self._icmp_signed(
@@ -256,7 +256,7 @@ class ContainerSliceCleanupCodegenMixin(  # pyright: ignore[reportImplicitAbstra
         step_done_block = self._append_basic_block(
             current_func, "list_slice_dtor_step_done"
         )
-        self._cbranch(is_step_positive, pos_block, neg_block)
+        _ = self._cbranch(is_step_positive, pos_block, neg_block)
 
         self._position_at_end(pos_block)
         self._emit_slice_dtor_index_loop(
@@ -271,7 +271,7 @@ class ContainerSliceCleanupCodegenMixin(  # pyright: ignore[reportImplicitAbstra
             compare_op="<",
         )
         if not self._block_is_terminated():
-            self._branch(step_done_block)
+            _ = self._branch(step_done_block)
 
         self._position_at_end(neg_block)
         self._emit_slice_dtor_index_loop(
@@ -286,10 +286,10 @@ class ContainerSliceCleanupCodegenMixin(  # pyright: ignore[reportImplicitAbstra
             compare_op=">",
         )
         if not self._block_is_terminated():
-            self._branch(step_done_block)
+            _ = self._branch(step_done_block)
 
         self._position_at_end(step_done_block)
-        self._branch(done_block)
+        _ = self._branch(done_block)
         self._position_at_end(done_block)
 
     def _emit_normalized_slice_bounds(
@@ -392,13 +392,13 @@ class ContainerSliceCleanupCodegenMixin(  # pyright: ignore[reportImplicitAbstra
         body_block = self._append_basic_block(current_func, f"{name}_body")
         done_block = self._append_basic_block(current_func, f"{name}_done")
         idx_slot = self._alloca(self._int64, name=f"{name}_idx")
-        self._store(start, idx_slot)
-        self._branch(cond_block)
+        _ = self._store(start, idx_slot)
+        _ = self._branch(cond_block)
 
         self._position_at_end(cond_block)
         idx = self._load(idx_slot, name=f"{name}_idx_value")
         has_next = self._icmp_signed(compare_op, idx, stop, name=f"{name}_has_next")
-        self._cbranch(has_next, body_block, done_block)
+        _ = self._cbranch(has_next, body_block, done_block)
 
         self._position_at_end(body_block)
         raw = self._call(get_fn, [list_ptr, idx], name=f"{name}_elem_raw")
@@ -407,9 +407,9 @@ class ContainerSliceCleanupCodegenMixin(  # pyright: ignore[reportImplicitAbstra
         dtor_arg = raw if dtor_arg_type == self._ptr_to(self._int8) else elem_ptr
         if dtor_arg.type != dtor_arg_type:
             dtor_arg = self._coerce_value_to_type(dtor_arg, dtor_arg_type)
-        self._call(dtor, [dtor_arg])
+        _ = self._call(dtor, [dtor_arg])
         next_idx = self._add(idx, step, name=f"{name}_next_idx")
-        self._store(next_idx, idx_slot)
-        self._branch(cond_block)
+        _ = self._store(next_idx, idx_slot)
+        _ = self._branch(cond_block)
 
         self._position_at_end(done_block)
