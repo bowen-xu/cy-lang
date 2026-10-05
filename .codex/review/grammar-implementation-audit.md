@@ -4326,3 +4326,10 @@ unary effect、typeof comparison、variant payload 与 cast target 的期望类�
 `_build_specialized_function`，主特化入口降至 28 行；type-parameter binding、default bound 和所有权元数据顺序保持不变。
 目标静态检查全绿，精准回归 `150 passed / 225 subtests`、完整 TypeFlow `2129 passed / 383 subtests`，提交 `c75ea0b2`。
 TypeFlow 剩余 summary/builtin 大方法和三大 composition root 仍未全部收口。
+### 2026-10-05 PRE-010 TypeFlow callable invoke effects
+
+callable-id/lambda invoke 的候选遍历、参数补全、specialization、summary effects 与 missing-definition 判断已隔离为
+`_apply_callable_id_invoke_effects`；原入口保留 type-object/unknown 分支、mixed join、callable-storage fallback 和
+最终 join，行为、payload ownership 与调用边界保持不变。目标静态检查全绿，精准回归 `295 passed / 234 subtests`，
+完整 TypeFlow `2129 passed / 383 subtests`，提交 `89b7f689`。该批次不代表剩余 TypeFlow 大方法或 composition-root
+解耦已完成。

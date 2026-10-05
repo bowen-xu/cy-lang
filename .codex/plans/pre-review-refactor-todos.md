@@ -6195,3 +6195,8 @@ assignability 语义。compileall、Ruff、目标 BasedPyright 无新增错误�
 lazy effect advancement、动态 tail 与 iterator replacement 行为。compileall、Ruff、BasedPyright `0 errors / 0 warnings /
 0 notes` 与完整 TypeFlow `2129 passed / 383 subtests` 通过；PRE-010 summary/builtin 剩余大方法和 composition-root
 解耦仍未完成。
+2026-10-05 PRE-010 TypeFlow callable invoke effects：将 callable-id/lambda specialization、参数补全、summary effect
+应用与缺失定义判断迁为 `_apply_callable_id_invoke_effects`，通用入口保留 type-object、unknown external、mixed
+type-object join、callable-storage fallback 和最终环境合并顺序。compileall、Ruff、BasedPyright `0 errors / 0 warnings /
+0 notes`，精准回归 `295 passed / 234 subtests`，完整 TypeFlow `2129 passed / 383 subtests`，提交 `89b7f689`。
+PRE-010 其余 summary/builtin 大方法、三大 composition root 解耦和 PRE-013 最终门禁仍未完成。

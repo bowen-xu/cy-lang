@@ -3692,3 +3692,10 @@ primitive builtin dispatcher 已将 `range` 参数校验/静态构造与 `len` �
 `_infer_call` 降至 77 行；保持其他 builtin 顺序、unknown external fallback 和错误边界。目标 compileall、Ruff、
 BasedPyright `0 errors / 0 warnings / 0 notes`，精准回归 `488 passed / 113 subtests`，完整 TypeFlow `2129 passed /
 383 subtests`，提交 `af3da4a7`；summary/builtin 总项和 composition-root 解耦仍未完成。
+### 2026-10-05 PRE-010 TypeFlow callable invoke effects
+
+callable-id/lambda specialization、参数补全、summary effect 应用与缺失定义判断已迁为显式
+`_apply_callable_id_invoke_effects` 协作者；通用入口继续负责 type-object、unknown external、mixed type-object join、
+callable-storage fallback 与最终环境合并，未改变调用顺序或所有权语义。目标 compileall、Ruff、BasedPyright
+`0 errors / 0 warnings / 0 notes`，精准回归 `295 passed / 234 subtests`，完整 TypeFlow `2129 passed / 383 subtests`，
+提交 `89b7f689`；其余 summary/builtin 大方法、三大 composition root 解耦和 PRE-013 最终门禁仍未完成。
