@@ -2,9 +2,6 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
-from typing import Protocol
-
 from cyc.codegen.container_cleanup_contracts import (
     ContainerCleanupMetadata,
     ContainerFreeKeywordArguments,
@@ -14,79 +11,12 @@ from cyc.codegen.container_cleanup_contracts import (
     container_type,
 )
 from cyc.codegen.container_cleanup_host import ContainerCleanupHost
-from cyc.codegen.container_runtime_contracts import ContainerIRValueLike
 from cyc.hir.nodes import HirType
 from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.cleanup_contract import CleanupContainerKind
 from cyc.mir.ir import MirOperand
 
 __all__: list[str] = ["ContainerCleanupFreeDispatchMixin"]
-
-
-class _ContainerFreeHost(Protocol):
-    """声明 container free 分派所需的 element cleanup 与 runtime call 能力。"""
-
-    _int8: object
-
-    def _emit_list_element_dtors(
-        self,
-        list_ptr: object,
-        list_type: HirType,
-        *,
-        elem_callable_abi: str | None = None,
-        elem_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
-        elem_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
-        elem_tuple_elem_tuple_elem_callable_abis: tuple[
-            tuple[str | None, ...] | None, ...
-        ]
-        | None = None,
-        elem_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
-        elem_list_elem_callable_abi: str | None = None,
-        elem_dict_value_callable_abi: str | None = None,
-        elem_dict_value_list_elem_callable_abi: str | None = None,
-        elem_dict_value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
-        elem_dict_value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...]
-        | None = None,
-        elem_dict_value_tuple_elem_tuple_elem_callable_abis: tuple[
-            tuple[str | None, ...] | None, ...
-        ]
-        | None = None,
-        elem_dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...]
-        | None = None,
-        callable_storage_abi: CallableStorageAbi | None = None,
-    ) -> None: ...
-    def _emit_dict_value_dtors(
-        self,
-        dict_ptr: object,
-        dict_type: HirType,
-        *,
-        value_callable_abi: str | None = None,
-        value_list_elem_callable_abi: str | None = None,
-        value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
-        value_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
-        value_tuple_elem_tuple_elem_callable_abis: tuple[
-            tuple[str | None, ...] | None, ...
-        ]
-        | None = None,
-        value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
-        callable_storage_abi: CallableStorageAbi | None = None,
-    ) -> None: ...
-    def _get_global(self, name: str) -> object: ...
-    def _coerce_value_to_type(
-        self,
-        value: object,
-        target_type: object,
-        *,
-        target_unsigned: bool = False,
-    ) -> ContainerIRValueLike: ...
-    def _ptr_to(self, typ: object) -> object: ...
-    def _call(
-        self,
-        function: object,
-        args: Iterable[object],
-        *,
-        name: str = "",
-    ) -> ContainerIRValueLike: ...
 
 
 class ContainerCleanupFreeDispatchMixin:
@@ -118,7 +48,7 @@ class ContainerCleanupFreeDispatchMixin:
         return container_free_keyword_arguments(metadata)
 
     def _emit_container_free_value(
-        self: _ContainerFreeHost,
+        self: ContainerCleanupHost,
         ptr: object,
         kind: CleanupContainerKind,
         container_type: HirType,
