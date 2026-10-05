@@ -4511,3 +4511,7 @@ Protocol 并清除 5 条 protected-use warning；compileall、Ruff、BasedPyrigh
 2026-10-05 PRE-002 cleanup destructor host contract：外部 class destructor helper 直接使用既有 host contract，删除
 重复局部 Protocol 并清除 7 条 protected-use warning；compileall、Ruff、BasedPyright `0/0/0`，cleanup/container 回归
 `16 passed / 33 subtests`，提交 `a1689687`。
+
+2026-10-05 PRE-002 set codegen result-consumption boundary：显式消费 5 个 set binding helper 返回值，清除同数
+`reportUnusedCallResult`；compileall、Ruff、BasedPyright `0/0/0`，set structure 回归 `6 passed / 6 subtests`，提交
+`724aef77`。
