@@ -199,15 +199,42 @@ class SequenceAssignment:
         value: AbstractValue,
         env: TypeEnv | None,
     ) -> bool:
-        is_builtin_indexable_type = self._is_builtin_indexable_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        is_ref_like_type = self._is_ref_like_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        read_ref_like_value = self._read_ref_like_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        sequence_setitem_may_raise_stop_iteration = self._sequence_setitem_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        value_may_support_index_access = self._value_may_support_index_access  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        dispatch_classes_for_type = self._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        lookup_methods = self._lookup_methods  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        prepare_method_call = self._prepare_method_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        function_may_raise_stop_iteration = self._function_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        is_builtin_indexable_type = (
+            # 跨职责 host contract。
+            self._is_builtin_indexable_type  # pyright: ignore[reportPrivateUsage]
+        )
+        is_ref_like_type = (
+            # 跨职责 host contract。
+            self._is_ref_like_type  # pyright: ignore[reportPrivateUsage]
+        )
+        read_ref_like_value = (
+            # 跨职责 host contract。
+            self._read_ref_like_value  # pyright: ignore[reportPrivateUsage]
+        )
+        sequence_setitem_may_raise_stop_iteration = (
+            # 跨职责 host contract。
+            self._sequence_setitem_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
+        )
+        value_may_support_index_access = (
+            # 跨职责 host contract。
+            self._value_may_support_index_access  # pyright: ignore[reportPrivateUsage]
+        )
+        dispatch_classes_for_type = (
+            # 跨职责 host contract。
+            self._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage]
+        )
+        lookup_methods = (
+            # 跨职责 host contract。
+            self._lookup_methods  # pyright: ignore[reportPrivateUsage]
+        )
+        prepare_method_call = (
+            # 跨职责 host contract。
+            self._prepare_method_call  # pyright: ignore[reportPrivateUsage]
+        )
+        function_may_raise_stop_iteration = (
+            # 跨职责 host contract。
+            self._function_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
+        )
         if receiver.type_set.is_top:
             return True
         current = env or TypeEnv()
@@ -276,16 +303,46 @@ class SequenceAssignment:
         value: AbstractValue,
         env: TypeEnv,
     ) -> TypeEnv:
-        apply_unknown_external_call_effects = self._apply_unknown_external_call_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        is_builtin_indexable_type = self._is_builtin_indexable_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        is_ref_like_type = self._is_ref_like_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        read_ref_like_value = self._read_ref_like_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_sequence_setitem_effects = self._apply_sequence_setitem_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        dispatch_classes_for_type = self._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        lookup_methods = self._lookup_methods  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        prepare_method_call = self._prepare_method_call  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_prepared_protocol_method_effects = self._apply_prepared_protocol_method_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        assign_sequence_getitem_ref_return = self._assign_sequence_getitem_ref_return  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        apply_unknown_external_call_effects = (
+            # 跨职责 host contract。
+            self._apply_unknown_external_call_effects  # pyright: ignore[reportPrivateUsage]
+        )
+        is_builtin_indexable_type = (
+            # 跨职责 host contract。
+            self._is_builtin_indexable_type  # pyright: ignore[reportPrivateUsage]
+        )
+        is_ref_like_type = (
+            # 跨职责 host contract。
+            self._is_ref_like_type  # pyright: ignore[reportPrivateUsage]
+        )
+        read_ref_like_value = (
+            # 跨职责 host contract。
+            self._read_ref_like_value  # pyright: ignore[reportPrivateUsage]
+        )
+        apply_sequence_setitem_effects = (
+            # 跨职责 host contract。
+            self._apply_sequence_setitem_effects  # pyright: ignore[reportPrivateUsage]
+        )
+        dispatch_classes_for_type = (
+            # 跨职责 host contract。
+            self._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage]
+        )
+        lookup_methods = (
+            # 跨职责 host contract。
+            self._lookup_methods  # pyright: ignore[reportPrivateUsage]
+        )
+        prepare_method_call = (
+            # 跨职责 host contract。
+            self._prepare_method_call  # pyright: ignore[reportPrivateUsage]
+        )
+        apply_prepared_protocol_method_effects = (
+            # 跨职责 host contract。
+            self._apply_prepared_protocol_method_effects  # pyright: ignore[reportPrivateUsage]
+        )
+        assign_sequence_getitem_ref_return = (
+            # 跨职责 host contract。
+            self._assign_sequence_getitem_ref_return  # pyright: ignore[reportPrivateUsage]
+        )
         if receiver.type_set.is_top:
             current = env.invalidate_value_fields(receiver, preserve_possible=True)
             if self.policy.unknown_external_calls == "allow":
@@ -335,14 +392,38 @@ class SequenceAssignment:
         *,
         materialization_site: str,
     ) -> TypeEnv:
-        arg_storage_signature = self._arg_storage_signature  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        solve_prepared_method_summary = self._solve_prepared_method_summary  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        materialize_summary_return = self._materialize_summary_return  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        writable_ref_value_type_set = self._writable_ref_value_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        assign_lvalue_expr_value = self._assign_lvalue_expr_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        assign_mapped_summary_lvalue_target = self._assign_mapped_summary_lvalue_target  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        assign_known_ref_value = self._assign_known_ref_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        summaries = self._summaries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        arg_storage_signature = (
+            # 跨职责 host contract。
+            self._arg_storage_signature  # pyright: ignore[reportPrivateUsage]
+        )
+        solve_prepared_method_summary = (
+            # 跨职责 host contract。
+            self._solve_prepared_method_summary  # pyright: ignore[reportPrivateUsage]
+        )
+        materialize_summary_return = (
+            # 跨职责 host contract。
+            self._materialize_summary_return  # pyright: ignore[reportPrivateUsage]
+        )
+        writable_ref_value_type_set = (
+            # 跨职责 host contract。
+            self._writable_ref_value_type_set  # pyright: ignore[reportPrivateUsage]
+        )
+        assign_lvalue_expr_value = (
+            # 跨职责 host contract。
+            self._assign_lvalue_expr_value  # pyright: ignore[reportPrivateUsage]
+        )
+        assign_mapped_summary_lvalue_target = (
+            # 跨职责 host contract。
+            self._assign_mapped_summary_lvalue_target  # pyright: ignore[reportPrivateUsage]
+        )
+        assign_known_ref_value = (
+            # 跨职责 host contract。
+            self._assign_known_ref_value  # pyright: ignore[reportPrivateUsage]
+        )
+        summaries = (
+            # 跨职责 host contract。
+            self._summaries  # pyright: ignore[reportPrivateUsage]
+        )
         key = FunctionKey(
             name=f"{class_def.name}.{method.name}",
             arg_storage_types=arg_storage_signature(call_args),
@@ -399,11 +480,26 @@ class SequenceAssignment:
         value: AbstractValue,
         env: TypeEnv,
     ) -> TypeEnv:
-        mapped_summary_lvalue_owner_expr = self._mapped_summary_lvalue_owner_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        assign_field_value = self._assign_field_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        assign_index_value = self._assign_index_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        mapped_summary_dynamic_index_value = self._mapped_summary_dynamic_index_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        clear_static_container_facts = self._clear_static_container_facts  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        mapped_summary_lvalue_owner_expr = (
+            # 跨职责 host contract。
+            self._mapped_summary_lvalue_owner_expr  # pyright: ignore[reportPrivateUsage]
+        )
+        assign_field_value = (
+            # 跨职责 host contract。
+            self._assign_field_value  # pyright: ignore[reportPrivateUsage]
+        )
+        assign_index_value = (
+            # 跨职责 host contract。
+            self._assign_index_value  # pyright: ignore[reportPrivateUsage]
+        )
+        mapped_summary_dynamic_index_value = (
+            # 跨职责 host contract。
+            self._mapped_summary_dynamic_index_value  # pyright: ignore[reportPrivateUsage]
+        )
+        clear_static_container_facts = (
+            # 跨职责 host contract。
+            self._clear_static_container_facts  # pyright: ignore[reportPrivateUsage]
+        )
         target_items = target
         if not target_items:
             return env
@@ -476,7 +572,10 @@ class SequenceAssignment:
     def _mapped_summary_lvalue_owner_expr(
         self: _SequenceAssignmentHost, owner: object, param_exprs: dict[str, Expr]
     ) -> Expr | None:
-        mapped_summary_lvalue_owner_expr = self._mapped_summary_lvalue_owner_expr  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        mapped_summary_lvalue_owner_expr = (
+            # 跨职责 host contract。
+            self._mapped_summary_lvalue_owner_expr  # pyright: ignore[reportPrivateUsage]
+        )
         if isinstance(owner, str):
             return param_exprs.get(owner)
         if not isinstance(owner, tuple) or not owner:
@@ -494,10 +593,22 @@ class SequenceAssignment:
     def _assign_lvalue_expr_value(
         self: _SequenceAssignmentHost, target: Expr, value: AbstractValue, env: TypeEnv
     ) -> TypeEnv:
-        check_assignable = self._check_assignable  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        assign_field_value = self._assign_field_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        assign_index_value = self._assign_index_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        assign_ref_value = self._assign_ref_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        check_assignable = (
+            # 跨职责 host contract。
+            self._check_assignable  # pyright: ignore[reportPrivateUsage]
+        )
+        assign_field_value = (
+            # 跨职责 host contract。
+            self._assign_field_value  # pyright: ignore[reportPrivateUsage]
+        )
+        assign_index_value = (
+            # 跨职责 host contract。
+            self._assign_index_value  # pyright: ignore[reportPrivateUsage]
+        )
+        assign_ref_value = (
+            # 跨职责 host contract。
+            self._assign_ref_value  # pyright: ignore[reportPrivateUsage]
+        )
         if isinstance(target, Name):
             existing = env.lookup(target.name)
             if existing is not None and existing.declared_type is not None:

@@ -42,10 +42,22 @@ def _apply_definite_param_field_deletes(
 ) -> TypeEnv:
     """应用 definite parameter field delete effects。"""
 
-    lookup_value_field_path = host._lookup_value_field_path  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    assign_value_field_path = host._assign_value_field_path  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    deleted_slot_value = host._deleted_slot_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    mark_region_deleted = host._mark_region_deleted  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    lookup_value_field_path = (
+        # 跨职责 host contract。
+        host._lookup_value_field_path  # pyright: ignore[reportPrivateUsage]
+    )
+    assign_value_field_path = (
+        # 跨职责 host contract。
+        host._assign_value_field_path  # pyright: ignore[reportPrivateUsage]
+    )
+    deleted_slot_value = (
+        # 跨职责 host contract。
+        host._deleted_slot_value  # pyright: ignore[reportPrivateUsage]
+    )
+    mark_region_deleted = (
+        # 跨职责 host contract。
+        host._mark_region_deleted  # pyright: ignore[reportPrivateUsage]
+    )
     for index, field_path in sorted(summary.param_field_deletes):
         if index >= len(args):
             continue
@@ -67,13 +79,34 @@ def _apply_definite_param_index_deletes(
 ) -> TypeEnv:
     """应用 definite parameter index delete effects。"""
 
-    summary_effect_index_value = host._summary_effect_index_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    existing_static_index_fact = host._existing_static_index_fact  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    update_static_index_fact = host._update_static_index_fact  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    deleted_slot_value = host._deleted_slot_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    mark_region_deleted = host._mark_region_deleted  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    summary_effect_index_is_unknown = host._summary_effect_index_is_unknown  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    mark_possible_index_values_maybe_deleted = host._mark_possible_index_values_maybe_deleted  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    summary_effect_index_value = (
+        # 跨职责 host contract。
+        host._summary_effect_index_value  # pyright: ignore[reportPrivateUsage]
+    )
+    existing_static_index_fact = (
+        # 跨职责 host contract。
+        host._existing_static_index_fact  # pyright: ignore[reportPrivateUsage]
+    )
+    update_static_index_fact = (
+        # 跨职责 host contract。
+        host._update_static_index_fact  # pyright: ignore[reportPrivateUsage]
+    )
+    deleted_slot_value = (
+        # 跨职责 host contract。
+        host._deleted_slot_value  # pyright: ignore[reportPrivateUsage]
+    )
+    mark_region_deleted = (
+        # 跨职责 host contract。
+        host._mark_region_deleted  # pyright: ignore[reportPrivateUsage]
+    )
+    summary_effect_index_is_unknown = (
+        # 跨职责 host contract。
+        host._summary_effect_index_is_unknown  # pyright: ignore[reportPrivateUsage]
+    )
+    mark_possible_index_values_maybe_deleted = (
+        # 跨职责 host contract。
+        host._mark_possible_index_values_maybe_deleted  # pyright: ignore[reportPrivateUsage]
+    )
     for index, index_value in sorted(summary.param_index_deletes, key=repr):
         if index >= len(args):
             continue
@@ -104,15 +137,42 @@ def _apply_definite_param_field_index_deletes(
 ) -> TypeEnv:
     """应用 definite parameter field-index delete effects。"""
 
-    lookup_value_field_path = host._lookup_value_field_path  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    summary_effect_index_value = host._summary_effect_index_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    existing_static_index_fact = host._existing_static_index_fact  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    indexed_receiver_value_after_assignment = host._indexed_receiver_value_after_assignment  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    deleted_slot_value = host._deleted_slot_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    assign_value_field_path = host._assign_value_field_path  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    mark_region_deleted = host._mark_region_deleted  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    summary_effect_index_is_unknown = host._summary_effect_index_is_unknown  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    mark_possible_index_values_maybe_deleted = host._mark_possible_index_values_maybe_deleted  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    lookup_value_field_path = (
+        # 跨职责 host contract。
+        host._lookup_value_field_path  # pyright: ignore[reportPrivateUsage]
+    )
+    summary_effect_index_value = (
+        # 跨职责 host contract。
+        host._summary_effect_index_value  # pyright: ignore[reportPrivateUsage]
+    )
+    existing_static_index_fact = (
+        # 跨职责 host contract。
+        host._existing_static_index_fact  # pyright: ignore[reportPrivateUsage]
+    )
+    indexed_receiver_value_after_assignment = (
+        # 跨职责 host contract。
+        host._indexed_receiver_value_after_assignment  # pyright: ignore[reportPrivateUsage]
+    )
+    deleted_slot_value = (
+        # 跨职责 host contract。
+        host._deleted_slot_value  # pyright: ignore[reportPrivateUsage]
+    )
+    assign_value_field_path = (
+        # 跨职责 host contract。
+        host._assign_value_field_path  # pyright: ignore[reportPrivateUsage]
+    )
+    mark_region_deleted = (
+        # 跨职责 host contract。
+        host._mark_region_deleted  # pyright: ignore[reportPrivateUsage]
+    )
+    summary_effect_index_is_unknown = (
+        # 跨职责 host contract。
+        host._summary_effect_index_is_unknown  # pyright: ignore[reportPrivateUsage]
+    )
+    mark_possible_index_values_maybe_deleted = (
+        # 跨职责 host contract。
+        host._mark_possible_index_values_maybe_deleted  # pyright: ignore[reportPrivateUsage]
+    )
     for index, field_path, index_value in sorted(summary.param_field_index_deletes, key=repr):
         if index >= len(args):
             continue
@@ -145,17 +205,38 @@ def _apply_definite_param_index_field_deletes(
 ) -> TypeEnv:
     """应用 definite parameter index-field delete effects。"""
 
-    summary_effect_index_value = host._summary_effect_index_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    existing_static_index_fact = host._existing_static_index_fact  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    summary_effect_index_is_unknown = host._summary_effect_index_is_unknown  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    summary_effect_index_value = (
+        # 跨职责 host contract。
+        host._summary_effect_index_value  # pyright: ignore[reportPrivateUsage]
+    )
+    existing_static_index_fact = (
+        # 跨职责 host contract。
+        host._existing_static_index_fact  # pyright: ignore[reportPrivateUsage]
+    )
+    summary_effect_index_is_unknown = (
+        # 跨职责 host contract。
+        host._summary_effect_index_is_unknown  # pyright: ignore[reportPrivateUsage]
+    )
     mark_possible_index_field_values_maybe_deleted = (
         # 跨职责 host contract。
         host._mark_possible_index_field_values_maybe_deleted  # pyright: ignore[reportPrivateUsage]
     )
-    lookup_value_field_path = host._lookup_value_field_path  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    assign_value_field_path = host._assign_value_field_path  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    deleted_slot_value = host._deleted_slot_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    mark_region_deleted = host._mark_region_deleted  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    lookup_value_field_path = (
+        # 跨职责 host contract。
+        host._lookup_value_field_path  # pyright: ignore[reportPrivateUsage]
+    )
+    assign_value_field_path = (
+        # 跨职责 host contract。
+        host._assign_value_field_path  # pyright: ignore[reportPrivateUsage]
+    )
+    deleted_slot_value = (
+        # 跨职责 host contract。
+        host._deleted_slot_value  # pyright: ignore[reportPrivateUsage]
+    )
+    mark_region_deleted = (
+        # 跨职责 host contract。
+        host._mark_region_deleted  # pyright: ignore[reportPrivateUsage]
+    )
     for index, index_value, field_path in sorted(summary.param_index_field_deletes, key=repr):
         if index >= len(args):
             continue
@@ -189,17 +270,38 @@ def _apply_definite_param_field_index_field_deletes(
 ) -> TypeEnv:
     """应用 definite parameter field-index-field delete effects。"""
 
-    lookup_value_field_path = host._lookup_value_field_path  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    summary_effect_index_value = host._summary_effect_index_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    existing_static_index_fact = host._existing_static_index_fact  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    summary_effect_index_is_unknown = host._summary_effect_index_is_unknown  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    lookup_value_field_path = (
+        # 跨职责 host contract。
+        host._lookup_value_field_path  # pyright: ignore[reportPrivateUsage]
+    )
+    summary_effect_index_value = (
+        # 跨职责 host contract。
+        host._summary_effect_index_value  # pyright: ignore[reportPrivateUsage]
+    )
+    existing_static_index_fact = (
+        # 跨职责 host contract。
+        host._existing_static_index_fact  # pyright: ignore[reportPrivateUsage]
+    )
+    summary_effect_index_is_unknown = (
+        # 跨职责 host contract。
+        host._summary_effect_index_is_unknown  # pyright: ignore[reportPrivateUsage]
+    )
     mark_possible_index_field_values_maybe_deleted = (
         # 跨职责 host contract。
         host._mark_possible_index_field_values_maybe_deleted  # pyright: ignore[reportPrivateUsage]
     )
-    deleted_slot_value = host._deleted_slot_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    assign_value_field_path = host._assign_value_field_path  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    mark_region_deleted = host._mark_region_deleted  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    deleted_slot_value = (
+        # 跨职责 host contract。
+        host._deleted_slot_value  # pyright: ignore[reportPrivateUsage]
+    )
+    assign_value_field_path = (
+        # 跨职责 host contract。
+        host._assign_value_field_path  # pyright: ignore[reportPrivateUsage]
+    )
+    mark_region_deleted = (
+        # 跨职责 host contract。
+        host._mark_region_deleted  # pyright: ignore[reportPrivateUsage]
+    )
     for index, container_path, index_value, field_path in sorted(
         summary.param_field_index_field_deletes, key=repr
     ):
@@ -285,11 +387,26 @@ def apply_summary_maybe_deletes(
     lookup_env: TypeEnv,
 ) -> TypeEnv:
     """应用 summary 的 maybe-deleted field/index facts。"""
-    lookup_value_field_path = host._lookup_value_field_path  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    summary_effect_index_value = host._summary_effect_index_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    existing_static_index_fact = host._existing_static_index_fact  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    summary_effect_index_is_unknown = host._summary_effect_index_is_unknown  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    mark_possible_index_values_maybe_deleted = host._mark_possible_index_values_maybe_deleted  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    lookup_value_field_path = (
+        # 跨职责 host contract。
+        host._lookup_value_field_path  # pyright: ignore[reportPrivateUsage]
+    )
+    summary_effect_index_value = (
+        # 跨职责 host contract。
+        host._summary_effect_index_value  # pyright: ignore[reportPrivateUsage]
+    )
+    existing_static_index_fact = (
+        # 跨职责 host contract。
+        host._existing_static_index_fact  # pyright: ignore[reportPrivateUsage]
+    )
+    summary_effect_index_is_unknown = (
+        # 跨职责 host contract。
+        host._summary_effect_index_is_unknown  # pyright: ignore[reportPrivateUsage]
+    )
+    mark_possible_index_values_maybe_deleted = (
+        # 跨职责 host contract。
+        host._mark_possible_index_values_maybe_deleted  # pyright: ignore[reportPrivateUsage]
+    )
     mark_possible_index_field_values_maybe_deleted = (
         # 跨职责 host contract。
         host._mark_possible_index_field_values_maybe_deleted  # pyright: ignore[reportPrivateUsage]

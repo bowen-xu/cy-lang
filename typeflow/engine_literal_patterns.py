@@ -70,10 +70,22 @@ class LiteralPatterns:
         env: TypeEnv,
         op: str,
     ) -> tuple[TypeEnv, TypeEnv] | None:
-        deref_value = self._deref_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        bool_equality = self._bool_literal_equality_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        refine_deref = self._refine_deref_access_env  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        singleton = self._is_singleton_literal_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        deref_value = (
+            # 跨职责 host contract。
+            self._deref_value  # pyright: ignore[reportPrivateUsage]
+        )
+        bool_equality = (
+            # 跨职责 host contract。
+            self._bool_literal_equality_const  # pyright: ignore[reportPrivateUsage]
+        )
+        refine_deref = (
+            # 跨职责 host contract。
+            self._refine_deref_access_env  # pyright: ignore[reportPrivateUsage]
+        )
+        singleton = (
+            # 跨职责 host contract。
+            self._is_singleton_literal_type_set  # pyright: ignore[reportPrivateUsage]
+        )
         literal_value = self.infer_expr(literal_expr, env)
         if (
             literal_value.const_value is UNKNOWN_CONST
@@ -126,10 +138,22 @@ class LiteralPatterns:
         env: TypeEnv,
         op: str,
     ) -> tuple[TypeEnv, TypeEnv] | None:
-        field_access = self._field_access_with_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        bool_equality = self._bool_literal_equality_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        refine_field = self._refine_field_access_env  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        singleton = self._is_singleton_literal_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        field_access = (
+            # 跨职责 host contract。
+            self._field_access_with_value  # pyright: ignore[reportPrivateUsage]
+        )
+        bool_equality = (
+            # 跨职责 host contract。
+            self._bool_literal_equality_const  # pyright: ignore[reportPrivateUsage]
+        )
+        refine_field = (
+            # 跨职责 host contract。
+            self._refine_field_access_env  # pyright: ignore[reportPrivateUsage]
+        )
+        singleton = (
+            # 跨职责 host contract。
+            self._is_singleton_literal_type_set  # pyright: ignore[reportPrivateUsage]
+        )
         literal_value = self.infer_expr(literal_expr, env)
         if (
             literal_value.const_value is UNKNOWN_CONST
@@ -182,11 +206,26 @@ class LiteralPatterns:
         env: TypeEnv,
         op: str,
     ) -> tuple[TypeEnv, TypeEnv] | None:
-        index_receiver = self._index_refinement_receiver  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        index_access = self._index_access_with_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        bool_equality = self._bool_literal_equality_const  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        refine_index = self._refine_static_index_access_env  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        singleton = self._is_singleton_literal_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        index_receiver = (
+            # 跨职责 host contract。
+            self._index_refinement_receiver  # pyright: ignore[reportPrivateUsage]
+        )
+        index_access = (
+            # 跨职责 host contract。
+            self._index_access_with_values  # pyright: ignore[reportPrivateUsage]
+        )
+        bool_equality = (
+            # 跨职责 host contract。
+            self._bool_literal_equality_const  # pyright: ignore[reportPrivateUsage]
+        )
+        refine_index = (
+            # 跨职责 host contract。
+            self._refine_static_index_access_env  # pyright: ignore[reportPrivateUsage]
+        )
+        singleton = (
+            # 跨职责 host contract。
+            self._is_singleton_literal_type_set  # pyright: ignore[reportPrivateUsage]
+        )
         receiver_expr, receiver = index_receiver(expr.receiver, env)
         if receiver_expr is None or receiver is None:
             return None
@@ -243,11 +282,26 @@ class LiteralPatterns:
         expr: LiteralPatternMatch,
         env: TypeEnv,
     ) -> tuple[TypeEnv, TypeEnv] | None:
-        refine_deref_condition = self._refine_literal_pattern_deref_condition  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        refine_field_condition = self._refine_literal_pattern_field_access_condition  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        refine_index_condition = self._refine_literal_pattern_index_access_condition  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        refined_sets = self._literal_pattern_refined_type_sets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        refine_binding = self._refine_binding  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refine_deref_condition = (
+            # 跨职责 host contract。
+            self._refine_literal_pattern_deref_condition  # pyright: ignore[reportPrivateUsage]
+        )
+        refine_field_condition = (
+            # 跨职责 host contract。
+            self._refine_literal_pattern_field_access_condition  # pyright: ignore[reportPrivateUsage]
+        )
+        refine_index_condition = (
+            # 跨职责 host contract。
+            self._refine_literal_pattern_index_access_condition  # pyright: ignore[reportPrivateUsage]
+        )
+        refined_sets = (
+            # 跨职责 host contract。
+            self._literal_pattern_refined_type_sets  # pyright: ignore[reportPrivateUsage]
+        )
+        refine_binding = (
+            # 跨职责 host contract。
+            self._refine_binding  # pyright: ignore[reportPrivateUsage]
+        )
         literal = self.infer_expr(expr.literal, env)
         if isinstance(expr.subject, Deref):
             return refine_deref_condition(expr.subject, literal, env)
@@ -277,9 +331,18 @@ class LiteralPatterns:
         literal: AbstractValue,
         env: TypeEnv,
     ) -> tuple[TypeEnv, TypeEnv] | None:
-        deref_value = self._deref_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        refined_sets = self._literal_pattern_refined_type_sets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        refine_deref = self._refine_deref_access_env  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        deref_value = (
+            # 跨职责 host contract。
+            self._deref_value  # pyright: ignore[reportPrivateUsage]
+        )
+        refined_sets = (
+            # 跨职责 host contract。
+            self._literal_pattern_refined_type_sets  # pyright: ignore[reportPrivateUsage]
+        )
+        refine_deref = (
+            # 跨职责 host contract。
+            self._refine_deref_access_env  # pyright: ignore[reportPrivateUsage]
+        )
         ref_value = self.infer_expr(expr.ref, env)
         current = deref_value(ref_value, env)
         true_set, false_set, true_const, false_const = refined_sets(current.type_set, literal)
@@ -311,9 +374,18 @@ class LiteralPatterns:
         literal: AbstractValue,
         env: TypeEnv,
     ) -> tuple[TypeEnv, TypeEnv] | None:
-        field_access = self._field_access_with_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        refined_sets = self._literal_pattern_refined_type_sets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        refine_field = self._refine_field_access_env  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        field_access = (
+            # 跨职责 host contract。
+            self._field_access_with_value  # pyright: ignore[reportPrivateUsage]
+        )
+        refined_sets = (
+            # 跨职责 host contract。
+            self._literal_pattern_refined_type_sets  # pyright: ignore[reportPrivateUsage]
+        )
+        refine_field = (
+            # 跨职责 host contract。
+            self._refine_field_access_env  # pyright: ignore[reportPrivateUsage]
+        )
         receiver = self.infer_expr(expr.receiver, env)
         current = field_access(expr, receiver, env)
         true_set, false_set, true_const, false_const = refined_sets(current.type_set, literal)
@@ -345,10 +417,22 @@ class LiteralPatterns:
         literal: AbstractValue,
         env: TypeEnv,
     ) -> tuple[TypeEnv, TypeEnv] | None:
-        index_receiver = self._index_refinement_receiver  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        index_access = self._index_access_with_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        refined_sets = self._literal_pattern_refined_type_sets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        refine_index = self._refine_static_index_access_env  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        index_receiver = (
+            # 跨职责 host contract。
+            self._index_refinement_receiver  # pyright: ignore[reportPrivateUsage]
+        )
+        index_access = (
+            # 跨职责 host contract。
+            self._index_access_with_values  # pyright: ignore[reportPrivateUsage]
+        )
+        refined_sets = (
+            # 跨职责 host contract。
+            self._literal_pattern_refined_type_sets  # pyright: ignore[reportPrivateUsage]
+        )
+        refine_index = (
+            # 跨职责 host contract。
+            self._refine_static_index_access_env  # pyright: ignore[reportPrivateUsage]
+        )
         receiver_expr, receiver = index_receiver(expr.receiver, env)
         if receiver_expr is None or receiver is None:
             return None
@@ -384,8 +468,14 @@ class LiteralPatterns:
         subject: TypeSet,
         literal: AbstractValue,
     ) -> tuple[TypeSet, TypeSet | None, object, object]:
-        matching_type_set = self._literal_pattern_matching_type_set  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        excludes_whole_type = self._literal_pattern_excludes_whole_type_on_false  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        matching_type_set = (
+            # 跨职责 host contract。
+            self._literal_pattern_matching_type_set  # pyright: ignore[reportPrivateUsage]
+        )
+        excludes_whole_type = (
+            # 跨职责 host contract。
+            self._literal_pattern_excludes_whole_type_on_false  # pyright: ignore[reportPrivateUsage]
+        )
         matching = matching_type_set(subject, literal)
         true_const = literal.const_value if isinstance(literal.const_value, bool) else UNKNOWN_CONST
         false_set: TypeSet | None = None
@@ -403,11 +493,26 @@ class LiteralPatterns:
         expr: TuplePatternMatch,
         env: TypeEnv,
     ) -> tuple[TypeEnv, TypeEnv] | None:
-        refine_deref_condition = self._refine_tuple_pattern_deref_condition  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        refine_field_condition = self._refine_tuple_pattern_field_access_condition  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        refine_index_condition = self._refine_tuple_pattern_index_access_condition  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        refined_sets = self._tuple_pattern_refined_type_sets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        refine_binding = self._refine_binding  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        refine_deref_condition = (
+            # 跨职责 host contract。
+            self._refine_tuple_pattern_deref_condition  # pyright: ignore[reportPrivateUsage]
+        )
+        refine_field_condition = (
+            # 跨职责 host contract。
+            self._refine_tuple_pattern_field_access_condition  # pyright: ignore[reportPrivateUsage]
+        )
+        refine_index_condition = (
+            # 跨职责 host contract。
+            self._refine_tuple_pattern_index_access_condition  # pyright: ignore[reportPrivateUsage]
+        )
+        refined_sets = (
+            # 跨职责 host contract。
+            self._tuple_pattern_refined_type_sets  # pyright: ignore[reportPrivateUsage]
+        )
+        refine_binding = (
+            # 跨职责 host contract。
+            self._refine_binding  # pyright: ignore[reportPrivateUsage]
+        )
         if isinstance(expr.subject, Deref):
             return refine_deref_condition(expr.subject, expr.elements, env)
         if isinstance(expr.subject, FieldAccess):
@@ -430,9 +535,18 @@ class LiteralPatterns:
         elements: tuple[MatchPattern, ...],
         env: TypeEnv,
     ) -> tuple[TypeEnv, TypeEnv] | None:
-        deref_value = self._deref_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        refined_sets = self._tuple_pattern_refined_type_sets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        refine_deref = self._refine_deref_access_env  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        deref_value = (
+            # 跨职责 host contract。
+            self._deref_value  # pyright: ignore[reportPrivateUsage]
+        )
+        refined_sets = (
+            # 跨职责 host contract。
+            self._tuple_pattern_refined_type_sets  # pyright: ignore[reportPrivateUsage]
+        )
+        refine_deref = (
+            # 跨职责 host contract。
+            self._refine_deref_access_env  # pyright: ignore[reportPrivateUsage]
+        )
         ref_value = self.infer_expr(expr.ref, env)
         current = deref_value(ref_value, env)
         true_set, false_set = refined_sets(current.type_set, elements)

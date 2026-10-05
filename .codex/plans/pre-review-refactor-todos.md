@@ -6627,3 +6627,8 @@ type-object/builtin、sequence、binary 或 callable 分派。目标模块 compi
 规范折行，并修复 21 处既有括号式 pyright 注释归属；未改变 pattern/runtime/iterator/call/effect/dispatch 分派。目标
 模块 compileall、Ruff、BasedPyright `0/0/0`，TypeFlow 全量单元 `2129 passed / 383 subtests`；全仓 strict 发现由
 `2157` 降至 `1847`。
+
+2026-10-05 PRE-001 TypeFlow effects/assignment/pattern batch：十个高密度 TypeFlow 模块（含 summary delete host）的
+host-contract 赋值统一为规范折行，并修复 12 处既有括号式 pyright 注释归属；未改变 effects、function keys、numeric、
+sequence、variant、literal、refine 或 method 分派。目标模块 compileall、Ruff、BasedPyright `0/0/0`，TypeFlow 全量
+单元 `2129 passed / 383 subtests`；全仓 strict 发现由 `1847` 降至 `1508`。

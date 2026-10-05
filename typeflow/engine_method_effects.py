@@ -87,14 +87,30 @@ def _apply_builtin_stop_iteration_effects(
 ) -> TypeEnv:
     """应用 builtin mutation 的 StopIteration-only effects。"""
 
-    apply_iterable_consumption_effects = host._apply_builtin_method_iterable_consumption_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    list_sort_key_reverse_args = host._list_sort_key_reverse_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    arg_expr_for_value_slot = host._arg_expr_for_value_slot  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    apply_iterable_consumption_effects = (
+        # 跨职责 host contract。
+        host._apply_builtin_method_iterable_consumption_effects  # pyright: ignore[reportPrivateUsage]
+    )
+    list_sort_key_reverse_args = (
+        # 跨职责 host contract。
+        host._list_sort_key_reverse_args  # pyright: ignore[reportPrivateUsage]
+    )
+    arg_expr_for_value_slot = (
+        # 跨职责 host contract。
+        host._arg_expr_for_value_slot  # pyright: ignore[reportPrivateUsage]
+    )
     apply_bool_like_stop_prefix_and_normal_effects = (
-        host._apply_bool_like_stop_prefix_and_normal_effects
-    )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    sort_key_callback_may_raise_stop_iteration = host._sort_key_callback_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    apply_sort_key_callback_effects = host._apply_sort_key_callback_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        # 跨职责 host contract。
+        host._apply_bool_like_stop_prefix_and_normal_effects  # pyright: ignore[reportPrivateUsage]
+    )
+    sort_key_callback_may_raise_stop_iteration = (
+        # 跨职责 host contract。
+        host._sort_key_callback_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
+    )
+    apply_sort_key_callback_effects = (
+        # 跨职责 host contract。
+        host._apply_sort_key_callback_effects  # pyright: ignore[reportPrivateUsage]
+    )
     if expr.method_name != "sort":
         return apply_iterable_consumption_effects(
             expr.method_name,
@@ -143,14 +159,38 @@ def _apply_builtin_mutation_effects(
 ) -> TypeEnv:
     """应用 builtin mutation 的普通 effects。"""
 
-    field_assignment_root_name = host._field_assignment_root_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    record_param_mutation = host._record_param_mutation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    list_sort_key_reverse_args = host._list_sort_key_reverse_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    arg_expr_for_value_slot = host._arg_expr_for_value_slot  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    apply_bool_like_value_effects = host._apply_bool_like_value_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    apply_iterable_consumption_effects = host._apply_builtin_method_iterable_consumption_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    apply_sort_key_callback_effects = host._apply_sort_key_callback_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-    update_static_builtin_method_fact = host._update_static_builtin_method_fact  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    field_assignment_root_name = (
+        # 跨职责 host contract。
+        host._field_assignment_root_name  # pyright: ignore[reportPrivateUsage]
+    )
+    record_param_mutation = (
+        # 跨职责 host contract。
+        host._record_param_mutation  # pyright: ignore[reportPrivateUsage]
+    )
+    list_sort_key_reverse_args = (
+        # 跨职责 host contract。
+        host._list_sort_key_reverse_args  # pyright: ignore[reportPrivateUsage]
+    )
+    arg_expr_for_value_slot = (
+        # 跨职责 host contract。
+        host._arg_expr_for_value_slot  # pyright: ignore[reportPrivateUsage]
+    )
+    apply_bool_like_value_effects = (
+        # 跨职责 host contract。
+        host._apply_bool_like_value_effects  # pyright: ignore[reportPrivateUsage]
+    )
+    apply_iterable_consumption_effects = (
+        # 跨职责 host contract。
+        host._apply_builtin_method_iterable_consumption_effects  # pyright: ignore[reportPrivateUsage]
+    )
+    apply_sort_key_callback_effects = (
+        # 跨职责 host contract。
+        host._apply_sort_key_callback_effects  # pyright: ignore[reportPrivateUsage]
+    )
+    update_static_builtin_method_fact = (
+        # 跨职责 host contract。
+        host._update_static_builtin_method_fact  # pyright: ignore[reportPrivateUsage]
+    )
     root_name = field_assignment_root_name(expr.receiver)
     if root_name is not None:
         record_param_mutation(root_name)
@@ -197,15 +237,42 @@ class MethodEffects:
         call_site: str | None = None,
         stop_iteration_only: bool = False,
     ) -> TypeEnv:
-        field_assignment_root_name = self._field_assignment_root_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        record_param_mutation = self._record_param_mutation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_unknown_external_call_effects = self._apply_unknown_external_call_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        is_type_object_value = self._is_type_object_value  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_type_object_method_call_effects = self._apply_type_object_method_call_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_positional_builtin_effects = self._apply_positional_builtin_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        method_receiver_dispatch_types = self._method_receiver_dispatch_types  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_positional_builtin_type_effects = self._apply_positional_builtin_type_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_positional_custom_method_effects = self._apply_positional_custom_method_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        field_assignment_root_name = (
+            # 跨职责 host contract。
+            self._field_assignment_root_name  # pyright: ignore[reportPrivateUsage]
+        )
+        record_param_mutation = (
+            # 跨职责 host contract。
+            self._record_param_mutation  # pyright: ignore[reportPrivateUsage]
+        )
+        apply_unknown_external_call_effects = (
+            # 跨职责 host contract。
+            self._apply_unknown_external_call_effects  # pyright: ignore[reportPrivateUsage]
+        )
+        is_type_object_value = (
+            # 跨职责 host contract。
+            self._is_type_object_value  # pyright: ignore[reportPrivateUsage]
+        )
+        apply_type_object_method_call_effects = (
+            # 跨职责 host contract。
+            self._apply_type_object_method_call_effects  # pyright: ignore[reportPrivateUsage]
+        )
+        apply_positional_builtin_effects = (
+            # 跨职责 host contract。
+            self._apply_positional_builtin_effects  # pyright: ignore[reportPrivateUsage]
+        )
+        method_receiver_dispatch_types = (
+            # 跨职责 host contract。
+            self._method_receiver_dispatch_types  # pyright: ignore[reportPrivateUsage]
+        )
+        apply_positional_builtin_type_effects = (
+            # 跨职责 host contract。
+            self._apply_positional_builtin_type_effects  # pyright: ignore[reportPrivateUsage]
+        )
+        apply_positional_custom_method_effects = (
+            # 跨职责 host contract。
+            self._apply_positional_custom_method_effects  # pyright: ignore[reportPrivateUsage]
+        )
         receiver = args[0]
         if receiver.type_set.is_top:
             current = env.invalidate_value_fields(receiver, preserve_possible=True)
@@ -284,9 +351,18 @@ class MethodEffects:
         stop_iteration_only: bool,
     ) -> TypeEnv | None:
         """应用 receiver 已确定时的 builtin method effects。"""
-        infer_builtin_method = self._infer_builtin_method  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        builtin_method_mutates_receiver = self._builtin_method_mutates_receiver  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_builtin_readonly_method_effects = self._apply_builtin_readonly_method_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_builtin_method = (
+            # 跨职责 host contract。
+            self._infer_builtin_method  # pyright: ignore[reportPrivateUsage]
+        )
+        builtin_method_mutates_receiver = (
+            # 跨职责 host contract。
+            self._builtin_method_mutates_receiver  # pyright: ignore[reportPrivateUsage]
+        )
+        apply_builtin_readonly_method_effects = (
+            # 跨职责 host contract。
+            self._apply_builtin_readonly_method_effects  # pyright: ignore[reportPrivateUsage]
+        )
         if infer_builtin_method(expr.method_name, receiver, args) is None:
             return None
         if not builtin_method_mutates_receiver(expr.method_name, receiver):
@@ -331,18 +407,46 @@ class MethodEffects:
         stop_iteration_only: bool,
     ) -> tuple[TypeEnv, bool]:
         """应用单一 receiver type 的 builtin method effects。"""
-        infer_builtin_method = self._infer_builtin_method  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        builtin_method_mutates_receiver = self._builtin_method_mutates_receiver  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        list_sort_key_reverse_args = self._list_sort_key_reverse_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        infer_builtin_method = (
+            # 跨职责 host contract。
+            self._infer_builtin_method  # pyright: ignore[reportPrivateUsage]
+        )
+        builtin_method_mutates_receiver = (
+            # 跨职责 host contract。
+            self._builtin_method_mutates_receiver  # pyright: ignore[reportPrivateUsage]
+        )
+        list_sort_key_reverse_args = (
+            # 跨职责 host contract。
+            self._list_sort_key_reverse_args  # pyright: ignore[reportPrivateUsage]
+        )
         apply_builtin_method_iterable_consumption_effects = (
-            self._apply_builtin_method_iterable_consumption_effects
-        )  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_sort_key_callback_effects = self._apply_sort_key_callback_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        field_assignment_root_name = self._field_assignment_root_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        record_param_mutation = self._record_param_mutation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        clear_static_container_facts = self._clear_static_container_facts  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        builtin_mutation_written_values = self._builtin_mutation_written_values  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        apply_builtin_readonly_method_effects = self._apply_builtin_readonly_method_effects  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+            # 跨职责 host contract。
+            self._apply_builtin_method_iterable_consumption_effects  # pyright: ignore[reportPrivateUsage]
+        )
+        apply_sort_key_callback_effects = (
+            # 跨职责 host contract。
+            self._apply_sort_key_callback_effects  # pyright: ignore[reportPrivateUsage]
+        )
+        field_assignment_root_name = (
+            # 跨职责 host contract。
+            self._field_assignment_root_name  # pyright: ignore[reportPrivateUsage]
+        )
+        record_param_mutation = (
+            # 跨职责 host contract。
+            self._record_param_mutation  # pyright: ignore[reportPrivateUsage]
+        )
+        clear_static_container_facts = (
+            # 跨职责 host contract。
+            self._clear_static_container_facts  # pyright: ignore[reportPrivateUsage]
+        )
+        builtin_mutation_written_values = (
+            # 跨职责 host contract。
+            self._builtin_mutation_written_values  # pyright: ignore[reportPrivateUsage]
+        )
+        apply_builtin_readonly_method_effects = (
+            # 跨职责 host contract。
+            self._apply_builtin_readonly_method_effects  # pyright: ignore[reportPrivateUsage]
+        )
         if infer_builtin_method(expr.method_name, receiver, args) is None:
             return TypeEnv.unreachable(), False
         if builtin_method_mutates_receiver(expr.method_name, receiver):

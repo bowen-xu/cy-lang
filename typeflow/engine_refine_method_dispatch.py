@@ -91,16 +91,46 @@ class MethodDispatch:
         positional_exprs: tuple[Expr, ...] | None,
         kwarg_exprs: tuple[tuple[str, Expr], ...],
     ) -> AbstractValue | None:
-        is_interface = self._is_interface_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        slot_methods = self._interface_slot_methods_for_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        expects_receiver = self._method_expects_receiver  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        complete_args = self._complete_call_args  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        complete_exprs = self._complete_call_exprs  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        narrowed_candidates = self._function_call_narrowed_candidates  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        specialize = self._specialize_function  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        record_specialization = self._record_generic_specialization  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        resolve_annotation = self._resolve_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        annotation_members = self._annotation_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        is_interface = (
+            # 跨职责 host contract。
+            self._is_interface_type  # pyright: ignore[reportPrivateUsage]
+        )
+        slot_methods = (
+            # 跨职责 host contract。
+            self._interface_slot_methods_for_type  # pyright: ignore[reportPrivateUsage]
+        )
+        expects_receiver = (
+            # 跨职责 host contract。
+            self._method_expects_receiver  # pyright: ignore[reportPrivateUsage]
+        )
+        complete_args = (
+            # 跨职责 host contract。
+            self._complete_call_args  # pyright: ignore[reportPrivateUsage]
+        )
+        complete_exprs = (
+            # 跨职责 host contract。
+            self._complete_call_exprs  # pyright: ignore[reportPrivateUsage]
+        )
+        narrowed_candidates = (
+            # 跨职责 host contract。
+            self._function_call_narrowed_candidates  # pyright: ignore[reportPrivateUsage]
+        )
+        specialize = (
+            # 跨职责 host contract。
+            self._specialize_function  # pyright: ignore[reportPrivateUsage]
+        )
+        record_specialization = (
+            # 跨职责 host contract。
+            self._record_generic_specialization  # pyright: ignore[reportPrivateUsage]
+        )
+        resolve_annotation = (
+            # 跨职责 host contract。
+            self._resolve_annotation  # pyright: ignore[reportPrivateUsage]
+        )
+        annotation_members = (
+            # 跨职责 host contract。
+            self._annotation_members  # pyright: ignore[reportPrivateUsage]
+        )
         if not is_interface(receiver_type):
             return None
         result = AbstractValue.bottom()
@@ -135,14 +165,38 @@ class MethodDispatch:
     def _interface_slot_methods_for_type(
         self: _MethodDispatchHost, receiver_type: TypeKey, method_name: str
     ) -> tuple[FunctionDef, ...]:
-        interface_constraint = self._interface_constraint  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        lookup_interface = self._lookup_interface_by_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        substitute_hard = self._substitute_hard_interface_slot_method  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        interface_methods = self._interface_methods  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        qualified_name = self._qualified_interface_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        lookup_soft = self._lookup_soft_interface_class_by_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        substitute_soft = self._substitute_soft_interface_slot_method  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        soft_slot_methods = self._soft_interface_slot_methods  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        interface_constraint = (
+            # 跨职责 host contract。
+            self._interface_constraint  # pyright: ignore[reportPrivateUsage]
+        )
+        lookup_interface = (
+            # 跨职责 host contract。
+            self._lookup_interface_by_name  # pyright: ignore[reportPrivateUsage]
+        )
+        substitute_hard = (
+            # 跨职责 host contract。
+            self._substitute_hard_interface_slot_method  # pyright: ignore[reportPrivateUsage]
+        )
+        interface_methods = (
+            # 跨职责 host contract。
+            self._interface_methods  # pyright: ignore[reportPrivateUsage]
+        )
+        qualified_name = (
+            # 跨职责 host contract。
+            self._qualified_interface_name  # pyright: ignore[reportPrivateUsage]
+        )
+        lookup_soft = (
+            # 跨职责 host contract。
+            self._lookup_soft_interface_class_by_name  # pyright: ignore[reportPrivateUsage]
+        )
+        substitute_soft = (
+            # 跨职责 host contract。
+            self._substitute_soft_interface_slot_method  # pyright: ignore[reportPrivateUsage]
+        )
+        soft_slot_methods = (
+            # 跨职责 host contract。
+            self._soft_interface_slot_methods  # pyright: ignore[reportPrivateUsage]
+        )
         interface_name, _ = interface_constraint(str(receiver_type))
         interface = lookup_interface(interface_name)
         if interface is not None:
@@ -166,7 +220,10 @@ class MethodDispatch:
         interface_name: str,
         interface_class: ClassDef,
     ) -> FunctionDef:
-        substitute_annotation = self._substitute_soft_interface_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        substitute_annotation = (
+            # 跨职责 host contract。
+            self._substitute_soft_interface_annotation  # pyright: ignore[reportPrivateUsage]
+        )
         return replace(
             method,
             params=tuple(
@@ -195,7 +252,10 @@ class MethodDispatch:
         interface_name: str,
         interface: InterfaceDef,
     ) -> FunctionDef:
-        substitute_annotation = self._substitute_hard_interface_slot_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        substitute_annotation = (
+            # 跨职责 host contract。
+            self._substitute_hard_interface_slot_annotation  # pyright: ignore[reportPrivateUsage]
+        )
         return replace(
             method,
             params=tuple(
@@ -224,12 +284,30 @@ class MethodDispatch:
     ) -> str | None:
         if annotation is None:
             return None
-        interface_constraint = self._interface_constraint  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        resolve_annotation = self._resolve_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        associated_types = self._interface_associated_types  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        qualified_name = self._qualified_interface_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        interface_mro = self._interface_mro  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        substitute_annotation = self._substitute_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        interface_constraint = (
+            # 跨职责 host contract。
+            self._interface_constraint  # pyright: ignore[reportPrivateUsage]
+        )
+        resolve_annotation = (
+            # 跨职责 host contract。
+            self._resolve_annotation  # pyright: ignore[reportPrivateUsage]
+        )
+        associated_types = (
+            # 跨职责 host contract。
+            self._interface_associated_types  # pyright: ignore[reportPrivateUsage]
+        )
+        qualified_name = (
+            # 跨职责 host contract。
+            self._qualified_interface_name  # pyright: ignore[reportPrivateUsage]
+        )
+        interface_mro = (
+            # 跨职责 host contract。
+            self._interface_mro  # pyright: ignore[reportPrivateUsage]
+        )
+        substitute_annotation = (
+            # 跨职责 host contract。
+            self._substitute_annotation  # pyright: ignore[reportPrivateUsage]
+        )
         base_name, required_bindings = interface_constraint(interface_name)
         bindings = {
             name: resolve_annotation(default) or default
@@ -255,15 +333,42 @@ class MethodDispatch:
     def _field_storage_type(
         self: _MethodDispatchHost, receiver_value: AbstractValue, field_name: str
     ) -> str:
-        slice_storage = self._slice_field_storage_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        is_ref_like = self._is_ref_like_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        is_interface = self._is_interface_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        dispatch_classes = self._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        lookup_field = self._lookup_field  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        substitute_annotation = self._substitute_annotation  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        class_bindings = self._class_type_arg_bindings  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        annotation_members = self._annotation_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        lookup_class = self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        slice_storage = (
+            # 跨职责 host contract。
+            self._slice_field_storage_type  # pyright: ignore[reportPrivateUsage]
+        )
+        is_ref_like = (
+            # 跨职责 host contract。
+            self._is_ref_like_type  # pyright: ignore[reportPrivateUsage]
+        )
+        is_interface = (
+            # 跨职责 host contract。
+            self._is_interface_type  # pyright: ignore[reportPrivateUsage]
+        )
+        dispatch_classes = (
+            # 跨职责 host contract。
+            self._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage]
+        )
+        lookup_field = (
+            # 跨职责 host contract。
+            self._lookup_field  # pyright: ignore[reportPrivateUsage]
+        )
+        substitute_annotation = (
+            # 跨职责 host contract。
+            self._substitute_annotation  # pyright: ignore[reportPrivateUsage]
+        )
+        class_bindings = (
+            # 跨职责 host contract。
+            self._class_type_arg_bindings  # pyright: ignore[reportPrivateUsage]
+        )
+        annotation_members = (
+            # 跨职责 host contract。
+            self._annotation_members  # pyright: ignore[reportPrivateUsage]
+        )
+        lookup_class = (
+            # 跨职责 host contract。
+            self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage]
+        )
         if receiver_value.type_set.is_top:
             return "unknown"
         slice_field = slice_storage(receiver_value.type_set, field_name)
@@ -345,7 +450,10 @@ class MethodDispatch:
         field_name: str,
         storage_type: str,
     ) -> AbstractValue | None:
-        annotation_members = self._annotation_members  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        annotation_members = (
+            # 跨职责 host contract。
+            self._annotation_members  # pyright: ignore[reportPrivateUsage]
+        )
         if storage_type not in {"int64", "bool"}:
             return None
         if receiver_value.type_set.is_top or receiver_value.type_set.is_bottom:
@@ -407,7 +515,10 @@ class MethodDispatch:
     ) -> FieldDef | None:
         if class_def is None:
             return None
-        class_mro = self._class_mro  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        class_mro = (
+            # 跨职责 host contract。
+            self._class_mro  # pyright: ignore[reportPrivateUsage]
+        )
         for current in class_mro(class_def):
             for field_def in current.fields:
                 if field_def.name == field_name:
@@ -417,14 +528,20 @@ class MethodDispatch:
     def _lookup_method(
         self: _MethodDispatchHost, class_def: ClassDef, method_name: str
     ) -> FunctionDef | None:
-        lookup_methods = self._lookup_methods  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        lookup_methods = (
+            # 跨职责 host contract。
+            self._lookup_methods  # pyright: ignore[reportPrivateUsage]
+        )
         methods = lookup_methods(class_def, method_name)
         return methods[0] if methods else None
 
     def _lookup_methods(
         self: _MethodDispatchHost, class_def: ClassDef, method_name: str
     ) -> tuple[FunctionDef, ...]:
-        class_mro = self._class_mro  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        class_mro = (
+            # 跨职责 host contract。
+            self._class_mro  # pyright: ignore[reportPrivateUsage]
+        )
         for current in class_mro(class_def):
             methods = tuple(method for method in current.methods if method.name == method_name)
             if methods:
@@ -434,7 +551,10 @@ class MethodDispatch:
     def _lookup_method_layers(
         self: _MethodDispatchHost, class_def: ClassDef, method_name: str
     ) -> tuple[tuple[ClassDef, tuple[FunctionDef, ...]], ...]:
-        class_mro = self._class_mro  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+        class_mro = (
+            # 跨职责 host contract。
+            self._class_mro  # pyright: ignore[reportPrivateUsage]
+        )
         layers: list[tuple[ClassDef, tuple[FunctionDef, ...]]] = []
         for current in class_mro(class_def):
             methods = tuple(method for method in current.methods if method.name == method_name)

@@ -4736,3 +4736,7 @@ compileall、Ruff、BasedPyright `0/0/0`，TypeFlow 全量单元 `2129 passed / 
 2026-10-05 PRE-001 TypeFlow pattern/runtime/iterator/effect batch：十个 TypeFlow 模块的 host-contract 长赋值已按职责
 边界折行并修复 21 处 pyright 注释归属；未改变 pattern/runtime/iterator/call/effect/dispatch 分派。目标 compileall、Ruff、
 BasedPyright `0/0/0`，TypeFlow 全量单元 `2129 passed / 383 subtests`；全仓 strict 发现降至 `1,847`。
+
+2026-10-05 PRE-001 TypeFlow effects/assignment/pattern batch：十个 TypeFlow 模块的 host-contract 长赋值已按职责边界折行，
+并修复 12 处 pyright 注释归属；未改变 effects/function-keys/numeric/sequence/variant/literal/refine/method 分派。目标
+compileall、Ruff、BasedPyright `0/0/0`，TypeFlow 全量单元 `2129 passed / 383 subtests`；全仓 strict 发现降至 `1,508`。

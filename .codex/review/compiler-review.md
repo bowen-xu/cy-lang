@@ -4259,3 +4259,9 @@ method surface、control flow、expected predicate、iterator、type-object/buil
 十个高密度 TypeFlow 模块的 host-contract 赋值统一为规范折行，并修复 21 处既有括号式 pyright 注释归属；未改变
 pattern/runtime/iterator/call/effect/dispatch 分派。目标 compileall/Ruff/BasedPyright `0/0/0`，TypeFlow 全量单元
 `2129 passed / 383 subtests`；全仓 strict 发现降至 `1,847`。
+
+### 2026-10-05 PRE-001 TypeFlow effects/assignment/pattern batch
+
+十个高密度 TypeFlow 模块的 host-contract 赋值统一为规范折行，并修复 12 处既有括号式 pyright 注释归属；未改变
+effects、function keys、numeric、sequence、variant、literal、refine 或 method 分派。目标 compileall/Ruff/BasedPyright
+`0/0/0`，TypeFlow 全量单元 `2129 passed / 383 subtests`；全仓 strict 发现降至 `1,508`。
