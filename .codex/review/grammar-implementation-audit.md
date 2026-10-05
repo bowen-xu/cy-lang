@@ -4499,3 +4499,7 @@ MIR payload 的形状检查；compileall、Ruff、BasedPyright `0/0/0`，feature
 2026-10-05 PRE-002 variant tuple lifecycle host contract：variant tuple cleanup 直接使用现有 host contract，删除重复
 局部 Protocol 并清除 4 条 protected-use warning；compileall、Ruff、BasedPyright `0/0/0`，variant/MIR 回归
 `17 passed / 33 subtests`，提交 `abbb60a5`。
+
+2026-10-05 PRE-002 dict runtime operations host contract：dict set helper 直接使用既有 host contract，删除重复局部
+Protocol 并清除 5 条 protected-use warning；compileall、Ruff、BasedPyright `0/0/0`，dict/container 回归
+`14 passed / 23 subtests`，提交 `f8ef0fcd`。

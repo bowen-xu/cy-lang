@@ -3934,6 +3934,13 @@ contract，删除重复 `_TupleCleanupQueryHost` 局部协议；递归 cleanup �
 语义和 ABI 均不变。目标 compileall、Ruff、BasedPyright 全绿，variant/MIR 回归 `17 passed / 33 subtests`，提交
 `abbb60a5`。
 
+### 2026-10-05 PRE-002 dict runtime operations host contract
+
+`cyc/codegen/dict_container_runtime_operations.py` 直接消费 `DictContainerHost` 已声明的 temporary-storage、global
+lookup、call 和 dict-set contract，删除重复 `_DictSetHost` 局部协议；dict entry 写入顺序、临时 pointer 生命周期和
+runtime ABI 均不变。目标 compileall、Ruff、BasedPyright 全绿，dict/container 回归 `14 passed / 23 subtests`，提交
+`f8ef0fcd`。
+
 ### 2026-10-05 PRE-010 TypeFlow summary/builtin long-method closure
 
 对 `typeflow` 中 summary/builtin/method/call/StopIteration 相关路径重新执行 AST 长函数审计；超过 100 行的剩余函数仅为
