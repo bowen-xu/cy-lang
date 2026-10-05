@@ -6282,6 +6282,11 @@ prepare/verify/workspace/finish 分片、schema runtime/schema modules 与 combi
 错误 fail-closed 和 evidence 阻断语义。tools compileall、Ruff、BasedPyright `0/0/0`，gate lifecycle 结构 `9 passed /
 74 subtests`；该待办关闭，最终全量 compiler gate 仍待 PRE-013 执行。
 
+2026-10-05 PRE-002 container slice cleanup result boundary：list slice destructor 的 branch/cbranch/store/call builder
+返回值统一显式消费；slice bound normalization、step direction、destructor 顺序和 callable-storage ABI 保持不变。目标
+compileall、Ruff、BasedPyright `0/0/0`，container cleanup structure `8 passed / 18 subtests`。该批不改变 cleanup
+ownership 语义，MirLowerer session 与全仓类型债务仍未完成。
+
 2026-10-05 PRE-011 tools compiler runtime gate seam：将保留给结构测试的 `_read_gate_source` pyright suppression 移到函数
 定义行并保留中文原因，修复全量 `basedpyright tools` 的 2 条 warning；目标 compileall、Ruff、BasedPyright 全绿，gate seam
 精准回归 `10 passed / 63 subtests`，提交 `a3f42a6d`。

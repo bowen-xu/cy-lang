@@ -4006,6 +4006,10 @@ declaration orchestrator 和 feature analyzers；root 保留兼容包装，唯�
 modules 与 combine facade 的职责边界已复核；facade 只显式编排，缺失/重复/schema/evidence 仍 fail-closed。tools
 compileall、Ruff、BasedPyright `0/0/0`，gate lifecycle 结构 `9 passed / 74 subtests`；最终全量 compiler gate 仍未执行。
 
+2026-10-05 PRE-002 container slice cleanup result boundary：list slice destructor 的 branch/cbranch/store/call 返回值
+已显式消费；slice normalization、step direction、destructor 顺序和 callable-storage ABI 保持不变。目标 compileall、Ruff、
+BasedPyright `0/0/0`，container cleanup structure `8 passed / 18 subtests`。
+
 ### 2026-10-05 PRE-010 TypeFlow summary/builtin long-method closure
 
 对 `typeflow` 中 summary/builtin/method/call/StopIteration 相关路径重新执行 AST 长函数审计；超过 100 行的剩余函数仅为

@@ -4549,6 +4549,10 @@ composition-root 与最终全量门禁仍需继续。
 边界保持单向，未改变编译器行为或 exception/ABI 证据；缺失/重复/schema/evidence 仍 fail-closed。tools compileall、Ruff、
 BasedPyright `0/0/0`，gate lifecycle 结构 `9 passed / 74 subtests`。最终全量门禁仍需执行。
 
+2026-10-05 PRE-002 container slice cleanup result boundary：slice cleanup 的 IR builder 返回值已显式消费，未修改
+grammar、HIR/MIR lowering、ownership、zero-cost EH 或 callable-storage ABI。目标 compileall、Ruff、BasedPyright `0/0/0`，
+container cleanup structure `8 passed / 18 subtests`。
+
 2026-10-05 PRE-002 vref dispatch builder-result boundary：static/constructor/result-layout dispatch 中未使用的 IR
 builder/var-binding 返回值已显式消费；语法、HIR/MIR lowering、zero-cost EH、owned-result cleanup 与 LLVM ABI 均未改变。
 目标 compileall、Ruff、BasedPyright `0/0/0`，vref table structure `8 passed / 22 subtests`。最终全量门禁仍未执行。
