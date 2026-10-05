@@ -416,12 +416,18 @@ class ReflectionLoweringOrchestrator(ReflectionLoweringMixin):
     host: ExpressionLoweringContext
 
     def lower_isinstance_expr(self, expr: HirIsinstance) -> ExpressionLoweringResult:
+        """Lower an ``isinstance`` expression through the reflection fragment."""
+
         return self._lower_isinstance_expr(expr)
 
     def lower_type_expr(self, expr: HirTypeExpr) -> ExpressionLoweringResult:
+        """Lower a ``type`` expression through the reflection fragment."""
+
         return self._lower_type_expr(expr)
 
     def lower_hasattr_expr(self, expr: HirHasattr) -> ExpressionLoweringResult:
+        """Lower a ``hasattr`` expression through the reflection fragment."""
+
         return self._lower_hasattr_expr(expr)
 
     @property
