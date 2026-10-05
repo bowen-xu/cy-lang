@@ -6755,3 +6755,5 @@ protected-use 库存、完整 composition-root/session 迁移和 PRE-013 最终�
 > 2026-10-06 收口批次：reflection lowering 已建立显式 `ReflectionLoweringOrchestrator` 和 root forwarding，窄 host
 > contract 及相关回归已通过；由于当前 MRO 静态兼容仍保留 `ReflectionLoweringMixin`，因此不增加“完整 composition-root
 > 解耦”完成项，原有五项未完成状态保持不变。
+> 2026-10-06 strict snapshot repair：补齐新增 reflection orchestrator 公开入口 Docstring，并拆分一条 HIR builder 长诊断；
+> 全仓 coding-standard strict 回到 `1008 modules / 0 findings`。该规范收口不改变剩余五项架构/最终门禁待办状态。

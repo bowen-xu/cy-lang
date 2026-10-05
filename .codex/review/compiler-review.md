@@ -4430,3 +4430,8 @@ orchestrator 通过 `ExpressionLoweringContext` 窄 host 合约转发 current bl
 不使用动态 `__getattr__` 或服务定位器。为保持当前 MRO 的静态兼容，本批暂保留 `ReflectionLoweringMixin` 基类，完整移除
 composition-root 继承仍列为后续架构项。目标 compileall/Ruff/BasedPyright error gate 通过，MIR dependency/capability/
 cleanup/EH 精准回归 `37 passed / 54 subtests`，reflection integration `96 passed`。
+### 2026-10-06 PRE-001 final strict snapshot repair
+
+补齐 reflection orchestrator 三个公开入口的中文 Google Style Docstring，并拆分 HIR builder 一条真实超长诊断字符串；
+未改变 builder 错误语义或 reflection lowering 行为。全仓 coding-standard strict 恢复为 `1008 modules / 0 findings`，
+目标 Ruff/compileall 通过。
