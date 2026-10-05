@@ -13,6 +13,10 @@
 > compileall、Ruff、BasedPyright 为 `0/0/0`，interface ABI 回归 `40 passed / 9 subtests`，提交 `aa6c35c7`。
 > `cyc/` 全仓签名/Unknown 宏观条目仍保持未完成。
 
+> 追加快照（2026-10-05）：`cyc/tools/highlight.py` 补齐 parser listener override、ANTLR node/container 边界、
+> Symbol listener 属性和 CLI JSON 输入校验，行为回归 `1 passed`；compileall、Ruff、BasedPyright 为 `0/0/0`，
+> 提交 `c8611fc2`。该局部收口不改变高亮输出契约，也不代表全仓类型门禁完成。
+
 > 当前快照（2026-10-05）：实际勾选条目 `305 / 313`（约 `97.4%`）；本轮新增 summary iteration、type-object method
 > effects、user-method StopIteration、type-object identity refinement 与 tools gate seam 批次。TypeFlow 相关回归已全量
 > `2147 passed / 587 subtests`，`basedpyright tools` 为 `0 errors / 0 warnings / 0 notes`。剩余 8 项宏观架构/全仓类型门禁

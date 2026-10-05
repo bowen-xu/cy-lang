@@ -3908,6 +3908,13 @@ global 组装和 public-symbol qualification 现在显式声明 `list[str]`/`set
 object/interface ABI、缓存摘要、符号改名或导入发现顺序。目标 compileall、Ruff、BasedPyright 全绿，interface ABI
 回归 `40 passed / 9 subtests`，提交 `aa6c35c7`；`cyc/` 其余 feature family 类型债务仍未完成。
 
+### 2026-10-05 PRE-011 syntax highlighting typing boundary
+
+`cyc/tools/highlight.py` 补齐 ANTLR listener 的显式 override、parser node/name token 的 `object`/Token 边界、Symbol
+listener 的可变容器属性，以及 CLI JSON payload/files 的运行时收窄；未改变 parser walk 顺序、符号索引、高亮 token
+排序或错误响应格式。目标 compileall、Ruff、BasedPyright 全绿，高亮单元回归 `1 passed`，提交 `c8611fc2`。
+该批只收口工具模块类型证据，tools gate lifecycle 和全仓手写 Python 门禁仍未完成。
+
 ### 2026-10-05 PRE-010 TypeFlow summary/builtin long-method closure
 
 对 `typeflow` 中 summary/builtin/method/call/StopIteration 相关路径重新执行 AST 长函数审计；超过 100 行的剩余函数仅为

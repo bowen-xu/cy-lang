@@ -4484,3 +4484,7 @@ HIR/module structure `30 passed / 62 subtests`，IR backend provider `6 passed`�
 aggregation 和 symbol qualification 现在使用显式容器类型，并复用 semantic root factory；compileall、Ruff、BasedPyright
 为 `0/0/0`，interface ABI 回归 `40 passed / 9 subtests`，提交 `aa6c35c7`。该批次只减少 `cyc/` 的 Unknown/signature
 债务，不改变 dependency ABI 或 import graph 语义。
+
+2026-10-05 PRE-011 syntax highlighting typing boundary：`cyc/tools/highlight.py` 的 listener override、ANTLR node
+容器和 CLI JSON payload 已显式收窄；compileall、Ruff、BasedPyright 为 `0/0/0`，高亮回归 `1 passed`，提交 `c8611fc2`。
+该局部规范修复不改变高亮 token、符号索引或错误响应契约，tools gate lifecycle 与全仓 Python 门禁仍列为未完成。
