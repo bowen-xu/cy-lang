@@ -9,6 +9,11 @@
 > `0 errors`，并消除 10 条 `reportImplicitOverride`。相关 MIR dependency/capability/cleanup/EH 精准回归为 `30 passed /
 > 44 subtests`。这只是静态 contract 收口，不等价于完成 MirLowerer session 迁移或全仓 `0 warnings` 门禁。
 
+> 2026-10-06 MIR deterministic-warning cleanup：移除 cleanup variant 路径的冗余 cast/type check、重复 `.pyi` 方法声明、
+> 无效 pyright ignore，并将 iterator/loop 错误文案改为显式字符串拼接；目标 compileall、Ruff 通过，相关 BasedPyright
+> 目标文件保持 `0 errors`，精准回归仍为 `30 passed / 44 subtests`。protected-use、unused parameter/call-result 库存和
+> 完整 composition-root/session 迁移仍保留为后续架构项。
+
 > 追加验证快照（2026-10-05）：全量 `tests/unit` 首次长跑在 `1922 passed / 1367 subtests` 后，命中
 > `test_mir_lower_dependencies` 对 `cyc/mir/lower.py` 中五处 tuple collaborator 私有调用的结构门禁；已将这些调用提升为
 > `TupleLoweringOrchestrator` 的公开职责方法，移除 root 中的 pyright suppression。目标 compileall、Ruff、BasedPyright、
