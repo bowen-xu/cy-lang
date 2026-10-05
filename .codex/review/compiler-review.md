@@ -3640,3 +3640,11 @@ TypeFlow `2129 passed / 383 subtests`，提交 `79b912d8`；summary/builtin 总�
 metadata/const 语义。目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，精准回归 `335 passed /
 232 subtests`，完整 TypeFlow `2129 passed / 383 subtests`，提交 `c18fd274`；summary/builtin 总项和 composition-root
 解耦仍未完成。
+
+### 2026-10-05 PRE-010 TypeFlow generic function specialization
+
+generic function specialization 已将 metadata substitution/builder 从 `_specialize_function_in_current_module` 抽为
+`_build_specialized_function`，入口降至 28 行；保留 type-parameter binding/default bound、IR annotation、field/index/global
+write 与 return-field metadata substitution。目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，精准
+回归 `150 passed / 225 subtests`，完整 TypeFlow `2129 passed / 383 subtests`，提交 `c75ea0b2`；summary/builtin 总项
+和 composition-root 解耦仍未完成。

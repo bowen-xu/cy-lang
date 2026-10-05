@@ -4281,3 +4281,10 @@ declared storage coercion 已按 fast-path、metadata builder 与 fallback assig
 numeric/type-object/ilist/ref upcast、owned/ref、callable/generic-callable、uref/vref metadata 与 const 传播保持不变。
 目标静态检查全绿，精准回归 `335 passed / 232 subtests`、完整 TypeFlow `2129 passed / 383 subtests`，提交 `c18fd274`。
 TypeFlow 剩余 summary/builtin 大方法和三大 composition root 仍未全部收口。
+
+### 2026-10-05 PRE-010 TypeFlow generic function specialization
+
+泛型函数特化的参数/返回类型、IR annotation 与 field/index/global/return-field metadata substitution 已集中到显式
+`_build_specialized_function`，主特化入口降至 28 行；type-parameter binding、default bound 和所有权元数据顺序保持不变。
+目标静态检查全绿，精准回归 `150 passed / 225 subtests`、完整 TypeFlow `2129 passed / 383 subtests`，提交 `c75ea0b2`。
+TypeFlow 剩余 summary/builtin 大方法和三大 composition root 仍未全部收口。
