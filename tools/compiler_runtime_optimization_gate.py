@@ -147,9 +147,9 @@ def _run_compiler_gate_summary(state: CompilerGateState, name: str) -> dict[str,
     return cast(dict[str, object], _run_compiler_gate_step(state, name))
 
 
-def _read_gate_source(
+def _read_gate_source(  # pyright: ignore[reportUnusedFunction] 兼容结构测试 seam
     root: Path, relative_path: str
-) -> str:  # pyright: ignore[reportUnusedFunction] 兼容结构测试 seam
+) -> str:
     """读取 gate 权威源码，并聚合已模块化的 MIR lowering 家族。"""
 
     return read_gate_source(root, relative_path)
