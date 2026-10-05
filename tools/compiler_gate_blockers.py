@@ -190,13 +190,14 @@ def _blocker_stage_evidence_label(
     return "not_yet_proven_by_full_goal_audit"
 
 
-def build_remaining_track_evidence(
+def _build_remaining_track_specs(
     *,
     command_passed: dict[str, bool],
     exception_summary: dict[str, object] | None,
     result_by_name: dict[str, GateCommandResult],
-) -> list[dict[str, object]]:
-    """构建各条主线的剩余完成证据与阻塞项。"""
+) -> dict[str, dict[str, object]]:
+    """Prepare stage evidence and next steps for each remaining lifecycle track."""
+
     payload_evidence = payload_guard_stage_evidence(exception_summary)
     callable_result = result_by_name.get("callable_storage_abi")
     destructor_result = result_by_name.get("destructor_policy")
@@ -213,7 +214,7 @@ def build_remaining_track_evidence(
     external_evidence["external_lifecycle_gate_passed"] = command_passed.get(
         "external_lifecycle", False
     )
-    specs = {
+    return {
         "dynamic_dispatch_storage_abi": {
             "stage_evidence_passed": (
                 command_passed.get("callable_storage_abi", False)
@@ -264,54 +265,80 @@ def build_remaining_track_evidence(
             ),
         },
     }
+
+
+def _build_track_evidence(
+    *,
+    track_name: str,
+    spec: Mapping[str, object],
+    exception_summary: dict[str, object] | None,
+) -> dict[str, object]:
+    """Materialize blocker status for one remaining lifecycle track."""
+
+    stage_passed = bool(spec["stage_evidence_passed"])
+    completion_blocker_details: list[dict[str, object]] = []
+    for blocker in REMAINING_TRACK_COMPLETION_BLOCKERS[track_name]:
+        blocker_detail: dict[str, object] = dict(blocker)
+        blocker_id = cast(str, blocker_detail["id"])
+        blocker_evidence = _blocker_stage_evidence(
+            track_name=track_name,
+            blocker_id=blocker_id,
+            track_evidence=cast(Mapping[str, object], spec["evidence"]),
+            exception_summary=exception_summary,
+        )
+        blocker_detail["status"] = _blocker_status(blocker_id, blocker_evidence)
+        blocker_detail["stage_evidence"] = _blocker_stage_evidence_label(
+            blocker_id=blocker_id,
+            track_evidence=cast(Mapping[str, object], spec["evidence"]),
+            blocker_evidence=blocker_evidence,
+        )
+        blocker_detail["evidence"] = blocker_evidence
+        completion_blocker_details.append(blocker_detail)
+    completion_blockers = [
+        cast(str, blocker["description"]) for blocker in completion_blocker_details
+    ]
+    open_completion_blockers = [
+        cast(str, blocker["description"])
+        for blocker in completion_blocker_details
+        if blocker["status"] == "open"
+    ]
+    return {
+        "track": track_name,
+        "stage_status": (
+            "mainline_sample_guarded" if stage_passed else "missing_or_failing_stage_evidence"
+        ),
+        "stage_evidence_passed": stage_passed,
+        "full_track_complete": False,
+        "completion_blocker_count": len(completion_blockers),
+        "completion_blockers": completion_blockers,
+        "open_completion_blocker_count": len(open_completion_blockers),
+        "open_completion_blockers": open_completion_blockers,
+        "completion_blocker_details": completion_blocker_details,
+        "evidence": spec["evidence"],
+        "next_completion_step": spec["next_completion_step"],
+    }
+
+
+def build_remaining_track_evidence(
+    *,
+    command_passed: dict[str, bool],
+    exception_summary: dict[str, object] | None,
+    result_by_name: dict[str, GateCommandResult],
+) -> list[dict[str, object]]:
+    """构建各条主线的剩余完成证据与阻塞项。"""
+    specs = _build_remaining_track_specs(
+        command_passed=command_passed,
+        exception_summary=exception_summary,
+        result_by_name=result_by_name,
+    )
     track_evidence: list[dict[str, object]] = []
     for track in REMAINING_MAINLINE_TRACKS:
         track_name = track["track"]
-        spec = specs[track_name]
-        stage_passed = bool(spec["stage_evidence_passed"])
-        completion_blocker_details: list[dict[str, object]] = []
-        for blocker in REMAINING_TRACK_COMPLETION_BLOCKERS[track_name]:
-            blocker_detail: dict[str, object] = dict(blocker)
-            blocker_id = cast(str, blocker_detail["id"])
-            blocker_evidence = _blocker_stage_evidence(
+        track_evidence.append(
+            _build_track_evidence(
                 track_name=track_name,
-                blocker_id=blocker_id,
-                track_evidence=cast(Mapping[str, object], spec["evidence"]),
+                spec=specs[track_name],
                 exception_summary=exception_summary,
             )
-            blocker_detail["status"] = _blocker_status(blocker_id, blocker_evidence)
-            blocker_detail["stage_evidence"] = _blocker_stage_evidence_label(
-                blocker_id=blocker_id,
-                track_evidence=cast(Mapping[str, object], spec["evidence"]),
-                blocker_evidence=blocker_evidence,
-            )
-            blocker_detail["evidence"] = blocker_evidence
-            completion_blocker_details.append(blocker_detail)
-        completion_blockers: list[str] = [
-            cast(str, blocker["description"]) for blocker in completion_blocker_details
-        ]
-        open_completion_blockers: list[str] = [
-            cast(str, blocker["description"])
-            for blocker in completion_blocker_details
-            if blocker["status"] == "open"
-        ]
-        track_evidence.append(
-            {
-                "track": track_name,
-                "stage_status": (
-                    "mainline_sample_guarded"
-                    if stage_passed
-                    else "missing_or_failing_stage_evidence"
-                ),
-                "stage_evidence_passed": stage_passed,
-                "full_track_complete": False,
-                "completion_blocker_count": len(completion_blockers),
-                "completion_blockers": completion_blockers,
-                "open_completion_blocker_count": len(open_completion_blockers),
-                "open_completion_blockers": open_completion_blockers,
-                "completion_blocker_details": completion_blocker_details,
-                "evidence": spec["evidence"],
-                "next_completion_step": spec["next_completion_step"],
-            }
         )
     return track_evidence
