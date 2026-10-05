@@ -15,6 +15,7 @@ metadata rather than redo name/type/overload decisions.
 """
 
 from abc import ABC
+from contextlib import AbstractContextManager
 from typing import cast, override
 
 from cyc.grounding.grounding_space import GroundingSpace
@@ -119,10 +120,7 @@ from cyc.mir.function_contract import (
 from cyc.mir.function_host import FunctionLoweringHost
 from cyc.mir.function_params import FunctionParamLoweringOrchestrator
 from cyc.mir.functions import FunctionLoweringMixin
-from cyc.mir.globals import (
-    GlobalVariableLoweringMixin,
-    GlobalVariableLoweringOrchestrator,
-)
+from cyc.mir.globals import GlobalVariableLoweringOrchestrator
 from cyc.mir.ir import (
     MirBasicBlock,
     MirFunction,
@@ -192,7 +190,6 @@ class MirLowerer(
     ExpressionHelperMixin,
     ExpressionLoweringMixin,
     FunctionLoweringMixin,
-    GlobalVariableLoweringMixin,
     LifetimeLoweringMixin,
     LoopLoweringMixin,
     LvalueLoweringMixin,
@@ -261,7 +258,6 @@ class MirLowerer(
             list_expr, needle_expr, list_type
         )
 
-    @override
     def _lower_dict_view_membership(
         self,
         expr: HirExpression,
@@ -501,13 +497,11 @@ class MirLowerer(
 
         self._control_flow_orchestrator.lower_continue()
 
-    @override
     def _collect_module_globals(self, hir_module: HirModule) -> list[MirGlobalVar]:
         """通过显式 module-global collaborator 收集全局声明。"""
 
         return self._global_variable_orchestrator.collect_module_globals(hir_module)
 
-    @override
     def _collect_module_global_decls(
         self, hir_module: HirModule
     ) -> list[HirVarDecl]:
@@ -517,19 +511,39 @@ class MirLowerer(
             hir_module
         )
 
-    @override
     def _emit_module_global_initializers(self) -> None:
         """通过显式 module-global collaborator 发射初始化。"""
 
         self._global_variable_orchestrator.emit_module_global_initializers()
 
-    @override
     def _emit_module_global_finalizers(self) -> None:
         """通过显式 module-global collaborator 发射终结 cleanup。"""
 
         self._global_variable_orchestrator.emit_module_global_finalizers()
 
     @override
+    def _module_global_for_decl(self, declaration: HirVarDecl) -> MirVar | None:
+        """通过显式 module-global collaborator 查找 global storage。"""
+
+        return self._global_variable_orchestrator.module_global_for_decl(declaration)
+
+    def _module_global_for_name(self, name: str) -> MirVar | None:
+        """通过显式 module-global collaborator 按名称查找 global storage。"""
+
+        return self._global_variable_orchestrator.module_global_for_name(name)
+
+    def _module_global_callable_abi(self, decl: HirVarDecl) -> str | None:
+        """通过显式 module-global collaborator 查询 callable ABI。"""
+
+        return self._global_variable_orchestrator.module_global_callable_abi(decl)
+
+    def _module_global_cleanup_eh_region(
+        self, name: str
+    ) -> AbstractContextManager[None]:
+        """通过显式 module-global collaborator 创建 cleanup region。"""
+
+        return self._global_variable_orchestrator.module_global_cleanup_eh_region(name)
+
     def _tuple_elem_addr(
         self,
         tuple_ptr: MirVar,
@@ -568,7 +582,6 @@ class MirLowerer(
             host, obj, needle_expr, collection_type, result_type
         )
 
-    @override
     def _direct_constructor_call(
         self, expr: HirExpression | None
     ) -> HirCall | None:
@@ -591,7 +604,6 @@ class MirLowerer(
         host = cast(ConstructorCallLoweringHost, cast(object, self))
         return constructor_class_for_call(host, call)
 
-    @override
     def _constructor_name(self, class_name: str, ctor: HirFunction | None) -> str:
         """通过显式 constructor collaborator 生成 ABI symbol 名。"""
 
@@ -629,7 +641,6 @@ class MirLowerer(
             unwind_label=unwind_label,
         )
 
-    @override
     def _constructor_call_needs_owned_arg_cleanup(self) -> bool:
         """通过显式 constructor collaborator 查询 owned-argument cleanup。"""
 
@@ -708,7 +719,6 @@ class MirLowerer(
 
         self._current_block = block
 
-    @override
     def _emit_class_assign_for_decl(self, decl: HirVarDecl, target: MirVar) -> bool:
         """通过 class-assignment collaborator 处理声明初始化。"""
 
@@ -724,7 +734,6 @@ class MirLowerer(
         host = cast(ClassAssignLoweringHost, cast(object, self))
         return emit_class_assign(host, owner, target)
 
-    @override
     def _emit_class_assign_from_vars(
         self,
         owner: ClassAssignmentOwner,
@@ -1062,13 +1071,11 @@ class MirLowerer(
 
         return self._aggregate_return_orchestrator.emit_return_exit_cleanups()
 
-    @override
     def _append_method_self_param(self, func: HirFunction, cls_name: str) -> None:
         """登记 method receiver 参数。"""
 
         self._function_param_orchestrator.append_method_self_param(func, cls_name)
 
-    @override
     def _append_user_param_vars(
         self,
         params: list[HirParam],
@@ -1077,7 +1084,6 @@ class MirLowerer(
 
         return self._function_param_orchestrator.append_user_param_vars(params)
 
-    @override
     def _materialize_param_slots(
         self,
         pending: list[tuple[HirParam, MirVar, str | None]],
@@ -1086,7 +1092,6 @@ class MirLowerer(
 
         self._function_param_orchestrator.materialize_param_slots(pending)
 
-    @override
     def _materialize_plain_param(
         self,
         param: HirParam,
@@ -1096,7 +1101,6 @@ class MirLowerer(
 
         self._function_param_orchestrator.materialize_plain_param(param, param_var)
 
-    @override
     def _materialize_class_param(
         self,
         param: HirParam,
@@ -1111,7 +1115,6 @@ class MirLowerer(
             cls_name,
         )
 
-    @override
     def _class_param_name(self, param: HirParam) -> str | None:
         """返回参数的 class 提示名称。"""
 

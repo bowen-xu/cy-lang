@@ -33,6 +33,13 @@ _PUBLIC_MIXINS: Final[tuple[str, ...]] = (
     "CleanupOwnershipRegistrationLoweringMixin",
     "CleanupGuardedClassLoweringMixin",
 )
+_PUBLIC_EXPORTS: Final[tuple[tuple[str, ...], ...]] = (
+    ("CleanupScopeLoweringOrchestrator", "CleanupScopeStackLoweringMixin"),
+    ("CleanupClassDestructorLoweringMixin",),
+    ("CleanupOwnedValueDestructorLoweringMixin",),
+    ("CleanupOwnershipRegistrationLoweringMixin",),
+    ("CleanupGuardedClassLoweringMixin",),
+)
 _LEGACY_PREFIX: Final[str] = "_" + "cleanup_lowering_"
 
 
@@ -103,7 +110,9 @@ class MirCleanupDependencyTests(unittest.TestCase):
     def test_fragments_export_public_mixins_without_facade_back_edges(self) -> None:
         """职责模块导出公开 mixin，且不得反向导入 facade。"""
 
-        for module, class_name in zip(_FRAGMENTS, _PUBLIC_MIXINS, strict=True):
+        for module, class_name, expected_exports in zip(
+            _FRAGMENTS, _PUBLIC_MIXINS, _PUBLIC_EXPORTS, strict=True
+        ):
             with self.subTest(module=module):
                 tree = _tree(module)
                 imported_modules = {
@@ -119,7 +128,7 @@ class MirCleanupDependencyTests(unittest.TestCase):
                     if alias.name.startswith("_")
                 }
 
-                self.assertEqual((class_name,), _exported_names(tree))
+                self.assertEqual(expected_exports, _exported_names(tree))
                 self.assertNotIn(_FACADE, imported_modules)
                 self.assertEqual(set(), private_names)
 

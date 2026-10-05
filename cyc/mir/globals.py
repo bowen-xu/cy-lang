@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 from collections.abc import Generator, Iterable, Iterator
-from contextlib import contextmanager
+from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, cast, override
 
 from cyc.hir.nodes import (
     HirCall,
     HirClass,
+    HirExpression,
     HirFunction,
     HirFuncType,
     HirModule,
@@ -19,6 +20,7 @@ from cyc.hir.nodes import (
     HirVarDecl,
 )
 from cyc.hir.traversal import walk_hir
+from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.eh import (
     DEFAULT_EH_PERSONALITY,
     MirEHRegion,
@@ -26,8 +28,17 @@ from cyc.mir.eh import (
     MirResumeTerminator,
 )
 from cyc.mir.expression_contract import ExpressionLoweringResult
+from cyc.mir.expression_helper_contract import OptionalCallableAbis
 from cyc.mir.function_host import FunctionLoweringHost
-from cyc.mir.ir import MirBasicBlock, MirGlobalVar, MirInstr, MirOperand, MirVar, Opcode
+from cyc.mir.ir import (
+    MirBasicBlock,
+    MirFunction,
+    MirGlobalVar,
+    MirInstr,
+    MirOperand,
+    MirVar,
+    Opcode,
+)
 
 if TYPE_CHECKING:
     _GlobalVariableHostBase = FunctionLoweringHost
@@ -69,14 +80,16 @@ class GlobalVariableLoweringMixin(_GlobalVariableHostBase):
         GlobalVariableLoweringMixin._emit_module_global_finalizers(self)
 
     @property
+    @override
     def _global_var_map(self) -> dict[tuple[str | None, str], MirVar]: ...
     @_global_var_map.setter
-    def _global_var_map(self, _value: dict[tuple[str | None, str], MirVar]) -> None: ...
+    def _global_var_map(self, value: dict[tuple[str | None, str], MirVar]) -> None: ...
     @property
+    @override
     def _global_init_stack(self) -> list[tuple[MirVar, HirType | None]]: ...
     @_global_init_stack.setter
     def _global_init_stack(
-        self, _value: list[tuple[MirVar, HirType | None]]
+        self, value: list[tuple[MirVar, HirType | None]]
     ) -> None: ...
 
     @override
@@ -456,41 +469,259 @@ class GlobalVariableLoweringMixin(_GlobalVariableHostBase):
 
 
 @dataclass(slots=True)
-class GlobalVariableLoweringOrchestrator:
+class GlobalVariableLoweringOrchestrator(GlobalVariableLoweringMixin):
     """拥有模块全局 lowering 入口的显式 dispatch 协作者。"""
 
     host: FunctionLoweringHost
 
+    @property
+    @override
+    def _module_global_decls(self) -> list[HirVarDecl]:
+        return self.host._module_global_decls
+
+    @_module_global_decls.setter
+    @override
+    def _module_global_decls(self, value: list[HirVarDecl]) -> None:
+        self.host._module_global_decls = value
+
+    @property
+    @override
+    def _global_var_map(self) -> dict[tuple[str | None, str], MirVar]:
+        return self.host._global_var_map
+
+    @_global_var_map.setter
+    @override
+    def _global_var_map(self, value: dict[tuple[str | None, str], MirVar]) -> None:
+        self.host._global_var_map = value
+
+    @property
+    @override
+    def _global_init_stack(self) -> list[tuple[MirVar, HirType | None]]:
+        return self.host._global_init_stack
+
+    @_global_init_stack.setter
+    @override
+    def _global_init_stack(self, value: list[tuple[MirVar, HirType | None]]) -> None:
+        self.host._global_init_stack = value
+
+    @property
+    @override
+    def _current_block(self) -> MirBasicBlock:
+        return self.host._current_block
+
+    @_current_block.setter
+    @override
+    def _current_block(self, value: MirBasicBlock) -> None:
+        self.host._current_block = value
+
+    @property
+    @override
+    def _current_func(self) -> MirFunction:
+        return self.host._current_func
+
+    @_current_func.setter
+    @override
+    def _current_func(self, value: MirFunction) -> None:
+        self.host._current_func = value
+
+    @property
+    @override
+    def _current_function_origin_module(self) -> str | None:
+        return self.host._current_function_origin_module
+
+    @_current_function_origin_module.setter
+    @override
+    def _current_function_origin_module(self, value: str | None) -> None:
+        self.host._current_function_origin_module = value
+
+    @property
+    @override
+    def _externalize_imported_dependencies(self) -> bool:
+        return self.host._externalize_imported_dependencies
+
+    @_externalize_imported_dependencies.setter
+    @override
+    def _externalize_imported_dependencies(self, value: bool) -> None:
+        self.host._externalize_imported_dependencies = value
+
+    @override
+    def _canonical_type(self, typ: HirType | None) -> HirType | None:
+        return self.host._canonical_type(typ)
+
+    @override
+    def _class_name_from_type(self, typ: HirType | None) -> str | None:
+        return self.host._class_name_from_type(typ)
+
+    @override
+    def _callable_storage_abi_for_clean_signature(
+        self, typ: HirType | None
+    ) -> CallableStorageAbi | None:
+        return self.host._callable_storage_abi_for_clean_signature(typ)
+
+    @override
+    def _callable_target_can_use_clean_abi(
+        self, target: HirFunction | None
+    ) -> bool:
+        return self.host._callable_target_can_use_clean_abi(target)
+
+    @override
+    def _emit_constructor_call(
+        self,
+        *,
+        class_name: str,
+        self_var: MirVar,
+        ctor: HirFunction | None,
+        args: list[MirVar],
+        unwind_label: str | None = None,
+    ) -> None:
+        self.host._emit_constructor_call(
+            class_name=class_name,
+            self_var=self_var,
+            ctor=ctor,
+            args=args,
+            unwind_label=unwind_label,
+        )
+
+    @override
+    def _lower_constructor_arg_exprs(
+        self, ctor: HirFunction | None, call: HirCall
+    ) -> list[MirVar]:
+        return self.host._lower_constructor_arg_exprs(ctor, call)
+
+    @override
+    def _lower_expr(self, expression: HirExpression) -> ExpressionLoweringResult:
+        return self.host._lower_expr(expression)
+
+    @override
+    def _resolved_constructor_for_call(self, call: HirCall) -> HirFunction | None:
+        return self.host._resolved_constructor_for_call(call)
+
+    @override
+    def _should_externalize_imported_dependency(self, decl: HirNode) -> bool:
+        return self.host._should_externalize_imported_dependency(decl)
+
+    @override
+    def _is_class_constraint_param_template(self, func: HirFunction) -> bool:
+        return self.host._is_class_constraint_param_template(func)
+
+    @override
+    def _is_class_member_alias(self, func: HirFunction) -> bool:
+        return self.host._is_class_member_alias(func)
+
+    @override
+    def _is_duck_param_template(self, func: HirFunction) -> bool:
+        return self.host._is_duck_param_template(func)
+
+    @override
+    def _is_generic_function_template(self, func: HirFunction) -> bool:
+        return self.host._is_generic_function_template(func)
+
+    @override
+    def _is_signature_only_interface(self, func: HirFunction) -> bool:
+        return self.host._is_signature_only_interface(func)
+
+    @override
+    def _is_union_param_template(self, func: HirFunction) -> bool:
+        return self.host._is_union_param_template(func)
+
+    @override
+    def _is_varargs_template(self, func: HirFunction) -> bool:
+        return self.host._is_varargs_template(func)
+
+    @override
+    def _tuple_needs_cleanup(self, value_type: HirType | None) -> bool:
+        return self.host._tuple_needs_cleanup(value_type)
+
+    @override
+    def _tuple_type_callable_abis_for_clean_signature(
+        self, tuple_type: HirType | None
+    ) -> OptionalCallableAbis | None:
+        return self.host._tuple_type_callable_abis_for_clean_signature(tuple_type)
+
+    @override
+    def _type_needs_cleanup(self, value_type: HirType | None) -> bool:
+        return self.host._type_needs_cleanup(value_type)
+
+    @override
+    def _uses_zero_cost_exceptions(self) -> bool:
+        return self.host._uses_zero_cost_exceptions()
+
+    @override
+    def _variant_needs_cleanup(self, value_type: HirType | None) -> bool:
+        return self.host._variant_needs_cleanup(value_type)
+
+    @override
+    def _zero_cost_eh_region(
+        self, region: MirEHRegion
+    ) -> AbstractContextManager[MirEHRegion]:
+        return self.host._zero_cost_eh_region(region)
+
+    @override
+    def _emit_class_assign_for_decl(self, decl: HirVarDecl, target: MirVar) -> bool:
+        return self.host._emit_class_assign_for_decl(decl, target)
+
+    @override
+    def _emit_class_destructor_for_addr(
+        self, address: MirVar, class_name: str | None
+    ) -> None:
+        self.host._emit_class_destructor_for_addr(address, class_name)
+
+    @override
+    def _emit_variant_destructor_for_addr(
+        self, address: MirVar, variant_type: HirType | None
+    ) -> None:
+        self.host._emit_variant_destructor_for_addr(address, variant_type)
+
+    @override
+    def _emit_destructor_for_address(
+        self, addr: MirVar, typ: HirType | None
+    ) -> None:
+        self.host._emit_destructor_for_address(addr, typ)
+
+    @override
     def collect_module_globals(self, hir_module: HirModule) -> list[MirGlobalVar]:
         """收集当前模块需要 materialize 的全局声明。"""
 
-        host = cast(GlobalVariableLoweringMixin, cast(object, self.host))
-        return GlobalVariableLoweringMixin._collect_module_globals(  # pyright: ignore[reportPrivateUsage]  # 兼容 global mixin 的窄 host contract
-            host, hir_module
-        )
+        return self._collect_module_globals(hir_module)
 
+    @override
     def collect_module_global_decls(
         self, hir_module: HirModule
     ) -> list[HirVarDecl]:
         """收集模块全局声明及其初始化依赖闭包。"""
 
-        host = cast(GlobalVariableLoweringMixin, cast(object, self.host))
-        return GlobalVariableLoweringMixin._collect_module_global_decls(  # pyright: ignore[reportPrivateUsage]  # 兼容 global mixin 的窄 host contract
-            host, hir_module
-        )
+        return self._collect_module_global_decls(hir_module)
 
+    @override
     def emit_module_global_initializers(self) -> None:
         """发射模块全局初始化路径。"""
 
-        host = cast(GlobalVariableLoweringMixin, cast(object, self.host))
-        GlobalVariableLoweringMixin._emit_module_global_initializers(  # pyright: ignore[reportPrivateUsage]  # 兼容 global mixin 的窄 host contract
-            host
-        )
+        self._emit_module_global_initializers()
 
+    @override
     def emit_module_global_finalizers(self) -> None:
         """发射模块全局终结 cleanup 路径。"""
 
-        host = cast(GlobalVariableLoweringMixin, cast(object, self.host))
-        GlobalVariableLoweringMixin._emit_module_global_finalizers(  # pyright: ignore[reportPrivateUsage]  # 兼容 global mixin 的窄 host contract
-            host
-        )
+        self._emit_module_global_finalizers()
+
+    def module_global_for_decl(self, declaration: HirVarDecl) -> MirVar | None:
+        """返回模块全局声明对应的 lowered storage。"""
+
+        return self._module_global_for_decl(declaration)
+
+    def module_global_for_name(self, name: str) -> MirVar | None:
+        """按当前模块上下文查找 lowered global storage。"""
+
+        return self._module_global_for_name(name)
+
+    def module_global_callable_abi(self, decl: HirVarDecl) -> str | None:
+        """返回模块全局 callable 的 projected ABI。"""
+
+        return self._module_global_callable_abi(decl)
+
+    def module_global_cleanup_eh_region(
+        self, name: str
+    ) -> AbstractContextManager[None]:
+        """返回模块全局初始化的 zero-cost cleanup region。"""
+
+        return self._module_global_cleanup_eh_region(name)

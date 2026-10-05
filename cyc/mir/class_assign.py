@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from contextlib import AbstractContextManager
-from typing import TYPE_CHECKING, Protocol
+from typing import TYPE_CHECKING, Protocol, override
 
 from cyc.hir.class_assignment import (
     ClassAssignmentOwner,
@@ -29,7 +29,12 @@ if TYPE_CHECKING:
         """声明 class assignment hook 的 global cleanup 协作能力。"""
 
         @property
+        @override
         def _global_init_stack(self) -> list[tuple[MirVar, HirType | None]]: ...
+        @_global_init_stack.setter
+        def _global_init_stack(
+            self, value: list[tuple[MirVar, HirType | None]]
+        ) -> None: ...
 
         def _module_global_cleanup_eh_region(
             self, name: str
