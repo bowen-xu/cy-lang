@@ -4418,3 +4418,7 @@ contract 说明，消除 6 条 protected-use warning；compileall、Ruff、Based
 2026-10-05 PRE-002 MIR destructure/reference host edges：为 tuple 解构 temporary、target storage、store 与 ref GEP 写入补充
 窄范围跨职责 contract 说明，消除 17 条 warning；compileall、Ruff、BasedPyright 全绿，assignment/lvalue 结构测试 `9 passed`，
 提交 `331e11eb`。其余 MIR warning、lowering session 和 composition-root 解耦继续列为未完成。
+
+2026-10-05 PRE-002 MIR array-index loop host edges：为 fixed-array loop 的 target binding、block、metadata 与 cleanup 操作
+补充窄范围跨职责 contract 说明，消除 19 条 warning；compileall、Ruff、BasedPyright 全绿，container/lowering 回归
+`137 passed / 11 subtests`，提交 `c35a2140`。其余 MIR warning、lowering session 和 composition-root 解耦继续列为未完成。

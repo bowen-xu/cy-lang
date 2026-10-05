@@ -3807,3 +3807,10 @@ compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，MIR/EH/cont
 host contract 说明，消除 17 条 protected-use warning；不改变 tuple ownership、引用算术或 assignment ABI。compileall、Ruff、
 BasedPyright `0 errors / 0 warnings / 0 notes` 与 assignment/lvalue 结构测试 `9 passed` 通过，提交 `331e11eb`；其余 MIR
 warning、lowering session 和 composition-root 解耦仍未完成。
+
+### 2026-10-05 PRE-002 MIR array-index loop host edges
+
+为 `array_index_loops.py` 的 target binding、loop blocks、array metadata 与 cleanup stack 操作补充最小范围的跨职责 host
+contract 说明，并显式消费 metadata/cleanup 返回值，消除 19 条静态 warning；不改变 fixed-array iteration、callable-storage
+metadata 或 cleanup 语义。compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，container/lowering 回归
+`137 passed / 11 subtests` 通过，提交 `c35a2140`；其余 MIR warning、lowering session 和 composition-root 解耦仍未完成。

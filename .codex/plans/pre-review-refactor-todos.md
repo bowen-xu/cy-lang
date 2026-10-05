@@ -6275,3 +6275,7 @@ MIR warning、lowering session 和 composition-root 解耦仍列为未完成。
 2026-10-05 PRE-002 MIR destructure/reference host edges：为 tuple 解构与 ref arithmetic fragment 补充最小跨职责 contract
 说明，目标 compileall、Ruff、BasedPyright 全绿，assignment/lvalue 结构测试 `9 passed`，提交 `331e11eb`。其余 MIR warning、
 lowering session 和 composition-root 解耦仍列为未完成。
+
+2026-10-05 PRE-002 MIR array-index loop host edges：为 fixed-array loop fragment 补充 target/block/metadata/cleanup 的最小
+跨职责 contract 说明，目标 compileall、Ruff、BasedPyright 全绿，container/lowering 回归 `137 passed / 11 subtests`，提交
+`c35a2140`。其余 MIR warning、lowering session 和 composition-root 解耦仍列为未完成。
