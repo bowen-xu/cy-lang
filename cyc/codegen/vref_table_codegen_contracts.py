@@ -38,7 +38,7 @@ def dispatch_payload(instruction: MirInstr) -> TypeObjectDispatchPayload:
 
     if instruction.rhs is None:
         raise TypeError("TYPE_OBJECT_TABLE_DISPATCH requires a mapping payload")
-    value = cast(object, instruction.rhs.value)
+    value = instruction.rhs.value
     if not isinstance(value, dict):
         raise TypeError("TYPE_OBJECT_TABLE_DISPATCH requires a mapping payload")
     return cast(TypeObjectDispatchPayload, cast(object, value))
@@ -49,7 +49,7 @@ def static_call_payload(instruction: MirInstr) -> TypeObjectStaticCallPayload:
 
     if instruction.rhs is None:
         raise TypeError("TYPE_OBJECT_STATIC_CALL requires a mapping payload")
-    value = cast(object, instruction.rhs.value)
+    value = instruction.rhs.value
     if not isinstance(value, dict):
         raise TypeError("TYPE_OBJECT_STATIC_CALL requires a mapping payload")
     return cast(TypeObjectStaticCallPayload, cast(object, value))
@@ -62,7 +62,7 @@ def constructor_call_payload(
 
     if instruction.rhs is None:
         raise TypeError("TYPE_OBJECT_CONSTRUCTOR_CALL requires a mapping payload")
-    value = cast(object, instruction.rhs.value)
+    value = instruction.rhs.value
     if not isinstance(value, dict):
         raise TypeError("TYPE_OBJECT_CONSTRUCTOR_CALL requires a mapping payload")
     return cast(TypeObjectConstructorCallPayload, cast(object, value))
@@ -89,7 +89,7 @@ def mir_operand_string(operand: MirOperand | None, *, field: str) -> str:
 
     if operand is None:
         raise TypeError(f"missing MIR operand for {field}")
-    value = cast(object, operand.value)
+    value = operand.value
     if not isinstance(value, str):
         raise TypeError(f"MIR operand {field} requires str")
     return value

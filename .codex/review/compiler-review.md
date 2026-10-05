@@ -4032,3 +4032,8 @@ session 与 facade 解耦仍列为未完成。
 builder 返回值。vref construction、type check/extract、dynamic clean ABI call、witness table lookup 与 pointer
 adjustment 语义保持不变；目标 compileall、Ruff、BasedPyright `0/0/0`，vref/callable-storage 精准回归 `210 passed /
 25 subtests`。该批未宣称 LLVMCodeGen 完整 facade/session 解耦完成。
+
+2026-10-05 PRE-002 vref payload contract cast cleanup：`vref_table_codegen_contracts.py` 删除 MIR operand 已明确为
+`object` 边界上的冗余转换，保留 mapping/type contract 的运行时校验与 payload cast；type-object dispatch/static/
+constructor payload 形状、vref ABI 和 table layout 不变。目标 compileall、Ruff、BasedPyright `0/0/0`，vref table
+structure `8 passed / 22 subtests`。

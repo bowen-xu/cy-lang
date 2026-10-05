@@ -4566,3 +4566,7 @@ value codegen structure `16 passed / 18 subtests`。完整 facade/session 解耦
 metadata/argument payload 显式收窄，witness lookup 与 dynamic-call 路径的 builder/bind 返回值显式消费；未修改 vref
 ABI、owned-result cleanup、zero-cost EH 或 LLVM pointer adjustment 语义。目标 compileall、Ruff、BasedPyright `0/0/0`，
 vref/callable-storage 精准回归 `210 passed / 25 subtests`。LLVMCodeGen 全局 facade/session 解耦仍未完成。
+
+2026-10-05 PRE-002 vref payload contract cast cleanup：移除 vref table payload reader 中 4 处冗余 object cast，保留
+mapping 形状校验与 TypeObject payload contract；未修改 grammar、HIR/MIR lowering、vref ABI 或 table layout。目标
+compileall、Ruff、BasedPyright `0/0/0`，vref table structure `8 passed / 22 subtests`。

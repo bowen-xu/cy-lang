@@ -6446,3 +6446,7 @@ StopIteration/method/callable/summary 精准回归 `540 passed / 303 subtests`�
 contract，补齐 override/参数边界、metadata/argument 收窄，并显式消费 witness lookup 与 dynamic-call builder 结果；
 目标 compileall、Ruff、BasedPyright `0/0/0`，vref/callable-storage 精准回归 `210 passed / 25 subtests`。该局部
 vref feature boundary 已收口，但 LLVMCodeGen 完整 facade/session 与职责闭包仍待完成。
+
+2026-10-05 PRE-002 vref payload contract cast cleanup：删除 `vref_table_codegen_contracts.py` 中已由 `MirOperand`
+payload 类型保证的 4 处冗余 object cast；保留 payload mapping/type 运行时收窄。目标 compileall、Ruff、BasedPyright
+`0/0/0`，vref table structure `8 passed / 22 subtests`。
