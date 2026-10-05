@@ -1495,6 +1495,11 @@ effect joins、delete sets 和 ownership facts。compileall、Ruff、coding-stan
 `2335 passed / 383 subtests`；summary effect extraction、PRE-004 composition-root/session 解耦和 PRE-013 最终全量门禁
 仍未完成。
 
+2026-10-05 PRE-002 HIR builder container typing batch：为参数、泛型参数、类成员、字典 literal、lambda/call 参数和
+try/block 结果补齐具体容器类型，并在 ANTLR 单值/列表访问处增加窄 cast；四个 builder 的 BasedPyright warnings 由 78
+降至 38，error 保持 0。Ruff、compileall 与 `112 passed` 的 scope/overloader integration 通过；剩余 Unknown 主要来自
+生成 ANTLR accessor 边界，未以宽泛 `Any`/ignore 覆盖，composition-root/session 与 PRE-013 最终门禁仍未完成。
+
 随后完成 PRE-010 TypeFlow summary global/captured effects 批次：将 global/captured writes 的 result 提取与 join
 抽为 `_join_summary_global_and_captured_writes`，显式返回 current/next BindingFact，保持 global/captured ownership
 roots、return-field materialization 与 convergence 语义。compileall、Ruff、coding-standard `873 modules / 0 findings`、

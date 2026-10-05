@@ -6711,3 +6711,8 @@ TYPE_CHECKING contract，并移除不成立的 `@override` 标注；动态 tuple
 显式要求已解析结果类型。该批次未改变 tuple loop/subscript CFG、payload ownership、cleanup 或 MIR/LLVM ABI；目标文件
 compileall、Ruff、BasedPyright error gate 通过，相关 MIR lower/lvalue/EH 回归 `171 passed / 21 subtests`。这些修改仅
 收窄静态职责边界，不关闭 `cyc/` 全量类型债务、完整 composition-root session 迁移或 PRE-013 最终长测。
+
+2026-10-05 PRE-002 HIR builder container typing batch：为参数、泛型参数、类成员、字典 literal、lambda/call 参数和
+try/block 结果补齐具体容器类型，并在 ANTLR 单值/列表访问处增加窄 cast；四个 builder 的 BasedPyright warnings 由 78
+降至 38，error 保持 0。Ruff、compileall 与 `test_scope_overloader_integration.py` `112 passed` 通过；剩余 Unknown
+主要来自生成 ANTLR accessor 的边界，未以宽泛 `Any`/ignore 覆盖，composition-root 和 PRE-013 仍未完成。
