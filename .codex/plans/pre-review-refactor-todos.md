@@ -6454,3 +6454,7 @@ payload 类型保证的 4 处冗余 object cast；保留 payload mapping/type �
 2026-10-05 PRE-002 EH terminator result boundary：`eh_terminator_dispatch.py` 的 invoke/bind/unreachable/resume 返回值
 已显式消费，并删除 operand value 上冗余 cast；目标 compileall、Ruff、BasedPyright `0/0/0`，EH structure `4 passed`，
 完整 codegen EH 回归 `854 passed / 50 subtests`。zero-cost EH 行为、landing edge 和 runtime ABI 保持不变。
+
+2026-10-05 PRE-002 function body state boundary：`function_codegen_body.py` 的逐 function builder/cache/unsigned
+状态已显式类型化，并显式消费 parameter bind 返回值；目标 compileall、Ruff、BasedPyright `0/0/0`，function structure
+`6 passed / 7 subtests`。function facade 与 lowering session 仍待后续完成。

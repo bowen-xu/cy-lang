@@ -18,6 +18,9 @@ __all__: list[str] = ["FunctionCodegenBodyMixin"]
 
 type _LandingBlocks = dict[str, MirLandingPad]
 type _Function = MirFunction | None
+type _Cache = dict[str, object]
+type _M = dict[int, object]
+type _S = set[str]
 
 
 class FunctionCodegenBodyMixin:
@@ -42,18 +45,21 @@ class FunctionCodegenBodyMixin:
             return
 
         entry_block = self._append_basic_block(llvm_function, "entry")
-        self._builder = (  # pyright: ignore[reportUninitializedInstanceVariable]  # 初始化
+        # 这些逐 function 状态由 entry 初始化，不能在 mixin 构造时提前创建。
+        self._builder: object = (  # pyright: ignore[reportUninitializedInstanceVariable]
             self._ir_builder_at(entry_block)
         )
-        self._var_cache = {}  # pyright: ignore[reportUninitializedInstanceVariable]  # 初始化
-        self._mir_var_cache = {}  # pyright: ignore[reportUninitializedInstanceVariable]  # 初始化
-        self._unsigned_values = set()  # pyright: ignore[reportUninitializedInstanceVariable]  # 初始化
+        self._var_cache: _Cache = {}  # pyright: ignore[reportUninitializedInstanceVariable]  # 初始化
+        self._mir_var_cache: _M = {}  # pyright: ignore[reportUninitializedInstanceVariable]  # 初始化
+        self._unsigned_values: _S = (  # pyright: ignore[reportUninitializedInstanceVariable]  # 初始化
+            set()
+        )
         self._current_landing_blocks = (
             function_landing_blocks(function)
         )
-        self._current_mir_function: MirFunction | None = function
+        self._current_mir_function = function
         self._seed_function_globals()
-        self._block_cache = {  # pyright: ignore[reportUninitializedInstanceVariable]  # 初始化
+        self._block_cache: _Cache = {  # pyright: ignore[reportUninitializedInstanceVariable]  # 初始化
             "entry": entry_block
         }
 
@@ -61,7 +67,7 @@ class FunctionCodegenBodyMixin:
         for index, parameter in enumerate(function.params):
             argument = arguments[index]
             argument.name = parameter.name.lstrip("%")
-            self._bind_mir_var(parameter, argument)
+            _ = self._bind_mir_var(parameter, argument)
             self._mark_unsigned(
                 argument,
                 cast(HirType | None, mir_variable_type(parameter)),

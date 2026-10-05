@@ -4042,3 +4042,8 @@ structure `8 passed / 22 subtests`。
 builder 返回值，删除已由 `MirOperand.value` 保证的冗余 cast，并保留 invoke normal-edge builder 的显式生命周期注释。
 zero-cost EH terminator、catch dispatch、throw/rethrow、landing resume 和 runtime ABI 均保持不变；目标 compileall、Ruff、
 BasedPyright `0/0/0`，EH structure `4 passed`，完整 codegen EH 回归 `854 passed / 50 subtests`。
+
+2026-10-05 PRE-002 function body state boundary：`function_codegen_body.py` 为逐 function builder/cache/unsigned 状态
+补充显式类型并显式消费 parameter binding 返回值，保留 entry 初始化、landing-block 映射、MIR 参数绑定与 block 翻译顺序。
+目标 compileall、Ruff、BasedPyright `0/0/0`，function structure `6 passed / 7 subtests`；function facade 与 MirLowerer
+完整 session 解耦仍列为未完成。

@@ -4575,3 +4575,7 @@ compileall、Ruff、BasedPyright `0/0/0`，vref table structure `8 passed / 22 s
 显式消费，并移除 operand value 上冗余 cast；未修改 zero-cost EH、catch dispatch、throw/rethrow、landing resume 或
 runtime ABI。目标 compileall、Ruff、BasedPyright `0/0/0`，EH structure `4 passed`，完整 codegen EH `854 passed /
 50 subtests`。
+
+2026-10-05 PRE-002 function body state boundary：function codegen 的逐 function builder/cache/unsigned 状态显式
+类型化，并消费 parameter bind 返回值；未修改 MIR block 顺序、landing pad、function ABI 或 LLVM IR 语义。目标 compileall、
+Ruff、BasedPyright `0/0/0`，function structure `6 passed / 7 subtests`。
