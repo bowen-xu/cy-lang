@@ -3626,3 +3626,10 @@ ownership 全绿，contains 精准 `4 passed`、container integration `127 passe
 保留候选排序、call argument completion、capture env、callable-storage fallback、keyword 拒绝、invalid 参数诊断
 与 mixed type-object join 顺序。目标 compileall/Ruff 通过，精准回归 `146 passed / 5 subtests`，完整 TypeFlow
 `2129 passed / 383 subtests`，提交 `ee1ba92b`；该批次不代表 PRE-010 全部大方法或 composition-root 解耦已完成。
+
+### 2026-10-05 PRE-010 TypeFlow condition refinement dispatch
+
+condition refinement 已按短路条件、值后置判断、pattern 和 builtin-call 四个真实职责拆分，`_refine_condition` 降至
+12 行；保留常量裁剪、and/or/not 环境 join、identity/equality/membership/contains 以及 pattern/call narrowing 顺序。
+目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，精准回归 `217 passed / 11 subtests`，完整
+TypeFlow `2129 passed / 383 subtests`，提交 `79b912d8`；summary/builtin 总项和 composition-root 解耦仍未完成。

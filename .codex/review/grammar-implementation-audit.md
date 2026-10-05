@@ -4268,3 +4268,10 @@ callable-id/lambda invoke specialization 已从通用 invoke 入口抽为显式�
 callable-storage fallback、keyword 拒绝、invalid 参数诊断与 mixed type-object join 顺序保持一致。compileall、Ruff、
 精准回归 `146 passed / 5 subtests` 和完整 TypeFlow `2129 passed / 383 subtests` 通过，提交 `ee1ba92b`。该批次
 只关闭局部职责边界，不代表 TypeFlow 剩余大方法或三大 composition root 已全部收口。
+
+### 2026-10-05 PRE-010 TypeFlow condition refinement dispatch
+
+条件 refinement 入口已拆为短路条件、值后置判断、pattern 与 builtin-call 协作者，主入口降至 12 行；常量分支、
+环境 join、identity/equality/membership/contains 及 pattern/call narrowing 的原顺序保持不变。目标静态检查全绿，
+精准回归 `217 passed / 11 subtests`、完整 TypeFlow `2129 passed / 383 subtests`，提交 `79b912d8`。TypeFlow
+剩余 summary/builtin 大方法和三大 composition root 仍未全部收口。
