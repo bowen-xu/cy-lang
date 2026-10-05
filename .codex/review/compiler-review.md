@@ -3842,3 +3842,11 @@ standard 已恢复为 `613 modules / 0 findings`。相关 container、MIR depend
 scope、外部函数分派、iteration lifecycle、收敛判断和状态安装。调用顺序、effect contract、递归 active stack、summary
 字段布局及收敛语义均保持不变。目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，summary/effect
 精准回归 `389 passed / 64 subtests`，提交 `0982a552`。TypeFlow 其余 builtin 大方法与 composition-root 解耦继续列为未完成。
+
+### 2026-10-05 PRE-010 TypeFlow type-object method effects
+
+`_apply_type_object_method_call_effects` 的 type-object static method layer 遍历、参数补全、泛型特化、summary materialization
+与 StopIteration-only 过滤已隔离到 `_apply_type_object_static_method_layers`；入口仅保留 builtin normalization/fallback，保留
+layer short-circuit、summary key 和环境 join 顺序。目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，
+named/type-object/summary 精准回归 `458 passed / 64 subtests`，提交 `f56f0f43`。TypeFlow 其余 builtin 大方法和
+composition-root 解耦继续列为未完成。

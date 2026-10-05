@@ -732,6 +732,9 @@ AST 审计发现 254 个函数/方法超过 100 行。先处理同时具有多�
 - [x] `typeflow/builtin_method_custom_effects.py::apply_named_custom_type_effects` 已按 static-method 与 receiver-method 两个真实职责 helper 拆分，入口降至 69 行；保留 overload narrowing、summary materialization、stop-iteration 过滤和 layer short-circuit 顺序。
 - [x] `typeflow/engine_method_effects.py::_apply_positional_custom_method_effects` 已复用统一 custom-method effect dispatcher，删除重复的 static/receiver summary 分派实现，入口降至 27 行；保持无 kwargs 调用的参数/表达式切片和 fallback 顺序。
 - [x] `typeflow/engine_expression_dispatch.py::infer_expr` 已将 name/type-literal、构造调用、命名调用与 operator family 抽为显式 helper；保持原有 callback contract、表达式分派顺序和 ref/cref/effect 传播，入口由 187 行降至 156 行。
+- [x] `typeflow/engine_named_call_effects.py::_apply_type_object_method_call_effects` 已将 type-object static method layer 遍历、
+  泛型特化与 summary effect materialization 抽为显式 host collaborator；入口仅保留 builtin method normalization/fallback，
+  保持 layer short-circuit、StopIteration-only 过滤和环境 join 顺序。
 - [x] `engine_summary_solver.py` 的 summary orchestration 与 `engine_lvalue_cleanup.py` 的 assignment/delete/escape/for-binding 协作者已改为显式局部 contract；对应单文件 BasedPyright `0/0`，精准回归分别为 `169 passed / 54 subtests` 与 `197 passed`。
 - [x] `engine_binding_facts.py` 的 type/object/hasattr refinement、parameter write/delete/escape effect 协作者已改为显式局部 contract；单文件 BasedPyright `0/0`，精准回归 `107 passed / 8 subtests`。
 - [x] `typeflow/fixture_writes.py` 的 effect/delete/return-field payload 已改为显式 `dict[str, object]` mapping 边界；单文件 BasedPyright `0/0`，fixture summary/effect 精准回归 `158 passed / 54 subtests`。
@@ -6297,3 +6300,9 @@ message，目标 compiler scope coding-standard `613 modules / 0 findings`，相
 `_solve_function_summary` 仅保留 module scope、外部函数分派、iteration lifecycle、收敛判断与状态安装。目标 compileall、
 Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，summary/effect 精准回归 `389 passed / 64 subtests`，提交
 `0982a552`。TypeFlow 其余 builtin 大方法与 composition-root 解耦仍未完成。
+
+2026-10-05 PRE-010 TypeFlow type-object method effects：将 `_apply_type_object_method_call_effects` 的 type-object
+static method layer 遍历、参数补全、泛型特化、summary materialization 与 StopIteration-only 过滤迁入显式
+`_apply_type_object_static_method_layers`；入口仅保留 builtin normalization/fallback。目标 compileall、Ruff、BasedPyright
+`0 errors / 0 warnings / 0 notes`，named/type-object/summary 精准回归 `458 passed / 64 subtests`，提交 `f56f0f43`。
+TypeFlow 其余 builtin 大方法与 composition-root 解耦仍未完成。

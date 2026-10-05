@@ -4440,3 +4440,8 @@ effect 合并和 next-summary 构造已收敛到 `summary_iteration.py::compose_
 外部函数分派、iteration lifecycle、收敛判断和状态安装。该变更不改变 effect contract、递归 active-stack、summary
 字段布局或 materialization 顺序。compileall、Ruff、BasedPyright 全绿，summary/effect 回归 `389 passed / 64 subtests`，
 提交 `0982a552`；TypeFlow 其余 builtin 大方法和 composition-root 解耦仍未完成。
+
+2026-10-05 PRE-010 TypeFlow type-object method effects：type-object static method 的 layer lookup、参数补全、generic
+specialization、summary materialization 和 StopIteration-only 过滤已迁入显式 helper；builtin normalization/fallback 仍由
+入口负责，layer short-circuit 与环境 join 顺序不变。compileall、Ruff、BasedPyright 全绿，named/type-object/summary 回归
+`458 passed / 64 subtests`，提交 `f56f0f43`；TypeFlow 其余 builtin 大方法与 composition-root 解耦仍未完成。
