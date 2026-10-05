@@ -18,7 +18,7 @@
 ### 2026-10-05 PRE-002 MIR membership dispatch collaborator seam
 
 - `cyc/mir/membership.py` 新增显式 `MembershipExpressionLoweringHost`、`lower_membership_expr` 与 `lower_positive_membership_expr`；`MirLowerer` 移除 `MembershipExpressionLoweringMixin` 继承并保留窄 wrapper，兼容 mixin 不再参与 root MRO。
-- 目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`、compiler strict `613 modules / 0 findings`、feature ownership `0 findings`，MIR membership 精准回归 `1 passed`；not-in 反转及所有容器分派顺序保持不变，提交尚待独立登记。
+- 目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`、compiler strict `613 modules / 0 findings`、feature ownership `0 findings`，MIR membership 精准回归 `1 passed`；not-in 反转及所有容器分派顺序保持不变，提交 `26a32e62`。
 
 ### 2026-10-05 PRE-004 dict-view cleanup seam
 
