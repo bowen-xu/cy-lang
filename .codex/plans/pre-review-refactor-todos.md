@@ -6265,6 +6265,11 @@ table layout 与 LLVM ABI 不变。目标 compileall、Ruff、BasedPyright `0/0/
 compileall、Ruff、BasedPyright `0/0/0`，exception integration string 精准回归 `76 passed / 22 subtests`。其余
 codegen facade 解耦和全仓类型债务仍未完成。
 
+2026-10-05 PRE-002 numeric codegen typing boundary：为 arithmetic/compare/bitwise opcode sets 补充显式
+`frozenset[Opcode]` 类型，并显式消费 numeric bind/branch/store builder 返回值；数值转换、比较谓词、字符串拼接和 ABI
+保持不变。目标 compileall、Ruff、BasedPyright `0/0/0`，codegen values/structure 回归 `16 passed / 18 subtests`。
+该批不等同于 numeric facade 或全仓类型债务完成。
+
 2026-10-05 PRE-011 tools compiler runtime gate seam：将保留给结构测试的 `_read_gate_source` pyright suppression 移到函数
 定义行并保留中文原因，修复全量 `basedpyright tools` 的 2 条 warning；目标 compileall、Ruff、BasedPyright 全绿，gate seam
 精准回归 `10 passed / 63 subtests`，提交 `a3f42a6d`。

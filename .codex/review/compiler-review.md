@@ -3993,6 +3993,10 @@ builder 与 var-binding 返回值已显式消费；扫描顺序、trap/unwind、
 cbranch 返回值已显式消费；UTF-8、UAX grapheme 状态机、range trap 和 string ABI 保持不变。目标 compileall、Ruff、
 BasedPyright `0/0/0`，exception integration string 精准回归 `76 passed / 22 subtests`。codegen facade/session 解耦仍未完成。
 
+2026-10-05 PRE-002 numeric codegen typing boundary：numeric opcode sets 使用 `frozenset[Opcode]`，bind/branch/store
+builder 返回值显式消费； arithmetic/compare/bitwise 语义、string concat 与 ABI 保持不变。目标 compileall、Ruff、
+BasedPyright `0/0/0`，codegen values/structure 回归 `16 passed / 18 subtests`。numeric facade 解耦仍未完成。
+
 ### 2026-10-05 PRE-010 TypeFlow summary/builtin long-method closure
 
 对 `typeflow` 中 summary/builtin/method/call/StopIteration 相关路径重新执行 AST 长函数审计；超过 100 行的剩余函数仅为
