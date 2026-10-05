@@ -3821,3 +3821,10 @@ metadata 或 cleanup 语义。compileall、Ruff、BasedPyright `0 errors / 0 war
 最小范围的跨职责 host contract 说明，消除 19 条静态 warning；不改变 class cleanup ownership、覆盖写入或 zero-cost EH 语义。
 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，cleanup/EH 回归 `158 passed / 30 subtests` 通过，提交
 `a4ee7713`；其余 MIR warning、lowering session 和 composition-root 解耦仍未完成。
+
+### 2026-10-05 PRE-002 MIR host-contract audit normalization
+
+复核 array-index loop、tuple destructure/reference、assignment orchestration、callable tracking、static-condition、exception
+context、external-dependency 与 iterator-state 批次，将 pyright 原因说明统一为项目可识别的窄范围中文 contract 注释，并
+修正超长行；行为、zero-cost EH、cleanup、ownership 与 ABI 不变。compiler coding-standard 对这些模块恢复为 0 findings，
+BasedPyright 目标文件全绿，相关回归 `322 passed / 65 subtests`，提交 `020d9a0d`。

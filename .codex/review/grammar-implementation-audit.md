@@ -4426,3 +4426,7 @@ contract 说明，消除 6 条 protected-use warning；compileall、Ruff、Based
 2026-10-05 PRE-002 MIR guarded-class cleanup host edges：为 cleanup registry、initialized flag、destructor guard 与
 block/function context 补充窄范围跨职责 contract 说明，消除 19 条 warning；compileall、Ruff、BasedPyright 全绿，cleanup/EH
 回归 `158 passed / 30 subtests`，提交 `a4ee7713`。其余 MIR warning、lowering session 和 composition-root 解耦继续列为未完成。
+
+2026-10-05 PRE-002 MIR host-contract audit normalization：统一多个 MIR fragment 的窄范围 pyright 原因说明并修正超长行；
+compiler coding-standard 对相关模块为 0 findings，BasedPyright 目标文件全绿，相关回归 `322 passed / 65 subtests`，提交
+`020d9a0d`。该项仅修正规范证据，不代表全仓 BasedPyright 或 composition-root 完成。

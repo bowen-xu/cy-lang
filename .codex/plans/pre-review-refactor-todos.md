@@ -6283,3 +6283,7 @@ lowering session 和 composition-root 解耦仍列为未完成。
 2026-10-05 PRE-002 MIR guarded-class cleanup host edges：为 class cleanup registry、initialized flag、destructor guard 与
 context 操作补充最小跨职责 contract 说明，目标 compileall、Ruff、BasedPyright 全绿，cleanup/EH 回归 `158 passed / 30 subtests`，
 提交 `a4ee7713`。其余 MIR warning、lowering session 和 composition-root 解耦仍列为未完成。
+
+2026-10-05 PRE-002 MIR host-contract audit normalization：统一 array/tuple/assignment/call/EH/static-condition/iterator
+fragment 的 pyright 原因说明并修正超长行，目标 coding-standard 相关模块 0 findings、目标 BasedPyright 全绿，相关回归
+`322 passed / 65 subtests`，提交 `020d9a0d`。其余 MIR warning、lowering session 和 composition-root 解耦仍列为未完成。
