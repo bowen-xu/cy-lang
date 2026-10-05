@@ -6475,3 +6475,8 @@ structure `14 passed / 23 subtests`。dict ownership/copy boundary 已收口，�
 2026-10-05 PRE-004 set retain/copy host contract：`set_container_retain_and_copy.py` 删除重复 retain/copy Protocol，
 直接消费公开 `SetContainerHost`，并补齐两个职责 override；目标 compileall、Ruff、BasedPyright `0/0/0`，set/runtime
 structure `14 passed / 21 subtests`。set ownership/copy boundary 已收口，完整 codegen facade/session 仍待完成。
+
+2026-10-05 PRE-004 callable lifecycle host contract：`call_codegen_callable_lifecycle.py` 删除重复 clean-callable copy
+Protocol，直接消费公开 `CallCodegenHost`，并补齐 lifecycle/indirect-call override；目标 compileall、Ruff、BasedPyright
+`0/0/0`，calls/callable ABI tests `210 passed / 36 subtests`。callable lifecycle boundary 已收口，完整 codegen
+facade/session 仍待完成。

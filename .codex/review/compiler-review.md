@@ -4076,3 +4076,10 @@ structure `14 passed / 23 subtests`。
 retained-boundary 与 copy-loop 两个职责的 override。set ownership move、per-element retain、callable-storage metadata、
 runtime iteration 与 set ABI 均保持不变；目标 compileall、Ruff、BasedPyright `0/0/0`，set/runtime structure `14 passed /
 21 subtests`。
+
+### 2026-10-05 PRE-004 callable lifecycle host contract
+
+`call_codegen_callable_lifecycle.py` 删除重复的 clean-callable copy 局部 Protocol，直接消费公开 `CallCodegenHost`，并
+补齐 callable copy/free、间接调用及 closure environment 生命周期职责的 override。clean callable ABI、环境 copy/release、
+MIR ownership 标记与间接调用参数适配保持不变；目标 compileall、Ruff、BasedPyright `0/0/0`，calls/callable ABI tests
+`210 passed / 36 subtests`。

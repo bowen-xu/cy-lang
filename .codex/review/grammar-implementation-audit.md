@@ -4597,3 +4597,7 @@ variant/container structure `16 passed / 31 subtests`。
 2026-10-05 PRE-004 set retain/copy host contract：set retain/copy fragment 删除重复局部 Protocol，直接使用公开
 `SetContainerHost`；未修改 ownership move、per-element retain、callable-storage metadata、runtime iteration 或 set ABI。
 目标 compileall、Ruff、BasedPyright `0/0/0`，set/runtime structure `14 passed / 21 subtests`。
+
+2026-10-05 PRE-004 callable lifecycle host contract：callable lifecycle fragment 删除重复 clean-callable copy Protocol，
+直接使用公开 `CallCodegenHost`；未修改 clean callable ABI、环境 copy/release、MIR ownership 标记或间接调用参数适配。
+目标 compileall、Ruff、BasedPyright `0/0/0`，calls/callable ABI tests `210 passed / 36 subtests`。

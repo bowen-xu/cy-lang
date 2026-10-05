@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
-from typing import Protocol, cast
+from typing import cast, override
 
 from cyc.codegen.call_codegen_contracts import (
     CallArgument,
@@ -21,8 +20,6 @@ from cyc.codegen.call_codegen_contracts import (
 )
 from cyc.codegen.call_codegen_host import CallCodegenHost
 from cyc.codegen.container_runtime_contracts import (
-    ContainerIRFunctionLike,
-    ContainerIRPhiLike,
     ContainerIRValueLike,
     ir_value_type,
 )
@@ -30,84 +27,14 @@ from cyc.codegen.container_runtime_contracts import (
 __all__: list[str] = ["CallCodegenCallableLifecycleMixin"]
 
 
-class _CallableCopyHost(Protocol):
-    """声明 clean callable copy 与 closure header 读取所需的 IR 能力。"""
-
-    _int8: object
-
-    def _coerce_value_to_type(
-        self,
-        value: object,
-        target_type: object,
-        *,
-        target_unsigned: bool = False,
-    ) -> ContainerIRValueLike: ...
-    def _llvm_clean_callable_type(self, hir_type: HirFuncType) -> object: ...
-    def _extract_value(
-        self, aggregate: object, index: int, *, name: str = ""
-    ) -> ContainerIRValueLike: ...
-    def _icmp_unsigned(
-        self,
-        operator: str,
-        left: object,
-        right: object,
-        *,
-        name: str = "",
-    ) -> ContainerIRValueLike: ...
-    def _null(self, typ: object) -> ContainerIRValueLike: ...
-    def _current_block(self) -> object: ...
-    def _current_function(self) -> ContainerIRFunctionLike: ...
-    def _append_basic_block(self, function: object, name: str) -> object: ...
-    def _cbranch(
-        self, condition: object, true_block: object, false_block: object
-    ) -> object: ...
-    def _position_at_end(self, block: object) -> None: ...
-    def _emit_closure_env_copy(
-        self, env_ptr: ContainerIRValueLike, name: str
-    ) -> ContainerIRValueLike: ...
-    def _branch(self, block: object) -> object: ...
-    def _phi(self, typ: object, *, name: str = "") -> ContainerIRPhiLike: ...
-    def _insert_value(
-        self,
-        aggregate: object,
-        value: object,
-        index: int,
-        *,
-        name: str = "",
-    ) -> ContainerIRValueLike: ...
-    def _struct_type(self, elements: Iterable[object]) -> object: ...
-    def _ptr_to(self, typ: object) -> object: ...
-    def _bitcast(
-        self, value: object, target_type: object, *, name: str = ""
-    ) -> ContainerIRValueLike: ...
-    def _gep(
-        self,
-        pointer: object,
-        indices: Iterable[object],
-        *,
-        name: str = "",
-    ) -> ContainerIRValueLike: ...
-    def _const_i32(self, value: int) -> ContainerIRValueLike: ...
-    def _load(self, pointer: object, *, name: str = "") -> ContainerIRValueLike: ...
-    def _fn_type(
-        self,
-        return_type: object,
-        argument_types: Iterable[object],
-    ) -> object: ...
-    def _call(
-        self,
-        function: object,
-        args: Iterable[object],
-        *,
-        name: str = "",
-    ) -> ContainerIRValueLike: ...
-
-
-class CallCodegenCallableLifecycleMixin:
+class CallCodegenCallableLifecycleMixin(  # pyright: ignore[reportImplicitAbstractClass]  # 宿主
+    CallCodegenHost,
+):
     """封装 callable_lifecycle 相关的 LLVM 调用生成。"""
 
+    @override
     def _emit_callable_copy_value(
-        self: _CallableCopyHost,
+        self,
         callable_value: ContainerIRValueLike,
         callable_type: HirFuncType | None = None,
         *,
@@ -133,11 +60,11 @@ class CallCodegenCallableLifecycleMixin:
         current_func = self._current_function()
         copy_block = self._append_basic_block(current_func, "callable_copy")
         done = self._append_basic_block(current_func, "callable_copy_done")
-        self._cbranch(is_null, done, copy_block)
+        _ = self._cbranch(is_null, done, copy_block)
 
         self._position_at_end(copy_block)
         copied_env = self._emit_closure_env_copy(env_ptr, "callable_copy")
-        self._branch(done)
+        _ = self._branch(done)
         copy_end = self._current_block()
 
         self._position_at_end(done)
@@ -146,8 +73,9 @@ class CallCodegenCallableLifecycleMixin:
         phi.add_incoming(copied_env, copy_end)
         return self._insert_value(callable_value, phi, 1, name="callable_copy_value")
 
+    @override
     def _emit_indirect_function_call(
-        self: CallCodegenHost,
+        self,
         instr: MirInstr,
         args_raw: list[CallArgument],
     ) -> None:
@@ -204,7 +132,8 @@ class CallCodegenCallableLifecycleMixin:
             if isinstance(mir_var_hir_type(destination), HirFuncType):
                 destination.mark_callable_environment_owned()
 
-    def _emit_callable_free(self: CallCodegenHost, instr: MirInstr) -> None:
+    @override
+    def _emit_callable_free(self, instr: MirInstr) -> None:
         """释放 MIR CALLABLE_FREE 指令持有的 clean environment。"""
 
         lhs = required_lhs(instr)
@@ -220,7 +149,8 @@ class CallCodegenCallableLifecycleMixin:
             clean=True,
         )
 
-    def _emit_callable_copy(self: CallCodegenHost, instr: MirInstr) -> None:
+    @override
+    def _emit_callable_copy(self, instr: MirInstr) -> None:
         """复制 MIR CALLABLE_COPY 指令的 clean callable value。"""
 
         lhs = required_lhs(instr)
@@ -242,8 +172,9 @@ class CallCodegenCallableLifecycleMixin:
             isinstance(callable_type, HirFuncType)
         )
 
+    @override
     def _emit_callable_free_value(
-        self: CallCodegenHost,
+        self,
         callable_value: ContainerIRValueLike,
         callable_type: HirFuncType | None = None,
         *,
@@ -261,8 +192,9 @@ class CallCodegenCallableLifecycleMixin:
         env_ptr = self._extract_value(callable_value, 1, name="callable_free_env")
         self._emit_closure_env_destroy(env_ptr, "callable_free")
 
+    @override
     def _emit_closure_env_copy(
-        self: _CallableCopyHost,
+        self,
         env_ptr: ContainerIRValueLike,
         name: str,
     ) -> ContainerIRValueLike:
@@ -284,8 +216,9 @@ class CallCodegenCallableLifecycleMixin:
         )
         return self._call(copy_fn, [env_ptr], name=f"{name}_env")
 
+    @override
     def _emit_closure_env_destroy(
-        self: CallCodegenHost,
+        self,
         env_ptr: ContainerIRValueLike,
         name: str,
     ) -> None:
@@ -300,16 +233,17 @@ class CallCodegenCallableLifecycleMixin:
         current_func = self._current_function()
         done = self._append_basic_block(current_func, f"{name}_done")
         destroy_block = self._append_basic_block(current_func, name)
-        self._cbranch(is_null, done, destroy_block)
+        _ = self._cbranch(is_null, done, destroy_block)
 
         self._position_at_end(destroy_block)
         self._emit_closure_env_release_callback(env_ptr, name)
         _ = self._call(self._get_global("cy_dealloc"), [env_ptr])
-        self._branch(done)
+        _ = self._branch(done)
         self._position_at_end(done)
 
+    @override
     def _emit_closure_env_release_callback(
-        self: CallCodegenHost,
+        self,
         env_ptr: ContainerIRValueLike,
         name: str,
     ) -> None:
@@ -336,7 +270,7 @@ class CallCodegenCallableLifecycleMixin:
         current_func = self._current_function()
         call_block = self._append_basic_block(current_func, f"{name}_release_call")
         done = self._append_basic_block(current_func, f"{name}_release_done")
-        self._cbranch(is_null, done, call_block)
+        _ = self._cbranch(is_null, done, call_block)
 
         self._position_at_end(call_block)
         release_type = self._fn_type(self._void, [self._ptr_to(self._int8)])
@@ -344,5 +278,5 @@ class CallCodegenCallableLifecycleMixin:
             release_raw, self._ptr_to(release_type), name=f"{name}_release_fn"
         )
         _ = self._call(release_fn, [env_ptr])
-        self._branch(done)
+        _ = self._branch(done)
         self._position_at_end(done)
