@@ -6095,6 +6095,12 @@ TypeFlow `2129 passed / 383 subtests`；PRE-010 的其余 summary/builtin 大方
 顺序。目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，完整 TypeFlow `2129 passed / 383 subtests`；
 PRE-010 summary/builtin 其余大方法仍未全部收口。
 
+2026-10-05 PRE-010 TypeFlow multi-source dict state owner：将多 source dict 构造器的 key/value type join、ownership
+事实、静态 prefix/dynamic key 合并迁入 `_MultiSourceDictState` 与 `_merge_multi_source_dict_source`，入口由 105 行
+降至 25 行；保持 source fail-closed、hashability、dynamic-key 不可匹配判断、静态覆盖顺序与 `UNKNOWN_CONST` fallback。
+目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings / 0 notes`，完整 TypeFlow `2129 passed / 383 subtests`；
+PRE-010 summary/builtin 其余大方法仍未全部收口。
+
 2026-10-05 PRE-004 MIR tuple-membership collaborator boundary：将 tuple membership 的扫描、单元素比较与可比较性
 判断迁为显式 `TupleMembershipLoweringHost` functions；`MirLowerer` 移除 `TupleMembershipLoweringMixin` 继承并仅
 保留窄 wrappers，兼容 mixin 导出继续委托。保持异质 tuple 跳过规则、tuple element metadata、比较顺序与 MIR/LLVM

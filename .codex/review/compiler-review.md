@@ -3553,3 +3553,10 @@ MIR EH `143 passed`；其余 lowering mixin/session 解耦仍未完成。
 避免 collaborator 直接写 root 私有状态。resolved method 校验、zero-cost loop CFG、索引递增、短路匹配与 MIR/LLVM
 ABI 保持不变。目标静态检查全绿，sequence integration `62 passed`、container integration `127 passed`，feature
 ownership `0 findings`；其余 lowering mixin/session 解耦仍未完成。
+
+### 2026-10-05 PRE-010 TypeFlow multi-source dict state owner
+
+多 source dict 构造器的 key/value type join、ownership 事实、静态 prefix/dynamic key 合并已迁入
+`_MultiSourceDictState` 与 `_merge_multi_source_dict_source`，入口由 105 行降至 25 行；保持 source fail-closed、
+hashability、dynamic-key 不可匹配判断、静态覆盖顺序与 `UNKNOWN_CONST` fallback。目标 compileall、Ruff、BasedPyright
+`0 errors / 0 warnings / 0 notes`，完整 TypeFlow `2129 passed / 383 subtests`；summary/builtin 其余大方法仍未全部收口。

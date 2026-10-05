@@ -4175,3 +4175,9 @@ sequence protocol membership 的循环 lowering 已从 `MirLowerer` 的 mixin �
 更新改由 root-owned setter contract 完成，避免跨对象私有状态写入。resolved method 校验、zero-cost loop CFG、
 索引递增、短路匹配和 MIR/LLVM ABI 保持不变。sequence integration `62 passed`、container integration `127 passed`，
 compiler strict 与 feature ownership 全绿；其余 lowering mixin/session 解耦仍是未完成项。
+
+### 2026-10-05 TypeFlow multi-source dict state owner
+
+多 source dict 构造器的 type join、ownership 事实、静态 prefix/dynamic key 合并已迁入显式状态对象与 source helper，
+入口由 105 行降至 25 行；source fail-closed、hashability、dynamic-key 不可匹配、静态覆盖顺序和 `UNKNOWN_CONST`
+fallback 保持不变。目标静态检查与完整 TypeFlow `2129 passed / 383 subtests` 通过；summary/builtin 其余大方法仍待处理。

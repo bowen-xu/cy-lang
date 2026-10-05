@@ -5,7 +5,7 @@ from __future__ import annotations
 __all__ = ["ContainerConstructors"]
 
 from collections.abc import Callable
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from typing import Protocol
 
 from typeflow.domain import (
@@ -234,6 +234,108 @@ def _infer_list_or_set_constructor(
     )
 
 
+@dataclass
+class _MultiSourceDictState:
+    """多 source dict 构造器的类型、ownership 与静态 entry 状态。"""
+
+    key_set: TypeSet
+    value_set: TypeSet
+    local_ref_targets: frozenset[str]
+    contained_object_ids: frozenset[str]
+    static_entries: tuple[tuple[object, AbstractValue], ...]
+    static_known: bool
+
+
+def _merge_multi_source_dict_source(
+    host: _ContainerConstructorsHost,
+    state: _MultiSourceDictState,
+    source: AbstractValue,
+) -> None:
+    """合并一个 dict source 的类型、ownership 与静态更新。"""
+
+    dict_update_source_key_value_types = host._dict_update_source_key_value_types  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    check_hashable_type = host._check_hashable_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    static_dict_entries = host._static_dict_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    static_dict_constructor_entries = host._static_dict_constructor_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    static_dict_prefix_update_entries = host._static_dict_prefix_update_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    static_dict_dynamic_update_entry = host._static_dict_dynamic_update_entry  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    values_local_ref_targets = host._values_local_ref_targets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    values_contained_object_ids = host._values_contained_object_ids  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    static_dict_dynamic_key_cannot_match = host._static_dict_dynamic_key_cannot_match  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
+    source_handled = False
+    source_key_set = TypeSet.bottom()
+    source_value_set = TypeSet.bottom()
+    for typ in source.type_set.members:
+        update_types = dict_update_source_key_value_types(source, typ)
+        if update_types is None:
+            continue
+        source_handled = True
+        key_type, value_type = update_types
+        check_hashable_type(key_type, "dict key")
+        source_key_set = source_key_set.join(
+            TypeSet.of(key_type), max_members=host.max_variant_members
+        )
+        source_value_set = source_value_set.join(
+            TypeSet.of(value_type), max_members=host.max_variant_members
+        )
+    if not source_handled:
+        if source.type_set.is_top:
+            source_key_set = TypeSet.of("unknown")
+            source_value_set = TypeSet.of("unknown")
+        else:
+            raise TypeFlowError("dict(...) expects a dict or iterable of key/value pairs")
+    state.key_set = state.key_set.join(
+        source_key_set, max_members=host.max_variant_members
+    )
+    state.value_set = state.value_set.join(
+        source_value_set, max_members=host.max_variant_members
+    )
+    state.local_ref_targets |= source.local_ref_targets
+    state.contained_object_ids |= source.contained_object_ids
+
+    entries = static_dict_entries(source)
+    if entries is None:
+        entries = static_dict_constructor_entries(source)
+    if entries is None:
+        prefix_entries = static_dict_prefix_update_entries(state.static_entries, source)
+        if prefix_entries is not None:
+            state.local_ref_targets |= values_local_ref_targets(
+                value for _, value in prefix_entries
+            )
+            state.contained_object_ids |= values_contained_object_ids(
+                value for _, value in prefix_entries
+            )
+            state.static_entries = prefix_entries
+            return
+    if entries is None:
+        dynamic_entry = static_dict_dynamic_update_entry(state.static_entries, source)
+        if dynamic_entry is None:
+            state.static_known = False
+            return
+        entries = (dynamic_entry,)
+    state.local_ref_targets |= values_local_ref_targets(value for _, value in entries)
+    state.contained_object_ids |= values_contained_object_ids(value for _, value in entries)
+    merged_entries = state.static_entries
+    for key, value in entries:
+        if is_dynamic_dict_key_marker(key):
+            key_value = AbstractValue.from_type_set(
+                dynamic_dict_key_type_set(key),
+                origin="dict constructor dynamic key",
+            )
+            if not static_dict_dynamic_key_cannot_match(merged_entries, key_value):
+                state.static_known = False
+                return
+            merged_entries = normalize_static_dict_entries((*merged_entries, (key, value)))
+            continue
+        merged_entries = tuple(
+            (existing_key, existing_value)
+            for existing_key, existing_value in merged_entries
+            if existing_key != key
+        )
+        merged_entries = (*merged_entries, (key, value))
+    state.static_entries = merged_entries
+
+
 class ContainerConstructors:
     """推导 list/set/tuple/dict constructor 和 iterable source。"""
 
@@ -450,104 +552,23 @@ class ContainerConstructors:
         args: list[AbstractValue],
         object_ids: tuple[str, ...],
     ) -> AbstractValue:
-        static_dict_entries = self._static_dict_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        dict_update_source_key_value_types = self._dict_update_source_key_value_types  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        check_hashable_type = self._check_hashable_type  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_dict_constructor_entries = self._static_dict_constructor_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_dict_prefix_update_entries = self._static_dict_prefix_update_entries  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_dict_dynamic_update_entry = self._static_dict_dynamic_update_entry  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        values_local_ref_targets = self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        values_contained_object_ids = self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        static_dict_dynamic_key_cannot_match = self._static_dict_dynamic_key_cannot_match  # pyright: ignore[reportPrivateUsage] 跨职责 host contract
-        key_set = TypeSet.bottom()
-        value_set = TypeSet.bottom()
-        local_ref_targets: frozenset[str] = frozenset()
-        contained_object_ids: frozenset[str] = frozenset()
-        static_entries: tuple[tuple[object, AbstractValue], ...] = ()
-        static_known = True
+        state = _MultiSourceDictState(
+            key_set=TypeSet.bottom(),
+            value_set=TypeSet.bottom(),
+            local_ref_targets=frozenset(),
+            contained_object_ids=frozenset(),
+            static_entries=(),
+            static_known=True,
+        )
         for source in args:
-            source_handled = False
-            source_key_set = TypeSet.bottom()
-            source_value_set = TypeSet.bottom()
-            for typ in source.type_set.members:
-                update_types = dict_update_source_key_value_types(source, typ)
-                if update_types is None:
-                    continue
-                source_handled = True
-                key_type, value_type = update_types
-                check_hashable_type(key_type, "dict key")
-                source_key_set = source_key_set.join(
-                    TypeSet.of(key_type), max_members=self.max_variant_members
-                )
-                source_value_set = source_value_set.join(
-                    TypeSet.of(value_type), max_members=self.max_variant_members
-                )
-            if not source_handled:
-                if source.type_set.is_top:
-                    source_key_set = TypeSet.of("unknown")
-                    source_value_set = TypeSet.of("unknown")
-                else:
-                    raise TypeFlowError("dict(...) expects a dict or iterable of key/value pairs")
-            key_set = key_set.join(source_key_set, max_members=self.max_variant_members)
-            value_set = value_set.join(source_value_set, max_members=self.max_variant_members)
-            local_ref_targets = local_ref_targets | source.local_ref_targets
-            contained_object_ids = contained_object_ids | source.contained_object_ids
-            entries = static_dict_entries(source)
-            if entries is None:
-                entries = static_dict_constructor_entries(source)
-            if entries is None:
-                prefix_entries = static_dict_prefix_update_entries(static_entries, source)
-                if prefix_entries is not None:
-                    local_ref_targets = local_ref_targets | values_local_ref_targets(
-                        value for _, value in prefix_entries
-                    )
-                    contained_object_ids = contained_object_ids | values_contained_object_ids(
-                        value for _, value in prefix_entries
-                    )
-                    static_entries = prefix_entries
-                    continue
-            if entries is None:
-                dynamic_entry = static_dict_dynamic_update_entry(static_entries, source)
-                if dynamic_entry is None:
-                    static_known = False
-                    continue
-                entries = (dynamic_entry,)
-            local_ref_targets = local_ref_targets | values_local_ref_targets(
-                value for _, value in entries
-            )
-            contained_object_ids = contained_object_ids | values_contained_object_ids(
-                value for _, value in entries
-            )
-            merged_entries: tuple[tuple[object, AbstractValue], ...] = static_entries
-            merge_failed = False
-            for key, value in entries:
-                if is_dynamic_dict_key_marker(key):
-                    key_value = AbstractValue.from_type_set(
-                        dynamic_dict_key_type_set(key),
-                        origin="dict constructor dynamic key",
-                    )
-                    if not static_dict_dynamic_key_cannot_match(merged_entries, key_value):
-                        merge_failed = True
-                        break
-                    merged_entries = normalize_static_dict_entries((*merged_entries, (key, value)))
-                    continue
-                merged_entries = tuple(
-                    (existing_key, existing_value)
-                    for existing_key, existing_value in merged_entries
-                    if existing_key != key
-                )
-                merged_entries = (*merged_entries, (key, value))
-            if merge_failed:
-                static_known = False
-                continue
-            static_entries = merged_entries
-        key_type = key_set.to_storage_type() if not key_set.is_bottom else "unknown"
-        value_type = value_set.to_storage_type() if not value_set.is_bottom else "unknown"
+            _merge_multi_source_dict_source(self, state, source)
+        key_type = state.key_set.to_storage_type() if not state.key_set.is_bottom else "unknown"
+        value_type = state.value_set.to_storage_type() if not state.value_set.is_bottom else "unknown"
         return AbstractValue.of_type(
             f"dict[{key_type}, {value_type}]",
             object_ids=object_ids,
-            local_ref_targets=local_ref_targets,
-            contained_object_ids=contained_object_ids,
-            const_value=static_entries if static_known else UNKNOWN_CONST,
+            local_ref_targets=state.local_ref_targets,
+            contained_object_ids=state.contained_object_ids,
+            const_value=state.static_entries if state.static_known else UNKNOWN_CONST,
             origin="dict constructor",
         )
