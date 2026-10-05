@@ -4878,3 +4878,7 @@ cleanup 与 ABI 边界未改变，完整 composition-root 解耦仍未完成。
 2026-10-06 PRE-013 dispatch-batch regression gate：入口 seam 批次相关 scope/container/reflection `462 passed`，EH/exception/
 vref/heap `675 passed / 39 subtests`；未发现 zero-cost EH、payload ownership、cleanup 或 ABI 回归。全量 unit、LLJIT/native
 最终门禁及 root 完整 session migration 仍记录为未完成。
+2026-10-06 control-flow dispatch seam：`if`/`match`/`while`/`break`/`continue` 已经由
+`ControlFlowLoweringOrchestrator` 作为显式语法单元入口转发，旧 mixin 只保留兼容内核；605 项控制流相关回归通过，未改变
+narrowing、guard、循环 cleanup 或 zero-cost EH 生命周期。该项是入口解耦进展，不等同于 `MirLowerer` 完整 session/state
+迁移；cleanup、EH、callable、ownership 和 PRE-013 全量门禁仍列为未完成。

@@ -6769,3 +6769,8 @@ protected-use 库存、完整 composition-root/session 迁移和 PRE-013 最终�
 > feature ownership 通过，MIR `0 errors / 1618 warnings`（protected-use/unused parameter 库存仍记录为未完成）。
 > 2026-10-06 dispatch seam regression gate：scope/container/reflection `462 passed`，MIR EH/exception/vref/heap
 > `675 passed / 39 subtests`；保留 full unit、LLJIT/native 和完整 composition-root/session 待办，不宣称目标完成。
+> 2026-10-06 control-flow dispatch seam：为 `if`/`match`/`while`/`break`/`continue` 增加
+> `ControlFlowLoweringOrchestrator`，`MirLowerer` 仅通过显式 root wrapper dispatch；原 control-flow/match mixin 保留为兼容
+> 内核，未改变 narrowing、guard CFG、loop cleanup 或 zero-cost catch 生命周期。目标 compileall、Ruff、BasedPyright 新增警告为
+> `0`，控制流相关 scope/container/reflection/EH 精准回归 `605 passed`；完整 session/collaborator 迁移、MIR warning 库存和
+> PRE-013 全量 unit/LLJIT/native 门禁仍未完成。

@@ -4481,3 +4481,11 @@ BasedPyright error gate 通过，heap-lifecycle 与 scope 相关精准回归 `46
 三项入口 seam 完成后复跑 scope/container/reflection `462 passed`，并运行 MIR EH、exception、vref、heap lifecycle 回归
 `675 passed / 39 subtests`。结果保持 zero-cost EH、payload ownership、cleanup 顺序及 MIR/LLVM ABI 不变；composition-root
 完整 session 迁移、手写 Python 全量 BasedPyright warnings 与全量 unit/LLJIT 最终门禁仍未关闭。
+
+### 2026-10-06 PRE-004 control-flow dispatch seam
+
+为 `if`、`match`、`while`、`break`、`continue` 增加 `ControlFlowLoweringOrchestrator`，`MirLowerer` 入口仅负责显式 dispatch；
+原 control-flow/match mixin 继续作为兼容 lowering kernel。该边界保留条件 narrowing、match guard CFG、循环跳转、finally/catch
+cleanup 与 zero-cost EH 生命周期语义。compileall、Ruff、BasedPyright 均通过（相对基线无新增 warning），相关 scope/container/
+reflection/EH 精准回归 `605 passed`。这只完成 control-flow 的入口 seam，不代表 cleanup/EH/callable/ownership 的完整
+composition-root/session 迁移已完成。
