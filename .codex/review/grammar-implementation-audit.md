@@ -4333,3 +4333,9 @@ callable-id/lambda invoke 的候选遍历、参数补全、specialization、summ
 最终 join，行为、payload ownership 与调用边界保持不变。目标静态检查全绿，精准回归 `295 passed / 234 subtests`，
 完整 TypeFlow `2129 passed / 383 subtests`，提交 `89b7f689`。该批次不代表剩余 TypeFlow 大方法或 composition-root
 解耦已完成。
+### 2026-10-05 PRE-010 TypeFlow function annotation substitution
+
+泛型函数 annotation substitution 的类型/函数体替换与声明写入元数据替换已隔离为两个职责，入口由 101 行降至 26 行；
+generic bindings、IR annotation、field/index/global/return-field write metadata 的替换顺序保持不变。目标静态检查通过，
+variant/generic 精准回归 `234 passed / 225 subtests`、完整 TypeFlow `2129 passed / 383 subtests` 通过，提交 `697a5e2d`。
+该批次不代表剩余 TypeFlow 大方法或 composition-root 解耦完成。

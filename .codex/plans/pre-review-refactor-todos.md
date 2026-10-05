@@ -6200,3 +6200,8 @@ lazy effect advancement、动态 tail 与 iterator replacement 行为。compilea
 type-object join、callable-storage fallback 和最终环境合并顺序。compileall、Ruff、BasedPyright `0 errors / 0 warnings /
 0 notes`，精准回归 `295 passed / 234 subtests`，完整 TypeFlow `2129 passed / 383 subtests`，提交 `89b7f689`。
 PRE-010 其余 summary/builtin 大方法、三大 composition root 解耦和 PRE-013 最终门禁仍未完成。
+2026-10-05 PRE-010 TypeFlow function annotation substitution：将 `engine_variant_type_values.py::_substitute_function_annotations`
+拆为类型/函数体替换与声明写入元数据替换两个职责，入口由 101 行降至 26 行；保留 generic bindings、IR annotation、field/index/
+global/return-field write metadata 的替换顺序。目标 compileall、Ruff、BasedPyright 无新增 warning，variant/generic 精准回归
+`234 passed / 225 subtests`，完整 TypeFlow `2129 passed / 383 subtests`，提交 `697a5e2d`。其余 TypeFlow summary/builtin
+大方法、composition root 解耦和 PRE-013 最终门禁仍未完成。

@@ -3699,3 +3699,9 @@ callable-id/lambda specialization、参数补全、summary effect 应用与缺�
 callable-storage fallback 与最终环境合并，未改变调用顺序或所有权语义。目标 compileall、Ruff、BasedPyright
 `0 errors / 0 warnings / 0 notes`，精准回归 `295 passed / 234 subtests`，完整 TypeFlow `2129 passed / 383 subtests`，
 提交 `89b7f689`；其余 summary/builtin 大方法、三大 composition root 解耦和 PRE-013 最终门禁仍未完成。
+### 2026-10-05 PRE-010 TypeFlow function annotation substitution
+
+泛型函数 annotation substitution 已拆为类型/函数体替换与声明写入元数据替换两个显式职责，入口由 101 行降至 26 行；
+保持 generic bindings、IR annotation、field/index/global/return-field write metadata 的顺序和结果。目标 compileall、Ruff、
+BasedPyright 无新增 warning，variant/generic 精准回归 `234 passed / 225 subtests`，完整 TypeFlow `2129 passed / 383 subtests`，
+提交 `697a5e2d`；TypeFlow 其他 summary/builtin 大方法、composition root 解耦和 PRE-013 最终门禁仍未完成。
