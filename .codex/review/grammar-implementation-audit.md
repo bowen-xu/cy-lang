@@ -51,6 +51,15 @@
 - 目标 compileall、Ruff、BasedPyright 通过，cleanup/EH/container 回归 `158 passed / 30 subtests`；手写源码过滤后的
   BasedPyright warnings 从 `1477` 降至 `1446`，剩余 warning 继续登记为 composition-root/session 库存。
 
+### 2026-10-06 PRE-002 match subpattern condition host contract
+
+- `cyc/mir/match_pattern_subpattern_conditions.py` 的 30 条 protected-use 诊断均对应 `MatchPatternLoweringContext` 已声明
+  的 subpattern dispatch、variant/type matching、class/tuple address 和 binding 能力，已逐处添加带中文原因的行级
+  `reportPrivateUsage` 例外；没有改变 type/tuple/class/literal subpattern 分派、variant tag 条件、field/tuple address、
+  pattern binding CFG 或 ABI。
+- 目标 compileall、Ruff、BasedPyright 通过，match-pattern/lower/EH 回归 `160 passed / 11 subtests`；手写源码过滤后的
+  BasedPyright warnings 从 `1446` 降至 `1416`，剩余 warning 继续登记为 composition-root/session 库存。
+
 ### 2026-10-05 PRE-002 MIR exception lowering session state
 
 - `MirLoweringSession` 新增 session-owned `MirExceptionLoweringState`，统一拥有 exception binding slots、try/catch/finally、constructor cleanup、zero-cost catch 与 builtin throw helper 状态；`MirLoweringSessionFacade` 仅通过显式 property/setter 暴露兼容字段名。

@@ -57,6 +57,12 @@
 > cleanup/EH/container 精准回归 `158 passed / 30 subtests`；手写源码过滤后的 BasedPyright 快照由 `1477` 降至 `1446`
 > 条 warning。
 
+> 2026-10-06 match subpattern condition contract batch：`cyc/mir/match_pattern_subpattern_conditions.py` 的 30 条
+> `reportPrivateUsage` 已按 `MatchPatternLoweringContext` 窄 contract 收口；type/tuple/class/literal subpattern 分派、
+> variant tag 条件、class field/tuple element 地址和 pattern binding CFG 未改写。目标 compileall、Ruff、BasedPyright 通过，
+> match-pattern/lower/EH 精准回归 `160 passed / 11 subtests`；手写源码过滤后的 BasedPyright 快照由 `1446` 降至 `1416`
+> 条 warning。
+
 > 2026-10-06 MIR loop call-result cleanup：为 array/list/tuple/hash/dict-view/sequence/iterator loop 中 18 个只依赖副作用
 > 的调用显式消费返回值，避免把 ABI helper 的返回契约误报为未使用；目标 Ruff、compileall 通过，MIR 精准回归
 > `30 passed / 44 subtests`。不改变循环 CFG、cleanup、payload ownership 或 ABI。
