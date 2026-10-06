@@ -5386,3 +5386,12 @@ feature ownership audit `0 findings`，结构门禁 `12 passed / 16 subtests`，
 `628 modules / 197 findings` 恢复为 `628 modules / 0 findings`，全仓 strict 为 `1023 modules / 0 findings`；目标
 compileall、Ruff、BasedPyright `0/0/0`，
 结构回归 `15 passed / 16 subtests`。本批仅增加文档，不改变语法、HIR 行为、metadata 或 MIR/LLVM ABI。
+
+2026-10-07 PRE-004 TypeInferrer call-expression responsibility closure：新增 `call_expression_orchestration.py` 与显式
+`CallExpressionHost`，将调用分派、参数展开、method/interface、constructor、generic class 与 destructor-boundary 从 composition root
+的直接 `CallExpressionInferenceMixin` MRO 中隔离；root 仅保留 typed compatibility adapters。二元运算结果表已归位
+`ExpressionInferenceAnalyzer`，Protocol 仍需要的泛型 class 默认参数补全与实例化通过窄转口访问。compileall、Ruff、BasedPyright
+`0/0/0`，feature ownership audit `0 findings`，结构门禁 `12 passed / 42 subtests`，调用/泛型/作用域/class-assign/ref-model/vref
+精准回归 `871 passed / 41 subtests`；compiler coding-standard strict 为 `629 modules / 0 findings`，全仓 strict 为
+`1024 modules / 0 findings`。该批不改变调用解析、closed-interface/vref ABI、payload ownership、destructor exception boundary、
+HIR/MIR/LLVM ABI 或 LLJIT/native 边界。

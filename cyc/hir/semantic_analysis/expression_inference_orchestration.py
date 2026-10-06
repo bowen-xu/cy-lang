@@ -30,7 +30,6 @@ __all__ = ["ExpressionInferenceAnalyzer", "ExpressionInferenceHost"]
 class ExpressionInferenceHost(Protocol):
     """声明 expression inference 所需的最小外部语义能力。"""
 
-    _BINOP_RESULT: ClassVar[dict[tuple[str, str], PrimitiveKind]]
     _INTEGER_PRIMITIVE_WIDTHS: ClassVar[dict[PrimitiveKind, int]]
     _SIGNED_INTEGER_BY_WIDTH: ClassVar[dict[int, PrimitiveKind]]
     _UNSIGNED_INTEGER_BY_WIDTH: ClassVar[dict[int, PrimitiveKind]]
@@ -114,9 +113,7 @@ class ExpressionInferenceHost(Protocol):
 
         ...
 
-    def expression_inference_infer_array_cons_expr(
-        self, expr: HirExpression
-    ) -> None:
+    def expression_inference_infer_array_cons_expr(self, expr: HirExpression) -> None:
         """声明 expression inference 所需的 infer array cons expr 宿主能力。"""
 
         ...
@@ -131,9 +128,7 @@ class ExpressionInferenceHost(Protocol):
 
         ...
 
-    def expression_inference_infer_cref_load_expr(
-        self, expr: HirExpression
-    ) -> None:
+    def expression_inference_infer_cref_load_expr(self, expr: HirExpression) -> None:
         """声明 expression inference 所需的 infer cref load expr 宿主能力。"""
 
         ...
@@ -177,23 +172,17 @@ class ExpressionInferenceHost(Protocol):
 
         ...
 
-    def expression_inference_infer_subscript_expr(
-        self, expr: HirExpression
-    ) -> None:
+    def expression_inference_infer_subscript_expr(self, expr: HirExpression) -> None:
         """声明 expression inference 所需的 infer subscript expr 宿主能力。"""
 
         ...
 
-    def expression_inference_infer_tuple_literal(
-        self, expr: HirExpression
-    ) -> None:
+    def expression_inference_infer_tuple_literal(self, expr: HirExpression) -> None:
         """声明 expression inference 所需的 infer tuple literal 宿主能力。"""
 
         ...
 
-    def expression_inference_infer_unsafe_cast_expr(
-        self, expr: HirExpression
-    ) -> None:
+    def expression_inference_infer_unsafe_cast_expr(self, expr: HirExpression) -> None:
         """声明 expression inference 所需的 infer unsafe cast expr 宿主能力。"""
 
         ...
@@ -203,9 +192,7 @@ class ExpressionInferenceHost(Protocol):
 
         ...
 
-    def expression_inference_infer_variant_cons_expr(
-        self, expr: HirExpression
-    ) -> None:
+    def expression_inference_infer_variant_cons_expr(self, expr: HirExpression) -> None:
         """声明 expression inference 所需的 infer variant cons expr 宿主能力。"""
 
         ...
@@ -215,9 +202,7 @@ class ExpressionInferenceHost(Protocol):
 
         ...
 
-    def expression_inference_ensure_function_inferred(
-        self, func: HirFunction
-    ) -> None:
+    def expression_inference_ensure_function_inferred(self, func: HirFunction) -> None:
         """声明 expression inference 所需的 ensure function inferred 宿主能力。"""
 
         ...
@@ -229,9 +214,7 @@ class ExpressionInferenceHost(Protocol):
 
         ...
 
-    def expression_inference_is_class_interface_type(
-        self, typ: HirType | None
-    ) -> bool:
+    def expression_inference_is_class_interface_type(self, typ: HirType | None) -> bool:
         """声明 expression inference 所需的 is class interface type 宿主能力。"""
 
         ...
@@ -290,6 +273,14 @@ class ExpressionInferenceHost(Protocol):
 class ExpressionInferenceAnalyzer(ExpressionInferenceMixin):
     """拥有名称、literal、operator、reflection 与 slice 推断职责闭包。"""
 
+    _BINOP_RESULT: ClassVar[dict[tuple[str, str], PrimitiveKind]] = {
+        ("int64", "int64"): PrimitiveKind.INT64,
+        ("int64", "float64"): PrimitiveKind.FLOAT64,
+        ("float64", "int64"): PrimitiveKind.FLOAT64,
+        ("float64", "float64"): PrimitiveKind.FLOAT64,
+        ("bool", "bool"): PrimitiveKind.BOOL,
+        ("str", "str"): PrimitiveKind.STR,
+    }
     _host: ExpressionInferenceHost
     _type_error_cls: type[Exception]
 

@@ -1,6 +1,6 @@
 # 人工 Review 前重构待办
 
-> 最新核对快照（2026-10-07，HIR inference adapter Docstring 规范批次收口后）：实际勾选条目 `332 / 333`
+> 最新核对快照（2026-10-07，HIR call-expression 职责闭包收口后）：实际勾选条目 `333 / 334`
 > （99.7%），剩余 1 项仍是三大 composition-root 的全部职责闭包迁移；手写 Python
 > 全量 BasedPyright `0 warnings` 门禁。手写源码过滤后的当前快照为 `0 errors / 0 warnings`；生成 ANTLR 与 Unicode 数据提示不计入。
 > 当前 MIR protected-use 快照为 `0` 条。
@@ -66,6 +66,16 @@
 > reachability 与 flow-state 闭包；`TypeInferrer` 已移除 `FlowInferenceMixin` 直接 MRO，仅保留显式 typed adapters。
 > compileall、Ruff、BasedPyright 为 `0/0/0`，feature ownership audit 为 `0 findings`，结构门禁 `12 passed / 16 subtests`，
 > ref-model/vref 回归 `481 passed / 4 subtests`，不改变 definite assignment、narrowing、exception branch、cleanup 或 HIR ABI。
+
+> 2026-10-07 PRE-004 TypeInferrer call-expression responsibility closure：新增
+> `call_expression_orchestration.py`，由 `CallExpressionAnalyzer` 在显式 `CallExpressionHost` 上拥有调用分派、参数展开、
+> method/interface、constructor、generic class 与 destructor-boundary 闭包；`TypeInferrer` 已移除
+> `CallExpressionInferenceMixin` 直接 MRO，并保留 typed compatibility adapters。该批同时把二元运算结果表移入
+> `ExpressionInferenceAnalyzer`，补齐 Protocol 仍消费的泛型 class 默认参数与实例化转口。compileall、Ruff、BasedPyright
+> 为 `0/0/0`，feature ownership audit 为 `0 findings`，结构门禁 `12 passed / 42 subtests`，调用/泛型/作用域/
+> class-assign/ref-model/vref 精准回归 `871 passed / 41 subtests`；不改变调用解析、closed-interface/vref ABI、
+> payload ownership、destructor exception boundary 或 HIR/MIR/LLVM 边界。compiler coding-standard strict 为
+> `629 modules / 0 findings`，全仓 strict 为 `1024 modules / 0 findings`。
 
 > 2026-10-07 PRE-001 HIR inference adapter Docstring 规范收口：补齐 expression-form、expression-inference、
 > statement-inference 的 Host Protocol 与 `TypeInferrer` 命名 adapter 公共 Docstring，compiler coding-standard strict
@@ -888,6 +898,11 @@ composition-root 收口重新纳入待办；先以窄类型边界和结构门禁
 - [x] `TypeInferrer` call-inference responsibility closure 已迁入 `CallInferenceAnalyzer` 与显式 `CallInferenceHost`；root 不再直接继承
   `CallInferenceMixin`，仅保留 call/generic 的 typed adapter。compileall、Ruff、BasedPyright `0/0/0`，feature ownership `0 findings`，
   调用/函数/泛型/作用域/class-assign 精准回归 `278 passed`；调用解析、参数 coercion、generic specialization、payload ownership 与 HIR ABI 行为保持不变。
+- [x] `TypeInferrer` call-expression responsibility closure 已迁入 `CallExpressionAnalyzer` 与显式 `CallExpressionHost`；root 不再直接继承
+  `CallExpressionInferenceMixin`，调用分派、参数展开、method/interface、constructor、generic class 与 destructor-boundary 由 analyzer
+  唯一拥有。compileall、Ruff、BasedPyright `0/0/0`，feature ownership `0 findings`，结构门禁 `12 passed / 42 subtests`，调用/泛型/
+  作用域/class-assign/ref-model/vref 精准回归 `871 passed / 41 subtests`；保持 closed-interface/vref ABI、payload ownership、cleanup 与
+  destructor exception boundary 不变。
 - [x] `TypeInferrer` expression-form responsibility closure 已迁入 `ExpressionFormAnalyzer` 与显式 `ExpressionFormHost`；root 不再直接继承
   `ExpressionFormInferenceMixin`，仅保留 ref/cref/vref、attribute、subscript、literal/collection 的 typed adapter。compileall、Ruff、BasedPyright
   `0/0/0`，feature ownership `0 findings`，ref-model/vref/class-assign 精准回归 `448 passed`，vref 全量回归 `207 passed / 4 subtests`；保持

@@ -232,9 +232,7 @@ class ExpressionFormHost(Protocol):
 
         ...
 
-    def expression_form_resolve_type(
-        self, typ: HirType | None
-    ) -> HirType | None:
+    def expression_form_resolve_type(self, typ: HirType | None) -> HirType | None:
         """声明 expression-form 所需的 resolve type 宿主能力。"""
 
         ...
@@ -318,7 +316,9 @@ class ExpressionFormAnalyzer(ExpressionFormInferenceMixin):
     def _class_interface_methods_for_type(
         self, interface_type: HirType
     ) -> list[HirFunction]:
-        return self._host.expression_form_class_interface_methods_for_type(interface_type)
+        return self._host.expression_form_class_interface_methods_for_type(
+            interface_type
+        )
 
     @override
     def _class_missing_associated_type_bindings_for_interface(
@@ -458,7 +458,9 @@ class ExpressionFormAnalyzer(ExpressionFormInferenceMixin):
     def _select_variant_member(
         self, variant_type: HirType, value_type: HirType
     ) -> int | None:
-        return self._host.expression_form_select_variant_member(variant_type, value_type)
+        return self._host.expression_form_select_variant_member(
+            variant_type, value_type
+        )
 
     @override
     def _sequence_item_type(self, return_type: HirType | None) -> HirType:
@@ -541,3 +543,10 @@ class ExpressionFormAnalyzer(ExpressionFormInferenceMixin):
         """查询 match narrowing 类型。"""
 
         return self._match_narrowed_expr_type(expr)
+
+    def class_field_types_for_attr_object(
+        self, obj_type: HirUnresolvedType
+    ) -> dict[str, HirType]:
+        """返回属性接收者的 class 字段类型。"""
+
+        return self._class_field_types_for_attr_object(obj_type)
