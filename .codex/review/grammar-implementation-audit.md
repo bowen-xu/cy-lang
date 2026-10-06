@@ -42,6 +42,15 @@
 - 目标 compileall、Ruff、BasedPyright 通过，match-pattern/lower 结构回归 `17 passed / 11 subtests`；手写源码过滤后的
   BasedPyright warnings 从 `1504` 降至 `1477`，剩余 warning 继续登记为 composition-root/session 库存。
 
+### 2026-10-06 PRE-002 cleanup ownership destructor host contract
+
+- `cyc/mir/cleanup_owned_value_destructors.py` 的 31 条 protected-use 诊断均对应 `CleanupLoweringContext` 已声明的
+  cleanup allocation、current function/block、callable metadata、iterator classification 和 destructor 能力，已逐处添加
+  带中文原因的行级 `reportPrivateUsage` 例外；没有改变 container/callable/iterator/view/variant/array/tuple cleanup 指令、
+  payload metadata、ownership 或 zero-cost cleanup 顺序。
+- 目标 compileall、Ruff、BasedPyright 通过，cleanup/EH/container 回归 `158 passed / 30 subtests`；手写源码过滤后的
+  BasedPyright warnings 从 `1477` 降至 `1446`，剩余 warning 继续登记为 composition-root/session 库存。
+
 ### 2026-10-05 PRE-002 MIR exception lowering session state
 
 - `MirLoweringSession` 新增 session-owned `MirExceptionLoweringState`，统一拥有 exception binding slots、try/catch/finally、constructor cleanup、zero-cost catch 与 builtin throw helper 状态；`MirLoweringSessionFacade` 仅通过显式 property/setter 暴露兼容字段名。

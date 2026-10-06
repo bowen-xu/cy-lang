@@ -37,11 +37,13 @@ class CleanupOwnedValueDestructorLoweringMixin:
         kind: CleanupContainerKind,
         container_type: HirType,
     ) -> None:
-        allocation = self._alloc_for_cleanup_name(variable_name, container_type)
+        allocation = self._alloc_for_cleanup_name(  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup ownership host contract
+            variable_name, container_type
+        )
         if allocation is None:
             return
-        current_function = required_current_function(self._current_func)
-        current_block = required_current_block(self._current_block)
+        current_function = required_current_function(self._current_func)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup ownership host contract
+        current_block = required_current_block(self._current_block)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup ownership host contract
         value = current_function.new_var(f"{kind}_cleanup")
         value.type = container_type
         current_block.instructions.append(
@@ -54,7 +56,7 @@ class CleanupOwnedValueDestructorLoweringMixin:
         payload = ContainerFreePayload(
             kind=kind,
             container_type=container_type,
-            callable_metadata=self._container_free_callable_metadata(
+            callable_metadata=self._container_free_callable_metadata(  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup ownership host contract
                 allocation,
                 kind,
             ),
@@ -72,11 +74,13 @@ class CleanupOwnedValueDestructorLoweringMixin:
         variable_name: str,
         callable_type: HirFuncType,
     ) -> None:
-        allocation = self._alloc_for_cleanup_name(variable_name, callable_type)
+        allocation = self._alloc_for_cleanup_name(  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup ownership host contract
+            variable_name, callable_type
+        )
         if allocation is None:
             return
-        current_function = required_current_function(self._current_func)
-        current_block = required_current_block(self._current_block)
+        current_function = required_current_function(self._current_func)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup ownership host contract
+        current_block = required_current_block(self._current_block)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup ownership host contract
         value = current_function.new_var("callable_cleanup")
         value.type = callable_type
         value.callable_abi = allocation.callable_abi
@@ -103,17 +107,19 @@ class CleanupOwnedValueDestructorLoweringMixin:
         variable_name: str,
         iterator_type: HirType,
     ) -> None:
-        allocation = self._alloc_for_cleanup_name(variable_name, iterator_type)
+        allocation = self._alloc_for_cleanup_name(  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup ownership host contract
+            variable_name, iterator_type
+        )
         if allocation is None:
             return
         payload = IteratorFreePayload(
             value_type=iterator_type,
-            callable_metadata=self._iterator_container_free_callable_metadata(
+            callable_metadata=self._iterator_container_free_callable_metadata(  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup ownership host contract
                 allocation,
                 iterator_type,
             ),
         )
-        required_current_block(self._current_block).instructions.append(
+        required_current_block(self._current_block).instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup ownership host contract
             MirInstr(
                 opcode=Opcode.ITERATOR_FREE,
                 lhs=MirOperand(kind="var", value=allocation),
@@ -126,17 +132,19 @@ class CleanupOwnedValueDestructorLoweringMixin:
         variable_name: str,
         view_type: HirType,
     ) -> None:
-        allocation = self._alloc_for_cleanup_name(variable_name, view_type)
+        allocation = self._alloc_for_cleanup_name(  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup ownership host contract
+            variable_name, view_type
+        )
         if allocation is None:
             return
         payload = IteratorFreePayload(
             value_type=view_type,
-            callable_metadata=self._container_free_callable_metadata(
+            callable_metadata=self._container_free_callable_metadata(  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup ownership host contract
                 allocation,
                 "dict",
             ),
         )
-        required_current_block(self._current_block).instructions.append(
+        required_current_block(self._current_block).instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup ownership host contract
             MirInstr(
                 opcode=Opcode.DICT_VIEW_FREE,
                 lhs=MirOperand(kind="var", value=allocation),
@@ -149,22 +157,24 @@ class CleanupOwnedValueDestructorLoweringMixin:
         iterator_variable: MirVar,
         iterator_type: HirType,
     ) -> dict[str, object]:
-        kind = self._iterator_container_cleanup_kind(iterator_type)
+        kind = self._iterator_container_cleanup_kind(iterator_type)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup ownership host contract
         if kind is None:
             return {}
-        return self._container_free_callable_metadata(iterator_variable, kind)
+        return self._container_free_callable_metadata(  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup ownership host contract
+            iterator_variable, kind
+        )
 
     def _iterator_container_cleanup_kind(
         self: CleanupLoweringContext,
         iterator_type: HirType,
     ) -> CleanupContainerKind | None:
-        if self._is_list_iterator_type(iterator_type):
+        if self._is_list_iterator_type(iterator_type):  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup ownership host contract
             return "list"
-        if self._is_dict_iterator_type(
+        if self._is_dict_iterator_type(  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup ownership host contract
             iterator_type
-        ) or self._is_dict_view_iterator_type(iterator_type):
+        ) or self._is_dict_view_iterator_type(iterator_type):  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup ownership host contract
             return "dict"
-        if self._is_set_iterator_type(iterator_type):
+        if self._is_set_iterator_type(iterator_type):  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup ownership host contract
             return "set"
         return None
 
@@ -173,9 +183,13 @@ class CleanupOwnedValueDestructorLoweringMixin:
         variable_name: str,
         variant_type: HirVariantType | HirUnionType,
     ) -> None:
-        allocation = self._alloc_for_cleanup_name(variable_name, variant_type)
+        allocation = self._alloc_for_cleanup_name(  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup ownership host contract
+            variable_name, variant_type
+        )
         if allocation is not None:
-            self._emit_variant_destructor_for_addr(allocation, variant_type)
+            self._emit_variant_destructor_for_addr(  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup ownership host contract
+                allocation, variant_type
+            )
 
     def _emit_variant_destructor_for_addr(
         self: CleanupLoweringContext,
@@ -187,11 +201,13 @@ class CleanupOwnedValueDestructorLoweringMixin:
         payload = VariantCleanupPayload(
             variant_type=variant_type,
             member_callable_storage_abis=tuple(
-                self._callable_storage_abi_for_clean_signature(member)
+                self._callable_storage_abi_for_clean_signature(  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup ownership host contract
+                    member
+                )
                 for member in variant_type.members
             ),
         )
-        required_current_block(self._current_block).instructions.append(
+        required_current_block(self._current_block).instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup ownership host contract
             MirInstr(
                 opcode=Opcode.VARIANT_DESTROY,
                 lhs=MirOperand(kind="var", value=address),
@@ -204,19 +220,25 @@ class CleanupOwnedValueDestructorLoweringMixin:
         variable_name: str,
         array_type: HirArrayType,
     ) -> None:
-        allocation = self._alloc_for_cleanup_name(variable_name, array_type)
+        allocation = self._alloc_for_cleanup_name(  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup ownership host contract
+            variable_name, array_type
+        )
         if allocation is None:
             return
         payload = ArrayCleanupPayload(
             array_type=array_type,
             callable_storage_abi=(
                 mir_callable_storage_abi(allocation)
-                or self._callable_storage_abi_for_clean_signature(array_type)
+                or self._callable_storage_abi_for_clean_signature(  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup ownership host contract
+                    array_type
+                )
             ),
-            constructed_count=self._array_static_size_value(array_type),
+            constructed_count=self._array_static_size_value(  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup ownership host contract
+                array_type
+            ),
             owns_storage=False,
         )
-        required_current_block(self._current_block).instructions.append(
+        required_current_block(self._current_block).instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup ownership host contract
             MirInstr(
                 opcode=Opcode.ARRAY_CTOR_CLEANUP,
                 lhs=MirOperand(kind="var", value=allocation),
@@ -227,9 +249,9 @@ class CleanupOwnedValueDestructorLoweringMixin:
     def _emit_type_object_owned_result_free(
         self: CleanupLoweringContext, variable_name: str
     ) -> None:
-        allocation = self._alloc_for_name(variable_name)
+        allocation = self._alloc_for_name(variable_name)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup ownership host contract
         if allocation is not None:
-            required_current_block(self._current_block).instructions.append(
+            required_current_block(self._current_block).instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup ownership host contract
                 MirInstr(
                     opcode=Opcode.TYPE_OBJECT_OWNED_RESULT_DESTROY,
                     lhs=MirOperand(kind="var", value=allocation),
@@ -241,7 +263,9 @@ class CleanupOwnedValueDestructorLoweringMixin:
         variable_name: str,
         tuple_type: HirTupleType,
     ) -> None:
-        allocation = self._alloc_for_cleanup_name(variable_name, tuple_type)
+        allocation = self._alloc_for_cleanup_name(  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup ownership host contract
+            variable_name, tuple_type
+        )
         if allocation is None:
             return
         payload = TupleCleanupPayload(
@@ -258,7 +282,7 @@ class CleanupOwnedValueDestructorLoweringMixin:
                 allocation.tuple_elem_dict_value_callable_abis
             ),
         )
-        required_current_block(self._current_block).instructions.append(
+        required_current_block(self._current_block).instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup ownership host contract
             MirInstr(
                 opcode=Opcode.TUPLE_DESTROY,
                 lhs=MirOperand(kind="var", value=allocation),

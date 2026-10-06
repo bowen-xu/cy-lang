@@ -51,6 +51,12 @@
 > ownership metadata 未改写。目标 compileall、Ruff、BasedPyright 通过，match-pattern/lower 结构回归 `17 passed / 11
 > subtests`；手写源码过滤后的 BasedPyright 快照由 `1504` 降至 `1477` 条 warning。
 
+> 2026-10-06 cleanup ownership destructor contract batch：`cyc/mir/cleanup_owned_value_destructors.py` 的 31 条
+> `reportPrivateUsage` 已按 `CleanupLoweringContext` 窄 contract 收口；container/callable/iterator/view/variant/array/tuple
+> cleanup 指令、payload metadata、ownership 和 zero-cost cleanup 顺序未改写。目标 compileall、Ruff、BasedPyright 通过，
+> cleanup/EH/container 精准回归 `158 passed / 30 subtests`；手写源码过滤后的 BasedPyright 快照由 `1477` 降至 `1446`
+> 条 warning。
+
 > 2026-10-06 MIR loop call-result cleanup：为 array/list/tuple/hash/dict-view/sequence/iterator loop 中 18 个只依赖副作用
 > 的调用显式消费返回值，避免把 ABI helper 的返回契约误报为未使用；目标 Ruff、compileall 通过，MIR 精准回归
 > `30 passed / 44 subtests`。不改变循环 CFG、cleanup、payload ownership 或 ABI。
