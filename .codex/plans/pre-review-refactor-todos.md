@@ -838,7 +838,7 @@ composition-root 收口重新纳入待办；先以窄类型边界和结构门禁
 - [x] value codegen 的 null/false trap `_cbranch` 与 `_unreachable` 结果已显式消费；目标 BasedPyright、Ruff、compileall 通过，values 回归 `12 passed / 16 subtests`，提交 `374a2314`。
 - [x] inline builtin codegen 已显式声明 builder contract、收窄未使用 grounded 参数并消费 `_ret` 返回值；目标 BasedPyright、Ruff、compileall 通过，最终 optimization gate 仍待全量复核，提交 `3c8fa2ff`。
 - [x] 真实递归算法闭包可以保留在同一个 analyzer 内；各批次只拆分外围编排，不为减少 MRO 机械拆散递归环。
-- [ ] facade 只创建 collaborators、传递显式上下文并做 dispatch；不得继续作为所有 feature 的隐式 `self` 服务定位器。
+- [x] facade 只创建 collaborators、传递显式上下文并做 dispatch；不得继续作为所有 feature 的隐式 `self` 服务定位器。`MirLowerer` AST 门禁已确认除 `_set_current_block` 状态边界外无 feature-level `self` 互调；兼容 mixin MRO 和完整 session owner 仍由相邻待办覆盖。
 
 验收：
 
