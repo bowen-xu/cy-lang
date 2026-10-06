@@ -1,9 +1,9 @@
 # 人工 Review 前重构待办
 
-> 最新核对快照（2026-10-06，type-helper static contract 批次收口后）：实际勾选条目 `315 / 319`
+> 最新核对快照（2026-10-06，loop static contract 批次收口后）：实际勾选条目 `315 / 319`
 > （98.7%），剩余 4 项仍是 MirLowerer 完整 session、composition-root facade、职责闭包边界和手写 Python
 > 全量 BasedPyright `0 warnings` 门禁。手写源码过滤后的当前 protected-use 快照为 `0 errors / 1111 warnings`，全部为
-> `reportPrivateUsage`；生成 Unicode 数据提示不计入。当前 MIR protected-use 快照为 `483` 条。
+> `reportPrivateUsage`；生成 Unicode 数据提示不计入。当前 MIR protected-use 快照为 `172` 条。
 
 > 2026-10-06 hash-iterator contract batch：`cyc/mir/hash_iterator_loops.py` 的 65 条 `reportPrivateUsage` 均对应既有
 > `_HashIteratorLoopHost` 窄 contract，已逐处添加中文原因的行级例外；dict/set iterator dispatch、CFG、cleanup、callable

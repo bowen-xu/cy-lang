@@ -1,5 +1,8 @@
 # Cy 语法设计实现审计
 
+> 2026-10-06 最新快照：`cyc/mir` BasedPyright `277 files / 0 errors / 172 warnings`，全仓手写 Python coding-standard strict
+> `1010 modules / 0 findings`。剩余 protected-use 仍记录为 composition-root/session 解耦待办；PRE-013 全量门禁尚未关闭。
+
 ### 2026-10-06 PRE-002 array iterator host contract
 
 - `cyc/mir/array_iterator_loops.py` 的 52 条 protected-use 诊断均对应既有 array-iterator host contract，已逐处添加带中文
