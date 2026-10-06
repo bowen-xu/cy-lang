@@ -40,6 +40,11 @@
   property，保留 session facade 作为唯一的函数状态读写入口；sequence-membership block 更新改用既有受控 setter。没有改变
   lowering MRO、cleanup/EH、payload ownership 或 MIR ABI。目标 compileall、Ruff、BasedPyright `0/0/0`，MIR dependency/EH
   精准回归保持 `233 passed / 16 subtests`；该批次只消除重复状态入口，完整 feature-lowerer/session facade 迁移仍未关闭。
+- 2026-10-06 MIR control-flow composition-root batch：`ControlFlowLoweringMixin` 已从 `MirLowerer` 直接继承链移除；控制流
+  内部 helper 由 `ControlFlowLoweringOrchestrator` 通过窄 `MatchControlFlowHost` contract 调用，root 仅保留显式 dispatch wrapper。
+  控制流 CFG、match narrowing、静态条件优化、loop cleanup 和 MIR ABI 未改变。目标 compileall、Ruff、BasedPyright `0/0/0`，
+  MIR dependency/EH/function/callable 精准回归为 `368 passed / 89 subtests`；完整 MirLowerer feature-lowerer/session facade
+  迁移仍未关闭。
 - 2026-10-06 dict-view values contract batch：`cyc/mir/dict_view_values.py` 的 19 条 `reportPrivateUsage` 已按窄
   host contract 逐处收口为行级 ignore；compileall、Ruff、BasedPyright 目标检查通过，MIR dependency/EH 精准回归
   `158 passed / 11 subtests`。手写源码过滤后的 BasedPyright warning 快照由 `1593` 降至 `1574`，仍未宣称全仓

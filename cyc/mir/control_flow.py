@@ -39,6 +39,109 @@ class ControlFlowLoweringOrchestrator:
 
     host: MatchControlFlowHost
 
+    def ensure_i1(self, value: MirVar) -> MirVar:
+        """将条件值收窄为 i1。"""
+
+        return ControlFlowLoweringMixin._ensure_i1(  # pyright: ignore[reportPrivateUsage]  # 通过窄 host contract 调用 fragment 内核
+            self.host, value
+        )
+
+    def lower_if_body(self, body: list[HirStatement]) -> None:
+        """降低一个带 scope 的 if body。"""
+
+        ControlFlowLoweringMixin._lower_if_body(  # pyright: ignore[reportPrivateUsage]  # 通过窄 host contract 调用 fragment 内核
+            self.host, body
+        )
+
+    def push_if_condition_narrowings(
+        self,
+        conditions: list[HirExpression],
+        *,
+        truthy: bool,
+    ) -> None:
+        """压入 if 条件的失败分支 narrowing。"""
+
+        ControlFlowLoweringMixin._push_if_condition_narrowings(  # pyright: ignore[reportPrivateUsage]  # 通过窄 host contract 调用 fragment 内核
+            self.host, conditions, truthy=truthy
+        )
+
+    def push_if_isinstance_narrowing(
+        self,
+        condition: HirExpression,
+        *,
+        truthy: bool,
+    ) -> None:
+        """压入单个 isinstance narrowing。"""
+
+        ControlFlowLoweringMixin._push_if_isinstance_narrowing(  # pyright: ignore[reportPrivateUsage]  # 通过窄 host contract 调用 fragment 内核
+            self.host, condition, truthy=truthy
+        )
+
+    def if_isinstance_narrowing(
+        self,
+        condition: HirExpression,
+        *,
+        truthy: bool,
+    ) -> dict[str, MirVar | None] | None:
+        """计算单个 isinstance 条件的 narrowing。"""
+
+        return ControlFlowLoweringMixin._if_isinstance_narrowing(  # pyright: ignore[reportPrivateUsage]  # 通过窄 host contract 调用 fragment 内核
+            self.host, condition, truthy=truthy
+        )
+
+    def lower_static_condition_effects(self, expression: HirExpression) -> None:
+        """降低静态条件中仍需执行的表达式副作用。"""
+
+        ControlFlowLoweringMixin._lower_static_condition_effects(  # pyright: ignore[reportPrivateUsage]  # 通过窄 host contract 调用 fragment 内核
+            self.host, expression
+        )
+
+    def preallocate_variant_union_locals(self, statement: HirStatement) -> None:
+        """预分配 variant union 局部槽。"""
+
+        ControlFlowLoweringMixin._preallocate_variant_union_locals(  # pyright: ignore[reportPrivateUsage]  # 通过窄 host contract 调用 fragment 内核
+            self.host, statement
+        )
+
+    def preallocate_type_object_union_locals(self, statement: HirStatement) -> None:
+        """预分配 type-object union 局部槽。"""
+
+        ControlFlowLoweringMixin._preallocate_type_object_union_locals(  # pyright: ignore[reportPrivateUsage]  # 通过窄 host contract 调用 fragment 内核
+            self.host, statement
+        )
+
+    def lower_static_true_while(self, statement: HirWhile) -> None:
+        """降低静态真 while 循环。"""
+
+        ControlFlowLoweringMixin._lower_static_true_while(  # pyright: ignore[reportPrivateUsage]  # 通过窄 host contract 调用 fragment 内核
+            self.host, statement
+        )
+
+    def static_condition_bool(self, expression: HirExpression) -> bool | None:
+        """查询静态条件值。"""
+
+        return ControlFlowLoweringMixin._static_condition_bool(  # pyright: ignore[reportPrivateUsage]  # 通过窄 host contract 调用 fragment 内核
+            self.host, expression
+        )
+
+    def static_isinstance_bool(self, expression: HirExpression) -> bool | None:
+        """查询静态 isinstance 条件值。"""
+
+        return ControlFlowLoweringMixin._static_isinstance_bool(  # pyright: ignore[reportPrivateUsage]  # 通过窄 host contract 调用 fragment 内核
+            self.host, expression
+        )
+
+    def static_type_matches_isinstance(
+        self,
+        subject_type: HirType,
+        target_type: HirType,
+    ) -> bool | None:
+        """查询两个类型是否满足静态 isinstance。"""
+
+        return ControlFlowLoweringMixin._static_type_matches_isinstance(  # pyright: ignore[reportPrivateUsage]  # 通过窄 host contract 调用 fragment 内核
+            self.host, subject_type, target_type
+        )
+
     def lower_if(self, stmt: HirIf) -> None:
         """降低 if/elif/else，并保留原有 narrowing 与 cleanup 语义。"""
 

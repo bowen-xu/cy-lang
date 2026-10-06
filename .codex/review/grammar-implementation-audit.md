@@ -44,6 +44,14 @@
 - 没有改变 lowering MRO、cleanup/EH、payload ownership 或 MIR ABI。目标 compileall、Ruff、BasedPyright `0/0/0`，MIR
   dependency/EH 精准回归保持 `233 passed / 16 subtests`；完整 feature-lowerer/session facade 迁移仍保留为待办。
 
+### 2026-10-06 PRE-004 MIR control-flow composition root
+
+- `ControlFlowLoweringMixin` 已从 `MirLowerer` 直接继承链移除；控制流内部 helper 由 `ControlFlowLoweringOrchestrator` 通过
+  窄 `MatchControlFlowHost` contract 调用，root 仅保留显式 dispatch wrapper。
+- 控制流 CFG、match narrowing、静态条件优化、loop cleanup 和 MIR ABI 未改变。目标 compileall、Ruff、BasedPyright `0/0/0`，
+  MIR dependency/EH/function/callable 精准回归为 `368 passed / 89 subtests`；完整 MirLowerer feature-lowerer/session facade
+  迁移仍保留为待办。
+
 ### 2026-10-06 PRE-002 dict-view values host contract
 
 - `cyc/mir/dict_view_values.py` 的 19 条 protected-use 诊断均对应既有 `DictViewValueLoweringHost` 窄 contract，已逐处

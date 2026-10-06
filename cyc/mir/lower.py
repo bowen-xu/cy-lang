@@ -92,7 +92,6 @@ from cyc.mir.contains_calls import (
     lower_hash_container_contains,
 )
 from cyc.mir.control_flow import (
-    ControlFlowLoweringMixin,
     ControlFlowLoweringOrchestrator,
 )
 from cyc.mir.dict_view_membership import DictViewMembershipLoweringOrchestrator
@@ -204,7 +203,6 @@ __all__: list[str] = ["MirLowerer"]
 class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个窄 host contract 的静态 overload 由运行时显式组合
     MirLoweringSessionFacade,
     CleanupLoweringMixin,
-    ControlFlowLoweringMixin,
     DictViewLoweringMixin,
     ExceptionLoweringMixin,
     CallExpressionLoweringMixin,
@@ -1138,35 +1136,120 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
 
         self._cleanup_scope_orchestrator.emit_control_flow_cleanup(loop_info)
 
-    @override
     def _lower_if(self, stmt: HirIf) -> None:
         """通过显式 control-flow collaborator lower if。"""
 
         self._control_flow_orchestrator.lower_if(stmt)
 
-    @override
     def _lower_match(self, stmt: HirMatch) -> None:
         """通过显式 control-flow collaborator lower match。"""
 
         self._control_flow_orchestrator.lower_match(stmt)
 
-    @override
     def _lower_while(self, stmt: HirWhile) -> None:
         """通过显式 control-flow collaborator lower while。"""
 
         self._control_flow_orchestrator.lower_while(stmt)
 
-    @override
     def _lower_break(self) -> None:
         """通过显式 control-flow collaborator lower break。"""
 
         self._control_flow_orchestrator.lower_break()
 
-    @override
     def _lower_continue(self) -> None:
         """通过显式 control-flow collaborator lower continue。"""
 
         self._control_flow_orchestrator.lower_continue()
+
+    @override
+    def _ensure_i1(self, value: MirVar) -> MirVar:
+        """通过 control-flow collaborator 将值收窄为 i1。"""
+
+        return self._control_flow_orchestrator.ensure_i1(value)
+
+    def _lower_if_body(self, body: list[HirStatement]) -> None:
+        """通过 control-flow collaborator 降低 if body。"""
+
+        self._control_flow_orchestrator.lower_if_body(body)
+
+    def _push_if_condition_narrowings(
+        self,
+        conditions: list[HirExpression],
+        *,
+        truthy: bool,
+    ) -> None:
+        """通过 control-flow collaborator 压入条件 narrowing。"""
+
+        self._control_flow_orchestrator.push_if_condition_narrowings(
+            conditions, truthy=truthy
+        )
+
+    def _push_if_isinstance_narrowing(
+        self,
+        condition: HirExpression,
+        *,
+        truthy: bool,
+    ) -> None:
+        """通过 control-flow collaborator 压入 isinstance narrowing。"""
+
+        self._control_flow_orchestrator.push_if_isinstance_narrowing(
+            condition, truthy=truthy
+        )
+
+    def _if_isinstance_narrowing(
+        self,
+        condition: HirExpression,
+        *,
+        truthy: bool,
+    ) -> dict[str, MirVar | None] | None:
+        """通过 control-flow collaborator 计算 isinstance narrowing。"""
+
+        return self._control_flow_orchestrator.if_isinstance_narrowing(
+            condition, truthy=truthy
+        )
+
+    def _lower_static_condition_effects(self, expression: HirExpression) -> None:
+        """通过 control-flow collaborator 降低静态条件副作用。"""
+
+        self._control_flow_orchestrator.lower_static_condition_effects(expression)
+
+    def _preallocate_variant_union_locals(self, statement: HirStatement) -> None:
+        """通过 control-flow collaborator 预分配 variant union 局部槽。"""
+
+        self._control_flow_orchestrator.preallocate_variant_union_locals(statement)
+
+    def _preallocate_type_object_union_locals(
+        self, statement: HirStatement
+    ) -> None:
+        """通过 control-flow collaborator 预分配 type-object union 局部槽。"""
+
+        self._control_flow_orchestrator.preallocate_type_object_union_locals(statement)
+
+    def _lower_static_true_while(self, statement: HirWhile) -> None:
+        """通过 control-flow collaborator 降低静态真 while。"""
+
+        self._control_flow_orchestrator.lower_static_true_while(statement)
+
+    def _static_condition_bool(self, expression: HirExpression) -> bool | None:
+        """通过 control-flow collaborator 查询静态条件值。"""
+
+        return self._control_flow_orchestrator.static_condition_bool(expression)
+
+    def _static_isinstance_bool(self, expression: HirExpression) -> bool | None:
+        """通过 control-flow collaborator 查询静态 isinstance 值。"""
+
+        return self._control_flow_orchestrator.static_isinstance_bool(expression)
+
+    def _static_type_matches_isinstance(
+        self,
+        subject_type: HirType,
+        target_type: HirType,
+    ) -> bool | None:
+        """通过 control-flow collaborator 查询静态类型匹配。"""
+
+        return self._control_flow_orchestrator.static_type_matches_isinstance(
+            subject_type, target_type
+        )
 
     def _collect_module_globals(self, hir_module: HirModule) -> list[MirGlobalVar]:
         """通过显式 module-global collaborator 收集全局声明。"""
@@ -1640,13 +1723,11 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
             cast(FunctionLoweringHost, cast(object, self))
         ).run(hir_module)
 
-    @override
     def _lower_stmt(self, stmt: HirStatement) -> None:
         """把 statement 分派给稳定的语句/finally 协作者。"""
 
         self._statement_finally_orchestrator.lower_stmt(stmt)
 
-    @override
     def _emit_active_finally_bodies(
         self,
         *,
