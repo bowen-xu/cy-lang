@@ -4768,3 +4768,9 @@ BasedPyright 全绿，scope/overloader integration `112 passed`。该批只关�
 
 全仓 BasedPyright 过滤生成源后的最新快照为 `0 errors / 0 Unknown / 1595 warnings`，规则单一为 `reportPrivateUsage`；因此该批未
 把剩余 root/session protected-use 架构债务误报为规范门禁完成。
+
+### 2026-10-06 PRE-002 tuple-iterator warning closure
+
+`cyc/mir/tuple_iterator_loops.py` 的 65 条 `reportPrivateUsage` 已通过 tuple iterator host contract 的窄范围中文说明收口；
+目标 compileall、Ruff、BasedPyright 全绿，lower/EH/callable 精准回归 `361 passed / 14 subtests`。仅改变静态诊断边界，
+保持 iterator lowering、cleanup、payload ownership 与 ABI 不变；完整 lowerer session/collaborator 迁移和 PRE-013 全量门禁仍未完成。

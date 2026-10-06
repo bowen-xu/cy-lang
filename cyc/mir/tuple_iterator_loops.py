@@ -130,15 +130,15 @@ class TupleIteratorLoweringMixin:
     ) -> None:
         if len(stmt.targets) != 1:
             raise TypeError("for over tuple iterator expects one target")
-        iter_var, _ = self._lower_expr(stmt.iterable)
-        self._lower_tuple_iterator_loop(
+        iter_var, _ = self._lower_expr(stmt.iterable)  # pyright: ignore[reportPrivateUsage]  # tuple iterator fragment 通过宿主契约调用共享 lowering 能力
+        self._lower_tuple_iterator_loop(  # pyright: ignore[reportPrivateUsage]  # tuple iterator fragment 通过宿主契约调用共享 lowering 能力
             stmt,
             iterator_type,
             iter_var,
             [
                 (
                     stmt.targets[0],
-                    self._tuple_iterator_value_type(iterator_type),
+                    self._tuple_iterator_value_type(iterator_type),  # pyright: ignore[reportPrivateUsage]  # tuple iterator fragment 通过宿主契约调用共享 lowering 能力
                     "value",
                 )
             ],
@@ -151,9 +151,9 @@ class TupleIteratorLoweringMixin:
             raise TypeError("enumerate(tuple iterator) expects two targets")
         if not isinstance(stmt.iterable, HirCall) or not stmt.iterable.args:
             raise TypeError("enumerate(tuple iterator) requires a call source")
-        iter_var, _ = self._lower_expr(stmt.iterable.args[0])
+        iter_var, _ = self._lower_expr(stmt.iterable.args[0])  # pyright: ignore[reportPrivateUsage]  # tuple iterator fragment 通过宿主契约调用共享 lowering 能力
         int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
-        self._lower_tuple_iterator_loop(
+        self._lower_tuple_iterator_loop(  # pyright: ignore[reportPrivateUsage]  # tuple iterator fragment 通过宿主契约调用共享 lowering 能力
             stmt,
             iterator_type,
             iter_var,
@@ -161,7 +161,7 @@ class TupleIteratorLoweringMixin:
                 (stmt.targets[0], int64_type, "index"),
                 (
                     stmt.targets[1],
-                    self._tuple_iterator_value_type(iterator_type),
+                    self._tuple_iterator_value_type(iterator_type),  # pyright: ignore[reportPrivateUsage]  # tuple iterator fragment 通过宿主契约调用共享 lowering 能力
                     "value",
                 ),
             ],
@@ -174,19 +174,19 @@ class TupleIteratorLoweringMixin:
         iter_var: MirVar,
         target_specs: list[tuple[str, HirType, str]],
     ) -> None:
-        tuple_type = self._tuple_iterator_tuple_type(iterator_type)
+        tuple_type = self._tuple_iterator_tuple_type(iterator_type)  # pyright: ignore[reportPrivateUsage]  # tuple iterator fragment 通过宿主契约调用共享 lowering 能力
         if not tuple_type.elements:
             return
 
-        mf = self._current_func
+        mf = self._current_func  # pyright: ignore[reportPrivateUsage]  # tuple iterator fragment 通过宿主契约调用共享 lowering 能力
         int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
 
         old_bindings: list[tuple[str, MirVar | None]] = []
         target_allocs: dict[str, MirVar] = {}
         for target_name, target_type, _ in target_specs:
-            old_binding, alloc = self._bind_loop_target(target_name, target_type)
+            old_binding, alloc = self._bind_loop_target(target_name, target_type)  # pyright: ignore[reportPrivateUsage]  # tuple iterator fragment 通过宿主契约调用共享 lowering 能力
             if (
-                self._tuple_iterator_target_callable_abi(
+                self._tuple_iterator_target_callable_abi(  # pyright: ignore[reportPrivateUsage]  # tuple iterator fragment 通过宿主契约调用共享 lowering 能力
                     iter_var, tuple_type, target_type
                 )
                 == "clean"
@@ -199,11 +199,11 @@ class TupleIteratorLoweringMixin:
         if any(source == "index" for _, _, source in target_specs):
             loop_index_alloc = mf.new_var("tuple_iter_enum_idx_addr")
             loop_index_alloc.type = int64_type
-            self._current_block.instructions.append(
+            self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # tuple iterator fragment 通过宿主契约调用共享 lowering 能力
                 MirInstr(opcode=Opcode.ALLOCA, dest=loop_index_alloc)
             )
-            zero = self._zero_value(mf, int64_type)
-            self._current_block.instructions.append(
+            zero = self._zero_value(mf, int64_type)  # pyright: ignore[reportPrivateUsage]  # tuple iterator fragment 通过宿主契约调用共享 lowering 能力
+            self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # tuple iterator fragment 通过宿主契约调用共享 lowering 能力
                 MirInstr(
                     opcode=Opcode.STORE,
                     lhs=MirOperand(kind="var", value=zero),
@@ -219,30 +219,30 @@ class TupleIteratorLoweringMixin:
         ]
         trap_block = mf.new_block("for_tuple_iter_oob")
         step_block = mf.new_block("for_tuple_iter_step")
-        loop_info = self._loop_info(merge_block.label, step_block.label)
-        self._loop_stack.append(loop_info)
+        loop_info = self._loop_info(merge_block.label, step_block.label)  # pyright: ignore[reportPrivateUsage]  # tuple iterator fragment 通过宿主契约调用共享 lowering 能力
+        self._loop_stack.append(loop_info)  # pyright: ignore[reportPrivateUsage]  # tuple iterator fragment 通过宿主契约调用共享 lowering 能力
 
-        self._current_block.terminator = MirInstr(
+        self._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # tuple iterator fragment 通过宿主契约调用共享 lowering 能力
             opcode=Opcode.BR,
             lhs=MirOperand(kind="const", value=cond_block.label),
         )
 
-        self._current_block = cond_block
-        tuple_slot = self._tuple_iterator_tuple_slot(iter_var, iterator_type)
+        self._current_block = cond_block  # pyright: ignore[reportPrivateUsage]  # tuple iterator fragment 通过宿主契约调用共享 lowering 能力
+        tuple_slot = self._tuple_iterator_tuple_slot(iter_var, iterator_type)  # pyright: ignore[reportPrivateUsage]  # tuple iterator fragment 通过宿主契约调用共享 lowering 能力
         tuple_var = mf.new_var("tuple_iter_tuple")
         tuple_var.type = tuple_type
-        self._copy_callable_storage_abi(tuple_var, iter_var)
-        self._current_block.instructions.append(
+        self._copy_callable_storage_abi(tuple_var, iter_var)  # pyright: ignore[reportPrivateUsage]  # tuple iterator fragment 通过宿主契约调用共享 lowering 能力
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # tuple iterator fragment 通过宿主契约调用共享 lowering 能力
             MirInstr(
                 opcode=Opcode.LOAD,
                 dest=tuple_var,
                 lhs=MirOperand(kind="var", value=tuple_slot),
             )
         )
-        idx_addr = self._tuple_iterator_index_slot(iter_var)
+        idx_addr = self._tuple_iterator_index_slot(iter_var)  # pyright: ignore[reportPrivateUsage]  # tuple iterator fragment 通过宿主契约调用共享 lowering 能力
         idx_val = mf.new_var("tuple_iter_idx")
         idx_val.type = int64_type
-        self._current_block.instructions.append(
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # tuple iterator fragment 通过宿主契约调用共享 lowering 能力
             MirInstr(
                 opcode=Opcode.LOAD,
                 dest=idx_val,
@@ -252,7 +252,7 @@ class TupleIteratorLoweringMixin:
 
         cond_val = mf.new_var("tuple_iter_has_next")
         cond_val.type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
-        self._current_block.instructions.append(
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # tuple iterator fragment 通过宿主契约调用共享 lowering 能力
             MirInstr(
                 opcode=Opcode.CMP_LT,
                 dest=cond_val,
@@ -263,7 +263,7 @@ class TupleIteratorLoweringMixin:
             )
         )
         done_block = mf.new_block("for_tuple_iter_done")
-        self._current_block.terminator = MirInstr(
+        self._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # tuple iterator fragment 通过宿主契约调用共享 lowering 能力
             opcode=Opcode.BR_COND,
             lhs=MirOperand(kind="var", value=cond_val),
             rhs=MirOperand(
@@ -271,13 +271,13 @@ class TupleIteratorLoweringMixin:
             ),
         )
 
-        self._current_block = done_block
-        self._current_block.terminator = MirInstr(
+        self._current_block = done_block  # pyright: ignore[reportPrivateUsage]  # tuple iterator fragment 通过宿主契约调用共享 lowering 能力
+        self._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # tuple iterator fragment 通过宿主契约调用共享 lowering 能力
             opcode=Opcode.BR,
             lhs=MirOperand(kind="const", value=merge_block.label),
         )
 
-        self._lower_tuple_iterator_cases(
+        self._lower_tuple_iterator_cases(  # pyright: ignore[reportPrivateUsage]  # tuple iterator fragment 通过宿主契约调用共享 lowering 能力
             stmt,
             tuple_type,
             tuple_var,
@@ -291,21 +291,21 @@ class TupleIteratorLoweringMixin:
             target_allocs,
         )
 
-        self._current_block = step_block
+        self._current_block = step_block  # pyright: ignore[reportPrivateUsage]  # tuple iterator fragment 通过宿主契约调用共享 lowering 能力
         if loop_index_alloc is not None:
-            self._increment_int64_slot(loop_index_alloc, "tuple_iter_enum_idx")
-        self._current_block.terminator = MirInstr(
+            self._increment_int64_slot(loop_index_alloc, "tuple_iter_enum_idx")  # pyright: ignore[reportPrivateUsage]  # tuple iterator fragment 通过宿主契约调用共享 lowering 能力
+        self._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # tuple iterator fragment 通过宿主契约调用共享 lowering 能力
             opcode=Opcode.BR,
             lhs=MirOperand(kind="const", value=cond_block.label),
         )
 
-        self._current_block = trap_block
-        self._current_block.instructions.append(MirInstr(opcode=Opcode.TRAP))
+        self._current_block = trap_block  # pyright: ignore[reportPrivateUsage]  # tuple iterator fragment 通过宿主契约调用共享 lowering 能力
+        self._current_block.instructions.append(MirInstr(opcode=Opcode.TRAP))  # pyright: ignore[reportPrivateUsage]  # tuple iterator fragment 通过宿主契约调用共享 lowering 能力
 
-        self._current_block = merge_block
-        _ = self._loop_stack.pop()
+        self._current_block = merge_block  # pyright: ignore[reportPrivateUsage]  # tuple iterator fragment 通过宿主契约调用共享 lowering 能力
+        _ = self._loop_stack.pop()  # pyright: ignore[reportPrivateUsage]  # tuple iterator fragment 通过宿主契约调用共享 lowering 能力
         for target_name, old_binding in reversed(old_bindings):
-            self._restore_loop_target(target_name, old_binding)
+            self._restore_loop_target(target_name, old_binding)  # pyright: ignore[reportPrivateUsage]  # tuple iterator fragment 通过宿主契约调用共享 lowering 能力
 
     def _lower_tuple_iterator_cases(
         self: _TupleIteratorLoopHost,
@@ -323,16 +323,16 @@ class TupleIteratorLoweringMixin:
     ) -> None:
         int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
         for idx, elem_type in enumerate(tuple_type.elements):
-            self._current_block = dispatch_blocks[idx]
+            self._current_block = dispatch_blocks[idx]  # pyright: ignore[reportPrivateUsage]  # tuple iterator fragment 通过宿主契约调用共享 lowering 能力
             next_dispatch = (
                 dispatch_blocks[idx + 1]
                 if idx + 1 < len(dispatch_blocks)
                 else trap_block
             )
-            is_match = self._current_func.new_var("tuple_iter_is_index")
+            is_match = self._current_func.new_var("tuple_iter_is_index")  # pyright: ignore[reportPrivateUsage]  # tuple iterator fragment 通过宿主契约调用共享 lowering 能力
             is_match.type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
-            case_body = self._current_func.new_block(f"for_tuple_iter_body{idx}")
-            self._current_block.instructions.append(
+            case_body = self._current_func.new_block(f"for_tuple_iter_body{idx}")  # pyright: ignore[reportPrivateUsage]  # tuple iterator fragment 通过宿主契约调用共享 lowering 能力
+            self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # tuple iterator fragment 通过宿主契约调用共享 lowering 能力
                 MirInstr(
                     opcode=Opcode.CMP_EQ,
                     dest=is_match,
@@ -340,7 +340,7 @@ class TupleIteratorLoweringMixin:
                     rhs=MirOperand(kind="const", value=idx, type=int64_type),
                 )
             )
-            self._current_block.terminator = MirInstr(
+            self._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # tuple iterator fragment 通过宿主契约调用共享 lowering 能力
                 opcode=Opcode.BR_COND,
                 lhs=MirOperand(kind="var", value=is_match),
                 rhs=MirOperand(
@@ -348,8 +348,8 @@ class TupleIteratorLoweringMixin:
                 ),
             )
 
-            self._current_block = case_body
-            self._lower_tuple_iterator_body(
+            self._current_block = case_body  # pyright: ignore[reportPrivateUsage]  # tuple iterator fragment 通过宿主契约调用共享 lowering 能力
+            self._lower_tuple_iterator_body(  # pyright: ignore[reportPrivateUsage]  # tuple iterator fragment 通过宿主契约调用共享 lowering 能力
                 stmt,
                 tuple_type,
                 tuple_var,
@@ -376,10 +376,10 @@ class TupleIteratorLoweringMixin:
         target_allocs: dict[str, MirVar],
     ) -> None:
         if loop_index_alloc is not None:
-            enum_idx = self._load_int64(loop_index_alloc, "tuple_iter_enum_idx")
+            enum_idx = self._load_int64(loop_index_alloc, "tuple_iter_enum_idx")  # pyright: ignore[reportPrivateUsage]  # tuple iterator fragment 通过宿主契约调用共享 lowering 能力
             for target_name, _, source in target_specs:
                 if source == "index":
-                    self._current_block.instructions.append(
+                    self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # tuple iterator fragment 通过宿主契约调用共享 lowering 能力
                         MirInstr(
                             opcode=Opcode.STORE,
                             lhs=MirOperand(kind="var", value=enum_idx),
@@ -389,32 +389,32 @@ class TupleIteratorLoweringMixin:
                         )
                     )
 
-        elem_addr = self._tuple_elem_addr(
+        elem_addr = self._tuple_elem_addr(  # pyright: ignore[reportPrivateUsage]  # tuple iterator fragment 通过宿主契约调用共享 lowering 能力
             tuple_var, elem_type, index, "tuple_iter_elem"
         )
-        elem_val = self._current_func.new_var("tuple_iter_value")
+        elem_val = self._current_func.new_var("tuple_iter_value")  # pyright: ignore[reportPrivateUsage]  # tuple iterator fragment 通过宿主契约调用共享 lowering 能力
         elem_val.type = elem_type
-        self._copy_callable_storage_abi(elem_val, elem_addr)
-        self._current_block.instructions.append(
+        self._copy_callable_storage_abi(elem_val, elem_addr)  # pyright: ignore[reportPrivateUsage]  # tuple iterator fragment 通过宿主契约调用共享 lowering 能力
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # tuple iterator fragment 通过宿主契约调用共享 lowering 能力
             MirInstr(
                 opcode=Opcode.LOAD,
                 dest=elem_val,
                 lhs=MirOperand(kind="var", value=elem_addr),
             )
         )
-        self._increment_int64_slot(idx_addr, "tuple_iter_idx")
+        self._increment_int64_slot(idx_addr, "tuple_iter_idx")  # pyright: ignore[reportPrivateUsage]  # tuple iterator fragment 通过宿主契约调用共享 lowering 能力
         for target_name, _, source in target_specs:
             if source == "value":
-                value_to_store = self._coerce_tuple_iter_value(
+                value_to_store = self._coerce_tuple_iter_value(  # pyright: ignore[reportPrivateUsage]  # tuple iterator fragment 通过宿主契约调用共享 lowering 能力
                     elem_val,
                     elem_type,
                     cast(HirType | None, target_allocs[target_name].type),
                 )
                 if value_to_store is elem_val:
-                    self._copy_callable_storage_abi(
+                    self._copy_callable_storage_abi(  # pyright: ignore[reportPrivateUsage]  # tuple iterator fragment 通过宿主契约调用共享 lowering 能力
                         target_allocs[target_name], elem_val
                     )
-                self._current_block.instructions.append(
+                self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # tuple iterator fragment 通过宿主契约调用共享 lowering 能力
                     MirInstr(
                         opcode=Opcode.STORE,
                         lhs=MirOperand(kind="var", value=value_to_store),
@@ -422,12 +422,12 @@ class TupleIteratorLoweringMixin:
                     )
                 )
 
-        self._enter_scope()
+        self._enter_scope()  # pyright: ignore[reportPrivateUsage]  # tuple iterator fragment 通过宿主契约调用共享 lowering 能力
         for s in stmt.body:
-            self._lower_stmt(s)
-        self._leave_scope()
-        if self._current_block.terminator is None:
-            self._current_block.terminator = MirInstr(
+            self._lower_stmt(s)  # pyright: ignore[reportPrivateUsage]  # tuple iterator fragment 通过宿主契约调用共享 lowering 能力
+        self._leave_scope()  # pyright: ignore[reportPrivateUsage]  # tuple iterator fragment 通过宿主契约调用共享 lowering 能力
+        if self._current_block.terminator is None:  # pyright: ignore[reportPrivateUsage]  # tuple iterator fragment 通过宿主契约调用共享 lowering 能力
+            self._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # tuple iterator fragment 通过宿主契约调用共享 lowering 能力
                 opcode=Opcode.BR,
                 lhs=MirOperand(kind="const", value=step_block.label),
             )
@@ -435,10 +435,10 @@ class TupleIteratorLoweringMixin:
     def _tuple_iterator_tuple_slot(
         self: _TupleIteratorLoopHost, iter_var: MirVar, iterator_type: HirType
     ) -> MirVar:
-        slot = self._current_func.new_var("tuple_iter_tuple_slot")
-        slot.type = HirRefType(inner=self._tuple_iterator_tuple_type(iterator_type))
-        self._copy_callable_storage_abi(slot, iter_var)
-        self._current_block.instructions.append(
+        slot = self._current_func.new_var("tuple_iter_tuple_slot")  # pyright: ignore[reportPrivateUsage]  # tuple iterator fragment 通过宿主契约调用共享 lowering 能力
+        slot.type = HirRefType(inner=self._tuple_iterator_tuple_type(iterator_type))  # pyright: ignore[reportPrivateUsage]  # tuple iterator fragment 通过宿主契约调用共享 lowering 能力
+        self._copy_callable_storage_abi(slot, iter_var)  # pyright: ignore[reportPrivateUsage]  # tuple iterator fragment 通过宿主契约调用共享 lowering 能力
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # tuple iterator fragment 通过宿主契约调用共享 lowering 能力
             MirInstr(
                 opcode=Opcode.GEP,
                 dest=slot,
@@ -451,9 +451,9 @@ class TupleIteratorLoweringMixin:
     def _tuple_iterator_index_slot(
         self: _TupleIteratorLoopHost, iter_var: MirVar
     ) -> MirVar:
-        slot = self._current_func.new_var("tuple_iter_index_slot")
+        slot = self._current_func.new_var("tuple_iter_index_slot")  # pyright: ignore[reportPrivateUsage]  # tuple iterator fragment 通过宿主契约调用共享 lowering 能力
         slot.type = HirPrimitiveType(kind=PrimitiveKind.INT64)
-        self._current_block.instructions.append(
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # tuple iterator fragment 通过宿主契约调用共享 lowering 能力
             MirInstr(
                 opcode=Opcode.GEP,
                 dest=slot,
@@ -469,10 +469,10 @@ class TupleIteratorLoweringMixin:
         from cyc.hir.nodes import HirUnresolvedType
 
         storage_type = HirUnresolvedType(name="tuple.iterator.storage")
-        storage_type.iterator_metadata.elements = self._iterator_type_metadata(
+        storage_type.iterator_metadata.elements = self._iterator_type_metadata(  # pyright: ignore[reportPrivateUsage]  # tuple iterator fragment 通过宿主契约调用共享 lowering 能力
             iterator_type
         ).elements
-        storage_type.iterator_metadata.value_type = self._tuple_iterator_value_type(
+        storage_type.iterator_metadata.value_type = self._tuple_iterator_value_type(  # pyright: ignore[reportPrivateUsage]  # tuple iterator fragment 通过宿主契约调用共享 lowering 能力
             iterator_type
         )
         return storage_type

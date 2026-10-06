@@ -7026,3 +7026,8 @@ protected-use 库存、完整 composition-root/session 迁移和 PRE-013 最终�
 > 2026-10-06 PRE-002 lexer wrapper warning closure：重新运行全仓 BasedPyright 并过滤 `generated_source_manifest.json` 后为
 > `0 errors / 0 Unknown / 1595 warnings`；剩余告警规则单一为 `reportPrivateUsage`，lexer wrapper 的 class-attribute 与
 > implicit-override 告警已清零。
+
+> 2026-10-06 PRE-002 tuple-iterator warning closure：`cyc/mir/tuple_iterator_loops.py` 的 65 条
+> `reportPrivateUsage` 已按 tuple iterator host contract 添加窄范围中文说明；目标 compileall、Ruff、BasedPyright 全绿，
+> lower/EH/callable 精准回归 `361 passed / 14 subtests`。该批仅收口静态契约告警，不改变 iterator lowering、cleanup 或 ABI；
+> 完整 MirLowerer session/collaborator 迁移与 PRE-013 全量门禁仍未完成。

@@ -5201,3 +5201,7 @@ ignore 收口，未改变 tuple comparison、callable metadata 或 MIR/LLVM ABI 
 
 全仓 BasedPyright 过滤生成源后的最新快照为 `0 errors / 0 Unknown / 1595 warnings`，剩余均为 root/session protected-use 架构
 边界，lexer wrapper 的简单规范告警已清零。
+
+2026-10-06 PRE-002 tuple-iterator warning closure：tuple iterator fragment 的 65 条 protected-use 已按窄 host contract
+补充中文说明；目标 compileall、Ruff、BasedPyright 全绿，lower/EH/callable 精准回归 `361 passed / 14 subtests`。
+该批不改变语法行为、cleanup、payload ownership 或 MIR/LLVM ABI，完整 root session/collaborator 迁移继续列为未完成。
