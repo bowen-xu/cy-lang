@@ -14,10 +14,10 @@
 ## 1. 当前状态
 
 - 最近更新：2026-10-06
-- 当前阶段：全仓手写 Python coding-standard strict 已绿；TypeFlow engine/context/summary/fixture payload 边界已收口；HIR declaration、MIR session 继续按职责闭包收口；最终 PRE-013 长测仍待执行
+- 当前阶段：全仓手写 Python coding-standard strict 已绿；TypeFlow engine/context/summary/fixture payload 边界已收口；HIR declaration、MIR session 继续按职责闭包收口；unit/integration 与 ABI/LLJIT/native 组合门禁均已绿，剩余仅为兼容 mixin 职责名迁移
 - 2026-10-06 全仓 BasedPyright 快照：`1082 files / 1043 generated-source errors / 4635 generated-source warnings`；过滤 ANTLR 与 Unicode 生成源后为 `0 errors / 0 warnings`。
 - 最新 MIR protected-use 快照：`cyc/mir` 目录 `277 files / 0 errors / 0 warnings`；全仓手写 Python coding-standard strict `1010 modules / 0 findings`。剩余架构项仍属于 composition-root/session 解耦库存，未计为架构完成。
-- 2026-10-06 PRE-013 unit gate observation：统一 `tests/unit` 运行约 270 秒无 pytest 进度输出后安全中止；该次不计为全量 unit 通过，ABI、LLJIT/native 与完整 MirLowerer session/collaborator 迁移仍待完成。
+- 2026-10-06 PRE-013 unit gate closure：统一 `tests/unit` 通过 `4590 passed / 2151 subtests`；仅有既有 `PytestCollectionWarning`。ABI、LLJIT/native 与完整 MirLowerer session/collaborator 迁移仍待完成。
 - 2026-10-06 control-flow match dispatch completion：补齐显式 control-flow orchestrator 的 match subject/case/pattern/binding
   wrappers，修复 integration 暴露的 2 个 match-in-exception 回归；相关精准回归 `641 passed / 49 subtests`，另 2 个用例单独通过，
   并新增 MRO/dispatch 结构断言。
@@ -4896,3 +4896,14 @@ codegen/LLVM/vref 结构、IR factory、type identity、native provider contract
 
 `PYTHONPATH=lljit/src python -m pytest -q lljit/tests` 通过 `242 passed`。codegen EH、vref、native provider、callable ABI 与 LLJIT
 组合回归本轮启动后在有限观察窗口内无中间输出，已中止；因此仍不把统一 codegen/ABI/native 最终门禁标记为完成。
+### 2026-10-06 PRE-013 full regression closure
+
+统一运行 `tests/unit`，结果为 `4590 passed / 2151 subtests passed in 0:26:06`；统一运行 `tests/integration`，结果为
+`1738 passed / 213 subtests passed in 0:10:09`。两次运行均无失败；unit 仅保留既有 `PytestCollectionWarning`
+（`tests/unit/test_codegen_ir_factory.py:383`）。该证据关闭跨层行为回归门，但不替代最后的 callable/payload/EH/LLVM
+verifier/LLJIT/native provider 组合门禁。
+
+2026-10-06 PRE-013 final combination gates：callable storage、zero-cost EH、payload ownership、cleanup、copy/destroy/
+assignment/return 组合单测通过 `1378 passed / 73 subtests`；codegen EH、LLVM verifier、LLJIT/native C ABI 与 provider surface
+integration 通过 `145 passed / 174 subtests`；`PYTHONPATH=lljit/src python -m pytest -q lljit/tests` 通过 `242 passed`。这些
+结果关闭 PRE-013 的行为与边界验证；剩余未完成项仅为完整 composition-root 兼容 mixin 的职责名迁移。

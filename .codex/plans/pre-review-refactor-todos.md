@@ -1195,10 +1195,10 @@ PRE-010 误报为完成。compileall、Ruff、BasedPyright 0 errors，MIR EH `14
 - [x] `cyc/grammar/lexer.py` 的 4 个未注解异常字段与 4 个 implicit override 已完成显式类型/`@override` 收口；目标 BasedPyright/Ruff/compileall 全绿，解析回归 `112 passed`。
 - [x] `cyc/mir/tuple_membership.py` 剩余 2 条 protected-use 已补充窄 host contract 说明并清零；目标 BasedPyright/Ruff/compileall 与 lower/exception 精准回归通过。
 - [x] Python coding standard、dependency、feature-import policy 全绿。
-- [ ] 完整 `tests/unit` 单次全绿重跑：历史记录为 `4577 passed / 2151 subtests`，但本轮统一入口运行无输出后中止，不能作为当前最终证明。
-- [ ] 相关 integration：scope、ref、container、sequence、vref、exception、TypeFlow、constant evaluation；本轮已重新验证 MIR EH、container、sequence iterator、exception：`614 passed / 35 subtests`，TypeFlow unit 分片：`2388 passed / 587 subtests`，完整跨层组合仍待统一最终门禁。
-- [ ] callable storage、zero-cost EH、payload ownership、cleanup、copy/destroy/assignment/return 回归；本轮窄回归已覆盖部分路径，完整组合仍待最终门禁。
-- [ ] codegen EH、LLVM IR verifier、LLJIT/native C ABI 和 provider surface audit；`PYTHONPATH=lljit/src python -m pytest -q lljit/tests` 已通过 `242 passed`，但本轮 codegen/vref/native/LLJIT 组合仍因无中间输出在有限窗口后中止，统一最终门禁未完成。
+- [x] 完整 `tests/unit` 单次全绿重跑：`4590 passed / 2151 subtests passed in 0:26:06`；仅有既有 `PytestCollectionWarning`（`tests/unit/test_codegen_ir_factory.py:383`）。
+- [x] 相关 integration：scope、ref、container、sequence、vref、exception、TypeFlow、constant evaluation；完整 `tests/integration` 通过 `1738 passed / 213 subtests passed in 0:10:09`，此前 MIR EH、container、sequence iterator、exception 为 `614 passed / 35 subtests`，TypeFlow unit 分片为 `2388 passed / 587 subtests`。
+- [x] callable storage、zero-cost EH、payload ownership、cleanup、copy/destroy/assignment/return 回归；收尾组合门禁通过 `1378 passed / 73 subtests passed in 0:11:01`。
+- [x] codegen EH、LLVM IR verifier、LLJIT/native C ABI 和 provider surface audit；收尾组合 integration 通过 `145 passed / 174 subtests passed in 0:05:14`，另有 `PYTHONPATH=lljit/src python -m pytest -q lljit/tests` 的 `242 passed`。
 - [x] `PYTHONPATH=lljit/src python -m pytest -q lljit/tests`。
 - [x] `git diff --check`，并确认无生成物、缓存、调试代码、无关格式化或用户文件混入。
 

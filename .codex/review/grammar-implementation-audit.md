@@ -1,13 +1,14 @@
 # Cy 语法设计实现审计
 
 > 2026-10-06 最新快照：`cyc/mir` BasedPyright `277 files / 0 errors / 0 warnings`，全仓手写 Python coding-standard strict
-> `1010 modules / 0 findings`。剩余 protected-use 仍记录为 composition-root/session 解耦待办；PRE-013 全量门禁尚未关闭。
+> `1010 modules / 0 findings`。unit/integration 全量行为门已关闭；剩余 protected-use 与 ABI/LLJIT/native 组合仍记录为
+> composition-root/session 解耦待办；ABI/LLJIT/native 最终门禁已闭合。
 
 > 2026-10-06 全仓 BasedPyright 复核：`cyc typeflow tools` 共 1082 个文件的诊断全部落在 ANTLR/Unicode 生成源；按生成源清单过滤后
-> 手写 Python 为 `0 errors / 0 warnings`。因此 PRE-013 的手写类型门禁已关闭，结构迁移与最终行为长测仍未关闭。
+> 手写 Python 为 `0 errors / 0 warnings`。因此 PRE-013 的手写类型门禁与最终行为长测均已关闭，剩余仅为兼容 mixin 职责名迁移。
 
-> 2026-10-06 PRE-013 unit gate observation：`tests/unit` 统一运行约 270 秒无 pytest 进度输出后安全中止；不将其记为全量通过，
-> ABI、LLJIT/native 和完整 MirLowerer session/collaborator 迁移继续列为未完成。
+> 2026-10-06 PRE-013 unit gate closure：`tests/unit` 统一通过 `4590 passed / 2151 subtests`；仅有既有
+> `PytestCollectionWarning`。ABI、LLJIT/native 门禁已闭合，完整 MirLowerer session/collaborator 迁移继续列为未完成。
 
 2026-10-06 control-flow match dispatch completion：显式 control-flow collaborator 现覆盖 match subject slot、case reachability/body、
 pattern condition 和 binding wrappers；container/sequence/exception integration 暴露的 2 个回归已修复。目标 compileall、Ruff、
@@ -5302,3 +5303,13 @@ full unit 或最终 ABI/LLJIT 门禁。
 2026-10-06 PRE-004 match-pattern contract closure：为 class、tuple、vref、literal 及嵌套 pattern 补齐显式职责转发，
 避免 root facade 直接依赖 mixin self lookup；scope semantics `239 passed`，目标静态检查 `0/0`。该项不改变 grammar/HIR
 结构，仅修复 MIR composition-root 的 pattern contract 完整性。
+### 2026-10-06 PRE-013 全量行为回归
+
+`tests/unit` 通过 `4590 passed / 2151 subtests`，`tests/integration` 通过 `1738 passed / 213 subtests`；unit 仅有既有
+`PytestCollectionWarning`，未发现 grammar/HIR/MIR/LLVM 行为回归。最终 callable storage、zero-cost EH、payload ownership、
+LLVM verifier、LLJIT/native provider 组合门禁仍待单独执行。
+
+2026-10-06 PRE-013 最终边界门禁：callable/payload/zero-cost EH/cleanup/copy-destroy-assignment-return 组合通过
+`1378 passed / 73 subtests`；codegen/LLVM verifier/LLJIT/native provider integration 通过 `145 passed / 174 subtests`，
+lljit 子模块通过 `242 passed`。因此语法实现的行为、所有权和 native 边界证据已闭合；剩余记录项是 composition-root 的兼容
+mixin 迁移，不影响已验证的 grammar/HIR/MIR/LLVM 行为。
