@@ -17,7 +17,6 @@ metadata rather than redo name/type/overload decisions.
 from contextlib import AbstractContextManager
 from typing import Literal, cast, override
 
-from cyc.grounding.grounding_space import GroundingSpace
 from cyc.hir.class_assignment import ClassAssignmentOwner
 from cyc.hir.nodes import (
     HirArrayType,
@@ -73,7 +72,6 @@ from cyc.mir.class_assign import (
 )
 from cyc.mir.cleanup import CleanupLoweringMixin
 from cyc.mir.cleanup_contract import (
-    CleanupEntry,
     CleanupLoopInfo,
     CleanupLoweringContext,
 )
@@ -111,7 +109,6 @@ from cyc.mir.expression_contract import ExpressionLoweringResult
 from cyc.mir.expression_host import ExpressionLoweringContext
 from cyc.mir.expressions import ExpressionLoweringMixin
 from cyc.mir.function_contract import (
-    FunctionCaptureParameterModes,
     FunctionExecutionState,
     MirCallableStorageState,
     MirFunctionContextState,
@@ -1391,7 +1388,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     def _set_sequence_membership_block(self, block: MirBasicBlock) -> None:
         """通过窄 host contract 更新 sequence membership 当前 block。"""
 
-        self._current_block = block
+        self._set_current_block(block)
 
     def _emit_class_assign_for_decl(self, decl: HirVarDecl, target: MirVar) -> bool:
         """通过 class-assignment collaborator 处理声明初始化。"""
@@ -1848,101 +1845,3 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         """返回参数的声明类型。"""
 
         return self._function_param_orchestrator.param_declared_type(param)
-
-    @property
-    @override
-    def _by_ref_capture_names(self) -> set[str]:
-        return self._function_context.by_ref_capture_names
-
-    @_by_ref_capture_names.setter
-    def _by_ref_capture_names(self, value: set[str]) -> None:
-        self._function_context.by_ref_capture_names = value
-
-    @property
-    @override
-    def _capture_parameter_modes(self) -> FunctionCaptureParameterModes:
-        return self._function_context.capture_parameter_modes
-
-    @_capture_parameter_modes.setter
-    def _capture_parameter_modes(self, value: FunctionCaptureParameterModes) -> None:
-        self._function_context.capture_parameter_modes = value
-
-    @property
-    @override
-    def _current_function_origin_module(self) -> str | None:
-        return self._function_context.current_origin_module
-
-    @_current_function_origin_module.setter
-    def _current_function_origin_module(self, value: str | None) -> None:
-        self._function_context.current_origin_module = value
-
-    @property
-    @override
-    def _current_hir_func(self) -> HirFunction | None:
-        return self._function_context.current_hir_function
-
-    @_current_hir_func.setter
-    def _current_hir_func(self, value: HirFunction | None) -> None:
-        self._function_context.current_hir_function = value
-
-    @property
-    @override
-    def _match_narrowing_stack(self) -> list[dict[str, MirVar | None]]:
-        return self._function_context.match_narrowing_stack
-
-    @_match_narrowing_stack.setter
-    def _match_narrowing_stack(
-        self, value: list[dict[str, MirVar | None]]
-    ) -> None:
-        self._function_context.match_narrowing_stack = value
-
-    @property
-    @override
-    def _grounding(self) -> GroundingSpace:
-        return self._function_context.grounding
-
-    @_grounding.setter
-    def _grounding(self, value: GroundingSpace) -> None:
-        self._function_context.grounding = value
-
-    @property
-    @override
-    def _current_func(self) -> MirFunction:
-        return cast(MirFunction, self._function_context.current_function)
-
-    @_current_func.setter
-    def _current_func(self, value: MirFunction) -> None:
-        self._function_context.current_function = value
-
-    @property
-    @override
-    def _current_block(self) -> MirBasicBlock:
-        """返回当前函数 block 的受控非空视图。"""
-
-        return cast(MirBasicBlock, self._function_context.current_block)
-
-    @_current_block.setter
-    def _current_block(self, value: MirBasicBlock) -> None:
-        self._function_context.current_block = value
-
-    @property
-    @override
-    def _var_map(self) -> dict[str, MirVar]:
-        """返回当前函数变量表的受控视图。"""
-
-        return self._function_context.variables
-
-    @_var_map.setter
-    def _var_map(self, value: dict[str, MirVar]) -> None:
-        self._function_context.variables = value
-
-    @property
-    @override
-    def _cleanup_vars(self) -> list[CleanupEntry]:
-        """返回当前函数 cleanup ownership 的受控视图。"""
-
-        return self._function_context.cleanup_entries
-
-    @_cleanup_vars.setter
-    def _cleanup_vars(self, value: list[CleanupEntry]) -> None:
-        self._function_context.cleanup_entries = value
