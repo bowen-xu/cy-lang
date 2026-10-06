@@ -4841,8 +4841,9 @@ dict-view 批次之后重新运行 MIR EH、container、sequence iterator 与 ex
 ### 2026-10-06 PRE-002 deferred-scope audit
 
 本轮快速门禁中，`python_coding_standard_audit.py --scope all --strict` 通过，生成目录排除后的 `ruff check cyc typeflow tools`
-也通过；但直接运行 `basedpyright cyc typeflow tools` 得到 `1043 errors / 4635 warnings`，主要集中在此前暂缓的 `typeflow/`、
-`tools/` 以及生成目录。该快照已记录为未完成规范债务，不把局部 compiler scope 的绿灯扩展为全仓 BasedPyright 完成。
+也通过；直接运行 `basedpyright cyc typeflow tools` 分析 `1083` 个文件，得到 `1043 errors / 4635 warnings`，诊断全部来自 5 个
+生成 ANTLR/Unicode 文件，手写 `cyc`、`typeflow/`、`tools/` 未产生诊断。该快照按 manifest 将生成文件排除，不把生成物诊断
+误报为人工类型债务。
 
 ### 2026-10-06 PRE-004 facade dispatch gate
 

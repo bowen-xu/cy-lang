@@ -5265,5 +5265,5 @@ session/state 和剩余兼容 mixin 迁移仍未完成。
 的 ABI/LLJIT/provider 门禁不计为当前最终证明。
 
 2026-10-06 PRE-002 deferred-scope audit：coding-standard 全仓 strict 通过，生成目录排除后的 `ruff check cyc typeflow tools`
-通过；直接 `basedpyright cyc typeflow tools` 仍为 `1043 errors / 4635 warnings`，主要来自此前暂缓的 `typeflow/`、`tools/` 与生成
-目录。该结果保留为未完成规范债务，不将 compiler 专项 0 findings 误报为全仓类型门禁完成。
+通过；直接 `basedpyright cyc typeflow tools` 分析 `1083` 个文件，`1043 errors / 4635 warnings` 全部来自 5 个生成 ANTLR/Unicode
+文件，手写 `cyc`、`typeflow/`、`tools/` 未产生诊断。按 manifest 排除生成物，不将其诊断误报为人工类型债务。

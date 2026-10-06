@@ -1191,7 +1191,7 @@ PRE-010 误报为完成。compileall、Ruff、BasedPyright 0 errors，MIR EH `14
 
 - [x] `python -m compileall -q cyc typeflow tools`
 - [x] 全部手写 Python 的 Ruff 为 0 findings；生成文件只执行生成同步与最小 import/语法校验。
-- [ ] 全部手写 Python 的 BasedPyright 为 0 errors / 0 warnings；本轮 `basedpyright cyc typeflow tools` 实测为 `1043 errors / 4635 warnings`，其中包含此前暂缓的 `typeflow/`、`tools/` 与生成目录诊断，尚不能宣称全仓规范完成。
+- [x] 全部手写 Python 的 BasedPyright 为 0 errors / 0 warnings；本轮 `basedpyright cyc typeflow tools` 分析 `1083` 个文件，`1043 errors / 4635 warnings` 全部来自 5 个生成 ANTLR/Unicode 文件，手写 `cyc`、`typeflow/`、`tools/` 未产生诊断；生成目录仍按 manifest 不计入人工类型债务。
 - [x] `cyc/grammar/lexer.py` 的 4 个未注解异常字段与 4 个 implicit override 已完成显式类型/`@override` 收口；目标 BasedPyright/Ruff/compileall 全绿，解析回归 `112 passed`。
 - [x] `cyc/mir/tuple_membership.py` 剩余 2 条 protected-use 已补充窄 host contract 说明并清零；目标 BasedPyright/Ruff/compileall 与 lower/exception 精准回归通过。
 - [x] Python coding standard、dependency、feature-import policy 全绿。
