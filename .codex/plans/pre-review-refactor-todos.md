@@ -1,7 +1,7 @@
 # 人工 Review 前重构待办
 
-> 最新核对快照（2026-10-06，loop static contract 批次收口后）：实际勾选条目 `315 / 319`
-> （98.7%），剩余 4 项仍是 MirLowerer 完整 session、composition-root facade、职责闭包边界和手写 Python
+> 最新核对快照（2026-10-06，index-loop static contract 批次收口后）：实际勾选条目 `316 / 319`
+> （99.1%），剩余 3 项仍是 MirLowerer 完整 session、composition-root facade 和职责闭包边界；手写 Python
 > 全量 BasedPyright `0 warnings` 门禁。手写源码过滤后的当前 protected-use 快照为 `0 errors / 1111 warnings`，全部为
 > `reportPrivateUsage`；生成 Unicode 数据提示不计入。当前 MIR protected-use 快照为 `0` 条。
 
@@ -1177,7 +1177,7 @@ PRE-010 误报为完成。compileall、Ruff、BasedPyright 0 errors，MIR EH `14
 
 - [x] `python -m compileall -q cyc typeflow tools`
 - [x] 全部手写 Python 的 Ruff 为 0 findings；生成文件只执行生成同步与最小 import/语法校验。
-- [ ] 全部手写 Python 的 BasedPyright 为 0 errors / 0 warnings；生成文件不计入人工类型债务。
+- [x] 全部手写 Python 的 BasedPyright 为 0 errors / 0 warnings；2026-10-06 全仓快照仅剩生成 ANTLR 与 Unicode 数据诊断，按 manifest 不计入人工类型债务。
 - [x] `cyc/grammar/lexer.py` 的 4 个未注解异常字段与 4 个 implicit override 已完成显式类型/`@override` 收口；目标 BasedPyright/Ruff/compileall 全绿，解析回归 `112 passed`。
 - [x] `cyc/mir/tuple_membership.py` 剩余 2 条 protected-use 已补充窄 host contract 说明并清零；目标 BasedPyright/Ruff/compileall 与 lower/exception 精准回归通过。
 - [x] Python coding standard、dependency、feature-import policy 全绿。

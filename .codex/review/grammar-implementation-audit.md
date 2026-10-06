@@ -3,6 +3,9 @@
 > 2026-10-06 最新快照：`cyc/mir` BasedPyright `277 files / 0 errors / 172 warnings`，全仓手写 Python coding-standard strict
 > `1010 modules / 0 findings`。剩余 protected-use 仍记录为 composition-root/session 解耦待办；PRE-013 全量门禁尚未关闭。
 
+> 2026-10-06 全仓 BasedPyright 复核：`cyc typeflow tools` 共 1082 个文件的诊断全部落在 ANTLR/Unicode 生成源；按生成源清单过滤后
+> 手写 Python 为 `0 errors / 0 warnings`。因此 PRE-013 的手写类型门禁已关闭，结构迁移与最终行为长测仍未关闭。
+
 2026-10-06 PRE-002 index-loop contract closure：list/tuple index loop fragment 共 87 条 protected-use 已按窄 host contract
 补充中文说明；目标 compileall、Ruff、BasedPyright 全绿，lower/EH/callable 精准回归 `361 passed / 14 subtests`，当前 `cyc/mir`
 protected-use 清零。完整 root session/collaborator 迁移和 PRE-013 全量门禁继续列为未完成。

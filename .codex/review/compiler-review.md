@@ -15,6 +15,7 @@
 
 - 最近更新：2026-10-06
 - 当前阶段：全仓手写 Python coding-standard strict 已绿；TypeFlow engine/context/summary/fixture payload 边界已收口；HIR declaration、MIR session 继续按职责闭包收口；最终 PRE-013 长测仍待执行
+- 2026-10-06 全仓 BasedPyright 快照：`1082 files / 1043 generated-source errors / 4635 generated-source warnings`；过滤 ANTLR 与 Unicode 生成源后为 `0 errors / 0 warnings`。
 - 最新 MIR protected-use 快照：`cyc/mir` 目录 `277 files / 0 errors / 172 warnings`；全仓手写 Python coding-standard strict `1010 modules / 0 findings`。剩余 warning 仍属于 composition-root/session 解耦库存，未计为架构完成。
 - 2026-10-06 array iterator host contract batch：`cyc/mir/array_iterator_loops.py` 的 52 条 `reportPrivateUsage` 已按既有
   array-iterator host contract 逐处收口为带中文原因的行级 ignore；array iterator CFG、cleanup、callable metadata、ownership
