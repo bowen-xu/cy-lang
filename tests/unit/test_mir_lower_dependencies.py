@@ -292,6 +292,23 @@ class MirLowerDependencyTests(unittest.TestCase):
         self.assertIs(lowerer._session.module, lowerer._module_session)
         self.assertIs(lowerer._session.function, lowerer._function_context)
 
+    def test_root_instance_only_owns_unified_session_state(self) -> None:
+        """root 不得在 session 之外重复保存 feature state。"""
+
+        lowerer = MirLowerer()
+        self.assertEqual({"_session"}, set(vars(lowerer)))
+        session_states = (
+            lowerer._session.module,
+            lowerer._session.function,
+            lowerer._session.analysis,
+            lowerer._session.callable_storage,
+            lowerer._session.loop,
+            lowerer._session.exception,
+            lowerer._session.cleanup,
+        )
+        self.assertEqual(len(session_states), len({id(state) for state in session_states}))
+        self.assertIs(lowerer._session.collaborators, lowerer._collaborators)
+
     def test_collaborators_have_one_explicit_owner(self) -> None:
         """所有 lowering collaborator 应由一个显式 bundle 持有。"""
 

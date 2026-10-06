@@ -5256,6 +5256,10 @@ subtests`。剩余 cleanup kernel 与完整 root session/collaborator 迁移继�
 2026-10-06 MIR unit shard verification：修正两处陈旧结构断言后，`tests/unit/test_mir_*.py` 通过 `292 passed / 247 subtests`；
 assignment import 门禁现在区分 orchestrator 组合边与 fragment 互导，cleanup capability 门禁改为验证 session-owned cleanup state。
 
+2026-10-06 PRE-004 unified session owner closure：新增结构门禁确认 `MirLowerer` 实例只保存 `_session`；module、function、analysis、
+callable-storage、loop、exception、cleanup state 与 19 个 collaborators 均由 session/bundle 唯一持有。lower dependency/capability
+回归 `24 passed / 11 subtests`，Ruff、compileall 与 compiler strict 通过；剩余兼容 mixin 公开职责闭包仍单独保留。
+
 2026-10-06 TypeFlow unit shard verification：`tests/unit/test_typeflow*.py` 通过 `2388 passed / 587 subtests`，覆盖 TypeFlow、
 Cy bridge、HIR adapter、fixture、lvalue/match/type-key 与 gate；完整跨层 integration 与最终 ABI/LLJIT 门禁仍单独保留。
 

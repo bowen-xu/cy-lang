@@ -4857,6 +4857,13 @@ dict-view 批次之后重新运行 MIR EH、container、sequence iterator 与 ex
 以及 cleanup owner 已迁入 `MirCleanupLoweringState` 后 capability 测试仍读取旧 function-context 字段。测试契约已分别改为
 检查 fragment-only imports 与 session cleanup owner；MIR unit shard 通过 `292 passed / 247 subtests`。
 
+### 2026-10-06 PRE-004 unified session owner closure
+
+新增结构门禁确认 `MirLowerer` 实例只保存 `_session`；module、function、analysis、callable-storage、loop、exception、cleanup
+七类 state 均由该 session 唯一持有，19 个 feature collaborators 也只由 session 的 bundle 持有。目标 lower dependency/capability
+回归 `24 passed / 11 subtests`，Ruff、compileall 与 compiler coding-standard strict 通过。剩余兼容 mixin 的公开职责闭包迁移
+仍按相邻 PRE-004 项继续，不与 state ownership 完成度混淆。
+
 ### 2026-10-06 TypeFlow unit shard verification
 
 按 `tests/unit/test_typeflow*.py` 分片运行，TypeFlow、Cy bridge、HIR adapter、fixture、lvalue/match/type-key 与 gate 测试通过
