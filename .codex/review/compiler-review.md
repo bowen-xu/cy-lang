@@ -4851,6 +4851,12 @@ dict-view 批次之后重新运行 MIR EH、container、sequence iterator 与 ex
 通过 `self` 直接调用 feature lowering 方法；当前所有 lowering 入口均经显式 collaborator、kernel 或 root forwarding wrapper。该
 门禁证明 facade 不再充当隐式 feature service locator，但不替代剩余兼容 mixin 的完整移除与 session/collaborator 迁移。
 
+### 2026-10-06 MIR unit shard verification
+
+按 `tests/unit/test_mir_*.py` 分片运行后发现两处陈旧结构断言：assignment orchestrator 的组合导入被误判为 fragment 互导，
+以及 cleanup owner 已迁入 `MirCleanupLoweringState` 后 capability 测试仍读取旧 function-context 字段。测试契约已分别改为
+检查 fragment-only imports 与 session cleanup owner；MIR unit shard 通过 `292 passed / 247 subtests`。
+
 ### 2026-10-06 PRE-013 ABI/LLJIT verification status
 
 `PYTHONPATH=lljit/src python -m pytest -q lljit/tests` 通过 `242 passed`。codegen EH、vref、native provider、callable ABI 与 LLJIT
