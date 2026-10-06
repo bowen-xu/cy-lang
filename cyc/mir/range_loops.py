@@ -75,36 +75,38 @@ class RangeLoopLoweringMixin:
 
     def _lower_for_range(self: _RangeLoopHost, stmt: HirFor) -> None:
         """Optimized range-based for loop."""
-        mf = self._current_func
+        mf = self._current_func  # pyright: ignore[reportPrivateUsage]  # 窄 range-loop host contract
         if not isinstance(stmt.iterable, HirCall):
             raise TypeError("range loop requires a call source")
         args = stmt.iterable.args
         # range(stop) or range(start, stop) or range(start, stop, step)
         if len(args) == 1:
-            start_const = self._make_const_0(mf)
+            start_const = self._make_const_0(mf)  # pyright: ignore[reportPrivateUsage]  # 窄 range-loop host contract
             end_expr = args[0]
-            end_val, _ = self._lower_expr(end_expr)
+            end_val, _ = self._lower_expr(end_expr)  # pyright: ignore[reportPrivateUsage]  # 窄 range-loop host contract
             start_val = start_const
-            step_val = self._make_const_1(mf)
+            step_val = self._make_const_1(mf)  # pyright: ignore[reportPrivateUsage]  # 窄 range-loop host contract
         elif len(args) >= 2:
             start_expr = args[0]
             end_expr = args[1]
-            start_val, _ = self._lower_expr(start_expr)
-            end_val, _ = self._lower_expr(end_expr)
+            start_val, _ = self._lower_expr(start_expr)  # pyright: ignore[reportPrivateUsage]  # 窄 range-loop host contract
+            end_val, _ = self._lower_expr(end_expr)  # pyright: ignore[reportPrivateUsage]  # 窄 range-loop host contract
             if len(args) >= 3:
-                step_val, _ = self._lower_expr(args[2])
+                step_val, _ = self._lower_expr(args[2])  # pyright: ignore[reportPrivateUsage]  # 窄 range-loop host contract
                 if is_zero_constant(args[2]):
                     raise ValueError("range() step must not be zero")
             else:
-                step_val = self._make_const_1(mf)
+                step_val = self._make_const_1(mf)  # pyright: ignore[reportPrivateUsage]  # 窄 range-loop host contract
         else:
             return
 
         loop_var = stmt.target
         int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
-        old_binding, alloc = self._bind_loop_target(loop_var, int64_type)
+        old_binding, alloc = self._bind_loop_target(  # pyright: ignore[reportPrivateUsage]  # 窄 range-loop host contract
+            loop_var, int64_type
+        )
 
-        self._current_block.instructions.append(
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 range-loop host contract
             MirInstr(
                 opcode=Opcode.STORE,
                 lhs=MirOperand(kind="var", value=start_val),
@@ -116,50 +118,52 @@ class RangeLoopLoweringMixin:
         body_block = mf.new_block("for_body")
         step_block = mf.new_block("for_step")
         merge_block = mf.new_block("for_merge")
-        self._loop_stack.append(self._loop_info(merge_block.label, step_block.label))
+        self._loop_stack.append(  # pyright: ignore[reportPrivateUsage]  # 窄 range-loop host contract
+            self._loop_info(merge_block.label, step_block.label)  # pyright: ignore[reportPrivateUsage]  # 窄 range-loop host contract
+        )
 
-        self._current_block.terminator = MirInstr(
+        self._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # 窄 range-loop host contract
             opcode=Opcode.BR, lhs=MirOperand(kind="const", value=cond_block.label)
         )
 
-        self._current_block = cond_block
+        self._current_block = cond_block  # pyright: ignore[reportPrivateUsage]  # 窄 range-loop host contract
         load_v = mf.new_var("load")
-        self._current_block.instructions.append(
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 range-loop host contract
             MirInstr(
                 opcode=Opcode.LOAD, dest=load_v, lhs=MirOperand(kind="var", value=alloc)
             )
         )
-        cond_i1 = self._emit_range_condition(
+        cond_i1 = self._emit_range_condition(  # pyright: ignore[reportPrivateUsage]  # 窄 range-loop host contract
             load_v, end_val, step_val, args[2] if len(args) >= 3 else None
         )
-        self._current_block.terminator = MirInstr(
+        self._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # 窄 range-loop host contract
             opcode=Opcode.BR_COND,
             lhs=MirOperand(kind="var", value=cond_i1),
             rhs=MirOperand(kind="const", value=(body_block.label, merge_block.label)),
         )
 
-        self._current_block = body_block
-        self._enter_scope()
+        self._current_block = body_block  # pyright: ignore[reportPrivateUsage]  # 窄 range-loop host contract
+        self._enter_scope()  # pyright: ignore[reportPrivateUsage]  # 窄 range-loop host contract
         for s in stmt.body:
-            self._lower_stmt(s)
-        self._leave_scope()
+            self._lower_stmt(s)  # pyright: ignore[reportPrivateUsage]  # 窄 range-loop host contract
+        self._leave_scope()  # pyright: ignore[reportPrivateUsage]  # 窄 range-loop host contract
 
-        if self._current_block.terminator is None:
-            self._current_block.terminator = MirInstr(
+        if self._current_block.terminator is None:  # pyright: ignore[reportPrivateUsage]  # 窄 range-loop host contract
+            self._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # 窄 range-loop host contract
                 opcode=Opcode.BR, lhs=MirOperand(kind="const", value=step_block.label)
             )
 
-        self._current_block = step_block
+        self._current_block = step_block  # pyright: ignore[reportPrivateUsage]  # 窄 range-loop host contract
         load2 = mf.new_var("load")
         load2.type = int64_type
-        self._current_block.instructions.append(
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 range-loop host contract
             MirInstr(
                 opcode=Opcode.LOAD, dest=load2, lhs=MirOperand(kind="var", value=alloc)
             )
         )
         inc_v = mf.new_var("inc")
         inc_v.type = int64_type
-        self._current_block.instructions.append(
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 range-loop host contract
             MirInstr(
                 opcode=Opcode.ADD,
                 dest=inc_v,
@@ -167,17 +171,19 @@ class RangeLoopLoweringMixin:
                 rhs=MirOperand(kind="var", value=step_val),
             )
         )
-        self._current_block.instructions.append(
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 range-loop host contract
             MirInstr(
                 opcode=Opcode.STORE,
                 lhs=MirOperand(kind="var", value=inc_v),
                 rhs=MirOperand(kind="var", value=alloc),
             )
         )
-        self._current_block.terminator = MirInstr(
+        self._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # 窄 range-loop host contract
             opcode=Opcode.BR, lhs=MirOperand(kind="const", value=cond_block.label)
         )
 
-        self._current_block = merge_block
-        _ = self._loop_stack.pop()
-        self._restore_loop_target(loop_var, old_binding)
+        self._current_block = merge_block  # pyright: ignore[reportPrivateUsage]  # 窄 range-loop host contract
+        _ = self._loop_stack.pop()  # pyright: ignore[reportPrivateUsage]  # 窄 range-loop host contract
+        self._restore_loop_target(  # pyright: ignore[reportPrivateUsage]  # 窄 range-loop host contract
+            loop_var, old_binding
+        )

@@ -60,6 +60,14 @@
 - 目标 compileall、Ruff、BasedPyright 通过，match-pattern/lower/EH 回归 `160 passed / 11 subtests`；手写源码过滤后的
   BasedPyright warnings 从 `1446` 降至 `1416`，剩余 warning 继续登记为 composition-root/session 库存。
 
+### 2026-10-06 PRE-002 range loop host contract
+
+- `cyc/mir/range_loops.py` 的 31 条 protected-use 诊断均对应 `_RangeLoopHost` 已声明的 current function/block、常量、
+  expression、loop stack、scope 和 target 能力，已逐处添加带中文原因的行级 `reportPrivateUsage` 例外；没有改变
+  range(start/stop/step) 常量处理、step-zero 诊断、loop CFG、scope、cleanup、loop metadata 或 ABI。
+- 目标 compileall、Ruff、BasedPyright 通过，scope/lower/EH 回归 `173 passed / 13 subtests`；手写源码过滤后的
+  BasedPyright warnings 从 `1416` 降至 `1385`，剩余 warning 继续登记为 composition-root/session 库存。
+
 ### 2026-10-05 PRE-002 MIR exception lowering session state
 
 - `MirLoweringSession` 新增 session-owned `MirExceptionLoweringState`，统一拥有 exception binding slots、try/catch/finally、constructor cleanup、zero-cost catch 与 builtin throw helper 状态；`MirLoweringSessionFacade` 仅通过显式 property/setter 暴露兼容字段名。
