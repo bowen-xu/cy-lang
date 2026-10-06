@@ -28,6 +28,7 @@ from cyc.hir.nodes import (
     HirGenericClassType,
     HirGenericClassTypeObjectExpr,
     HirGenericParam,
+    HirIf,
     HirListLiteral,
     HirListType,
     HirLiteral,
@@ -45,6 +46,7 @@ from cyc.hir.nodes import (
     HirSlice,
     HirStatement,
     HirSubscript,
+    HirTry,
     HirTupleLiteral,
     HirTupleType,
     HirType,
@@ -57,6 +59,7 @@ from cyc.hir.nodes import (
     HirVariantConsExpr,
     HirVariantType,
     HirVrefExpr,
+    HirWhile,
     PrimitiveKind,
 )
 from cyc.hir.scope_contract import OverloadSetView
@@ -102,7 +105,13 @@ from cyc.hir.semantic_analysis.module_inference import (
     ModuleInferenceOrchestrator,
 )
 from cyc.hir.semantic_analysis.protocol import ProtocolInferenceMixin
-from cyc.hir.semantic_analysis.statements import StatementInferenceMixin
+from cyc.hir.semantic_analysis.statement_host import (
+    StatementInferenceHost as StatementInferenceHostContract,
+)
+from cyc.hir.semantic_analysis.statement_inference_orchestration import (
+    StatementInferenceAnalyzer,
+    StatementInferenceHost,
+)
 from cyc.hir.semantic_analysis.type_alias_inference import (
     attach_type_alias_constructor_metadata,
 )
@@ -149,7 +158,7 @@ class TypeInferrer(
     CallExpressionInferenceMixin,
     FlowInferenceMixin,
     ProtocolInferenceMixin,
-    StatementInferenceMixin,
+    StatementInferenceHostContract,
     ABC,
 ):
     """Infers types for all expressions and validates type constraints.
@@ -180,6 +189,7 @@ class TypeInferrer(
     _loop_inference_analyzer: LoopInferenceAnalyzer
     _match_flow_inference_analyzer: MatchFlowInferenceAnalyzer
     _variable_inference_analyzer: VariableInferenceAnalyzer
+    _statement_inference_analyzer: StatementInferenceAnalyzer
 
     def __init__(self) -> None:
         self._semantic_session = TypeInferenceSemanticSession(self)
@@ -198,6 +208,9 @@ class TypeInferrer(
         )
         self._expression_inference_analyzer = ExpressionInferenceAnalyzer(
             cast(ExpressionInferenceHost, cast(object, self))
+        )
+        self._statement_inference_analyzer = StatementInferenceAnalyzer(
+            cast(StatementInferenceHost, cast(object, self))
         )
         self._class_inference_analyzer = ClassInferenceAnalyzer(
             cast(ClassInferenceHost, cast(object, self))
@@ -2370,6 +2383,258 @@ class TypeInferrer(
         """兼容入口：委托 expression inference 检查 slice assignment。"""
 
         self._expression_inference_analyzer.check_simple_slice_assignment(expr)
+
+    # Statement inference host contract.  Return/assignment/delete dispatch
+    # lives in the explicit analyzer; control-flow collaborators cross the
+    # root only through named adapters.
+    @property
+    def statement_inference_assigned(self) -> set[str]:
+        return self._state.assigned
+
+    @statement_inference_assigned.setter
+    def statement_inference_assigned(self, value: set[str]) -> None:
+        self._state.assigned = value
+
+    @property
+    def statement_inference_classes(self) -> dict[str, HirClass]:
+        return self._module_session.classes
+
+    @statement_inference_classes.setter
+    def statement_inference_classes(self, value: dict[str, HirClass]) -> None:
+        self._module_session.classes = value
+
+    @property
+    def statement_inference_current_function(self) -> HirFunction | None:
+        return self._state.current_function
+
+    @statement_inference_current_function.setter
+    def statement_inference_current_function(self, value: HirFunction | None) -> None:
+        self._state.current_function = value
+
+    @property
+    def statement_inference_current_return_closed_abi(self) -> bool:
+        return self._state.current_return_closed_abi
+
+    @statement_inference_current_return_closed_abi.setter
+    def statement_inference_current_return_closed_abi(self, value: bool) -> None:
+        self._state.current_return_closed_abi = value
+
+    @property
+    def statement_inference_current_return_constraint_type(self) -> HirType | None:
+        return self._state.current_return_constraint_type
+
+    @statement_inference_current_return_constraint_type.setter
+    def statement_inference_current_return_constraint_type(
+        self, value: HirType | None
+    ) -> None:
+        self._state.current_return_constraint_type = value
+
+    @property
+    def statement_inference_current_return_type(self) -> HirType | None:
+        return self._state.current_return_type
+
+    @statement_inference_current_return_type.setter
+    def statement_inference_current_return_type(self, value: HirType | None) -> None:
+        self._state.current_return_type = value
+
+    @property
+    def statement_inference_infer_current_return_type(self) -> bool:
+        return self._state.infer_current_return_type
+
+    @statement_inference_infer_current_return_type.setter
+    def statement_inference_infer_current_return_type(self, value: bool) -> None:
+        self._state.infer_current_return_type = value
+
+    @property
+    def statement_inference_infer_current_return_none_seen(self) -> bool:
+        return self._state.infer_current_return_none_seen
+
+    @statement_inference_infer_current_return_none_seen.setter
+    def statement_inference_infer_current_return_none_seen(self, value: bool) -> None:
+        self._state.infer_current_return_none_seen = value
+
+    @property
+    def statement_inference_match_narrowing_stack(self) -> list[dict[str, HirType]]:
+        return self._state.match_narrowing_stack
+
+    @statement_inference_match_narrowing_stack.setter
+    def statement_inference_match_narrowing_stack(
+        self, value: list[dict[str, HirType]]
+    ) -> None:
+        self._state.match_narrowing_stack = value
+
+    def statement_inference_type_error_cls(self) -> type[Exception]:
+        return self._type_error_cls
+
+    def statement_inference_box_closed_interface_variant_expr(
+        self, expected: HirVariantType, arg: HirExpression
+    ) -> HirExpression:
+        return self._box_closed_interface_variant_expr(expected, arg)
+
+    def statement_inference_box_variant_expr(
+        self, target_type: HirType, value: HirExpression
+    ) -> HirVariantConsExpr:
+        return self._box_variant_expr(target_type, value)
+
+    def statement_inference_check_assignable(
+        self, declared: HirType, inferred: HirType
+    ) -> None:
+        self._check_assignable(declared, inferred)
+
+    def statement_inference_check_explicit_numeric_conversion_assignable(
+        self, declared: HirType, inferred: HirType
+    ) -> None:
+        self._check_explicit_numeric_conversion_assignable(declared, inferred)
+
+    def statement_inference_check_function_value_runtime_escape(
+        self,
+        declared: HirType,
+        value: HirExpression,
+        *,
+        context: str = "assignment",
+    ) -> None:
+        self._check_function_value_runtime_escape(declared, value, context=context)
+
+    def statement_inference_check_protocol_return_value(
+        self, protocol_type: HirType, expr: HirExpression
+    ) -> None:
+        self._check_protocol_return_value(protocol_type, expr)
+
+    def statement_inference_check_simple_slice_assignment(
+        self, expr: HirSlice
+    ) -> None:
+        self._check_simple_slice_assignment(expr)
+
+    def statement_inference_check_writable_target(self, target: HirExpression) -> None:
+        self._check_writable_target(target)
+
+    def statement_inference_closed_interface_value_mismatch(
+        self, expected: HirType, actual: HirType
+    ) -> str | None:
+        return self._closed_interface_value_mismatch(expected, actual)
+
+    def statement_inference_coerce_protocol_value(
+        self, expected_type: HirType, expr: HirExpression
+    ) -> HirExpression:
+        return self._coerce_protocol_value(expected_type, expr)
+
+    def statement_inference_coerce_storage_value(
+        self, expr: HirExpression, expected_type: HirType
+    ) -> HirExpression:
+        return self._coerce_storage_value(expr, expected_type)
+
+    def statement_inference_infer_expr(self, expr: HirExpression) -> None:
+        self._infer_expr(expr)
+
+    def statement_inference_infer_for_stmt_flow(self, stmt: HirFor) -> None:
+        self._infer_for_stmt_flow(stmt)
+
+    def statement_inference_infer_function(self, func: HirFunction) -> None:
+        self._infer_function(func)
+
+    def statement_inference_infer_if_stmt(self, stmt: HirIf) -> None:
+        self._infer_if_stmt(stmt)
+
+    def statement_inference_infer_match_stmt(self, stmt: HirMatch) -> None:
+        self._infer_match_stmt(stmt)
+
+    def statement_inference_infer_raise_stmt(self, stmt: HirRaise) -> None:
+        self._infer_raise_stmt(stmt)
+
+    def statement_inference_infer_slice(self, expr: HirSlice) -> None:
+        self._infer_slice(expr)
+
+    def statement_inference_infer_storage_expr(
+        self, expr: HirExpression, expected_type: HirType
+    ) -> HirExpression:
+        return self._infer_storage_expr(expr, expected_type)
+
+    def statement_inference_infer_try_stmt(self, stmt: HirTry) -> None:
+        self._infer_try_stmt(stmt)
+
+    def statement_inference_infer_var_decl(self, decl: HirVarDecl) -> None:
+        self._infer_var_decl(decl)
+
+    def statement_inference_infer_while_stmt(self, stmt: HirWhile) -> None:
+        self._infer_while_stmt(stmt)
+
+    def statement_inference_interface_callable_label(
+        self, func: HirFunction | None
+    ) -> str:
+        return self._interface_callable_label(func)
+
+    def statement_inference_is_none_type(self, typ: HirType) -> bool:
+        return self._is_none_type(typ)
+
+    def statement_inference_is_numeric_primitive_type(
+        self, typ: HirType | None
+    ) -> bool:
+        return self._is_numeric_primitive_type(typ)
+
+    def statement_inference_is_protocol_type(self, typ: HirType) -> bool:
+        return self._is_protocol_type(typ)
+
+    def statement_inference_is_slice_type(self, typ: HirType | None) -> bool:
+        return self._is_slice_type(typ)
+
+    def statement_inference_is_variant_target(self, typ: HirType) -> bool:
+        return self._is_variant_target(typ)
+
+    def statement_inference_mark_deleted_ref_name(self, target: HirExpression) -> None:
+        self._mark_deleted_ref_name(target)
+
+    def statement_inference_mark_ref_reassigned(self, name: str) -> None:
+        self._mark_ref_reassigned(name)
+
+    def statement_inference_normalize_lvalue_candidate(
+        self, expr: HirExpression
+    ) -> HirExpression:
+        return self._normalize_lvalue_candidate(expr)
+
+    def statement_inference_protocol_storage_type(self, typ: HirType) -> HirType:
+        return self._protocol_storage_type(typ)
+
+    def statement_inference_record_external_class_field(
+        self, cls: HirClass, name: str, typ: HirType
+    ) -> HirType:
+        return self._record_external_class_field(cls, name, typ)
+
+    def statement_inference_resolve_class_assignment(self, stmt: HirAssign) -> None:
+        self._resolve_class_assignment(stmt)
+
+    def statement_inference_resolve_sequence_setitem(
+        self,
+        obj_type: HirType,
+        expr: HirSubscript,
+        value: HirExpression,
+    ) -> HirFunction | None:
+        return self._resolve_sequence_setitem(obj_type, expr, value)
+
+    def statement_inference_resolve_type_alias(self, alias: HirTypeAlias) -> None:
+        self._resolve_type_alias(alias)
+
+    @overload
+    def statement_inference_resolve_type(self, typ: HirType) -> HirType: ...
+
+    @overload
+    def statement_inference_resolve_type(self, typ: None) -> None: ...
+
+    def statement_inference_resolve_type(
+        self, typ: HirType | None
+    ) -> HirType | None:
+        return self._resolve_type(typ)
+
+    def statement_inference_set_inferred_return_none_seen(self, value: bool) -> None:
+        self._state.infer_current_return_none_seen = value
+
+    def statement_inference_storage_type_context(self, typ: HirType) -> HirType:
+        return self._storage_type_context(typ)
+
+    @override
+    def _infer_stmt(self, stmt: HirStatement) -> None:
+        """兼容入口：委托 statement inference 推断 statement。"""
+
+        self._statement_inference_analyzer.infer_stmt(stmt)
 
     # Expression-form host contract.  Concrete ref/cref/vref, attribute,
     # subscript, literal and variant forms live in the explicit analyzer;

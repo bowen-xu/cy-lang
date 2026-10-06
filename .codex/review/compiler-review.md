@@ -35,6 +35,10 @@
   analyzer；root 仅保留 typed adapter。目标 compileall、Ruff、BasedPyright `0/0/0`，feature ownership audit `0 findings`，ref-model 精准回归
   `274 passed`，vref 回归 `207 passed / 4 subtests`；保持 expression dispatch、operator semantics、definite-assignment、payload ownership、
   HIR ABI 与后续 MIR/LLVM 边界不变。
+- 2026-10-07 PRE-004 TypeInferrer statement-inference responsibility closure：新增 `StatementInferenceAnalyzer`/`StatementInferenceHost`，将
+  statement dispatch、return、assignment、delete 与 storage/cleanup 语义从 `TypeInferrer` 的 `StatementInferenceMixin` 直接 MRO 移入显式
+  analyzer；root 仅保留 typed adapter。目标 compileall、Ruff、BasedPyright `0/0/0`，feature ownership audit `0 findings`，ref-model 精准回归
+  `274 passed`，vref 回归 `207 passed / 4 subtests`；保持 return/assignment 顺序、storage ownership、cleanup、HIR ABI 与后续 MIR/LLVM 边界不变。
 - 2026-10-06 integration recheck：容器、sequence iterator、exception 集合 `471 passed / 35 subtests`；静态门禁仍为
   coding-standard `1010/0`、dependency `0 SCC`、feature ownership `0 findings`，全量 unit 长测仍按未验证记录。
 - 2026-10-06 native/LLJIT recheck：`lljit/tests` 通过 `242 passed`；runtime optimization gate 单独运行约 90 秒无进度输出后中止，

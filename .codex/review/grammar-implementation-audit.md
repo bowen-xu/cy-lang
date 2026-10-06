@@ -5368,3 +5368,9 @@ compileall、Ruff、BasedPyright `0/0/0`，feature ownership audit `0 findings`�
 `0/0/0`，feature ownership audit `0 findings`，ref-model 回归 `274 passed`，vref 回归 `207 passed / 4 subtests`。该批次保持 expression
 dispatch、operator semantics、definite-assignment、payload ownership、HIR ABI 与 MIR/LLVM 边界不变；剩余记录项仍是完整 composition-root
 session/collaborator 迁移和最终门禁。
+
+2026-10-07 PRE-004 TypeInferrer statement-inference responsibility closure：新增 `statement_inference_orchestration.py` 与显式
+`StatementInferenceHost`，将 statement dispatch、return、assignment、delete 与 storage/cleanup 语义从 root MRO 中隔离；compileall、Ruff、
+BasedPyright `0/0/0`，feature ownership audit `0 findings`，ref-model 回归 `274 passed`，vref 回归 `207 passed / 4 subtests`。该批次保持
+return/assignment 顺序、storage ownership、cleanup、HIR ABI 与 MIR/LLVM 边界不变；剩余记录项仍是完整 composition-root session/collaborator
+迁移和最终门禁。
