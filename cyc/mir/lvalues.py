@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+from dataclasses import dataclass
 
 from cyc.hir.nodes import (
     HirArrayType,
@@ -33,15 +34,17 @@ from cyc.mir.expression_contract import ExpressionLoweringResult
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 from cyc.mir.lvalue_host import LvalueLoweringHost
 
-__all__: list[str] = ["LvalueLoweringMixin"]
+__all__: list[str] = ["LvalueLoweringMixin", "LvalueLoweringOrchestrator"]
 
 
 class LvalueLoweringMixin:
     """Lower addressable HIR expressions into MIR address variables."""
 
+    @staticmethod
     def _is_lowerable_lvalue_expr(
-        self: LvalueLoweringHost, expression: HirExpression
+        host: LvalueLoweringHost, expression: HirExpression
     ) -> bool:
+        _ = host
         expr = expression
         if isinstance(expr, (HirNameRef, HirAttr, HirSubscript, HirCrefLoadExpr)):
             return True
@@ -49,8 +52,9 @@ class LvalueLoweringMixin:
             return isinstance(expr.resolved_type, HirRefType)
         return False
 
+    @staticmethod
     def _materialize_owned_subscript_source(
-        self: LvalueLoweringHost,
+        host: LvalueLoweringHost,
         value: MirVar,
         typ: HirType | None,
         *,
@@ -59,6 +63,7 @@ class LvalueLoweringMixin:
         transfer_tuple_ownership: bool = False,
         transfer_variant_ownership: bool = False,
     ) -> MirVar:
+        self = host
         typ = self._canonical_type(typ)
         kind: str | None = None
         if isinstance(typ, HirListType) and value.owns_cleanup_resource("list"):
@@ -116,9 +121,11 @@ class LvalueLoweringMixin:
             self._cleanup_vars.append(CleanupEntry("callable", slot.name, typ))
         return value
 
+    @staticmethod
     def _lower_slice_subscript(
-        self: LvalueLoweringHost, expr: HirSubscript
+        host: LvalueLoweringHost, expr: HirSubscript
     ) -> ExpressionLoweringResult:
+        self = host
         obj_type = self._canonical_type(self._expr_storage_type_hint(expr.obj))
         if not isinstance(obj_type, HirListType):
             raise TypeError(f"Slice subscript is not supported for {obj_type}")
@@ -150,9 +157,11 @@ class LvalueLoweringMixin:
         v.mark_cleanup_resource_owned("list")
         return v, expr.resolved_type
 
+    @staticmethod
     def _lower_slice_index_parts(
-        self: LvalueLoweringHost, expr: HirExpression
+        host: LvalueLoweringHost, expr: HirExpression
     ) -> dict[str, MirVar | bool]:
+        self = host
         if isinstance(expr, HirSlice):
             return {
                 "start": self._lower_slice_part(expr.start, 0),
@@ -174,25 +183,31 @@ class LvalueLoweringMixin:
             "has_step": self._lower_slice_bool_field(expr, "has_step"),
         }
 
+    @staticmethod
     def _lower_slice_field(
-        self: LvalueLoweringHost, expr: HirExpression, field_name: str
+        host: LvalueLoweringHost, expr: HirExpression, field_name: str
     ) -> MirVar:
+        self = host
         attr = HirAttr(obj=copy.deepcopy(expr), name=field_name)
         attr.resolved_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
         value, _ = self._lower_expr(attr)
         return value
 
+    @staticmethod
     def _lower_slice_bool_field(
-        self: LvalueLoweringHost, expr: HirExpression, field_name: str
+        host: LvalueLoweringHost, expr: HirExpression, field_name: str
     ) -> MirVar:
+        self = host
         attr = HirAttr(obj=copy.deepcopy(expr), name=field_name)
         attr.resolved_type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
         value, _ = self._lower_expr(attr)
         return value
 
+    @staticmethod
     def _lower_slice_part(
-        self: LvalueLoweringHost, expr: HirExpression | None, default_value: int
+        host: LvalueLoweringHost, expr: HirExpression | None, default_value: int
     ) -> MirVar:
+        self = host
         if expr is not None:
             value, _ = self._lower_expr(expr)
             return value
@@ -209,7 +224,9 @@ class LvalueLoweringMixin:
         )
         return v
 
-    def _lower_slice_assign(self: LvalueLoweringHost, target: HirSubscript, value: MirVar) -> bool:
+    @staticmethod
+    def _lower_slice_assign(host: LvalueLoweringHost, target: HirSubscript, value: MirVar) -> bool:
+        self = host
         obj_type = self._canonical_type(self._expr_storage_type_hint(target.obj))
         if not isinstance(obj_type, HirListType):
             return False
@@ -240,12 +257,14 @@ class LvalueLoweringMixin:
         )
         return True
 
+    @staticmethod
     def _lower_lvalue_addr(
-        self: LvalueLoweringHost,
+        host: LvalueLoweringHost,
         expression: HirExpression,
         *,
         use_narrowing: bool = True,
     ) -> MirVar:
+        self = host
         expr = expression
         narrowed = self._match_narrowed_expr_var(expr) if use_narrowing else None
         if narrowed is not None:
@@ -317,11 +336,13 @@ class LvalueLoweringMixin:
 
         raise TypeError(f"unsupported lvalue target: {type(expr).__name__}")
 
+    @staticmethod
     def _lower_class_value_temp_addr(
-        self: LvalueLoweringHost,
+        host: LvalueLoweringHost,
         expr: HirExpression,
         typ: HirType | None = None,
     ) -> MirVar:
+        self = host
         typ = self._canonical_type(typ or expr.resolved_type)
         class_name = self._class_name_from_type(typ)
         if class_name is None:
@@ -343,7 +364,9 @@ class LvalueLoweringMixin:
         )
         return slot
 
-    def _lower_subscript_addr(self: LvalueLoweringHost, expr: HirSubscript) -> MirVar | None:
+    @staticmethod
+    def _lower_subscript_addr(host: LvalueLoweringHost, expr: HirSubscript) -> MirVar | None:
+        self = host
         if isinstance(expr.index, HirSlice):
             raise TypeError("slice subscript result is not an addressable lvalue")
         if expr.resolved_setitem is not None:
@@ -481,3 +504,122 @@ class LvalueLoweringMixin:
             return value_addr
 
         return None
+
+
+@dataclass(slots=True)
+class LvalueLoweringOrchestrator:
+    """通过显式 host 拥有 lvalue 地址与切片 lowering。"""
+
+    host: LvalueLoweringHost
+
+    def is_lowerable_lvalue_expr(self, expression: HirExpression) -> bool:
+        """判断表达式是否可作为地址。"""
+
+        # 使用静态 kernel，避免恢复 root MRO。
+        lower = LvalueLoweringMixin._is_lowerable_lvalue_expr  # pyright: ignore[reportPrivateUsage]
+        return lower(self.host, expression)
+
+    def materialize_owned_subscript_source(
+        self,
+        value: MirVar,
+        typ: HirType | None,
+        *,
+        transfer_callable_ownership: bool = False,
+        transfer_container_ownership: bool = False,
+        transfer_tuple_ownership: bool = False,
+        transfer_variant_ownership: bool = False,
+    ) -> MirVar:
+        """为拥有 cleanup 的 subscript source 创建临时槽。"""
+
+        # 使用静态 kernel，避免恢复 root MRO。
+        lower = LvalueLoweringMixin._materialize_owned_subscript_source  # pyright: ignore[reportPrivateUsage]
+        return lower(
+            self.host,
+            value,
+            typ,
+            transfer_callable_ownership=transfer_callable_ownership,
+            transfer_container_ownership=transfer_container_ownership,
+            transfer_tuple_ownership=transfer_tuple_ownership,
+            transfer_variant_ownership=transfer_variant_ownership,
+        )
+
+    def lower_slice_subscript(
+        self, expr: HirSubscript
+    ) -> ExpressionLoweringResult:
+        """lower list slice subscript。"""
+
+        # 使用静态 kernel，避免恢复 root MRO。
+        lower = LvalueLoweringMixin._lower_slice_subscript  # pyright: ignore[reportPrivateUsage]
+        return lower(self.host, expr)
+
+    def lower_slice_index_parts(
+        self, expr: HirExpression
+    ) -> dict[str, MirVar | bool]:
+        """lower slice index metadata。"""
+
+        # 使用静态 kernel，避免恢复 root MRO。
+        lower = LvalueLoweringMixin._lower_slice_index_parts  # pyright: ignore[reportPrivateUsage]
+        return lower(self.host, expr)
+
+    def lower_slice_field(
+        self, expr: HirExpression, field_name: str
+    ) -> MirVar:
+        """lower slice integer field。"""
+
+        # 使用静态 kernel，避免恢复 root MRO。
+        lower = LvalueLoweringMixin._lower_slice_field  # pyright: ignore[reportPrivateUsage]
+        return lower(self.host, expr, field_name)
+
+    def lower_slice_bool_field(
+        self, expr: HirExpression, field_name: str
+    ) -> MirVar:
+        """lower slice boolean field。"""
+
+        # 使用静态 kernel，避免恢复 root MRO。
+        lower = LvalueLoweringMixin._lower_slice_bool_field  # pyright: ignore[reportPrivateUsage]
+        return lower(self.host, expr, field_name)
+
+    def lower_slice_part(
+        self, expr: HirExpression | None, default_value: int
+    ) -> MirVar:
+        """lower slice boundary。"""
+
+        # 使用静态 kernel，避免恢复 root MRO。
+        lower = LvalueLoweringMixin._lower_slice_part  # pyright: ignore[reportPrivateUsage]
+        return lower(self.host, expr, default_value)
+
+    def lower_slice_assign(
+        self, target: HirSubscript, value: MirVar
+    ) -> bool:
+        """lower list slice assignment。"""
+
+        # 使用静态 kernel，避免恢复 root MRO。
+        lower = LvalueLoweringMixin._lower_slice_assign  # pyright: ignore[reportPrivateUsage]
+        return lower(self.host, target, value)
+
+    def lower_lvalue_addr(
+        self, expression: HirExpression, *, use_narrowing: bool = True
+    ) -> MirVar:
+        """lower addressable HIR expression。"""
+
+        # 使用静态 kernel，避免恢复 root MRO。
+        lower = LvalueLoweringMixin._lower_lvalue_addr  # pyright: ignore[reportPrivateUsage]
+        return lower(self.host, expression, use_narrowing=use_narrowing)
+
+    def lower_class_value_temp_addr(
+        self, expr: HirExpression, typ: HirType | None = None
+    ) -> MirVar:
+        """为 class value materialize 一个可寻址临时槽。"""
+
+        # 使用静态 kernel，避免恢复 root MRO。
+        lower = LvalueLoweringMixin._lower_class_value_temp_addr  # pyright: ignore[reportPrivateUsage]
+        return lower(self.host, expr, typ)
+
+    def lower_subscript_addr(
+        self, expr: HirSubscript
+    ) -> MirVar | None:
+        """lower subscript address。"""
+
+        # 使用静态 kernel，避免恢复 root MRO。
+        lower = LvalueLoweringMixin._lower_subscript_addr  # pyright: ignore[reportPrivateUsage]
+        return lower(self.host, expr)

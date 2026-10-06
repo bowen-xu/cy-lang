@@ -7,8 +7,9 @@ import unittest
 from pathlib import Path
 from typing import Final
 
+from cyc.mir.lower import MirLowerer
 from cyc.mir.lvalue_host import LvalueLoweringHost
-from cyc.mir.lvalues import LvalueLoweringMixin
+from cyc.mir.lvalues import LvalueLoweringMixin, LvalueLoweringOrchestrator
 from tools.compiler_dependency_audit import audit_compiler_dependencies
 from tools.python_coding_standard_audit import audit_python_coding_standard
 
@@ -41,6 +42,16 @@ class MirLvalueStructureTests(unittest.TestCase):
         }
         self.assertEqual(set(), runtime_capabilities)
         self.assertNotIn(LvalueLoweringHost, LvalueLoweringMixin.__mro__)
+
+    def test_lowerer_owns_lvalue_orchestrator_explicitly(self) -> None:
+        """lvalue lowering 应由显式 collaborator 持有而非 root MRO。"""
+
+        lowerer = MirLowerer()
+        self.assertNotIn(LvalueLoweringMixin, MirLowerer.__mro__)
+        self.assertIsInstance(
+            lowerer._lvalue_orchestrator,  # pyright: ignore[reportPrivateUsage]  # 窄 owner contract
+            LvalueLoweringOrchestrator,
+        )
 
     def test_implementation_uses_no_dynamic_field_helpers(self) -> None:
         """验证 lvalue lowering 不再动态探测 HIR/MIR 字段。"""

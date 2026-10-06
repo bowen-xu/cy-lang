@@ -4626,6 +4626,12 @@ scope/overloader integration `112 passed`；按生成源清单过滤后手写 Py
 ownership 或 MIR/LLVM ABI。目标 compileall、Ruff、BasedPyright 生产文件均为 0；lower/exception 结构回归 `30 passed / 34
 subtests`。完整 session/state 单一 owner 和 facade 去隐式 self 仍未完成。
 
+### 2026-10-06 PRE-004 lvalue responsibility closure
+
+`LvalueLoweringMixin` 已改为显式 `LvalueLoweringOrchestrator(host)`；地址、slice、subscript source ownership 与 callable metadata
+通过窄 host 转发，`MirLowerer` MRO 不再承载该具体 mixin。目标 compileall、Ruff、BasedPyright 生产文件全绿，lvalue/lower 结构与
+依赖回归 `20 passed / 11 subtests`；MIR/LLVM ABI、cleanup 与 zero-cost EH 行为保持。剩余完整 lowerer session/state 仍未完成。
+
 ### 2026-10-06 PRE-002 lexer wrapper warning closure
 
 `cyc/grammar/lexer.py` 的异常位置字段已显式注解，ANTLR `ErrorListener` 四个重载回调已标记 `@override`；目标 compileall、Ruff、

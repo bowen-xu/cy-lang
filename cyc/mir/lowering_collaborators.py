@@ -27,6 +27,8 @@ from cyc.mir.lower_container_returns import ContainerReturnLoweringOrchestrator
 from cyc.mir.lower_host import LoweringHost
 from cyc.mir.lower_return_dispatch import ReturnDispatchLoweringOrchestrator
 from cyc.mir.lower_statement_finally import StatementFinallyLoweringOrchestrator
+from cyc.mir.lvalue_host import LvalueLoweringHost
+from cyc.mir.lvalues import LvalueLoweringOrchestrator
 from cyc.mir.match_control_flow_host import MatchControlFlowHost
 from cyc.mir.reflection import ReflectionLoweringOrchestrator
 from cyc.mir.tuple_contract import TupleLoweringHost
@@ -51,6 +53,7 @@ class MirLoweringCollaboratorContext:
     control_flow: MatchControlFlowHost
     assignment: AssignmentLoweringHost
     loop: LoopLoweringHost
+    lvalue: LvalueLoweringHost
     exception: ExceptionLoweringHost
     cleanup: CleanupLoweringContext
 
@@ -74,6 +77,7 @@ class MirLoweringCollaborators:
     control_flow: ControlFlowLoweringOrchestrator
     assignment: AssignmentLoweringOrchestrator
     loop: LoopLoweringOrchestrator
+    lvalue: LvalueLoweringOrchestrator
     exception: ExceptionLoweringOrchestrator
     cleanup_scope: CleanupScopeLoweringOrchestrator
 
@@ -99,6 +103,7 @@ class MirLoweringCollaborators:
             control_flow=ControlFlowLoweringOrchestrator(context.control_flow),
             assignment=AssignmentLoweringOrchestrator(context.assignment),
             loop=LoopLoweringOrchestrator(context.loop),
+            lvalue=LvalueLoweringOrchestrator(context.lvalue),
             exception=ExceptionLoweringOrchestrator(context.exception),
             cleanup_scope=CleanupScopeLoweringOrchestrator(context.cleanup),
         )

@@ -624,6 +624,7 @@ composition-root 收口重新纳入待办；先以窄类型边界和结构门禁
 - [x] TypeFlow report universe 已改为沿入口 HIR 的已解析 import 图遍历，不再从混合编译缓存吸收不可达模块；共享 cache 隔离回归已补齐。（后续 TypeFlow 收敛已恢复）
 - [ ] `MirLowerer` 改为 lowering session/state + feature lowerer；cleanup、EH、callable 和 ownership 状态必须有单一 owner。
 - [x] `MirLoweringCollaborators` 已集中拥有 17 个 lowering orchestrator；`MirLowerer` 仅装配显式 host view 并保留兼容 dispatch alias，结构回归 `30 passed / 34 subtests`。
+- [x] `LvalueLoweringMixin` 已迁为 `LvalueLoweringOrchestrator`，root 仅保留窄兼容 wrapper；地址、切片、subscript cleanup 与 ABI metadata 行为保持，结构/依赖回归 `20 passed / 11 subtests`。
 - [x] `MirLowerer` 的 imported-dependency externalization 已改为显式构造参数；编译主线不再跨对象写入私有字段，默认值与 split-object 行为保持不变。
 - [x] MIR function/exception lowering 的静态 host contract 已与真实 exception state、可空函数上下文和共享能力边界对齐；完整 lowerer session 拆分仍未完成。
 - [x] `MirLowerer` module orchestration 增量：将模块名、class fields、dependency origins、lifecycle、callable-storage 与
