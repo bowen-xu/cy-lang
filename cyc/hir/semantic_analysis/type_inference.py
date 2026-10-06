@@ -2415,6 +2415,8 @@ class TypeInferrer(
 
     @expression_inference_assigned.setter
     def expression_inference_assigned(self, value: set[str]) -> None:
+        """为 expression inference 协作者提供 assigned 能力。"""
+
         self._state.assigned = value
 
     @property
@@ -2425,6 +2427,8 @@ class TypeInferrer(
 
     @expression_inference_current_class.setter
     def expression_inference_current_class(self, value: HirClass | None) -> None:
+        """为 expression inference 协作者提供 current class 能力。"""
+
         self._state.current_class = value
 
     @property
@@ -2435,6 +2439,8 @@ class TypeInferrer(
 
     @expression_inference_grounding.setter
     def expression_inference_grounding(self, value: GroundingSpace) -> None:
+        """为 expression inference 协作者提供 grounding 能力。"""
+
         self._module_session.grounding = value
 
     def expression_inference_type_error_cls(self) -> type[Exception]:
@@ -2483,66 +2489,100 @@ class TypeInferrer(
     def expression_inference_infer_array_cons_expr(
         self, expr: HirExpression
     ) -> None:
+        """为 expression inference 协作者提供 infer array cons expr 能力。"""
+
         self._infer_array_cons_expr(cast(HirArrayConsExpr, expr))
 
     def expression_inference_infer_attr_expr(self, expr: HirExpression) -> None:
+        """为 expression inference 协作者提供 infer attr expr 能力。"""
+
         self._infer_attr_expr(expr)
 
     def expression_inference_infer_cref_expr(self, expr: HirExpression) -> None:
+        """为 expression inference 协作者提供 infer cref expr 能力。"""
+
         self._infer_cref_expr(cast(HirCrefExpr, expr))
 
     def expression_inference_infer_cref_load_expr(
         self, expr: HirExpression
     ) -> None:
+        """为 expression inference 协作者提供 infer cref load expr 能力。"""
+
         self._infer_cref_load_expr(cast(HirCrefLoadExpr, expr))
 
     def expression_inference_infer_dict_literal(self, expr: HirExpression) -> None:
+        """为 expression inference 协作者提供 infer dict literal 能力。"""
+
         self._infer_dict_literal(cast(HirDictLiteral, expr))
 
     def expression_inference_infer_generic_class_cons_expr(
         self, expr: HirExpression
     ) -> None:
+        """为 expression inference 协作者提供 infer generic class cons expr 能力。"""
+
         self._infer_generic_class_cons_expr(cast(HirGenericClassConsExpr, expr))
 
     def expression_inference_infer_generic_class_type_object_expr(
         self, expr: HirExpression
     ) -> None:
+        """为 expression inference 协作者提供 infer generic class type object expr 能力。"""
+
         self._infer_generic_class_type_object_expr(
             cast(HirGenericClassTypeObjectExpr, expr)
         )
 
     def expression_inference_infer_list_literal(self, expr: HirExpression) -> None:
+        """为 expression inference 协作者提供 infer list literal 能力。"""
+
         self._infer_list_literal(cast(HirListLiteral, expr))
 
     def expression_inference_infer_new_expr(self, expr: HirExpression) -> None:
+        """为 expression inference 协作者提供 infer new expr 能力。"""
+
         self._infer_new_expr(cast(HirNewExpr, expr))
 
     def expression_inference_infer_ref_expr(self, expr: HirExpression) -> None:
+        """为 expression inference 协作者提供 infer ref expr 能力。"""
+
         self._infer_ref_expr(cast(HirRefExpr, expr))
 
     def expression_inference_infer_set_literal(self, expr: HirExpression) -> None:
+        """为 expression inference 协作者提供 infer set literal 能力。"""
+
         self._infer_set_literal(cast(HirSetLiteral, expr))
 
     def expression_inference_infer_subscript_expr(self, expr: HirExpression) -> None:
+        """为 expression inference 协作者提供 infer subscript expr 能力。"""
+
         self._infer_subscript_expr(cast(HirSubscript, expr))
 
     def expression_inference_infer_tuple_literal(self, expr: HirExpression) -> None:
+        """为 expression inference 协作者提供 infer tuple literal 能力。"""
+
         self._infer_tuple_literal(cast(HirTupleLiteral, expr))
 
     def expression_inference_infer_unsafe_cast_expr(
         self, expr: HirExpression
     ) -> None:
+        """为 expression inference 协作者提供 infer unsafe cast expr 能力。"""
+
         self._infer_unsafe_cast_expr(cast(HirUnsafeCastExpr, expr))
 
     def expression_inference_infer_var_decl(self, expr: HirExpression) -> None:
+        """为 expression inference 协作者提供 infer var decl 能力。"""
+
         self._infer_var_decl(cast(HirVarDecl, expr))
 
     def expression_inference_infer_variant_cons_expr(
         self, expr: HirExpression
     ) -> None:
+        """为 expression inference 协作者提供 infer variant cons expr 能力。"""
+
         self._infer_variant_cons_expr(cast(HirVariantConsExpr, expr))
 
     def expression_inference_infer_vref_expr(self, expr: HirExpression) -> None:
+        """为 expression inference 协作者提供 infer vref expr 能力。"""
+
         self._infer_vref_expr(cast(HirVrefExpr, expr))
 
     def expression_inference_ensure_function_inferred(
@@ -2562,48 +2602,68 @@ class TypeInferrer(
     def expression_inference_is_class_interface_type(
         self, typ: HirType | None
     ) -> bool:
+        """为 expression inference 协作者提供 is class interface type 能力。"""
+
         return self._is_class_interface_type(typ)
 
     def expression_inference_is_dict_view_type(self, typ: HirType | None) -> bool:
+        """为 expression inference 协作者提供 is dict view type 能力。"""
+
         return self._is_dict_view_type(typ)
 
     def expression_inference_match_narrowed_expr_type(
         self, expr: HirExpression
     ) -> HirType | None:
+        """为 expression inference 协作者提供 match narrowed expr type 能力。"""
+
         return self._match_narrowed_expr_type(expr)
 
     def expression_inference_record_class_interface_runtime_target(
         self, interface_type: HirType
     ) -> None:
+        """为 expression inference 协作者提供 record class interface runtime target 能力。"""
+
         self._record_class_interface_runtime_target(interface_type)
 
     def expression_inference_resolve_operator_overload(
         self, expr: HirBinOp
     ) -> HirFunction | None:
+        """为 expression inference 协作者提供 resolve operator overload 能力。"""
+
         return self._resolve_operator_overload(expr)
 
     def expression_inference_sequence_item_type(
         self, return_type: HirType | None
     ) -> HirType:
+        """为 expression inference 协作者提供 sequence item type 能力。"""
+
         return self._sequence_item_type(return_type)
 
     def expression_inference_sequence_protocol_methods(
         self, typ: HirType
     ) -> tuple[HirFunction, HirFunction] | None:
+        """为 expression inference 协作者提供 sequence protocol methods 能力。"""
+
         return self._sequence_protocol_methods(typ)
 
     @overload
-    def expression_inference_resolve_type(self, typ: HirType) -> HirType: ...
+    def expression_inference_resolve_type(self, typ: HirType) -> HirType:
+        """为 expression inference 协作者提供 resolve type 能力。"""
 
     @overload
-    def expression_inference_resolve_type(self, typ: None) -> None: ...
+    def expression_inference_resolve_type(self, typ: None) -> None:
+        """为 expression inference 协作者提供 resolve type 能力。"""
 
     def expression_inference_resolve_type(
         self, typ: HirType | None
     ) -> HirType | None:
+        """为 expression inference 协作者提供 resolve type 能力。"""
+
         return self._resolve_type(typ)
 
     def expression_inference_operator_method_name(self, op: str) -> str | None:
+        """为 expression inference 协作者提供 operator method name 能力。"""
+
         return self._operator_method_name(op)
 
     @override
@@ -2706,101 +2766,147 @@ class TypeInferrer(
     # root only through named adapters.
     @property
     def statement_inference_assigned(self) -> set[str]:
+        """为 statement inference 协作者提供 assigned 能力。"""
+
         return self._state.assigned
 
     @statement_inference_assigned.setter
     def statement_inference_assigned(self, value: set[str]) -> None:
+        """为 statement inference 协作者提供 assigned 能力。"""
+
         self._state.assigned = value
 
     @property
     def statement_inference_classes(self) -> dict[str, HirClass]:
+        """为 statement inference 协作者提供 classes 能力。"""
+
         return self._module_session.classes
 
     @statement_inference_classes.setter
     def statement_inference_classes(self, value: dict[str, HirClass]) -> None:
+        """为 statement inference 协作者提供 classes 能力。"""
+
         self._module_session.classes = value
 
     @property
     def statement_inference_current_function(self) -> HirFunction | None:
+        """为 statement inference 协作者提供 current function 能力。"""
+
         return self._state.current_function
 
     @statement_inference_current_function.setter
     def statement_inference_current_function(self, value: HirFunction | None) -> None:
+        """为 statement inference 协作者提供 current function 能力。"""
+
         self._state.current_function = value
 
     @property
     def statement_inference_current_return_closed_abi(self) -> bool:
+        """为 statement inference 协作者提供 current return closed abi 能力。"""
+
         return self._state.current_return_closed_abi
 
     @statement_inference_current_return_closed_abi.setter
     def statement_inference_current_return_closed_abi(self, value: bool) -> None:
+        """为 statement inference 协作者提供 current return closed abi 能力。"""
+
         self._state.current_return_closed_abi = value
 
     @property
     def statement_inference_current_return_constraint_type(self) -> HirType | None:
+        """为 statement inference 协作者提供 current return constraint type 能力。"""
+
         return self._state.current_return_constraint_type
 
     @statement_inference_current_return_constraint_type.setter
     def statement_inference_current_return_constraint_type(
         self, value: HirType | None
     ) -> None:
+        """为 statement inference 协作者提供 current return constraint type 能力。"""
+
         self._state.current_return_constraint_type = value
 
     @property
     def statement_inference_current_return_type(self) -> HirType | None:
+        """为 statement inference 协作者提供 current return type 能力。"""
+
         return self._state.current_return_type
 
     @statement_inference_current_return_type.setter
     def statement_inference_current_return_type(self, value: HirType | None) -> None:
+        """为 statement inference 协作者提供 current return type 能力。"""
+
         self._state.current_return_type = value
 
     @property
     def statement_inference_infer_current_return_type(self) -> bool:
+        """为 statement inference 协作者提供 infer current return type 能力。"""
+
         return self._state.infer_current_return_type
 
     @statement_inference_infer_current_return_type.setter
     def statement_inference_infer_current_return_type(self, value: bool) -> None:
+        """为 statement inference 协作者提供 infer current return type 能力。"""
+
         self._state.infer_current_return_type = value
 
     @property
     def statement_inference_infer_current_return_none_seen(self) -> bool:
+        """为 statement inference 协作者提供 infer current return none seen 能力。"""
+
         return self._state.infer_current_return_none_seen
 
     @statement_inference_infer_current_return_none_seen.setter
     def statement_inference_infer_current_return_none_seen(self, value: bool) -> None:
+        """为 statement inference 协作者提供 infer current return none seen 能力。"""
+
         self._state.infer_current_return_none_seen = value
 
     @property
     def statement_inference_match_narrowing_stack(self) -> list[dict[str, HirType]]:
+        """为 statement inference 协作者提供 match narrowing stack 能力。"""
+
         return self._state.match_narrowing_stack
 
     @statement_inference_match_narrowing_stack.setter
     def statement_inference_match_narrowing_stack(
         self, value: list[dict[str, HirType]]
     ) -> None:
+        """为 statement inference 协作者提供 match narrowing stack 能力。"""
+
         self._state.match_narrowing_stack = value
 
     def statement_inference_type_error_cls(self) -> type[Exception]:
+        """为 statement inference 协作者提供 type error cls 能力。"""
+
         return self._type_error_cls
 
     def statement_inference_box_closed_interface_variant_expr(
         self, expected: HirVariantType, arg: HirExpression
     ) -> HirExpression:
+        """为 statement inference 协作者提供 box closed interface variant expr 能力。"""
+
         return self._box_closed_interface_variant_expr(expected, arg)
 
     def statement_inference_box_variant_expr(
         self, target_type: HirType, value: HirExpression
     ) -> HirVariantConsExpr:
+        """为 statement inference 协作者提供 box variant expr 能力。"""
+
         return self._box_variant_expr(target_type, value)
 
     def statement_inference_check_assignable(
         self, declared: HirType, inferred: HirType
     ) -> None:
+        """为 statement inference 协作者提供 check assignable 能力。"""
+
         self._check_assignable(declared, inferred)
 
     def statement_inference_check_explicit_numeric_conversion_assignable(
         self, declared: HirType, inferred: HirType
     ) -> None:
+        """为 statement inference 协作者提供 check explicit numeric conversion assignable 能力。"""
+
         self._check_explicit_numeric_conversion_assignable(declared, inferred)
 
     def statement_inference_check_function_value_runtime_escape(
@@ -2810,113 +2916,173 @@ class TypeInferrer(
         *,
         context: str = "assignment",
     ) -> None:
+        """为 statement inference 协作者提供 check function value runtime escape 能力。"""
+
         self._check_function_value_runtime_escape(declared, value, context=context)
 
     def statement_inference_check_protocol_return_value(
         self, protocol_type: HirType, expr: HirExpression
     ) -> None:
+        """为 statement inference 协作者提供 check protocol return value 能力。"""
+
         self._check_protocol_return_value(protocol_type, expr)
 
     def statement_inference_check_simple_slice_assignment(
         self, expr: HirSlice
     ) -> None:
+        """为 statement inference 协作者提供 check simple slice assignment 能力。"""
+
         self._check_simple_slice_assignment(expr)
 
     def statement_inference_check_writable_target(self, target: HirExpression) -> None:
+        """为 statement inference 协作者提供 check writable target 能力。"""
+
         self._check_writable_target(target)
 
     def statement_inference_closed_interface_value_mismatch(
         self, expected: HirType, actual: HirType
     ) -> str | None:
+        """为 statement inference 协作者提供 closed interface value mismatch 能力。"""
+
         return self._closed_interface_value_mismatch(expected, actual)
 
     def statement_inference_coerce_protocol_value(
         self, expected_type: HirType, expr: HirExpression
     ) -> HirExpression:
+        """为 statement inference 协作者提供 coerce protocol value 能力。"""
+
         return self._coerce_protocol_value(expected_type, expr)
 
     def statement_inference_coerce_storage_value(
         self, expr: HirExpression, expected_type: HirType
     ) -> HirExpression:
+        """为 statement inference 协作者提供 coerce storage value 能力。"""
+
         return self._coerce_storage_value(expr, expected_type)
 
     def statement_inference_infer_expr(self, expr: HirExpression) -> None:
+        """为 statement inference 协作者提供 infer expr 能力。"""
+
         self._infer_expr(expr)
 
     def statement_inference_infer_for_stmt_flow(self, stmt: HirFor) -> None:
+        """为 statement inference 协作者提供 infer for stmt flow 能力。"""
+
         self._infer_for_stmt_flow(stmt)
 
     def statement_inference_infer_function(self, func: HirFunction) -> None:
+        """为 statement inference 协作者提供 infer function 能力。"""
+
         self._infer_function(func)
 
     def statement_inference_infer_if_stmt(self, stmt: HirIf) -> None:
+        """为 statement inference 协作者提供 infer if stmt 能力。"""
+
         self._infer_if_stmt(stmt)
 
     def statement_inference_infer_match_stmt(self, stmt: HirMatch) -> None:
+        """为 statement inference 协作者提供 infer match stmt 能力。"""
+
         self._infer_match_stmt(stmt)
 
     def statement_inference_infer_raise_stmt(self, stmt: HirRaise) -> None:
+        """为 statement inference 协作者提供 infer raise stmt 能力。"""
+
         self._infer_raise_stmt(stmt)
 
     def statement_inference_infer_slice(self, expr: HirSlice) -> None:
+        """为 statement inference 协作者提供 infer slice 能力。"""
+
         self._infer_slice(expr)
 
     def statement_inference_infer_storage_expr(
         self, expr: HirExpression, expected_type: HirType
     ) -> HirExpression:
+        """为 statement inference 协作者提供 infer storage expr 能力。"""
+
         return self._infer_storage_expr(expr, expected_type)
 
     def statement_inference_infer_try_stmt(self, stmt: HirTry) -> None:
+        """为 statement inference 协作者提供 infer try stmt 能力。"""
+
         self._infer_try_stmt(stmt)
 
     def statement_inference_infer_var_decl(self, decl: HirVarDecl) -> None:
+        """为 statement inference 协作者提供 infer var decl 能力。"""
+
         self._infer_var_decl(decl)
 
     def statement_inference_infer_while_stmt(self, stmt: HirWhile) -> None:
+        """为 statement inference 协作者提供 infer while stmt 能力。"""
+
         self._infer_while_stmt(stmt)
 
     def statement_inference_interface_callable_label(
         self, func: HirFunction | None
     ) -> str:
+        """为 statement inference 协作者提供 interface callable label 能力。"""
+
         return self._interface_callable_label(func)
 
     def statement_inference_is_none_type(self, typ: HirType) -> bool:
+        """为 statement inference 协作者提供 is none type 能力。"""
+
         return self._is_none_type(typ)
 
     def statement_inference_is_numeric_primitive_type(
         self, typ: HirType | None
     ) -> bool:
+        """为 statement inference 协作者提供 is numeric primitive type 能力。"""
+
         return self._is_numeric_primitive_type(typ)
 
     def statement_inference_is_protocol_type(self, typ: HirType) -> bool:
+        """为 statement inference 协作者提供 is protocol type 能力。"""
+
         return self._is_protocol_type(typ)
 
     def statement_inference_is_slice_type(self, typ: HirType | None) -> bool:
+        """为 statement inference 协作者提供 is slice type 能力。"""
+
         return self._is_slice_type(typ)
 
     def statement_inference_is_variant_target(self, typ: HirType) -> bool:
+        """为 statement inference 协作者提供 is variant target 能力。"""
+
         return self._is_variant_target(typ)
 
     def statement_inference_mark_deleted_ref_name(self, target: HirExpression) -> None:
+        """为 statement inference 协作者提供 mark deleted ref name 能力。"""
+
         self._mark_deleted_ref_name(target)
 
     def statement_inference_mark_ref_reassigned(self, name: str) -> None:
+        """为 statement inference 协作者提供 mark ref reassigned 能力。"""
+
         self._mark_ref_reassigned(name)
 
     def statement_inference_normalize_lvalue_candidate(
         self, expr: HirExpression
     ) -> HirExpression:
+        """为 statement inference 协作者提供 normalize lvalue candidate 能力。"""
+
         return self._normalize_lvalue_candidate(expr)
 
     def statement_inference_protocol_storage_type(self, typ: HirType) -> HirType:
+        """为 statement inference 协作者提供 protocol storage type 能力。"""
+
         return self._protocol_storage_type(typ)
 
     def statement_inference_record_external_class_field(
         self, cls: HirClass, name: str, typ: HirType
     ) -> HirType:
+        """为 statement inference 协作者提供 record external class field 能力。"""
+
         return self._record_external_class_field(cls, name, typ)
 
     def statement_inference_resolve_class_assignment(self, stmt: HirAssign) -> None:
+        """为 statement inference 协作者提供 resolve class assignment 能力。"""
+
         self._resolve_class_assignment(stmt)
 
     def statement_inference_resolve_sequence_setitem(
@@ -2925,26 +3091,38 @@ class TypeInferrer(
         expr: HirSubscript,
         value: HirExpression,
     ) -> HirFunction | None:
+        """为 statement inference 协作者提供 resolve sequence setitem 能力。"""
+
         return self._resolve_sequence_setitem(obj_type, expr, value)
 
     def statement_inference_resolve_type_alias(self, alias: HirTypeAlias) -> None:
+        """为 statement inference 协作者提供 resolve type alias 能力。"""
+
         self._resolve_type_alias(alias)
 
     @overload
-    def statement_inference_resolve_type(self, typ: HirType) -> HirType: ...
+    def statement_inference_resolve_type(self, typ: HirType) -> HirType:
+        """为 statement inference 协作者提供 resolve type 能力。"""
 
     @overload
-    def statement_inference_resolve_type(self, typ: None) -> None: ...
+    def statement_inference_resolve_type(self, typ: None) -> None:
+        """为 statement inference 协作者提供 resolve type 能力。"""
 
     def statement_inference_resolve_type(
         self, typ: HirType | None
     ) -> HirType | None:
+        """为 statement inference 协作者提供 resolve type 能力。"""
+
         return self._resolve_type(typ)
 
     def statement_inference_set_inferred_return_none_seen(self, value: bool) -> None:
+        """为 statement inference 协作者提供 set inferred return none seen 能力。"""
+
         self._state.infer_current_return_none_seen = value
 
     def statement_inference_storage_type_context(self, typ: HirType) -> HirType:
+        """为 statement inference 协作者提供 storage type context 能力。"""
+
         return self._storage_type_context(typ)
 
     def _infer_stmt(self, stmt: HirStatement) -> None:
@@ -3183,10 +3361,12 @@ class TypeInferrer(
         return self._resolve_sequence_getitem(obj_type, expr)
 
     @overload
-    def expression_form_resolve_type(self, typ: HirType) -> HirType: ...
+    def expression_form_resolve_type(self, typ: HirType) -> HirType:
+        """为 expression-form 协作者提供 resolve type 能力。"""
 
     @overload
-    def expression_form_resolve_type(self, typ: None) -> None: ...
+    def expression_form_resolve_type(self, typ: None) -> None:
+        """为 expression-form 协作者提供 resolve type 能力。"""
 
     def expression_form_resolve_type(
         self, typ: HirType | None

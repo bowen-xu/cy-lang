@@ -1,6 +1,6 @@
 # 人工 Review 前重构待办
 
-> 最新核对快照（2026-10-07，TypeInferrer flow-inference responsibility closure 批次收口后）：实际勾选条目 `331 / 332`
+> 最新核对快照（2026-10-07，HIR inference adapter Docstring 规范批次收口后）：实际勾选条目 `332 / 333`
 > （99.7%），剩余 1 项仍是三大 composition-root 的全部职责闭包迁移；手写 Python
 > 全量 BasedPyright `0 warnings` 门禁。手写源码过滤后的当前快照为 `0 errors / 0 warnings`；生成 ANTLR 与 Unicode 数据提示不计入。
 > 当前 MIR protected-use 快照为 `0` 条。
@@ -66,6 +66,11 @@
 > reachability 与 flow-state 闭包；`TypeInferrer` 已移除 `FlowInferenceMixin` 直接 MRO，仅保留显式 typed adapters。
 > compileall、Ruff、BasedPyright 为 `0/0/0`，feature ownership audit 为 `0 findings`，结构门禁 `12 passed / 16 subtests`，
 > ref-model/vref 回归 `481 passed / 4 subtests`，不改变 definite assignment、narrowing、exception branch、cleanup 或 HIR ABI。
+
+> 2026-10-07 PRE-001 HIR inference adapter Docstring 规范收口：补齐 expression-form、expression-inference、
+> statement-inference 的 Host Protocol 与 `TypeInferrer` 命名 adapter 公共 Docstring，compiler coding-standard strict
+> 从 `628 modules / 197 findings` 恢复为 `628 modules / 0 findings`，全仓 strict 为 `1023 modules / 0 findings`。目标 compileall、Ruff、BasedPyright 为
+> `0/0/0`，结构回归 `15 passed / 16 subtests`；仅增加文档，不改变 HIR 行为或 ABI。
 
 > 2026-10-06 PRE-013 final gate closure：`tests/unit` 通过 `4590 passed / 2151 subtests`，`tests/integration` 通过
 > `1738 passed / 213 subtests`；callable/payload/EH 组合通过 `1378 passed / 73 subtests`，codegen/LLVM/LLJIT/native
@@ -532,6 +537,10 @@
 - [x] HIR semantic 目录剩余 18 条 warning 已批量收口：补齐 constructor/call/exception override、显式字符串拼接、异常许可状态的 host setter、未消费 binding 返回值与冗余类型分支；目录 BasedPyright `0 errors / 0 warnings / 0 notes`，compiler strict/Ruff/compileall、结构回归 `37 passed / 44 subtests`、feature ownership `0 findings`，提交 `4d37cffb`。
 - [x] MIR exception lowering state 的 session-backed `_function_context`、`_current_block` 与 zero-cost EH region stack 已在 mixin 内声明窄 property contract，保持 root property 和独立 EH probe 初始化路径；目标/root BasedPyright 0/0、Ruff、compileall，MIR EH `143 passed`，异常依赖结构 `15 passed / 96 subtests`，提交 `477fd246`。
 - [x] MIR exception-record/payload analysis 的 TYPE_CHECKING contract stub 已显式消费参数并删除重复类内导入，保持公开参数名和运行时递归分析不变；三个文件 BasedPyright `0 errors / 0 warnings / 0 notes`，异常分析/EH `168 passed / 36 subtests`，compiler strict 与 feature ownership 均通过，提交 `fa70424a`。
+- [x] HIR expression-form、expression-inference、statement-inference 的 Host Protocol 与 `TypeInferrer` 命名 adapter 已补齐中文
+  公共 Docstring；compiler coding-standard strict 由 `628 modules / 197 findings` 恢复为 `628 modules / 0 findings`，全仓 strict
+  为 `1023 modules / 0 findings`，目标
+  compileall、Ruff、BasedPyright `0/0/0`，结构回归 `15 passed / 16 subtests`，不改变 HIR 行为或 ABI。
 
 审计快照：
 

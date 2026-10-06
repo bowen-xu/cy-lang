@@ -40,7 +40,10 @@ class ExpressionFormHost(Protocol):
         ...
 
     @expression_form_classes.setter
-    def expression_form_classes(self, value: dict[str, HirClass]) -> None: ...
+    def expression_form_classes(self, value: dict[str, HirClass]) -> None:
+        """声明 expression-form 所需的 classes 宿主能力。"""
+
+        ...
 
     @property
     def expression_form_match_narrowing_stack(self) -> list[dict[str, HirType]]:
@@ -50,7 +53,10 @@ class ExpressionFormHost(Protocol):
     @expression_form_match_narrowing_stack.setter
     def expression_form_match_narrowing_stack(
         self, value: list[dict[str, HirType]]
-    ) -> None: ...
+    ) -> None:
+        """声明 expression-form 所需的 match narrowing stack 宿主能力。"""
+
+        ...
 
     def expression_form_type_error_cls(self) -> type[Exception]:
         """返回类型错误类。"""
@@ -215,14 +221,23 @@ class ExpressionFormHost(Protocol):
         ...
 
     @overload
-    def expression_form_resolve_type(self, typ: HirType) -> HirType: ...
+    def expression_form_resolve_type(self, typ: HirType) -> HirType:
+        """声明 expression-form 所需的 resolve type 宿主能力。"""
+
+        ...
 
     @overload
-    def expression_form_resolve_type(self, typ: None) -> None: ...
+    def expression_form_resolve_type(self, typ: None) -> None:
+        """声明 expression-form 所需的 resolve type 宿主能力。"""
+
+        ...
 
     def expression_form_resolve_type(
         self, typ: HirType | None
-    ) -> HirType | None: ...
+    ) -> HirType | None:
+        """声明 expression-form 所需的 resolve type 宿主能力。"""
+
+        ...
 
     def expression_form_select_variant_member(
         self, variant_type: HirType, value_type: HirType

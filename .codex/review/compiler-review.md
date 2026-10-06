@@ -4970,3 +4970,9 @@ cleanup 与 HIR metadata 不变。
 BasedPyright `0/0/0`，feature ownership audit `0 findings`，结构门禁 `12 passed / 16 subtests`，ref-model/vref 回归
 `481 passed / 4 subtests`。该批次保持 definite assignment、narrowing、exception branch、cleanup、payload ownership、
 HIR ABI 与 MIR/LLVM 边界不变。
+
+2026-10-07 PRE-001 HIR inference adapter Docstring 规范收口：补齐 expression-form、expression-inference、
+statement-inference 的 Host Protocol 与 `TypeInferrer` 命名 adapter 公共 Docstring；compiler coding-standard strict
+由 `628 modules / 197 findings` 恢复为 `628 modules / 0 findings`，全仓 strict 为 `1023 modules / 0 findings`；目标
+compileall、Ruff、BasedPyright `0/0/0`，
+结构回归 `15 passed / 16 subtests`。该批次仅增加文档，不改变 HIR 行为、metadata 或 MIR/LLVM ABI。
