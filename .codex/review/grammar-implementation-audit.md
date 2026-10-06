@@ -78,6 +78,13 @@
 - 目标 compileall、Ruff、BasedPyright `0/0/0`，MIR variant/EH/callable 精准回归 `368 passed / 31 subtests`；过滤生成代码后的
   MIR protected-use 快照由 `1111` 降至 `985`。
 
+### 2026-10-06 PRE-002 match-pattern class contract
+
+- `cyc/mir/match_pattern_class_conditions.py` 的 90 条 protected-use 诊断均对应既有 match-pattern host contract，已逐处添加
+  中文原因的行级 `reportPrivateUsage` 例外；class pattern field address、narrowing、guard CFG 和 MIR ABI 未改变。
+- 目标 compileall、Ruff、BasedPyright `0/0/0`，match/dependency/EH 精准回归 `161 passed / 11 subtests`；过滤生成代码后的 MIR
+  protected-use 快照由 `985` 降至 `895`。
+
 ### 2026-10-06 PRE-013 gate recheck
 
 - dependency audit `615 modules / 2370 edges / 0 SCC`、feature ownership audit `0 findings` 均通过。
