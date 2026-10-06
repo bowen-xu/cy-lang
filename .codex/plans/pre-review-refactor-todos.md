@@ -3,7 +3,12 @@
 > 最新核对快照（2026-10-06，type-helper static contract 批次收口后）：实际勾选条目 `315 / 319`
 > （98.7%），剩余 4 项仍是 MirLowerer 完整 session、composition-root facade、职责闭包边界和手写 Python
 > 全量 BasedPyright `0 warnings` 门禁。手写源码过滤后的当前 protected-use 快照为 `0 errors / 1111 warnings`，全部为
-> `reportPrivateUsage`；生成 Unicode 数据提示不计入。当前 MIR protected-use 快照为 `695` 条。
+> `reportPrivateUsage`；生成 Unicode 数据提示不计入。当前 MIR protected-use 快照为 `619` 条。
+
+> 2026-10-06 iterator-loop contract batch：`cyc/mir/iterator_loops.py` 的 76 条 `reportPrivateUsage` 均对应既有
+> `_IteratorLoopHost` 窄 contract，已逐处添加中文原因的行级例外；iterator dispatch、CFG、cleanup、callable metadata、
+> ownership 和 MIR ABI 未改变。目标 compileall、Ruff、BasedPyright `0/0/0`，function/EH/callable 精准回归 `352 passed /
+> 78 subtests`；过滤生成代码后的 MIR protected-use 快照由 `695` 降至 `619`。
 
 > 2026-10-06 match-pattern binding contract batch：`cyc/mir/match_pattern_pattern_bindings.py` 的 60 条 `reportPrivateUsage`
 > 均对应既有 match-pattern binding host contract，已逐处添加中文原因的行级例外；binding storage、variant subset、ownership
