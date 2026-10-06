@@ -26,9 +26,11 @@ from cyc.hir.nodes import (
     HirFunction,
     HirGenericClassConsExpr,
     HirGenericClassType,
+    HirGenericClassTypeObjectExpr,
     HirGenericParam,
     HirListLiteral,
     HirListType,
+    HirLiteral,
     HirMatch,
     HirMatchCase,
     HirModule,
@@ -48,6 +50,7 @@ from cyc.hir.nodes import (
     HirType,
     HirTypeAlias,
     HirTypeObjectType,
+    HirUnaryOp,
     HirUnresolvedType,
     HirUnsafeCastExpr,
     HirVarDecl,
@@ -77,7 +80,10 @@ from cyc.hir.semantic_analysis.expression_form_orchestration import (
     ExpressionFormAnalyzer,
     ExpressionFormHost,
 )
-from cyc.hir.semantic_analysis.expressions import ExpressionInferenceMixin
+from cyc.hir.semantic_analysis.expression_inference_orchestration import (
+    ExpressionInferenceAnalyzer,
+    ExpressionInferenceHost,
+)
 from cyc.hir.semantic_analysis.flow import FlowInferenceMixin
 from cyc.hir.semantic_analysis.flow_contract import FlowState
 from cyc.hir.semantic_analysis.function_inference_orchestration import (
@@ -141,7 +147,6 @@ class TypeInferrer(
     TypeInferenceStateFacade,
     TypeInferenceModuleSessionFacade,
     CallExpressionInferenceMixin,
-    ExpressionInferenceMixin,
     FlowInferenceMixin,
     ProtocolInferenceMixin,
     StatementInferenceMixin,
@@ -169,6 +174,7 @@ class TypeInferrer(
     _builtin_call_analyzer: BuiltinCallAnalyzer
     _call_inference_analyzer: CallInferenceAnalyzer
     _expression_form_analyzer: ExpressionFormAnalyzer
+    _expression_inference_analyzer: ExpressionInferenceAnalyzer
     _class_inference_analyzer: ClassInferenceAnalyzer
     _function_inference_analyzer: FunctionInferenceAnalyzer
     _loop_inference_analyzer: LoopInferenceAnalyzer
@@ -189,6 +195,9 @@ class TypeInferrer(
         )
         self._expression_form_analyzer = ExpressionFormAnalyzer(
             cast(ExpressionFormHost, cast(object, self))
+        )
+        self._expression_inference_analyzer = ExpressionInferenceAnalyzer(
+            cast(ExpressionInferenceHost, cast(object, self))
         )
         self._class_inference_analyzer = ClassInferenceAnalyzer(
             cast(ClassInferenceHost, cast(object, self))
@@ -1025,7 +1034,6 @@ class TypeInferrer(
 
         self._loop_inference_analyzer.infer_for_stmt(stmt)
 
-    @override
     def _is_dict_view_type(self, typ: HirType | None) -> bool:
         """兼容入口：委托 loop analyzer 判断 dict view。"""
 
@@ -2065,6 +2073,304 @@ class TypeInferrer(
 
         self._call_inference_analyzer.clear_inference_state(node)
 
+    # Expression inference host contract.  Name/literal/operator/reflection
+    # dispatch lives in the explicit analyzer; delegated expression families
+    # cross the root only through named adapters.
+    @property
+    def expression_inference_assigned(self) -> set[str]:
+        """返回 expression inference 的 definite-assignment 状态。"""
+
+        return self._state.assigned
+
+    @expression_inference_assigned.setter
+    def expression_inference_assigned(self, value: set[str]) -> None:
+        self._state.assigned = value
+
+    @property
+    def expression_inference_current_class(self) -> HirClass | None:
+        """返回 expression inference 的当前 class。"""
+
+        return self._state.current_class
+
+    @expression_inference_current_class.setter
+    def expression_inference_current_class(self, value: HirClass | None) -> None:
+        self._state.current_class = value
+
+    @property
+    def expression_inference_grounding(self) -> GroundingSpace:
+        """返回 expression inference 的 grounding。"""
+
+        return self._module_session.grounding
+
+    @expression_inference_grounding.setter
+    def expression_inference_grounding(self, value: GroundingSpace) -> None:
+        self._module_session.grounding = value
+
+    def expression_inference_type_error_cls(self) -> type[Exception]:
+        """返回 expression inference 的异常类型。"""
+
+        return self._type_error_cls
+
+    def expression_inference_check_assignable(
+        self, declared: HirType, inferred: HirType
+    ) -> None:
+        """为 expression inference 检查赋值性。"""
+
+        self._check_assignable(declared, inferred)
+
+    def expression_inference_check_hashable_runtime_type(
+        self, typ: HirType, role: str
+    ) -> None:
+        """为 expression inference 检查运行时可哈希性。"""
+
+        self._check_hashable_runtime_type(typ, role)
+
+    def expression_inference_coerce_cref_rvalue(
+        self, expr: HirExpression, expected_type: HirType | None = None
+    ) -> HirExpression:
+        """为 expression inference 转换 cref rvalue。"""
+
+        return self._coerce_cref_rvalue(expr, expected_type)
+
+    def expression_inference_coerce_storage_value(
+        self, expr: HirExpression, expected_type: HirType
+    ) -> HirExpression:
+        """为 expression inference 转换 storage value。"""
+
+        return self._coerce_storage_value(expr, expected_type)
+
+    def expression_inference_infer_expr(self, expr: HirExpression) -> None:
+        """委托 expression inference 推断表达式。"""
+
+        self._expression_inference_analyzer.infer_expr(expr)
+
+    def expression_inference_infer_call_expr(self, expr: HirExpression) -> None:
+        """委托 call expression 推断。"""
+
+        self._infer_call_expr(cast(HirCall, expr))
+
+    def expression_inference_infer_array_cons_expr(
+        self, expr: HirExpression
+    ) -> None:
+        self._infer_array_cons_expr(cast(HirArrayConsExpr, expr))
+
+    def expression_inference_infer_attr_expr(self, expr: HirExpression) -> None:
+        self._infer_attr_expr(expr)
+
+    def expression_inference_infer_cref_expr(self, expr: HirExpression) -> None:
+        self._infer_cref_expr(cast(HirCrefExpr, expr))
+
+    def expression_inference_infer_cref_load_expr(
+        self, expr: HirExpression
+    ) -> None:
+        self._infer_cref_load_expr(cast(HirCrefLoadExpr, expr))
+
+    def expression_inference_infer_dict_literal(self, expr: HirExpression) -> None:
+        self._infer_dict_literal(cast(HirDictLiteral, expr))
+
+    def expression_inference_infer_generic_class_cons_expr(
+        self, expr: HirExpression
+    ) -> None:
+        self._infer_generic_class_cons_expr(cast(HirGenericClassConsExpr, expr))
+
+    def expression_inference_infer_generic_class_type_object_expr(
+        self, expr: HirExpression
+    ) -> None:
+        self._infer_generic_class_type_object_expr(
+            cast(HirGenericClassTypeObjectExpr, expr)
+        )
+
+    def expression_inference_infer_list_literal(self, expr: HirExpression) -> None:
+        self._infer_list_literal(cast(HirListLiteral, expr))
+
+    def expression_inference_infer_new_expr(self, expr: HirExpression) -> None:
+        self._infer_new_expr(cast(HirNewExpr, expr))
+
+    def expression_inference_infer_ref_expr(self, expr: HirExpression) -> None:
+        self._infer_ref_expr(cast(HirRefExpr, expr))
+
+    def expression_inference_infer_set_literal(self, expr: HirExpression) -> None:
+        self._infer_set_literal(cast(HirSetLiteral, expr))
+
+    def expression_inference_infer_subscript_expr(self, expr: HirExpression) -> None:
+        self._infer_subscript_expr(cast(HirSubscript, expr))
+
+    def expression_inference_infer_tuple_literal(self, expr: HirExpression) -> None:
+        self._infer_tuple_literal(cast(HirTupleLiteral, expr))
+
+    def expression_inference_infer_unsafe_cast_expr(
+        self, expr: HirExpression
+    ) -> None:
+        self._infer_unsafe_cast_expr(cast(HirUnsafeCastExpr, expr))
+
+    def expression_inference_infer_var_decl(self, expr: HirExpression) -> None:
+        self._infer_var_decl(cast(HirVarDecl, expr))
+
+    def expression_inference_infer_variant_cons_expr(
+        self, expr: HirExpression
+    ) -> None:
+        self._infer_variant_cons_expr(cast(HirVariantConsExpr, expr))
+
+    def expression_inference_infer_vref_expr(self, expr: HirExpression) -> None:
+        self._infer_vref_expr(cast(HirVrefExpr, expr))
+
+    def expression_inference_ensure_function_inferred(
+        self, func: HirFunction
+    ) -> None:
+        """确保 expression inference 使用的函数已推断。"""
+
+        self._ensure_function_inferred(func)
+
+    def expression_inference_function_effective_return_type(
+        self, func: HirFunction
+    ) -> HirType | None:
+        """返回 expression inference 使用的有效返回类型。"""
+
+        return self._function_effective_return_type(func)
+
+    def expression_inference_is_class_interface_type(
+        self, typ: HirType | None
+    ) -> bool:
+        return self._is_class_interface_type(typ)
+
+    def expression_inference_is_dict_view_type(self, typ: HirType | None) -> bool:
+        return self._is_dict_view_type(typ)
+
+    def expression_inference_match_narrowed_expr_type(
+        self, expr: HirExpression
+    ) -> HirType | None:
+        return self._match_narrowed_expr_type(expr)
+
+    def expression_inference_record_class_interface_runtime_target(
+        self, interface_type: HirType
+    ) -> None:
+        self._record_class_interface_runtime_target(interface_type)
+
+    def expression_inference_resolve_operator_overload(
+        self, expr: HirBinOp
+    ) -> HirFunction | None:
+        return self._resolve_operator_overload(expr)
+
+    def expression_inference_sequence_item_type(
+        self, return_type: HirType | None
+    ) -> HirType:
+        return self._sequence_item_type(return_type)
+
+    def expression_inference_sequence_protocol_methods(
+        self, typ: HirType
+    ) -> tuple[HirFunction, HirFunction] | None:
+        return self._sequence_protocol_methods(typ)
+
+    @overload
+    def expression_inference_resolve_type(self, typ: HirType) -> HirType: ...
+
+    @overload
+    def expression_inference_resolve_type(self, typ: None) -> None: ...
+
+    def expression_inference_resolve_type(
+        self, typ: HirType | None
+    ) -> HirType | None:
+        return self._resolve_type(typ)
+
+    def expression_inference_operator_method_name(self, op: str) -> str | None:
+        return self._operator_method_name(op)
+
+    @override
+    def _infer_expr(self, expr: HirExpression) -> None:
+        """兼容入口：委托 expression inference 推断表达式。"""
+
+        self._expression_inference_analyzer.infer_expr(expr)
+
+    def _literal_type(self, expr: HirExpression) -> HirType:
+        """兼容入口：委托 expression inference 推断 literal 类型。"""
+
+        return self._expression_inference_analyzer.literal_type(cast(HirLiteral, expr))
+
+    def _unary_type(self, expr: HirExpression) -> HirType:
+        """兼容入口：委托 expression inference 推断 unary 类型。"""
+
+        return self._expression_inference_analyzer.unary_type(cast(HirUnaryOp, expr))
+
+    @override
+    def _binop_type(self, expr: HirBinOp) -> HirType:
+        """兼容入口：委托 expression inference 推断 binary 类型。"""
+
+        return self._expression_inference_analyzer.binop_type(expr)
+
+    def _pointer_binop_type(
+        self, expr: HirBinOp, left_type: HirType, right_type: HirType
+    ) -> HirType | None:
+        """兼容入口：委托 expression inference 推断 pointer binary 类型。"""
+
+        return self._expression_inference_analyzer.pointer_binop_type(
+            expr, left_type, right_type
+        )
+
+    def _comparison_binop_type(
+        self,
+        expr: HirBinOp,
+        left_type: HirType,
+        right_type: HirType,
+        left_kind: str,
+        right_kind: str,
+    ) -> HirType | None:
+        """兼容入口：委托 expression inference 推断 comparison 类型。"""
+
+        return self._expression_inference_analyzer.comparison_binop_type(
+            expr, left_type, right_type, left_kind, right_kind
+        )
+
+    def _is_exception_record_type(self, typ: HirType | None) -> bool:
+        """兼容入口：委托 expression inference 判断 exception record。"""
+
+        return self._expression_inference_analyzer.is_exception_record_type(typ)
+
+    def _check_tuple_comparable(self, left: HirType, right: HirType) -> None:
+        """兼容入口：委托 expression inference 检查 tuple 比较。"""
+
+        self._expression_inference_analyzer.check_tuple_comparable(left, right)
+
+    def _check_tuple_membership_comparable(
+        self, value_type: HirType, tuple_type: HirTupleType
+    ) -> None:
+        """兼容入口：委托 expression inference 检查 tuple membership。"""
+
+        self._expression_inference_analyzer.check_tuple_membership_comparable(
+            value_type, tuple_type
+        )
+
+    @override
+    def _kind_name(self, t: HirType) -> str:
+        """兼容入口：委托 expression inference 查询类型名称。"""
+
+        return self._expression_inference_analyzer.kind_name(t)
+
+    def _redefined_var_type(self, decl: HirVarDecl) -> HirType | None:
+        """兼容入口：委托 expression inference 查询重定义变量类型。"""
+
+        return self._expression_inference_analyzer.redefined_var_type(decl)
+
+    def _primitive_mod_result_kind(
+        self, left: PrimitiveKind, right: PrimitiveKind
+    ) -> PrimitiveKind | None:
+        """兼容入口：委托 expression inference 查询取模结果类型。"""
+
+        return self._expression_inference_analyzer.primitive_mod_result_kind(
+            left, right
+        )
+
+    @override
+    def _infer_slice(self, expr: HirSlice) -> None:
+        """兼容入口：委托 expression inference 推断 slice。"""
+
+        self._expression_inference_analyzer.infer_slice(expr)
+
+    @override
+    def _check_simple_slice_assignment(self, expr: HirSlice) -> None:
+        """兼容入口：委托 expression inference 检查 slice assignment。"""
+
+        self._expression_inference_analyzer.check_simple_slice_assignment(expr)
+
     # Expression-form host contract.  Concrete ref/cref/vref, attribute,
     # subscript, literal and variant forms live in the explicit analyzer;
     # shared semantic services cross the root through named adapters.
@@ -2334,19 +2640,16 @@ class TypeInferrer(
 
         return self._tuple_iter_value_type(typ)
 
-    @override
     def _infer_ref_expr(self, expr: HirRefExpr) -> None:
         """兼容入口：委托 expression-form analyzer 推断 ref。"""
 
         self._expression_form_analyzer.infer_ref_expr(expr)
 
-    @override
     def _infer_cref_expr(self, expr: HirCrefExpr) -> None:
         """兼容入口：委托 expression-form analyzer 推断 cref。"""
 
         self._expression_form_analyzer.infer_cref_expr(expr)
 
-    @override
     def _infer_cref_load_expr(self, expr: HirCrefLoadExpr) -> None:
         """兼容入口：委托 expression-form analyzer 推断 cref load。"""
 
@@ -2358,7 +2661,6 @@ class TypeInferrer(
 
         self._expression_form_analyzer.infer_vref_expr(expr)
 
-    @override
     def _infer_unsafe_cast_expr(self, expr: HirUnsafeCastExpr) -> None:
         """兼容入口：委托 expression-form analyzer 推断 unsafe cast。"""
 
@@ -2370,43 +2672,36 @@ class TypeInferrer(
 
         self._expression_form_analyzer.infer_attr_expr(cast(HirAttr, expr))
 
-    @override
     def _infer_subscript_expr(self, expr: HirSubscript) -> None:
         """兼容入口：委托 expression-form analyzer 推断下标。"""
 
         self._expression_form_analyzer.infer_subscript_expr(expr)
 
-    @override
     def _infer_array_cons_expr(self, expr: HirArrayConsExpr) -> None:
         """兼容入口：委托 expression-form analyzer 推断数组构造。"""
 
         self._expression_form_analyzer.infer_array_cons_expr(expr)
 
-    @override
     def _infer_variant_cons_expr(self, expr: HirVariantConsExpr) -> None:
         """兼容入口：委托 expression-form analyzer 推断 variant 构造。"""
 
         self._expression_form_analyzer.infer_variant_cons_expr(expr)
 
-    @override
     def _infer_list_literal(self, expr: HirListLiteral) -> None:
         """兼容入口：委托 expression-form analyzer 推断 list literal。"""
 
         self._expression_form_analyzer.infer_list_literal(expr)
 
-    @override
     def _infer_tuple_literal(self, expr: HirTupleLiteral) -> None:
         """兼容入口：委托 expression-form analyzer 推断 tuple literal。"""
 
         self._expression_form_analyzer.infer_tuple_literal(expr)
 
-    @override
     def _infer_dict_literal(self, expr: HirDictLiteral) -> None:
         """兼容入口：委托 expression-form analyzer 推断 dict literal。"""
 
         self._expression_form_analyzer.infer_dict_literal(expr)
 
-    @override
     def _infer_set_literal(self, expr: HirSetLiteral) -> None:
         """兼容入口：委托 expression-form analyzer 推断 set literal。"""
 
@@ -3165,7 +3460,6 @@ class TypeInferrer(
 
         return self._single_constructor_candidate(target)
 
-    @override
     def _infer_new_expr(self, expr: HirNewExpr) -> None:
         """委托 session-owned constructor analyzer 推断 new。"""
 
@@ -3509,7 +3803,6 @@ class TypeInferrer(
 
         return self._class_interface_target_has_surface(typ)
 
-    @override
     def _resolve_operator_overload(self, expr: HirBinOp) -> HirFunction | None:
         """委托 session-owned analyzer 解析 operator overload。"""
 
@@ -3536,7 +3829,6 @@ class TypeInferrer(
 
         return self._semantic_session.operator_analyzer.class_for_receiver(typ)
 
-    @override
     def _operator_method_name(self, op: str) -> str | None:
         """委托 session-owned analyzer 查找 operator method 名称。"""
 

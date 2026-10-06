@@ -5362,3 +5362,9 @@ HIR ABI 与后续 MIR/LLVM 边界不变。完整三大 composition-root session/
 compileall、Ruff、BasedPyright `0/0/0`，feature ownership audit `0 findings`，ref-model/vref/class-assign 精准回归 `448 passed`，vref
 全量回归 `207 passed / 4 subtests`。该批次保持 cref/vref、closed interface、variant boxing、payload ownership、HIR ABI 与 MIR/LLVM
 边界不变；剩余记录项仍是完整 composition-root session/collaborator 迁移和最终门禁。
+
+2026-10-07 PRE-004 TypeInferrer expression-inference responsibility closure：新增 `expression_inference_orchestration.py` 与显式
+`ExpressionInferenceHost`，将 name/literal、operator、reflection、slice 与 expression dispatch 从 root MRO 中隔离；compileall、Ruff、BasedPyright
+`0/0/0`，feature ownership audit `0 findings`，ref-model 回归 `274 passed`，vref 回归 `207 passed / 4 subtests`。该批次保持 expression
+dispatch、operator semantics、definite-assignment、payload ownership、HIR ABI 与 MIR/LLVM 边界不变；剩余记录项仍是完整 composition-root
+session/collaborator 迁移和最终门禁。
