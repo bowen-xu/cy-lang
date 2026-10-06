@@ -18,6 +18,9 @@
 - 2026-10-06 全仓 BasedPyright 快照：`1082 files / 1043 generated-source errors / 4635 generated-source warnings`；过滤 ANTLR 与 Unicode 生成源后为 `0 errors / 0 warnings`。
 - 最新 MIR protected-use 快照：`cyc/mir` 目录 `277 files / 0 errors / 0 warnings`；全仓手写 Python coding-standard strict `1010 modules / 0 findings`。剩余架构项仍属于 composition-root/session 解耦库存，未计为架构完成。
 - 2026-10-06 PRE-013 unit gate observation：统一 `tests/unit` 运行约 270 秒无 pytest 进度输出后安全中止；该次不计为全量 unit 通过，ABI、LLJIT/native 与完整 MirLowerer session/collaborator 迁移仍待完成。
+- 2026-10-06 control-flow match dispatch completion：补齐显式 control-flow orchestrator 的 match subject/case/pattern/binding
+  wrappers，修复 integration 暴露的 2 个 match-in-exception 回归；相关精准回归 `641 passed / 49 subtests`，另 2 个用例单独通过，
+  并新增 MRO/dispatch 结构断言。
 - 2026-10-06 array iterator host contract batch：`cyc/mir/array_iterator_loops.py` 的 52 条 `reportPrivateUsage` 已按既有
   array-iterator host contract 逐处收口为带中文原因的行级 ignore；array iterator CFG、cleanup、callable metadata、ownership
   和 ABI 不变。compileall、Ruff、BasedPyright 目标检查通过，MIR dependency/EH 精准回归 `232 passed / 16 subtests`；手写源码

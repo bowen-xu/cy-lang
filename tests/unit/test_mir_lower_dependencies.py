@@ -11,6 +11,7 @@ from unittest.mock import patch
 
 from cyc.mir.assignment_lowering_orchestration import AssignmentLoweringOrchestrator
 from cyc.mir.assignments import AssignmentLoweringMixin
+from cyc.mir.control_flow import ControlFlowLoweringMixin
 from cyc.mir.dict_view_membership import (
     DictViewMembershipLoweringMixin,
     DictViewMembershipLoweringOrchestrator,
@@ -202,6 +203,29 @@ class MirLowerDependencyTests(unittest.TestCase):
             lowerer._assignment_orchestrator,  # pyright: ignore[reportPrivateUsage]  # owner contract
             AssignmentLoweringOrchestrator,
         )
+
+    def test_match_control_flow_helpers_are_explicit_root_dispatches(self) -> None:
+        """match fragment helper 必须经 root 的显式 collaborator wrapper 暴露。"""
+
+        self.assertNotIn(ControlFlowLoweringMixin, MirLowerer.__mro__)
+        required_dispatches = {
+            "_lower_match_subject_slot",
+            "_match_case_is_statically_unreachable",
+            "_lower_match_case_body",
+            "_match_case_narrowed_subject_name",
+            "_match_pattern_bind_names",
+            "_push_match_case_narrowing",
+            "_lower_match_case_condition",
+            "_lower_literal_match_case_condition",
+            "_lower_literal_pattern_condition",
+            "_lower_tuple_match_case_condition",
+            "_lower_class_match_case_condition",
+            "_bind_match_case_narrowed_subject",
+            "_bind_match_case_value",
+            "_bind_tuple_match_case_values",
+            "_bind_class_match_case_values",
+        }
+        self.assertTrue(required_dispatches.issubset(vars(MirLowerer)))
 
     def test_lifetime_lowering_is_not_a_root_mixin(self) -> None:
         """lifetime 语法单元入口不得重新挂回兼容 mixin。"""

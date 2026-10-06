@@ -9,6 +9,10 @@
 > 2026-10-06 PRE-013 unit gate observation：`tests/unit` 统一运行约 270 秒无 pytest 进度输出后安全中止；不将其记为全量通过，
 > ABI、LLJIT/native 和完整 MirLowerer session/collaborator 迁移继续列为未完成。
 
+2026-10-06 control-flow match dispatch completion：显式 control-flow collaborator 现覆盖 match subject slot、case reachability/body、
+pattern condition 和 binding wrappers；container/sequence/exception integration 暴露的 2 个回归已修复。目标 compileall、Ruff、
+BasedPyright 全绿，相关精准回归 `641 passed / 49 subtests`，MRO 结构测试锁定 `ControlFlowLoweringMixin` 不回到 root。
+
 2026-10-06 PRE-002 index-loop contract closure：list/tuple index loop fragment 共 87 条 protected-use 已按窄 host contract
 补充中文说明；目标 compileall、Ruff、BasedPyright 全绿，lower/EH/callable 精准回归 `361 passed / 14 subtests`，当前 `cyc/mir`
 protected-use 清零。完整 root session/collaborator 迁移和 PRE-013 全量门禁继续列为未完成。

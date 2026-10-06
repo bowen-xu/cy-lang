@@ -9,6 +9,11 @@
 > 进度输出后安全中止；不能计为全量 unit 通过。当前已验证的是 compileall、Ruff、手写 Python BasedPyright 0/0、dependency/feature
 > audit 与窄 MIR/EH/callable 回归；ABI、LLJIT/native 和完整 lowerer session/collaborator 迁移仍未完成。
 
+> 2026-10-06 control-flow match dispatch completion：补齐 `MatchLoweringMixin` 在显式 control-flow orchestrator 迁移中遗漏的
+> subject-slot、case reachability/body、pattern condition 与 binding wrappers；此前 container/sequence/exception integration 暴露的
+> 2 个 match-in-exception 回归已修复。目标 compileall、Ruff、BasedPyright 全绿，相关精准回归 `641 passed / 49 subtests`，另 2 个
+> match-in-exception 用例单独通过；新增结构测试锁定 root 不重新继承 `ControlFlowLoweringMixin`。
+
 > 2026-10-06 hash-iterator contract batch：`cyc/mir/hash_iterator_loops.py` 的 65 条 `reportPrivateUsage` 均对应既有
 > `_HashIteratorLoopHost` 窄 contract，已逐处添加中文原因的行级例外；dict/set iterator dispatch、CFG、cleanup、callable
 > metadata、ownership 和 MIR ABI 未改变。目标 compileall、Ruff、BasedPyright `0/0/0`，lower/dependency/EH/callable 精准

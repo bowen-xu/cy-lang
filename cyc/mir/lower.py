@@ -35,6 +35,7 @@ from cyc.hir.nodes import (
     HirIsinstance,
     HirListType,
     HirMatch,
+    HirMatchCase,
     HirModule,
     HirNameRef,
     HirNewExpr,
@@ -1146,6 +1147,172 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         """通过显式 control-flow collaborator lower match。"""
 
         self._control_flow_orchestrator.lower_match(stmt)
+
+    def _lower_match_subject_slot(self, stmt: HirMatch) -> tuple[MirVar, HirType]:
+        """通过 control-flow collaborator 建立 match subject 槽位。"""
+
+        return self._control_flow_orchestrator.lower_match_subject_slot(stmt)
+
+    def _match_case_is_statically_unreachable(
+        self, subject_type: HirType, case: HirMatchCase
+    ) -> bool:
+        """通过 control-flow collaborator 判断 match case 可达性。"""
+
+        return self._control_flow_orchestrator.match_case_is_statically_unreachable(
+            subject_type, case
+        )
+
+    def _lower_match_case_body(
+        self,
+        stmt: HirMatch,
+        case: HirMatchCase,
+        subject_slot: MirVar,
+        subject_type: HirType,
+    ) -> None:
+        """通过 control-flow collaborator lower match case body。"""
+
+        self._control_flow_orchestrator.lower_match_case_body(
+            stmt, case, subject_slot, subject_type
+        )
+
+    def _match_case_narrowed_subject_name(
+        self, case: HirMatchCase
+    ) -> str | None:
+        """通过 control-flow collaborator 查询 narrowing 绑定名。"""
+
+        return self._control_flow_orchestrator.match_case_narrowed_subject_name(case)
+
+    def _match_pattern_bind_names(self, case: HirMatchCase) -> list[str]:
+        """通过 control-flow collaborator 收集 pattern 绑定名。"""
+
+        return self._control_flow_orchestrator.match_pattern_bind_names(case)
+
+    def _push_match_case_narrowing(
+        self,
+        stmt: HirMatch,
+        case: HirMatchCase,
+        narrowed_var: MirVar | None,
+    ) -> None:
+        """通过 control-flow collaborator 压入 match narrowing。"""
+
+        self._control_flow_orchestrator.push_match_case_narrowing(
+            stmt, case, narrowed_var
+        )
+
+    def _lower_match_case_condition(
+        self,
+        subject_slot: MirVar,
+        subject_type: HirType,
+        case: HirMatchCase,
+    ) -> MirVar:
+        """通过 control-flow collaborator lower match case condition。"""
+
+        return self._control_flow_orchestrator.lower_match_case_condition(
+            subject_slot, subject_type, case
+        )
+
+    def _lower_literal_match_case_condition(
+        self,
+        subject_slot: MirVar,
+        subject_type: HirType,
+        subject_expr: HirNameRef,
+        case: HirMatchCase,
+    ) -> MirVar:
+        """通过 control-flow collaborator lower literal match condition。"""
+
+        return self._control_flow_orchestrator.lower_literal_match_case_condition(
+            subject_slot, subject_type, subject_expr, case
+        )
+
+    def _lower_literal_pattern_condition(
+        self,
+        value_addr: MirVar,
+        value_type: HirType,
+        literal_expr: HirExpression,
+        subject_expr: HirNameRef | None = None,
+    ) -> MirVar:
+        """通过 control-flow collaborator lower literal pattern condition。"""
+
+        return self._control_flow_orchestrator.lower_literal_pattern_condition(
+            value_addr,
+            value_type,
+            literal_expr,
+            subject_expr=subject_expr,
+        )
+
+    def _lower_tuple_match_case_condition(
+        self,
+        subject_slot: MirVar,
+        subject_type: HirType,
+        case: HirMatchCase,
+    ) -> MirVar:
+        """通过 control-flow collaborator lower tuple match condition。"""
+
+        return self._control_flow_orchestrator.lower_tuple_match_case_condition(
+            subject_slot, subject_type, case
+        )
+
+    def _lower_class_match_case_condition(
+        self,
+        subject_slot: MirVar,
+        subject_type: HirType,
+        case: HirMatchCase,
+    ) -> MirVar:
+        """通过 control-flow collaborator lower class match condition。"""
+
+        return self._control_flow_orchestrator.lower_class_match_case_condition(
+            subject_slot, subject_type, case
+        )
+
+    def _bind_match_case_narrowed_subject(
+        self,
+        stmt: HirMatch,
+        subject_slot: MirVar,
+        subject_type: HirType,
+        case: HirMatchCase,
+    ) -> MirVar | None:
+        """通过 control-flow collaborator 建立 narrowed subject。"""
+
+        return self._control_flow_orchestrator.bind_match_case_narrowed_subject(
+            stmt, subject_slot, subject_type, case
+        )
+
+    def _bind_match_case_value(
+        self,
+        stmt: HirMatch,
+        subject_slot: MirVar,
+        subject_type: HirType,
+        case: HirMatchCase,
+    ) -> None:
+        """通过 control-flow collaborator 绑定 match case value。"""
+
+        self._control_flow_orchestrator.bind_match_case_value(
+            stmt, subject_slot, subject_type, case
+        )
+
+    def _bind_tuple_match_case_values(
+        self,
+        subject_slot: MirVar,
+        subject_type: HirType,
+        case: HirMatchCase,
+    ) -> None:
+        """通过 control-flow collaborator 绑定 tuple pattern 子值。"""
+
+        self._control_flow_orchestrator.bind_tuple_match_case_values(
+            subject_slot, subject_type, case
+        )
+
+    def _bind_class_match_case_values(
+        self,
+        subject_slot: MirVar,
+        subject_type: HirType,
+        case: HirMatchCase,
+    ) -> None:
+        """通过 control-flow collaborator 绑定 class pattern 字段。"""
+
+        self._control_flow_orchestrator.bind_class_match_case_values(
+            subject_slot, subject_type, case
+        )
 
     def _lower_while(self, stmt: HirWhile) -> None:
         """通过显式 control-flow collaborator lower while。"""
