@@ -5259,3 +5259,7 @@ key/value projection、items tuple materialization 与 callable metadata 均通�
 compileall、Ruff、BasedPyright 为 `0/0/0`，dict-view container 精准 integration `39 passed / 88 deselected`，lower dependency
 structure `20 passed / 11 subtests`。该批未改变 cleanup、payload ownership、zero-cost EH 或 MIR/LLVM ABI；完整 lowerer
 session/state 和剩余兼容 mixin 迁移仍未完成。
+
+2026-10-06 PRE-013 verification status：dict-view 批次之后重新运行 MIR EH、container、sequence iterator 与 exception 集成回归，
+结果为 `614 passed / 35 subtests`。统一 `tests/unit` 入口本轮运行超过有限观察窗口仍无进度输出，已中止；历史全量快照和未重新执行
+的 ABI/LLJIT/provider 门禁不计为当前最终证明。
