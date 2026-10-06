@@ -32,7 +32,9 @@ from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 __all__: list[str] = [
     "VariableLoweringMixin",
     "VariableLoweringOrchestrator",
+    "callable_decl_has_later_legacy_redefinition_kernel",
     "callable_name_has_later_legacy_assignment_kernel",
+    "callable_param_has_later_legacy_redefinition_kernel",
     "function_alias_has_duck_params_kernel",
     "function_alias_is_runtime_value_kernel",
     "invalidate_match_narrowing_for_var_redefinition_kernel",
@@ -618,6 +620,30 @@ def lower_var_redefinition_kernel(
 
     return VariableLoweringMixin._lower_var_redefinition(  # pyright: ignore[reportPrivateUsage]  # 模块 facade 调用兼容 kernel
         host, decl
+    )
+
+
+def callable_decl_has_later_legacy_redefinition_kernel(
+    host: FunctionLoweringHost,
+    decl: HirVarDecl,
+    current_func: HirFunction | None = None,
+) -> bool:
+    """通过显式 host contract 查询 callable 声明的后续 legacy 重定义。"""
+
+    return VariableLoweringMixin._callable_decl_has_later_legacy_redefinition(  # pyright: ignore[reportPrivateUsage]  # 模块 facade 调用兼容 kernel
+        host, decl, current_func
+    )
+
+
+def callable_param_has_later_legacy_redefinition_kernel(
+    host: FunctionLoweringHost,
+    param: HirParam,
+    current_func: HirFunction | None = None,
+) -> bool:
+    """通过显式 host contract 查询 callable 参数的后续 legacy 重定义。"""
+
+    return VariableLoweringMixin._callable_param_has_later_legacy_redefinition(  # pyright: ignore[reportPrivateUsage]  # 模块 facade 调用兼容 kernel
+        host, param, current_func
     )
 
 

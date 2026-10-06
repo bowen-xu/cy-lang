@@ -4604,3 +4604,10 @@ pytest 进度输出，已安全中止，结果记为未验证而非通过。full
 element-address 通过 `LifetimeArrayAllocationKernel` 和 root 窄 wrapper 转发。compileall、Ruff、全手写 BasedPyright 保持
 `1026 / 0 / 1597`，结构/cleanup 与 scope/heap 回归 `303 passed / 23 subtests`；array construction、zero-cost constructor
 cleanup、payload ownership 与 ABI 未改变。完整 lifetime/cleanup/EH session migration 仍未完成。
+
+### 2026-10-06 PRE-004 variable callable contract repair
+
+移除 `VariableLoweringMixin` 后，compiler lowering 暴露的 callable-storage 兼容查询缺口已通过两个显式 variable kernel
+转口修复：`_callable_decl_has_later_legacy_redefinition` 与 `_callable_param_has_later_legacy_redefinition`。目标
+`cyc/compiler.py`、`cyc/mir/lower.py`、`cyc/mir/variables.py` 的 BasedPyright/Ruff/compileall 全绿，callable storage guard
+精准测试通过；runtime optimization gate aggregation 仍有独立失败，full-unit/最终 ABI 门禁不宣称通过。

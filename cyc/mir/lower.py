@@ -120,6 +120,7 @@ from cyc.mir.function_contract import (
     MirLoweringAnalysisState,
 )
 from cyc.mir.function_host import FunctionLoweringHost
+from cyc.mir.function_module_orchestration import MirModuleLoweringOrchestrator
 from cyc.mir.function_params import FunctionParamLoweringOrchestrator
 from cyc.mir.functions import FunctionLoweringMixin
 from cyc.mir.globals import GlobalVariableLoweringOrchestrator
@@ -127,6 +128,7 @@ from cyc.mir.ir import (
     MirBasicBlock,
     MirFunction,
     MirGlobalVar,
+    MirModule,
     MirVar,
 )
 from cyc.mir.lifetime_array_allocations import (
@@ -184,7 +186,9 @@ from cyc.mir.tuples import TupleLoweringOrchestrator
 from cyc.mir.type_helpers import MirTypeHelperMixin
 from cyc.mir.variables import (
     VariableLoweringOrchestrator,
+    callable_decl_has_later_legacy_redefinition_kernel,
     callable_name_has_later_legacy_assignment_kernel,
+    callable_param_has_later_legacy_redefinition_kernel,
     function_alias_has_duck_params_kernel,
     function_alias_is_runtime_value_kernel,
     invalidate_match_narrowing_for_var_redefinition_kernel,
@@ -653,6 +657,32 @@ class MirLowerer(
             current_func=current_func,
             start_after=start_after,
             redefinition_only=redefinition_only,
+        )
+
+    def _callable_decl_has_later_legacy_redefinition(
+        self,
+        decl: HirVarDecl,
+        current_func: HirFunction | None = None,
+    ) -> bool:
+        """通过 variable kernel 查询 callable 声明的后续重定义。"""
+
+        return callable_decl_has_later_legacy_redefinition_kernel(
+            cast(FunctionLoweringHost, cast(object, self)),
+            decl,
+            current_func,
+        )
+
+    def _callable_param_has_later_legacy_redefinition(
+        self,
+        param: HirParam,
+        current_func: HirFunction | None = None,
+    ) -> bool:
+        """通过 variable kernel 查询 callable 参数的后续重定义。"""
+
+        return callable_param_has_later_legacy_redefinition_kernel(
+            cast(FunctionLoweringHost, cast(object, self)),
+            param,
+            current_func,
         )
 
     def _tuple_iterator_decl_callable_abis(
@@ -1231,6 +1261,14 @@ class MirLowerer(
         )
         # HIR 已完成语义解析后 effect 不再变化；按 function identity 缓存根查询，
         # 避免 eligibility 与各 lowering consumer 重复遍历同一调用图。
+
+    @override
+    def lower_module(self, hir_module: HirModule) -> MirModule:
+        """通过显式 module orchestrator lower 完整 HIR 模块。"""
+
+        return MirModuleLoweringOrchestrator(
+            cast(FunctionLoweringHost, cast(object, self))
+        ).run(hir_module)
 
     @override
     def _lower_stmt(self, stmt: HirStatement) -> None:

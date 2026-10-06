@@ -4945,3 +4945,9 @@ BasedPyright error gate 通过；行为、zero-cost constructor cleanup、payloa
 
 unit collection 成功得到 `4582 tests` 且无收集错误；统一 unit 运行约 270 秒无进度输出后中止，因此没有把该次运行误报为
 全绿。full-unit、ABI、LLJIT/native 最终验证与 MirLowerer 完整 session/collaborator 解耦仍待完成。
+
+### 2026-10-06 PRE-004 variable callable contract repair
+
+`MirLowerer` 移除变量 mixin 后缺失的 callable legacy-redefinition 查询已恢复为显式 kernel forwarding；compiler/lower/variable
+目标静态检查全绿，callable-storage guard 精准验证通过。runtime optimization gate aggregation 仍保留独立失败证据，未改变
+zero-cost EH、callable ownership 或 ABI 的完成判定。

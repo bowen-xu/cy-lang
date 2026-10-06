@@ -6845,3 +6845,9 @@ protected-use 库存、完整 composition-root/session 迁移和 PRE-013 最终�
 > ownership、placement、metadata、静态 size 与 element-address kernel 通过 `LifetimeArrayAllocationKernel` 和 root 窄 wrapper
 > 转发。compileall、Ruff、全手写 BasedPyright `1026 / 0 / 1597`、结构/cleanup 与 scope/heap `303 passed / 23 subtests` 通过；
 > array construction、zero-cost constructor cleanup、payload ownership 与 ABI 保持不变。完整 lifetime/cleanup/EH session 迁移仍未完成。
+
+> 2026-10-06 PRE-004 variable callable contract repair：root 移除 `VariableLoweringMixin` 后暴露的
+> `_callable_decl_has_later_legacy_redefinition` 与 `_callable_param_has_later_legacy_redefinition` kernel 转口已补齐，
+> 使 compiler lowering 的 callable-storage guard 恢复运行。`cyc/compiler.py`、`cyc/mir/lower.py`、`variables.py` 目标
+> BasedPyright/Ruff/compileall 全绿，callable storage guard 精准测试通过；runtime optimization gate aggregation 仍有
+> 独立失败，未将其误报为全量门禁通过。
