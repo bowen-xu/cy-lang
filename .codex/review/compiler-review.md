@@ -4611,3 +4611,10 @@ cleanup、payload ownership 与 ABI 未改变。完整 lifetime/cleanup/EH sessi
 转口修复：`_callable_decl_has_later_legacy_redefinition` 与 `_callable_param_has_later_legacy_redefinition`。目标
 `cyc/compiler.py`、`cyc/mir/lower.py`、`cyc/mir/variables.py` 的 BasedPyright/Ruff/compileall 全绿，callable storage guard
 精准测试通过；runtime optimization gate aggregation 仍有独立失败，full-unit/最终 ABI 门禁不宣称通过。
+
+### 2026-10-06 PRE-002 handwritten static boundary closure
+
+为 `cyc/grammar/definition/CyLexerBase.py` 增加最小 lexer host Protocol，收口 monkey-patched lexer adapter 的 self、token queue、
+indent state 与 source-pair contract；未修改 `cyc/grammar/antlr/` 生成目录。目标 BasedPyright/Ruff/compileall 全绿，
+scope/overloader integration `112 passed`；按生成源清单过滤后手写 Python 达到 `0 errors / 0 Unknown`，剩余 `1603 warnings`
+均为 protected-use、class-attribute 或 implicit-override 架构库存。

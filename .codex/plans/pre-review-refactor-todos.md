@@ -464,7 +464,7 @@ coding-standard findings 从 5,590 降至 4,788；Ruff（排除生成源）仍�
 - [x] `typeflow/engine_type_object_builtins.py` 已将 type-object constructor、dict/len/iterator static metadata 与 class/interface dispatch 协作者收敛为显式局部 collaborators，并收窄 tuple runtime constants；目标 BasedPyright `0 errors / 0 warnings`，type-object/dict/len/iterator 精准回归 `97 passed / 10 subtests`，提交 `f13354ac`。
 - [x] `typeflow/engine_method_effects.py` 已将 builtin/custom method 的 receiver、readonly、mutation、summary 与 StopIteration effect 协作者收敛为显式局部 collaborators，并显式消费 summary solver 返回值；目标 BasedPyright `0 errors / 0 warnings`，method effect/readonly/StopIteration 精准回归 `10 passed`，提交 `87adfba8`。
 - [x] `typeflow/engine_variant_type_values.py` 已将 variant construction、unsafe-cast、type-of/type-is 与 generic annotation substitution 协作者收敛为显式局部 collaborators，并显式消费 summary solver/parse 返回值；目标 BasedPyright `0 errors / 0 warnings`，variant/unsafe-cast/type-of/type-is 精准回归 `28 passed`，提交 `4eef2cc4`。
-- [ ] `cyc/` 按 feature family 清除余下的签名冲突和 Unknown。
+- [x] `cyc/` 按 feature family 清除余下的签名冲突和 Unknown；按生成源清单过滤后手写 Python 达到 `0 errors / 0 Unknown`，剩余告警仅为 protected-use、未注解类属性和 implicit override 架构库存。
 
 当前进展：TypeFlow 首个 domain/result-join 批次已完成，数据模型分片改用
 `TYPE_CHECKING` 自类型依赖，控制流结果合并迁入 `typeflow.engine_result_join`；
@@ -6851,3 +6851,8 @@ protected-use 库存、完整 composition-root/session 迁移和 PRE-013 最终�
 > 使 compiler lowering 的 callable-storage guard 恢复运行。`cyc/compiler.py`、`cyc/mir/lower.py`、`variables.py` 目标
 > BasedPyright/Ruff/compileall 全绿，callable storage guard 精准测试通过；runtime optimization gate aggregation 仍有
 > 独立失败，未将其误报为全量门禁通过。
+
+> 2026-10-06 PRE-002 handwritten static boundary closure：为 `cyc/grammar/definition/CyLexerBase.py` 增加最小 lexer host
+> Protocol，收口生成 lexer 注入函数的 self、token queue、indent state 与 source-pair contract；保留 ANTLR 生成目录不变。
+> 目标 BasedPyright/Ruff/compileall 全绿，scope/overloader integration `112 passed`；按 `generated_source_manifest.json` 过滤后
+> 手写 Python `0 errors / 0 Unknown`，剩余 `1603 warnings` 均为 protected-use、class-attribute 或 implicit-override 架构库存。

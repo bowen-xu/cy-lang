@@ -4951,3 +4951,9 @@ unit collection 成功得到 `4582 tests` 且无收集错误；统一 unit 运�
 `MirLowerer` 移除变量 mixin 后缺失的 callable legacy-redefinition 查询已恢复为显式 kernel forwarding；compiler/lower/variable
 目标静态检查全绿，callable-storage guard 精准验证通过。runtime optimization gate aggregation 仍保留独立失败证据，未改变
 zero-cost EH、callable ownership 或 ABI 的完成判定。
+
+### 2026-10-06 PRE-002 handwritten static boundary closure
+
+`CyLexerBase` 的 lexer adapter 已通过最小 host Protocol 明确声明 token、indent、括号状态和 source-pair 能力；ANTLR 生成文件未
+修改。BasedPyright/Ruff/compileall 与 scope/overloader `112 passed` 通过；生成源过滤后的手写 Python 达到 `0 errors / 0 Unknown`，
+剩余静态告警不属于签名/Unknown 债务。
