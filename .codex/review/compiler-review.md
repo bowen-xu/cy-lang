@@ -1272,6 +1272,10 @@ vref 相关测试 `234 passed / 42 subtests`。全仓静态、tools gate、compo
 587 subtests` 通过。全量 BasedPyright、composition-root session/collaborator、长函数与 PRE-013 ABI/LLJIT/native
 门禁仍待完成。
 
+2026-10-06 PRE-013 primitive grounding gate repair：primitive grounding lookup gate 已适配 `MappingProxyType` 的多行
+源码格式，消除 cached/read-only 两项假阴性；Ruff 与精准回归通过，未修改 registry、生成文件或编译行为。full unit 与最终
+ABI/LLJIT gate 继续保留。
+
 2026-10-06 PRE-004 match-binding forwarding repair：全量 unit 在 `717 passed` 后暴露 control-flow facade 未转发
 match binding/variant-subset kernel 的结构性缺口。新增显式 orchestrator/root wrappers 与 host contract，修复
 `_lower_match_binding_subject_addr` 缺失；目标 `cyc/mir` BasedPyright `278 files / 0 errors / 0 warnings`，相关

@@ -7097,3 +7097,8 @@ protected-use 库存、完整 composition-root/session 迁移和 PRE-013 最终�
 > guard 对已拆分的 lifetime-array allocation 源码仍使用旧的单行字符串匹配，造成 `passed=False` 且无 errors 的假阴性。
 > gate 改为去除行尾注释并规范空白后匹配显式 `var`/`result` ref-inner 标记；Ruff、callable-storage 精准 gate 通过，未改变
 > 编译器行为或 ABI。full unit 仍需继续运行，PRE-013 最终门禁仍未完成。
+
+> 2026-10-06 PRE-013 primitive grounding gate repair：全量 unit 在 `1235 passed / 880 subtests` 后发现 primitive
+> grounding gate 对 `MappingProxyType` 多行格式使用旧的单行字符串匹配，误报 `primitive_methods_are_cached/read_only`。
+> 已改为去除注释并规范空白后检查只读缓存边界；Ruff 与精准 gate 通过，未改变 grounding registry 或生成产物。full unit
+> 仍需继续运行，PRE-013 最终门禁仍未完成。

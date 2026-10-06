@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 import runpy
 import tempfile
 from collections.abc import Callable
@@ -207,6 +208,8 @@ def primitive_support_guard_summary() -> dict[str, object]:
 def primitive_grounding_lookup_index_summary(*, root: Path = ROOT) -> dict[str, object]:
     """提供工具层的 primitive_grounding_lookup_index_summary 操作。"""
     source = (root / "cyc" / "grounding" / "grounding_space.py").read_text(encoding="utf-8")
+    source_without_comments = re.sub(r"(?m)#.*$", "", source)
+    normalized_source = re.sub(r"\s+", " ", source_without_comments)
     checks = {
         "primitive_functions_are_cached": "_PRIMITIVE_FUNCTIONS = _collect_primitive_functions()"
         in source,
@@ -241,13 +244,13 @@ def primitive_grounding_lookup_index_summary(*, root: Path = ROOT) -> dict[str, 
         ),
         "primitive_methods_are_cached": (
             "_PRIMITIVE_METHODS:" in source
-            and "MappingProxyType({" in source
+            and "MappingProxyType( {" in normalized_source
             and "return _PRIMITIVE_METHODS" in source
         ),
         "primitive_methods_are_read_only": (
             "from types import MappingProxyType" in source
             and "_PRIMITIVE_METHODS:" in source
-            and "name: MappingProxyType({" in source
+            and "name: MappingProxyType( {" in normalized_source
         ),
         "grounding_space_function_has_no_linear_primitive_scan": (
             "for func in all_primitive_functions():"

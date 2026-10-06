@@ -5294,3 +5294,7 @@ PRE-013 全量 unit/ABI/LLJIT 门禁完成。
 2026-10-06 PRE-013 callable-storage gate repair：更新 gate 的源码证据匹配逻辑，使其兼容已模块化 lifetime-array allocation
 中的多行调用和局部注释；callable-storage 精准检查通过。该项为审计工具修复，不改变 grammar/HIR/MIR/LLVM 行为，也不关闭
 full unit 或最终 ABI/LLJIT 门禁。
+
+2026-10-06 PRE-013 primitive grounding gate repair：审计脚本对只读 primitive method index 的源码匹配改为注释剥离和
+空白规范化，修复多行 `MappingProxyType` 带来的假阴性；精准检查通过。该项仅修复 gate 证据，不改变 grammar、HIR、MIR
+或 LLVM 实现。
