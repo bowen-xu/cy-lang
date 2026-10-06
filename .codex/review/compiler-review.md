@@ -1276,6 +1276,11 @@ vref 相关测试 `234 passed / 42 subtests`。全仓静态、tools gate、compo
 源码格式，消除 cached/read-only 两项假阴性；Ruff 与精准回归通过，未修改 registry、生成文件或编译行为。full unit 与最终
 ABI/LLJIT gate 继续保留。
 
+2026-10-06 PRE-004 match-pattern contract closure：补齐 control-flow facade 遗漏的 class/tuple/vref/literal pattern
+condition、subpattern 与 binding callbacks；`cyc/mir` 目标 BasedPyright/Ruff `0/0`，scope semantics integration `239 passed`，
+class/vref 和 web match sample 回归已通过。保持 match semantics、vref alias、payload/cleanup 与 ABI；完整 integration 和最终
+ABI/LLJIT gate 仍待统一重跑。
+
 2026-10-06 PRE-004 match-binding forwarding repair：全量 unit 在 `717 passed` 后暴露 control-flow facade 未转发
 match binding/variant-subset kernel 的结构性缺口。新增显式 orchestrator/root wrappers 与 host contract，修复
 `_lower_match_binding_subject_addr` 缺失；目标 `cyc/mir` BasedPyright `278 files / 0 errors / 0 warnings`，相关

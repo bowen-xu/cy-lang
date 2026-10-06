@@ -5298,3 +5298,7 @@ full unit 或最终 ABI/LLJIT 门禁。
 2026-10-06 PRE-013 primitive grounding gate repair：审计脚本对只读 primitive method index 的源码匹配改为注释剥离和
 空白规范化，修复多行 `MappingProxyType` 带来的假阴性；精准检查通过。该项仅修复 gate 证据，不改变 grammar、HIR、MIR
 或 LLVM 实现。
+
+2026-10-06 PRE-004 match-pattern contract closure：为 class、tuple、vref、literal 及嵌套 pattern 补齐显式职责转发，
+避免 root facade 直接依赖 mixin self lookup；scope semantics `239 passed`，目标静态检查 `0/0`。该项不改变 grammar/HIR
+结构，仅修复 MIR composition-root 的 pattern contract 完整性。

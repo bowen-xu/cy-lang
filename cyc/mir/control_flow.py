@@ -16,8 +16,10 @@ from cyc.hir.nodes import (
     HirMatchCase,
     HirNameRef,
     HirStatement,
+    HirTupleType,
     HirType,
     HirUnaryOp,
+    HirUnresolvedType,
     HirVariantType,
     HirWhile,
 )
@@ -32,6 +34,8 @@ from cyc.mir.ir import MirBasicBlock, MirInstr, MirOperand, MirVar, Opcode
 from cyc.mir.match_binding_lowering import MatchBindingLoweringMixin
 from cyc.mir.match_control_flow import MatchLoweringMixin
 from cyc.mir.match_control_flow_host import MatchControlFlowHost
+from cyc.mir.match_pattern_contract import VrefExtractTypeCheckMetadata
+from cyc.mir.match_pattern_lowering import MatchPatternLoweringMixin
 from cyc.mir.match_variant_subset import MatchVariantSubsetLoweringMixin
 
 __all__: list[str] = ["ControlFlowLoweringMixin", "ControlFlowLoweringOrchestrator"]
@@ -387,6 +391,346 @@ class ControlFlowLoweringOrchestrator:
             self.host, subject_slot, subject_type, case
         )
 
+    def tuple_match_case_type(
+        self, subject_type: HirType, case: HirMatchCase
+    ) -> HirTupleType | None:
+        """解析 tuple match pattern 的 subject 类型。"""
+
+        return MatchPatternLoweringMixin._tuple_match_case_type(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType, reportUnknownVariableType]  # 通过窄 match-pattern host contract 调用 fragment 内核
+            self.host, subject_type, case
+        )
+
+    def tuple_match_subject_addr(
+        self,
+        subject_slot: MirVar,
+        subject_type: HirType,
+        tuple_type: HirTupleType,
+    ) -> MirVar:
+        """取得 tuple match subject 地址。"""
+
+        return MatchPatternLoweringMixin._tuple_match_subject_addr(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType, reportUnknownVariableType]  # 通过窄 match-pattern host contract 调用 fragment 内核
+            self.host, subject_slot, subject_type, tuple_type
+        )
+
+    def class_match_case_type(
+        self, subject_type: HirType, case: HirMatchCase
+    ) -> HirUnresolvedType | None:
+        """解析 class match pattern 的 subject 类型。"""
+
+        return MatchPatternLoweringMixin._class_match_case_type(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType, reportUnknownVariableType]  # 通过窄 match-pattern host contract 调用 fragment 内核
+            self.host, subject_type, case
+        )
+
+    def class_match_subject_addr(
+        self,
+        subject_slot: MirVar,
+        subject_type: HirType,
+        class_type: HirUnresolvedType,
+    ) -> MirVar:
+        """取得 class match subject 地址。"""
+
+        return MatchPatternLoweringMixin._class_match_subject_addr(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType, reportUnknownVariableType]  # 通过窄 match-pattern host contract 调用 fragment 内核
+            self.host, subject_slot, subject_type, class_type
+        )
+
+    def class_pattern_type_matches(
+        self, subject_type: HirType, pattern_type: HirType
+    ) -> bool:
+        """判断 class pattern 类型是否匹配。"""
+
+        return MatchPatternLoweringMixin._class_pattern_type_matches(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType, reportUnknownVariableType]  # 通过窄 match-pattern host contract 调用 fragment 内核
+            self.host, subject_type, pattern_type
+        )
+
+    def class_variant_member_indexes(
+        self, subject_type: HirVariantType, class_type: HirUnresolvedType
+    ) -> list[int]:
+        """返回 variant 中匹配 class pattern 的成员索引。"""
+
+        return MatchPatternLoweringMixin._class_variant_member_indexes(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType, reportUnknownVariableType]  # 通过窄 match-pattern host contract 调用 fragment 内核
+            self.host, subject_type, class_type
+        )
+
+    def adjust_class_pattern_addr(
+        self,
+        class_addr: MirVar,
+        actual_type: HirType,
+        pattern_type: HirUnresolvedType,
+    ) -> MirVar:
+        """调整继承 class pattern 的基类地址。"""
+
+        return MatchPatternLoweringMixin._adjust_class_pattern_addr(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType, reportUnknownVariableType]  # 通过窄 match-pattern host contract 调用 fragment 内核
+            self.host, class_addr, actual_type, pattern_type
+        )
+
+    def vref_extract_type_check_meta(
+        self, inner_type: HirType, class_type: HirUnresolvedType
+    ) -> VrefExtractTypeCheckMetadata:
+        """返回 vref class pattern 提取检查 metadata。"""
+
+        return MatchPatternLoweringMixin._vref_extract_type_check_meta(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType, reportUnknownVariableType]  # 通过窄 match-pattern host contract 调用 fragment 内核
+            self.host, inner_type, class_type
+        )
+
+    def class_match_needs_vref_runtime_type_check(
+        self, subject_type: HirType, class_type: HirUnresolvedType
+    ) -> bool:
+        """判断 class match 是否需要 vref 运行时类型检查。"""
+
+        return MatchPatternLoweringMixin._class_match_needs_vref_runtime_type_check(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType, reportUnknownVariableType]  # 通过窄 match-pattern host contract 调用 fragment 内核
+            self.host, subject_type, class_type
+        )
+
+    def lower_class_match_vref_runtime_type_condition(
+        self,
+        subject_slot: MirVar,
+        subject_type: HirType,
+        class_type: HirUnresolvedType,
+    ) -> MirVar:
+        """降低 vref class pattern 的运行时类型检查。"""
+
+        return MatchPatternLoweringMixin._lower_class_match_vref_runtime_type_condition(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType, reportUnknownVariableType]  # 通过窄 match-pattern host contract 调用 fragment 内核
+            self.host, subject_slot, subject_type, class_type
+        )
+
+    def lower_vref_runtime_class_pattern_condition(
+        self,
+        subject_slot: MirVar,
+        subject_type: HirType,
+        class_type: HirUnresolvedType,
+        case: HirMatchCase,
+    ) -> MirVar:
+        """降低 vref class pattern 的复合条件。"""
+
+        return MatchPatternLoweringMixin._lower_vref_runtime_class_pattern_condition(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType, reportUnknownVariableType]  # 通过窄 match-pattern host contract 调用 fragment 内核
+            self.host, subject_slot, subject_type, class_type, case
+        )
+
+    def lower_class_match_variant_tag_condition(
+        self,
+        subject_slot: MirVar,
+        subject_type: HirType,
+        class_type: HirUnresolvedType,
+    ) -> MirVar | None:
+        """降低 class variant tag 条件。"""
+
+        return MatchPatternLoweringMixin._lower_class_match_variant_tag_condition(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType, reportUnknownVariableType]  # 通过窄 match-pattern host contract 调用 fragment 内核
+            self.host, subject_slot, subject_type, class_type
+        )
+
+    def lower_class_pattern_condition(
+        self,
+        class_addr: MirVar,
+        class_type: HirUnresolvedType,
+        case: HirMatchCase,
+    ) -> MirVar:
+        """降低 class pattern 字段条件。"""
+
+        return MatchPatternLoweringMixin._lower_class_pattern_condition(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType, reportUnknownVariableType]  # 通过窄 match-pattern host contract 调用 fragment 内核
+            self.host, class_addr, class_type, case
+        )
+
+    def class_match_field_type(
+        self, class_type: HirUnresolvedType, field_case: HirMatchCase
+    ) -> HirType:
+        """解析 class pattern 字段类型。"""
+
+        return MatchPatternLoweringMixin._class_match_field_type(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType, reportUnknownVariableType]  # 通过窄 match-pattern host contract 调用 fragment 内核
+            self.host, class_type, field_case
+        )
+
+    def class_match_field_cases(self, case: HirMatchCase) -> list[HirMatchCase]:
+        """收集并校验 class pattern 字段。"""
+
+        return MatchPatternLoweringMixin._class_match_field_cases(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType, reportUnknownVariableType]  # 通过窄 match-pattern host contract 调用 fragment 内核
+            self.host, case
+        )
+
+    def class_field_addr(
+        self,
+        class_addr: MirVar,
+        class_type: HirUnresolvedType,
+        field_name: str,
+        field_type: HirType,
+        prefix: str,
+    ) -> MirVar:
+        """取得 class pattern 字段地址。"""
+
+        return MatchPatternLoweringMixin._class_field_addr(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType, reportUnknownVariableType]  # 通过窄 match-pattern host contract 调用 fragment 内核
+            self.host, class_addr, class_type, field_name, field_type, prefix
+        )
+
+    def lower_match_subpattern_condition(
+        self,
+        value_addr: MirVar,
+        value_type: HirType,
+        subcase: HirMatchCase,
+    ) -> MirVar:
+        """降低递归 match subpattern 条件。"""
+
+        return MatchPatternLoweringMixin._lower_match_subpattern_condition(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType, reportUnknownVariableType]  # 通过窄 match-pattern host contract 调用 fragment 内核
+            self.host, value_addr, value_type, subcase
+        )
+
+    def lower_type_subpattern_condition(
+        self, value_addr: MirVar, value_type: HirType, pattern_type: HirType
+    ) -> MirVar:
+        """降低 type subpattern 条件。"""
+
+        return MatchPatternLoweringMixin._lower_type_subpattern_condition(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType, reportUnknownVariableType]  # 通过窄 match-pattern host contract 调用 fragment 内核
+            self.host, value_addr, value_type, pattern_type
+        )
+
+    def bind_tuple_pattern_values(
+        self, tuple_addr: MirVar, tuple_type: HirTupleType, case: HirMatchCase
+    ) -> None:
+        """绑定 tuple pattern 的字段值。"""
+
+        MatchPatternLoweringMixin._bind_tuple_pattern_values(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType]  # 通过窄 match-pattern host contract 调用 fragment 内核
+            self.host, tuple_addr, tuple_type, case
+        )
+
+    def bind_tuple_rest_pattern_value(
+        self, tuple_addr: MirVar, tuple_type: HirTupleType, case: HirMatchCase
+    ) -> None:
+        """绑定 tuple rest pattern。"""
+
+        MatchPatternLoweringMixin._bind_tuple_rest_pattern_value(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType]  # 通过窄 match-pattern host contract 调用 fragment 内核
+            self.host, tuple_addr, tuple_type, case
+        )
+
+    def bind_tuple_pattern_value(
+        self, tuple_addr: MirVar, tuple_type: HirTupleType, case: HirMatchCase
+    ) -> None:
+        """绑定 tuple pattern 自身。"""
+
+        MatchPatternLoweringMixin._bind_tuple_pattern_value(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType]  # 通过窄 match-pattern host contract 调用 fragment 内核
+            self.host, tuple_addr, tuple_type, case
+        )
+
+    def bind_class_pattern_values(
+        self, class_addr: MirVar, class_type: HirUnresolvedType, case: HirMatchCase
+    ) -> None:
+        """绑定 class pattern 的字段值。"""
+
+        MatchPatternLoweringMixin._bind_class_pattern_values(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType]  # 通过窄 match-pattern host contract 调用 fragment 内核
+            self.host, class_addr, class_type, case
+        )
+
+    def bind_match_subpattern_value(
+        self, value_addr: MirVar, value_type: HirType, subcase: HirMatchCase
+    ) -> None:
+        """绑定递归 match subpattern 值。"""
+
+        MatchPatternLoweringMixin._bind_match_subpattern_value(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType]  # 通过窄 match-pattern host contract 调用 fragment 内核
+            self.host, value_addr, value_type, subcase
+        )
+
+    def bind_tuple_subpattern_values(
+        self, value_addr: MirVar, value_type: HirType, subcase: HirMatchCase
+    ) -> None:
+        """绑定 tuple subpattern 值。"""
+
+        MatchPatternLoweringMixin._bind_tuple_subpattern_values(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType]  # 通过窄 match-pattern host contract 调用 fragment 内核
+            self.host, value_addr, value_type, subcase
+        )
+
+    def bind_class_subpattern_values(
+        self, value_addr: MirVar, value_type: HirType, subcase: HirMatchCase
+    ) -> None:
+        """绑定 class subpattern 值。"""
+
+        MatchPatternLoweringMixin._bind_class_subpattern_values(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType]  # 通过窄 match-pattern host contract 调用 fragment 内核
+            self.host, value_addr, value_type, subcase
+        )
+
+    def bind_scalar_match_pattern_value(
+        self, value_addr: MirVar, bind_type: HirType, bind_name: str
+    ) -> None:
+        """绑定 scalar match pattern 值。"""
+
+        MatchPatternLoweringMixin._bind_scalar_match_pattern_value(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType]  # 通过窄 match-pattern host contract 调用 fragment 内核
+            self.host, value_addr, bind_type, bind_name
+        )
+
+    def bind_variant_scalar_match_pattern_value(
+        self,
+        value_addr: MirVar,
+        value_type: HirVariantType,
+        bind_type: HirType,
+        bind_name: str,
+    ) -> None:
+        """绑定 variant scalar match pattern 值。"""
+
+        MatchPatternLoweringMixin._bind_variant_scalar_match_pattern_value(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType]  # 通过窄 match-pattern host contract 调用 fragment 内核
+            self.host, value_addr, value_type, bind_type, bind_name
+        )
+
+    def load_tuple_match_element(
+        self, tuple_addr: MirVar, elem_type: HirType, index: int
+    ) -> MirVar:
+        """加载 tuple pattern 元素值。"""
+
+        return MatchPatternLoweringMixin._load_tuple_match_element(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType, reportUnknownVariableType]  # 通过窄 match-pattern host contract 调用 fragment 内核
+            self.host, tuple_addr, elem_type, index
+        )
+
+    def lower_tuple_pattern_condition(
+        self, tuple_addr: MirVar, tuple_type: HirTupleType, case: HirMatchCase
+    ) -> MirVar:
+        """降低 tuple pattern 字段条件。"""
+
+        return MatchPatternLoweringMixin._lower_tuple_pattern_condition(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType, reportUnknownVariableType]  # 通过窄 match-pattern host contract 调用 fragment 内核
+            self.host, tuple_addr, tuple_type, case
+        )
+
+    def lower_tuple_match_variant_tag_condition(
+        self,
+        subject_slot: MirVar,
+        subject_type: HirType,
+        tuple_type: HirTupleType,
+    ) -> MirVar | None:
+        """降低 tuple variant tag 条件。"""
+
+        return MatchPatternLoweringMixin._lower_tuple_match_variant_tag_condition(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType, reportUnknownVariableType]  # 通过窄 match-pattern host contract 调用 fragment 内核
+            self.host, subject_slot, subject_type, tuple_type
+        )
+
+    def lower_tuple_match_element_condition(
+        self,
+        tuple_addr: MirVar,
+        elem_type: HirType,
+        index: int,
+        element_case: HirMatchCase,
+    ) -> MirVar:
+        """降低 tuple 单元素条件。"""
+
+        return MatchPatternLoweringMixin._lower_tuple_match_element_condition(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType, reportUnknownVariableType]  # 通过窄 match-pattern host contract 调用 fragment 内核
+            self.host, tuple_addr, elem_type, index, element_case
+        )
+
+    def lower_variant_literal_pattern_condition(
+        self,
+        value_addr: MirVar,
+        variant_type: HirVariantType,
+        literal_expr: HirExpression,
+        literal_type: HirType,
+    ) -> MirVar:
+        """降低 variant literal pattern 条件。"""
+
+        return MatchPatternLoweringMixin._lower_variant_literal_pattern_condition(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType, reportUnknownVariableType]  # 通过窄 match-pattern host contract 调用 fragment 内核
+            self.host, value_addr, variant_type, literal_expr, literal_type
+        )
+
+    def literal_match_variant_member_indexes(
+        self, subject_type: HirVariantType, literal_type: HirType
+    ) -> list[int]:
+        """返回 literal 匹配的 variant 成员索引。"""
+
+        return MatchPatternLoweringMixin._literal_match_variant_member_indexes(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType, reportUnknownVariableType]  # 通过窄 match-pattern host contract 调用 fragment 内核
+            self.host, subject_type, literal_type
+        )
+
     def bind_match_case_narrowed_subject(
         self,
         stmt: HirMatch,
@@ -434,6 +778,28 @@ class ControlFlowLoweringOrchestrator:
         """绑定 class pattern 的字段值。"""
 
         MatchLoweringMixin._bind_class_match_case_values(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType]  # 通过 match-pattern host contract 调用 fragment
+            self.host, subject_slot, subject_type, case
+        )
+
+    def bind_match_tuple_case_value(
+        self,
+        stmt: HirMatch,
+        subject_slot: MirVar,
+        subject_type: HirType,
+        case: HirMatchCase,
+    ) -> None:
+        """绑定 tuple match case 的整体值。"""
+
+        MatchBindingLoweringMixin._bind_match_tuple_case_value(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType]  # 通过窄 match-binding host contract 调用 fragment 内核
+            self.host, stmt, subject_slot, subject_type, case
+        )
+
+    def bind_match_class_case_value(
+        self, subject_slot: MirVar, subject_type: HirType, case: HirMatchCase
+    ) -> None:
+        """绑定 class match case 的整体值。"""
+
+        MatchBindingLoweringMixin._bind_match_class_case_value(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType]  # 通过窄 match-binding host contract 调用 fragment 内核
             self.host, subject_slot, subject_type, case
         )
 

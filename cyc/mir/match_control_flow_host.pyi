@@ -8,7 +8,9 @@ from cyc.hir.nodes import (
     HirMatchCase,
     HirNameRef,
     HirStatement,
+    HirTupleType,
     HirType,
+    HirUnresolvedType,
     HirVariantType,
     HirWhile,
 )
@@ -147,6 +149,16 @@ class MatchControlFlowHost:
     def _bind_class_match_case_values(
         self, subject_slot: MirVar, subject_type: HirType, case: HirMatchCase
     ) -> None: ...
+    def _bind_match_tuple_case_value(
+        self,
+        stmt: HirMatch,
+        subject_slot: MirVar,
+        subject_type: HirType,
+        case: HirMatchCase,
+    ) -> None: ...
+    def _bind_match_class_case_value(
+        self, subject_slot: MirVar, subject_type: HirType, case: HirMatchCase
+    ) -> None: ...
     def _lower_match_binding_subject_addr(
         self, subject_slot: MirVar, bind_type: HirType, case: HirMatchCase
     ) -> MirVar | None: ...
@@ -195,6 +207,148 @@ class MatchControlFlowHost:
     def _lower_class_match_case_condition(
         self, subject_slot: MirVar, subject_type: HirType, case: HirMatchCase
     ) -> MirVar: ...
+    def _tuple_match_case_type(
+        self, subject_type: HirType, case: HirMatchCase
+    ) -> HirTupleType | None: ...
+    def _tuple_match_subject_addr(
+        self,
+        subject_slot: MirVar,
+        subject_type: HirType,
+        tuple_type: HirTupleType,
+    ) -> MirVar: ...
+    def _class_match_case_type(
+        self, subject_type: HirType, case: HirMatchCase
+    ) -> HirUnresolvedType | None: ...
+    def _class_match_subject_addr(
+        self,
+        subject_slot: MirVar,
+        subject_type: HirType,
+        class_type: HirUnresolvedType,
+    ) -> MirVar: ...
+    def _class_pattern_type_matches(
+        self, subject_type: HirType, pattern_type: HirType
+    ) -> bool: ...
+    def _class_variant_member_indexes(
+        self, subject_type: HirVariantType, class_type: HirUnresolvedType
+    ) -> list[int]: ...
+    def _adjust_class_pattern_addr(
+        self,
+        class_addr: MirVar,
+        actual_type: HirType,
+        pattern_type: HirUnresolvedType,
+    ) -> MirVar: ...
+    def _vref_extract_type_check_meta(
+        self, inner_type: HirType, class_type: HirUnresolvedType
+    ) -> dict[str, object]: ...
+    def _class_match_needs_vref_runtime_type_check(
+        self, subject_type: HirType, class_type: HirUnresolvedType
+    ) -> bool: ...
+    def _lower_class_match_vref_runtime_type_condition(
+        self,
+        subject_slot: MirVar,
+        subject_type: HirType,
+        class_type: HirUnresolvedType,
+    ) -> MirVar: ...
+    def _lower_vref_runtime_class_pattern_condition(
+        self,
+        subject_slot: MirVar,
+        subject_type: HirType,
+        class_type: HirUnresolvedType,
+        case: HirMatchCase,
+    ) -> MirVar: ...
+    def _lower_class_match_variant_tag_condition(
+        self,
+        subject_slot: MirVar,
+        subject_type: HirType,
+        class_type: HirUnresolvedType,
+    ) -> MirVar | None: ...
+    def _lower_class_pattern_condition(
+        self,
+        class_addr: MirVar,
+        class_type: HirUnresolvedType,
+        case: HirMatchCase,
+    ) -> MirVar: ...
+    def _class_match_field_type(
+        self, class_type: HirUnresolvedType, field_case: HirMatchCase
+    ) -> HirType: ...
+    def _class_match_field_cases(self, case: HirMatchCase) -> list[HirMatchCase]: ...
+    def _class_field_addr(
+        self,
+        class_addr: MirVar,
+        class_type: HirUnresolvedType,
+        field_name: str,
+        field_type: HirType,
+        prefix: str,
+    ) -> MirVar: ...
+    def _lower_match_subpattern_condition(
+        self,
+        value_addr: MirVar,
+        value_type: HirType,
+        subcase: HirMatchCase,
+    ) -> MirVar: ...
+    def _lower_type_subpattern_condition(
+        self, value_addr: MirVar, value_type: HirType, pattern_type: HirType
+    ) -> MirVar: ...
+    def _bind_tuple_pattern_values(
+        self, tuple_addr: MirVar, tuple_type: HirTupleType, case: HirMatchCase
+    ) -> None: ...
+    def _bind_tuple_rest_pattern_value(
+        self, tuple_addr: MirVar, tuple_type: HirTupleType, case: HirMatchCase
+    ) -> None: ...
+    def _bind_tuple_pattern_value(
+        self, tuple_addr: MirVar, tuple_type: HirTupleType, case: HirMatchCase
+    ) -> None: ...
+    def _bind_class_pattern_values(
+        self, class_addr: MirVar, class_type: HirUnresolvedType, case: HirMatchCase
+    ) -> None: ...
+    def _bind_match_subpattern_value(
+        self, value_addr: MirVar, value_type: HirType, subcase: HirMatchCase
+    ) -> None: ...
+    def _bind_tuple_subpattern_values(
+        self, value_addr: MirVar, value_type: HirType, subcase: HirMatchCase
+    ) -> None: ...
+    def _bind_class_subpattern_values(
+        self, value_addr: MirVar, value_type: HirType, subcase: HirMatchCase
+    ) -> None: ...
+    def _bind_scalar_match_pattern_value(
+        self, value_addr: MirVar, bind_type: HirType, bind_name: str
+    ) -> None: ...
+    def _bind_variant_scalar_match_pattern_value(
+        self,
+        value_addr: MirVar,
+        value_type: HirVariantType,
+        bind_type: HirType,
+        bind_name: str,
+    ) -> None: ...
+    def _load_tuple_match_element(
+        self, tuple_addr: MirVar, elem_type: HirType, index: int
+    ) -> MirVar: ...
+    def _lower_tuple_pattern_condition(
+        self, tuple_addr: MirVar, tuple_type: HirTupleType, case: HirMatchCase
+    ) -> MirVar: ...
+    def _lower_tuple_match_variant_tag_condition(
+        self,
+        subject_slot: MirVar,
+        subject_type: HirType,
+        tuple_type: HirTupleType,
+    ) -> MirVar | None: ...
+    def _lower_tuple_match_element_condition(
+        self,
+        tuple_addr: MirVar,
+        elem_type: HirType,
+        index: int,
+        element_case: HirMatchCase,
+    ) -> MirVar: ...
+    def _lower_variant_literal_pattern_condition(
+        self,
+        value_addr: MirVar,
+        variant_type: HirVariantType,
+        literal_expr: HirExpression,
+        literal_type: HirType,
+    ) -> MirVar: ...
+    def _literal_match_variant_member_indexes(
+        self, subject_type: HirVariantType, literal_type: HirType
+    ) -> list[int]: ...
 
     def _canonical_type(self, typ: HirType | None) -> HirType | None: ...
     def _is_none_type(self, typ: HirType | None) -> bool: ...

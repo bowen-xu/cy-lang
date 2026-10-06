@@ -7102,3 +7102,10 @@ protected-use 库存、完整 composition-root/session 迁移和 PRE-013 最终�
 > grounding gate 对 `MappingProxyType` 多行格式使用旧的单行字符串匹配，误报 `primitive_methods_are_cached/read_only`。
 > 已改为去除注释并规范空白后检查只读缓存边界；Ruff 与精准 gate 通过，未改变 grounding registry 或生成产物。full unit
 > 仍需继续运行，PRE-013 最终门禁仍未完成。
+
+> 2026-10-06 PRE-004 match-pattern contract closure：完整 integration 首次运行暴露 `MirLowerer` 在 class/tuple/vref
+> match pattern 中遗漏的 fragment callbacks。已将 class/tuple shape、variant tag、subpattern、字段地址、继承地址调整、
+> vref runtime check、literal、整体/嵌套 pattern binding 与单数 tuple/class case binding 全部接入
+> `ControlFlowLoweringOrchestrator` 和窄 `MatchControlFlowHost` contract；MIR 目标 BasedPyright/Ruff `0/0`，scope semantics
+> `239 passed`，class/vref、tuple、exception sample regressions 通过。该批保持 pattern 语义、vref alias、payload/cleanup 与 ABI；
+> 完整 integration 仍需重跑，PRE-013 其他最终门禁仍未完成。

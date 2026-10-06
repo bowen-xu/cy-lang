@@ -165,6 +165,7 @@ from cyc.mir.lowering_session import MirLoweringSession
 from cyc.mir.lowering_session_facade import MirLoweringSessionFacade
 from cyc.mir.lvalue_host import LvalueLoweringHost
 from cyc.mir.match_control_flow_host import MatchControlFlowHost
+from cyc.mir.match_pattern_contract import VrefExtractTypeCheckMetadata
 from cyc.mir.membership import (
     MembershipExpressionLoweringHost,
     lower_membership_expr,
@@ -1499,6 +1500,340 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
             subject_slot, subject_type, case
         )
 
+    def _tuple_match_case_type(
+        self, subject_type: HirType, case: HirMatchCase
+    ) -> HirTupleType | None:
+        """通过 control-flow collaborator 解析 tuple match 类型。"""
+
+        return self._control_flow_orchestrator.tuple_match_case_type(subject_type, case)
+
+    def _tuple_match_subject_addr(
+        self,
+        subject_slot: MirVar,
+        subject_type: HirType,
+        tuple_type: HirTupleType,
+    ) -> MirVar:
+        """通过 control-flow collaborator 取得 tuple match 地址。"""
+
+        return self._control_flow_orchestrator.tuple_match_subject_addr(
+            subject_slot, subject_type, tuple_type
+        )
+
+    def _class_match_case_type(
+        self, subject_type: HirType, case: HirMatchCase
+    ) -> HirUnresolvedType | None:
+        """通过 control-flow collaborator 解析 class match 类型。"""
+
+        return self._control_flow_orchestrator.class_match_case_type(subject_type, case)
+
+    def _class_match_subject_addr(
+        self,
+        subject_slot: MirVar,
+        subject_type: HirType,
+        class_type: HirUnresolvedType,
+    ) -> MirVar:
+        """通过 control-flow collaborator 取得 class match 地址。"""
+
+        return self._control_flow_orchestrator.class_match_subject_addr(
+            subject_slot, subject_type, class_type
+        )
+
+    def _class_pattern_type_matches(
+        self, subject_type: HirType, pattern_type: HirType
+    ) -> bool:
+        """通过 control-flow collaborator 判断 class pattern 类型。"""
+
+        return self._control_flow_orchestrator.class_pattern_type_matches(
+            subject_type, pattern_type
+        )
+
+    def _class_variant_member_indexes(
+        self, subject_type: HirVariantType, class_type: HirUnresolvedType
+    ) -> list[int]:
+        """通过 control-flow collaborator 返回 class variant 成员索引。"""
+
+        return self._control_flow_orchestrator.class_variant_member_indexes(
+            subject_type, class_type
+        )
+
+    def _adjust_class_pattern_addr(
+        self,
+        class_addr: MirVar,
+        actual_type: HirType,
+        pattern_type: HirUnresolvedType,
+    ) -> MirVar:
+        """通过 control-flow collaborator 调整 class pattern 地址。"""
+
+        return self._control_flow_orchestrator.adjust_class_pattern_addr(
+            class_addr, actual_type, pattern_type
+        )
+
+    def _vref_extract_type_check_meta(
+        self, inner_type: HirType, class_type: HirUnresolvedType
+    ) -> VrefExtractTypeCheckMetadata:
+        """通过 control-flow collaborator 返回 vref 类型检查 metadata。"""
+
+        return self._control_flow_orchestrator.vref_extract_type_check_meta(
+            inner_type, class_type
+        )
+
+    def _class_match_needs_vref_runtime_type_check(
+        self, subject_type: HirType, class_type: HirUnresolvedType
+    ) -> bool:
+        """通过 control-flow collaborator 判断 vref 类型检查需求。"""
+
+        return self._control_flow_orchestrator.class_match_needs_vref_runtime_type_check(
+            subject_type, class_type
+        )
+
+    def _lower_class_match_vref_runtime_type_condition(
+        self,
+        subject_slot: MirVar,
+        subject_type: HirType,
+        class_type: HirUnresolvedType,
+    ) -> MirVar:
+        """通过 control-flow collaborator 降低 vref 类型条件。"""
+
+        return self._control_flow_orchestrator.lower_class_match_vref_runtime_type_condition(
+            subject_slot, subject_type, class_type
+        )
+
+    def _lower_vref_runtime_class_pattern_condition(
+        self,
+        subject_slot: MirVar,
+        subject_type: HirType,
+        class_type: HirUnresolvedType,
+        case: HirMatchCase,
+    ) -> MirVar:
+        """通过 control-flow collaborator 降低 vref class pattern 条件。"""
+
+        return self._control_flow_orchestrator.lower_vref_runtime_class_pattern_condition(
+            subject_slot, subject_type, class_type, case
+        )
+
+    def _lower_class_match_variant_tag_condition(
+        self,
+        subject_slot: MirVar,
+        subject_type: HirType,
+        class_type: HirUnresolvedType,
+    ) -> MirVar | None:
+        """通过 control-flow collaborator 降低 class variant tag 条件。"""
+
+        return self._control_flow_orchestrator.lower_class_match_variant_tag_condition(
+            subject_slot, subject_type, class_type
+        )
+
+    def _lower_class_pattern_condition(
+        self,
+        class_addr: MirVar,
+        class_type: HirUnresolvedType,
+        case: HirMatchCase,
+    ) -> MirVar:
+        """通过 control-flow collaborator 降低 class pattern 字段条件。"""
+
+        return self._control_flow_orchestrator.lower_class_pattern_condition(
+            class_addr, class_type, case
+        )
+
+    def _class_match_field_type(
+        self, class_type: HirUnresolvedType, field_case: HirMatchCase
+    ) -> HirType:
+        """通过 control-flow collaborator 解析 class 字段类型。"""
+
+        return self._control_flow_orchestrator.class_match_field_type(
+            class_type, field_case
+        )
+
+    def _class_match_field_cases(self, case: HirMatchCase) -> list[HirMatchCase]:
+        """通过 control-flow collaborator 收集 class 字段 pattern。"""
+
+        return self._control_flow_orchestrator.class_match_field_cases(case)
+
+    def _class_field_addr(
+        self,
+        class_addr: MirVar,
+        class_type: HirUnresolvedType,
+        field_name: str,
+        field_type: HirType,
+        prefix: str,
+    ) -> MirVar:
+        """通过 control-flow collaborator 取得 class 字段地址。"""
+
+        return self._control_flow_orchestrator.class_field_addr(
+            class_addr, class_type, field_name, field_type, prefix
+        )
+
+    def _lower_match_subpattern_condition(
+        self,
+        value_addr: MirVar,
+        value_type: HirType,
+        subcase: HirMatchCase,
+    ) -> MirVar:
+        """通过 control-flow collaborator 降低递归 subpattern 条件。"""
+
+        return self._control_flow_orchestrator.lower_match_subpattern_condition(
+            value_addr, value_type, subcase
+        )
+
+    def _lower_type_subpattern_condition(
+        self, value_addr: MirVar, value_type: HirType, pattern_type: HirType
+    ) -> MirVar:
+        """通过 control-flow collaborator 降低 type subpattern 条件。"""
+
+        return self._control_flow_orchestrator.lower_type_subpattern_condition(
+            value_addr, value_type, pattern_type
+        )
+
+    def _bind_tuple_pattern_values(
+        self, tuple_addr: MirVar, tuple_type: HirTupleType, case: HirMatchCase
+    ) -> None:
+        """通过 control-flow collaborator 绑定 tuple pattern。"""
+
+        self._control_flow_orchestrator.bind_tuple_pattern_values(
+            tuple_addr, tuple_type, case
+        )
+
+    def _bind_tuple_rest_pattern_value(
+        self, tuple_addr: MirVar, tuple_type: HirTupleType, case: HirMatchCase
+    ) -> None:
+        """通过 control-flow collaborator 绑定 tuple rest。"""
+
+        self._control_flow_orchestrator.bind_tuple_rest_pattern_value(
+            tuple_addr, tuple_type, case
+        )
+
+    def _bind_tuple_pattern_value(
+        self, tuple_addr: MirVar, tuple_type: HirTupleType, case: HirMatchCase
+    ) -> None:
+        """通过 control-flow collaborator 绑定 tuple pattern 值。"""
+
+        self._control_flow_orchestrator.bind_tuple_pattern_value(
+            tuple_addr, tuple_type, case
+        )
+
+    def _bind_class_pattern_values(
+        self, class_addr: MirVar, class_type: HirUnresolvedType, case: HirMatchCase
+    ) -> None:
+        """通过 control-flow collaborator 绑定 class pattern 值。"""
+
+        self._control_flow_orchestrator.bind_class_pattern_values(
+            class_addr, class_type, case
+        )
+
+    def _bind_match_subpattern_value(
+        self, value_addr: MirVar, value_type: HirType, subcase: HirMatchCase
+    ) -> None:
+        """通过 control-flow collaborator 绑定递归 subpattern 值。"""
+
+        self._control_flow_orchestrator.bind_match_subpattern_value(
+            value_addr, value_type, subcase
+        )
+
+    def _bind_tuple_subpattern_values(
+        self, value_addr: MirVar, value_type: HirType, subcase: HirMatchCase
+    ) -> None:
+        """通过 control-flow collaborator 绑定 tuple subpattern。"""
+
+        self._control_flow_orchestrator.bind_tuple_subpattern_values(
+            value_addr, value_type, subcase
+        )
+
+    def _bind_class_subpattern_values(
+        self, value_addr: MirVar, value_type: HirType, subcase: HirMatchCase
+    ) -> None:
+        """通过 control-flow collaborator 绑定 class subpattern。"""
+
+        self._control_flow_orchestrator.bind_class_subpattern_values(
+            value_addr, value_type, subcase
+        )
+
+    def _bind_scalar_match_pattern_value(
+        self, value_addr: MirVar, bind_type: HirType, bind_name: str
+    ) -> None:
+        """通过 control-flow collaborator 绑定 scalar pattern。"""
+
+        self._control_flow_orchestrator.bind_scalar_match_pattern_value(
+            value_addr, bind_type, bind_name
+        )
+
+    def _bind_variant_scalar_match_pattern_value(
+        self,
+        value_addr: MirVar,
+        value_type: HirVariantType,
+        bind_type: HirType,
+        bind_name: str,
+    ) -> None:
+        """通过 control-flow collaborator 绑定 variant scalar pattern。"""
+
+        self._control_flow_orchestrator.bind_variant_scalar_match_pattern_value(
+            value_addr, value_type, bind_type, bind_name
+        )
+
+    def _load_tuple_match_element(
+        self, tuple_addr: MirVar, elem_type: HirType, index: int
+    ) -> MirVar:
+        """通过 control-flow collaborator 加载 tuple 元素。"""
+
+        return self._control_flow_orchestrator.load_tuple_match_element(
+            tuple_addr, elem_type, index
+        )
+
+    def _lower_tuple_pattern_condition(
+        self, tuple_addr: MirVar, tuple_type: HirTupleType, case: HirMatchCase
+    ) -> MirVar:
+        """通过 control-flow collaborator 降低 tuple pattern 条件。"""
+
+        return self._control_flow_orchestrator.lower_tuple_pattern_condition(
+            tuple_addr, tuple_type, case
+        )
+
+    def _lower_tuple_match_variant_tag_condition(
+        self,
+        subject_slot: MirVar,
+        subject_type: HirType,
+        tuple_type: HirTupleType,
+    ) -> MirVar | None:
+        """通过 control-flow collaborator 降低 tuple variant tag 条件。"""
+
+        return self._control_flow_orchestrator.lower_tuple_match_variant_tag_condition(
+            subject_slot, subject_type, tuple_type
+        )
+
+    def _lower_tuple_match_element_condition(
+        self,
+        tuple_addr: MirVar,
+        elem_type: HirType,
+        index: int,
+        element_case: HirMatchCase,
+    ) -> MirVar:
+        """通过 control-flow collaborator 降低 tuple 元素条件。"""
+
+        return self._control_flow_orchestrator.lower_tuple_match_element_condition(
+            tuple_addr, elem_type, index, element_case
+        )
+
+    def _lower_variant_literal_pattern_condition(
+        self,
+        value_addr: MirVar,
+        variant_type: HirVariantType,
+        literal_expr: HirExpression,
+        literal_type: HirType,
+    ) -> MirVar:
+        """通过 control-flow collaborator 降低 variant literal 条件。"""
+
+        return self._control_flow_orchestrator.lower_variant_literal_pattern_condition(
+            value_addr, variant_type, literal_expr, literal_type
+        )
+
+    def _literal_match_variant_member_indexes(
+        self, subject_type: HirVariantType, literal_type: HirType
+    ) -> list[int]:
+        """通过 control-flow collaborator 返回 literal variant 成员索引。"""
+
+        return self._control_flow_orchestrator.literal_match_variant_member_indexes(
+            subject_type, literal_type
+        )
+
     def _bind_match_case_narrowed_subject(
         self,
         stmt: HirMatch,
@@ -1546,6 +1881,28 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         """通过 control-flow collaborator 绑定 class pattern 字段。"""
 
         self._control_flow_orchestrator.bind_class_match_case_values(
+            subject_slot, subject_type, case
+        )
+
+    def _bind_match_tuple_case_value(
+        self,
+        stmt: HirMatch,
+        subject_slot: MirVar,
+        subject_type: HirType,
+        case: HirMatchCase,
+    ) -> None:
+        """通过 control-flow collaborator 绑定 tuple match case 整体值。"""
+
+        self._control_flow_orchestrator.bind_match_tuple_case_value(
+            stmt, subject_slot, subject_type, case
+        )
+
+    def _bind_match_class_case_value(
+        self, subject_slot: MirVar, subject_type: HirType, case: HirMatchCase
+    ) -> None:
+        """通过 control-flow collaborator 绑定 class match case 整体值。"""
+
+        self._control_flow_orchestrator.bind_match_class_case_value(
             subject_slot, subject_type, case
         )
 
