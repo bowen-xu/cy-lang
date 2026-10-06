@@ -1,4 +1,4 @@
-"""CyHIRAdapter 的第 1 个有界职责分片。"""
+"""将 Cy HIR 模块、导入、类和协议集合适配为 TypeFlow 模型。"""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ else:
     _CyHIRAdapterHost = object
 
 
-__all__: list[str] = ["CyHIRAdapterPart01"]
+__all__: list[str] = ["CyHIRModuleAdapter"]
 
 from typeflow.adapters.cy_hir_context import (
     IMPORT_ERROR,
@@ -27,7 +27,7 @@ from typeflow.model import Stmt
 
 
 # 仅静态继承 host contract
-class CyHIRAdapterPart01(  # pyright: ignore[reportImplicitAbstractClass]
+class CyHIRModuleAdapter(  # pyright: ignore[reportImplicitAbstractClass]
     _CyHIRAdapterHost
 ):
     """保留原协作类方法契约的内部实现分片。"""

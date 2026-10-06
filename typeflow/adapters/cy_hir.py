@@ -2,32 +2,32 @@
 
 from __future__ import annotations
 
-from .cy_hir_adapter_part_01 import CyHIRAdapterPart01
-from .cy_hir_adapter_part_02 import CyHIRAdapterPart02
-from .cy_hir_adapter_part_03 import CyHIRAdapterPart03
-from .cy_hir_adapter_part_04 import CyHIRAdapterPart04
-from .cy_hir_adapter_part_05 import CyHIRAdapterPart05
-from .cy_hir_adapter_part_06 import CyHIRAdapterPart06
-from .cy_hir_adapter_part_07 import CyHIRAdapterPart07
-from .cy_hir_adapter_part_08 import CyHIRAdapterPart08
-from .cy_hir_adapter_part_09 import CyHIRAdapterPart09
-from .cy_hir_adapter_part_10 import CyHIRAdapterPart10
+from .cy_hir_call_argument_adapter import CyHIRCallArgumentAdapter
+from .cy_hir_call_resolution_adapter import CyHIRCallResolutionAdapter
 from .cy_hir_context import IMPORT_ERROR, cy_hir_node_coverage, primitive_name
+from .cy_hir_declaration_adapter import CyHIRDeclarationAdapter
+from .cy_hir_delete_effect_adapter import CyHIRDeleteEffectAdapter
+from .cy_hir_expression_adapter import CyHIRExpressionAdapter
+from .cy_hir_module_adapter import CyHIRModuleAdapter
+from .cy_hir_mutation_effect_adapter import CyHIRMutationEffectAdapter
+from .cy_hir_protocol_adapter import CyHIRProtocolAdapter
+from .cy_hir_return_effect_adapter import CyHIRReturnEffectAdapter
+from .cy_hir_statement_adapter import CyHIRStatementAdapter
 
 
 class CyHIRAdapter(
-    CyHIRAdapterPart01,
-    CyHIRAdapterPart02,
-    CyHIRAdapterPart03,
-    CyHIRAdapterPart04,
-    CyHIRAdapterPart05,
-    CyHIRAdapterPart06,
-    CyHIRAdapterPart07,
-    CyHIRAdapterPart08,
-    CyHIRAdapterPart09,
-    CyHIRAdapterPart10,
+    CyHIRModuleAdapter,
+    CyHIRDeclarationAdapter,
+    CyHIRProtocolAdapter,
+    CyHIRReturnEffectAdapter,
+    CyHIRMutationEffectAdapter,
+    CyHIRDeleteEffectAdapter,
+    CyHIRStatementAdapter,
+    CyHIRExpressionAdapter,
+    CyHIRCallResolutionAdapter,
+    CyHIRCallArgumentAdapter,
 ):
-    """通过有界职责分片组合原有 CyHIRAdapter 行为。"""
+    """组合 Cy HIR 各语义职责的 TypeFlow adapter。"""
 
 
 __all__: list[str] = [

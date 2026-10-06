@@ -1,4 +1,4 @@
-"""CyHIRAdapter 的第 6 个有界职责分片。"""
+"""适配 Cy HIR 删除、索引标记与返回字段写入 effect。"""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ if TYPE_CHECKING:
     )
 else:
     _CyHIRAdapterHost = object
-__all__: list[str] = ["CyHIRAdapterPart06"]
+__all__: list[str] = ["CyHIRDeleteEffectAdapter"]
 
 from typeflow.adapters.hir import UnsupportedHIRNode
 from typeflow.adapters.metadata import (
@@ -22,7 +22,7 @@ from typeflow.model import Name
 
 
 # 仅静态继承 host contract
-class CyHIRAdapterPart06(  # pyright: ignore[reportImplicitAbstractClass]
+class CyHIRDeleteEffectAdapter(  # pyright: ignore[reportImplicitAbstractClass]
     _CyHIRAdapterHost
 ):
     """保留原协作类方法契约的内部实现分片。"""

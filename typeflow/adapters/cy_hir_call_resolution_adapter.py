@@ -1,4 +1,4 @@
-"""CyHIRAdapter 的第 9 个有界职责分片。"""
+"""解析 Cy HIR 调用、函数值和编译期别名。"""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ if TYPE_CHECKING:
     )
 else:
     _CyHIRAdapterHost = object
-__all__: list[str] = ["CyHIRAdapterPart09"]
+__all__: list[str] = ["CyHIRCallResolutionAdapter"]
 
 from typeflow.adapters.cy_hir_context import cy
 from typeflow.adapters.hir import UnsupportedHIRNode
@@ -39,7 +39,7 @@ class _InnerTypeLike(Protocol):
 
 
 # 仅静态继承 host contract
-class CyHIRAdapterPart09(  # pyright: ignore[reportImplicitAbstractClass]
+class CyHIRCallResolutionAdapter(  # pyright: ignore[reportImplicitAbstractClass]
     _CyHIRAdapterHost
 ):
     """保留原协作类方法契约的内部实现分片。"""

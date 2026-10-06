@@ -1,4 +1,4 @@
-"""CyHIRAdapter 的第 8 个有界职责分片。"""
+"""将 Cy HIR 表达式、类型和赋值形状适配为 TypeFlow 模型。"""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ if TYPE_CHECKING:
     )
 else:
     _CyHIRAdapterHost = object
-__all__: list[str] = ["CyHIRAdapterPart08"]
+__all__: list[str] = ["CyHIRExpressionAdapter"]
 
 from typeflow.adapters.cy_hir_context import (
     BUILTIN_EXCEPTIONS,
@@ -60,7 +60,7 @@ from typeflow.model import (
 
 
 # 仅静态继承 host contract
-class CyHIRAdapterPart08(  # pyright: ignore[reportImplicitAbstractClass]
+class CyHIRExpressionAdapter(  # pyright: ignore[reportImplicitAbstractClass]
     _CyHIRAdapterHost
 ):
     """保留原协作类方法契约的内部实现分片。"""

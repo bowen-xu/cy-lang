@@ -46,11 +46,10 @@ class TypeFlowMethodDependencyAuditTests(unittest.TestCase):
         result = audit_typeflow_method_dependencies(root)
 
         self.assertGreater(len(result.nodes), 500)
-        # Collaborator extraction intentionally removes the former dense
-        # self-call graph; the audit now asserts that the remaining graph is
-        # populated instead of pinning the pre-refactor edge count.
+        # Collaborator extraction removes the former dense self-call graph；
+        # 剩余同 owner 边仍证明审计覆盖真实方法调用，跨 owner 边则必须完全清零。
         self.assertGreater(len(result.edges), 0)
-        self.assertGreater(len(result.cross_owner_edges), 0)
+        self.assertEqual((), result.cross_owner_edges)
 
 
 if __name__ == "__main__":

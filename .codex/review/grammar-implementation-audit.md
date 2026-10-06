@@ -5396,6 +5396,16 @@ compileall、Ruff、BasedPyright `0/0/0`，
 `1024 modules / 0 findings`。该批不改变调用解析、closed-interface/vref ABI、payload ownership、destructor exception boundary、
 HIR/MIR/LLVM ABI 或 LLJIT/native 边界。
 
+### 2026-10-07 PRE-008 TypeFlow adapter/bridge 职责收口
+
+Cy HIR 到 TypeFlow 的 adapter 已从 10 个机械编号路径迁为 module、declaration、protocol、三类 effect、statement、
+expression、call-resolution 与 call-argument 职责模块；Cy bridge 已迁为 return-analysis、type-mapping 与 return-gate
+职责模块。`CyHIRAdapter`、`typeflow.cy_bridge` 公共入口及节点映射行为不变，结构测试禁止编号路径和 facade 反向导入回流。
+TypeFlow engine 方法图的跨 owner `self` 调用由 5 条降至 0，递归 SCC 保持 0。compileall、Ruff、BasedPyright
+为 `0/0/0`，adapter/bridge 精准回归 `210 passed`，完整 TypeFlow 分片 `2,391 passed / 587 subtests`，全仓
+coding-standard strict 为 `1,025 modules / 0 findings`。本批不改变语法、HIR/MIR/LLVM、zero-cost EH、payload ownership
+或 LLJIT/native ABI。
+
 2026-10-07 PRE-004 TypeInferrer protocol-inference responsibility closure：新增 `protocol_orchestration.py` 与显式
 `ProtocolInferenceHost`，将 protocol 声明、associated type、class interface、runtime surface/default 与 sequence/iterator protocol
 从 composition root 的直接 `ProtocolInferenceMixin` MRO 中隔离；root 仅保留 typed compatibility adapters。compileall、Ruff、

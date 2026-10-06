@@ -11,7 +11,7 @@ from .cy_bridge_context import (
     CyTypeFlowReturnBootstrapResult,
     CyTypeFlowReturnGateResult,
 )
-from .cy_bridge_part_01 import (
+from .cy_bridge_return_analysis import (
     audit_cy_semantic_hir_returns,
     cy_typeflow_bootstrap_functions,
     cy_typeflow_bootstrap_local_storage_type,
@@ -24,20 +24,20 @@ from .cy_bridge_part_01 import (
     normalize_cy_typeflow_return_gate_mode,
     split_type_args,
 )
-from .cy_bridge_part_02 import (
+from .cy_bridge_return_gate import (
+    apply_cy_typeflow_return_gate_writes,
+    run_cy_typeflow_return_gate,
+)
+from .cy_bridge_return_gate import (
+    format_failure as _fragment_format_failure,
+)
+from .cy_bridge_type_mapping import (
     apply_cy_typeflow_local_variant_bootstrap,
     apply_cy_typeflow_missing_return_type_bootstrap,
     cy_hir_class_type_from_type_key,
     cy_hir_type_from_type_key,
     cy_hir_type_from_typeflow_type,
     single_inner,
-)
-from .cy_bridge_part_03 import (
-    apply_cy_typeflow_return_gate_writes,
-    run_cy_typeflow_return_gate,
-)
-from .cy_bridge_part_03 import (
-    format_failure as _fragment_format_failure,
 )
 
 format_failure = _fragment_format_failure

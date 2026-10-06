@@ -4988,3 +4988,14 @@ statement-inference 的 Host Protocol 与 `TypeInferrer` 命名 adapter 公共 D
 由 `628 modules / 197 findings` 恢复为 `628 modules / 0 findings`，全仓 strict 为 `1023 modules / 0 findings`；目标
 compileall、Ruff、BasedPyright `0/0/0`，
 结构回归 `15 passed / 16 subtests`。该批次仅增加文档，不改变 HIR 行为、metadata 或 MIR/LLVM ABI。
+
+### 2026-10-07 PRE-008 TypeFlow responsibility-name closure
+
+- Cy HIR adapter 的 10 个机械编号类已按 module/declaration/protocol/effect/statement/expression/call 职责命名；Cy bridge
+  的 3 个编号模块已按 return-analysis/type-mapping/return-gate 职责命名。公开 facade、patch seam 与 HIR/TypeFlow 行为保持不变。
+- 新增结构门禁，禁止 `cy_hir_adapter_part_*.py`、`cy_bridge_part_*.py` 回流，并验证职责模块不反向导入 facade。
+- `engine_summary_effects.py` 最后 5 条跨 owner `self` 调用改为显式 typed callable contract；方法图为
+  `2,572 methods / 13 edges / 0 recursive SCC / 0 cross-owner edges / 119 unresolved calls`。
+- 验证：compileall、Ruff、BasedPyright `0/0/0`；adapter/bridge `210 passed`，TypeFlow 组合回归
+  `2,341 passed / 383 subtests`，完整 TypeFlow 分片 `2,391 passed / 587 subtests`；全仓 coding-standard strict
+  `1,025 modules / 0 findings`。该批不改变 semantic HIR、MIR/LLVM、zero-cost EH、payload ownership 或 LLJIT/native ABI。

@@ -1,4 +1,4 @@
-"""cy_bridge 的第 1 个函数职责分片。"""
+"""审计 Cy semantic HIR 返回路径并收集 TypeFlow bootstrap 输入。"""
 
 from __future__ import annotations
 

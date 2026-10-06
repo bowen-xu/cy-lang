@@ -1,4 +1,4 @@
-"""CyHIRAdapter 的第 4 个有界职责分片。"""
+"""适配 Cy HIR 声明 effect 与返回值来源路径。"""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ if TYPE_CHECKING:
     )
 else:
     _CyHIRAdapterHost = object
-__all__: list[str] = ["CyHIRAdapterPart04"]
+__all__: list[str] = ["CyHIRReturnEffectAdapter"]
 
 from typeflow.adapters.hir import UnsupportedHIRNode
 from typeflow.adapters.metadata import (
@@ -22,7 +22,7 @@ from typeflow.functions import EffectSet
 
 
 # 仅静态继承 host contract
-class CyHIRAdapterPart04(  # pyright: ignore[reportImplicitAbstractClass]
+class CyHIRReturnEffectAdapter(  # pyright: ignore[reportImplicitAbstractClass]
     _CyHIRAdapterHost
 ):
     """保留原协作类方法契约的内部实现分片。"""

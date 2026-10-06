@@ -1,4 +1,4 @@
-"""CyHIRAdapter 的第 2 个有界职责分片。"""
+"""将 Cy HIR 函数、类和构造字段声明适配为 TypeFlow 模型。"""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ else:
     _CyHIRAdapterHost = object
 
 
-__all__: list[str] = ["CyHIRAdapterPart02"]
+__all__: list[str] = ["CyHIRDeclarationAdapter"]
 
 from typeflow.adapters.cy_hir_context import cy
 from typeflow.adapters.hir import UnsupportedHIRNode
@@ -25,7 +25,7 @@ from typeflow.functions import FunctionDef, FunctionParam
 
 
 # 仅静态继承 host contract
-class CyHIRAdapterPart02(  # pyright: ignore[reportImplicitAbstractClass]
+class CyHIRDeclarationAdapter(  # pyright: ignore[reportImplicitAbstractClass]
     _CyHIRAdapterHost
 ):
     """保留原协作类方法契约的内部实现分片。"""

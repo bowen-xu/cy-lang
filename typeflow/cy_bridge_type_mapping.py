@@ -1,4 +1,4 @@
-"""cy_bridge 的第 2 个函数职责分片。"""
+"""将 TypeFlow 类型与 bootstrap 结果映射回 Cy semantic HIR。"""
 
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ from typeflow.engine_model import TypeFlowError
 from typeflow.reporting import analyze_semantic_hir_function_with_typeflow
 from typeflow.types import TypeKey, TypeKind, parse_type
 
-from .cy_bridge_part_01 import (
+from .cy_bridge_return_analysis import (
     cy_typeflow_bootstrap_functions,
     cy_typeflow_bootstrap_local_storage_type,
     cy_typeflow_builtin_exception_classes,

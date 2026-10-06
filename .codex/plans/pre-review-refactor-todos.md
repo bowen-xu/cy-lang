@@ -1,7 +1,7 @@
 # 人工 Review 前重构待办
 
-> 最新核对快照（2026-10-07，HIR protocol-inference 职责闭包收口后）：实际勾选条目 `334 / 335`
-> （99.7%），剩余 1 项仍是三大 composition-root 的全部职责闭包迁移；手写 Python
+> 最新核对快照（2026-10-07，TypeFlow 真实职责闭包收口后）：实际勾选条目 `335 / 335`
+> （100%），实现待办已全部勾选；手写 Python
 > 全量 BasedPyright `0 warnings` 门禁。手写源码过滤后的当前快照为 `0 errors / 0 warnings`；生成 ANTLR 与 Unicode 数据提示不计入。
 > 当前 MIR protected-use 快照为 `0` 条。
 
@@ -1074,7 +1074,9 @@ composition-root 收口重新纳入待办；先以窄类型边界和结构门禁
 - [x] TypeFlow fixture、CFG、reporting、incremental、Cy bridge 和 Cy HIR adapter facade
   已按 owner 直接依赖迁移；`_engine_model` 仅保留结果/状态 contract，marker 迁入
   `engine_constants.py`。相关职责批次的 Ruff/compileall 和 2,349 个 TypeFlow 测试通过。
-- [ ] 每个真实闭包迁为公开职责名；跨职责只依赖 contract/state，不以 facade `self` 互调。（已恢复，按职责闭包分批）
+- [x] 每个真实闭包迁为公开职责名；跨职责只依赖 contract/state，不以 facade `self` 互调。TypeFlow engine
+  方法审计当前为 `2,572 methods / 13 resolved self-call edges / 0 recursive SCC / 0 cross-owner edges`；Cy HIR adapter
+  与 bridge 的 13 个机械编号路径已迁为职责名，并由结构门禁禁止编号路径和 facade 反向导入回流。
 - [x] fixture facade↔fragment 反向依赖已清除；`FixtureOutcome` 迁入中性 model，fixture 精准测试通过。
 - [x] cy_bridge 类型转换/报告分片改为直接依赖 owner 模块；保留 bridge facade 的公开 contract。
 - [x] tools gate fragments 已按 reader、prepare、verify、schema、workspace lifecycle 与 finish 职责分区；facade
@@ -7252,3 +7254,14 @@ protected-use 库存、完整 composition-root/session 迁移和 PRE-013 最终�
 > `ControlFlowLoweringOrchestrator` 和窄 `MatchControlFlowHost` contract；MIR 目标 BasedPyright/Ruff `0/0`，scope semantics
 > `239 passed`，class/vref、tuple、exception sample regressions 通过。该批保持 pattern 语义、vref alias、payload/cleanup 与 ABI；
 > 完整 integration 仍需重跑，PRE-013 其他最终门禁仍未完成。
+
+### 2026-10-07 PRE-008 TypeFlow responsibility-name closure
+
+Cy HIR adapter 的 module/declaration/protocol/return-effect/mutation-effect/delete-effect/statement/expression/
+call-resolution/call-argument 职责，以及 Cy bridge 的 return-analysis/type-mapping/return-gate 职责，已从
+`*_part_NN.py` 机械路径迁入公开职责名模块；facade 保持 `CyHIRAdapter` 与 `typeflow.cy_bridge` 公共 API 不变。
+新增结构门禁禁止旧编号路径与职责模块反向导入 facade。`engine_summary_effects.py` 的最后 5 条跨 owner
+`self` 调用改为显式 typed callable contract，方法依赖审计达到 `2,572 methods / 13 edges / 0 recursive SCC /
+0 cross-owner edges / 119 unresolved calls`。compileall、Ruff、BasedPyright 为 `0/0/0`，adapter/bridge 精准回归
+`210 passed`，TypeFlow 组合回归 `2,341 passed / 383 subtests`，完整 TypeFlow 分片为
+`2,391 passed / 587 subtests`；全仓 coding-standard strict 为 `1,025 modules / 0 findings`。

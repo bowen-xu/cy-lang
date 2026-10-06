@@ -1,4 +1,4 @@
-"""CyHIRAdapter 的第 7 个有界职责分片。"""
+"""将 Cy HIR 语句、match 与局部函数适配为 TypeFlow 模型。"""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from typing import Protocol, cast
 
 from cyc.hir.nodes import HirMatchCase
 
-__all__: list[str] = ["CyHIRAdapterPart07"]
+__all__: list[str] = ["CyHIRStatementAdapter"]
 
 from typeflow.adapters.cy_hir_context import cy
 from typeflow.adapters.hir import UnsupportedHIRNode
@@ -39,7 +39,7 @@ from typeflow.model import (
 )
 
 
-class _CyHIRAdapterPart07Host(Protocol):
+class _CyHIRStatementAdapterHost(Protocol):
     """声明第 7 分片依赖的协作面，避免把组合根当作隐式类型。"""
 
     _local_function_scopes: list[frozenset[str]]
@@ -96,10 +96,10 @@ class _CyHIRAdapterPart07Host(Protocol):
     def _adapt_match_pattern(self, case: HirMatchCase) -> MatchPattern: ...
 
 
-class CyHIRAdapterPart07:
+class CyHIRStatementAdapter:
     """保留原协作类方法契约的内部实现分片。"""
 
-    def _adapt_return_field_spec(self: _CyHIRAdapterPart07Host, item: object) -> object:
+    def _adapt_return_field_spec(self: _CyHIRStatementAdapterHost, item: object) -> object:
         if isinstance(item, dict):
             result = dict(cast(dict[object, object], item))
             # 跨职责 host contract。
@@ -115,7 +115,7 @@ class CyHIRAdapterPart07:
         return str(item)
 
     def _adapt_global_writes(
-        self: _CyHIRAdapterPart07Host,
+        self: _CyHIRStatementAdapterHost,
         node: object,
         private_name: str = "_typeflow_global_writes",
         public_name: str = "global_writes",
@@ -151,7 +151,7 @@ class CyHIRAdapterPart07:
         return writes
 
     def _adapt_param_index(
-        self: _CyHIRAdapterPart07Host, node: object, param: object
+        self: _CyHIRStatementAdapterHost, node: object, param: object
     ) -> int:
         if isinstance(param, int):
             return param
@@ -164,7 +164,7 @@ class CyHIRAdapterPart07:
                     return index
         raise UnsupportedHIRNode(node)
 
-    def adapt_stmt(self: _CyHIRAdapterPart07Host, node: object) -> Stmt:
+    def adapt_stmt(self: _CyHIRStatementAdapterHost, node: object) -> Stmt:
         """提供 TypeFlow 的 adapt_stmt 操作。"""
         # 跨职责 host contract。
         compile_time_alias_kind = self._compile_time_alias_kind  # pyright: ignore[reportPrivateUsage]
@@ -254,7 +254,7 @@ class CyHIRAdapterPart07:
         raise UnsupportedHIRNode(node)
 
     def _adapt_match_case(
-        self: _CyHIRAdapterPart07Host, case: HirMatchCase
+        self: _CyHIRStatementAdapterHost, case: HirMatchCase
     ) -> MatchCase:
         # 跨职责 host contract。
         adapt_match_pattern = self._adapt_match_pattern  # pyright: ignore[reportPrivateUsage]
@@ -297,7 +297,7 @@ class CyHIRAdapterPart07:
         raise UnsupportedHIRNode(case)
 
     def _adapt_except_binding_annotation(
-        self: _CyHIRAdapterPart07Host, node: object, index: int
+        self: _CyHIRStatementAdapterHost, node: object, index: int
     ) -> str | None:
         if not isinstance(node, cy.HirTry):
             return None
@@ -311,7 +311,7 @@ class CyHIRAdapterPart07:
         return self.adapt_type(annotation)
 
     def _adapt_match_pattern(
-        self: _CyHIRAdapterPart07Host, case: HirMatchCase
+        self: _CyHIRStatementAdapterHost, case: HirMatchCase
     ) -> MatchPattern:
         # 跨职责 host contract。
         adapt_match_pattern = self._adapt_match_pattern  # pyright: ignore[reportPrivateUsage]
@@ -366,7 +366,7 @@ class CyHIRAdapterPart07:
         raise UnsupportedHIRNode(case)
 
     def adapt_stmts(
-        self: _CyHIRAdapterPart07Host, nodes: Sequence[object]
+        self: _CyHIRStatementAdapterHost, nodes: Sequence[object]
     ) -> list[Stmt]:
         """提供 TypeFlow 的 adapt_stmts 操作。"""
         # 跨职责 host contract。
@@ -387,7 +387,7 @@ class CyHIRAdapterPart07:
             _ = local_function_scopes.pop()
 
     def _adapt_local_function_expr(
-        self: _CyHIRAdapterPart07Host, node: object
+        self: _CyHIRStatementAdapterHost, node: object
     ) -> LocalFunctionExpr:
         if not isinstance(node, cy.HirFunction):
             raise UnsupportedHIRNode(node)

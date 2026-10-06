@@ -118,12 +118,16 @@ class SummaryEffectApplication(SummaryEffectBindingPhase):
         env: TypeEnv,
     ) -> TypeEnv:
         """应用 summary 的必删与可能删除 effects。"""
+        # 删除生命周期由 named-call owner 维护。
+        mark_region_deleted = (
+            # 跨职责只消费窄 callable contract。
+            self._mark_region_deleted  # pyright: ignore[reportPrivateUsage]
+        )
         current = env
         for index in sorted(summary.param_deletes):
             if index >= len(args):
                 continue
-            # 跨界
-            current = self._mark_region_deleted(args[index], current)  # pyright: ignore[reportPrivateUsage]
+            current = mark_region_deleted(args[index], current)
         for index in sorted(summary.maybe_param_deletes):
             if index >= len(args):
                 continue
@@ -221,6 +225,46 @@ class SummaryEffectApplication(SummaryEffectBindingPhase):
     ) -> TypeEnv:
         """应用一条嵌套 field-index-field summary 写入。"""
 
+        # 该流程只编排其他 owner 的窄 callable contract。
+        infer_expr = self.infer_expr
+        lookup_value_field_path = (
+            # 跨职责只消费窄 callable contract。
+            self._lookup_value_field_path  # pyright: ignore[reportPrivateUsage]
+        )
+        field_path_expr = (
+            # 跨职责只消费窄 callable contract。
+            self._field_path_expr  # pyright: ignore[reportPrivateUsage]
+        )
+        restore_static_container_fact = (
+            # 跨职责只消费窄 callable contract。
+            self._restore_static_container_fact  # pyright: ignore[reportPrivateUsage]
+        )
+        materialize_summary_return = (
+            # 跨职责只消费窄 callable contract。
+            self._materialize_summary_return  # pyright: ignore[reportPrivateUsage]
+        )
+        summary_effect_index_value = (
+            # 跨职责只消费窄 callable contract。
+            self._summary_effect_index_value  # pyright: ignore[reportPrivateUsage]
+        )
+        summary_effect_index_is_unknown = (
+            # 跨职责只消费窄 callable contract。
+            self._summary_effect_index_is_unknown  # pyright: ignore[reportPrivateUsage]
+        )
+        update_unknown_index_field_facts = (
+            self
+            # 跨职责只消费窄 callable contract。
+            ._maybe_update_unknown_index_field_static_facts  # pyright: ignore[reportPrivateUsage]
+        )
+        existing_static_index_fact = (
+            # 跨职责只消费窄 callable contract。
+            self._existing_static_index_fact  # pyright: ignore[reportPrivateUsage]
+        )
+        assign_value_field_path = (
+            # 跨职责只消费窄 callable contract。
+            self._assign_value_field_path  # pyright: ignore[reportPrivateUsage]
+        )
+
         if index >= len(args) or not container_path or not field_path:
             return env
         if not maybe:
@@ -234,62 +278,37 @@ class SummaryEffectApplication(SummaryEffectBindingPhase):
                 return env
 
         receiver_expr = arg_exprs[index] if index < len(arg_exprs) else Literal(None)
-        receiver = self.infer_expr(receiver_expr, delete_lookup_env)
-        # 跨界
-        container = self._lookup_value_field_path(  # pyright: ignore[reportPrivateUsage]
-            receiver, container_path, delete_lookup_env
-        )
+        receiver = infer_expr(receiver_expr, delete_lookup_env)
+        container = lookup_value_field_path(receiver, container_path, delete_lookup_env)
         if container is None:
             return env
-        # 跨界
-        container_expr = self._field_path_expr(  # pyright: ignore[reportPrivateUsage]
-            receiver_expr, container_path
-        )
-        # 跨界
-        current = self._restore_static_container_fact(  # pyright: ignore[reportPrivateUsage]
-            container_expr, container, env
-        )
-        # 跨界
-        materialized = self._materialize_summary_return(  # pyright: ignore[reportPrivateUsage]
+        container_expr = field_path_expr(receiver_expr, container_path)
+        current = restore_static_container_fact(container_expr, container, env)
+        materialized = materialize_summary_return(
             value,
             summary.key,
             args,
             env=current,
             materialization_site=materialization_site,
         )
-        # 跨界
-        index_fact = self._summary_effect_index_value(  # pyright: ignore[reportPrivateUsage]
-            summary, index_value, args
-        )
-        # 跨界
-        if self._summary_effect_index_is_unknown(index_fact):  # pyright: ignore[reportPrivateUsage]
-            # 跨界
-            return self._maybe_update_unknown_index_field_static_facts(  # pyright: ignore[reportPrivateUsage]
+        index_fact = summary_effect_index_value(summary, index_value, args)
+        if summary_effect_index_is_unknown(index_fact):
+            return update_unknown_index_field_facts(
                 container,
                 field_path,
                 materialized,
                 current,
                 lookup_env=delete_lookup_env,
             )
-        # 跨界
-        owner = self._existing_static_index_fact(  # pyright: ignore[reportPrivateUsage]
-            container, index_fact
-        )
+        owner = existing_static_index_fact(container, index_fact)
         if owner is None:
             return current
         if not maybe:
-            # 跨界
-            return self._assign_value_field_path(  # pyright: ignore[reportPrivateUsage]
-                owner, field_path, materialized, current
-            )
-        # 跨界
-        existing = self._lookup_value_field_path(  # pyright: ignore[reportPrivateUsage]
-            owner, field_path, delete_lookup_env
-        )
+            return assign_value_field_path(owner, field_path, materialized, current)
+        existing = lookup_value_field_path(owner, field_path, delete_lookup_env)
         if existing is None:
             return current
-        # 跨界
-        return self._assign_value_field_path(  # pyright: ignore[reportPrivateUsage]
+        return assign_value_field_path(
             owner,
             field_path,
             existing.join(materialized, max_members=self.max_variant_members),
