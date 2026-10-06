@@ -222,11 +222,16 @@ def _audit_all_imports(
         if source is None or source.role != _IMPLEMENTATION_ROLE:
             continue
         tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        type_checking_import_lines = _type_checking_import_lines(tree)
         for node in ast.walk(tree):
             imported = _import_target(node)
             if imported is None:
                 continue
             target_name, line = imported
+            if line in type_checking_import_lines:
+                # Type-only contracts may name the composition root without creating
+                # a runtime feature dependency or service-locator edge.
+                continue
             target = owners.get(target_name)
             if target is None or target.stage != source.stage:
                 continue
@@ -250,6 +255,23 @@ def _audit_all_imports(
                     )
                 )
     return tuple(findings)
+
+
+def _type_checking_import_lines(tree: ast.AST) -> set[int]:
+    """返回 ``if TYPE_CHECKING`` 分支中的 import 行号。"""
+
+    lines: set[int] = set()
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.If):
+            continue
+        test = node.test
+        is_type_checking = isinstance(test, ast.Name) and test.id == "TYPE_CHECKING"
+        if not is_type_checking:
+            continue
+        for child in ast.walk(node):
+            if isinstance(child, (ast.Import, ast.ImportFrom)):
+                lines.add(child.lineno)
+    return lines
 
 
 def _import_target(node: ast.AST) -> tuple[str, int] | None:

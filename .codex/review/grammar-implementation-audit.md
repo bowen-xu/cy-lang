@@ -52,6 +52,12 @@
   MIR dependency/EH/function/callable 精准回归为 `368 passed / 89 subtests`；完整 MirLowerer feature-lowerer/session facade
   迁移仍保留为待办。
 
+### 2026-10-06 PRE-007 feature ownership gate repair
+
+- `cyc.mir.lowering_collaborators` 已登记为 composition-root 装配模块；审计器对 `if TYPE_CHECKING` 中仅用于静态 contract 的
+  root import 做显式豁免，仍禁止运行时 feature implementation 反向导入 facade。
+- ownership 单测 `2 passed`，实际 audit `findings=[]`；不改变运行时 import 图或 lowering 行为。
+
 ### 2026-10-06 PRE-002 dict-view values host contract
 
 - `cyc/mir/dict_view_values.py` 的 19 条 protected-use 诊断均对应既有 `DictViewValueLoweringHost` 窄 contract，已逐处

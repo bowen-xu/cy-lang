@@ -13,6 +13,7 @@
     "cyc.mir.functions",
     "cyc.mir.index_loops",
     "cyc.mir.loops",
+    "cyc.mir.lowering_collaborators",
     "cyc.mir.variants",
     "cyc.mir.exceptions"
   ],
