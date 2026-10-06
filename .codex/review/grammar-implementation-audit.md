@@ -29,6 +29,14 @@
 - 目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings`，MIR dependency/EH 精准回归保持 `233 passed / 16 subtests`，
   手写源码全仓过滤快照保持 `0 errors / 1200 warnings`。
 
+### 2026-10-06 PRE-002 dict-view host contract
+
+- `cyc/mir/dict_views.py` 的 89 条 protected-use 诊断均对应既有 `_DictViewHost` 窄 contract，已逐处添加带中文原因的
+  行级 `reportPrivateUsage` 例外；没有改变 dict-view storage、index-loop CFG、membership/element projection、cleanup、
+  callable metadata、ownership 或 MIR ABI。
+- 目标 compileall、Ruff、BasedPyright 均通过，MIR dependency/EH 精准回归保持 `233 passed / 16 subtests`；手写源码过滤后的
+  protected-use 快照由 `1200` 降至 `1111`。完整 MirLowerer feature-lowerer/session facade 与最终 PRE-013 长测仍保留为待办。
+
 ### 2026-10-06 PRE-002 dict-view values host contract
 
 - `cyc/mir/dict_view_values.py` 的 19 条 protected-use 诊断均对应既有 `DictViewValueLoweringHost` 窄 contract，已逐处

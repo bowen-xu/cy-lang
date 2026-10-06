@@ -31,6 +31,11 @@
   `MirLoweringCollaborators` 读取的只读派生属性，root 初始化不再持有可替换 alias。目标 compileall、Ruff、BasedPyright
   `0 errors / 0 warnings`，MIR dependency/EH 精准回归保持 `233 passed / 16 subtests`，全仓手写源码过滤快照保持
   `0 errors / 1200 warnings`。
+- 2026-10-06 dict-view host contract batch：`cyc/mir/dict_views.py` 的 89 条 `reportPrivateUsage` 已按既有
+  `_DictViewHost` 窄 contract 逐处收口为带中文原因的行级 ignore；没有改变 dict-view storage、index-loop CFG、membership/
+  element projection、cleanup、callable metadata、ownership 或 MIR ABI。目标 compileall、Ruff、BasedPyright 均通过，MIR
+  dependency/EH 精准回归保持 `233 passed / 16 subtests`；手写源码过滤后的 protected-use 快照由 `1200` 降至 `1111`，仍未
+  宣称完成 MirLowerer feature-lowerer/session facade 或最终 PRE-013 长测。
 - 2026-10-06 dict-view values contract batch：`cyc/mir/dict_view_values.py` 的 19 条 `reportPrivateUsage` 已按窄
   host contract 逐处收口为行级 ignore；compileall、Ruff、BasedPyright 目标检查通过，MIR dependency/EH 精准回归
   `158 passed / 11 subtests`。手写源码过滤后的 BasedPyright warning 快照由 `1593` 降至 `1574`，仍未宣称全仓
