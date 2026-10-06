@@ -14,17 +14,20 @@ from cyc.hir.nodes import (
     HirCall,
     HirClass,
     HirCrefType,
+    HirDictType,
     HirExpression,
     HirFunction,
     HirGenericClassConsExpr,
     HirGenericClassType,
     HirGenericParam,
+    HirListType,
     HirModule,
     HirNewExpr,
     HirNode,
     HirParam,
     HirProtocol,
     HirRaise,
+    HirSetType,
     HirSubscript,
     HirTupleType,
     HirType,
@@ -36,7 +39,10 @@ from cyc.hir.nodes import (
     HirVariantType,
     PrimitiveKind,
 )
-from cyc.hir.semantic_analysis.builtin_calls import BuiltinCallInferenceMixin
+from cyc.hir.semantic_analysis.builtin_call_orchestration import (
+    BuiltinCallAnalyzer,
+    BuiltinCallHost,
+)
 from cyc.hir.semantic_analysis.call_expressions import CallExpressionInferenceMixin
 from cyc.hir.semantic_analysis.call_generic_classes import (
     CallGenericClassResolutionMixin,
@@ -91,7 +97,6 @@ class TypeInferError(CandidateMismatch):
 class TypeInferrer(
     TypeInferenceStateFacade,
     TypeInferenceModuleSessionFacade,
-    BuiltinCallInferenceMixin,
     CallExpressionInferenceMixin,
     CallInferenceMixin,
     ClassInferenceMixin,
@@ -125,12 +130,16 @@ class TypeInferrer(
     _COMPARE_RESULT: ClassVar[PrimitiveKind] = PrimitiveKind.BOOL
     _semantic_session: TypeInferenceSemanticSession
     _type_check_analyzer: TypeCheckAnalyzer
+    _builtin_call_analyzer: BuiltinCallAnalyzer
 
     def __init__(self) -> None:
         self._semantic_session = TypeInferenceSemanticSession(self)
         self._type_error_cls: type[Exception] = TypeInferError
         self._type_check_analyzer = TypeCheckAnalyzer(
             cast(TypeCheckHost, cast(object, self))
+        )
+        self._builtin_call_analyzer = BuiltinCallAnalyzer(
+            cast(BuiltinCallHost, cast(object, self))
         )
 
     @property
@@ -441,6 +450,125 @@ class TypeInferrer(
         """为 type-check analyzer 提供 generic class 类型解析。"""
 
         return CallGenericClassResolutionMixin._resolve_generic_class_type(self, typ)
+
+    def builtin_grounding(self) -> GroundingSpace:
+        """返回 builtin call analyzer 使用的 grounding。"""
+
+        return self._grounding
+
+    def builtin_error_cls(self) -> type[Exception]:
+        """返回 builtin call analyzer 的异常类。"""
+
+        return self._type_error_cls
+
+    def builtin_resolve_type(self, typ: HirType | None) -> HirType | None:
+        """为 builtin call analyzer 解析类型。"""
+
+        return self._type_check_analyzer.resolve_type(typ)
+
+    def builtin_check_assignable(self, declared: HirType, inferred: HirType) -> None:
+        """为 builtin call analyzer 检查赋值性。"""
+
+        self._type_check_analyzer.check_assignable(declared, inferred)
+
+    def builtin_check_hashable_runtime_type(self, typ: HirType, role: str) -> None:
+        """为 builtin call analyzer 检查 hashable 类型。"""
+
+        self._type_check_analyzer.check_hashable_runtime_type(typ, role)
+
+    def builtin_check_tuple_membership_comparable(
+        self, value_type: HirType, tuple_type: HirTupleType
+    ) -> None:
+        """为 builtin call analyzer 检查 tuple membership。"""
+
+        self._check_tuple_membership_comparable(value_type, tuple_type)
+
+    def builtin_coerce_cref_rvalue(
+        self, expr: HirExpression, expected_type: HirType | None = None
+    ) -> HirExpression:
+        """为 builtin call analyzer 转换 cref rvalue。"""
+
+        return self._coerce_cref_rvalue(expr, expected_type)
+
+    def builtin_coerce_storage_value(
+        self, expr: HirExpression, expected_type: HirType
+    ) -> HirExpression:
+        """为 builtin call analyzer 转换 storage value。"""
+
+        return self._coerce_storage_value(expr, expected_type)
+
+    def builtin_array_iterator_type(self, typ: HirArrayType) -> HirUnresolvedType:
+        """返回 array iterator 类型。"""
+
+        return self._array_iterator_type(typ)
+
+    def builtin_dict_iterator_type(self, typ: HirDictType) -> HirUnresolvedType:
+        """返回 dict iterator 类型。"""
+
+        return self._dict_iterator_type(typ)
+
+    def builtin_dict_view_iterator_type(self, typ: HirUnresolvedType) -> HirUnresolvedType:
+        """返回 dict-view iterator 类型。"""
+
+        return self._dict_view_iterator_type(typ)
+
+    def builtin_dict_view_type(
+        self, typ: HirDictType, view_name: str
+    ) -> HirUnresolvedType:
+        """返回 dict view 类型。"""
+
+        return self._dict_view_type(typ, view_name)
+
+    def builtin_list_iterator_type(self, typ: HirListType) -> HirUnresolvedType:
+        """返回 list iterator 类型。"""
+
+        return self._list_iterator_type(typ)
+
+    def builtin_set_iterator_type(self, typ: HirSetType) -> HirUnresolvedType:
+        """返回 set iterator 类型。"""
+
+        return self._set_iterator_type(typ)
+
+    def builtin_tuple_iterator_type(self, typ: HirTupleType) -> HirUnresolvedType:
+        """返回 tuple iterator 类型。"""
+
+        return self._tuple_iterator_type(typ)
+
+    def builtin_is_dict_view_type(self, typ: HirType | None) -> bool:
+        """判断类型是否为 dict view。"""
+
+        return self._is_dict_view_type(typ)
+
+    def builtin_is_supported_for_iterable_type(self, typ: HirType) -> bool:
+        """判断类型是否支持 builtin iterable。"""
+
+        return self._is_supported_for_iterable_type(typ)
+
+    def builtin_iterator_protocol_methods(
+        self, typ: HirType
+    ) -> tuple[HirFunction, HirFunction] | None:
+        """返回 iterator protocol 方法。"""
+
+        return self._iterator_protocol_methods(typ)
+
+    def builtin_sequence_protocol_methods(
+        self, typ: HirType
+    ) -> tuple[HirFunction, HirFunction] | None:
+        """返回 sequence protocol 方法。"""
+
+        return self._sequence_protocol_methods(typ)
+
+    @override
+    def _infer_builtin_name_call(self, expr: HirCall) -> bool:
+        """兼容入口：委托 builtin 名称调用推断。"""
+
+        return self._builtin_call_analyzer.infer_builtin_name_call(expr)
+
+    @override
+    def _infer_builtin_attr_call(self, expr: HirCall) -> bool:
+        """兼容入口：委托 builtin 属性调用推断。"""
+
+        return self._builtin_call_analyzer.infer_builtin_attr_call(expr)
 
     @overload
     def _resolve_type(self, typ: HirType) -> HirType: ...

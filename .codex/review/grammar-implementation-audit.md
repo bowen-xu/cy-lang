@@ -5318,3 +5318,8 @@ mixin 迁移，不影响已验证的 grammar/HIR/MIR/LLVM 行为。
 generic class resolution 已由 `TypeCheckAnalyzer`/`TypeCheckHost` 组成独立职责闭包，root 不再直接继承 `TypeCheckSupportMixin`。
 结构回归 `65 passed / 103 subtests`，ref/scope integration `513 passed`，目标静态检查 `0/0/0`；该批保持 HIR 类型推断行为与
 后续 MIR/LLVM 边界不变。
+
+2026-10-06 PRE-004 TypeInferrer builtin-call responsibility closure：builtin name/attribute、iterator/container method、primitive
+method 与 alloc/dealloc 推断已由 `BuiltinCallAnalyzer`/`BuiltinCallHost` 组成独立职责闭包，root 不再直接继承
+`BuiltinCallInferenceMixin`。结构与语义回归合计 `578 passed / 103 subtests`，目标静态检查 `0/0/0`；保持 builtin HIR 类型、cref
+ownership 与后续 MIR lowering metadata 不变。

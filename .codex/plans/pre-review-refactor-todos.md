@@ -1,6 +1,6 @@
 # 人工 Review 前重构待办
 
-> 最新核对快照（2026-10-06，TypeInferrer type-check responsibility closure 批次收口后）：实际勾选条目 `320 / 321`
+> 最新核对快照（2026-10-06，TypeInferrer builtin-call responsibility closure 批次收口后）：实际勾选条目 `321 / 322`
 > （99.7%），剩余 1 项仍是三大 composition-root 的全部职责闭包迁移；手写 Python
 > 全量 BasedPyright `0 warnings` 门禁。手写源码过滤后的当前快照为 `0 errors / 0 warnings`；生成 ANTLR 与 Unicode 数据提示不计入。
 > 当前 MIR protected-use 快照为 `0` 条。
@@ -794,6 +794,10 @@ composition-root 收口重新纳入待办；先以窄类型边界和结构门禁
   `TypeCheckSupportMixin`，仅保留 typed adapter 与旧私有入口兼容层。目标 compileall、Ruff、BasedPyright 为 `0/0/0`，
   HIR 结构回归 `65 passed / 103 subtests`，ref/scope integration `513 passed`；类型解析、assignability、callable ABI、
   runtime shape 与 generic-class resolution 行为保持不变。
+- [x] `TypeInferrer` builtin-call responsibility closure 已迁入 `BuiltinCallAnalyzer` 与显式 `BuiltinCallHost`；root 不再直接继承
+  `BuiltinCallInferenceMixin`，只保留 builtin name/attribute dispatch adapter。目标 compileall、Ruff、BasedPyright 为 `0/0/0`，
+  HIR 结构与语义回归合计 `578 passed / 103 subtests`；len、iter、range、container method、primitive method 与 alloc/dealloc
+  推断行为保持不变。
 - [x] TypeFlow report universe 已改为沿入口 HIR 的已解析 import 图遍历，不再从混合编译缓存吸收不可达模块；共享 cache 隔离回归已补齐。（后续 TypeFlow 收敛已恢复）
 - [x] `MirLowerer` 已改为统一 lowering session/state + feature collaborator bundle；root 实例只保存 `_session`，module/function/analysis/callable/loop/exception/cleanup 与 19 个 collaborators 均有单一 owner。剩余兼容 mixin 的公开职责闭包迁移由 PRE-004 相邻未完成项单独覆盖。
 - [x] `MirLoweringCollaborators` 已集中拥有 18 个 lowering orchestrator；`MirLowerer` 仅装配显式 host view 并保留兼容 dispatch alias，结构回归 `30 passed / 34 subtests`。

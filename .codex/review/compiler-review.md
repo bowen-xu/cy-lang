@@ -4913,3 +4913,8 @@ integration 通过 `145 passed / 174 subtests`；`PYTHONPATH=lljit/src python -m
 class resolution 闭包；`TypeInferrer` 已移除 `TypeCheckSupportMixin` 直接 MRO，仅保留 typed adapter。结构回归 `65 passed /
 103 subtests`、ref/scope integration `513 passed`，目标 Ruff/compileall/BasedPyright 为 `0/0/0`；不改变类型推断顺序、
 异常诊断、callable specialization 或 ABI 行为。
+
+2026-10-06 PRE-004 TypeInferrer builtin-call responsibility closure：新增 `builtin_call_orchestration.py`，由
+`BuiltinCallAnalyzer` 在显式 `BuiltinCallHost` 上拥有 builtin name/attribute、iterator、container method、primitive method
+与 alloc/dealloc 推断闭包；`TypeInferrer` 已移除 `BuiltinCallInferenceMixin` 直接 MRO。结构与语义回归合计 `578 passed /
+103 subtests`，目标 Ruff/compileall/BasedPyright 为 `0/0/0`；不改变 builtin 类型推断、cref ownership 或 HIR ABI metadata。
