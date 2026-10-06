@@ -1,8 +1,14 @@
 # 人工 Review 前重构待办
 
-> 最新核对快照（2026-10-06，reflection root 与 residual static contract 收口后）：实际勾选条目 `309 / 314`
-> （98.4%），剩余 5 项仍是 `cyc/` 签名/Unknown、MirLowerer 完整 session、composition-root facade、职责闭包边界和
-> 手写 Python 全量 BasedPyright 门禁。手写 codegen 当前为 `0 errors / 0 warnings`；生成 Unicode 数据的两条提示不计入。
+> 最新核对快照（2026-10-06，array iterator host contract 收口后）：实际勾选条目 `314 / 318`
+> （98.7%），剩余 4 项仍是 MirLowerer 完整 session、composition-root facade、职责闭包边界和手写 Python
+> 全量 BasedPyright `0 warnings` 门禁。手写源码过滤后的当前快照为 `0 errors / 1200 warnings`，全部为
+> `reportPrivateUsage`；生成 Unicode 数据提示不计入。
+
+> 2026-10-06 array iterator host contract batch：`cyc/mir/array_iterator_loops.py` 的 52 条
+> `reportPrivateUsage` 已按既有 array-iterator host contract 逐处收口为带中文原因的行级 ignore；array iterator CFG、
+> cleanup、callable metadata、ownership 和 ABI 均未改写。目标 compileall、Ruff、BasedPyright 通过，MIR dependency/
+> EH 精准回归 `232 passed / 16 subtests`；手写源码过滤后的 BasedPyright warning 快照由 `1252` 降至 `1200`。
 
 > 2026-10-06 MIR override contract micro-batch：为 dict-view iterator/value、array allocation、list index loop、loop
 > orchestration 与 exception host stub 补齐缺失的 `@override` 声明；目标 compileall、Ruff 通过，目标 BasedPyright 保持

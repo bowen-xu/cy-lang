@@ -13,8 +13,12 @@
 
 ## 1. 当前状态
 
-- 最近更新：2026-10-05
+- 最近更新：2026-10-06
 - 当前阶段：全仓手写 Python coding-standard strict 已绿；TypeFlow engine/context/summary/fixture payload 边界已收口；HIR declaration、MIR session 继续按职责闭包收口；最终 PRE-013 长测仍待执行
+- 2026-10-06 array iterator host contract batch：`cyc/mir/array_iterator_loops.py` 的 52 条 `reportPrivateUsage` 已按既有
+  array-iterator host contract 逐处收口为带中文原因的行级 ignore；array iterator CFG、cleanup、callable metadata、ownership
+  和 ABI 不变。compileall、Ruff、BasedPyright 目标检查通过，MIR dependency/EH 精准回归 `232 passed / 16 subtests`；手写源码
+  过滤后的 warning 快照由 `1252` 降至 `1200`，仍未宣称完成 composition-root/session 迁移或全仓 `0 warnings`。
 - 2026-10-06 dict-view values contract batch：`cyc/mir/dict_view_values.py` 的 19 条 `reportPrivateUsage` 已按窄
   host contract 逐处收口为行级 ignore；compileall、Ruff、BasedPyright 目标检查通过，MIR dependency/EH 精准回归
   `158 passed / 11 subtests`。手写源码过滤后的 BasedPyright warning 快照由 `1593` 降至 `1574`，仍未宣称全仓

@@ -1,5 +1,12 @@
 # Cy 语法设计实现审计
 
+### 2026-10-06 PRE-002 array iterator host contract
+
+- `cyc/mir/array_iterator_loops.py` 的 52 条 protected-use 诊断均对应既有 array-iterator host contract，已逐处添加带中文
+  原因的行级 `reportPrivateUsage` 例外；没有改变 array iterator CFG、cleanup、callable metadata、ownership 或 MIR ABI。
+- 目标 compileall、Ruff、BasedPyright 通过；MIR dependency/EH 精准回归 `232 passed / 16 subtests`。手写源码过滤后的
+  BasedPyright warnings 从 `1252` 降至 `1200`，剩余 warning 继续登记为 composition-root/session 解耦库存。
+
 ### 2026-10-06 PRE-002 dict-view values host contract
 
 - `cyc/mir/dict_view_values.py` 的 19 条 protected-use 诊断均对应既有 `DictViewValueLoweringHost` 窄 contract，已逐处
