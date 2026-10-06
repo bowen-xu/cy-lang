@@ -1196,7 +1196,7 @@ PRE-010 误报为完成。compileall、Ruff、BasedPyright 0 errors，MIR EH `14
 - [x] `cyc/mir/tuple_membership.py` 剩余 2 条 protected-use 已补充窄 host contract 说明并清零；目标 BasedPyright/Ruff/compileall 与 lower/exception 精准回归通过。
 - [x] Python coding standard、dependency、feature-import policy 全绿。
 - [ ] 完整 `tests/unit` 单次全绿重跑：历史记录为 `4577 passed / 2151 subtests`，但本轮统一入口运行无输出后中止，不能作为当前最终证明。
-- [ ] 相关 integration：scope、ref、container、sequence、vref、exception、TypeFlow、constant evaluation；本轮已重新验证 MIR EH、container、sequence iterator、exception：`614 passed / 35 subtests`，其余仍待统一最终门禁。
+- [ ] 相关 integration：scope、ref、container、sequence、vref、exception、TypeFlow、constant evaluation；本轮已重新验证 MIR EH、container、sequence iterator、exception：`614 passed / 35 subtests`，TypeFlow unit 分片：`2388 passed / 587 subtests`，完整跨层组合仍待统一最终门禁。
 - [ ] callable storage、zero-cost EH、payload ownership、cleanup、copy/destroy/assignment/return 回归；本轮窄回归已覆盖部分路径，完整组合仍待最终门禁。
 - [ ] codegen EH、LLVM IR verifier、LLJIT/native C ABI 和 provider surface audit；`PYTHONPATH=lljit/src python -m pytest -q lljit/tests` 已通过 `242 passed`，但本轮 codegen/vref/native/LLJIT 组合仍因无中间输出在有限窗口后中止，统一最终门禁未完成。
 - [x] `PYTHONPATH=lljit/src python -m pytest -q lljit/tests`。

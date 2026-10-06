@@ -4857,6 +4857,11 @@ dict-view 批次之后重新运行 MIR EH、container、sequence iterator 与 ex
 以及 cleanup owner 已迁入 `MirCleanupLoweringState` 后 capability 测试仍读取旧 function-context 字段。测试契约已分别改为
 检查 fragment-only imports 与 session cleanup owner；MIR unit shard 通过 `292 passed / 247 subtests`。
 
+### 2026-10-06 TypeFlow unit shard verification
+
+按 `tests/unit/test_typeflow*.py` 分片运行，TypeFlow、Cy bridge、HIR adapter、fixture、lvalue/match/type-key 与 gate 测试通过
+`2388 passed / 587 subtests`；该结果补足 TypeFlow 行为回归证据，但不替代完整跨层 integration 和最终 ABI/LLJIT 门禁。
+
 ### 2026-10-06 PRE-013 ABI/LLJIT verification status
 
 `PYTHONPATH=lljit/src python -m pytest -q lljit/tests` 通过 `242 passed`。codegen EH、vref、native provider、callable ABI 与 LLJIT

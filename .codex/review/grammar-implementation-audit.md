@@ -5256,6 +5256,9 @@ subtests`。剩余 cleanup kernel 与完整 root session/collaborator 迁移继�
 2026-10-06 MIR unit shard verification：修正两处陈旧结构断言后，`tests/unit/test_mir_*.py` 通过 `292 passed / 247 subtests`；
 assignment import 门禁现在区分 orchestrator 组合边与 fragment 互导，cleanup capability 门禁改为验证 session-owned cleanup state。
 
+2026-10-06 TypeFlow unit shard verification：`tests/unit/test_typeflow*.py` 通过 `2388 passed / 587 subtests`，覆盖 TypeFlow、
+Cy bridge、HIR adapter、fixture、lvalue/match/type-key 与 gate；完整跨层 integration 与最终 ABI/LLJIT 门禁仍单独保留。
+
 2026-10-06 PRE-004 dict-view responsibility closure：`DictViewLoweringMixin` 已从 `MirLowerer` 直接 MRO 移除，
 `MirLoweringCollaborators.dict_view` 持有 `DictViewLoweringOrchestrator`；storage 初始化、source ownership、index/enumerate loop、
 key/value projection、items tuple materialization 与 callable metadata 均通过显式 host/kernel contract 转发。生产文件
