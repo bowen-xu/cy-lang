@@ -41,6 +41,7 @@
       "cyc/hir/semantic_analysis/class*.py"
     ],
     "variable": [
+      "cyc/hir/semantic_analysis/variable_inference_orchestration.py",
       "cyc/hir/semantic_analysis/variables.py",
       "cyc/mir/variables.py",
       "cyc/mir/assignment*.py",

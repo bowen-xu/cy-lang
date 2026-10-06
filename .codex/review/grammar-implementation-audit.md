@@ -5344,3 +5344,9 @@ iterator integration `62 passed`，container/scope integration `366 passed`。�
 pattern flow、binding 与 class-field 查询保留为显式 typed adapters。目标 compileall、Ruff、BasedPyright 为 `0/0/0`，feature ownership
 audit 无发现；ref-model/scope/class-assign 精准回归 `539 passed`。保持 pattern narrowing、flow merge、class-field lookup 与 HIR
 metadata 不变。
+
+2026-10-06 PRE-004 TypeInferrer variable-inference responsibility closure：变量声明、storage coercion、type-alias metadata 与
+destructor receiver 分析已由 `VariableInferenceAnalyzer`/`VariableInferenceHost` 组成独立职责闭包，root 不再直接继承
+`VariableInferenceMixin`；声明、ref 与 class-assignment 入口保留为显式 typed adapters。目标 compileall、Ruff、BasedPyright 为 `0/0/0`，
+feature ownership audit 无发现；声明/function-context/scope/class-assign/ref-model 精准回归 `556 passed`。保持 storage ownership、
+cleanup 与 HIR metadata 不变。
