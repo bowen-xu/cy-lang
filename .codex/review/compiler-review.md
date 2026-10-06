@@ -4838,6 +4838,12 @@ dict-view 批次之后重新运行 MIR EH、container、sequence iterator 与 ex
 统一 `tests/unit` 入口本轮运行超过有限观察窗口仍无进度输出，已中止并在计划中保持未完成；不把历史全量快照、未重新执行的 ABI/LLJIT
 和 provider 门禁当作当前最终证明。
 
+### 2026-10-06 PRE-002 deferred-scope audit
+
+本轮快速门禁中，`python_coding_standard_audit.py --scope all --strict` 通过，生成目录排除后的 `ruff check cyc typeflow tools`
+也通过；但直接运行 `basedpyright cyc typeflow tools` 得到 `1043 errors / 4635 warnings`，主要集中在此前暂缓的 `typeflow/`、
+`tools/` 以及生成目录。该快照已记录为未完成规范债务，不把局部 compiler scope 的绿灯扩展为全仓 BasedPyright 完成。
+
 ### 2026-10-06 PRE-004 facade dispatch gate
 
 新增 lower dependency AST 门禁，扫描 `MirLowerer` 自身定义的方法调用边：除 `_set_current_block` 这一状态切换边界外，不允许

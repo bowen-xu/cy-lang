@@ -5263,3 +5263,7 @@ session/state 和剩余兼容 mixin 迁移仍未完成。
 2026-10-06 PRE-013 verification status：dict-view 批次之后重新运行 MIR EH、container、sequence iterator 与 exception 集成回归，
 结果为 `614 passed / 35 subtests`。统一 `tests/unit` 入口本轮运行超过有限观察窗口仍无进度输出，已中止；历史全量快照和未重新执行
 的 ABI/LLJIT/provider 门禁不计为当前最终证明。
+
+2026-10-06 PRE-002 deferred-scope audit：coding-standard 全仓 strict 通过，生成目录排除后的 `ruff check cyc typeflow tools`
+通过；直接 `basedpyright cyc typeflow tools` 仍为 `1043 errors / 4635 warnings`，主要来自此前暂缓的 `typeflow/`、`tools/` 与生成
+目录。该结果保留为未完成规范债务，不将 compiler 专项 0 findings 误报为全仓类型门禁完成。
