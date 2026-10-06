@@ -5374,3 +5374,9 @@ session/collaborator 迁移和最终门禁。
 BasedPyright `0/0/0`，feature ownership audit `0 findings`，ref-model 回归 `274 passed`，vref 回归 `207 passed / 4 subtests`。该批次保持
 return/assignment 顺序、storage ownership、cleanup、HIR ABI 与 MIR/LLVM 边界不变；剩余记录项仍是完整 composition-root session/collaborator
 迁移和最终门禁。
+
+2026-10-07 PRE-004 TypeInferrer flow-inference responsibility closure：新增 `flow_inference_orchestration.py` 与显式
+`FlowInferenceHost`，branch/loop/try/reachability 与 flow-state 变换不再依赖 composition root 的直接 mixin MRO；
+statement、match 与 function 协作者仅通过命名 typed adapter 访问。compileall、Ruff、BasedPyright `0/0/0`，
+feature ownership audit `0 findings`，结构门禁 `12 passed / 16 subtests`，ref-model/vref 回归 `481 passed / 4 subtests`。
+该批次不改变 definite assignment、narrowing、exception branch、cleanup、payload ownership、HIR ABI 或 MIR/LLVM 边界。

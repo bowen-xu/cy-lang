@@ -87,8 +87,11 @@ from cyc.hir.semantic_analysis.expression_inference_orchestration import (
     ExpressionInferenceAnalyzer,
     ExpressionInferenceHost,
 )
-from cyc.hir.semantic_analysis.flow import FlowInferenceMixin
 from cyc.hir.semantic_analysis.flow_contract import FlowState
+from cyc.hir.semantic_analysis.flow_inference_orchestration import (
+    FlowInferenceAnalyzer,
+    FlowInferenceHost,
+)
 from cyc.hir.semantic_analysis.function_inference_orchestration import (
     FunctionInferenceAnalyzer,
     FunctionInferenceHost,
@@ -156,7 +159,6 @@ class TypeInferrer(
     TypeInferenceStateFacade,
     TypeInferenceModuleSessionFacade,
     CallExpressionInferenceMixin,
-    FlowInferenceMixin,
     ProtocolInferenceMixin,
     StatementInferenceHostContract,
     ABC,
@@ -190,6 +192,7 @@ class TypeInferrer(
     _match_flow_inference_analyzer: MatchFlowInferenceAnalyzer
     _variable_inference_analyzer: VariableInferenceAnalyzer
     _statement_inference_analyzer: StatementInferenceAnalyzer
+    _flow_inference_analyzer: FlowInferenceAnalyzer
 
     def __init__(self) -> None:
         self._semantic_session = TypeInferenceSemanticSession(self)
@@ -211,6 +214,9 @@ class TypeInferrer(
         )
         self._statement_inference_analyzer = StatementInferenceAnalyzer(
             cast(StatementInferenceHost, cast(object, self))
+        )
+        self._flow_inference_analyzer = FlowInferenceAnalyzer(
+            cast(FlowInferenceHost, cast(object, self))
         )
         self._class_inference_analyzer = ClassInferenceAnalyzer(
             cast(ClassInferenceHost, cast(object, self))
@@ -1041,7 +1047,6 @@ class TypeInferrer(
 
         return self._type_check_analyzer.resolve_type(typ)
 
-    @override
     def _infer_for_stmt(self, stmt: HirFor) -> None:
         """兼容入口：委托 loop inference analyzer。"""
 
@@ -1051,6 +1056,324 @@ class TypeInferrer(
         """兼容入口：委托 loop analyzer 判断 dict view。"""
 
         return self._loop_inference_analyzer.is_dict_view_type(typ)
+
+    # Flow-inference host contract.  Branch, loop and try state transitions
+    # stay inside the analyzer; the root only exposes named collaborators and
+    # compatibility entry points used by statement/match/function analyzers.
+    @property
+    def flow_inference_assigned(self) -> set[str]:
+        """返回 flow inference 的确定赋值集合。"""
+
+        return self._state.assigned
+
+    @flow_inference_assigned.setter
+    def flow_inference_assigned(self, value: set[str]) -> None:
+        """替换 flow inference 的确定赋值集合。"""
+
+        self._state.assigned = value
+
+    @property
+    def flow_inference_classes(self) -> dict[str, HirClass]:
+        """返回 flow inference 的 class 索引。"""
+
+        return self._module_session.classes
+
+    @flow_inference_classes.setter
+    def flow_inference_classes(self, value: dict[str, HirClass]) -> None:
+        """替换 flow inference 的 class 索引。"""
+
+        self._module_session.classes = value
+
+    @property
+    def flow_inference_deleted_refs(self) -> set[str]:
+        """返回 flow inference 的 deleted-ref 集合。"""
+
+        return self._state.deleted_refs
+
+    @flow_inference_deleted_refs.setter
+    def flow_inference_deleted_refs(self, value: set[str]) -> None:
+        """替换 flow inference 的 deleted-ref 集合。"""
+
+        self._state.deleted_refs = value
+
+    @property
+    def flow_inference_local_constructor_receivers(self) -> set[str]:
+        """返回 flow inference 的局部构造器析构 receiver。"""
+
+        return self._state.destructor_local_constructor_receivers
+
+    @flow_inference_local_constructor_receivers.setter
+    def flow_inference_local_constructor_receivers(self, value: set[str]) -> None:
+        """替换 flow inference 的局部构造器析构 receiver。"""
+
+        self._state.destructor_local_constructor_receivers = value
+
+    @property
+    def flow_inference_self_ref_receivers(self) -> set[str]:
+        """返回 flow inference 的 self-ref 析构 receiver。"""
+
+        return self._state.destructor_self_ref_receivers
+
+    @flow_inference_self_ref_receivers.setter
+    def flow_inference_self_ref_receivers(self, value: set[str]) -> None:
+        """替换 flow inference 的 self-ref 析构 receiver。"""
+
+        self._state.destructor_self_ref_receivers = value
+
+    @property
+    def flow_inference_except_depth(self) -> int:
+        """返回当前 except 嵌套深度。"""
+
+        return self._state.except_depth
+
+    @flow_inference_except_depth.setter
+    def flow_inference_except_depth(self, value: int) -> None:
+        """更新当前 except 嵌套深度。"""
+
+        self._state.except_depth = value
+
+    @property
+    def flow_inference_match_narrowing_stack(self) -> list[dict[str, HirType]]:
+        """返回 flow inference 的 narrowing 栈。"""
+
+        return self._state.match_narrowing_stack
+
+    @flow_inference_match_narrowing_stack.setter
+    def flow_inference_match_narrowing_stack(
+        self, value: list[dict[str, HirType]]
+    ) -> None:
+        """替换 flow inference 的 narrowing 栈。"""
+
+        self._state.match_narrowing_stack = value
+
+    def flow_inference_type_error_cls(self) -> type[Exception]:
+        """返回 flow inference 使用的类型错误类。"""
+
+        return self._type_error_cls
+
+    def flow_inference_check_assignable(
+        self, declared: HirType, inferred: HirType
+    ) -> None:
+        """为 flow inference 检查赋值兼容性。"""
+
+        self._type_check_analyzer.check_assignable(declared, inferred)
+
+    def flow_inference_binop_type(self, expr: HirBinOp) -> HirType:
+        """为 flow inference 推断二元表达式类型。"""
+
+        return self._expression_inference_analyzer.binop_type(expr)
+
+    def flow_inference_destructor_bound_names_in_match_case(
+        self, case: HirMatchCase
+    ) -> set[str]:
+        """返回 match case 中由析构分析关注的绑定名称。"""
+
+        return self._match_flow_inference_analyzer.destructor_bound_names_in_match_case(
+            case
+        )
+
+    def flow_inference_class_interface_target_has_surface(
+        self, interface_type: HirType
+    ) -> bool:
+        """判断 class interface 是否具有静态 method surface。"""
+
+        return ProtocolInferenceMixin._class_interface_target_has_surface(
+            self, interface_type
+        )
+
+    def flow_inference_class_satisfies_class_interface(
+        self, actual_type: HirType, interface_type: HirType
+    ) -> bool | None:
+        """判断 class 是否满足 class interface。"""
+
+        return self._class_satisfies_class_interface(actual_type, interface_type)
+
+    def flow_inference_class_satisfies_protocol(
+        self, cls_type: HirUnresolvedType, protocol_type: HirType
+    ) -> bool:
+        """判断 class 是否满足 protocol。"""
+
+        return self._class_satisfies_protocol(cls_type, protocol_type)
+
+    def flow_inference_infer_expr(self, expr: HirExpression) -> None:
+        """为 flow inference 推断表达式。"""
+
+        self._expression_inference_analyzer.infer_expr(expr)
+
+    def flow_inference_infer_for_stmt(self, stmt: HirFor) -> None:
+        """为 flow inference 推断 for 本体。"""
+
+        self._loop_inference_analyzer.infer_for_stmt(stmt)
+
+    def flow_inference_infer_stmt(self, stmt: HirStatement) -> None:
+        """为 flow inference 推断一条语句。"""
+
+        self._statement_inference_analyzer.infer_stmt(stmt)
+
+    def flow_inference_is_class_interface_type(
+        self, typ: HirType | None
+    ) -> bool:
+        """判断类型是否为 class interface。"""
+
+        return self._is_class_interface_type(typ)
+
+    def flow_inference_is_exception_class_name(self, name: str) -> bool:
+        """判断名称是否为异常 class。"""
+
+        return self._semantic_session.exception_analyzer.is_exception_class_name(name)
+
+    def flow_inference_is_none_type(self, typ: HirType) -> bool:
+        """判断类型是否为 None。"""
+
+        return self._is_none_type(typ)
+
+    def flow_inference_is_protocol_type(self, typ: HirType) -> bool:
+        """判断类型是否为 protocol。"""
+
+        return self._is_protocol_type(typ)
+
+    def flow_inference_is_subclass(self, cls_name: str, base_name: str) -> bool:
+        """判断 class 是否为指定基类的子类。"""
+
+        return self._is_subclass(cls_name, base_name)
+
+    def flow_inference_mark_match_pattern_bindings_assigned(
+        self, case: HirMatchCase
+    ) -> None:
+        """登记 match pattern bindings 的确定赋值事实。"""
+
+        self._match_flow_inference_analyzer.mark_match_pattern_bindings_assigned(case)
+
+    def flow_inference_match_can_fallthrough(self, stmt: HirMatch) -> bool:
+        """判断 match 是否可能 fallthrough。"""
+
+        return self._match_flow_inference_analyzer.match_can_fallthrough(stmt)
+
+    def flow_inference_match_case_is_statically_unreachable(
+        self, stmt: HirMatch, *, case: HirMatchCase
+    ) -> bool:
+        """判断 match case 是否静态不可达。"""
+
+        return self._match_flow_inference_analyzer.match_case_is_statically_unreachable(
+            stmt, case
+        )
+
+    def flow_inference_match_case_narrowed_type(
+        self, stmt: HirMatch, *, case: HirMatchCase
+    ) -> HirType | None:
+        """返回 match case 的 narrowed 类型。"""
+
+        return self._match_flow_inference_analyzer.match_case_narrowed_type(stmt, case)
+
+    def flow_inference_match_narrowed_expr_type(
+        self, expr: HirExpression
+    ) -> HirType | None:
+        """返回表达式的 match narrowing 类型。"""
+
+        return self._expression_form_analyzer.match_narrowed_expr_type(expr)
+
+    def flow_inference_push_match_case_narrowing(
+        self, stmt: HirMatch, case: HirMatchCase
+    ) -> None:
+        """压入 match case narrowing。"""
+
+        self._match_flow_inference_analyzer.push_match_case_narrowing(stmt, case)
+
+    def flow_inference_resolve_type(self, typ: HirType | None) -> HirType | None:
+        """为 flow inference 解析类型。"""
+
+        return self._type_check_analyzer.resolve_type(typ)
+
+    def _flow_snapshot(self) -> FlowState:
+        """兼容入口：保存当前 flow 状态。"""
+
+        return self._flow_inference_analyzer.flow_snapshot()
+
+    def _flow_restore(self, snapshot: FlowState) -> None:
+        """兼容入口：恢复 flow 状态。"""
+
+        self._flow_inference_analyzer.flow_restore(snapshot)
+
+    def _flow_intersection(self, snapshots: Sequence[FlowState]) -> FlowState:
+        """兼容入口：合并 flow 状态。"""
+
+        return self._flow_inference_analyzer.flow_intersection(snapshots)
+
+    def _infer_flow_body(self, body: list[HirStatement]) -> FlowState:
+        """兼容入口：推断 flow body。"""
+
+        return self._flow_inference_analyzer.infer_flow_body(body)
+
+    @override
+    def _infer_for_stmt_flow(self, stmt: HirFor) -> None:
+        """兼容入口：推断 for 控制流。"""
+
+        self._flow_inference_analyzer.infer_for_stmt_flow(stmt)
+
+    @override
+    def _infer_if_stmt(self, stmt: HirIf) -> None:
+        """兼容入口：推断 if 控制流。"""
+
+        self._flow_inference_analyzer.infer_if_stmt(stmt)
+
+    @override
+    def _infer_try_stmt(self, stmt: HirTry) -> None:
+        """兼容入口：推断 try 控制流。"""
+
+        self._flow_inference_analyzer.infer_try_stmt(stmt)
+
+    @override
+    def _infer_while_stmt(self, stmt: HirWhile) -> None:
+        """兼容入口：推断 while 控制流。"""
+
+        self._flow_inference_analyzer.infer_while_stmt(stmt)
+
+    def _block_can_fallthrough(self, body: list[HirStatement]) -> bool:
+        """兼容入口：判断语句块是否可能 fallthrough。"""
+
+        return self._flow_inference_analyzer.block_can_fallthrough(body)
+
+    def _stmt_stops_current_flow(self, stmt: HirStatement) -> bool:
+        """兼容入口：判断语句是否终止当前 flow。"""
+
+        return self._flow_inference_analyzer.stmt_stops_current_flow(stmt)
+
+    def _infer_predeclared_variant_unions(self, stmt: HirStatement) -> None:
+        """兼容入口：解析预声明 variant union。"""
+
+        self._flow_inference_analyzer.infer_predeclared_variant_unions(stmt)
+
+    def _isinstance_narrowed_type(
+        self,
+        subject_type: HirType | None,
+        target_type: HirType,
+        *,
+        truthy: bool = True,
+    ) -> HirType | None:
+        """兼容入口：计算 isinstance narrowing 类型。"""
+
+        return self._flow_inference_analyzer.isinstance_narrowed_type(
+            subject_type, target_type, truthy=truthy
+        )
+
+    def _check_except_exception_type(self, exc_type: str) -> None:
+        """兼容入口：校验 except 类型。"""
+
+        self._flow_inference_analyzer.check_except_exception_type(exc_type)
+
+    def _except_binding_inferred_type(
+        self, exc_type: str, except_decl: HirVarDecl
+    ) -> HirType:
+        """兼容入口：推导 except 绑定类型。"""
+
+        return self._flow_inference_analyzer.except_binding_inferred_type(
+            exc_type, except_decl
+        )
+
+    def _try_can_fallthrough(self, stmt: HirTry) -> bool:
+        """兼容入口：判断 try 是否可能 fallthrough。"""
+
+        return self._flow_inference_analyzer.try_can_fallthrough(stmt)
 
     # Match-flow host contract.  Pattern matching owns case narrowing and
     # branch-state joins; the root supplies expression/flow services and
@@ -1212,7 +1535,6 @@ class TypeInferrer(
 
         return self._match_flow_inference_analyzer.class_field_types(class_name)
 
-    @override
     def _match_case_is_statically_unreachable(
         self, stmt: HirMatch, case: HirMatchCase
     ) -> bool:
@@ -1222,13 +1544,11 @@ class TypeInferrer(
             stmt, case
         )
 
-    @override
     def _match_can_fallthrough(self, stmt: HirMatch) -> bool:
         """兼容入口：委托 match fallthrough 查询。"""
 
         return self._match_flow_inference_analyzer.match_can_fallthrough(stmt)
 
-    @override
     def _push_match_case_narrowing(
         self, stmt: HirMatch, case: HirMatchCase
     ) -> None:
@@ -1236,7 +1556,6 @@ class TypeInferrer(
 
         self._match_flow_inference_analyzer.push_match_case_narrowing(stmt, case)
 
-    @override
     def _match_case_narrowed_type(
         self, stmt: HirMatch, case: HirMatchCase
     ) -> HirType | None:
@@ -1246,7 +1565,6 @@ class TypeInferrer(
             stmt, case
         )
 
-    @override
     def _mark_match_pattern_bindings_assigned(self, case: HirMatchCase) -> None:
         """兼容入口：委托 match pattern binding 标记。"""
 
@@ -2304,7 +2622,6 @@ class TypeInferrer(
 
         return self._expression_inference_analyzer.unary_type(cast(HirUnaryOp, expr))
 
-    @override
     def _binop_type(self, expr: HirBinOp) -> HirType:
         """兼容入口：委托 expression inference 推断 binary 类型。"""
 
@@ -2630,7 +2947,6 @@ class TypeInferrer(
     def statement_inference_storage_type_context(self, typ: HirType) -> HirType:
         return self._storage_type_context(typ)
 
-    @override
     def _infer_stmt(self, stmt: HirStatement) -> None:
         """兼容入口：委托 statement inference 推断 statement。"""
 
@@ -2972,7 +3288,6 @@ class TypeInferrer(
 
         self._expression_form_analyzer.infer_set_literal(expr)
 
-    @override
     def _match_narrowed_expr_type(self, expr: HirExpression) -> HirType | None:
         """兼容入口：委托 expression-form analyzer 查询 narrowing。"""
 
@@ -3110,7 +3425,7 @@ class TypeInferrer(
         return self._type_check_analyzer.resolve_type(typ)
 
     @override
-    def _check_assignable(  # pyright: ignore[reportIncompatibleMethodOverride]  # Flow contract 将该入口声明为 callable 属性
+    def _check_assignable(
         self, declared: HirType, inferred: HirType
     ) -> None:
         """兼容入口：委托 type-check analyzer 检查赋值性。"""
@@ -3496,7 +3811,6 @@ class TypeInferrer(
 
         return self._semantic_session.exception_analyzer.is_exception_class(cls)
 
-    @override
     def _is_exception_class_name(self, cls_name: str) -> bool:
         """委托 session-owned exception analyzer 判断异常 class 名称。"""
 

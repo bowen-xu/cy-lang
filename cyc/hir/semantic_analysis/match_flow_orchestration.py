@@ -305,3 +305,8 @@ class MatchFlowInferenceAnalyzer(MatchFlowInferenceMixin):
         """登记 match pattern bindings。"""
 
         self._mark_match_pattern_bindings_assigned(case)
+
+    def destructor_bound_names_in_match_case(self, case: HirMatchCase) -> set[str]:
+        """返回 match case 中由析构分析关注的绑定名称。"""
+
+        return self._destructor_bound_names_in_match_case(case)

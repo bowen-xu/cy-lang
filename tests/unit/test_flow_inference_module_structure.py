@@ -9,6 +9,10 @@ from typing import Final, cast
 
 from cyc.hir.semantic_analysis.flow import FlowInferenceMixin
 from cyc.hir.semantic_analysis.flow_contract import FlowInferenceContext, FlowState
+from cyc.hir.semantic_analysis.flow_inference_orchestration import (
+    FlowInferenceAnalyzer,
+)
+from cyc.hir.semantic_analysis.type_inference import TypeInferrer
 from tools.compiler_dependency_audit import audit_compiler_dependencies
 
 __all__: list[str] = ["FlowInferenceModuleStructureTests", "FlowStateTests"]
@@ -181,6 +185,13 @@ class FlowInferenceModuleStructureTests(unittest.TestCase):
                 }
                 self.assertTrue(forbidden_calls.isdisjoint(names))
                 self.assertNotIn("Any", names)
+
+    def test_type_inferrer_uses_flow_inference_collaborator(
+        self: FlowInferenceModuleStructureTests,
+    ) -> None:
+        """TypeInferrer 通过显式 analyzer 访问 flow inference。"""
+        self.assertNotIn(FlowInferenceMixin, TypeInferrer.__mro__)
+        self.assertEqual("FlowInferenceAnalyzer", FlowInferenceAnalyzer.__name__)
 
 
 class FlowStateTests(unittest.TestCase):

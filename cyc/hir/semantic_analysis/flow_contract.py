@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Protocol, overload
 
@@ -21,15 +21,6 @@ from cyc.hir.statement_nodes import (
 from cyc.hir.type_nodes import HirType, HirUnresolvedType
 
 __all__: list[str] = ["FlowInferenceContext", "FlowState"]
-
-
-def _unimplemented_check_assignable(
-    _declared: HirType,
-    _inferred: HirType,
-) -> None:
-    """为仅供静态宿主继承的 contract 提供不可执行默认值。"""
-
-    raise NotImplementedError
 
 
 @dataclass(slots=True)
@@ -119,9 +110,11 @@ class FlowInferenceContext(Protocol):
         expr: HirBinOp,
     ) -> HirType: ...
 
-    _check_assignable: Callable[[HirType, HirType], None] = (
-        _unimplemented_check_assignable
-    )
+    def _check_assignable(
+        self: FlowInferenceContext,
+        declared: HirType,
+        inferred: HirType,
+    ) -> None: ...
 
     def _check_except_exception_type(
         self: FlowInferenceContext,

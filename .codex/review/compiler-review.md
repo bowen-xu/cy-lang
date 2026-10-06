@@ -4963,3 +4963,10 @@ destructor receiver 分析已由 `VariableInferenceAnalyzer`/`VariableInferenceH
 `VariableInferenceMixin`；声明、ref 与 class-assignment 入口保留为显式 typed adapters。目标 compileall、Ruff、BasedPyright 为 `0/0/0`，
 feature ownership audit 无发现；声明/function-context/scope/class-assign/ref-model 精准回归 `556 passed`。保持 storage ownership、
 cleanup 与 HIR metadata 不变。
+
+2026-10-07 PRE-004 TypeInferrer flow-inference responsibility closure：新增 `flow_inference_orchestration.py` 与显式
+`FlowInferenceHost`，将 branch/loop/try/reachability 与 flow-state 变换从 root MRO 中隔离；statement、match 与 function
+协作者仅经命名 typed adapter 访问，`TypeInferrer` 不再直接继承 `FlowInferenceMixin`。compileall、Ruff、
+BasedPyright `0/0/0`，feature ownership audit `0 findings`，结构门禁 `12 passed / 16 subtests`，ref-model/vref 回归
+`481 passed / 4 subtests`。该批次保持 definite assignment、narrowing、exception branch、cleanup、payload ownership、
+HIR ABI 与 MIR/LLVM 边界不变。

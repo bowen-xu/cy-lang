@@ -5,6 +5,7 @@
     "cyc.hir.semantic_analysis.calls",
     "cyc.hir.semantic_analysis.call_inference_orchestration",
     "cyc.hir.semantic_analysis.expression_inference_orchestration",
+    "cyc.hir.semantic_analysis.flow_inference_orchestration",
     "cyc.hir.semantic_analysis.statement_inference_orchestration",
     "cyc.mir.lower",
     "cyc.codegen.llvm_gen",
