@@ -7273,3 +7273,12 @@ call-resolution/call-argument 职责，以及 Cy bridge 的 return-analysis/type
 的 vref metadata 返回类型统一为 `VrefExtractTypeCheckMetadata`。手写 `cyc/typeflow/tools` 全量 BasedPyright 恢复为
 `0 errors / 0 warnings / 0 notes`，全仓 coding-standard strict 保持 `1,025 modules / 0 findings`，HIR/MIR/match/vref
 精准回归 `261 passed / 105 subtests`。
+
+### 2026-10-07 PRE-013 最终验收快照
+
+人工 Review 前重构清单已完成 `335 / 335`。最终当前树验证结果：`compileall` 通过；全部手写 Python 的 Ruff、
+BasedPyright 与 coding-standard strict 均为 0 findings/diagnostics；compiler dependency、feature dependency 与 feature
+ownership 审计均为 0 findings。完整 unit 通过 `4,607 passed / 2,151 subtests`，完整 integration 通过
+`1,738 passed / 213 subtests`。最终 ABI/native 窄组合通过 `1,165 passed / 92 subtests`，`lljit/tests` 通过
+`242 passed`。生成代码与 `lljit/` 子模块未修改；语言行为、公共 API、zero-cost EH、payload ownership、cleanup、
+MIR/LLVM ABI 和 LLJIT/native IR 边界保持不变。本快照取代本文件此前“最终门禁仍待完成”的过程状态描述。

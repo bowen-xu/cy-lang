@@ -5008,3 +5008,12 @@ compileall、Ruff、BasedPyright `0/0/0`，
   match binding 补齐两个 `@override`，host stub 使用权威 `VrefExtractTypeCheckMetadata`。
 - 过滤生成文件后的手写 `cyc/typeflow/tools` BasedPyright 为 `0 errors / 0 warnings / 0 notes`；coding-standard strict
   `1,025 modules / 0 findings`，HIR/MIR/match/vref 精准回归 `261 passed / 105 subtests`。
+
+### 2026-10-07 人工 Review 前重构最终验收
+
+当前分支的 `335 / 335` 项重构清单已闭合。全量手写源码 compileall、Ruff、BasedPyright、coding-standard、dependency、
+feature-import 与 ownership 门禁均通过；完整 unit 为 `4,607 passed / 2,151 subtests`（仅 1 条既有 collection warning），
+完整 integration 为 `1,738 passed / 213 subtests`。ABI/native 边界复核为 `1,165 passed / 92 subtests`，独立
+`lljit/tests` 为 `242 passed`。这些结果覆盖本轮职责闭包、TypeFlow adapter/bridge 重命名与最后静态装配修复；未发现
+语言行为、公共 API、MIR/LLVM ABI、zero-cost EH、payload ownership、cleanup 或 LLJIT/native IR 边界回归。生成代码与
+`lljit/` 子模块保持未修改状态。
