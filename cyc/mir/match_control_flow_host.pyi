@@ -18,6 +18,7 @@ from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.cleanup_contract import CleanupLoopInfo
 from cyc.mir.expression_contract import ExpressionLoweringResult
 from cyc.mir.ir import MirBasicBlock, MirFunction, MirVar
+from cyc.mir.match_pattern_contract import VrefExtractTypeCheckMetadata
 
 __all__: list[str] = ["MatchControlFlowHost"]
 
@@ -239,7 +240,7 @@ class MatchControlFlowHost:
     ) -> MirVar: ...
     def _vref_extract_type_check_meta(
         self, inner_type: HirType, class_type: HirUnresolvedType
-    ) -> dict[str, object]: ...
+    ) -> VrefExtractTypeCheckMetadata: ...
     def _class_match_needs_vref_runtime_type_check(
         self, subject_type: HirType, class_type: HirUnresolvedType
     ) -> bool: ...

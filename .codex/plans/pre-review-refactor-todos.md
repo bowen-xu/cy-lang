@@ -7265,3 +7265,11 @@ call-resolution/call-argument 职责，以及 Cy bridge 的 return-analysis/type
 0 cross-owner edges / 119 unresolved calls`。compileall、Ruff、BasedPyright 为 `0/0/0`，adapter/bridge 精准回归
 `210 passed`，TypeFlow 组合回归 `2,341 passed / 383 subtests`，完整 TypeFlow 分片为
 `2,391 passed / 587 subtests`；全仓 coding-standard strict 为 `1,025 modules / 0 findings`。
+
+### 2026-10-07 PRE-013 handwritten typing combination repair
+
+过滤生成文件后的全量 BasedPyright 组合检查发现并修复 1 error / 4 warnings：`TypeInferrer` 在全部 feature analyzer
+迁出后移除过期空 `ABC` 标记与工厂 ignore；match binding 两个 host override 补齐 `@override`；match control-flow host
+的 vref metadata 返回类型统一为 `VrefExtractTypeCheckMetadata`。手写 `cyc/typeflow/tools` 全量 BasedPyright 恢复为
+`0 errors / 0 warnings / 0 notes`，全仓 coding-standard strict 保持 `1,025 modules / 0 findings`，HIR/MIR/match/vref
+精准回归 `261 passed / 105 subtests`。

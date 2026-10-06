@@ -204,6 +204,7 @@ class MatchBindingLoweringMixin(MatchControlFlowHost):
         )
         self._var_map[bind_name] = alloc  # pyright: ignore[reportPrivateUsage]  # 窄 match-binding host contract
 
+    @override
     def _bind_match_tuple_case_value(
         self: _MatchBindingHost,
         stmt: HirMatch,
@@ -241,6 +242,7 @@ class MatchBindingLoweringMixin(MatchControlFlowHost):
         )
         self._var_map[bind_name] = alloc  # pyright: ignore[reportPrivateUsage]  # 窄 match-binding host contract
 
+    @override
     def _bind_match_class_case_value(
         self: _MatchBindingHost,
         subject_slot: MirVar,

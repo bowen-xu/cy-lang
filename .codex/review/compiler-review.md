@@ -4999,3 +4999,12 @@ compileall、Ruff、BasedPyright `0/0/0`，
 - 验证：compileall、Ruff、BasedPyright `0/0/0`；adapter/bridge `210 passed`，TypeFlow 组合回归
   `2,341 passed / 383 subtests`，完整 TypeFlow 分片 `2,391 passed / 587 subtests`；全仓 coding-standard strict
   `1,025 modules / 0 findings`。该批不改变 semantic HIR、MIR/LLVM、zero-cost EH、payload ownership 或 LLJIT/native ABI。
+
+### 2026-10-07 PRE-013 handwritten typing combination repair
+
+- 全量手写 BasedPyright 组合检查发现 `TypeInferrer` 空 `ABC` 标记、match binding implicit override 和 vref metadata
+  host 返回契约共 `1 error / 4 warnings`；均为静态装配残留，不涉及语言行为。
+- `TypeInferrer` 当前只组合 session/state facade 与显式 analyzers，已移除空 `ABC` 和构造工厂的过期 abstract ignore；
+  match binding 补齐两个 `@override`，host stub 使用权威 `VrefExtractTypeCheckMetadata`。
+- 过滤生成文件后的手写 `cyc/typeflow/tools` BasedPyright 为 `0 errors / 0 warnings / 0 notes`；coding-standard strict
+  `1,025 modules / 0 findings`，HIR/MIR/match/vref 精准回归 `261 passed / 105 subtests`。

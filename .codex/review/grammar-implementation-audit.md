@@ -3851,6 +3851,14 @@ LLJIT/native ABI。
 vref callable/tuple/array 探针的工作区和 IR evidence 容器；验证 BasedPyright `0 errors / 0 warnings`、Ruff/compileall 与精准回归
 `1 passed / 94 deselected / 29 subtests`，提交 `4315d4f2`。该变更只收窄工具边界，不改变 grammar、HIR/MIR/LLVM、zero-cost EH
 或 LLJIT/native ABI。
+
+### 2026-10-07 PRE-013 手写类型组合门禁修复
+
+过滤生成文件后的全量 BasedPyright 暴露的 `TypeInferrer` 空 `ABC`、match binding implicit override 与 vref metadata
+host 返回类型不一致已收口。`TypeInferrer` 的 analyzer/session 装配和公开 factory 保持不变；match control-flow 统一消费
+`VrefExtractTypeCheckMetadata`。手写 `cyc/typeflow/tools` BasedPyright 为 `0 errors / 0 warnings / 0 notes`，HIR/MIR/
+match/vref 精准回归 `261 passed / 105 subtests`；语法、HIR/MIR/LLVM、payload ownership 与 native ABI 未改变。
+
 2026-10-04 PRE-002 tools Fibonacci benchmark CLI typing：为 `compare_fibonacci_perf.py` 补齐命令行与 summary 的显式类型边界；
 验证 BasedPyright `0 errors / 0 warnings`、Ruff/compileall 和 Fibonacci 相关测试 `30 passed / 3 subtests`，提交 `af901a4f`。
 该变更只收窄工具边界，不改变 grammar、HIR/MIR/LLVM、zero-cost EH 或 LLJIT/native ABI。

@@ -37,8 +37,8 @@ def new_name_resolver() -> NameResolver:
 def new_type_inferrer() -> TypeInferrer:
     """构造完整的类型推断 root。
 
-    类型推断 root 与名称解析 root 一样由 feature fragments 组合，必须通过
-    显式工厂构造，避免调用方复制静态分析 workaround。
+    类型推断 root 由显式 analyzer/session 协作者组合；调用方通过该工厂保持
+    稳定构造入口，不直接了解内部装配顺序。
     """
 
-    return TypeInferrer()  # pyright: ignore[reportAbstractUsage] fragment root 提供完整实现
+    return TypeInferrer()
