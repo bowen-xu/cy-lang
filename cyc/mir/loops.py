@@ -164,17 +164,17 @@ class LoopLoweringMixin(
         """Lower for loop. Uses range intrinsic or iterator protocol."""
         self._for_depth += 1
         try:
-            enumerate_source_type = self._enumerate_source_type(stmt)
+            enumerate_source_type = self._enumerate_source_type(stmt)  # pyright: ignore[reportPrivateUsage]  # loop fragment 通过宿主契约调用共享 lowering 能力
             iterable_type = self._canonical_type(stmt.iterable.resolved_type)
 
-            if self._is_range_for(stmt):
-                self._lower_for_range(stmt)
+            if self._is_range_for(stmt):  # pyright: ignore[reportPrivateUsage]  # loop fragment 通过宿主契约调用共享 lowering 能力
+                self._lower_for_range(stmt)  # pyright: ignore[reportPrivateUsage]  # loop fragment 通过宿主契约调用共享 lowering 能力
             elif enumerate_source_type is not None:
-                self._lower_for_enumerate(stmt, enumerate_source_type)
+                self._lower_for_enumerate(stmt, enumerate_source_type)  # pyright: ignore[reportPrivateUsage]  # loop fragment 通过宿主契约调用共享 lowering 能力
             elif iterable_type is None:
-                self._lower_for_general(stmt)
+                self._lower_for_general(stmt)  # pyright: ignore[reportPrivateUsage]  # loop fragment 通过宿主契约调用共享 lowering 能力
             else:
-                self._lower_for_iterable(stmt, iterable_type)
+                self._lower_for_iterable(stmt, iterable_type)  # pyright: ignore[reportPrivateUsage]  # loop fragment 通过宿主契约调用共享 lowering 能力
         finally:
             self._for_depth -= 1
 
@@ -203,65 +203,65 @@ class LoopLoweringMixin(
         self: _LoopHost, stmt: HirFor, source_type: HirType
     ) -> None:
         if isinstance(source_type, HirListType):
-            self._lower_for_enumerate_list(stmt, source_type)
-        elif self._is_list_iterator_type(source_type):
-            self._lower_for_enumerate_list_iterator(stmt, source_type)
-        elif self._is_array_iterator_type(source_type):
-            self._lower_for_enumerate_array_iterator(stmt, source_type)
-        elif self._is_hash_iterator_type(source_type):
-            self._lower_for_enumerate_hash_iterator(stmt, source_type)
-        elif self._is_dict_view_iterator_type(source_type):
-            self._lower_for_enumerate_dict_view_iterator(stmt, source_type)
+            self._lower_for_enumerate_list(stmt, source_type)  # pyright: ignore[reportPrivateUsage]  # loop fragment 通过宿主契约调用共享 lowering 能力
+        elif self._is_list_iterator_type(source_type):  # pyright: ignore[reportPrivateUsage]  # loop fragment 通过宿主契约调用共享 lowering 能力
+            self._lower_for_enumerate_list_iterator(stmt, source_type)  # pyright: ignore[reportPrivateUsage]  # loop fragment 通过宿主契约调用共享 lowering 能力
+        elif self._is_array_iterator_type(source_type):  # pyright: ignore[reportPrivateUsage]  # loop fragment 通过宿主契约调用共享 lowering 能力
+            self._lower_for_enumerate_array_iterator(stmt, source_type)  # pyright: ignore[reportPrivateUsage]  # loop fragment 通过宿主契约调用共享 lowering 能力
+        elif self._is_hash_iterator_type(source_type):  # pyright: ignore[reportPrivateUsage]  # loop fragment 通过宿主契约调用共享 lowering 能力
+            self._lower_for_enumerate_hash_iterator(stmt, source_type)  # pyright: ignore[reportPrivateUsage]  # loop fragment 通过宿主契约调用共享 lowering 能力
+        elif self._is_dict_view_iterator_type(source_type):  # pyright: ignore[reportPrivateUsage]  # loop fragment 通过宿主契约调用共享 lowering 能力
+            self._lower_for_enumerate_dict_view_iterator(stmt, source_type)  # pyright: ignore[reportPrivateUsage]  # loop fragment 通过宿主契约调用共享 lowering 能力
         elif isinstance(source_type, HirArrayType):
-            self._lower_for_enumerate_array(stmt, source_type)
+            self._lower_for_enumerate_array(stmt, source_type)  # pyright: ignore[reportPrivateUsage]  # loop fragment 通过宿主契约调用共享 lowering 能力
         elif isinstance(source_type, HirTupleType):
-            self._lower_for_enumerate_tuple(stmt, source_type)
-        elif self._is_tuple_iterator_type(source_type):
-            self._lower_for_enumerate_tuple_iterator(stmt, source_type)
+            self._lower_for_enumerate_tuple(stmt, source_type)  # pyright: ignore[reportPrivateUsage]  # loop fragment 通过宿主契约调用共享 lowering 能力
+        elif self._is_tuple_iterator_type(source_type):  # pyright: ignore[reportPrivateUsage]  # loop fragment 通过宿主契约调用共享 lowering 能力
+            self._lower_for_enumerate_tuple_iterator(stmt, source_type)  # pyright: ignore[reportPrivateUsage]  # loop fragment 通过宿主契约调用共享 lowering 能力
         elif isinstance(source_type, HirDictType):
-            self._lower_for_enumerate_dict(stmt, source_type)
-        elif self._is_dict_view_type(source_type):
-            self._lower_for_enumerate_dict_view(stmt, source_type)
+            self._lower_for_enumerate_dict(stmt, source_type)  # pyright: ignore[reportPrivateUsage]  # loop fragment 通过宿主契约调用共享 lowering 能力
+        elif self._is_dict_view_type(source_type):  # pyright: ignore[reportPrivateUsage]  # loop fragment 通过宿主契约调用共享 lowering 能力
+            self._lower_for_enumerate_dict_view(stmt, source_type)  # pyright: ignore[reportPrivateUsage]  # loop fragment 通过宿主契约调用共享 lowering 能力
         elif isinstance(source_type, HirSetType):
-            self._lower_for_enumerate_set(stmt, source_type)
-        elif self._has_sequence_protocol_lowering(stmt):
-            self._lower_for_enumerate_sequence_protocol(stmt, source_type)
-        elif self._has_iterator_protocol_lowering(stmt):
-            self._lower_for_enumerate_iterator_protocol(stmt, source_type)
+            self._lower_for_enumerate_set(stmt, source_type)  # pyright: ignore[reportPrivateUsage]  # loop fragment 通过宿主契约调用共享 lowering 能力
+        elif self._has_sequence_protocol_lowering(stmt):  # pyright: ignore[reportPrivateUsage]  # loop fragment 通过宿主契约调用共享 lowering 能力
+            self._lower_for_enumerate_sequence_protocol(stmt, source_type)  # pyright: ignore[reportPrivateUsage]  # loop fragment 通过宿主契约调用共享 lowering 能力
+        elif self._has_iterator_protocol_lowering(stmt):  # pyright: ignore[reportPrivateUsage]  # loop fragment 通过宿主契约调用共享 lowering 能力
+            self._lower_for_enumerate_iterator_protocol(stmt, source_type)  # pyright: ignore[reportPrivateUsage]  # loop fragment 通过宿主契约调用共享 lowering 能力
         else:
-            self._lower_for_general(stmt)
+            self._lower_for_general(stmt)  # pyright: ignore[reportPrivateUsage]  # loop fragment 通过宿主契约调用共享 lowering 能力
 
     def _lower_for_iterable(
         self: _LoopHost, stmt: HirFor, iterable_type: HirType
     ) -> None:
         if isinstance(iterable_type, HirListType):
-            self._lower_for_list(stmt, iterable_type)
-        elif self._is_list_iterator_type(iterable_type):
-            self._lower_for_list_iterator(stmt, iterable_type)
-        elif self._is_array_iterator_type(iterable_type):
-            self._lower_for_array_iterator(stmt, iterable_type)
-        elif self._is_hash_iterator_type(iterable_type):
-            self._lower_for_hash_iterator(stmt, iterable_type)
-        elif self._is_dict_view_iterator_type(iterable_type):
-            self._lower_for_dict_view_iterator(stmt, iterable_type)
+            self._lower_for_list(stmt, iterable_type)  # pyright: ignore[reportPrivateUsage]  # loop fragment 通过宿主契约调用共享 lowering 能力
+        elif self._is_list_iterator_type(iterable_type):  # pyright: ignore[reportPrivateUsage]  # loop fragment 通过宿主契约调用共享 lowering 能力
+            self._lower_for_list_iterator(stmt, iterable_type)  # pyright: ignore[reportPrivateUsage]  # loop fragment 通过宿主契约调用共享 lowering 能力
+        elif self._is_array_iterator_type(iterable_type):  # pyright: ignore[reportPrivateUsage]  # loop fragment 通过宿主契约调用共享 lowering 能力
+            self._lower_for_array_iterator(stmt, iterable_type)  # pyright: ignore[reportPrivateUsage]  # loop fragment 通过宿主契约调用共享 lowering 能力
+        elif self._is_hash_iterator_type(iterable_type):  # pyright: ignore[reportPrivateUsage]  # loop fragment 通过宿主契约调用共享 lowering 能力
+            self._lower_for_hash_iterator(stmt, iterable_type)  # pyright: ignore[reportPrivateUsage]  # loop fragment 通过宿主契约调用共享 lowering 能力
+        elif self._is_dict_view_iterator_type(iterable_type):  # pyright: ignore[reportPrivateUsage]  # loop fragment 通过宿主契约调用共享 lowering 能力
+            self._lower_for_dict_view_iterator(stmt, iterable_type)  # pyright: ignore[reportPrivateUsage]  # loop fragment 通过宿主契约调用共享 lowering 能力
         elif isinstance(iterable_type, HirDictType):
-            self._lower_for_dict(stmt, iterable_type)
-        elif self._is_dict_view_type(iterable_type):
-            self._lower_for_dict_view(stmt, iterable_type)
+            self._lower_for_dict(stmt, iterable_type)  # pyright: ignore[reportPrivateUsage]  # loop fragment 通过宿主契约调用共享 lowering 能力
+        elif self._is_dict_view_type(iterable_type):  # pyright: ignore[reportPrivateUsage]  # loop fragment 通过宿主契约调用共享 lowering 能力
+            self._lower_for_dict_view(stmt, iterable_type)  # pyright: ignore[reportPrivateUsage]  # loop fragment 通过宿主契约调用共享 lowering 能力
         elif isinstance(iterable_type, HirSetType):
-            self._lower_for_set(stmt, iterable_type)
+            self._lower_for_set(stmt, iterable_type)  # pyright: ignore[reportPrivateUsage]  # loop fragment 通过宿主契约调用共享 lowering 能力
         elif isinstance(iterable_type, HirArrayType):
-            self._lower_for_array(stmt, iterable_type)
+            self._lower_for_array(stmt, iterable_type)  # pyright: ignore[reportPrivateUsage]  # loop fragment 通过宿主契约调用共享 lowering 能力
         elif isinstance(iterable_type, HirTupleType):
-            self._lower_for_tuple(stmt, iterable_type)
-        elif self._is_tuple_iterator_type(iterable_type):
-            self._lower_for_tuple_iterator(stmt, iterable_type)
-        elif self._has_sequence_protocol_lowering(stmt):
-            self._lower_for_sequence_protocol(stmt, iterable_type)
-        elif self._has_iterator_protocol_lowering(stmt):
-            self._lower_for_iterator_protocol(stmt, iterable_type)
+            self._lower_for_tuple(stmt, iterable_type)  # pyright: ignore[reportPrivateUsage]  # loop fragment 通过宿主契约调用共享 lowering 能力
+        elif self._is_tuple_iterator_type(iterable_type):  # pyright: ignore[reportPrivateUsage]  # loop fragment 通过宿主契约调用共享 lowering 能力
+            self._lower_for_tuple_iterator(stmt, iterable_type)  # pyright: ignore[reportPrivateUsage]  # loop fragment 通过宿主契约调用共享 lowering 能力
+        elif self._has_sequence_protocol_lowering(stmt):  # pyright: ignore[reportPrivateUsage]  # loop fragment 通过宿主契约调用共享 lowering 能力
+            self._lower_for_sequence_protocol(stmt, iterable_type)  # pyright: ignore[reportPrivateUsage]  # loop fragment 通过宿主契约调用共享 lowering 能力
+        elif self._has_iterator_protocol_lowering(stmt):  # pyright: ignore[reportPrivateUsage]  # loop fragment 通过宿主契约调用共享 lowering 能力
+            self._lower_for_iterator_protocol(stmt, iterable_type)  # pyright: ignore[reportPrivateUsage]  # loop fragment 通过宿主契约调用共享 lowering 能力
         else:
-            self._lower_for_general(stmt)
+            self._lower_for_general(stmt)  # pyright: ignore[reportPrivateUsage]  # loop fragment 通过宿主契约调用共享 lowering 能力
 
     def _bind_loop_target(
         self: _LoopHost,
@@ -269,26 +269,26 @@ class LoopLoweringMixin(
         typ: HirType | None = None,
     ) -> tuple[MirVar | None, MirVar]:
         """Create a stack slot for a for-loop target and remember any shadowed binding."""
-        old_binding = self._var_map.get(name)
+        old_binding = self._var_map.get(name)  # pyright: ignore[reportPrivateUsage]  # loop fragment 通过宿主契约调用共享 lowering 能力
         if old_binding is None:
             alloc = MirVar(name=f"%{name}_addr", type=typ)
-            self._current_func.locals.append(alloc)
+            self._current_func.locals.append(alloc)  # pyright: ignore[reportPrivateUsage]  # loop fragment 通过宿主契约调用共享 lowering 能力
         else:
-            alloc = self._current_func.new_var(f"{name}_addr")
+            alloc = self._current_func.new_var(f"{name}_addr")  # pyright: ignore[reportPrivateUsage]  # loop fragment 通过宿主契约调用共享 lowering 能力
             alloc.type = typ
-        self._current_block.instructions.append(
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # loop fragment 通过宿主契约调用共享 lowering 能力
             MirInstr(opcode=Opcode.ALLOCA, dest=alloc)
         )
-        self._var_map[name] = alloc
+        self._var_map[name] = alloc  # pyright: ignore[reportPrivateUsage]  # loop fragment 通过宿主契约调用共享 lowering 能力
         return old_binding, alloc
 
     def _restore_loop_target(
         self: _LoopHost, name: str, old_binding: MirVar | None
     ) -> None:
         if old_binding is None:
-            _ = self._var_map.pop(name, None)
+            _ = self._var_map.pop(name, None)  # pyright: ignore[reportPrivateUsage]  # loop fragment 通过宿主契约调用共享 lowering 能力
         else:
-            self._var_map[name] = old_binding
+            self._var_map[name] = old_binding  # pyright: ignore[reportPrivateUsage]  # loop fragment 通过宿主契约调用共享 lowering 能力
 
     def _loop_value_target_specs(
         self: _LoopHost,
@@ -322,7 +322,7 @@ class LoopLoweringMixin(
         for target_name, _, source in target_specs:
             if source == "value":
                 self._copy_callable_storage_abi(target_allocs[target_name], value_var)
-                self._current_block.instructions.append(
+                self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # loop fragment 通过宿主契约调用共享 lowering 能力
                     MirInstr(
                         opcode=Opcode.STORE,
                         lhs=MirOperand(kind="var", value=value_var),
@@ -337,13 +337,13 @@ class LoopLoweringMixin(
                     f"Cannot unpack loop value of non-tuple type {value_type}"
                 )
             if tuple_ptr is None:
-                tuple_ptr = self._current_func.new_var("loop_tuple_value_addr")
+                tuple_ptr = self._current_func.new_var("loop_tuple_value_addr")  # pyright: ignore[reportPrivateUsage]  # loop fragment 通过宿主契约调用共享 lowering 能力
                 tuple_ptr.type = value_type
                 self._copy_callable_storage_abi(tuple_ptr, value_var)
-                self._current_block.instructions.append(
+                self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # loop fragment 通过宿主契约调用共享 lowering 能力
                     MirInstr(opcode=Opcode.ALLOCA, dest=tuple_ptr)
                 )
-                self._current_block.instructions.append(
+                self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # loop fragment 通过宿主契约调用共享 lowering 能力
                     MirInstr(
                         opcode=Opcode.STORE,
                         lhs=MirOperand(kind="var", value=value_var),
@@ -352,13 +352,13 @@ class LoopLoweringMixin(
                 )
             index = int(source.split(":", 1)[1])
             element_type = value_type.elements[index]
-            elem_addr = self._tuple_elem_addr(
+            elem_addr = self._tuple_elem_addr(  # pyright: ignore[reportPrivateUsage]  # loop fragment 通过宿主契约调用共享 lowering 能力
                 tuple_ptr, element_type, index, "loop_tuple_elem_addr"
             )
-            elem_var = self._current_func.new_var("loop_tuple_elem")
+            elem_var = self._current_func.new_var("loop_tuple_elem")  # pyright: ignore[reportPrivateUsage]  # loop fragment 通过宿主契约调用共享 lowering 能力
             elem_var.type = element_type
             self._copy_callable_storage_abi(elem_var, elem_addr)
-            self._current_block.instructions.append(
+            self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # loop fragment 通过宿主契约调用共享 lowering 能力
                 MirInstr(
                     opcode=Opcode.LOAD,
                     dest=elem_var,
@@ -366,7 +366,7 @@ class LoopLoweringMixin(
                 )
             )
             self._copy_callable_storage_abi(target_allocs[target_name], elem_var)
-            self._current_block.instructions.append(
+            self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # loop fragment 通过宿主契约调用共享 lowering 能力
                 MirInstr(
                     opcode=Opcode.STORE,
                     lhs=MirOperand(kind="var", value=elem_var),

@@ -7032,6 +7032,10 @@ protected-use 库存、完整 composition-root/session 迁移和 PRE-013 最终�
 > lower/EH/callable 精准回归 `361 passed / 14 subtests`。该批仅收口静态契约告警，不改变 iterator lowering、cleanup 或 ABI；
 > 完整 MirLowerer session/collaborator 迁移与 PRE-013 全量门禁仍未完成。
 
+> 2026-10-06 PRE-002 loop warning closure：`cyc/mir/loops.py` 的 65 条 `reportPrivateUsage` 已按 loop host contract 添加窄
+> 范围中文说明；目标 compileall、Ruff、BasedPyright 全绿，lower/EH/callable 精准回归 `361 passed / 14 subtests`。该批不改变
+> loop lowering、cleanup 或 ABI；完整 MirLowerer session/collaborator 迁移与 PRE-013 全量门禁仍未完成。
+
 > 2026-10-06 PRE-002 tuple-subscript warning closure：`cyc/mir/tuple_subscripts.py` 的 72 条 `reportPrivateUsage` 已按
 > tuple subscript host contract 添加窄范围中文说明；目标 compileall、Ruff、BasedPyright 全绿，lower/EH/callable 精准回归
 > `361 passed / 14 subtests`。该批不改变下标 lowering、cleanup 或 ABI；完整 MirLowerer session/collaborator 迁移与 PRE-013

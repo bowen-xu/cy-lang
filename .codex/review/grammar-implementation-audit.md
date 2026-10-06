@@ -5213,3 +5213,7 @@ ignore 收口，未改变 tuple comparison、callable metadata 或 MIR/LLVM ABI 
 2026-10-06 PRE-002 tuple-subscript warning closure：tuple subscript fragment 的 72 条 protected-use 已按窄 host contract
 补充中文说明；目标 compileall、Ruff、BasedPyright 全绿，lower/EH/callable 精准回归 `361 passed / 14 subtests`。该批不改变
 下标 lowering、cleanup、payload ownership 或 MIR/LLVM ABI，完整 root session/collaborator 迁移继续列为未完成。
+
+2026-10-06 PRE-002 loop warning closure：loop fragment 的 65 条 protected-use 已按窄 host contract 补充中文说明；目标
+compileall、Ruff、BasedPyright 全绿，lower/EH/callable 精准回归 `361 passed / 14 subtests`。该批不改变 loop lowering、cleanup、
+payload ownership 或 MIR/LLVM ABI，完整 root session/collaborator 迁移继续列为未完成。
