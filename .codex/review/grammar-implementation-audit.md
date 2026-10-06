@@ -5267,3 +5267,7 @@ session/state 和剩余兼容 mixin 迁移仍未完成。
 2026-10-06 PRE-002 deferred-scope audit：coding-standard 全仓 strict 通过，生成目录排除后的 `ruff check cyc typeflow tools`
 通过；直接 `basedpyright cyc typeflow tools` 分析 `1083` 个文件，`1043 errors / 4635 warnings` 全部来自 5 个生成 ANTLR/Unicode
 文件，手写 `cyc`、`typeflow/`、`tools/` 未产生诊断。按 manifest 排除生成物，不将其诊断误报为人工类型债务。
+
+2026-10-06 PRE-013 ABI/LLJIT verification status：`PYTHONPATH=lljit/src python -m pytest -q lljit/tests` 通过 `242 passed`；codegen
+EH、vref、native provider、callable ABI 与 LLJIT 组合回归本轮在有限观察窗口内无中间输出，已中止，统一 codegen/ABI/native 最终
+门禁仍待完成。

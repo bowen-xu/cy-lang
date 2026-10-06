@@ -4850,3 +4850,8 @@ dict-view 批次之后重新运行 MIR EH、container、sequence iterator 与 ex
 新增 lower dependency AST 门禁，扫描 `MirLowerer` 自身定义的方法调用边：除 `_set_current_block` 这一状态切换边界外，不允许
 通过 `self` 直接调用 feature lowering 方法；当前所有 lowering 入口均经显式 collaborator、kernel 或 root forwarding wrapper。该
 门禁证明 facade 不再充当隐式 feature service locator，但不替代剩余兼容 mixin 的完整移除与 session/collaborator 迁移。
+
+### 2026-10-06 PRE-013 ABI/LLJIT verification status
+
+`PYTHONPATH=lljit/src python -m pytest -q lljit/tests` 通过 `242 passed`。codegen EH、vref、native provider、callable ABI 与 LLJIT
+组合回归本轮启动后在有限观察窗口内无中间输出，已中止；因此仍不把统一 codegen/ABI/native 最终门禁标记为完成。
