@@ -23,6 +23,8 @@
   并新增 MRO/dispatch 结构断言。
 - 2026-10-06 integration recheck：容器、sequence iterator、exception 集合 `471 passed / 35 subtests`；静态门禁仍为
   coding-standard `1010/0`、dependency `0 SCC`、feature ownership `0 findings`，全量 unit 长测仍按未验证记录。
+- 2026-10-06 native/LLJIT recheck：`lljit/tests` 通过 `242 passed`；runtime optimization gate 单独运行约 90 秒无进度输出后中止，
+  不计为该 gate 通过。
 - 2026-10-06 array iterator host contract batch：`cyc/mir/array_iterator_loops.py` 的 52 条 `reportPrivateUsage` 已按既有
   array-iterator host contract 逐处收口为带中文原因的行级 ignore；array iterator CFG、cleanup、callable metadata、ownership
   和 ABI 不变。compileall、Ruff、BasedPyright 目标检查通过，MIR dependency/EH 精准回归 `232 passed / 16 subtests`；手写源码

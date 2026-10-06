@@ -7067,3 +7067,6 @@ protected-use 库存、完整 composition-root/session 迁移和 PRE-013 最终�
 
 > 2026-10-06 integration recheck：重跑容器、sequence iterator 与 exception integration 集合，结果 `471 passed / 35 subtests`；
 > 与 match dispatch 修复后的窄回归共同证明本轮 contract 批次未引入行为、cleanup、payload ownership 或 ABI 回归。
+
+> 2026-10-06 native/LLJIT recheck：`PYTHONPATH=lljit/src conda run -n cylang python -m pytest -q lljit/tests` 通过，`242 passed`。
+> `tests/unit/test_compiler_runtime_optimization_gate.py` 单独运行约 90 秒无 pytest 进度输出后中止，继续记为未验证。
