@@ -55,7 +55,7 @@ def _new_mir_lowerer(*, externalize_imported_dependencies: bool) -> MirLowerer:
     本模块的 patch seam，使测试和插件可以替换 lowering root。
     """
 
-    return MirLowerer(  # pyright: ignore[reportAbstractUsage] lowering root 提供完整实现
+    return MirLowerer(
         externalize_imported_dependencies=externalize_imported_dependencies
     )
 

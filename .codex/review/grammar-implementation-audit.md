@@ -7,6 +7,14 @@
 - 目标 compileall、Ruff、BasedPyright 通过；MIR dependency/EH 精准回归 `232 passed / 16 subtests`。手写源码过滤后的
   BasedPyright warnings 从 `1252` 降至 `1200`，剩余 warning 继续登记为 composition-root/session 解耦库存。
 
+### 2026-10-06 PRE-004 assignment composition-root
+
+- `AssignmentLoweringMixin` 已从 `MirLowerer` 直接 MRO 移除；赋值编排、目标存储、覆盖析构和 tuple 解构由
+  `AssignmentLoweringOrchestrator` 通过显式 `AssignmentLoweringHost` 视图持有，root 只保留窄 dispatch wrapper。
+- assignment cleanup 顺序、callable-storage metadata、tuple destructure 和 MIR ABI 未改变；compileall、Ruff、目标
+  BasedPyright `0 errors` 通过，MIR dependency/EH 精准回归 `233 passed / 16 subtests`，手写源码过滤后的全仓快照为
+  `0 errors / 1200 warnings`，剩余 warning 仍是后续组合根职责闭包库存。
+
 ### 2026-10-06 PRE-002 dict-view values host contract
 
 - `cyc/mir/dict_view_values.py` 的 19 条 protected-use 诊断均对应既有 `DictViewValueLoweringHost` 窄 contract，已逐处

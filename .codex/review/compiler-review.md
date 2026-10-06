@@ -19,6 +19,10 @@
   array-iterator host contract 逐处收口为带中文原因的行级 ignore；array iterator CFG、cleanup、callable metadata、ownership
   和 ABI 不变。compileall、Ruff、BasedPyright 目标检查通过，MIR dependency/EH 精准回归 `232 passed / 16 subtests`；手写源码
   过滤后的 warning 快照由 `1252` 降至 `1200`，仍未宣称完成 composition-root/session 迁移或全仓 `0 warnings`。
+- 2026-10-06 assignment composition-root batch：`AssignmentLoweringMixin` 已从 `MirLowerer` 直接 MRO 移除；赋值编排、目标
+  存储、覆盖析构和 tuple 解构由 `AssignmentLoweringOrchestrator` 通过显式 host view 持有，root 只保留窄 dispatch wrapper。
+  assignment cleanup 顺序、callable-storage metadata、tuple destructure 和 MIR ABI 不变；compileall、Ruff、BasedPyright 目标
+  检查通过，MIR dependency/EH 精准回归 `233 passed / 16 subtests`，手写源码过滤后的全仓快照保持 `0 errors / 1200 warnings`。
 - 2026-10-06 dict-view values contract batch：`cyc/mir/dict_view_values.py` 的 19 条 `reportPrivateUsage` 已按窄
   host contract 逐处收口为行级 ignore；compileall、Ruff、BasedPyright 目标检查通过，MIR dependency/EH 精准回归
   `158 passed / 11 subtests`。手写源码过滤后的 BasedPyright warning 快照由 `1593` 降至 `1574`，仍未宣称全仓

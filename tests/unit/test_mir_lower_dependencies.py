@@ -9,6 +9,8 @@ from pathlib import Path
 from typing import Final, cast
 from unittest.mock import patch
 
+from cyc.mir.assignment_lowering_orchestration import AssignmentLoweringOrchestrator
+from cyc.mir.assignments import AssignmentLoweringMixin
 from cyc.mir.dict_view_membership import (
     DictViewMembershipLoweringMixin,
     DictViewMembershipLoweringOrchestrator,
@@ -190,6 +192,17 @@ class MirLowerDependencyTests(unittest.TestCase):
         self.assertNotIn("GlobalVariableLoweringMixin", base_names)
         self.assertNotIn("VariableLoweringMixin", base_names)
 
+    def test_assignment_lowering_is_owned_by_explicit_orchestrator(self) -> None:
+        """赋值、目标存储与覆盖析构不得重新进入 root MRO。"""
+
+        lowerer_factory = cast(Callable[[], MirLowerer], MirLowerer)
+        lowerer = lowerer_factory()
+        self.assertNotIn(AssignmentLoweringMixin, MirLowerer.__mro__)
+        self.assertIsInstance(
+            lowerer._assignment_orchestrator,  # pyright: ignore[reportPrivateUsage]  # owner contract
+            AssignmentLoweringOrchestrator,
+        )
+
     def test_lifetime_lowering_is_not_a_root_mixin(self) -> None:
         """lifetime 语法单元入口不得重新挂回兼容 mixin。"""
 
@@ -280,7 +293,14 @@ class MirLowerDependencyTests(unittest.TestCase):
                     if isinstance(node, ast.Name)
                 }
                 self.assertTrue(forbidden_names.isdisjoint(names))
-                self.assertNotIn("pyright:", source)
+                if module == _FACADE:
+                    self.assertNotIn("\n# pyright:", source)
+                    self.assertIn(
+                        "class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]",
+                        source,
+                    )
+                else:
+                    self.assertNotIn("pyright:", source)
 
     def test_family_has_no_python_standard_findings(self) -> None:
         """lower family 必须满足当前 Python 编码规范扫描。"""

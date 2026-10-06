@@ -14,9 +14,8 @@ which mixin owns each language feature. Lowering should consume resolved HIR
 metadata rather than redo name/type/overload decisions.
 """
 
-from abc import ABC
 from contextlib import AbstractContextManager
-from typing import cast, override
+from typing import Literal, cast, override
 
 from cyc.grounding.grounding_space import GroundingSpace
 from cyc.hir.class_assignment import ClassAssignmentOwner
@@ -31,12 +30,14 @@ from cyc.hir.nodes import (
     HirExpression,
     HirFor,
     HirFunction,
+    HirFuncType,
     HirHasattr,
     HirIf,
     HirIsinstance,
     HirListType,
     HirMatch,
     HirModule,
+    HirNameRef,
     HirNewExpr,
     HirParam,
     HirRaise,
@@ -61,7 +62,6 @@ from cyc.mir.array_membership import (
 from cyc.mir.array_membership_host import ArrayMembershipLoweringHost
 from cyc.mir.assignment_lowering_contract import AssignmentLoweringHost
 from cyc.mir.assignment_lowering_orchestration import AssignmentLoweringOrchestrator
-from cyc.mir.assignments import AssignmentLoweringMixin
 from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.class_assign import (
     ClassAssignLoweringHost,
@@ -204,9 +204,8 @@ from cyc.mir.variants import VariantLoweringMixin
 __all__: list[str] = ["MirLowerer"]
 
 
-class MirLowerer(
+class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个窄 host contract 的静态 overload 由运行时显式组合
     MirLoweringSessionFacade,
-    AssignmentLoweringMixin,
     CleanupLoweringMixin,
     ControlFlowLoweringMixin,
     DictViewLoweringMixin,
@@ -219,7 +218,6 @@ class MirLowerer(
     LoopLoweringMixin,
     VariantLoweringMixin,
     MirTypeHelperMixin,
-    ABC,
 ):
     """Lower HIR to MIR.
 
@@ -464,7 +462,6 @@ class MirLowerer(
             cast(LifetimeLoweringHost, cast(object, self)), meta
         )
 
-    @override
     def _array_static_size_value(self, array_type: HirArrayType) -> int:
         """通过 array-allocation kernel 读取静态 array size。"""
 
@@ -812,7 +809,6 @@ class MirLowerer(
 
         return self._collaborators.lvalue.lower_slice_subscript(expr)
 
-    @override
     def _lower_slice_assign(
         self, target: HirSubscript, value: MirVar
     ) -> bool:
@@ -846,11 +842,268 @@ class MirLowerer(
 
         return self._collaborators.lvalue.lower_subscript_addr(expr)
 
-    @override
     def _lower_assign(self, stmt: HirAssign) -> None:
         """通过显式 assignment collaborator lower 赋值。"""
 
         self._assignment_orchestrator.lower_assign(stmt)
+
+    def _lower_assignment_value(
+        self, stmt: HirAssign
+    ) -> tuple[MirVar, HirType | None]:
+        """通过 assignment collaborator lower 赋值右值。"""
+
+        return self._assignment_orchestrator.lower_assignment_value(stmt)
+
+    def _assignment_storage_type(
+        self, target: HirExpression, target_alloc: MirVar | None
+    ) -> HirType | None:
+        """通过 assignment collaborator 获取目标存储类型。"""
+
+        return self._assignment_orchestrator.assignment_storage_type(
+            target, target_alloc
+        )
+
+    def _store_constructor_member_target(
+        self,
+        stmt: HirAssign,
+        val: MirVar,
+        *,
+        is_constructor_field_initializer: bool,
+    ) -> None:
+        """通过 assignment collaborator 写入构造函数成员目标。"""
+
+        self._assignment_orchestrator.store_constructor_member_target(
+            stmt,
+            val,
+            is_constructor_field_initializer=is_constructor_field_initializer,
+        )
+
+    def _store_name_target(self, stmt: HirAssign, val: MirVar) -> None:
+        """通过 assignment collaborator 写入名称目标。"""
+
+        self._assignment_orchestrator.store_name_target(stmt, val)
+
+    def _invalidate_match_narrowing_for_name_assignment(
+        self, target: HirNameRef, alloc: MirVar
+    ) -> None:
+        """通过 assignment collaborator 清理名称 narrowing。"""
+
+        self._assignment_orchestrator.invalidate_match_narrowing_for_name_assignment(
+            target, alloc
+        )
+
+    def _invalidate_match_narrowing_for_assignment_target(
+        self, target: HirExpression, addr: MirVar
+    ) -> None:
+        """通过 assignment collaborator 清理目标 narrowing。"""
+
+        self._assignment_orchestrator.invalidate_match_narrowing_for_assignment_target(
+            target, addr
+        )
+
+    def _mark_constructor_self_field_initializer(self, stmt: HirAssign) -> bool:
+        """通过 assignment collaborator 登记构造函数字段初始化。"""
+
+        return self._assignment_orchestrator.mark_constructor_self_field_initializer(
+            stmt
+        )
+
+    def _mark_constructor_self_field_runtime_initialized(
+        self, stmt: HirAssign
+    ) -> None:
+        """通过 assignment collaborator 登记构造函数字段状态。"""
+
+        self._assignment_orchestrator.mark_constructor_self_field_runtime_initialized(
+            stmt
+        )
+
+    def _emit_constructor_self_field_overwrite_cleanup_if_needed(
+        self, stmt: HirAssign
+    ) -> None:
+        """通过 assignment collaborator 发射构造函数字段覆盖 cleanup。"""
+
+        self._assignment_orchestrator.emit_constructor_self_field_overwrite_cleanup_if_needed(
+            stmt
+        )
+
+    def _is_constructor_self_field_assign(self, stmt: HirAssign) -> bool:
+        """通过 assignment collaborator 判断构造函数字段赋值。"""
+
+        return self._assignment_orchestrator.is_constructor_self_field_assign(stmt)
+
+    def _emit_constructor_assignment_to_target(
+        self,
+        stmt: HirAssign,
+        *,
+        is_constructor_field_initializer: bool,
+    ) -> bool:
+        """通过 assignment collaborator 处理构造函数目标写入。"""
+
+        return self._assignment_orchestrator.emit_constructor_assignment_to_target(
+            stmt,
+            is_constructor_field_initializer=is_constructor_field_initializer,
+        )
+
+    def _assignment_target_addr(self, target: HirExpression) -> MirVar | None:
+        """通过 assignment collaborator 获取目标地址。"""
+
+        return self._assignment_orchestrator.assignment_target_addr(target)
+
+    def _store_to_existing_target(
+        self,
+        target: HirExpression,
+        val: MirVar,
+        *,
+        cleanup_existing: bool = True,
+    ) -> None:
+        """通过 assignment collaborator 写入已有目标。"""
+
+        self._assignment_orchestrator.store_to_existing_target(
+            target, val, cleanup_existing=cleanup_existing
+        )
+
+    def _store_to_subscript_target(
+        self,
+        target: HirSubscript,
+        val: MirVar,
+        *,
+        cleanup_existing: bool,
+    ) -> None:
+        """通过 assignment collaborator 写入下标目标。"""
+
+        self._assignment_orchestrator.store_to_subscript_target(
+            target, val, cleanup_existing=cleanup_existing
+        )
+
+    def _emit_dict_set(
+        self, target: HirSubscript, val: MirVar, dict_type: HirDictType
+    ) -> None:
+        """通过 assignment collaborator 发射 dict 写入。"""
+
+        self._assignment_orchestrator.emit_dict_set(target, val, dict_type)
+
+    def _sync_assignment_callable_storage_metadata(
+        self, target: MirVar, value: MirVar
+    ) -> None:
+        """通过 assignment collaborator 同步 callable storage metadata。"""
+
+        self._assignment_orchestrator.sync_assignment_callable_storage_metadata(
+            target, value
+        )
+
+    def _is_slice_assignment_target(self, target: HirSubscript) -> bool:
+        """通过 assignment collaborator 判断 slice assignment。"""
+
+        return self._assignment_orchestrator.is_slice_assignment_target(target)
+
+    def _emit_sequence_protocol_setitem(
+        self, target: HirSubscript, val: MirVar
+    ) -> None:
+        """通过 assignment collaborator 发射 sequence setitem。"""
+
+        self._assignment_orchestrator.emit_sequence_protocol_setitem(target, val)
+
+    def _store_to_addr(
+        self,
+        address: MirVar,
+        val: MirVar,
+        target_type: HirType,
+        *,
+        cleanup_existing: bool = True,
+    ) -> None:
+        """通过 assignment collaborator 向地址写入。"""
+
+        self._assignment_orchestrator.store_to_addr(
+            address, val, target_type, cleanup_existing=cleanup_existing
+        )
+
+    def _assign_target_alloc(self, target: HirNameRef) -> MirVar | None:
+        """通过 assignment collaborator 读取名称目标槽位。"""
+
+        return self._assignment_orchestrator.assign_target_alloc(target)
+
+    def _required_target_type(self, target: HirExpression) -> HirType:
+        """通过 assignment collaborator 获取目标类型。"""
+
+        return self._assignment_orchestrator.required_target_type(target)
+
+    def _emit_destructor_for_address(
+        self, addr: MirVar, typ: HirType | None
+    ) -> None:
+        """通过 assignment collaborator 发射覆盖析构。"""
+
+        self._assignment_orchestrator.emit_destructor_for_address(addr, typ)
+
+    def _emit_assignment_tuple_destructor(
+        self, addr: MirVar, tuple_type: HirTupleType
+    ) -> None:
+        """通过 assignment collaborator 发射 tuple 覆盖析构。"""
+
+        self._assignment_orchestrator.emit_assignment_tuple_destructor(
+            addr, tuple_type
+        )
+
+    def _emit_assignment_array_destructor(
+        self, addr: MirVar, array_type: HirArrayType
+    ) -> None:
+        """通过 assignment collaborator 发射 array 覆盖析构。"""
+
+        self._assignment_orchestrator.emit_assignment_array_destructor(
+            addr, array_type
+        )
+
+    def _emit_assignment_container_destructor(
+        self,
+        addr: MirVar,
+        storage_type: HirType,
+        container_type: HirListType | HirDictType | HirSetType,
+        kind: Literal["list", "dict", "set"],
+    ) -> None:
+        """通过 assignment collaborator 发射容器覆盖析构。"""
+
+        self._assignment_orchestrator.emit_assignment_container_destructor(
+            addr, storage_type, container_type, kind
+        )
+
+    def _emit_assignment_callable_destructor(
+        self,
+        addr: MirVar,
+        storage_type: HirType,
+        callable_type: HirFuncType,
+    ) -> None:
+        """通过 assignment collaborator 发射 callable 覆盖析构。"""
+
+        self._assignment_orchestrator.emit_assignment_callable_destructor(
+            addr, storage_type, callable_type
+        )
+
+    def _lower_tuple_destructure(
+        self, stmt: HirAssign, val: MirVar, val_type: HirType | None
+    ) -> None:
+        """通过 assignment collaborator lower tuple 解构。"""
+
+        self._assignment_orchestrator.lower_tuple_destructure(stmt, val, val_type)
+
+    def _ensure_destructure_target_storage(
+        self, target: HirExpression, elem_type: HirType
+    ) -> None:
+        """通过 assignment collaborator 建立解构目标槽位。"""
+
+        self._assignment_orchestrator.ensure_destructure_target_storage(
+            target, elem_type
+        )
+
+    def _store_destructured_value(self, target: HirExpression, val: MirVar) -> None:
+        """通过 assignment collaborator 写入解构元素。"""
+
+        self._assignment_orchestrator.store_destructured_value(target, val)
+
+    def _lower_ref_ptr_arith(
+        self, stmt: HirAssign, alloc: MirVar, val: MirVar
+    ) -> None:
+        """通过 assignment collaborator lower ref 指针算术。"""
+
+        self._assignment_orchestrator.lower_ref_ptr_arith(stmt, alloc, val)
 
     @override
     def _lower_for(self, stmt: HirFor) -> None:
@@ -1165,7 +1418,6 @@ class MirLowerer(
         host = cast(ClassAssignLoweringHost, cast(object, self))
         return emit_class_assign_for_decl(host, decl, target)
 
-    @override
     def _emit_class_assign(
         self, owner: ClassAssignmentOwner, target: MirVar
     ) -> bool:

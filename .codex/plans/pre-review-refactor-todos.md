@@ -1,6 +1,6 @@
 # 人工 Review 前重构待办
 
-> 最新核对快照（2026-10-06，array iterator host contract 收口后）：实际勾选条目 `314 / 318`
+> 最新核对快照（2026-10-06，assignment composition-root 批次收口后）：实际勾选条目 `314 / 318`
 > （98.7%），剩余 4 项仍是 MirLowerer 完整 session、composition-root facade、职责闭包边界和手写 Python
 > 全量 BasedPyright `0 warnings` 门禁。手写源码过滤后的当前快照为 `0 errors / 1200 warnings`，全部为
 > `reportPrivateUsage`；生成 Unicode 数据提示不计入。
@@ -9,6 +9,13 @@
 > `reportPrivateUsage` 已按既有 array-iterator host contract 逐处收口为带中文原因的行级 ignore；array iterator CFG、
 > cleanup、callable metadata、ownership 和 ABI 均未改写。目标 compileall、Ruff、BasedPyright 通过，MIR dependency/
 > EH 精准回归 `232 passed / 16 subtests`；手写源码过滤后的 BasedPyright warning 快照由 `1252` 降至 `1200`。
+
+> 2026-10-06 assignment composition-root batch：`AssignmentLoweringMixin` 已从 `MirLowerer` 直接 MRO 移除；赋值
+> 编排、目标存储、覆盖析构和 tuple 解构由 `AssignmentLoweringOrchestrator` 通过显式 host view 统一持有，root 只保留
+> 窄 dispatch wrapper。没有改变 assignment cleanup 顺序、callable-storage metadata、tuple destructure 或 MIR ABI；目标
+> compileall、Ruff、BasedPyright 保持 `0 errors`，MIR dependency/EH 精准回归为 `233 passed / 16 subtests`，全仓手写源码
+> 过滤后的 BasedPyright 快照保持 `0 errors / 1200 warnings`（全部为 `reportPrivateUsage`）。这一批仍不等价于完整
+> `MirLowerer` session/state 与全部 feature lowerer 迁移。
 
 > 2026-10-06 MIR override contract micro-batch：为 dict-view iterator/value、array allocation、list index loop、loop
 > orchestration 与 exception host stub 补齐缺失的 `@override` 声明；目标 compileall、Ruff 通过，目标 BasedPyright 保持

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import cast
+from typing import Literal, cast
 
 from cyc.hir.class_assignment import resolved_class_assign_function
 from cyc.hir.match_narrowing import match_expr_key
@@ -19,15 +19,22 @@ from cyc.hir.nodes import (
     HirListType,
     HirNameRef,
     HirPrimitiveType,
+    HirSetType,
     HirSubscript,
     HirTupleLiteral,
+    HirTupleType,
     HirType,
     PrimitiveKind,
+)
+from cyc.mir.assignment_destructure_and_refs import (
+    AssignmentDestructureAndReferenceMixin,
 )
 from cyc.mir.assignment_lowering_contract import (
     AssignmentLoweringHost,
     resolved_sequence_setitem,
 )
+from cyc.mir.assignment_overwrite_cleanup import AssignmentOverwriteCleanupMixin
+from cyc.mir.assignment_target_storage import AssignmentTargetStorageMixin
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 __all__: list[str] = [
@@ -42,11 +49,325 @@ class AssignmentLoweringOrchestrator:
 
     host: AssignmentLoweringHost
 
+    @property
+    def _orchestration_host(self) -> AssignmentOrchestrationMixin:
+        """返回 assignment 编排 mixin 使用的显式 host 视图。"""
+
+        return cast(AssignmentOrchestrationMixin, cast(object, self.host))
+
+    @property
+    def _target_storage_host(self) -> AssignmentTargetStorageMixin:
+        """返回 assignment target-storage mixin 使用的显式 host 视图。"""
+
+        return cast(AssignmentTargetStorageMixin, cast(object, self.host))
+
+    @property
+    def _overwrite_cleanup_host(self) -> AssignmentOverwriteCleanupMixin:
+        """返回 assignment overwrite-cleanup mixin 使用的显式 host 视图。"""
+
+        return cast(AssignmentOverwriteCleanupMixin, cast(object, self.host))
+
+    @property
+    def _destructure_host(self) -> AssignmentDestructureAndReferenceMixin:
+        """返回 assignment destructure mixin 使用的显式 host 视图。"""
+
+        return cast(AssignmentDestructureAndReferenceMixin, cast(object, self.host))
+
     def lower_assign(self, stmt: HirAssign) -> None:
         """降低赋值并保留目标存储、覆盖析构与解构语义。"""
 
         AssignmentOrchestrationMixin._lower_assign(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportPrivateUsage]  # 兼容 assignment mixin 的窄 host contract
-            self.host, stmt
+            self._orchestration_host, stmt
+        )
+
+    def lower_assignment_value(
+        self, stmt: HirAssign
+    ) -> tuple[MirVar, HirType | None]:
+        """降低赋值右值并保留目标类型与 callable ABI 上下文。"""
+
+        return AssignmentOrchestrationMixin._lower_assignment_value(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType, reportUnknownVariableType]  # 将显式 host 绑定到保留实现
+            self._orchestration_host, stmt
+        )
+
+    def assignment_storage_type(
+        self, target: HirExpression, target_alloc: MirVar | None
+    ) -> HirType | None:
+        """返回赋值目标的 canonical 存储类型。"""
+
+        return AssignmentOrchestrationMixin._assignment_storage_type(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType, reportUnknownVariableType]  # 将显式 host 绑定到保留实现
+            self._orchestration_host, target, target_alloc
+        )
+
+    def store_constructor_member_target(
+        self,
+        stmt: HirAssign,
+        val: MirVar,
+        *,
+        is_constructor_field_initializer: bool,
+    ) -> None:
+        """写入构造函数成员目标并同步 cleanup 标记。"""
+
+        AssignmentOrchestrationMixin._store_constructor_member_target(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType]  # 将显式 host 绑定到保留实现
+            self._orchestration_host,
+            stmt,
+            val,
+            is_constructor_field_initializer=is_constructor_field_initializer,
+        )
+
+    def store_name_target(self, stmt: HirAssign, val: MirVar) -> None:
+        """写入名称目标并同步 callable/cleanup metadata。"""
+
+        AssignmentOrchestrationMixin._store_name_target(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType]  # 将显式 host 绑定到保留实现
+            self._orchestration_host, stmt, val
+        )
+
+    def invalidate_match_narrowing_for_name_assignment(
+        self, target: HirNameRef, alloc: MirVar
+    ) -> None:
+        """清理名称重定义后的 match narrowing。"""
+
+        AssignmentOrchestrationMixin._invalidate_match_narrowing_for_name_assignment(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType]  # 将显式 host 绑定到保留实现
+            self._orchestration_host, target, alloc
+        )
+
+    def invalidate_match_narrowing_for_assignment_target(
+        self, target: HirExpression, addr: MirVar
+    ) -> None:
+        """清理目标写入后的 match narrowing。"""
+
+        AssignmentOrchestrationMixin._invalidate_match_narrowing_for_assignment_target(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType]  # 将显式 host 绑定到保留实现
+            self._orchestration_host, target, addr
+        )
+
+    def mark_constructor_self_field_initializer(self, stmt: HirAssign) -> bool:
+        """登记构造函数 self 字段的初始化状态。"""
+
+        return AssignmentOrchestrationMixin._mark_constructor_self_field_initializer(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType, reportUnknownVariableType]  # 将显式 host 绑定到保留实现
+            self._orchestration_host, stmt
+        )
+
+    def mark_constructor_self_field_runtime_initialized(
+        self, stmt: HirAssign
+    ) -> None:
+        """登记构造函数 self 字段已经完成运行时初始化。"""
+
+        AssignmentOrchestrationMixin._mark_constructor_self_field_runtime_initialized(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType]  # 将显式 host 绑定到保留实现
+            self._orchestration_host, stmt
+        )
+
+    def emit_constructor_self_field_overwrite_cleanup_if_needed(
+        self, stmt: HirAssign
+    ) -> None:
+        """在构造函数字段覆盖前发射必要的字段 cleanup。"""
+
+        AssignmentOrchestrationMixin._emit_constructor_self_field_overwrite_cleanup_if_needed(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType]  # 将显式 host 绑定到保留实现
+            self._orchestration_host, stmt
+        )
+
+    def is_constructor_self_field_assign(self, stmt: HirAssign) -> bool:
+        """判断赋值是否为构造函数 self 字段赋值。"""
+
+        return AssignmentOrchestrationMixin._is_constructor_self_field_assign(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType, reportUnknownVariableType]  # 将显式 host 绑定到保留实现
+            self._orchestration_host, stmt
+        )
+
+    def emit_constructor_assignment_to_target(
+        self,
+        stmt: HirAssign,
+        *,
+        is_constructor_field_initializer: bool,
+    ) -> bool:
+        """将构造函数结果直接写入 class/局部目标。"""
+
+        return AssignmentTargetStorageMixin._emit_constructor_assignment_to_target(  # pyright: ignore[reportPrivateUsage]  # 将显式 host 绑定到保留实现
+            self._target_storage_host,
+            stmt,
+            is_constructor_field_initializer=is_constructor_field_initializer,
+        )
+
+    def assignment_target_addr(self, target: HirExpression) -> MirVar | None:
+        """获取赋值目标的可写地址。"""
+
+        return AssignmentTargetStorageMixin._assignment_target_addr(  # pyright: ignore[reportPrivateUsage]  # 将显式 host 绑定到保留实现
+            self._target_storage_host, target
+        )
+
+    def store_to_existing_target(
+        self,
+        target: HirExpression,
+        val: MirVar,
+        *,
+        cleanup_existing: bool = True,
+    ) -> None:
+        """写入已有目标并按目标类型执行覆盖 cleanup。"""
+
+        AssignmentTargetStorageMixin._store_to_existing_target(  # pyright: ignore[reportPrivateUsage]  # 将显式 host 绑定到保留实现
+            self._target_storage_host, target, val, cleanup_existing=cleanup_existing
+        )
+
+    def store_to_subscript_target(
+        self,
+        target: HirSubscript,
+        val: MirVar,
+        *,
+        cleanup_existing: bool,
+    ) -> None:
+        """写入下标目标并选择 sequence/dict/address 路径。"""
+
+        AssignmentTargetStorageMixin._store_to_subscript_target(  # pyright: ignore[reportPrivateUsage]  # 将显式 host 绑定到保留实现
+            self._target_storage_host, target, val, cleanup_existing=cleanup_existing
+        )
+
+    def emit_dict_set(
+        self, target: HirSubscript, val: MirVar, dict_type: HirDictType
+    ) -> None:
+        """发射 dict 下标写入。"""
+
+        AssignmentTargetStorageMixin._emit_dict_set(  # pyright: ignore[reportPrivateUsage]  # 将显式 host 绑定到保留实现
+            self._target_storage_host, target, val, dict_type
+        )
+
+    def sync_assignment_callable_storage_metadata(
+        self, target: MirVar, value: MirVar
+    ) -> None:
+        """同步赋值目标与值的 callable storage metadata。"""
+
+        AssignmentTargetStorageMixin._sync_assignment_callable_storage_metadata(  # pyright: ignore[reportPrivateUsage]  # 将显式 host 绑定到保留实现
+            self._target_storage_host, target, value
+        )
+
+    def is_slice_assignment_target(self, target: HirSubscript) -> bool:
+        """判断下标目标是否为 slice assignment。"""
+
+        return AssignmentTargetStorageMixin._is_slice_assignment_target(  # pyright: ignore[reportPrivateUsage]  # 将显式 host 绑定到保留实现
+            self._target_storage_host, target
+        )
+
+    def emit_sequence_protocol_setitem(
+        self, target: HirSubscript, val: MirVar
+    ) -> None:
+        """发射解析后的 sequence protocol setitem 调用。"""
+
+        AssignmentTargetStorageMixin._emit_sequence_protocol_setitem(  # pyright: ignore[reportPrivateUsage]  # 将显式 host 绑定到保留实现
+            self._target_storage_host, target, val
+        )
+
+    def store_to_addr(
+        self,
+        address: MirVar,
+        val: MirVar,
+        target_type: HirType,
+        *,
+        cleanup_existing: bool = True,
+    ) -> None:
+        """按目标类型向地址写入并执行旧值 cleanup。"""
+
+        AssignmentTargetStorageMixin._store_to_addr(  # pyright: ignore[reportPrivateUsage]  # 将显式 host 绑定到保留实现
+            self._target_storage_host,
+            address,
+            val,
+            target_type,
+            cleanup_existing=cleanup_existing,
+        )
+
+    def assign_target_alloc(self, target: HirNameRef) -> MirVar | None:
+        """读取名称目标的已分配 MIR 槽位。"""
+
+        return AssignmentTargetStorageMixin._assign_target_alloc(  # pyright: ignore[reportPrivateUsage]  # 将显式 host 绑定到保留实现
+            self._target_storage_host, target
+        )
+
+    def required_target_type(self, target: HirExpression) -> HirType:
+        """返回赋值目标要求的非空类型。"""
+
+        return AssignmentTargetStorageMixin._required_target_type(  # pyright: ignore[reportPrivateUsage]  # 将显式 host 绑定到保留实现
+            self._target_storage_host, target
+        )
+
+    def emit_destructor_for_address(
+        self, addr: MirVar, typ: HirType | None
+    ) -> None:
+        """按 HIR 类型发射覆盖写入前析构。"""
+
+        AssignmentOverwriteCleanupMixin._emit_destructor_for_address(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType]  # 将显式 host 绑定到保留实现
+            self._overwrite_cleanup_host, addr, typ
+        )
+
+    def emit_assignment_tuple_destructor(
+        self, addr: MirVar, tuple_type: HirTupleType
+    ) -> None:
+        """发射 tuple 覆盖析构。"""
+
+        AssignmentOverwriteCleanupMixin._emit_assignment_tuple_destructor(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType]  # 将显式 host 绑定到保留实现
+            self._overwrite_cleanup_host, addr, tuple_type
+        )
+
+    def emit_assignment_array_destructor(
+        self, addr: MirVar, array_type: HirArrayType
+    ) -> None:
+        """发射 array 覆盖析构。"""
+
+        AssignmentOverwriteCleanupMixin._emit_assignment_array_destructor(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType]  # 将显式 host 绑定到保留实现
+            self._overwrite_cleanup_host, addr, array_type
+        )
+
+    def emit_assignment_container_destructor(
+        self,
+        addr: MirVar,
+        storage_type: HirType,
+        container_type: HirListType | HirDictType | HirSetType,
+        kind: Literal["list", "dict", "set"],
+    ) -> None:
+        """发射 list/dict/set 覆盖析构。"""
+
+        AssignmentOverwriteCleanupMixin._emit_assignment_container_destructor(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType]  # 将显式 host 绑定到保留实现
+            self._overwrite_cleanup_host, addr, storage_type, container_type, kind
+        )
+
+    def emit_assignment_callable_destructor(
+        self,
+        addr: MirVar,
+        storage_type: HirType,
+        callable_type: HirFuncType,
+    ) -> None:
+        """发射 callable 覆盖析构。"""
+
+        AssignmentOverwriteCleanupMixin._emit_assignment_callable_destructor(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType]  # 将显式 host 绑定到保留实现
+            self._overwrite_cleanup_host, addr, storage_type, callable_type
+        )
+
+    def lower_tuple_destructure(
+        self, stmt: HirAssign, val: MirVar, val_type: HirType | None
+    ) -> None:
+        """降低 tuple 解构赋值。"""
+
+        AssignmentDestructureAndReferenceMixin._lower_tuple_destructure(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType]  # 将显式 host 绑定到保留实现
+            self._destructure_host, stmt, val, val_type
+        )
+
+    def ensure_destructure_target_storage(
+        self, target: HirExpression, elem_type: HirType
+    ) -> None:
+        """为隐式解构目标建立局部存储槽。"""
+
+        AssignmentDestructureAndReferenceMixin._ensure_destructure_target_storage(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType]  # 将显式 host 绑定到保留实现
+            self._destructure_host, target, elem_type
+        )
+
+    def store_destructured_value(self, target: HirExpression, val: MirVar) -> None:
+        """将解构出的元素写入目标。"""
+
+        AssignmentDestructureAndReferenceMixin._store_destructured_value(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType]  # 将显式 host 绑定到保留实现
+            self._destructure_host, target, val
+        )
+
+    def lower_ref_ptr_arith(
+        self, stmt: HirAssign, alloc: MirVar, val: MirVar
+    ) -> None:
+        """降低 ref 指针算术并写回原槽位。"""
+
+        AssignmentDestructureAndReferenceMixin._lower_ref_ptr_arith(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType]  # 将显式 host 绑定到保留实现
+            self._destructure_host, stmt, alloc, val
         )
 
 
