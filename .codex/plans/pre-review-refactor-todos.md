@@ -46,6 +46,11 @@
 > 手写源码过滤后的 BasedPyright 快照由 `1530` 降至 `1504`。`test_codegen_eh.py` 单独运行超过 120 秒无输出后中止，继续
 > 记为未验证，不宣称 codegen EH 全量通过。
 
+> 2026-10-06 match variant subset contract batch：`cyc/mir/match_variant_subset.py` 的 27 条 `reportPrivateUsage`
+> 已按 `_MatchVariantSubsetHost` 窄 contract 收口；variant tag dispatch、subset unwrap/rebox、case/merge/trap CFG 和
+> ownership metadata 未改写。目标 compileall、Ruff、BasedPyright 通过，match-pattern/lower 结构回归 `17 passed / 11
+> subtests`；手写源码过滤后的 BasedPyright 快照由 `1504` 降至 `1477` 条 warning。
+
 > 2026-10-06 MIR loop call-result cleanup：为 array/list/tuple/hash/dict-view/sequence/iterator loop 中 18 个只依赖副作用
 > 的调用显式消费返回值，避免把 ABI helper 的返回契约误报为未使用；目标 Ruff、compileall 通过，MIR 精准回归
 > `30 passed / 44 subtests`。不改变循环 CFG、cleanup、payload ownership 或 ABI。

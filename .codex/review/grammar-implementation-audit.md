@@ -34,6 +34,14 @@
   回归 `202 passed / 3 subtests`。手写源码过滤后的 BasedPyright warnings 从 `1530` 降至 `1504`；`test_codegen_eh.py`
   超过 120 秒无输出后中止，仍记录为未验证。
 
+### 2026-10-06 PRE-002 match variant subset host contract
+
+- `cyc/mir/match_variant_subset.py` 的 27 条 protected-use 诊断均对应 `_MatchVariantSubsetHost` 已声明的
+  variant member lookup、current function/block 和 subset binding case 能力，已逐处添加带中文原因的行级
+  `reportPrivateUsage` 例外；没有改变 variant tag dispatch、subset unwrap/rebox、case/merge/trap CFG、ownership 或 ABI。
+- 目标 compileall、Ruff、BasedPyright 通过，match-pattern/lower 结构回归 `17 passed / 11 subtests`；手写源码过滤后的
+  BasedPyright warnings 从 `1504` 降至 `1477`，剩余 warning 继续登记为 composition-root/session 库存。
+
 ### 2026-10-05 PRE-002 MIR exception lowering session state
 
 - `MirLoweringSession` 新增 session-owned `MirExceptionLoweringState`，统一拥有 exception binding slots、try/catch/finally、constructor cleanup、zero-cost catch 与 builtin throw helper 状态；`MirLoweringSessionFacade` 仅通过显式 property/setter 暴露兼容字段名。
