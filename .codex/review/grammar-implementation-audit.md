@@ -5323,3 +5323,8 @@ generic class resolution 已由 `TypeCheckAnalyzer`/`TypeCheckHost` 组成独立
 method 与 alloc/dealloc 推断已由 `BuiltinCallAnalyzer`/`BuiltinCallHost` 组成独立职责闭包，root 不再直接继承
 `BuiltinCallInferenceMixin`。结构与语义回归合计 `578 passed / 103 subtests`，目标静态检查 `0/0/0`；保持 builtin HIR 类型、cref
 ownership 与后续 MIR lowering metadata 不变。
+
+2026-10-06 PRE-004 TypeInferrer class-inference responsibility closure：class 字段、associated type、hard protocol 与
+interface-default 推断已由 `ClassInferenceAnalyzer`/`ClassInferenceHost` 组成独立职责闭包，root 不再直接继承
+`ClassInferenceMixin`。目标 compileall、Ruff、BasedPyright 为 `0/0/0`，feature ownership audit 无发现；class-assign integration
+`26 passed`，HIR/protocol/scope 精准回归 `277 passed / 42 subtests`。保持 class layout、协议诊断、字段推断与 HIR ABI 不变。

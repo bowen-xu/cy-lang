@@ -4918,3 +4918,8 @@ class resolution 闭包；`TypeInferrer` 已移除 `TypeCheckSupportMixin` 直�
 `BuiltinCallAnalyzer` 在显式 `BuiltinCallHost` 上拥有 builtin name/attribute、iterator、container method、primitive method
 与 alloc/dealloc 推断闭包；`TypeInferrer` 已移除 `BuiltinCallInferenceMixin` 直接 MRO。结构与语义回归合计 `578 passed /
 103 subtests`，目标 Ruff/compileall/BasedPyright 为 `0/0/0`；不改变 builtin 类型推断、cref ownership 或 HIR ABI metadata。
+
+2026-10-06 PRE-004 TypeInferrer class-inference responsibility closure：class 字段、associated type、hard protocol 与
+interface-default 推断已由 `ClassInferenceAnalyzer`/`ClassInferenceHost` 组成独立职责闭包，root 不再直接继承
+`ClassInferenceMixin`。目标 compileall、Ruff、BasedPyright 为 `0/0/0`，feature ownership audit 无发现；class-assign integration
+`26 passed`，HIR/protocol/scope 精准回归 `277 passed / 42 subtests`。保持 class layout、协议诊断、字段推断与 HIR ABI 不变。

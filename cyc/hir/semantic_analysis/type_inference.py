@@ -9,6 +9,7 @@ from cyc.hir.candidate_outcomes import CandidateMismatch
 from cyc.hir.nodes import (
     HirArrayType,
     HirAssign,
+    HirAssociatedTypeDecl,
     HirAttr,
     HirBinOp,
     HirCall,
@@ -48,7 +49,10 @@ from cyc.hir.semantic_analysis.call_generic_classes import (
     CallGenericClassResolutionMixin,
 )
 from cyc.hir.semantic_analysis.calls import CallInferenceMixin
-from cyc.hir.semantic_analysis.classes import ClassInferenceMixin
+from cyc.hir.semantic_analysis.class_inference_orchestration import (
+    ClassInferenceAnalyzer,
+    ClassInferenceHost,
+)
 from cyc.hir.semantic_analysis.expression_forms import ExpressionFormInferenceMixin
 from cyc.hir.semantic_analysis.expressions import ExpressionInferenceMixin
 from cyc.hir.semantic_analysis.flow import FlowInferenceMixin
@@ -99,7 +103,6 @@ class TypeInferrer(
     TypeInferenceModuleSessionFacade,
     CallExpressionInferenceMixin,
     CallInferenceMixin,
-    ClassInferenceMixin,
     ExpressionFormInferenceMixin,
     ExpressionInferenceMixin,
     FlowInferenceMixin,
@@ -131,6 +134,7 @@ class TypeInferrer(
     _semantic_session: TypeInferenceSemanticSession
     _type_check_analyzer: TypeCheckAnalyzer
     _builtin_call_analyzer: BuiltinCallAnalyzer
+    _class_inference_analyzer: ClassInferenceAnalyzer
 
     def __init__(self) -> None:
         self._semantic_session = TypeInferenceSemanticSession(self)
@@ -140,6 +144,9 @@ class TypeInferrer(
         )
         self._builtin_call_analyzer = BuiltinCallAnalyzer(
             cast(BuiltinCallHost, cast(object, self))
+        )
+        self._class_inference_analyzer = ClassInferenceAnalyzer(
+            cast(ClassInferenceHost, cast(object, self))
         )
 
     @property
@@ -450,6 +457,198 @@ class TypeInferrer(
         """为 type-check analyzer 提供 generic class 类型解析。"""
 
         return CallGenericClassResolutionMixin._resolve_generic_class_type(self, typ)
+
+    # Class-inference host contract.  The analyzer owns the class field,
+    # associated-type and interface-default closure; these adapters expose
+    # only the surrounding semantic services it is allowed to consume.
+    def class_inference_classes(self) -> dict[str, HirClass]:
+        """返回 class inference 使用的 class 索引。"""
+
+        return self._classes
+
+    def class_inference_replace_classes(self, value: dict[str, HirClass]) -> None:
+        """替换 class inference 使用的 class 索引。"""
+
+        self._module_session.classes = value
+
+    def class_inference_state(self) -> TypeInferenceState:
+        """返回 class inference 使用的函数级状态。"""
+
+        return self._state
+
+    def class_inference_type_error_cls(self) -> type[Exception]:
+        """返回 class inference 使用的类型错误类。"""
+
+        return self._type_error_cls
+
+    def class_inference_resolve_type(self, typ: HirType | None) -> HirType | None:
+        """为 class inference 解析类型。"""
+
+        return self._type_check_analyzer.resolve_type(typ)
+
+    def class_inference_check_assignable(
+        self, declared: HirType, inferred: HirType
+    ) -> None:
+        """为 class inference 检查赋值性。"""
+
+        self._type_check_analyzer.check_assignable(declared, inferred)
+
+    def class_inference_associated_type_decls(
+        self, cls: HirClass
+    ) -> list[HirAssociatedTypeDecl]:
+        """返回 class 的 associated type 声明。"""
+
+        return self._class_associated_type_decls(cls)
+
+    def class_inference_associated_type_defaults(
+        self, cls: HirClass
+    ) -> dict[str, HirType]:
+        """返回 class 的 associated type 默认绑定。"""
+
+        return self._class_associated_type_defaults(cls)
+
+    def class_inference_associated_type_base_bindings(
+        self, cls: HirClass
+    ) -> dict[str, HirType]:
+        """返回 class 继承的 associated type 绑定。"""
+
+        return self._class_associated_type_base_bindings(cls)
+
+    def class_inference_coerce_argument_expr(
+        self, expr: HirExpression, expected_type: HirType
+    ) -> HirExpression:
+        """为 class inference 转换参数表达式。"""
+
+        return self._coerce_argument_expr(expr, expected_type)
+
+    def class_inference_coerce_protocol_value(
+        self, expected_type: HirType, expr: HirExpression
+    ) -> HirExpression:
+        """为 class inference 转换 protocol 值。"""
+
+        return self._coerce_protocol_value(expected_type, expr)
+
+    def class_inference_infer_expr(self, expr: HirExpression) -> None:
+        """为 class inference 推断默认参数表达式。"""
+
+        self._infer_expr(expr)
+
+    def class_inference_infer_function(self, func: HirFunction) -> None:
+        """为 class inference 推断成员函数。"""
+
+        self._infer_function(func)
+
+    def class_inference_is_protocol_type(self, typ: HirType) -> bool:
+        """为 class inference 判断 protocol 类型。"""
+
+        return self._is_protocol_type(typ)
+
+    def class_inference_normalize_protocol_impls(self, cls: HirClass) -> None:
+        """为 class inference 规范化 protocol 实现声明。"""
+
+        ProtocolInferenceMixin._normalize_class_protocol_impls(self, cls)
+
+    def class_inference_protocol_storage_type(self, typ: HirType) -> HirType:
+        """为 class inference 返回 protocol storage 类型。"""
+
+        return ProtocolInferenceMixin._protocol_storage_type(self, typ)
+
+    def class_inference_storage_type_context(self, typ: HirType) -> HirType:
+        """为 class inference 返回 storage context 类型。"""
+
+        return self._storage_type_context(typ)
+
+    def class_inference_substitute_associated_types(
+        self, typ: HirType, bindings: dict[str, HirType]
+    ) -> HirType:
+        """为 class inference 替换 associated type。"""
+
+        return ProtocolInferenceMixin._substitute_associated_types(self, typ, bindings)
+
+    def class_inference_type_associated_type_ref_names(
+        self, typ: HirType | None
+    ) -> set[str]:
+        """为 class inference 收集 associated type 引用。"""
+
+        return ProtocolInferenceMixin._type_associated_type_ref_names(self, typ)
+
+    def class_inference_type_unresolved_associated_names(
+        self, typ: HirType | None, associated_names: set[str]
+    ) -> set[str]:
+        """为 class inference 收集未解析 associated type 名称。"""
+
+        return ProtocolInferenceMixin._type_unresolved_associated_names(
+            self, typ, associated_names
+        )
+
+    @override
+    def _infer_class(self, cls: HirClass) -> None:
+        """兼容入口：委托 class inference analyzer。"""
+
+        self._class_inference_analyzer.infer_class(cls)
+
+    def _close_concrete_class_method_associated_types(
+        self, cls: HirClass, bindings: dict[str, HirType]
+    ) -> None:
+        """兼容 class associated-type 闭包入口。"""
+
+        self._class_inference_analyzer.close_concrete_class_method_associated_types(
+            cls, bindings
+        )
+
+    def _close_type_with_class_associated_bindings(
+        self, typ: HirType, associated_names: set[str], bindings: dict[str, HirType]
+    ) -> HirType:
+        """兼容 class associated-type 替换入口。"""
+
+        return self._class_inference_analyzer.close_type_with_class_associated_bindings(
+            typ, associated_names, bindings
+        )
+
+    def _validate_hard_protocol_class(
+        self, cls: HirClass, base_classes: list[HirClass]
+    ) -> None:
+        """兼容 hard protocol class 校验入口。"""
+
+        self._class_inference_analyzer.validate_hard_protocol_class(cls, base_classes)
+
+    def _validate_interface_signature_defaults(
+        self, cls: HirClass, method: HirFunction
+    ) -> None:
+        """兼容 interface 默认参数校验入口。"""
+
+        self._class_inference_analyzer.validate_interface_signature_defaults(
+            cls, method
+        )
+
+    def _validate_interface_default_against_type(
+        self, param: HirParam, param_type: HirType
+    ) -> None:
+        """兼容 interface 默认值类型校验入口。"""
+
+        self._class_inference_analyzer.validate_interface_default_against_type(
+            param, param_type
+        )
+
+    @override
+    def _validate_closed_interface_signature_defaults(
+        self, method: HirFunction
+    ) -> None:
+        """兼容闭合 interface 默认值校验入口。"""
+
+        self._class_inference_analyzer.validate_closed_interface_signature_defaults(
+            method
+        )
+
+    @override
+    def _record_external_class_field(
+        self, cls: HirClass, name: str, typ: HirType
+    ) -> HirType:
+        """兼容外部 class 字段记录入口。"""
+
+        return self._class_inference_analyzer.record_external_class_field(
+            cls, name, typ
+        )
 
     def builtin_grounding(self) -> GroundingSpace:
         """返回 builtin call analyzer 使用的 grounding。"""
