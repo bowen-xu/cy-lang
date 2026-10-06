@@ -4862,6 +4862,11 @@ dict-view 批次之后重新运行 MIR EH、container、sequence iterator 与 ex
 按 `tests/unit/test_typeflow*.py` 分片运行，TypeFlow、Cy bridge、HIR adapter、fixture、lvalue/match/type-key 与 gate 测试通过
 `2388 passed / 587 subtests`；该结果补足 TypeFlow 行为回归证据，但不替代完整跨层 integration 和最终 ABI/LLJIT 门禁。
 
+### 2026-10-06 codegen structure shard verification
+
+codegen/LLVM/vref 结构、IR factory、type identity、native provider contract 与 ABI structure 分片通过 `75 passed / 157 subtests`，
+仅有 1 个既有 `PytestCollectionWarning`。运行时 codegen/EH/native 组合仍在初始化阶段长时间无输出，未计入最终门禁通过。
+
 ### 2026-10-06 PRE-013 ABI/LLJIT verification status
 
 `PYTHONPATH=lljit/src python -m pytest -q lljit/tests` 通过 `242 passed`。codegen EH、vref、native provider、callable ABI 与 LLJIT

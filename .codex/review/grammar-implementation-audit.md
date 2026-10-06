@@ -5259,6 +5259,10 @@ assignment import 门禁现在区分 orchestrator 组合边与 fragment 互导�
 2026-10-06 TypeFlow unit shard verification：`tests/unit/test_typeflow*.py` 通过 `2388 passed / 587 subtests`，覆盖 TypeFlow、
 Cy bridge、HIR adapter、fixture、lvalue/match/type-key 与 gate；完整跨层 integration 与最终 ABI/LLJIT 门禁仍单独保留。
 
+2026-10-06 codegen structure shard verification：codegen/LLVM/vref 结构、IR factory、type identity、native provider contract 与
+ABI structure 分片通过 `75 passed / 157 subtests`，仅有 1 个既有 `PytestCollectionWarning`；运行时 codegen/EH/native 组合仍未
+在有限窗口内完成。
+
 2026-10-06 PRE-004 dict-view responsibility closure：`DictViewLoweringMixin` 已从 `MirLowerer` 直接 MRO 移除，
 `MirLoweringCollaborators.dict_view` 持有 `DictViewLoweringOrchestrator`；storage 初始化、source ownership、index/enumerate loop、
 key/value projection、items tuple materialization 与 callable metadata 均通过显式 host/kernel contract 转发。生产文件
