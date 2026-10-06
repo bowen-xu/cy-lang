@@ -48,6 +48,10 @@
   窄 contract 收口；range 常量处理、step-zero 诊断、loop CFG、scope、cleanup 和 loop metadata 不变。compileall、Ruff、
   BasedPyright 目标检查通过，scope/lower/EH 回归 `173 passed / 13 subtests`；手写源码过滤后的 warning 快照由 `1416`
   降至 `1385`。
+- 2026-10-06 class destructor cleanup contract batch：`cyc/mir/cleanup_class_destructors.py` 的 33 条
+  `reportPrivateUsage` 已按 `CleanupLoweringContext` 窄 contract 收口；class destructor call/invoke、zero-cost unwind、
+  field cleanup effect、recursive type cleanup 和 class metadata 查询不变。compileall、Ruff、BasedPyright 目标检查通过，
+  cleanup/EH/class ABI 回归 `197 passed / 12 subtests`；手写源码过滤后的 warning 快照由 `1385` 降至 `1352`。
 - MIR exception lowering state 已迁入 `MirLoweringSession.exception`，由 `MirExceptionLoweringState` 单一拥有；`MirLoweringSessionFacade` 与独立 EH probe 保留显式 property 兼容入口，host `.pyi`/Protocol 不再重复声明可变字段。目标 compileall、Ruff、BasedPyright 均为 `0 errors / 0 warnings / 0 notes`，MIR/EH 相关单测 `201 passed / 84 subtests`，exception integration `288 passed / 39 subtests`。本批次不改变 raise/catch/finally、zero-cost EH、payload ownership、cleanup 或 ABI；完整 MirLowerer collaborator 迁移和 PRE-013 全量门禁仍未完成。
 - `cyc/mir/cleanup_scope_stack.py` 的 session-owned cleanup-range property 写回已限定为单行 contract ignore，`basedpyright cyc/mir` 的真实 error 清零（当前仅剩既有 warning 库存）；MIR EH 与 exception integration 继续保持全绿。
 - `externalize_imported_dependencies` 已迁入 `MirLoweringSession`，`MirLowerer` 仅通过 property 读写；variant standalone probe 以独立 property 保留默认兼容值，避免 root 与 feature fragment 共享普通可变字段。目标 compileall、Ruff、BasedPyright `0/0/0`，MIR EH/variant/capability 回归 `153 passed / 17 subtests`。
