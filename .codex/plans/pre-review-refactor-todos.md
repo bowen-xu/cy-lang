@@ -1,6 +1,6 @@
 # 人工 Review 前重构待办
 
-> 最新核对快照（2026-10-06，TypeInferrer call-inference responsibility closure 批次收口后）：实际勾选条目 `327 / 328`
+> 最新核对快照（2026-10-07，TypeInferrer expression-form responsibility closure 批次收口后）：实际勾选条目 `328 / 329`
 > （99.7%），剩余 1 项仍是三大 composition-root 的全部职责闭包迁移；手写 Python
 > 全量 BasedPyright `0 warnings` 门禁。手写源码过滤后的当前快照为 `0 errors / 0 warnings`；生成 ANTLR 与 Unicode 数据提示不计入。
 > 当前 MIR protected-use 快照为 `0` 条。
@@ -41,6 +41,13 @@
 > `TypeInferrer` 已移除 `CallInferenceMixin` 直接 MRO，保留 typed call/generic adapters。目标 compileall、Ruff、BasedPyright 为
 > `0/0/0`，feature ownership audit 为 `0 findings`，调用/函数/泛型/作用域/class-assign 精准回归 `278 passed`，不改变调用解析顺序、
 > generic specialization、payload/ownership 或 HIR ABI。
+
+> 2026-10-07 PRE-004 TypeInferrer expression-form responsibility closure：新增
+> `expression_form_orchestration.py`，由 `ExpressionFormAnalyzer` 在显式 `ExpressionFormHost` 上拥有 ref/cref/vref、attribute、subscript、
+> array/tuple/variant 与 collection expression 的职责闭包；`TypeInferrer` 已移除 `ExpressionFormInferenceMixin` 直接 MRO，保留 typed
+> expression-form adapters。目标 compileall、Ruff、BasedPyright 为 `0/0/0`，feature ownership audit 为 `0 findings`；ref-model/vref/
+> class-assign 精准回归 `448 passed`，vref 全量回归 `207 passed / 4 subtests`，不改变 cref/vref、closed interface、variant boxing、
+> payload ownership 或 HIR ABI。
 
 > 2026-10-06 PRE-013 final gate closure：`tests/unit` 通过 `4590 passed / 2151 subtests`，`tests/integration` 通过
 > `1738 passed / 213 subtests`；callable/payload/EH 组合通过 `1378 passed / 73 subtests`，codegen/LLVM/LLJIT/native
@@ -854,6 +861,10 @@ composition-root 收口重新纳入待办；先以窄类型边界和结构门禁
 - [x] `TypeInferrer` call-inference responsibility closure 已迁入 `CallInferenceAnalyzer` 与显式 `CallInferenceHost`；root 不再直接继承
   `CallInferenceMixin`，仅保留 call/generic 的 typed adapter。compileall、Ruff、BasedPyright `0/0/0`，feature ownership `0 findings`，
   调用/函数/泛型/作用域/class-assign 精准回归 `278 passed`；调用解析、参数 coercion、generic specialization、payload ownership 与 HIR ABI 行为保持不变。
+- [x] `TypeInferrer` expression-form responsibility closure 已迁入 `ExpressionFormAnalyzer` 与显式 `ExpressionFormHost`；root 不再直接继承
+  `ExpressionFormInferenceMixin`，仅保留 ref/cref/vref、attribute、subscript、literal/collection 的 typed adapter。compileall、Ruff、BasedPyright
+  `0/0/0`，feature ownership `0 findings`，ref-model/vref/class-assign 精准回归 `448 passed`，vref 全量回归 `207 passed / 4 subtests`；保持
+  cref/vref、closed interface、variant boxing、payload ownership 与 HIR ABI 行为不变。
 - [x] TypeFlow report universe 已改为沿入口 HIR 的已解析 import 图遍历，不再从混合编译缓存吸收不可达模块；共享 cache 隔离回归已补齐。（后续 TypeFlow 收敛已恢复）
 - [x] `MirLowerer` 已改为统一 lowering session/state + feature collaborator bundle；root 实例只保存 `_session`，module/function/analysis/callable/loop/exception/cleanup 与 19 个 collaborators 均有单一 owner。剩余兼容 mixin 的公开职责闭包迁移由 PRE-004 相邻未完成项单独覆盖。
 - [x] `MirLoweringCollaborators` 已集中拥有 18 个 lowering orchestrator；`MirLowerer` 仅装配显式 host view 并保留兼容 dispatch alias，结构回归 `30 passed / 34 subtests`。

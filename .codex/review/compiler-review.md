@@ -25,6 +25,11 @@
   参数补全与 coercion、runtime keyword unpack、generic specialization 和函数实例状态从 `TypeInferrer` 的 `CallInferenceMixin` 直接 MRO
   移入显式 analyzer；root 仅保留 typed adapter，调用顺序、generic specialization、payload ownership、HIR ABI 与后续 MIR/LLVM 边界不变。
   目标 compileall、Ruff、BasedPyright `0/0/0`，feature ownership audit `0 findings`，调用/函数/泛型/作用域/class-assign 精准回归 `278 passed`。
+- 2026-10-07 PRE-004 TypeInferrer expression-form responsibility closure：新增 `ExpressionFormAnalyzer`/`ExpressionFormHost`，将
+  ref/cref/vref、attribute、subscript、array/tuple/variant 与 collection expression 推断从 `TypeInferrer` 的
+  `ExpressionFormInferenceMixin` 直接 MRO 移入显式 analyzer；root 仅保留 typed adapter。目标 compileall、Ruff、BasedPyright `0/0/0`，
+  feature ownership audit `0 findings`，ref-model/vref/class-assign 精准回归 `448 passed`，vref 全量回归 `207 passed / 4 subtests`。
+  保持 closed-interface、variant boxing、payload ownership、HIR ABI 与后续 MIR/LLVM 边界不变。
 - 2026-10-06 integration recheck：容器、sequence iterator、exception 集合 `471 passed / 35 subtests`；静态门禁仍为
   coding-standard `1010/0`、dependency `0 SCC`、feature ownership `0 findings`，全量 unit 长测仍按未验证记录。
 - 2026-10-06 native/LLJIT recheck：`lljit/tests` 通过 `242 passed`；runtime optimization gate 单独运行约 90 秒无进度输出后中止，

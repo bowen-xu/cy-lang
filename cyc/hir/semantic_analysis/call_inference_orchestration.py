@@ -628,6 +628,40 @@ class CallInferenceAnalyzer(CallInferenceMixin):
 
         return self._substitute_type_args(typ, type_args)
 
+    def bind_generic_arg_types(
+        self,
+        annotation: HirType,
+        actual: HirType,
+        generic_names: set[str],
+        type_args: dict[str, HirType],
+    ) -> None:
+        """从实际类型绑定泛型参数。"""
+
+        self._bind_generic_arg_types(
+            annotation, actual, generic_names, type_args
+        )
+
+    def infer_generic_args(
+        self,
+        func: HirFunction,
+        args: list[HirExpression],
+        kwargs: dict[str, HirExpression] | None = None,
+        *,
+        skip_self: bool = False,
+    ) -> dict[str, HirType] | None:
+        """从调用参数推断泛型实参。"""
+
+        return self._infer_generic_args(
+            func, args, kwargs, skip_self=skip_self
+        )
+
+    def monomorphize(
+        self, func: HirFunction, type_args: dict[str, HirType]
+    ) -> HirFunction | None:
+        """按泛型实参创建函数单态化副本。"""
+
+        return self._monomorphize(func, type_args)
+
     def substitute_type_object_exprs(
         self, node: _TransformNodeT, type_args: dict[str, HirType]
     ) -> _TransformNodeT:

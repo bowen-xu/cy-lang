@@ -5356,3 +5356,9 @@ generic duck/union/varargs/kwargs/class-constraint specialization 及函数实�
 `TypeInferrer` 不再直接继承 `CallInferenceMixin`，仅保留显式 typed adapter。compileall、Ruff、BasedPyright `0/0/0`，feature ownership
 audit `0 findings`，调用/函数/泛型/作用域/class-assign 精准回归 `278 passed`；调用顺序、generic specialization、payload ownership、
 HIR ABI 与后续 MIR/LLVM 边界不变。完整三大 composition-root session/collaborator 迁移仍未完成。
+
+2026-10-07 PRE-004 TypeInferrer expression-form responsibility closure：新增 `expression_form_orchestration.py` 与显式
+`ExpressionFormHost`，将 ref/cref/vref、attribute、subscript、array/tuple/variant 与 collection expression 推断从 root MRO 中隔离；
+compileall、Ruff、BasedPyright `0/0/0`，feature ownership audit `0 findings`，ref-model/vref/class-assign 精准回归 `448 passed`，vref
+全量回归 `207 passed / 4 subtests`。该批次保持 cref/vref、closed interface、variant boxing、payload ownership、HIR ABI 与 MIR/LLVM
+边界不变；剩余记录项仍是完整 composition-root session/collaborator 迁移和最终门禁。
