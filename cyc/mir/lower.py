@@ -1635,6 +1635,89 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
             subject_type, subject_value, bind_type
         )
 
+    def _emit_variant_subset_binding_case(
+        self,
+        *,
+        subject_type: HirVariantType,
+        subject_value: MirVar,
+        bind_type: HirVariantType,
+        merge_block: MirBasicBlock,
+        result_slot: MirVar,
+        source_index: int,
+        target_index: int,
+        member_type: HirType,
+    ) -> None:
+        """通过 control-flow collaborator 发射 variant subset case。"""
+
+        self._control_flow_orchestrator.emit_variant_subset_binding_case(
+            subject_type=subject_type,
+            subject_value=subject_value,
+            bind_type=bind_type,
+            merge_block=merge_block,
+            result_slot=result_slot,
+            source_index=source_index,
+            target_index=target_index,
+            member_type=member_type,
+        )
+
+    def _lower_match_binding_subject_addr(
+        self, subject_slot: MirVar, bind_type: HirType, case: HirMatchCase
+    ) -> MirVar | None:
+        """通过 control-flow collaborator 复用 match subject 地址。"""
+
+        return self._control_flow_orchestrator.lower_match_binding_subject_addr(
+            subject_slot, bind_type, case
+        )
+
+    def _lower_match_binding_addr(
+        self,
+        stmt: HirMatch,
+        subject_slot: MirVar,
+        bind_type: HirType,
+        case: HirMatchCase,
+    ) -> MirVar | None:
+        """通过 control-flow collaborator 取得 match member 地址。"""
+
+        return self._control_flow_orchestrator.lower_match_binding_addr(
+            stmt, subject_slot, bind_type, case
+        )
+
+    def _lower_match_binding_value(
+        self, stmt: HirMatch, subject_value: MirVar, bind_type: HirType
+    ) -> MirVar:
+        """通过 control-flow collaborator 转换 match binding 值。"""
+
+        return self._control_flow_orchestrator.lower_match_binding_value(
+            stmt, subject_value, bind_type
+        )
+
+    def _lower_match_binding_value_for_subject_type(
+        self, subject_type: HirType, subject_value: MirVar, bind_type: HirType
+    ) -> MirVar:
+        """通过 control-flow collaborator 按 subject 类型转换 binding 值。"""
+
+        return self._control_flow_orchestrator.lower_match_binding_value_for_subject_type(
+            subject_type, subject_value, bind_type
+        )
+
+    def _match_binding_callable_storage_metadata(
+        self, bind_type: HirType
+    ) -> dict[str, object]:
+        """通过 control-flow collaborator 返回 callable storage metadata。"""
+
+        return self._control_flow_orchestrator.match_binding_callable_storage_metadata(
+            bind_type
+        )
+
+    def _mark_match_binding_clean_callable_value(
+        self, var: MirVar, bind_type: HirType
+    ) -> None:
+        """通过 control-flow collaborator 标记 clean callable binding。"""
+
+        self._control_flow_orchestrator.mark_match_binding_clean_callable_value(
+            var, bind_type
+        )
+
     def _lower_static_condition_effects(self, expression: HirExpression) -> None:
         """通过 control-flow collaborator 降低静态条件副作用。"""
 

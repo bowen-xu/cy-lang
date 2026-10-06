@@ -5285,3 +5285,8 @@ session/state 和剩余兼容 mixin 迁移仍未完成。
 2026-10-06 PRE-013 ABI/LLJIT verification status：`PYTHONPATH=lljit/src python -m pytest -q lljit/tests` 通过 `242 passed`；codegen
 EH、vref、native provider、callable ABI 与 LLJIT 组合回归本轮在有限观察窗口内无中间输出，已中止，统一 codegen/ABI/native 最终
 门禁仍待完成。
+
+2026-10-06 PRE-004 match-binding forwarding repair：修复 control-flow orchestrator 遗漏的 match binding 与 variant-subset
+显式转发，补齐 root facade 和窄 host contract；compileall、Ruff、`cyc/mir` BasedPyright `0/0/0` 通过，match/variant
+相关回归 `38 passed / 5 subtests`，原失败 case 已通过。该项仅修复职责闭包转口，不宣称完整 composition-root migration 或
+PRE-013 全量 unit/ABI/LLJIT 门禁完成。

@@ -7085,3 +7085,10 @@ protected-use 库存、完整 composition-root/session 迁移和 PRE-013 最终�
 > 2026-10-06 PRE-004 facade dispatch gate：新增 AST 结构门禁，确认 `MirLowerer` 的 lowering 方法不再把 `self` 当作 feature
 > service locator；当前唯一直接 self-call 是状态边界 `_set_current_block`，其余 lowering 均经显式 collaborator/kernel wrapper。
 > 该门禁不把仍保留的兼容 mixin MRO 误报为完整 root migration。
+
+> 2026-10-06 PRE-004 match-binding forwarding repair：全量 unit 首次可观测运行在 `717 passed` 后发现
+> `ControlFlowLoweringOrchestrator` 缺少 match binding 与 variant-subset kernel 的显式转发，导致 type-object
+> static-variant callable return 场景触发 `MirLowerer._lower_match_binding_subject_addr` 缺失。已补齐 subject/member/value
+> binding、callable metadata、clean-value 标记及 variant-subset case 的窄 host contract；目标 compileall、Ruff、BasedPyright
+> `cyc/mir`（278 files / 0 errors / 0 warnings）通过，相关 codegen match/variant 回归 `38 passed / 5 subtests`，原失败精准
+> 测试通过。该修复保持 match narrowing、payload ownership、cleanup 与 ABI 语义；full unit 与 PRE-013 最终门禁仍未完成。

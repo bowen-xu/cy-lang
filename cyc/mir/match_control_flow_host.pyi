@@ -147,6 +147,34 @@ class MatchControlFlowHost:
     def _bind_class_match_case_values(
         self, subject_slot: MirVar, subject_type: HirType, case: HirMatchCase
     ) -> None: ...
+    def _lower_match_binding_subject_addr(
+        self, subject_slot: MirVar, bind_type: HirType, case: HirMatchCase
+    ) -> MirVar | None: ...
+    def _lower_match_binding_addr(
+        self,
+        stmt: HirMatch,
+        subject_slot: MirVar,
+        bind_type: HirType,
+        case: HirMatchCase,
+    ) -> MirVar | None: ...
+    def _lower_match_binding_value(
+        self, stmt: HirMatch, subject_value: MirVar, bind_type: HirType
+    ) -> MirVar: ...
+    def _lower_match_binding_value_for_subject_type(
+        self, subject_type: HirType, subject_value: MirVar, bind_type: HirType
+    ) -> MirVar: ...
+    def _emit_variant_subset_binding_case(
+        self,
+        *,
+        subject_type: HirVariantType,
+        subject_value: MirVar,
+        bind_type: HirVariantType,
+        merge_block: MirBasicBlock,
+        result_slot: MirVar,
+        source_index: int,
+        target_index: int,
+        member_type: HirType,
+    ) -> None: ...
     def _lower_literal_match_case_condition(
         self,
         subject_slot: MirVar,

@@ -1272,6 +1272,11 @@ vref 相关测试 `234 passed / 42 subtests`。全仓静态、tools gate、compo
 587 subtests` 通过。全量 BasedPyright、composition-root session/collaborator、长函数与 PRE-013 ABI/LLJIT/native
 门禁仍待完成。
 
+2026-10-06 PRE-004 match-binding forwarding repair：全量 unit 在 `717 passed` 后暴露 control-flow facade 未转发
+match binding/variant-subset kernel 的结构性缺口。新增显式 orchestrator/root wrappers 与 host contract，修复
+`_lower_match_binding_subject_addr` 缺失；目标 `cyc/mir` BasedPyright `278 files / 0 errors / 0 warnings`，相关
+codegen match/variant `38 passed / 5 subtests`，原失败用例通过。full unit、完整 session migration 与最终 ABI/LLJIT gate 仍保留。
+
 2026-09-30 补齐 PRE-004 vref HIR metadata boundary：新增 `required_mir_var_hir_type`，将 vref container-boundary
 `hir_type` 从可选值收窄为 lowering 保证存在的 `HirType`，同步 static/type-object dispatch 与动态 vref call；
 `LLVMCodeGen`、vref contract/dispatch BasedPyright 均为 `0 errors`，Ruff/compileall 与 compiler coding-standard

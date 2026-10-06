@@ -319,6 +319,7 @@ class MatchBindingLoweringMixin(MatchControlFlowHost):
             self._var_map[narrowed_name] = narrowed_var  # pyright: ignore[reportPrivateUsage]  # 窄 match-binding host contract
         return narrowed_var
 
+    @override
     def _lower_match_binding_subject_addr(
         self: _MatchBindingHost,
         subject_slot: MirVar,
@@ -340,6 +341,7 @@ class MatchBindingLoweringMixin(MatchControlFlowHost):
         subject_slot.type_hint = subject_slot.type_hint or class_name
         return subject_slot
 
+    @override
     def _lower_match_binding_addr(
         self: _MatchBindingHost,
         stmt: HirMatch,
@@ -380,6 +382,7 @@ class MatchBindingLoweringMixin(MatchControlFlowHost):
         )
         return member_addr
 
+    @override
     def _lower_match_binding_value(
         self: _MatchBindingHost,
         stmt: HirMatch,
@@ -394,6 +397,7 @@ class MatchBindingLoweringMixin(MatchControlFlowHost):
             subject_type, subject_value, bind_type
         )
 
+    @override
     def _lower_match_binding_value_for_subject_type(
         self: _MatchBindingHost,
         subject_type: HirType,

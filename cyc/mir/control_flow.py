@@ -29,6 +29,7 @@ from cyc.mir.control_flow_static_conditions import (
     static_type_matches_isinstance,
 )
 from cyc.mir.ir import MirBasicBlock, MirInstr, MirOperand, MirVar, Opcode
+from cyc.mir.match_binding_lowering import MatchBindingLoweringMixin
 from cyc.mir.match_control_flow import MatchLoweringMixin
 from cyc.mir.match_control_flow_host import MatchControlFlowHost
 from cyc.mir.match_variant_subset import MatchVariantSubsetLoweringMixin
@@ -114,6 +115,90 @@ class ControlFlowLoweringOrchestrator:
 
         return MatchVariantSubsetLoweringMixin._lower_variant_subset_binding_value(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType, reportUnknownVariableType]  # 通过窄 match-variant host contract 调用 fragment 内核
             self.host, subject_type, subject_value, bind_type
+        )
+
+    def emit_variant_subset_binding_case(
+        self,
+        *,
+        subject_type: HirVariantType,
+        subject_value: MirVar,
+        bind_type: HirVariantType,
+        merge_block: MirBasicBlock,
+        result_slot: MirVar,
+        source_index: int,
+        target_index: int,
+        member_type: HirType,
+    ) -> None:
+        """发射一个 variant subset binding case。"""
+
+        MatchVariantSubsetLoweringMixin._emit_variant_subset_binding_case(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType]  # 通过窄 match-variant host contract 调用 fragment 内核
+            self.host,
+            subject_type=subject_type,
+            subject_value=subject_value,
+            bind_type=bind_type,
+            merge_block=merge_block,
+            result_slot=result_slot,
+            source_index=source_index,
+            target_index=target_index,
+            member_type=member_type,
+        )
+
+    def lower_match_binding_subject_addr(
+        self, subject_slot: MirVar, bind_type: HirType, case: HirMatchCase
+    ) -> MirVar | None:
+        """尝试复用 match subject 作为绑定地址。"""
+
+        return MatchBindingLoweringMixin._lower_match_binding_subject_addr(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType, reportUnknownVariableType]  # 通过窄 match-binding host contract 调用 fragment 内核
+            self.host, subject_slot, bind_type, case
+        )
+
+    def lower_match_binding_addr(
+        self,
+        stmt: HirMatch,
+        subject_slot: MirVar,
+        bind_type: HirType,
+        case: HirMatchCase,
+    ) -> MirVar | None:
+        """尝试取得 variant/class match member 地址。"""
+
+        return MatchBindingLoweringMixin._lower_match_binding_addr(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType, reportUnknownVariableType]  # 通过窄 match-binding host contract 调用 fragment 内核
+            self.host, stmt, subject_slot, bind_type, case
+        )
+
+    def lower_match_binding_value(
+        self, stmt: HirMatch, subject_value: MirVar, bind_type: HirType
+    ) -> MirVar:
+        """将 match subject 值转换为绑定类型。"""
+
+        return MatchBindingLoweringMixin._lower_match_binding_value(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType, reportUnknownVariableType]  # 通过窄 match-binding host contract 调用 fragment 内核
+            self.host, stmt, subject_value, bind_type
+        )
+
+    def lower_match_binding_value_for_subject_type(
+        self, subject_type: HirType, subject_value: MirVar, bind_type: HirType
+    ) -> MirVar:
+        """按已解析 subject 类型转换 match binding 值。"""
+
+        return MatchBindingLoweringMixin._lower_match_binding_value_for_subject_type(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType, reportUnknownVariableType]  # 通过窄 match-binding host contract 调用 fragment 内核
+            self.host, subject_type, subject_value, bind_type
+        )
+
+    def match_binding_callable_storage_metadata(
+        self, bind_type: HirType
+    ) -> dict[str, object]:
+        """返回 match binding callable storage metadata。"""
+
+        return MatchBindingLoweringMixin._match_binding_callable_storage_metadata(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType, reportUnknownVariableType]  # 通过窄 match-binding host contract 调用 fragment 内核
+            self.host, bind_type
+        )
+
+    def mark_match_binding_clean_callable_value(
+        self, var: MirVar, bind_type: HirType
+    ) -> None:
+        """标记 match binding 产生的 callable 值为 clean storage。"""
+
+        MatchBindingLoweringMixin._mark_match_binding_clean_callable_value(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType]  # 通过窄 match-binding host contract 调用 fragment 内核
+            self.host, var, bind_type
         )
 
     def lower_static_condition_effects(self, expression: HirExpression) -> None:
