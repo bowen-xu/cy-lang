@@ -4814,3 +4814,12 @@ ownership、payload 或 ABI，完整 lowerer session/collaborator 迁移仍未�
 `cyc/mir/list_index_loops.py` 与 `cyc/mir/tuple_index_loops.py` 共收口 87 条 `reportPrivateUsage`；目标 compileall、Ruff、
 BasedPyright 全绿，lower/EH/callable 精准回归 `361 passed / 14 subtests`。当前 `cyc/mir` 目录 protected-use 已清零；完整
 lowerer session/collaborator 迁移与 PRE-013 全量门禁仍未完成。
+
+### 2026-10-06 PRE-004 cleanup state owner
+
+新增 `MirCleanupLoweringState` 并由 `MirLoweringSession.cleanup` 唯一持有 root 实际使用的 cleanup entries、scope stack、active
+range context 与 zero-cost cleanup landing 状态。`MirLoweringSessionFacade` 只通过显式 cleanup-state contract 暴露兼容属性；原有
+`FunctionExecutionState` 快照接口未变，standalone exception probe 的兼容 state 也未破坏。目标生产文件 compileall、Ruff、BasedPyright
+均为 0；lower dependency/EH 结构回归 `47 passed / 52 subtests`，容器、sequence iterator、exception integration `471 passed /
+35 subtests`。该批减少通用 function context 对 cleanup 生命周期的隐式承载，但 cleanup kernel 的完整 collaborator 化、EH/callable/
+ownership fragment 迁移和 PRE-013 全量门禁仍未完成。

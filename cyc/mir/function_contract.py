@@ -58,8 +58,6 @@ class MirFunctionContextState:
     current_function: MirFunction | None
     current_block: MirBasicBlock | None
     variables: dict[str, MirVar]
-    cleanup_entries: list[CleanupEntry]
-    scope_stack: list[int]
     by_ref_capture_names: set[str]
     capture_parameter_modes: FunctionCaptureParameterModes
     current_origin_module: str | None
@@ -76,8 +74,6 @@ class MirFunctionContextState:
             current_function=None,
             current_block=None,
             variables={},
-            cleanup_entries=[],
-            scope_stack=[],
             by_ref_capture_names=set(),
             capture_parameter_modes=FunctionCaptureParameterModes(),
             current_origin_module=None,

@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, cast
 
 from cyc.hir.nodes import HirType, HirVarDecl
 from cyc.mir.cleanup_contract import CleanupEntry, CleanupRangeContext
+from cyc.mir.cleanup_state import MirCleanupLoweringState
 from cyc.mir.constructor_cleanup_state import ConstructorCleanupContext
 from cyc.mir.eh import (
     MirCatchCleanupLayout,
@@ -53,7 +54,6 @@ class MirExceptionLoweringState:
         field(default_factory=list)
     )
     finally_stack: list[FinallyFrame] = field(default_factory=list)
-    active_cleanup_range_context: CleanupRangeContext | None = None
     constructor_initialized_fields_stack: list[set[str]] = field(default_factory=list)
     constructor_cleanup_context_stack: list[ConstructorCleanupContext] = field(
         default_factory=list
@@ -72,13 +72,19 @@ class MirExceptionLoweringState:
         tuple[str, tuple[str, str | None]],
         str,
     ] = field(default_factory=dict)
-    emitting_zero_cost_cleanup_landing: bool = False
 
 
 class ExceptionLoweringStateMixin:
     """集中拥有一次 lowerer 生命周期内的异常控制流状态。"""
 
     if TYPE_CHECKING:
+
+        @property
+        def _cleanup_state(self) -> MirCleanupLoweringState: ...
+
+        @_cleanup_state.setter
+        def _cleanup_state(self, value: MirCleanupLoweringState) -> None:
+            _ = value
 
         @property
         def _function_context(self) -> MirFunctionContextState: ...
@@ -112,21 +118,21 @@ class ExceptionLoweringStateMixin:
     def _cleanup_vars(self) -> list[CleanupEntry]:
         """返回当前函数 cleanup ownership 的共享列表。"""
 
-        return self._function_context.cleanup_entries
+        return self._cleanup_state.entries
 
     @_cleanup_vars.setter
     def _cleanup_vars(self, value: list[CleanupEntry]) -> None:
-        self._function_context.cleanup_entries = value
+        self._cleanup_state.entries = value
 
     @property
     def _scope_stack(self) -> list[int]:
         """返回当前函数 cleanup scope 的共享栈。"""
 
-        return self._function_context.scope_stack
+        return self._cleanup_state.scope_stack
 
     @_scope_stack.setter
     def _scope_stack(self, value: list[int]) -> None:
-        self._function_context.scope_stack = value
+        self._cleanup_state.scope_stack = value
 
     @property
     def _exception_binding_slots(self) -> ExceptionBindingSlotsRegistry:
@@ -230,13 +236,13 @@ class ExceptionLoweringStateMixin:
 
     @property
     def _active_cleanup_range_context(self) -> CleanupRangeContext | None:
-        return self._exception_state.active_cleanup_range_context
+        return self._cleanup_state.active_range_context
 
     @_active_cleanup_range_context.setter
     def _active_cleanup_range_context(
         self, value: CleanupRangeContext | None
     ) -> None:
-        self._exception_state.active_cleanup_range_context = value
+        self._cleanup_state.active_range_context = value
 
     @property
     def _constructor_initialized_fields_stack(self) -> list[set[str]]:
@@ -308,15 +314,16 @@ class ExceptionLoweringStateMixin:
 
     @property
     def _emitting_zero_cost_cleanup_landing(self) -> bool:
-        return self._exception_state.emitting_zero_cost_cleanup_landing
+        return self._cleanup_state.emitting_zero_cost_landing
 
     @_emitting_zero_cost_cleanup_landing.setter
     def _emitting_zero_cost_cleanup_landing(self, value: bool) -> None:
-        self._exception_state.emitting_zero_cost_cleanup_landing = value
+        self._cleanup_state.emitting_zero_cost_landing = value
 
     def __init__(self) -> None:
         # 组合根会在委托 MRO 前安装 context；独立 EH probe 也需要最小 context。
         self._function_context = MirFunctionContextState.create()
+        self._cleanup_state = MirCleanupLoweringState.create()
         self._current_block = cast(MirBasicBlock, cast(object, None))
         self._cleanup_vars = []
         self._scope_stack = []

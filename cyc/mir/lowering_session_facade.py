@@ -14,6 +14,7 @@ from cyc.hir.nodes import (
     HirVarDecl,
 )
 from cyc.mir.cleanup_contract import CleanupEntry, CleanupLoopInfo, CleanupRangeContext
+from cyc.mir.cleanup_state import MirCleanupLoweringState
 from cyc.mir.constructor_cleanup_state import ConstructorCleanupContext
 from cyc.mir.eh import MirCatchCleanupLayout, MirCatchLandingSequence, MirEHRegion
 from cyc.mir.exception_abi import ExceptionBindingSlotsRegistry
@@ -128,6 +129,17 @@ class MirLoweringSessionFacade:
         raise NotImplementedError
 
     @property
+    def _cleanup_state(self) -> MirCleanupLoweringState:
+        """Return the cleanup state supplied by the composition root."""
+
+        raise NotImplementedError
+
+    @_cleanup_state.setter
+    def _cleanup_state(self, value: MirCleanupLoweringState) -> None:
+        _ = value
+        raise NotImplementedError
+
+    @property
     def _externalize_imported_dependencies(self) -> bool:
         """Return the module dependency externalization policy."""
 
@@ -238,11 +250,11 @@ class MirLoweringSessionFacade:
 
     @property
     def _active_cleanup_range_context(self) -> CleanupRangeContext | None:
-        return self._exception_state.active_cleanup_range_context
+        return self._cleanup_state.active_range_context
 
     @_active_cleanup_range_context.setter
     def _active_cleanup_range_context(self, value: CleanupRangeContext | None) -> None:
-        self._exception_state.active_cleanup_range_context = value
+        self._cleanup_state.active_range_context = value
 
     @property
     def _constructor_initialized_fields_stack(self) -> list[set[str]]:
@@ -314,11 +326,11 @@ class MirLoweringSessionFacade:
 
     @property
     def _emitting_zero_cost_cleanup_landing(self) -> bool:
-        return self._exception_state.emitting_zero_cost_cleanup_landing
+        return self._cleanup_state.emitting_zero_cost_landing
 
     @_emitting_zero_cost_cleanup_landing.setter
     def _emitting_zero_cost_cleanup_landing(self, value: bool) -> None:
-        self._exception_state.emitting_zero_cost_cleanup_landing = value
+        self._cleanup_state.emitting_zero_cost_landing = value
 
     @property
     def _zero_cost_eh_region_stack(self) -> list[MirEHRegion]:
@@ -728,11 +740,21 @@ class MirLoweringSessionFacade:
 
     @property
     def _cleanup_vars(self) -> list[CleanupEntry]:
-        return self._function_context.cleanup_entries
+        return self._cleanup_state.entries
 
     @_cleanup_vars.setter
     def _cleanup_vars(self, value: list[CleanupEntry]) -> None:
-        self._function_context.cleanup_entries = value
+        self._cleanup_state.entries = value
+
+    @property
+    def _scope_stack(self) -> list[int]:
+        """Return the cleanup scope stack owned by the cleanup session."""
+
+        return self._cleanup_state.scope_stack
+
+    @_scope_stack.setter
+    def _scope_stack(self, value: list[int]) -> None:
+        self._cleanup_state.scope_stack = value
 
     def _set_current_block(self, block: MirBasicBlock) -> None:
         """Switch the active block through the controlled session boundary."""

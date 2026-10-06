@@ -78,6 +78,7 @@ from cyc.mir.cleanup_contract import (
     CleanupLoweringContext,
 )
 from cyc.mir.cleanup_scope_stack import CleanupScopeLoweringOrchestrator
+from cyc.mir.cleanup_state import MirCleanupLoweringState
 from cyc.mir.constructors import (
     ConstructorCallLoweringHost,
     constructor_call_needs_owned_arg_cleanup,
@@ -1769,6 +1770,17 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     @_exception_state.setter
     def _exception_state(self, value: MirExceptionLoweringState) -> None:
         self._session.exception = value
+
+    @property
+    @override
+    def _cleanup_state(self) -> MirCleanupLoweringState:
+        """返回当前 lowering session 唯一拥有的 cleanup 状态。"""
+
+        return self._session.cleanup
+
+    @_cleanup_state.setter
+    def _cleanup_state(self, value: MirCleanupLoweringState) -> None:
+        self._session.cleanup = value
 
     @property
     @override

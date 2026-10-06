@@ -5243,3 +5243,8 @@ payload ownership 或 MIR/LLVM ABI，完整 root session/collaborator 迁移继�
 2026-10-06 PRE-002 assignment/cleanup contract closure：赋值编排与 cleanup ownership fragment 共 85 条 protected-use 已按
 窄 host contract 补充中文说明；目标 compileall、Ruff、BasedPyright 全绿，lower/EH/callable 精准回归 `361 passed / 14 subtests`。
 该批不改变 assignment、cleanup ownership、payload 或 MIR/LLVM ABI，完整 root session/collaborator 迁移继续列为未完成。
+
+2026-10-06 PRE-004 cleanup state owner：cleanup entries、scope stack、active cleanup range 与 zero-cost landing flag 已迁入
+`MirCleanupLoweringState`，由 `MirLoweringSession` 持有；root facade 通过显式 state property 转发，未改变 cleanup、payload ownership、
+zero-cost EH 或 ABI 行为。生产文件静态检查 `0/0/0`，lower/EH 结构 `47 passed / 52 subtests`，相关 integration `471 passed / 35
+subtests`。剩余 cleanup kernel 与完整 root session/collaborator 迁移继续列为待办。

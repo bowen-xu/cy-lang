@@ -7070,3 +7070,9 @@ protected-use 库存、完整 composition-root/session 迁移和 PRE-013 最终�
 
 > 2026-10-06 native/LLJIT recheck：`PYTHONPATH=lljit/src conda run -n cylang python -m pytest -q lljit/tests` 通过，`242 passed`。
 > `tests/unit/test_compiler_runtime_optimization_gate.py` 单独运行约 90 秒无 pytest 进度输出后中止，继续记为未验证。
+
+> 2026-10-06 PRE-004 cleanup state owner：新增 `MirCleanupLoweringState`，将 root 实际使用的 cleanup entries、scope stack、active
+> cleanup range 与 zero-cost cleanup landing 状态从通用 `MirFunctionContextState` 转入 `MirLoweringSession.cleanup`；快照接口与
+> standalone exception probe 保持兼容。结构/EH 精准回归 `47 passed / 52 subtests`，容器、sequence iterator 与 exception integration
+> `471 passed / 35 subtests`，目标生产文件 compileall、Ruff、BasedPyright `0/0/0`。该批只收口 cleanup 状态 owner，不宣称 cleanup
+> kernel、EH/callable/ownership fragment 或完整 MirLowerer facade/session 迁移已完成。

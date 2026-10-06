@@ -11,11 +11,13 @@ from unittest.mock import patch
 
 from cyc.mir.assignment_lowering_orchestration import AssignmentLoweringOrchestrator
 from cyc.mir.assignments import AssignmentLoweringMixin
+from cyc.mir.cleanup_models import CleanupEntry
 from cyc.mir.control_flow import ControlFlowLoweringMixin
 from cyc.mir.dict_view_membership import (
     DictViewMembershipLoweringMixin,
     DictViewMembershipLoweringOrchestrator,
 )
+from cyc.mir.function_contract import MirFunctionContextState
 from cyc.mir.lifetime_array_allocations import LifetimeArrayAllocationMixin
 from cyc.mir.lifetimes import LifetimeLoweringMixin
 from cyc.mir.lower import MirLowerer
@@ -278,6 +280,21 @@ class MirLowerDependencyTests(unittest.TestCase):
             collaborators.cleanup_scope,
             lowerer._cleanup_scope_orchestrator,  # pyright: ignore[reportPrivateUsage]  # compatibility alias
         )
+
+    def test_cleanup_lifecycle_has_one_session_owner(self) -> None:
+        """cleanup entries 与 scope stack 必须由专用 session state 统一拥有。"""
+
+        lowerer = MirLowerer()
+        cleanup_state = lowerer._session.cleanup
+        self.assertIs(cleanup_state.entries, lowerer._cleanup_vars)
+        self.assertIs(cleanup_state.scope_stack, lowerer._scope_stack)
+
+        lowerer._cleanup_vars.append(CleanupEntry("tuple", "value", None))
+        lowerer._scope_stack.append(0)
+        self.assertEqual(1, len(cleanup_state.entries))
+        self.assertEqual([0], cleanup_state.scope_stack)
+        self.assertNotIn("cleanup_entries", MirFunctionContextState.__dataclass_fields__)
+        self.assertNotIn("scope_stack", MirFunctionContextState.__dataclass_fields__)
 
     def test_module_lowering_uses_explicit_orchestrator(self) -> None:
         """模块 lowering 阶段顺序应由独立协作者拥有。"""
