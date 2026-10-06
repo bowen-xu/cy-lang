@@ -15,6 +15,13 @@
   BasedPyright `0 errors` 通过，MIR dependency/EH 精准回归 `233 passed / 16 subtests`，手写源码过滤后的全仓快照为
   `0 errors / 1200 warnings`，剩余 warning 仍是后续组合根职责闭包库存。
 
+### 2026-10-06 PRE-004 MIR session ownership
+
+- `MirLoweringSession` 现在唯一拥有 collaborator bundle 和 internal-module execution snapshot；`MirLowerer` 只通过受控
+  property 暴露兼容视图，不再与 session 双重持有生命周期状态。
+- 目标 compileall、Ruff、BasedPyright 为 `0 errors / 0 warnings`，MIR dependency/EH 精准回归保持 `233 passed /
+  16 subtests`，手写源码全仓过滤快照保持 `0 errors / 1200 warnings`；完整 feature-lowerer 迁移仍保留为结构待办。
+
 ### 2026-10-06 PRE-002 dict-view values host contract
 
 - `cyc/mir/dict_view_values.py` 的 19 条 protected-use 诊断均对应既有 `DictViewValueLoweringHost` 窄 contract，已逐处

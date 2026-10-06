@@ -1,6 +1,6 @@
 # 人工 Review 前重构待办
 
-> 最新核对快照（2026-10-06，assignment composition-root 批次收口后）：实际勾选条目 `314 / 318`
+> 最新核对快照（2026-10-06，MIR session ownership 批次收口后）：实际勾选条目 `314 / 318`
 > （98.7%），剩余 4 项仍是 MirLowerer 完整 session、composition-root facade、职责闭包边界和手写 Python
 > 全量 BasedPyright `0 warnings` 门禁。手写源码过滤后的当前快照为 `0 errors / 1200 warnings`，全部为
 > `reportPrivateUsage`；生成 Unicode 数据提示不计入。
@@ -16,6 +16,11 @@
 > compileall、Ruff、BasedPyright 保持 `0 errors`，MIR dependency/EH 精准回归为 `233 passed / 16 subtests`，全仓手写源码
 > 过滤后的 BasedPyright 快照保持 `0 errors / 1200 warnings`（全部为 `reportPrivateUsage`）。这一批仍不等价于完整
 > `MirLowerer` session/state 与全部 feature lowerer 迁移。
+
+> 2026-10-06 MIR session ownership batch：`MirLoweringSession` 现在同时唯一拥有 collaborator bundle 与 internal-module
+> execution snapshot；`MirLowerer` 仅通过受控 property 暴露兼容视图，不再与 session 双重持有这两组生命周期状态。
+> 目标 compileall、Ruff、BasedPyright 为 `0 errors / 0 warnings`，MIR dependency/EH 精准回归保持 `233 passed /
+> 16 subtests`，手写源码全仓过滤快照保持 `0 errors / 1200 warnings`。完整 feature-lowerer 迁移仍继续列为未完成项。
 
 > 2026-10-06 MIR override contract micro-batch：为 dict-view iterator/value、array allocation、list index loop、loop
 > orchestration 与 exception host stub 补齐缺失的 `@override` 声明；目标 compileall、Ruff 通过，目标 BasedPyright 保持

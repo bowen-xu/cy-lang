@@ -241,6 +241,7 @@ class MirLowerDependencyTests(unittest.TestCase):
         lowerer = lowerer_factory()
         collaborators = lowerer._collaborators  # pyright: ignore[reportPrivateUsage]  # owner contract
         self.assertIsInstance(collaborators, MirLoweringCollaborators)
+        self.assertIs(lowerer._session.collaborators, collaborators)
         self.assertIs(
             collaborators.statement_finally,
             lowerer._statement_finally_orchestrator,  # pyright: ignore[reportPrivateUsage]  # compatibility alias

@@ -3,15 +3,20 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 from cyc.mir.exception_lowering_state import MirExceptionLoweringState
 from cyc.mir.function_contract import (
+    FunctionExecutionState,
     MirCallableStorageState,
     MirFunctionContextState,
     MirLoopState,
     MirLoweringAnalysisState,
 )
 from cyc.mir.lowering_module_session import MirLoweringModuleSession
+
+if TYPE_CHECKING:
+    from cyc.mir.lowering_collaborators import MirLoweringCollaborators
 
 __all__: list[str] = ["MirLoweringSession"]
 
@@ -26,6 +31,8 @@ class MirLoweringSession:
     callable_storage: MirCallableStorageState
     loop: MirLoopState
     exception: MirExceptionLoweringState
+    saved_internal_module_state: FunctionExecutionState | None
+    collaborators: MirLoweringCollaborators | None
     externalize_imported_dependencies: bool
 
     @classmethod
@@ -39,6 +46,8 @@ class MirLoweringSession:
             callable_storage=MirCallableStorageState.create(),
             loop=MirLoopState.create(),
             exception=MirExceptionLoweringState(),
+            saved_internal_module_state=None,
+            collaborators=None,
             externalize_imported_dependencies=False,
         )
 
@@ -51,4 +60,6 @@ class MirLoweringSession:
         self.callable_storage = MirCallableStorageState.create()
         self.loop = MirLoopState.create()
         self.exception = MirExceptionLoweringState()
+        self.saved_internal_module_state = None
+        self.collaborators = None
         self.externalize_imported_dependencies = False

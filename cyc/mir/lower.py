@@ -227,7 +227,6 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     """
 
     _session: MirLoweringSession
-    _saved_internal_module_state_value: FunctionExecutionState | None
     _statement_finally_orchestrator: StatementFinallyLoweringOrchestrator
     _return_dispatch_orchestrator: ReturnDispatchLoweringOrchestrator
     _container_return_orchestrator: ContainerReturnLoweringOrchestrator
@@ -245,7 +244,6 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     _loop_orchestrator: LoopLoweringOrchestrator
     _exception_orchestrator: ExceptionLoweringOrchestrator
     _cleanup_scope_orchestrator: CleanupScopeLoweringOrchestrator
-    _collaborators: MirLoweringCollaborators
 
     def _lower_array_membership(
         self,
@@ -1529,13 +1527,23 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     @property
     @override
     def _saved_internal_module_state(self) -> FunctionExecutionState | None:
-        return self._saved_internal_module_state_value
+        return self._session.saved_internal_module_state
 
     @_saved_internal_module_state.setter
     def _saved_internal_module_state(
         self, value: FunctionExecutionState | None
     ) -> None:
-        self._saved_internal_module_state_value = value
+        self._session.saved_internal_module_state = value
+
+    @property
+    def _collaborators(self) -> MirLoweringCollaborators:
+        """返回当前 lowering session 唯一拥有的 collaborator bundle。"""
+
+        return cast(MirLoweringCollaborators, self._session.collaborators)
+
+    @_collaborators.setter
+    def _collaborators(self, value: MirLoweringCollaborators) -> None:
+        self._session.collaborators = value
 
     def __init__(self, *, externalize_imported_dependencies: bool = False) -> None:
         # Exception state mixins initialize the zero-cost region stack during
@@ -1552,7 +1560,6 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         # 函数/block/变量由 function context 统一拥有；feature fragment 只消费
         # 已进入 lowering 后的非空视图，快照仍显式保留这个生命周期边界。
         # 模块级声明、nested function 与 ABI 索引由 ``_module_session`` 持有。
-        self._saved_internal_module_state_value = None
         self._saved_internal_module_state = None
         # All collaborators are owned by one explicit bundle.  The root keeps
         # compatibility aliases below, but construction and lifetime ownership

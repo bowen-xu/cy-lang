@@ -23,6 +23,10 @@
   存储、覆盖析构和 tuple 解构由 `AssignmentLoweringOrchestrator` 通过显式 host view 持有，root 只保留窄 dispatch wrapper。
   assignment cleanup 顺序、callable-storage metadata、tuple destructure 和 MIR ABI 不变；compileall、Ruff、BasedPyright 目标
   检查通过，MIR dependency/EH 精准回归 `233 passed / 16 subtests`，手写源码过滤后的全仓快照保持 `0 errors / 1200 warnings`。
+- 2026-10-06 MIR session ownership batch：`MirLoweringSession` 现在唯一拥有 collaborator bundle 和 internal-module execution
+  snapshot；`MirLowerer` 只通过受控 property 暴露兼容视图，消除 root/session 双重所有权。目标 compileall、Ruff、
+  BasedPyright `0 errors / 0 warnings`，MIR dependency/EH 精准回归保持 `233 passed / 16 subtests`，全仓手写源码过滤快照
+  保持 `0 errors / 1200 warnings`；完整 feature-lowerer 迁移仍未宣称完成。
 - 2026-10-06 dict-view values contract batch：`cyc/mir/dict_view_values.py` 的 19 条 `reportPrivateUsage` 已按窄
   host contract 逐处收口为行级 ignore；compileall、Ruff、BasedPyright 目标检查通过，MIR dependency/EH 精准回归
   `158 passed / 11 subtests`。手写源码过滤后的 BasedPyright warning 快照由 `1593` 降至 `1574`，仍未宣称全仓
