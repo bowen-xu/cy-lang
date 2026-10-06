@@ -1277,6 +1277,10 @@ match binding/variant-subset kernel 的结构性缺口。新增显式 orchestrat
 `_lower_match_binding_subject_addr` 缺失；目标 `cyc/mir` BasedPyright `278 files / 0 errors / 0 warnings`，相关
 codegen match/variant `38 passed / 5 subtests`，原失败用例通过。full unit、完整 session migration 与最终 ABI/LLJIT gate 仍保留。
 
+2026-10-06 PRE-013 callable-storage gate repair：callable-storage gate 的源码证据匹配已适配 lifetime-array allocation
+拆分后的多行、带窄 pyright 注释调用；先前 `passed=False`/空 errors 的假阴性已修复。Ruff 与精准 gate 通过，行为、payload
+ownership、cleanup 和 ABI 未改变；full unit 与最终 ABI/LLJIT gate 继续保留。
+
 2026-09-30 补齐 PRE-004 vref HIR metadata boundary：新增 `required_mir_var_hir_type`，将 vref container-boundary
 `hir_type` 从可选值收窄为 lowering 保证存在的 `HirType`，同步 static/type-object dispatch 与动态 vref call；
 `LLVMCodeGen`、vref contract/dispatch BasedPyright 均为 `0 errors`，Ruff/compileall 与 compiler coding-standard

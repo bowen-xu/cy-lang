@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from typing import Protocol
 
@@ -165,11 +166,12 @@ def run(state: _CallableStorageVerifyState) -> object:
     )
     _entry_02 = state.tuple_ref_bound_value.tuple_elem_ref_inner_callable_abis == ("clean", None)
     _entry_03 = state.array_bound_value.callable_storage_abi is state.abis["array_callable"]
-    _entry_04 = (
-        "self._mark_ref_inner_clean_callable_storage_abi(var, expr.resolved_type)"
-        in state.mir_lifetimes_source
-        and "self._mark_ref_inner_clean_callable_storage_abi(result, expr.resolved_type)"
-        in state.mir_lifetimes_source
+    source_without_comments = re.sub(r"(?m)#.*$", "", state.mir_lifetimes_source)
+    source_without_comments = re.sub(r"\s+", " ", source_without_comments)
+    _entry_04 = all(
+        f"self._mark_ref_inner_clean_callable_storage_abi( {name}, expr.resolved_type )"
+        in source_without_comments
+        for name in ("var", "result")
     )
     _entry_05 = (
         "array_var.ref_inner_callable_storage_abi" in state.mir_expr_utils_source

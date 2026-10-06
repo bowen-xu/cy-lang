@@ -5290,3 +5290,7 @@ EH、vref、native provider、callable ABI 与 LLJIT 组合回归本轮在有限
 显式转发，补齐 root facade 和窄 host contract；compileall、Ruff、`cyc/mir` BasedPyright `0/0/0` 通过，match/variant
 相关回归 `38 passed / 5 subtests`，原失败 case 已通过。该项仅修复职责闭包转口，不宣称完整 composition-root migration 或
 PRE-013 全量 unit/ABI/LLJIT 门禁完成。
+
+2026-10-06 PRE-013 callable-storage gate repair：更新 gate 的源码证据匹配逻辑，使其兼容已模块化 lifetime-array allocation
+中的多行调用和局部注释；callable-storage 精准检查通过。该项为审计工具修复，不改变 grammar/HIR/MIR/LLVM 行为，也不关闭
+full unit 或最终 ABI/LLJIT 门禁。

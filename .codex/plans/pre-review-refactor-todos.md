@@ -7092,3 +7092,8 @@ protected-use 库存、完整 composition-root/session 迁移和 PRE-013 最终�
 > binding、callable metadata、clean-value 标记及 variant-subset case 的窄 host contract；目标 compileall、Ruff、BasedPyright
 > `cyc/mir`（278 files / 0 errors / 0 warnings）通过，相关 codegen match/variant 回归 `38 passed / 5 subtests`，原失败精准
 > 测试通过。该修复保持 match narrowing、payload ownership、cleanup 与 ABI 语义；full unit 与 PRE-013 最终门禁仍未完成。
+
+> 2026-10-06 PRE-013 callable-storage gate repair：full unit 在 `1183 passed / 176 subtests` 后发现 callable-storage
+> guard 对已拆分的 lifetime-array allocation 源码仍使用旧的单行字符串匹配，造成 `passed=False` 且无 errors 的假阴性。
+> gate 改为去除行尾注释并规范空白后匹配显式 `var`/`result` ref-inner 标记；Ruff、callable-storage 精准 gate 通过，未改变
+> 编译器行为或 ABI。full unit 仍需继续运行，PRE-013 最终门禁仍未完成。
