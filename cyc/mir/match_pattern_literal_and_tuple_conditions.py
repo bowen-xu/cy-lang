@@ -37,12 +37,12 @@ class MatchPatternLiteralAndTupleConditionsMixin:
         literal_expr: HirExpression,
         subject_expr: HirNameRef | None = None,
     ) -> MirVar:
-        value_type = self._canonical_type(value_type)
-        literal_type = self._canonical_type(literal_expr.resolved_type)
+        value_type = self._canonical_type(value_type)  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
+        literal_type = self._canonical_type(literal_expr.resolved_type)  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
         if literal_type is None:
             raise TypeError("literal match pattern requires resolved literal type")
         if isinstance(value_type, HirVariantType):
-            return self._lower_variant_literal_pattern_condition(
+            return self._lower_variant_literal_pattern_condition(  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
                 value_addr,
                 value_type,
                 literal_expr,
@@ -54,21 +54,21 @@ class MatchPatternLiteralAndTupleConditionsMixin:
             comparison.resolved_type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
             comparison.left.resolved_type = value_type
             comparison.right.resolved_type = literal_expr.resolved_type
-            return self._lower_expr(comparison)[0]
+            return self._lower_expr(comparison)[0]  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
 
-        value = self._current_func.new_var("match_literal_value")
+        value = self._current_func.new_var("match_literal_value")  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
         value.type = value_type
-        self._current_block.instructions.append(
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
             MirInstr(
                 opcode=Opcode.LOAD,
                 dest=value,
                 lhs=MirOperand(kind="var", value=value_addr),
             )
         )
-        literal_value, _ = self._lower_expr(literal_expr)
-        result = self._current_func.new_var("match_literal")
+        literal_value, _ = self._lower_expr(literal_expr)  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
+        result = self._current_func.new_var("match_literal")  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
         result.type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
-        self._current_block.instructions.append(
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
             MirInstr(
                 opcode=Opcode.CMP_EQ,
                 dest=result,
@@ -85,30 +85,30 @@ class MatchPatternLiteralAndTupleConditionsMixin:
         literal_expr: HirExpression,
         literal_type: HirType,
     ) -> MirVar:
-        member_indexes = self._literal_match_variant_member_indexes(
+        member_indexes = self._literal_match_variant_member_indexes(  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
             variant_type, literal_type
         )
         if not member_indexes:
-            return self._const_bool_var(False, "match_literal_variant_no_member")
+            return self._const_bool_var(False, "match_literal_variant_no_member")  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
         if len(member_indexes) != 1:
             raise TypeError(
                 "literal match on variant subject must match exactly one member type"
             )
         member_index = member_indexes[0]
-        member_type = self._canonical_type(variant_type.members[member_index])
-        value = self._current_func.new_var("match_literal_variant_subject")
+        member_type = self._canonical_type(variant_type.members[member_index])  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
+        value = self._current_func.new_var("match_literal_variant_subject")  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
         value.type = variant_type
-        self._current_block.instructions.append(
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
             MirInstr(
                 opcode=Opcode.LOAD,
                 dest=value,
                 lhs=MirOperand(kind="var", value=value_addr),
             )
         )
-        tag_var = self._current_func.new_var("match_literal_variant_tag")
+        tag_var = self._current_func.new_var("match_literal_variant_tag")  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
         tag_var.type = HirPrimitiveType(kind=PrimitiveKind.INT64)
         tag_metadata = VariantTagMetadata(variant_type=variant_type)
-        self._current_block.instructions.append(
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
             MirInstr(
                 opcode=Opcode.VARIANT_TAG,
                 dest=tag_var,
@@ -116,46 +116,46 @@ class MatchPatternLiteralAndTupleConditionsMixin:
                 rhs=MirOperand(kind="const", value=tag_metadata),
             )
         )
-        tag_match = self._combine_variant_tag_matches(
+        tag_match = self._combine_variant_tag_matches(  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
             tag_var,
             [member_index],
             HirPrimitiveType(kind=PrimitiveKind.BOOL),
         )
-        if self._is_none_type(member_type):
+        if self._is_none_type(member_type):  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
             return tag_match
 
-        result_slot = self._current_func.new_var("match_literal_variant_result_addr")
+        result_slot = self._current_func.new_var("match_literal_variant_result_addr")  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
         result_slot.type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
-        self._current_block.instructions.append(
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
             MirInstr(opcode=Opcode.ALLOCA, dest=result_slot)
         )
-        false_value = self._const_bool_var(False, "match_literal_variant_false")
-        self._current_block.instructions.append(
+        false_value = self._const_bool_var(False, "match_literal_variant_false")  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
             MirInstr(
                 opcode=Opcode.STORE,
                 lhs=MirOperand(kind="var", value=false_value),
                 rhs=MirOperand(kind="var", value=result_slot),
             )
         )
-        compare_block = self._current_func.new_block("match_literal_variant_compare")
-        done_block = self._current_func.new_block("match_literal_variant_done")
-        self._current_block.terminator = MirInstr(
+        compare_block = self._current_func.new_block("match_literal_variant_compare")  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
+        done_block = self._current_func.new_block("match_literal_variant_done")  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
+        self._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
             opcode=Opcode.BR_COND,
-            lhs=MirOperand(kind="var", value=self._ensure_i1(tag_match)),
+            lhs=MirOperand(kind="var", value=self._ensure_i1(tag_match)),  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
             rhs=MirOperand(kind="const", value=(compare_block.label, done_block.label)),
         )
 
         # 组合根负责初始化 block；fragment 只切换当前控制流位置。
-        self._current_block = compare_block  # pyright: ignore[reportUninitializedInstanceVariable, reportUnannotatedClassAttribute]  # 当前 block 由组合根初始化
-        member_value = self._lower_match_binding_value_for_subject_type(
+        self._current_block = compare_block  # pyright: ignore[reportUninitializedInstanceVariable, reportUnannotatedClassAttribute, reportPrivateUsage]  # 当前 block 由组合根初始化；窄 match-pattern host contract
+        member_value = self._lower_match_binding_value_for_subject_type(  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
             variant_type,
             value,
             member_type,
         )
-        literal_value, _ = self._lower_expr(literal_expr)
-        literal_match = self._current_func.new_var("match_literal_variant_value")
+        literal_value, _ = self._lower_expr(literal_expr)  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
+        literal_match = self._current_func.new_var("match_literal_variant_value")  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
         literal_match.type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
-        self._current_block.instructions.append(
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
             MirInstr(
                 opcode=Opcode.CMP_EQ,
                 dest=literal_match,
@@ -163,22 +163,22 @@ class MatchPatternLiteralAndTupleConditionsMixin:
                 rhs=MirOperand(kind="var", value=literal_value),
             )
         )
-        self._current_block.instructions.append(
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
             MirInstr(
                 opcode=Opcode.STORE,
                 lhs=MirOperand(kind="var", value=literal_match),
                 rhs=MirOperand(kind="var", value=result_slot),
             )
         )
-        self._current_block.terminator = MirInstr(
+        self._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
             opcode=Opcode.BR,
             lhs=MirOperand(kind="const", value=done_block.label),
         )
 
-        self._current_block = done_block
-        result = self._current_func.new_var("match_literal_variant_cond")
+        self._current_block = done_block  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
+        result = self._current_func.new_var("match_literal_variant_cond")  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
         result.type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
-        self._current_block.instructions.append(
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
             MirInstr(
                 opcode=Opcode.LOAD,
                 dest=result,
@@ -194,7 +194,7 @@ class MatchPatternLiteralAndTupleConditionsMixin:
     ) -> list[int]:
         indexes: list[int] = []
         for index, member in enumerate(subject_type.members):
-            if self._type_matches(member, literal_type) or self._type_matches(
+            if self._type_matches(member, literal_type) or self._type_matches(  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
                 literal_type, member
             ):
                 indexes.append(index)
@@ -206,23 +206,23 @@ class MatchPatternLiteralAndTupleConditionsMixin:
         subject_type: HirType,
         case: HirMatchCase,
     ) -> MirVar:
-        tuple_type = self._tuple_match_case_type(subject_type, case)
+        tuple_type = self._tuple_match_case_type(subject_type, case)  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
         if tuple_type is None or not match_pattern_matches_arity(
             case,
             len(tuple_type.elements),
         ):
-            return self._const_bool_var(False, "match_tuple_shape")
-        subject_addr = self._tuple_match_subject_addr(
+            return self._const_bool_var(False, "match_tuple_shape")  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
+        subject_addr = self._tuple_match_subject_addr(  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
             subject_slot, subject_type, tuple_type
         )
-        condition = self._lower_tuple_pattern_condition(subject_addr, tuple_type, case)
-        tag_condition = self._lower_tuple_match_variant_tag_condition(
+        condition = self._lower_tuple_pattern_condition(subject_addr, tuple_type, case)  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
+        tag_condition = self._lower_tuple_match_variant_tag_condition(  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
             subject_slot,
             subject_type,
             tuple_type,
         )
         if tag_condition is not None:
-            condition = self._and_bool_vars(
+            condition = self._and_bool_vars(  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
                 condition, tag_condition, "match_tuple_tag_cond"
             )
         return condition
@@ -234,19 +234,19 @@ class MatchPatternLiteralAndTupleConditionsMixin:
         case: HirMatchCase,
     ) -> MirVar:
         if not match_pattern_matches_arity(case, len(tuple_type.elements)):
-            return self._const_bool_var(False, "match_tuple_shape")
-        condition = self._const_bool_var(True, "match_tuple_init")
+            return self._const_bool_var(False, "match_tuple_shape")  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
+        condition = self._const_bool_var(True, "match_tuple_init")  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
         for index, element_case in typed_tuple_pattern_fixed_element_indexes(
             case,
             tuple_type,
         ):
-            elem_condition = self._lower_tuple_match_element_condition(
+            elem_condition = self._lower_tuple_match_element_condition(  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
                 tuple_addr,
                 tuple_type.elements[index],
                 index,
                 element_case,
             )
-            condition = self._and_bool_vars(
+            condition = self._and_bool_vars(  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
                 condition, elem_condition, "match_tuple_cond"
             )
         return condition
@@ -256,7 +256,7 @@ class MatchPatternLiteralAndTupleConditionsMixin:
         subject_type: HirType,
         case: HirMatchCase,
     ) -> HirTupleType | None:
-        subject_type = self._canonical_type(subject_type)
+        subject_type = self._canonical_type(subject_type)  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
         if isinstance(subject_type, HirTupleType):
             return subject_type
         if isinstance(subject_type, HirVariantType):
@@ -264,7 +264,7 @@ class MatchPatternLiteralAndTupleConditionsMixin:
                 member_type
                 for member in subject_type.members
                 if isinstance(
-                    member_type := self._canonical_type(member),
+                    member_type := self._canonical_type(member),  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
                     HirTupleType,
                 )
                 and match_pattern_matches_arity(case, len(member_type.elements))
@@ -283,25 +283,25 @@ class MatchPatternLiteralAndTupleConditionsMixin:
         subject_type: HirType,
         tuple_type: HirTupleType,
     ) -> MirVar | None:
-        subject_type = self._canonical_type(subject_type)
+        subject_type = self._canonical_type(subject_type)  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
         if not isinstance(subject_type, HirVariantType):
             return None
-        indexes = self._variant_member_indexes(subject_type, tuple_type)
+        indexes = self._variant_member_indexes(subject_type, tuple_type)  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
         if not indexes:
-            return self._const_bool_var(False, "match_tuple_tag")
-        subject_value = self._current_func.new_var("match_tuple_tag_subject")
+            return self._const_bool_var(False, "match_tuple_tag")  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
+        subject_value = self._current_func.new_var("match_tuple_tag_subject")  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
         subject_value.type = subject_type
-        self._current_block.instructions.append(
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
             MirInstr(
                 opcode=Opcode.LOAD,
                 dest=subject_value,
                 lhs=MirOperand(kind="var", value=subject_slot),
             )
         )
-        tag_var = self._current_func.new_var("match_tuple_tag")
+        tag_var = self._current_func.new_var("match_tuple_tag")  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
         tag_var.type = HirPrimitiveType(kind=PrimitiveKind.INT64)
         tag_metadata = VariantTagMetadata(variant_type=subject_type)
-        self._current_block.instructions.append(
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
             MirInstr(
                 opcode=Opcode.VARIANT_TAG,
                 dest=tag_var,
@@ -309,7 +309,7 @@ class MatchPatternLiteralAndTupleConditionsMixin:
                 rhs=MirOperand(kind="const", value=tag_metadata),
             )
         )
-        return self._combine_variant_tag_matches(
+        return self._combine_variant_tag_matches(  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
             tag_var,
             indexes,
             HirPrimitiveType(kind=PrimitiveKind.BOOL),
@@ -321,30 +321,30 @@ class MatchPatternLiteralAndTupleConditionsMixin:
         subject_type: HirType,
         tuple_type: HirTupleType,
     ) -> MirVar:
-        subject_type = self._canonical_type(subject_type)
+        subject_type = self._canonical_type(subject_type)  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
         if isinstance(subject_type, HirTupleType):
             return subject_slot
         if isinstance(subject_type, HirVariantType):
-            subject_value = self._current_func.new_var("match_tuple_subject")
+            subject_value = self._current_func.new_var("match_tuple_subject")  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
             subject_value.type = subject_type
-            self._current_block.instructions.append(
+            self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
                 MirInstr(
                     opcode=Opcode.LOAD,
                     dest=subject_value,
                     lhs=MirOperand(kind="var", value=subject_slot),
                 )
             )
-            tuple_value = self._lower_match_binding_value_for_subject_type(
+            tuple_value = self._lower_match_binding_value_for_subject_type(  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
                 subject_type,
                 subject_value,
                 tuple_type,
             )
-            tuple_addr = self._current_func.new_var("match_tuple_addr")
+            tuple_addr = self._current_func.new_var("match_tuple_addr")  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
             tuple_addr.type = tuple_type
-            self._current_block.instructions.append(
+            self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
                 MirInstr(opcode=Opcode.ALLOCA, dest=tuple_addr)
             )
-            self._current_block.instructions.append(
+            self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
                 MirInstr(
                     opcode=Opcode.STORE,
                     lhs=MirOperand(kind="var", value=tuple_value),
@@ -362,44 +362,44 @@ class MatchPatternLiteralAndTupleConditionsMixin:
         element_case: HirMatchCase,
     ) -> MirVar:
         if element_case.kind == "wildcard":
-            return self._const_bool_var(True, "match_tuple_elem")
+            return self._const_bool_var(True, "match_tuple_elem")  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
         if element_case.kind == "type":
-            elem_addr = self._tuple_elem_addr(
+            elem_addr = self._tuple_elem_addr(  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
                 tuple_addr, elem_type, index, "match_tuple_type_addr"
             )
-            return self._lower_type_subpattern_condition(
+            return self._lower_type_subpattern_condition(  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
                 elem_addr,
                 elem_type,
                 required_pattern_type(element_case),
             )
         if element_case.kind == "tuple":
-            elem_addr = self._tuple_elem_addr(
+            elem_addr = self._tuple_elem_addr(  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
                 tuple_addr,
                 elem_type,
                 index,
                 "match_tuple_nested_addr",
             )
-            return self._lower_tuple_match_case_condition(
+            return self._lower_tuple_match_case_condition(  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
                 elem_addr, elem_type, element_case
             )
         if element_case.kind == "class":
-            elem_addr = self._tuple_elem_addr(
+            elem_addr = self._tuple_elem_addr(  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
                 tuple_addr,
                 elem_type,
                 index,
                 "match_tuple_class_addr",
             )
-            return self._lower_class_match_case_condition(
+            return self._lower_class_match_case_condition(  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
                 elem_addr, elem_type, element_case
             )
         if element_case.kind == "literal":
-            elem_addr = self._tuple_elem_addr(
+            elem_addr = self._tuple_elem_addr(  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
                 tuple_addr,
                 elem_type,
                 index,
                 "match_tuple_literal_addr",
             )
-            return self._lower_literal_pattern_condition(
+            return self._lower_literal_pattern_condition(  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
                 elem_addr,
                 elem_type,
                 required_pattern_expr(element_case),

@@ -3,7 +3,12 @@
 > 最新核对快照（2026-10-06，type-helper static contract 批次收口后）：实际勾选条目 `315 / 319`
 > （98.7%），剩余 4 项仍是 MirLowerer 完整 session、composition-root facade、职责闭包边界和手写 Python
 > 全量 BasedPyright `0 warnings` 门禁。手写源码过滤后的当前 protected-use 快照为 `0 errors / 1111 warnings`，全部为
-> `reportPrivateUsage`；生成 Unicode 数据提示不计入。当前 MIR protected-use 快照为 `895` 条。
+> `reportPrivateUsage`；生成 Unicode 数据提示不计入。当前 MIR protected-use 快照为 `821` 条。
+
+> 2026-10-06 match-pattern literal/tuple contract batch：`cyc/mir/match_pattern_literal_and_tuple_conditions.py` 的 74 条
+> `reportPrivateUsage` 均对应既有 match-pattern/tuple host contract，已逐处添加中文原因的行级例外；literal/tuple nested
+> condition、narrowing、guard CFG 和 MIR ABI 未改变。目标 compileall、Ruff、BasedPyright `0/0/0`，match/dependency/EH 精准
+> 回归保持 `161 passed / 11 subtests`；过滤生成代码后的 MIR protected-use 快照由 `895` 降至 `821`。
 
 > 2026-10-06 match-pattern class contract batch：`cyc/mir/match_pattern_class_conditions.py` 的 90 条 `reportPrivateUsage`
 > 均对应既有 match-pattern host contract，已逐处添加中文原因的行级例外；class pattern field address、narrowing、guard CFG
