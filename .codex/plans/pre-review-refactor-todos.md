@@ -5,6 +5,10 @@
 > 全量 BasedPyright `0 warnings` 门禁。手写源码过滤后的当前 protected-use 快照为 `0 errors / 1111 warnings`，全部为
 > `reportPrivateUsage`；生成 Unicode 数据提示不计入。当前 MIR protected-use 快照为 `0` 条。
 
+> 2026-10-06 PRE-013 unit gate observation：重新运行 `conda run -n cylang python -m pytest -q tests/unit` 约 270 秒仍无 pytest
+> 进度输出后安全中止；不能计为全量 unit 通过。当前已验证的是 compileall、Ruff、手写 Python BasedPyright 0/0、dependency/feature
+> audit 与窄 MIR/EH/callable 回归；ABI、LLJIT/native 和完整 lowerer session/collaborator 迁移仍未完成。
+
 > 2026-10-06 hash-iterator contract batch：`cyc/mir/hash_iterator_loops.py` 的 65 条 `reportPrivateUsage` 均对应既有
 > `_HashIteratorLoopHost` 窄 contract，已逐处添加中文原因的行级例外；dict/set iterator dispatch、CFG、cleanup、callable
 > metadata、ownership 和 MIR ABI 未改变。目标 compileall、Ruff、BasedPyright `0/0/0`，lower/dependency/EH/callable 精准
