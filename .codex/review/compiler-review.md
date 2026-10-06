@@ -4625,3 +4625,12 @@ scope/overloader integration `112 passed`；按生成源清单过滤后手写 Py
 生命周期；`MirLowerer` 只保留显式 context 装配与兼容 dispatch alias，不改变 feature MRO、zero-cost EH、cleanup、payload
 ownership 或 MIR/LLVM ABI。目标 compileall、Ruff、BasedPyright 生产文件均为 0；lower/exception 结构回归 `30 passed / 34
 subtests`。完整 session/state 单一 owner 和 facade 去隐式 self 仍未完成。
+
+### 2026-10-06 PRE-002 lexer wrapper warning closure
+
+`cyc/grammar/lexer.py` 的异常位置字段已显式注解，ANTLR `ErrorListener` 四个重载回调已标记 `@override`；目标 compileall、Ruff、
+BasedPyright 全绿，scope/overloader integration `112 passed`。该批只关闭明确的 class-attribute/implicit-override 规范问题，未修改
+生成 ANTLR 文件。
+
+全仓 BasedPyright 过滤生成源后的最新快照为 `0 errors / 0 Unknown / 1595 warnings`，规则单一为 `reportPrivateUsage`；因此该批未
+把剩余 root/session protected-use 架构债务误报为规范门禁完成。

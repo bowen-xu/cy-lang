@@ -7,6 +7,7 @@ The grammar itself is ``cyc/grammar/definition/Cy.g4``.
 
 import os
 import sys
+from typing import override
 
 # Add gen directory to path for ANTLR generated files
 _gen_dir = os.path.join(os.path.dirname(__file__), 'gen')
@@ -35,8 +36,8 @@ class LexerError(Exception):
     """表示 lexer 阶段发现的源码错误及其位置。"""
 
     def __init__(self, msg: str, line: int, col: int) -> None:
-        self.line = line
-        self.col = col
+        self.line: int = line
+        self.col: int = col
         super().__init__(f"Lexer error at line {line}:{col}: {msg}")
 
 
@@ -44,14 +45,15 @@ class ParseError(Exception):
     """表示 parser 阶段发现的源码错误及其位置。"""
 
     def __init__(self, msg: str, line: int, col: int) -> None:
-        self.line = line
-        self.col = col
+        self.line: int = line
+        self.col: int = col
         super().__init__(f"Parse error at line {line}:{col}: {msg}")
 
 
 class ErrorListener(AntlrErrorListener):
     """将 ANTLR 错误回调转换为 Cy 异常而不是直接打印。"""
 
+    @override
     def syntaxError(
         self,
         recognizer: object,
@@ -65,6 +67,7 @@ class ErrorListener(AntlrErrorListener):
 
         raise ParseError(str(msg), line, column)
 
+    @override
     def reportAmbiguity(
         self,
         recognizer: object,
@@ -79,6 +82,7 @@ class ErrorListener(AntlrErrorListener):
 
         return
 
+    @override
     def reportAttemptingFullContext(
         self,
         recognizer: object,
@@ -92,6 +96,7 @@ class ErrorListener(AntlrErrorListener):
 
         return
 
+    @override
     def reportContextSensitivity(
         self,
         recognizer: object,

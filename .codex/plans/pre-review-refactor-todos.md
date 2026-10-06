@@ -1015,6 +1015,7 @@ PRE-010 误报为完成。compileall、Ruff、BasedPyright 0 errors，MIR EH `14
 - [x] `python -m compileall -q cyc typeflow tools`
 - [x] 全部手写 Python 的 Ruff 为 0 findings；生成文件只执行生成同步与最小 import/语法校验。
 - [ ] 全部手写 Python 的 BasedPyright 为 0 errors / 0 warnings；生成文件不计入人工类型债务。
+- [x] `cyc/grammar/lexer.py` 的 4 个未注解异常字段与 4 个 implicit override 已完成显式类型/`@override` 收口；目标 BasedPyright/Ruff/compileall 全绿，解析回归 `112 passed`。
 - [x] Python coding standard、dependency、feature-import policy 全绿。
 - [x] 完整 `tests/unit` 单次全绿重跑：`4577 passed / 2151 subtests`，仅 1 个既有 pytest collection warning。
 - [x] 相关 integration：scope、ref、container、sequence、vref、exception、TypeFlow、constant evaluation。
@@ -6857,3 +6858,7 @@ protected-use 库存、完整 composition-root/session 迁移和 PRE-013 最终�
 > Protocol，收口生成 lexer 注入函数的 self、token queue、indent state 与 source-pair contract；保留 ANTLR 生成目录不变。
 > 目标 BasedPyright/Ruff/compileall 全绿，scope/overloader integration `112 passed`；按 `generated_source_manifest.json` 过滤后
 > 手写 Python `0 errors / 0 Unknown`，剩余 `1603 warnings` 均为 protected-use、class-attribute 或 implicit-override 架构库存。
+
+> 2026-10-06 PRE-002 lexer wrapper warning closure：重新运行全仓 BasedPyright 并过滤 `generated_source_manifest.json` 后为
+> `0 errors / 0 Unknown / 1595 warnings`；剩余告警规则单一为 `reportPrivateUsage`，lexer wrapper 的 class-attribute 与
+> implicit-override 告警已清零。

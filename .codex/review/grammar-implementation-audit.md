@@ -4961,3 +4961,9 @@ zero-cost EH、callable ownership 或 ABI 的完成判定。
 2026-10-06 PRE-004 collaborator ownership bundle：MIR root 的 17 个 lowering collaborator 已由显式
 `MirLoweringCollaboratorContext`/`MirLoweringCollaborators` 统一装配和持有；lower/exception 结构回归 `30 passed / 34
 subtests`，完整 lowerer session/state 迁移仍保留为未完成项。
+
+2026-10-06 PRE-002 lexer wrapper warning closure：`LexerError`/`ParseError` 的位置字段和 ANTLR error-listener override 已完成显式
+类型声明；目标静态检查与 scope/overloader `112 passed` 通过，生成目录保持未修改。
+
+全仓 BasedPyright 过滤生成源后的最新快照为 `0 errors / 0 Unknown / 1595 warnings`，剩余均为 root/session protected-use 架构
+边界，lexer wrapper 的简单规范告警已清零。
