@@ -5248,3 +5248,7 @@ payload ownership 或 MIR/LLVM ABI，完整 root session/collaborator 迁移继�
 `MirCleanupLoweringState`，由 `MirLoweringSession` 持有；root facade 通过显式 state property 转发，未改变 cleanup、payload ownership、
 zero-cost EH 或 ABI 行为。生产文件静态检查 `0/0/0`，lower/EH 结构 `47 passed / 52 subtests`，相关 integration `471 passed / 35
 subtests`。剩余 cleanup kernel 与完整 root session/collaborator 迁移继续列为待办。
+
+2026-10-06 PRE-004 facade dispatch gate：对 `MirLowerer` root 方法增加 AST 结构检查；除 `_set_current_block` 状态边界外，root
+不再直接通过 `self` 调用 feature lowering，实现均通过显式 collaborator/kernel 转口。该门禁只确认 facade dispatch 边界，不关闭
+兼容 mixin MRO、cleanup/EH/callable/ownership kernel 的完整迁移。

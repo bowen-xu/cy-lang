@@ -168,6 +168,27 @@ class MirLowerDependencyTests(unittest.TestCase):
             }.issubset(vars(MirLowerer))
         )
 
+    def test_root_does_not_use_self_as_feature_service_locator(self) -> None:
+        """root 的 lowering 方法只能通过显式 collaborator dispatch。"""
+
+        tree = _tree(_FACADE)
+        lowerer_class = next(
+            node
+            for node in tree.body
+            if isinstance(node, ast.ClassDef) and node.name == "MirLowerer"
+        )
+        direct_calls = {
+            call.func.attr
+            for method in lowerer_class.body
+            if isinstance(method, ast.FunctionDef)
+            for call in ast.walk(method)
+            if isinstance(call, ast.Call)
+            and isinstance(call.func, ast.Attribute)
+            and isinstance(call.func.value, ast.Name)
+            and call.func.value.id == "self"
+        }
+        self.assertEqual({"_set_current_block"}, direct_calls)
+
     def test_membership_scans_are_owned_by_explicit_orchestrators(self) -> None:
         """membership scan mixins should not remain in the root MRO."""
 

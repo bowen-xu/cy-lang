@@ -4823,3 +4823,9 @@ range context 与 zero-cost cleanup landing 状态。`MirLoweringSessionFacade` 
 均为 0；lower dependency/EH 结构回归 `47 passed / 52 subtests`，容器、sequence iterator、exception integration `471 passed /
 35 subtests`。该批减少通用 function context 对 cleanup 生命周期的隐式承载，但 cleanup kernel 的完整 collaborator 化、EH/callable/
 ownership fragment 迁移和 PRE-013 全量门禁仍未完成。
+
+### 2026-10-06 PRE-004 facade dispatch gate
+
+新增 lower dependency AST 门禁，扫描 `MirLowerer` 自身定义的方法调用边：除 `_set_current_block` 这一状态切换边界外，不允许
+通过 `self` 直接调用 feature lowering 方法；当前所有 lowering 入口均经显式 collaborator、kernel 或 root forwarding wrapper。该
+门禁证明 facade 不再充当隐式 feature service locator，但不替代剩余兼容 mixin 的完整移除与 session/collaborator 迁移。

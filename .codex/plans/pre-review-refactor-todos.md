@@ -7076,3 +7076,7 @@ protected-use 库存、完整 composition-root/session 迁移和 PRE-013 最终�
 > standalone exception probe 保持兼容。结构/EH 精准回归 `47 passed / 52 subtests`，容器、sequence iterator 与 exception integration
 > `471 passed / 35 subtests`，目标生产文件 compileall、Ruff、BasedPyright `0/0/0`。该批只收口 cleanup 状态 owner，不宣称 cleanup
 > kernel、EH/callable/ownership fragment 或完整 MirLowerer facade/session 迁移已完成。
+
+> 2026-10-06 PRE-004 facade dispatch gate：新增 AST 结构门禁，确认 `MirLowerer` 的 lowering 方法不再把 `self` 当作 feature
+> service locator；当前唯一直接 self-call 是状态边界 `_set_current_block`，其余 lowering 均经显式 collaborator/kernel wrapper。
+> 该门禁不把仍保留的兼容 mixin MRO 误报为完整 root migration。
