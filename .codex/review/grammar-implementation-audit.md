@@ -5252,3 +5252,10 @@ subtests`。剩余 cleanup kernel 与完整 root session/collaborator 迁移继�
 2026-10-06 PRE-004 facade dispatch gate：对 `MirLowerer` root 方法增加 AST 结构检查；除 `_set_current_block` 状态边界外，root
 不再直接通过 `self` 调用 feature lowering，实现均通过显式 collaborator/kernel 转口。该门禁只确认 facade dispatch 边界，不关闭
 兼容 mixin MRO、cleanup/EH/callable/ownership kernel 的完整迁移。
+
+2026-10-06 PRE-004 dict-view responsibility closure：`DictViewLoweringMixin` 已从 `MirLowerer` 直接 MRO 移除，
+`MirLoweringCollaborators.dict_view` 持有 `DictViewLoweringOrchestrator`；storage 初始化、source ownership、index/enumerate loop、
+key/value projection、items tuple materialization 与 callable metadata 均通过显式 host/kernel contract 转发。生产文件
+compileall、Ruff、BasedPyright 为 `0/0/0`，dict-view container 精准 integration `39 passed / 88 deselected`，lower dependency
+structure `20 passed / 11 subtests`。该批未改变 cleanup、payload ownership、zero-cost EH 或 MIR/LLVM ABI；完整 lowerer
+session/state 和剩余兼容 mixin 迁移仍未完成。

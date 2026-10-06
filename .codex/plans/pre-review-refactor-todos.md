@@ -792,7 +792,12 @@ composition-root 收口重新纳入待办；先以窄类型边界和结构门禁
   root 保留显式声明能力入口与兼容 `_infer_decl`，类型别名预处理顺序不变。
 - [x] TypeFlow report universe 已改为沿入口 HIR 的已解析 import 图遍历，不再从混合编译缓存吸收不可达模块；共享 cache 隔离回归已补齐。（后续 TypeFlow 收敛已恢复）
 - [ ] `MirLowerer` 改为 lowering session/state + feature lowerer；cleanup、EH、callable 和 ownership 状态必须有单一 owner。
-- [x] `MirLoweringCollaborators` 已集中拥有 17 个 lowering orchestrator；`MirLowerer` 仅装配显式 host view 并保留兼容 dispatch alias，结构回归 `30 passed / 34 subtests`。
+- [x] `MirLoweringCollaborators` 已集中拥有 18 个 lowering orchestrator；`MirLowerer` 仅装配显式 host view 并保留兼容 dispatch alias，结构回归 `30 passed / 34 subtests`。
+- [x] `DictViewLoweringMixin` 已从 `MirLowerer` 直接 MRO 移除；dict-view storage、index/enumerate loop、value materialization 与 callable metadata 由
+  `DictViewLoweringOrchestrator` 通过显式 host/kernel contract 持有，root 仅保留窄 forwarding wrapper。目标生产文件
+  compileall、Ruff、BasedPyright 为 `0/0/0`，dict-view container 精准 integration `39 passed / 88 deselected`，lower dependency
+  structure `20 passed / 11 subtests`；不改变 cleanup、payload ownership、zero-cost EH 或 MIR/LLVM ABI。完整 lowerer session/state
+  迁移仍未完成。
 - [x] `ControlFlowLoweringMixin` 已从 `MirLowerer` 直接继承链移除；if/match/while/break/continue 及静态条件 helper 由
   `ControlFlowLoweringOrchestrator` 通过窄 host contract 调用，root 仅保留显式 dispatch wrapper；CFG/narrowing/cleanup 行为不变。
 - [x] `LvalueLoweringMixin` 已迁为 `LvalueLoweringOrchestrator`，并由 `MirLoweringCollaborators.lvalue` 作为唯一 owner；root 仅保留窄兼容 wrapper，地址、切片、subscript cleanup 与 ABI metadata 行为保持，结构/依赖回归 `20 passed / 11 subtests`。

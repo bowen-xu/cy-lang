@@ -40,6 +40,7 @@ from cyc.hir.nodes import (
     HirNameRef,
     HirNewExpr,
     HirParam,
+    HirPrimitiveType,
     HirRaise,
     HirRefType,
     HirReturn,
@@ -50,6 +51,7 @@ from cyc.hir.nodes import (
     HirTupleType,
     HirType,
     HirTypeExpr,
+    HirUnresolvedType,
     HirVarDecl,
     HirVariantType,
     HirWhile,
@@ -98,7 +100,7 @@ from cyc.mir.control_flow import (
     ControlFlowLoweringOrchestrator,
 )
 from cyc.mir.dict_view_membership import DictViewMembershipLoweringOrchestrator
-from cyc.mir.dict_views import DictViewLoweringMixin
+from cyc.mir.dict_views import DictViewLoweringOrchestrator
 from cyc.mir.eh import MirLandingPad
 from cyc.mir.exception_dispatch import ExceptionLoweringOrchestrator
 from cyc.mir.exception_lowering_host import ExceptionLoweringHost
@@ -206,7 +208,6 @@ __all__: list[str] = ["MirLowerer"]
 class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个窄 host contract 的静态 overload 由运行时显式组合
     MirLoweringSessionFacade,
     CleanupLoweringMixin,
-    DictViewLoweringMixin,
     ExceptionLoweringMixin,
     CallExpressionLoweringMixin,
     ConstructorExpressionLoweringMixin,
@@ -267,6 +268,239 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         """通过显式 dict-view collaborator lower membership。"""
 
         return self._dict_view_membership_orchestrator.lower(expr, needle_expr)
+
+    def _is_dict_view_type(self, typ: HirType | None) -> bool:
+        """通过 dict-view collaborator 判断 view 类型。"""
+
+        return self._dict_view_orchestrator.is_dict_view_type(typ)
+
+    def _dict_view_source_expr(self, expr: HirExpression) -> HirExpression:
+        """通过 dict-view collaborator 提取 source expression。"""
+
+        return self._dict_view_orchestrator.dict_view_source_expr(expr)
+
+    @override
+    def _lower_dict_view_expr(
+        self, expr: HirCall
+    ) -> tuple[MirVar, HirUnresolvedType] | None:
+        """通过 dict-view collaborator lower view construction。"""
+
+        return self._dict_view_orchestrator.lower_dict_view_expr(expr)
+
+    def _init_dict_view_storage(
+        self,
+        expr: HirCall,
+        view_var: MirVar,
+        view_type: HirType | None = None,
+    ) -> None:
+        """通过 dict-view collaborator 初始化 view storage。"""
+
+        self._dict_view_orchestrator.init_dict_view_storage(expr, view_var, view_type)
+
+    def _lower_dict_view_source(self, expr: HirExpression) -> MirVar:
+        """通过 dict-view collaborator lower view source。"""
+
+        return self._dict_view_orchestrator.lower_dict_view_source(expr)
+
+    def _dict_view_storage_type(self, typ: HirType | None) -> HirType:
+        """通过 dict-view collaborator 返回 view storage type。"""
+
+        return self._dict_view_orchestrator.dict_view_storage_type(typ)
+
+    def _dict_view_dict_slot(
+        self, view_var: MirVar, view_type: HirUnresolvedType
+    ) -> MirVar:
+        """通过 dict-view collaborator 返回内部 dict slot。"""
+
+        return self._dict_view_orchestrator.dict_view_dict_slot(view_var, view_type)
+
+    def _dict_view_owned_slot(
+        self, view_var: MirVar, view_type: HirUnresolvedType
+    ) -> MirVar:
+        """通过 dict-view collaborator 返回 ownership slot。"""
+
+        return self._dict_view_orchestrator.dict_view_owned_slot(view_var, view_type)
+
+    def _load_dict_view_dict(
+        self, view_var: MirVar, view_type: HirUnresolvedType
+    ) -> MirVar:
+        """通过 dict-view collaborator 读取底层 dict。"""
+
+        return self._dict_view_orchestrator.load_dict_view_dict(view_var, view_type)
+
+    def _dict_view_key_type(self, view_type: HirUnresolvedType) -> HirType:
+        """通过 dict-view collaborator 返回 key type。"""
+
+        return self._dict_view_orchestrator.dict_view_key_type(view_type)
+
+    def _dict_view_value_type(self, view_type: HirUnresolvedType) -> HirType:
+        """通过 dict-view collaborator 返回 value type。"""
+
+        return self._dict_view_orchestrator.dict_view_value_type(view_type)
+
+    def _dict_view_iter_type(self, view_type: HirUnresolvedType) -> HirType:
+        """通过 dict-view collaborator 返回 iteration type。"""
+
+        return self._dict_view_orchestrator.dict_view_iter_type(view_type)
+
+    def _lower_for_dict_view(
+        self, stmt: HirFor, view_type: HirUnresolvedType
+    ) -> None:
+        """通过 dict-view collaborator lower direct view iteration。"""
+
+        self._dict_view_orchestrator.lower_for_dict_view(stmt, view_type)
+
+    def _lower_for_enumerate_dict_view(
+        self, stmt: HirFor, view_type: HirUnresolvedType
+    ) -> None:
+        """通过 dict-view collaborator lower enumerate view iteration。"""
+
+        self._dict_view_orchestrator.lower_for_enumerate_dict_view(stmt, view_type)
+
+    def _lower_dict_view_index_loop(
+        self,
+        stmt: HirFor,
+        dict_var: MirVar,
+        view_type: HirUnresolvedType,
+        target_specs: list[tuple[str, HirType, str]],
+    ) -> None:
+        """通过 dict-view collaborator lower index loop。"""
+
+        self._dict_view_orchestrator.lower_dict_view_index_loop(
+            stmt, dict_var, view_type, target_specs
+        )
+
+    def _prepare_dict_view_loop_targets(
+        self,
+        view_type: HirUnresolvedType,
+        target_specs: list[tuple[str, HirType, str]],
+        dict_var: MirVar,
+    ) -> tuple[list[tuple[str, MirVar | None]], dict[str, MirVar]]:
+        """通过 dict-view collaborator 准备 loop targets。"""
+
+        return self._dict_view_orchestrator.prepare_dict_view_loop_targets(
+            view_type, target_specs, dict_var
+        )
+
+    def _initialize_dict_view_loop(
+        self, dict_var: MirVar, int64_type: HirPrimitiveType
+    ) -> tuple[MirVar, MirVar]:
+        """通过 dict-view collaborator 初始化 loop state。"""
+
+        return self._dict_view_orchestrator.initialize_dict_view_loop(
+            dict_var, int64_type
+        )
+
+    def _create_dict_view_loop_blocks(
+        self,
+    ) -> tuple[MirBasicBlock, MirBasicBlock, MirBasicBlock, MirBasicBlock]:
+        """通过 dict-view collaborator 创建 loop blocks。"""
+
+        return self._dict_view_orchestrator.create_dict_view_loop_blocks()
+
+    def _emit_dict_view_loop_condition(
+        self,
+        cond_block: MirBasicBlock,
+        body_block: MirBasicBlock,
+        merge_block: MirBasicBlock,
+        idx_alloc: MirVar,
+        len_var: MirVar,
+        int64_type: HirPrimitiveType,
+    ) -> MirVar:
+        """通过 dict-view collaborator 发射 loop condition。"""
+
+        return self._dict_view_orchestrator.emit_dict_view_loop_condition(
+            cond_block, body_block, merge_block, idx_alloc, len_var, int64_type
+        )
+
+    def _emit_dict_view_loop_body(
+        self,
+        stmt: HirFor,
+        dict_var: MirVar,
+        view_type: HirUnresolvedType,
+        target_specs: list[tuple[str, HirType, str]],
+        target_allocs: dict[str, MirVar],
+        idx_val: MirVar,
+        body_block: MirBasicBlock,
+        key_type: HirType,
+        value_type: HirType,
+        iter_type: HirType,
+        step_block: MirBasicBlock,
+    ) -> None:
+        """通过 dict-view collaborator 发射 loop body。"""
+
+        self._dict_view_orchestrator.emit_dict_view_loop_body(
+            stmt,
+            dict_var,
+            view_type,
+            target_specs,
+            target_allocs,
+            idx_val,
+            body_block,
+            key_type,
+            value_type,
+            iter_type,
+            step_block,
+        )
+
+    def _lower_dict_view_step(
+        self, step_block: MirBasicBlock, idx_alloc: MirVar, cond_label: str
+    ) -> None:
+        """通过 dict-view collaborator 发射 loop step。"""
+
+        self._dict_view_orchestrator.lower_dict_view_step(
+            step_block, idx_alloc, cond_label
+        )
+
+    def _lower_dict_view_key(
+        self, dict_var: MirVar, key_type: HirType, idx_val: MirVar
+    ) -> MirVar:
+        """通过 dict-view collaborator 读取 key。"""
+
+        return self._dict_view_orchestrator.lower_dict_view_key(
+            dict_var, key_type, idx_val
+        )
+
+    def _lower_dict_view_value(
+        self, dict_var: MirVar, value_type: HirType, idx_val: MirVar
+    ) -> MirVar:
+        """通过 dict-view collaborator 读取 value。"""
+
+        return self._dict_view_orchestrator.lower_dict_view_value(
+            dict_var, value_type, idx_val
+        )
+
+    def _dict_view_target_uses_clean_callable_value(
+        self, view_type: HirUnresolvedType, target_type: HirType, source: str
+    ) -> bool:
+        """通过 dict-view collaborator 判断 clean callable value。"""
+
+        return self._dict_view_orchestrator.dict_view_target_uses_clean_callable_value(
+            view_type, target_type, source
+        )
+
+    def _dict_view_target_uses_clean_callable_list_value(
+        self, view_type: HirUnresolvedType, target_type: HirType, source: str
+    ) -> bool:
+        """通过 dict-view collaborator 判断 clean callable list value。"""
+
+        return self._dict_view_orchestrator.dict_view_target_uses_clean_callable_list_value(
+            view_type, target_type, source
+        )
+
+    def _lower_dict_view_item_tuple(
+        self,
+        key_var: MirVar,
+        value_var: MirVar,
+        key_type: HirType,
+        value_type: HirType,
+        iter_type: HirType,
+    ) -> MirVar:
+        """通过 dict-view collaborator 物化 items tuple。"""
+
+        return self._dict_view_orchestrator.lower_dict_view_item_tuple(
+            key_var, value_var, key_type, value_type, iter_type
+        )
 
     @override
     def _lower_membership_expr(
@@ -1835,6 +2069,10 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     @property
     def _list_membership_orchestrator(self) -> ListMembershipLoweringOrchestrator:
         return self._collaborators.list_membership
+
+    @property
+    def _dict_view_orchestrator(self) -> DictViewLoweringOrchestrator:
+        return self._collaborators.dict_view
 
     @property
     def _dict_view_membership_orchestrator(

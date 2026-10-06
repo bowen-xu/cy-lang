@@ -17,6 +17,7 @@ from cyc.mir.dict_view_membership import (
     DictViewMembershipLoweringMixin,
     DictViewMembershipLoweringOrchestrator,
 )
+from cyc.mir.dict_views import DictViewLoweringMixin, DictViewLoweringOrchestrator
 from cyc.mir.function_contract import MirFunctionContextState
 from cyc.mir.lifetime_array_allocations import LifetimeArrayAllocationMixin
 from cyc.mir.lifetimes import LifetimeLoweringMixin
@@ -197,6 +198,16 @@ class MirLowerDependencyTests(unittest.TestCase):
         self.assertIsInstance(
             lowerer._dict_view_membership_orchestrator,  # pyright: ignore[reportPrivateUsage]  # owner contract
             DictViewMembershipLoweringOrchestrator,
+        )
+
+    def test_dict_view_lowering_is_owned_by_explicit_orchestrator(self) -> None:
+        """dict-view lowering 必须由显式 orchestrator 持有。"""
+
+        lowerer = cast(Callable[[], MirLowerer], MirLowerer)()
+        self.assertNotIn(DictViewLoweringMixin, MirLowerer.__mro__)
+        self.assertIsInstance(
+            lowerer._dict_view_orchestrator,  # pyright: ignore[reportPrivateUsage]  # owner contract
+            DictViewLoweringOrchestrator,
         )
 
     def test_tuple_lowering_is_owned_by_explicit_orchestrator(self) -> None:

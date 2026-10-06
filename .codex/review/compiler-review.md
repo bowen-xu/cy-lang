@@ -4824,6 +4824,14 @@ range context 与 zero-cost cleanup landing 状态。`MirLoweringSessionFacade` 
 35 subtests`。该批减少通用 function context 对 cleanup 生命周期的隐式承载，但 cleanup kernel 的完整 collaborator 化、EH/callable/
 ownership fragment 迁移和 PRE-013 全量门禁仍未完成。
 
+### 2026-10-06 PRE-004 dict-view responsibility closure
+
+`DictViewLoweringMixin` 已从 `MirLowerer` 直接 MRO 移除，`MirLoweringCollaborators.dict_view` 持有
+`DictViewLoweringOrchestrator`；storage 初始化、source ownership、index/enumerate loop、key/value projection、items tuple
+materialization 与 callable metadata 均通过显式 host/kernel contract 转发。生产文件 compileall、Ruff、BasedPyright 为 `0/0/0`，
+dict-view container 精准 integration `39 passed / 88 deselected`，lower dependency structure `20 passed / 11 subtests`。
+该批未改变 cleanup、payload ownership、zero-cost EH 或 MIR/LLVM ABI；完整 lowerer session/state 和剩余兼容 mixin 迁移仍未完成。
+
 ### 2026-10-06 PRE-004 facade dispatch gate
 
 新增 lower dependency AST 门禁，扫描 `MirLowerer` 自身定义的方法调用边：除 `_set_current_block` 这一状态切换边界外，不允许

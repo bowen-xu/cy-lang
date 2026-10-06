@@ -10,6 +10,7 @@ from cyc.mir.cleanup_contract import CleanupLoweringContext
 from cyc.mir.cleanup_scope_stack import CleanupScopeLoweringOrchestrator
 from cyc.mir.control_flow import ControlFlowLoweringOrchestrator
 from cyc.mir.dict_view_membership import DictViewMembershipLoweringOrchestrator
+from cyc.mir.dict_views import DictViewLoweringOrchestrator
 from cyc.mir.exception_dispatch import ExceptionLoweringOrchestrator
 from cyc.mir.exception_lowering_host import ExceptionLoweringHost
 from cyc.mir.expression_host import ExpressionLoweringContext
@@ -68,6 +69,7 @@ class MirLoweringCollaborators:
     aggregate_return: AggregateReturnLoweringOrchestrator
     function_param: FunctionParamLoweringOrchestrator
     list_membership: ListMembershipLoweringOrchestrator
+    dict_view: DictViewLoweringOrchestrator
     dict_view_membership: DictViewMembershipLoweringOrchestrator
     tuple: TupleLoweringOrchestrator
     reflection: ReflectionLoweringOrchestrator
@@ -92,6 +94,7 @@ class MirLoweringCollaborators:
             aggregate_return=AggregateReturnLoweringOrchestrator(context.lower),
             function_param=FunctionParamLoweringOrchestrator(context.function),
             list_membership=ListMembershipLoweringOrchestrator(context.list_membership),
+            dict_view=DictViewLoweringOrchestrator(context.function),
             dict_view_membership=DictViewMembershipLoweringOrchestrator(
                 context.function
             ),
