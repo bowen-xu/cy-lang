@@ -4933,3 +4933,9 @@ closed-return ABI 状态推断已由 `FunctionInferenceAnalyzer`/`FunctionInfere
 已由 `LoopInferenceAnalyzer`/`LoopInferenceHost` 组成独立职责闭包，root 不再直接继承 `LoopInferenceMixin`；membership 的
 dict-view 判断保留为显式 typed adapter。目标 compileall、Ruff、BasedPyright 为 `0/0/0`，feature ownership audit 无发现；sequence
 iterator integration `62 passed`，container/scope integration `366 passed`。保持 loop dispatch、cleanup 与 HIR metadata 不变。
+
+2026-10-06 PRE-004 TypeInferrer match-flow responsibility closure：match pattern、case narrowing、binding 与 branch-flow 推断
+已由 `MatchFlowInferenceAnalyzer`/`MatchFlowInferenceHost` 组成独立职责闭包，root 不再直接继承 `MatchFlowInferenceMixin`；
+pattern flow、binding 与 class-field 查询保留为显式 typed adapters。目标 compileall、Ruff、BasedPyright 为 `0/0/0`，feature ownership
+audit 无发现；ref-model/scope/class-assign 精准回归 `539 passed`。保持 pattern narrowing、flow merge、class-field lookup 与 HIR
+metadata 不变。

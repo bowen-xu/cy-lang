@@ -23,6 +23,8 @@ from cyc.hir.nodes import (
     HirGenericClassType,
     HirGenericParam,
     HirListType,
+    HirMatch,
+    HirMatchCase,
     HirModule,
     HirNewExpr,
     HirNode,
@@ -58,6 +60,7 @@ from cyc.hir.semantic_analysis.class_inference_orchestration import (
 from cyc.hir.semantic_analysis.expression_forms import ExpressionFormInferenceMixin
 from cyc.hir.semantic_analysis.expressions import ExpressionInferenceMixin
 from cyc.hir.semantic_analysis.flow import FlowInferenceMixin
+from cyc.hir.semantic_analysis.flow_contract import FlowState
 from cyc.hir.semantic_analysis.function_inference_orchestration import (
     FunctionInferenceAnalyzer,
     FunctionInferenceHost,
@@ -66,7 +69,10 @@ from cyc.hir.semantic_analysis.loop_inference_orchestration import (
     LoopInferenceAnalyzer,
     LoopInferenceHost,
 )
-from cyc.hir.semantic_analysis.match_flow import MatchFlowInferenceMixin
+from cyc.hir.semantic_analysis.match_flow_orchestration import (
+    MatchFlowInferenceAnalyzer,
+    MatchFlowInferenceHost,
+)
 from cyc.hir.semantic_analysis.module_inference import (
     ModuleInferenceOrchestrator,
 )
@@ -114,7 +120,6 @@ class TypeInferrer(
     ExpressionFormInferenceMixin,
     ExpressionInferenceMixin,
     FlowInferenceMixin,
-    MatchFlowInferenceMixin,
     ProtocolInferenceMixin,
     StatementInferenceMixin,
     VariableInferenceMixin,
@@ -143,6 +148,7 @@ class TypeInferrer(
     _class_inference_analyzer: ClassInferenceAnalyzer
     _function_inference_analyzer: FunctionInferenceAnalyzer
     _loop_inference_analyzer: LoopInferenceAnalyzer
+    _match_flow_inference_analyzer: MatchFlowInferenceAnalyzer
 
     def __init__(self) -> None:
         self._semantic_session = TypeInferenceSemanticSession(self)
@@ -161,6 +167,9 @@ class TypeInferrer(
         )
         self._loop_inference_analyzer = LoopInferenceAnalyzer(
             cast(LoopInferenceHost, cast(object, self))
+        )
+        self._match_flow_inference_analyzer = MatchFlowInferenceAnalyzer(
+            cast(MatchFlowInferenceHost, cast(object, self))
         )
 
     @property
@@ -947,6 +956,206 @@ class TypeInferrer(
         """兼容入口：委托 loop analyzer 判断 dict view。"""
 
         return self._loop_inference_analyzer.is_dict_view_type(typ)
+
+    # Match-flow host contract.  Pattern matching owns case narrowing and
+    # branch-state joins; the root supplies expression/flow services and
+    # keeps compatibility wrappers for the statement and flow fragments.
+    def match_inference_assigned(self) -> set[str]:
+        """返回 match inference 的确定赋值集合。"""
+
+        return self._state.assigned
+
+    def match_inference_replace_assigned(self, value: set[str]) -> None:
+        """替换 match inference 的确定赋值集合。"""
+
+        self._state.assigned = value
+
+    def match_inference_destructor_local_receivers(self) -> set[str]:
+        """返回 match 局部析构 receiver 集合。"""
+
+        return self._state.destructor_local_constructor_receivers
+
+    def match_inference_replace_destructor_local_receivers(
+        self, value: set[str]
+    ) -> None:
+        """替换 match 局部析构 receiver 集合。"""
+
+        self._state.destructor_local_constructor_receivers = value
+
+    def match_inference_destructor_self_receivers(self) -> set[str]:
+        """返回 match self-ref 析构 receiver 集合。"""
+
+        return self._state.destructor_self_ref_receivers
+
+    def match_inference_replace_destructor_self_receivers(
+        self, value: set[str]
+    ) -> None:
+        """替换 match self-ref 析构 receiver 集合。"""
+
+        self._state.destructor_self_ref_receivers = value
+
+    def match_inference_narrowing_stack(self) -> list[dict[str, HirType]]:
+        """返回 match narrowing stack。"""
+
+        return self._state.match_narrowing_stack
+
+    def match_inference_replace_narrowing_stack(
+        self, value: list[dict[str, HirType]]
+    ) -> None:
+        """替换 match narrowing stack。"""
+
+        self._state.match_narrowing_stack = value
+
+    def match_inference_classes(self) -> dict[str, HirClass]:
+        """返回 match pattern 使用的 class 索引。"""
+
+        return self._classes
+
+    def match_inference_replace_classes(self, value: dict[str, HirClass]) -> None:
+        """替换 match pattern 使用的 class 索引。"""
+
+        self._module_session.classes = value
+
+    def match_inference_type_error_cls(self) -> type[Exception]:
+        """返回 match inference 类型错误类。"""
+
+        return self._type_error_cls
+
+    def match_inference_binop_type(self, expr: HirBinOp) -> HirType:
+        """为 match guard 推断二元表达式。"""
+
+        return self._binop_type(expr)
+
+    def match_inference_block_can_fallthrough(
+        self, body: list[HirStatement]
+    ) -> bool:
+        """判断 match 分支 body 是否可 fallthrough。"""
+
+        return self._block_can_fallthrough(body)
+
+    def match_inference_destructor_bound_names(
+        self, case: HirMatchCase
+    ) -> set[str]:
+        """返回 match case 的析构绑定名称。"""
+
+        return self._destructor_bound_names_in_match_case(case)
+
+    def match_inference_flow_intersection(
+        self, snapshots: Sequence[FlowState]
+    ) -> FlowState:
+        """合并 match 分支 flow snapshot。"""
+
+        return self._flow_intersection(snapshots)
+
+    def match_inference_flow_restore(self, snapshot: FlowState) -> None:
+        """恢复 match 分支 flow snapshot。"""
+
+        self._flow_restore(snapshot)
+
+    def match_inference_flow_snapshot(self) -> FlowState:
+        """保存 match 分支 flow snapshot。"""
+
+        return self._flow_snapshot()
+
+    def match_inference_infer_expr(self, expr: HirExpression) -> None:
+        """为 match inference 推断表达式。"""
+
+        self._infer_expr(expr)
+
+    def match_inference_infer_flow_body(
+        self, body: list[HirStatement]
+    ) -> FlowState:
+        """为 match inference 推断 flow body。"""
+
+        return self._infer_flow_body(body)
+
+    def match_inference_infer_predeclared_variant_unions(
+        self, stmt: HirMatch
+    ) -> None:
+        """为 match inference 预声明 variant union。"""
+
+        self._infer_predeclared_variant_unions(stmt)
+
+    def match_inference_is_subclass(self, cls_name: str, base_name: str) -> bool:
+        """为 match inference 判断 nominal subclass。"""
+
+        return self._is_subclass(cls_name, base_name)
+
+    def match_inference_isinstance_narrowed_type(
+        self,
+        subject_type: HirType | None,
+        target_type: HirType,
+        *,
+        truthy: bool = True,
+    ) -> HirType | None:
+        """为 match inference 执行 isinstance narrowing。"""
+
+        return self._isinstance_narrowed_type(
+            subject_type, target_type, truthy=truthy
+        )
+
+    def match_inference_check_assignable(
+        self, declared: HirType, inferred: HirType
+    ) -> None:
+        """为 match inference 检查赋值性。"""
+
+        self._type_check_analyzer.check_assignable(declared, inferred)
+
+    def match_inference_resolve_type(self, typ: HirType | None) -> HirType | None:
+        """为 match inference 解析类型。"""
+
+        return self._type_check_analyzer.resolve_type(typ)
+
+    @override
+    def _infer_match_stmt(self, stmt: HirMatch) -> None:
+        """兼容入口：委托 match-flow analyzer。"""
+
+        self._match_flow_inference_analyzer.infer_match_stmt(stmt)
+
+    def _class_field_types(self, class_name: str) -> dict[str, HirType]:
+        """兼容入口：委托 match class-pattern 字段查询。"""
+
+        return self._match_flow_inference_analyzer.class_field_types(class_name)
+
+    @override
+    def _match_case_is_statically_unreachable(
+        self, stmt: HirMatch, case: HirMatchCase
+    ) -> bool:
+        """兼容入口：委托 match case 可达性查询。"""
+
+        return self._match_flow_inference_analyzer.match_case_is_statically_unreachable(
+            stmt, case
+        )
+
+    @override
+    def _match_can_fallthrough(self, stmt: HirMatch) -> bool:
+        """兼容入口：委托 match fallthrough 查询。"""
+
+        return self._match_flow_inference_analyzer.match_can_fallthrough(stmt)
+
+    @override
+    def _push_match_case_narrowing(
+        self, stmt: HirMatch, case: HirMatchCase
+    ) -> None:
+        """兼容入口：委托 match narrowing 入栈。"""
+
+        self._match_flow_inference_analyzer.push_match_case_narrowing(stmt, case)
+
+    @override
+    def _match_case_narrowed_type(
+        self, stmt: HirMatch, case: HirMatchCase
+    ) -> HirType | None:
+        """兼容入口：委托 match case 类型 narrowing。"""
+
+        return self._match_flow_inference_analyzer.match_case_narrowed_type(
+            stmt, case
+        )
+
+    @override
+    def _mark_match_pattern_bindings_assigned(self, case: HirMatchCase) -> None:
+        """兼容入口：委托 match pattern binding 标记。"""
+
+        self._match_flow_inference_analyzer.mark_match_pattern_bindings_assigned(case)
 
     def builtin_grounding(self) -> GroundingSpace:
         """返回 builtin call analyzer 使用的 grounding。"""
