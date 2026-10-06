@@ -111,22 +111,26 @@ class CleanupScopeStackLoweringMixin:
         self._active_cleanup_range_context = value
 
     def _emit_pending_destructors(self: CleanupLoweringContext) -> None:
-        current_func = cast(MirFunction | None, self._current_func)
-        current_block = cast(MirBasicBlock | None, self._current_block)
+        current_func = cast(MirFunction | None, self._current_func)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
+        current_block = cast(MirBasicBlock | None, self._current_block)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
         if current_func is None or current_block is None:
             return
-        self._emit_cleanup_range(0, len(self._cleanup_vars))
-        self._cleanup_vars.clear()
+        self._emit_cleanup_range(  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
+            0, len(self._cleanup_vars)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
+        )
+        self._cleanup_vars.clear()  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
 
     def _enter_scope(self: CleanupLoweringContext) -> None:
-        self._scope_stack.append(len(self._cleanup_vars))
+        self._scope_stack.append(  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
+            len(self._cleanup_vars)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
+        )
 
     def _leave_scope(self: CleanupLoweringContext) -> None:
-        current_block = cast(MirBasicBlock | None, self._current_block)
-        if not self._scope_stack or current_block is None:
+        current_block = cast(MirBasicBlock | None, self._current_block)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
+        if not self._scope_stack or current_block is None:  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
             return
-        saved_length = self._scope_stack.pop()
-        current_length = len(self._cleanup_vars)
+        saved_length = self._scope_stack.pop()  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
+        current_length = len(self._cleanup_vars)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
         if current_length <= saved_length:
             return
         cleaned_start = current_block.cleanup_emitted_start
@@ -135,10 +139,12 @@ class CleanupScopeStackLoweringMixin:
             and cleaned_start is not None
             and cleaned_start <= saved_length
         ):
-            del self._cleanup_vars[saved_length:current_length]
+            del self._cleanup_vars[saved_length:current_length]  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
             return
-        self._emit_cleanup_range(saved_length, current_length)
-        del self._cleanup_vars[saved_length:current_length]
+        self._emit_cleanup_range(  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
+            saved_length, current_length
+        )
+        del self._cleanup_vars[saved_length:current_length]  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
 
     def _loop_info(
         self: CleanupLoweringContext,
@@ -148,21 +154,21 @@ class CleanupScopeStackLoweringMixin:
         return {
             "merge": merge_label,
             "continue": continue_label,
-            "cleanup_start": len(self._cleanup_vars),
+            "cleanup_start": len(self._cleanup_vars),  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
             "break_emitted": False,
         }
 
     def _emit_control_flow_cleanup(
         self: CleanupLoweringContext, loop_info: CleanupLoopInfo
     ) -> None:
-        current_block = cast(MirBasicBlock | None, self._current_block)
+        current_block = cast(MirBasicBlock | None, self._current_block)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
         if current_block is None:
             return
         start = loop_info["cleanup_start"]
-        end = len(self._cleanup_vars)
+        end = len(self._cleanup_vars)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
         if end <= start:
             return
-        self._emit_cleanup_range(start, end)
+        self._emit_cleanup_range(start, end)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
         previous = current_block.cleanup_emitted_start
         current_block.cleanup_emitted_start = (
             start if previous is None else min(previous, start)
@@ -170,30 +176,30 @@ class CleanupScopeStackLoweringMixin:
 
     def _emit_cleanup_range(self: CleanupLoweringContext, start: int, end: int) -> None:
         for index in range(end - 1, start - 1, -1):
-            entry = self._cleanup_vars[index]
-            allocation = self._alloc_for_name(entry.variable_name)
-            if self._cleanup_owner_moved(entry.kind, allocation):
+            entry = self._cleanup_vars[index]  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
+            allocation = self._alloc_for_name(entry.variable_name)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
+            if self._cleanup_owner_moved(entry.kind, allocation):  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
                 continue
-            previous_context = self._active_cleanup_range_context
+            previous_context = self._active_cleanup_range_context  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
             # Protocol property is implemented by the session facade; this write
             # temporarily narrows the cleanup range for recursive emission.
             context = (start, index)
-            self._set_active_cleanup_range_context(context)
+            self._set_active_cleanup_range_context(context)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
             try:
-                self._emit_cleanup_entry(entry)
+                self._emit_cleanup_entry(entry)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
             finally:
-                self._set_active_cleanup_range_context(previous_context)
+                self._set_active_cleanup_range_context(previous_context)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
 
     def _emit_cleanup_entry(self: CleanupLoweringContext, entry: CleanupEntry) -> None:
         if entry.kind == "class":
             metadata = required_class_cleanup_metadata(entry)
             if metadata.initialized_flag is None:
-                self._emit_class_destructor(
+                self._emit_class_destructor(  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
                     entry.variable_name,
                     metadata.class_name,
                 )
             else:
-                self._emit_guarded_class_destructor(
+                self._emit_guarded_class_destructor(  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
                     entry.variable_name,
                     metadata.class_name,
                     metadata.initialized_flag,
@@ -201,7 +207,7 @@ class CleanupScopeStackLoweringMixin:
             return
 
         if entry.kind == "type_object_owned_result":
-            self._emit_type_object_owned_result_free(entry.variable_name)
+            self._emit_type_object_owned_result_free(entry.variable_name)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
             return
 
         value_type = _required_cleanup_type(entry)
@@ -209,56 +215,56 @@ class CleanupScopeStackLoweringMixin:
             if not is_variant_family_type(value_type):
                 raise TypeError("variant cleanup requires variant type metadata")
             variant_type = value_type
-            self._emit_variant_destructor(entry.variable_name, variant_type)
+            self._emit_variant_destructor(entry.variable_name, variant_type)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
         elif entry.kind == "tuple":
             if not isinstance(value_type, HirTupleType):
                 raise TypeError("tuple cleanup requires tuple type metadata")
-            self._emit_tuple_destructor(entry.variable_name, value_type)
+            self._emit_tuple_destructor(entry.variable_name, value_type)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
         elif entry.kind == "list":
             if not isinstance(value_type, (HirListType, HirDictType, HirSetType)):
                 raise TypeError("container cleanup requires container type metadata")
-            self._emit_container_free(entry.variable_name, "list", value_type)
+            self._emit_container_free(entry.variable_name, "list", value_type)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
         elif entry.kind == "dict":
             if not isinstance(value_type, (HirListType, HirDictType, HirSetType)):
                 raise TypeError("container cleanup requires container type metadata")
-            self._emit_container_free(entry.variable_name, "dict", value_type)
+            self._emit_container_free(entry.variable_name, "dict", value_type)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
         elif entry.kind == "set":
             if not isinstance(value_type, (HirListType, HirDictType, HirSetType)):
                 raise TypeError("container cleanup requires container type metadata")
-            self._emit_container_free(entry.variable_name, "set", value_type)
+            self._emit_container_free(entry.variable_name, "set", value_type)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
         elif entry.kind == "array":
             if not isinstance(value_type, HirArrayType):
                 raise TypeError("array cleanup requires array type metadata")
-            self._emit_array_destructor(entry.variable_name, value_type)
+            self._emit_array_destructor(entry.variable_name, value_type)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
         elif entry.kind == "callable":
             if not isinstance(value_type, HirFuncType):
                 raise TypeError("callable cleanup requires function type metadata")
-            self._emit_callable_free(entry.variable_name, value_type)
+            self._emit_callable_free(entry.variable_name, value_type)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
         elif entry.kind == "iterator":
-            self._emit_iterator_free(entry.variable_name, value_type)
+            self._emit_iterator_free(entry.variable_name, value_type)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
         elif entry.kind == "dict_view":
-            self._emit_dict_view_free(entry.variable_name, value_type)
+            self._emit_dict_view_free(entry.variable_name, value_type)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
 
     def _cleanup_range_has_effect(
         self: CleanupLoweringContext, start: int, end: int
     ) -> bool:
-        bounded_end = min(end, len(self._cleanup_vars))
+        bounded_end = min(end, len(self._cleanup_vars))  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
         if bounded_end <= start:
             return False
         return any(
-            self._cleanup_entry_has_effect(entry)
-            for entry in self._cleanup_vars[start:bounded_end]
+            self._cleanup_entry_has_effect(entry)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
+            for entry in self._cleanup_vars[start:bounded_end]  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
         )
 
     def _cleanup_entry_has_effect(
         self: CleanupLoweringContext, entry: CleanupEntry
     ) -> bool:
-        allocation = self._alloc_for_name(entry.variable_name)
-        if self._cleanup_owner_moved(entry.kind, allocation):
+        allocation = self._alloc_for_name(entry.variable_name)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
+        if self._cleanup_owner_moved(entry.kind, allocation):  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
             return False
         if entry.kind == "class":
             class_name = required_class_cleanup_metadata(entry).class_name
-            return class_name is not None and self._class_has_cleanup_effect(class_name)
+            return class_name is not None and self._class_has_cleanup_effect(class_name)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
         return True
 
     def _cleanup_owner_moved(

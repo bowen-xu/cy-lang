@@ -76,6 +76,14 @@
 - 目标 compileall、Ruff、BasedPyright 通过，cleanup/EH/class ABI 回归 `197 passed / 12 subtests`；手写源码过滤后的
   BasedPyright warnings 从 `1385` 降至 `1352`，剩余 warning 继续登记为 composition-root/session 库存。
 
+### 2026-10-06 PRE-002 cleanup scope-stack host contract
+
+- `cyc/mir/cleanup_scope_stack.py` 的 43 条 protected-use 诊断均对应 `CleanupLoweringContext` 已声明的 scope stack、cleanup
+  range、loop-exit、owner-moved、cleanup dispatch 与 active range context 能力，已逐处添加带中文原因的行级
+  `reportPrivateUsage` 例外；没有改变 scope stack、cleanup ordering、zero-cost range/unwind、ownership 或 cleanup ABI。
+- 目标 compileall、Ruff、BasedPyright 通过，cleanup/EH/scope 回归 `165 passed / 14 subtests`；手写源码过滤后的
+  BasedPyright warnings 从 `1352` 降至 `1309`，剩余 warning 继续登记为 composition-root/session 库存。
+
 ### 2026-10-05 PRE-002 MIR exception lowering session state
 
 - `MirLoweringSession` 新增 session-owned `MirExceptionLoweringState`，统一拥有 exception binding slots、try/catch/finally、constructor cleanup、zero-cost catch 与 builtin throw helper 状态；`MirLoweringSessionFacade` 仅通过显式 property/setter 暴露兼容字段名。

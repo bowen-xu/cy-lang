@@ -74,6 +74,11 @@
 > cleanup/EH/class ABI 精准回归 `197 passed / 12 subtests`；手写源码过滤后的 BasedPyright 快照由 `1385` 降至 `1352`
 > 条 warning。
 
+> 2026-10-06 cleanup scope-stack contract batch：`cyc/mir/cleanup_scope_stack.py` 的 43 条 `reportPrivateUsage` 已按
+> `CleanupLoweringContext` 窄 contract 收口；scope stack、cleanup range、loop-exit cleanup、owner-moved 判定、class/container/
+> variant/array/callable cleanup dispatch 和 active range context 未改写。目标 compileall、Ruff、BasedPyright 通过，cleanup/EH/
+> scope 精准回归 `165 passed / 14 subtests`；手写源码过滤后的 BasedPyright 快照由 `1352` 降至 `1309` 条 warning。
+
 > 2026-10-06 MIR loop call-result cleanup：为 array/list/tuple/hash/dict-view/sequence/iterator loop 中 18 个只依赖副作用
 > 的调用显式消费返回值，避免把 ABI helper 的返回契约误报为未使用；目标 Ruff、compileall 通过，MIR 精准回归
 > `30 passed / 44 subtests`。不改变循环 CFG、cleanup、payload ownership 或 ABI。
