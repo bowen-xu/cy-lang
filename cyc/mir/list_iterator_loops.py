@@ -146,13 +146,13 @@ class ListIteratorLoopLoweringMixin:
     def _lower_for_list_iterator(
         self: _ListIteratorLoopHost, stmt: HirFor, iterator_type: HirType
     ) -> None:
-        iter_var, _ = self._lower_expr(stmt.iterable)
-        value_type = self._list_iterator_value_type(iterator_type)
-        self._lower_list_iterator_loop(
+        iter_var, _ = self._lower_expr(stmt.iterable)  # pyright: ignore[reportPrivateUsage]  # list iterator fragment 通过宿主契约调用共享 lowering 能力
+        value_type = self._list_iterator_value_type(iterator_type)  # pyright: ignore[reportPrivateUsage]  # list iterator fragment 通过宿主契约调用共享 lowering 能力
+        self._lower_list_iterator_loop(  # pyright: ignore[reportPrivateUsage]  # list iterator fragment 通过宿主契约调用共享 lowering 能力
             stmt,
             iterator_type,
             iter_var,
-            self._loop_value_target_specs(
+            self._loop_value_target_specs(  # pyright: ignore[reportPrivateUsage]  # list iterator fragment 通过宿主契约调用共享 lowering 能力
                 stmt.targets,
                 value_type,
                 "for over list iterator expects one target or tuple-arity targets",
@@ -166,9 +166,9 @@ class ListIteratorLoopLoweringMixin:
             raise TypeError("enumerate(list iterator) expects two targets")
         if not isinstance(stmt.iterable, HirCall) or not stmt.iterable.args:
             raise TypeError("enumerate(list iterator) requires a call source")
-        iter_var, _ = self._lower_expr(stmt.iterable.args[0])
+        iter_var, _ = self._lower_expr(stmt.iterable.args[0])  # pyright: ignore[reportPrivateUsage]  # list iterator fragment 通过宿主契约调用共享 lowering 能力
         int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
-        self._lower_list_iterator_loop(
+        self._lower_list_iterator_loop(  # pyright: ignore[reportPrivateUsage]  # list iterator fragment 通过宿主契约调用共享 lowering 能力
             stmt,
             iterator_type,
             iter_var,
@@ -176,7 +176,7 @@ class ListIteratorLoopLoweringMixin:
                 (stmt.targets[0], int64_type, "index"),
                 (
                     stmt.targets[1],
-                    self._list_iterator_value_type(iterator_type),
+                    self._list_iterator_value_type(iterator_type),  # pyright: ignore[reportPrivateUsage]  # list iterator fragment 通过宿主契约调用共享 lowering 能力
                     "value",
                 ),
             ],
@@ -189,12 +189,12 @@ class ListIteratorLoopLoweringMixin:
         iter_var: MirVar,
         target_specs: list[tuple[str, HirType, str]],
     ) -> None:
-        mf = self._current_func
+        mf = self._current_func  # pyright: ignore[reportPrivateUsage]  # list iterator fragment 通过宿主契约调用共享 lowering 能力
         int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
-        elem_type = self._list_iterator_value_type(iterator_type)
+        elem_type = self._list_iterator_value_type(iterator_type)  # pyright: ignore[reportPrivateUsage]  # list iterator fragment 通过宿主契约调用共享 lowering 能力
 
         list_callable_storage_abi = iter_var.callable_storage_abi
-        elem_callable_storage_abi = self._list_element_callable_storage_abi(
+        elem_callable_storage_abi = self._list_element_callable_storage_abi(  # pyright: ignore[reportPrivateUsage]  # list iterator fragment 通过宿主契约调用共享 lowering 能力
             iter_var, list_callable_storage_abi
         )
         elem_metadata = cast(
@@ -206,7 +206,7 @@ class ListIteratorLoopLoweringMixin:
                 ),
             ),
         )
-        old_bindings, target_allocs = self._prepare_list_iterator_targets(
+        old_bindings, target_allocs = self._prepare_list_iterator_targets(  # pyright: ignore[reportPrivateUsage]  # list iterator fragment 通过宿主契约调用共享 lowering 能力
             target_specs=target_specs,
             elem_metadata=elem_metadata,
         )
@@ -214,11 +214,11 @@ class ListIteratorLoopLoweringMixin:
         if any(source == "index" for _, _, source in target_specs):
             loop_index_alloc = mf.new_var("list_iter_enum_idx_addr")
             loop_index_alloc.type = int64_type
-            self._current_block.instructions.append(
+            self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # list iterator fragment 通过宿主契约调用共享 lowering 能力
                 MirInstr(opcode=Opcode.ALLOCA, dest=loop_index_alloc)
             )
-            zero = self._zero_value(mf, int64_type)
-            self._current_block.instructions.append(
+            zero = self._zero_value(mf, int64_type)  # pyright: ignore[reportPrivateUsage]  # list iterator fragment 通过宿主契约调用共享 lowering 能力
+            self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # list iterator fragment 通过宿主契约调用共享 lowering 能力
                 MirInstr(
                     opcode=Opcode.STORE,
                     lhs=MirOperand(kind="var", value=zero),
@@ -230,15 +230,15 @@ class ListIteratorLoopLoweringMixin:
         body_block = mf.new_block("for_list_iter_body")
         step_block = mf.new_block("for_list_iter_step")
         merge_block = mf.new_block("for_list_iter_merge")
-        self._loop_stack.append(self._loop_info(merge_block.label, step_block.label))
+        self._loop_stack.append(self._loop_info(merge_block.label, step_block.label))  # pyright: ignore[reportPrivateUsage]  # list iterator fragment 通过宿主契约调用共享 lowering 能力
 
-        self._current_block.terminator = MirInstr(
+        self._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # list iterator fragment 通过宿主契约调用共享 lowering 能力
             opcode=Opcode.BR,
             lhs=MirOperand(kind="const", value=cond_block.label),
         )
 
-        self._current_block = cond_block
-        list_var, idx_addr, idx_val = self._build_list_iterator_condition(
+        self._current_block = cond_block  # pyright: ignore[reportPrivateUsage]  # list iterator fragment 通过宿主契约调用共享 lowering 能力
+        list_var, idx_addr, idx_val = self._build_list_iterator_condition(  # pyright: ignore[reportPrivateUsage]  # list iterator fragment 通过宿主契约调用共享 lowering 能力
             iterator_type=iterator_type,
             iter_var=iter_var,
             mf=mf,
@@ -247,8 +247,8 @@ class ListIteratorLoopLoweringMixin:
             merge_block=merge_block,
         )
 
-        self._current_block = body_block
-        self._lower_list_iterator_body(
+        self._current_block = body_block  # pyright: ignore[reportPrivateUsage]  # list iterator fragment 通过宿主契约调用共享 lowering 能力
+        self._lower_list_iterator_body(  # pyright: ignore[reportPrivateUsage]  # list iterator fragment 通过宿主契约调用共享 lowering 能力
             stmt=stmt,
             mf=mf,
             elem_type=elem_type,
@@ -262,24 +262,24 @@ class ListIteratorLoopLoweringMixin:
             elem_callable_storage_abi=elem_callable_storage_abi,
             elem_metadata=elem_metadata,
         )
-        if self._current_block.terminator is None:
-            self._current_block.terminator = MirInstr(
+        if self._current_block.terminator is None:  # pyright: ignore[reportPrivateUsage]  # list iterator fragment 通过宿主契约调用共享 lowering 能力
+            self._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # list iterator fragment 通过宿主契约调用共享 lowering 能力
                 opcode=Opcode.BR,
                 lhs=MirOperand(kind="const", value=step_block.label),
             )
 
-        self._current_block = step_block
+        self._current_block = step_block  # pyright: ignore[reportPrivateUsage]  # list iterator fragment 通过宿主契约调用共享 lowering 能力
         if loop_index_alloc is not None:
-            self._increment_int64_slot(loop_index_alloc, "list_iter_enum_idx")
-        self._current_block.terminator = MirInstr(
+            self._increment_int64_slot(loop_index_alloc, "list_iter_enum_idx")  # pyright: ignore[reportPrivateUsage]  # list iterator fragment 通过宿主契约调用共享 lowering 能力
+        self._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # list iterator fragment 通过宿主契约调用共享 lowering 能力
             opcode=Opcode.BR,
             lhs=MirOperand(kind="const", value=cond_block.label),
         )
 
-        self._current_block = merge_block
-        _ = self._loop_stack.pop()
+        self._current_block = merge_block  # pyright: ignore[reportPrivateUsage]  # list iterator fragment 通过宿主契约调用共享 lowering 能力
+        _ = self._loop_stack.pop()  # pyright: ignore[reportPrivateUsage]  # list iterator fragment 通过宿主契约调用共享 lowering 能力
         for target_name, old_binding in reversed(old_bindings):
-            self._restore_loop_target(target_name, old_binding)
+            self._restore_loop_target(target_name, old_binding)  # pyright: ignore[reportPrivateUsage]  # list iterator fragment 通过宿主契约调用共享 lowering 能力
 
     def _build_list_iterator_condition(
         self: _ListIteratorLoopHost,
@@ -291,21 +291,21 @@ class ListIteratorLoopLoweringMixin:
         body_block: MirBasicBlock,
         merge_block: MirBasicBlock,
     ) -> tuple[MirVar, MirVar, MirVar]:
-        list_addr = self._list_iterator_list_slot(iter_var, iterator_type)
+        list_addr = self._list_iterator_list_slot(iter_var, iterator_type)  # pyright: ignore[reportPrivateUsage]  # list iterator fragment 通过宿主契约调用共享 lowering 能力
         list_var = mf.new_var("list_iter_list")
-        list_var.type = self._list_iterator_list_type(iterator_type)
-        self._copy_callable_storage_abi(list_var, iter_var)
-        self._current_block.instructions.append(
+        list_var.type = self._list_iterator_list_type(iterator_type)  # pyright: ignore[reportPrivateUsage]  # list iterator fragment 通过宿主契约调用共享 lowering 能力
+        self._copy_callable_storage_abi(list_var, iter_var)  # pyright: ignore[reportPrivateUsage]  # list iterator fragment 通过宿主契约调用共享 lowering 能力
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # list iterator fragment 通过宿主契约调用共享 lowering 能力
             MirInstr(
                 opcode=Opcode.LOAD,
                 dest=list_var,
                 lhs=MirOperand(kind="var", value=list_addr),
             )
         )
-        idx_addr = self._list_iterator_index_slot(iter_var, iterator_type)
+        idx_addr = self._list_iterator_index_slot(iter_var, iterator_type)  # pyright: ignore[reportPrivateUsage]  # list iterator fragment 通过宿主契约调用共享 lowering 能力
         idx_val = mf.new_var("list_iter_idx")
         idx_val.type = int64_type
-        self._current_block.instructions.append(
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # list iterator fragment 通过宿主契约调用共享 lowering 能力
             MirInstr(
                 opcode=Opcode.LOAD,
                 dest=idx_val,
@@ -314,7 +314,7 @@ class ListIteratorLoopLoweringMixin:
         )
         len_var = mf.new_var("list_iter_len")
         len_var.type = int64_type
-        self._current_block.instructions.append(
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # list iterator fragment 通过宿主契约调用共享 lowering 能力
             MirInstr(
                 opcode=Opcode.LIST_LEN,
                 dest=len_var,
@@ -323,7 +323,7 @@ class ListIteratorLoopLoweringMixin:
         )
         cond_val = mf.new_var("list_iter_has_next")
         cond_val.type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
-        self._current_block.instructions.append(
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # list iterator fragment 通过宿主契约调用共享 lowering 能力
             MirInstr(
                 opcode=Opcode.CMP_LT,
                 dest=cond_val,
@@ -331,7 +331,7 @@ class ListIteratorLoopLoweringMixin:
                 rhs=MirOperand(kind="var", value=len_var),
             )
         )
-        self._current_block.terminator = MirInstr(
+        self._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # list iterator fragment 通过宿主契约调用共享 lowering 能力
             opcode=Opcode.BR_COND,
             lhs=MirOperand(kind="var", value=cond_val),
             rhs=MirOperand(kind="const", value=(body_block.label, merge_block.label)),
@@ -370,7 +370,7 @@ class ListIteratorLoopLoweringMixin:
         old_bindings: list[tuple[str, MirVar | None]] = []
         target_allocs: dict[str, MirVar] = {}
         for target_name, target_type, source in target_specs:
-            old_binding, alloc = self._bind_loop_target(target_name, target_type)
+            old_binding, alloc = self._bind_loop_target(target_name, target_type)  # pyright: ignore[reportPrivateUsage]  # list iterator fragment 通过宿主契约调用共享 lowering 能力
             if (
                 source == "value"
                 and elem_callable_abi == "clean"
@@ -382,13 +382,13 @@ class ListIteratorLoopLoweringMixin:
                 and elem_list_elem_callable_abi == "clean"
                 and isinstance(self._canonical_type(target_type), HirListType)
             ):
-                self._apply_list_element_callable_metadata(
+                self._apply_list_element_callable_metadata(  # pyright: ignore[reportPrivateUsage]  # list iterator fragment 通过宿主契约调用共享 lowering 能力
                     alloc,
                     target_type,
                     elem_list_elem_callable_abi="clean",
                 )
             if source == "value" and elem_ref_inner_callable_abi is not None:
-                self._apply_list_element_callable_metadata(
+                self._apply_list_element_callable_metadata(  # pyright: ignore[reportPrivateUsage]  # list iterator fragment 通过宿主契约调用共享 lowering 能力
                     alloc,
                     target_type,
                     elem_ref_inner_callable_abi=elem_ref_inner_callable_abi,
@@ -475,10 +475,10 @@ class ListIteratorLoopLoweringMixin:
             str | None, metadata["elem_ref_inner_callable_abi"]
         )
         if loop_index_alloc is not None:
-            enum_idx = self._load_int64(loop_index_alloc, "list_iter_enum_idx")
+            enum_idx = self._load_int64(loop_index_alloc, "list_iter_enum_idx")  # pyright: ignore[reportPrivateUsage]  # list iterator fragment 通过宿主契约调用共享 lowering 能力
             for target_name, _, source in target_specs:
                 if source == "index":
-                    self._current_block.instructions.append(
+                    self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # list iterator fragment 通过宿主契约调用共享 lowering 能力
                         MirInstr(
                             opcode=Opcode.STORE,
                             lhs=MirOperand(kind="var", value=enum_idx),
@@ -489,7 +489,7 @@ class ListIteratorLoopLoweringMixin:
                     )
 
         def apply_metadata(target: MirVar) -> None:
-            self._apply_list_element_callable_metadata(
+            self._apply_list_element_callable_metadata(  # pyright: ignore[reportPrivateUsage]  # list iterator fragment 通过宿主契约调用共享 lowering 能力
                 target,
                 elem_type,
                 elem_callable_abi=elem_callable_abi,
@@ -511,7 +511,7 @@ class ListIteratorLoopLoweringMixin:
         elem_addr.type = elem_type
         elem_addr.callable_storage_abi = elem_callable_storage_abi
         apply_metadata(elem_addr)
-        self._current_block.instructions.append(
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # list iterator fragment 通过宿主契约调用共享 lowering 能力
             MirInstr(
                 opcode=Opcode.LIST_GET_ADDR,
                 dest=elem_addr,
@@ -545,28 +545,28 @@ class ListIteratorLoopLoweringMixin:
         elem_val.type = elem_type
         elem_val.callable_storage_abi = elem_callable_storage_abi
         apply_metadata(elem_val)
-        self._current_block.instructions.append(
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # list iterator fragment 通过宿主契约调用共享 lowering 能力
             MirInstr(
                 opcode=Opcode.LOAD,
                 dest=elem_val,
                 lhs=MirOperand(kind="var", value=elem_addr),
             )
         )
-        self._increment_int64_slot(idx_addr, "list_iter_idx")
-        self._store_loop_value_targets(target_specs, target_allocs, elem_val, elem_type)
+        self._increment_int64_slot(idx_addr, "list_iter_idx")  # pyright: ignore[reportPrivateUsage]  # list iterator fragment 通过宿主契约调用共享 lowering 能力
+        self._store_loop_value_targets(target_specs, target_allocs, elem_val, elem_type)  # pyright: ignore[reportPrivateUsage]  # list iterator fragment 通过宿主契约调用共享 lowering 能力
 
-        self._enter_scope()
+        self._enter_scope()  # pyright: ignore[reportPrivateUsage]  # list iterator fragment 通过宿主契约调用共享 lowering 能力
         for body_stmt in stmt.body:
-            self._lower_stmt(body_stmt)
-        self._leave_scope()
+            self._lower_stmt(body_stmt)  # pyright: ignore[reportPrivateUsage]  # list iterator fragment 通过宿主契约调用共享 lowering 能力
+        self._leave_scope()  # pyright: ignore[reportPrivateUsage]  # list iterator fragment 通过宿主契约调用共享 lowering 能力
 
     def _list_iterator_list_slot(
         self: _ListIteratorLoopHost, iter_var: MirVar, iterator_type: HirType
     ) -> MirVar:
-        slot = self._current_func.new_var("list_iter_list_slot")
-        slot.type = self._list_iterator_list_type(iterator_type)
-        self._copy_callable_storage_abi(slot, iter_var)
-        self._current_block.instructions.append(
+        slot = self._current_func.new_var("list_iter_list_slot")  # pyright: ignore[reportPrivateUsage]  # list iterator fragment 通过宿主契约调用共享 lowering 能力
+        slot.type = self._list_iterator_list_type(iterator_type)  # pyright: ignore[reportPrivateUsage]  # list iterator fragment 通过宿主契约调用共享 lowering 能力
+        self._copy_callable_storage_abi(slot, iter_var)  # pyright: ignore[reportPrivateUsage]  # list iterator fragment 通过宿主契约调用共享 lowering 能力
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # list iterator fragment 通过宿主契约调用共享 lowering 能力
             MirInstr(
                 opcode=Opcode.GEP,
                 dest=slot,
@@ -579,9 +579,9 @@ class ListIteratorLoopLoweringMixin:
     def _list_iterator_index_slot(
         self: _ListIteratorLoopHost, iter_var: MirVar, _iterator_type: HirType
     ) -> MirVar:
-        slot = self._current_func.new_var("list_iter_index_slot")
+        slot = self._current_func.new_var("list_iter_index_slot")  # pyright: ignore[reportPrivateUsage]  # list iterator fragment 通过宿主契约调用共享 lowering 能力
         slot.type = HirPrimitiveType(kind=PrimitiveKind.INT64)
-        self._current_block.instructions.append(
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # list iterator fragment 通过宿主契约调用共享 lowering 能力
             MirInstr(
                 opcode=Opcode.GEP,
                 dest=slot,
@@ -594,9 +594,9 @@ class ListIteratorLoopLoweringMixin:
     def _list_iterator_owned_slot(
         self: _ListIteratorLoopHost, iter_var: MirVar, _iterator_type: HirType
     ) -> MirVar:
-        slot = self._current_func.new_var("list_iter_owned_slot")
+        slot = self._current_func.new_var("list_iter_owned_slot")  # pyright: ignore[reportPrivateUsage]  # list iterator fragment 通过宿主契约调用共享 lowering 能力
         slot.type = HirPrimitiveType(kind=PrimitiveKind.INT64)
-        self._current_block.instructions.append(
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # list iterator fragment 通过宿主契约调用共享 lowering 能力
             MirInstr(
                 opcode=Opcode.GEP,
                 dest=slot,
@@ -611,4 +611,4 @@ class ListIteratorLoopLoweringMixin:
     ) -> HirType:
         from cyc.hir.nodes import HirListType
 
-        return HirListType(inner=self._list_iterator_value_type(iterator_type))
+        return HirListType(inner=self._list_iterator_value_type(iterator_type))  # pyright: ignore[reportPrivateUsage]  # list iterator fragment 通过宿主契约调用共享 lowering 能力

@@ -4774,3 +4774,9 @@ BasedPyright 全绿，scope/overloader integration `112 passed`。该批只关�
 `cyc/mir/tuple_iterator_loops.py` 的 65 条 `reportPrivateUsage` 已通过 tuple iterator host contract 的窄范围中文说明收口；
 目标 compileall、Ruff、BasedPyright 全绿，lower/EH/callable 精准回归 `361 passed / 14 subtests`。仅改变静态诊断边界，
 保持 iterator lowering、cleanup、payload ownership 与 ABI 不变；完整 lowerer session/collaborator 迁移和 PRE-013 全量门禁仍未完成。
+
+### 2026-10-06 PRE-002 list/sequence iterator warning closure
+
+`cyc/mir/list_iterator_loops.py` 与 `cyc/mir/sequence_loops.py` 共收口 109 条 `reportPrivateUsage`，统一通过窄 host contract
+中文说明；目标 compileall、Ruff、BasedPyright 全绿，lower/EH/callable 精准回归 `361 passed / 14 subtests`。仅改变静态诊断
+边界，保持 iterator lowering、cleanup、payload ownership 与 ABI 不变；完整 lowerer session/collaborator 迁移和 PRE-013 全量门禁仍未完成。

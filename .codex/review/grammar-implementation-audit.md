@@ -5205,3 +5205,7 @@ ignore 收口，未改变 tuple comparison、callable metadata 或 MIR/LLVM ABI 
 2026-10-06 PRE-002 tuple-iterator warning closure：tuple iterator fragment 的 65 条 protected-use 已按窄 host contract
 补充中文说明；目标 compileall、Ruff、BasedPyright 全绿，lower/EH/callable 精准回归 `361 passed / 14 subtests`。
 该批不改变语法行为、cleanup、payload ownership 或 MIR/LLVM ABI，完整 root session/collaborator 迁移继续列为未完成。
+
+2026-10-06 PRE-002 list/sequence iterator warning closure：list 与 sequence iterator fragment 共 109 条 protected-use
+已按窄 host contract 补充中文说明；目标 compileall、Ruff、BasedPyright 全绿，lower/EH/callable 精准回归 `361 passed / 14 subtests`。
+该批不改变 iterator lowering、cleanup、payload ownership 或 MIR/LLVM ABI，完整 root session/collaborator 迁移继续列为未完成。
