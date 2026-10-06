@@ -36,22 +36,28 @@ class AssignmentOverwriteCleanupMixin:
     ) -> None:
         if typ is None:
             return
-        canonical_type = self._canonical_type(typ)
-        if self._variant_needs_cleanup(canonical_type):
+        canonical_type = self._canonical_type(typ)  # pyright: ignore[reportPrivateUsage]  # 窄 assignment cleanup host contract
+        if self._variant_needs_cleanup(canonical_type):  # pyright: ignore[reportPrivateUsage]  # 窄 assignment cleanup host contract
             if not isinstance(canonical_type, (HirVariantType, HirUnionType)):
                 raise TypeError("variant cleanup requires resolved variant HIR type")
-            self._emit_variant_destructor_for_addr(addr, canonical_type)
+            self._emit_variant_destructor_for_addr(  # pyright: ignore[reportPrivateUsage]  # 窄 assignment cleanup host contract
+                addr, canonical_type
+            )
             return
-        if self._tuple_needs_cleanup(canonical_type):
+        if self._tuple_needs_cleanup(canonical_type):  # pyright: ignore[reportPrivateUsage]  # 窄 assignment cleanup host contract
             if not isinstance(canonical_type, HirTupleType):
                 raise TypeError("tuple cleanup requires resolved tuple HIR type")
-            self._emit_assignment_tuple_destructor(addr, canonical_type)
+            self._emit_assignment_tuple_destructor(  # pyright: ignore[reportPrivateUsage]  # 窄 assignment cleanup host contract
+                addr, canonical_type
+            )
             return
         if isinstance(canonical_type, HirArrayType):
-            self._emit_assignment_array_destructor(addr, canonical_type)
+            self._emit_assignment_array_destructor(  # pyright: ignore[reportPrivateUsage]  # 窄 assignment cleanup host contract
+                addr, canonical_type
+            )
             return
         if isinstance(canonical_type, HirListType):
-            self._emit_assignment_container_destructor(
+            self._emit_assignment_container_destructor(  # pyright: ignore[reportPrivateUsage]  # 窄 assignment cleanup host contract
                 addr,
                 typ,
                 canonical_type,
@@ -59,7 +65,7 @@ class AssignmentOverwriteCleanupMixin:
             )
             return
         if isinstance(canonical_type, HirDictType):
-            self._emit_assignment_container_destructor(
+            self._emit_assignment_container_destructor(  # pyright: ignore[reportPrivateUsage]  # 窄 assignment cleanup host contract
                 addr,
                 typ,
                 canonical_type,
@@ -67,7 +73,7 @@ class AssignmentOverwriteCleanupMixin:
             )
             return
         if isinstance(canonical_type, HirSetType):
-            self._emit_assignment_container_destructor(
+            self._emit_assignment_container_destructor(  # pyright: ignore[reportPrivateUsage]  # 窄 assignment cleanup host contract
                 addr,
                 typ,
                 canonical_type,
@@ -75,12 +81,16 @@ class AssignmentOverwriteCleanupMixin:
             )
             return
         if isinstance(canonical_type, HirFuncType):
-            self._emit_assignment_callable_destructor(addr, typ, canonical_type)
+            self._emit_assignment_callable_destructor(  # pyright: ignore[reportPrivateUsage]  # 窄 assignment cleanup host contract
+                addr, typ, canonical_type
+            )
             return
 
-        class_name = self._class_name_from_type(canonical_type)
+        class_name = self._class_name_from_type(canonical_type)  # pyright: ignore[reportPrivateUsage]  # 窄 assignment cleanup host contract
         if class_name is not None:
-            self._emit_class_destructor_for_addr(addr, class_name)
+            self._emit_class_destructor_for_addr(  # pyright: ignore[reportPrivateUsage]  # 窄 assignment cleanup host contract
+                addr, class_name
+            )
 
     def _emit_assignment_tuple_destructor(
         self: AssignmentLoweringHost,
@@ -99,7 +109,7 @@ class AssignmentOverwriteCleanupMixin:
                 addr.tuple_elem_dict_value_callable_abis
             ),
         )
-        self._current_block.instructions.append(
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 assignment cleanup host contract
             MirInstr(
                 opcode=Opcode.TUPLE_DESTROY,
                 lhs=MirOperand(kind="var", value=addr),
@@ -116,12 +126,16 @@ class AssignmentOverwriteCleanupMixin:
             array_type=array_type,
             callable_storage_abi=(
                 callable_storage_abi(addr)
-                or self._callable_storage_abi_for_clean_signature(array_type)
+                or self._callable_storage_abi_for_clean_signature(  # pyright: ignore[reportPrivateUsage]  # 窄 assignment cleanup host contract
+                    array_type
+                )
             ),
-            constructed_count=self._array_static_size_value(array_type),
+            constructed_count=self._array_static_size_value(  # pyright: ignore[reportPrivateUsage]  # 窄 assignment cleanup host contract
+                array_type
+            ),
             owns_storage=False,
         )
-        self._current_block.instructions.append(
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 assignment cleanup host contract
             MirInstr(
                 opcode=Opcode.ARRAY_CTOR_CLEANUP,
                 lhs=MirOperand(kind="var", value=addr),
@@ -136,9 +150,9 @@ class AssignmentOverwriteCleanupMixin:
         container_type: HirListType | HirDictType | HirSetType,
         kind: Literal["list", "dict", "set"],
     ) -> None:
-        value_var = self._current_func.new_var(f"{kind}_cleanup")
+        value_var = self._current_func.new_var(f"{kind}_cleanup")  # pyright: ignore[reportPrivateUsage]  # 窄 assignment cleanup host contract
         value_var.type = storage_type
-        self._current_block.instructions.append(
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 assignment cleanup host contract
             MirInstr(
                 opcode=Opcode.LOAD,
                 dest=value_var,
@@ -148,9 +162,11 @@ class AssignmentOverwriteCleanupMixin:
         payload = ContainerFreePayload(
             kind=kind,
             container_type=container_type,
-            callable_metadata=self._container_free_callable_metadata(addr, kind),
+            callable_metadata=self._container_free_callable_metadata(  # pyright: ignore[reportPrivateUsage]  # 窄 assignment cleanup host contract
+                addr, kind
+            ),
         )
-        self._current_block.instructions.append(
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 assignment cleanup host contract
             MirInstr(
                 opcode=Opcode.CONTAINER_FREE,
                 lhs=MirOperand(kind="var", value=value_var),
@@ -164,10 +180,10 @@ class AssignmentOverwriteCleanupMixin:
         storage_type: HirType,
         callable_type: HirFuncType,
     ) -> None:
-        value_var = self._current_func.new_var("callable_cleanup")
+        value_var = self._current_func.new_var("callable_cleanup")  # pyright: ignore[reportPrivateUsage]  # 窄 assignment cleanup host contract
         value_var.type = storage_type
         value_var.callable_abi = addr.callable_abi
-        self._current_block.instructions.append(
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 assignment cleanup host contract
             MirInstr(
                 opcode=Opcode.LOAD,
                 dest=value_var,
@@ -175,7 +191,7 @@ class AssignmentOverwriteCleanupMixin:
             )
         )
         metadata = CallableFreeMetadata(type=callable_type)
-        self._current_block.instructions.append(
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 assignment cleanup host contract
             MirInstr(
                 opcode=Opcode.CALLABLE_FREE,
                 lhs=MirOperand(kind="var", value=value_var),

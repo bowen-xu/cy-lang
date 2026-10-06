@@ -33,6 +33,12 @@
 > dependency/EH 精准回归 `158 passed / 11 subtests`；手写源码过滤后的 BasedPyright 快照再由 `1574` 降至 `1553`
 > 条 warning。
 
+> 2026-10-06 assignment overwrite cleanup contract batch：`cyc/mir/assignment_overwrite_cleanup.py` 的 23 条
+> `reportPrivateUsage` 已按 `AssignmentLoweringHost` 窄 contract 逐处收口；variant/tuple/array/container/callable
+> 覆盖写入前析构指令、ownership metadata 和 cleanup 顺序均未改写。目标 compileall、Ruff、BasedPyright 通过，assignment/
+> cleanup/container 结构回归 `20 passed / 30 subtests`；手写源码过滤后的 BasedPyright 快照由 `1553` 降至 `1530`
+> 条 warning。
+
 > 2026-10-06 MIR loop call-result cleanup：为 array/list/tuple/hash/dict-view/sequence/iterator loop 中 18 个只依赖副作用
 > 的调用显式消费返回值，避免把 ABI helper 的返回契约误报为未使用；目标 Ruff、compileall 通过，MIR 精准回归
 > `30 passed / 44 subtests`。不改变循环 CFG、cleanup、payload ownership 或 ABI。
