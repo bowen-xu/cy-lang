@@ -67,6 +67,10 @@
   `reportPrivateUsage` 均对应既有 match-pattern/tuple host contract，已逐处添加中文原因的行级例外；literal/tuple nested
   condition、narrowing、guard CFG 和 MIR ABI 未改变。目标 compileall、Ruff、BasedPyright `0/0/0`，match/dependency/EH 精准
   回归保持 `161 passed / 11 subtests`；过滤生成代码后的 MIR protected-use 快照由 `895` 降至 `821`。
+- 2026-10-06 match-binding contract batch：`cyc/mir/match_binding_lowering.py` 的 66 条 `reportPrivateUsage` 均对应既有
+  match-binding host contract，已逐处添加中文原因的行级例外；binding storage、variant subset、callable metadata、ownership
+  和 MIR ABI 未改变。目标 compileall、Ruff、BasedPyright `0/0/0`，match/dependency/EH 精准回归保持 `161 passed / 11 subtests`；
+  过滤生成代码后的 MIR protected-use 快照由 `821` 降至 `755`。
 - 2026-10-06 PRE-013 gate recheck：dependency audit `615 modules / 2370 edges / 0 SCC`、feature ownership audit `0 findings`
   均通过；全量 `tests/unit` 单进程运行约 5 分钟无任何进度输出后中止，不能计为全量 unit 通过。已通过的窄回归和已有正确
   Python 3.14 integration/ABI/LLJIT 证据继续保留，但本轮最终 PRE-013 全量证明仍未关闭。
