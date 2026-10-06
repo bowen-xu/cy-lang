@@ -4618,3 +4618,10 @@ cleanup、payload ownership 与 ABI 未改变。完整 lifetime/cleanup/EH sessi
 indent state 与 source-pair contract；未修改 `cyc/grammar/antlr/` 生成目录。目标 BasedPyright/Ruff/compileall 全绿，
 scope/overloader integration `112 passed`；按生成源清单过滤后手写 Python 达到 `0 errors / 0 Unknown`，剩余 `1603 warnings`
 均为 protected-use、class-attribute 或 implicit-override 架构库存。
+
+### 2026-10-06 PRE-004 collaborator ownership bundle
+
+新增 `MirLoweringCollaboratorContext` 与 `MirLoweringCollaborators`，集中声明 17 个 lowering orchestrator 的 host view、构造和
+生命周期；`MirLowerer` 只保留显式 context 装配与兼容 dispatch alias，不改变 feature MRO、zero-cost EH、cleanup、payload
+ownership 或 MIR/LLVM ABI。目标 compileall、Ruff、BasedPyright 生产文件均为 0；lower/exception 结构回归 `30 passed / 34
+subtests`。完整 session/state 单一 owner 和 facade 去隐式 self 仍未完成。

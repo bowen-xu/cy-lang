@@ -4957,3 +4957,7 @@ zero-cost EH、callable ownership 或 ABI 的完成判定。
 `CyLexerBase` 的 lexer adapter 已通过最小 host Protocol 明确声明 token、indent、括号状态和 source-pair 能力；ANTLR 生成文件未
 修改。BasedPyright/Ruff/compileall 与 scope/overloader `112 passed` 通过；生成源过滤后的手写 Python 达到 `0 errors / 0 Unknown`，
 剩余静态告警不属于签名/Unknown 债务。
+
+2026-10-06 PRE-004 collaborator ownership bundle：MIR root 的 17 个 lowering collaborator 已由显式
+`MirLoweringCollaboratorContext`/`MirLoweringCollaborators` 统一装配和持有；lower/exception 结构回归 `30 passed / 34
+subtests`，完整 lowerer session/state 迁移仍保留为未完成项。

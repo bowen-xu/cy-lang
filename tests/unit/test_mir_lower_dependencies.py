@@ -17,6 +17,7 @@ from cyc.mir.lifetime_array_allocations import LifetimeArrayAllocationMixin
 from cyc.mir.lifetimes import LifetimeLoweringMixin
 from cyc.mir.lower import MirLowerer
 from cyc.mir.lower_host import LoweringHost
+from cyc.mir.lowering_collaborators import MirLoweringCollaborators
 from cyc.mir.lowering_module_session import MirLoweringModuleSession
 from cyc.mir.lowering_session import MirLoweringSession
 from cyc.mir.tuples import TupleLoweringMixin, TupleLoweringOrchestrator
@@ -219,6 +220,26 @@ class MirLowerDependencyTests(unittest.TestCase):
         self.assertEqual(1, create.call_count)
         self.assertIs(lowerer._session.module, lowerer._module_session)
         self.assertIs(lowerer._session.function, lowerer._function_context)
+
+    def test_collaborators_have_one_explicit_owner(self) -> None:
+        """所有 lowering collaborator 应由一个显式 bundle 持有。"""
+
+        lowerer_factory = cast(Callable[[], MirLowerer], MirLowerer)
+        lowerer = lowerer_factory()
+        collaborators = lowerer._collaborators  # pyright: ignore[reportPrivateUsage]  # owner contract
+        self.assertIsInstance(collaborators, MirLoweringCollaborators)
+        self.assertIs(
+            collaborators.statement_finally,
+            lowerer._statement_finally_orchestrator,  # pyright: ignore[reportPrivateUsage]  # compatibility alias
+        )
+        self.assertIs(
+            collaborators.exception,
+            lowerer._exception_orchestrator,  # pyright: ignore[reportPrivateUsage]  # compatibility alias
+        )
+        self.assertIs(
+            collaborators.cleanup_scope,
+            lowerer._cleanup_scope_orchestrator,  # pyright: ignore[reportPrivateUsage]  # compatibility alias
+        )
 
     def test_module_lowering_uses_explicit_orchestrator(self) -> None:
         """模块 lowering 阶段顺序应由独立协作者拥有。"""

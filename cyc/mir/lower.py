@@ -97,9 +97,7 @@ from cyc.mir.control_flow import (
     ControlFlowLoweringMixin,
     ControlFlowLoweringOrchestrator,
 )
-from cyc.mir.dict_view_membership import (
-    DictViewMembershipLoweringOrchestrator,
-)
+from cyc.mir.dict_view_membership import DictViewMembershipLoweringOrchestrator
 from cyc.mir.dict_views import DictViewLoweringMixin
 from cyc.mir.eh import MirLandingPad
 from cyc.mir.exception_dispatch import ExceptionLoweringOrchestrator
@@ -149,17 +147,17 @@ from cyc.mir.loops import (
     LoopLoweringMixin,
     LoopLoweringOrchestrator,
 )
-from cyc.mir.lower_aggregate_returns import (
-    AggregateReturnLoweringOrchestrator,
-)
-from cyc.mir.lower_container_returns import (
-    ContainerReturnLoweringOrchestrator,
-)
+from cyc.mir.lower_aggregate_returns import AggregateReturnLoweringOrchestrator
+from cyc.mir.lower_container_returns import ContainerReturnLoweringOrchestrator
 from cyc.mir.lower_contract import FinallyBody, FinallyFrame
 from cyc.mir.lower_host import LoweringHost
 from cyc.mir.lower_return_dispatch import ReturnDispatchLoweringOrchestrator
 from cyc.mir.lower_statement_finally import StatementFinallyLoweringOrchestrator
 from cyc.mir.lowering_capabilities import validate_mir_lowering_capabilities
+from cyc.mir.lowering_collaborators import (
+    MirLoweringCollaboratorContext,
+    MirLoweringCollaborators,
+)
 from cyc.mir.lowering_module_session import MirLoweringModuleSession
 from cyc.mir.lowering_session import MirLoweringSession
 from cyc.mir.lowering_session_facade import MirLoweringSessionFacade
@@ -249,6 +247,7 @@ class MirLowerer(
     _loop_orchestrator: LoopLoweringOrchestrator
     _exception_orchestrator: ExceptionLoweringOrchestrator
     _cleanup_scope_orchestrator: CleanupScopeLoweringOrchestrator
+    _collaborators: MirLoweringCollaborators
 
     def _lower_array_membership(
         self,
@@ -1204,61 +1203,42 @@ class MirLowerer(
         # 模块级声明、nested function 与 ABI 索引由 ``_module_session`` 持有。
         self._saved_internal_module_state_value = None
         self._saved_internal_module_state = None
-        # These four syntax-unit collaborators are stable for the lifetime of
-        # the lowerer.  The root only dispatches; ownership and lowering logic
-        # remain in their dedicated orchestrators.
-        # ``LoweringHost`` is a runtime-empty structural contract; the root's
-        # mutable properties are intentionally narrower than its protocol view.
-        host = cast(LoweringHost, cast(object, self))
-        self._statement_finally_orchestrator = StatementFinallyLoweringOrchestrator(
-            host
+        # All collaborators are owned by one explicit bundle.  The root keeps
+        # compatibility aliases below, but construction and lifetime ownership
+        # live in ``MirLoweringCollaborators`` rather than in this facade.
+        self._collaborators = MirLoweringCollaborators.create(
+            MirLoweringCollaboratorContext(
+                lower=cast(LoweringHost, cast(object, self)),
+                function=cast(FunctionLoweringHost, cast(object, self)),
+                expression=cast(ExpressionLoweringContext, cast(object, self)),
+                tuple=cast(TupleLoweringHost, cast(object, self)),
+                list_membership=cast(ListMembershipLoweringHost, cast(object, self)),
+                control_flow=cast(MatchControlFlowHost, cast(object, self)),
+                assignment=cast(AssignmentLoweringHost, cast(object, self)),
+                loop=cast(LoopLoweringHost, cast(object, self)),
+                exception=cast(ExceptionLoweringHost, cast(object, self)),
+                cleanup=cast(CleanupLoweringContext, cast(object, self)),
+            )
         )
-        self._return_dispatch_orchestrator = ReturnDispatchLoweringOrchestrator(host)
-        self._container_return_orchestrator = ContainerReturnLoweringOrchestrator(
-            host
+        self._statement_finally_orchestrator = self._collaborators.statement_finally
+        self._return_dispatch_orchestrator = self._collaborators.return_dispatch
+        self._container_return_orchestrator = self._collaborators.container_return
+        self._aggregate_return_orchestrator = self._collaborators.aggregate_return
+        self._function_param_orchestrator = self._collaborators.function_param
+        self._list_membership_orchestrator = self._collaborators.list_membership
+        self._dict_view_membership_orchestrator = (
+            self._collaborators.dict_view_membership
         )
-        self._aggregate_return_orchestrator = AggregateReturnLoweringOrchestrator(
-            host
-        )
-        self._function_param_orchestrator = FunctionParamLoweringOrchestrator(
-            cast(FunctionLoweringHost, cast(object, self))
-        )
-        self._list_membership_orchestrator = ListMembershipLoweringOrchestrator(
-            cast(ListMembershipLoweringHost, cast(object, self))
-        )
-        self._dict_view_membership_orchestrator = DictViewMembershipLoweringOrchestrator(
-            cast(FunctionLoweringHost, cast(object, self))
-        )
-        self._tuple_orchestrator = TupleLoweringOrchestrator(
-            cast(TupleLoweringHost, cast(object, self))
-        )
-        self._reflection_orchestrator = ReflectionLoweringOrchestrator(
-            cast(ExpressionLoweringContext, cast(object, self))
-        )
-        self._global_variable_orchestrator = GlobalVariableLoweringOrchestrator(
-            cast(FunctionLoweringHost, cast(object, self))
-        )
-        self._lifetime_orchestrator = LifetimeLoweringOrchestrator(
-            cast(FunctionLoweringHost, cast(object, self))
-        )
-        self._variable_orchestrator = VariableLoweringOrchestrator(
-            cast(FunctionLoweringHost, cast(object, self))
-        )
-        self._control_flow_orchestrator = ControlFlowLoweringOrchestrator(
-            cast(MatchControlFlowHost, cast(object, self))
-        )
-        self._assignment_orchestrator = AssignmentLoweringOrchestrator(
-            cast(AssignmentLoweringHost, cast(object, self))
-        )
-        self._loop_orchestrator = LoopLoweringOrchestrator(
-            cast(LoopLoweringHost, cast(object, self))
-        )
-        self._exception_orchestrator = ExceptionLoweringOrchestrator(
-            cast(ExceptionLoweringHost, cast(object, self))
-        )
-        self._cleanup_scope_orchestrator = CleanupScopeLoweringOrchestrator(
-            cast(CleanupLoweringContext, cast(object, self))
-        )
+        self._tuple_orchestrator = self._collaborators.tuple
+        self._reflection_orchestrator = self._collaborators.reflection
+        self._global_variable_orchestrator = self._collaborators.global_variable
+        self._lifetime_orchestrator = self._collaborators.lifetime
+        self._variable_orchestrator = self._collaborators.variable
+        self._control_flow_orchestrator = self._collaborators.control_flow
+        self._assignment_orchestrator = self._collaborators.assignment
+        self._loop_orchestrator = self._collaborators.loop
+        self._exception_orchestrator = self._collaborators.exception
+        self._cleanup_scope_orchestrator = self._collaborators.cleanup_scope
         # HIR 已完成语义解析后 effect 不再变化；按 function identity 缓存根查询，
         # 避免 eligibility 与各 lowering consumer 重复遍历同一调用图。
 
