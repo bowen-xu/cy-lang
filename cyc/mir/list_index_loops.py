@@ -190,11 +190,11 @@ class ListIndexLoopLoweringMixin:
     ) -> None:
         """Lower `for x in list[T]` to an index loop over the list runtime."""
         list_var, _ = self._lower_expr(stmt.iterable)
-        self._lower_list_index_loop(
+        self._lower_list_index_loop(  # pyright: ignore[reportPrivateUsage]  # list index loop fragment 通过窄 host contract 调用共享 lowering 能力
             stmt,
             list_type,
             list_var,
-            self._loop_value_target_specs(
+            self._loop_value_target_specs(  # pyright: ignore[reportPrivateUsage]  # list index loop fragment 通过窄 host contract 调用共享 lowering 能力
                 stmt.targets,
                 list_type.inner,
                 "for over list expects one target or tuple-arity targets",
@@ -209,7 +209,7 @@ class ListIndexLoopLoweringMixin:
         enumerate_call = cast(HirCall, stmt.iterable)
         list_var, _ = self._lower_expr(enumerate_call.args[0])
         int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
-        self._lower_list_index_loop(
+        self._lower_list_index_loop(  # pyright: ignore[reportPrivateUsage]  # list index loop fragment 通过窄 host contract 调用共享 lowering 能力
             stmt,
             list_type,
             list_var,
@@ -229,10 +229,10 @@ class ListIndexLoopLoweringMixin:
         mf = self._current_func
         int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
         list_callable_storage_abi = list_var.callable_storage_abi
-        state = self._prepare_list_index_loop_state(
+        state = self._prepare_list_index_loop_state(  # pyright: ignore[reportPrivateUsage]  # list index loop fragment 通过窄 host contract 调用共享 lowering 能力
             list_var, target_specs, list_callable_storage_abi
         )
-        len_var, idx_alloc = self._emit_list_index_loop_prologue(
+        len_var, idx_alloc = self._emit_list_index_loop_prologue(  # pyright: ignore[reportPrivateUsage]  # list index loop fragment 通过窄 host contract 调用共享 lowering 能力
             list_var, int64_type
         )
 
@@ -240,17 +240,17 @@ class ListIndexLoopLoweringMixin:
         body_block = mf.new_block("for_list_body")
         step_block = mf.new_block("for_list_step")
         merge_block = mf.new_block("for_list_merge")
-        self._loop_stack.append(self._loop_info(merge_block.label, step_block.label))
+        self._loop_stack.append(self._loop_info(merge_block.label, step_block.label))  # pyright: ignore[reportPrivateUsage]  # list index loop fragment 通过窄 host contract 调用共享 lowering 能力
 
-        self._current_block.terminator = MirInstr(
+        self._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # list index loop fragment 通过窄 host contract 调用共享 lowering 能力
             opcode=Opcode.BR,
             lhs=MirOperand(kind="const", value=cond_block.label),
         )
 
-        idx_val = self._emit_list_index_loop_condition(
+        idx_val = self._emit_list_index_loop_condition(  # pyright: ignore[reportPrivateUsage]  # list index loop fragment 通过窄 host contract 调用共享 lowering 能力
             cond_block, body_block, merge_block, idx_alloc, len_var, int64_type
         )
-        self._emit_list_index_loop_body(
+        self._emit_list_index_loop_body(  # pyright: ignore[reportPrivateUsage]  # list index loop fragment 通过窄 host contract 调用共享 lowering 能力
             stmt,
             body_block,
             step_block,
@@ -260,12 +260,12 @@ class ListIndexLoopLoweringMixin:
             state,
             idx_val,
         )
-        self._emit_list_index_loop_step(step_block, cond_block, idx_alloc, int64_type)
+        self._emit_list_index_loop_step(step_block, cond_block, idx_alloc, int64_type)  # pyright: ignore[reportPrivateUsage]  # list index loop fragment 通过窄 host contract 调用共享 lowering 能力
 
-        self._current_block = merge_block
-        _ = self._loop_stack.pop()
+        self._current_block = merge_block  # pyright: ignore[reportPrivateUsage]  # list index loop fragment 通过窄 host contract 调用共享 lowering 能力
+        _ = self._loop_stack.pop()  # pyright: ignore[reportPrivateUsage]  # list index loop fragment 通过窄 host contract 调用共享 lowering 能力
         for target_name, old_binding in reversed(state.old_bindings):
-            self._restore_loop_target(target_name, old_binding)
+            self._restore_loop_target(target_name, old_binding)  # pyright: ignore[reportPrivateUsage]  # list index loop fragment 通过窄 host contract 调用共享 lowering 能力
 
     def _prepare_list_index_loop_state(
         self: _ListIndexLoopHost,
@@ -275,7 +275,7 @@ class ListIndexLoopLoweringMixin:
     ) -> _ListIndexLoopState:
         """绑定 loop targets，并保留 list 元素 callable ABI 投影。"""
 
-        elem_callable_storage_abi = self._list_element_callable_storage_abi(
+        elem_callable_storage_abi = self._list_element_callable_storage_abi(  # pyright: ignore[reportPrivateUsage]  # list index loop fragment 通过窄 host contract 调用共享 lowering 能力
             list_var, list_callable_storage_abi
         )
         elem_metadata = cast(
@@ -287,8 +287,8 @@ class ListIndexLoopLoweringMixin:
         old_bindings: list[tuple[str, MirVar | None]] = []
         target_allocs: dict[str, MirVar] = {}
         for target_name, target_type, source in target_specs:
-            old_binding, alloc = self._bind_loop_target(target_name, target_type)
-            self._apply_list_index_target_metadata(
+            old_binding, alloc = self._bind_loop_target(target_name, target_type)  # pyright: ignore[reportPrivateUsage]  # list index loop fragment 通过窄 host contract 调用共享 lowering 能力
+            self._apply_list_index_target_metadata(  # pyright: ignore[reportPrivateUsage]  # list index loop fragment 通过窄 host contract 调用共享 lowering 能力
                 alloc, target_type, source, elem_metadata
             )
             old_bindings.append((target_name, old_binding))
@@ -320,12 +320,12 @@ class ListIndexLoopLoweringMixin:
             elem_metadata.get("elem_list_elem_callable_abi") == "clean"
             and isinstance(canonical_type, HirListType)
         ):
-            self._apply_list_element_callable_metadata(
+            self._apply_list_element_callable_metadata(  # pyright: ignore[reportPrivateUsage]  # list index loop fragment 通过窄 host contract 调用共享 lowering 能力
                 alloc, target_type, elem_list_elem_callable_abi="clean"
             )
         ref_inner_callable_abi = elem_metadata.get("elem_ref_inner_callable_abi")
         if ref_inner_callable_abi is not None:
-            self._apply_list_element_callable_metadata(
+            self._apply_list_element_callable_metadata(  # pyright: ignore[reportPrivateUsage]  # list index loop fragment 通过窄 host contract 调用共享 lowering 能力
                 alloc,
                 target_type,
                 elem_ref_inner_callable_abi=ref_inner_callable_abi,
@@ -353,7 +353,7 @@ class ListIndexLoopLoweringMixin:
 
         len_var = self._current_func.new_var("list_len")
         len_var.type = int64_type
-        self._current_block.instructions.append(
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # list index loop fragment 通过窄 host contract 调用共享 lowering 能力
             MirInstr(
                 opcode=Opcode.LIST_LEN,
                 dest=len_var,
@@ -362,9 +362,9 @@ class ListIndexLoopLoweringMixin:
         )
         idx_alloc = self._current_func.new_var("list_idx_addr")
         idx_alloc.type = int64_type
-        self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=idx_alloc))
-        zero = self._zero_value(self._current_func, int64_type)
-        self._current_block.instructions.append(
+        self._current_block.instructions.append(MirInstr(opcode=Opcode.ALLOCA, dest=idx_alloc))  # pyright: ignore[reportPrivateUsage]  # list index loop fragment 通过窄 host contract 调用共享 lowering 能力
+        zero = self._zero_value(self._current_func, int64_type)  # pyright: ignore[reportPrivateUsage]  # list index loop fragment 通过窄 host contract 调用共享 lowering 能力
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # list index loop fragment 通过窄 host contract 调用共享 lowering 能力
             MirInstr(
                 opcode=Opcode.STORE,
                 lhs=MirOperand(kind="var", value=zero),
@@ -384,15 +384,15 @@ class ListIndexLoopLoweringMixin:
     ) -> MirVar:
         """发出 list index loop 的条件块，并返回当前 index。"""
 
-        self._current_block = cond_block
+        self._current_block = cond_block  # pyright: ignore[reportPrivateUsage]  # list index loop fragment 通过窄 host contract 调用共享 lowering 能力
         idx_val = self._current_func.new_var("list_idx")
         idx_val.type = int64_type
-        self._current_block.instructions.append(
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # list index loop fragment 通过窄 host contract 调用共享 lowering 能力
             MirInstr(opcode=Opcode.LOAD, dest=idx_val, lhs=MirOperand(kind="var", value=idx_alloc))
         )
         cond_val = self._current_func.new_var("list_has_next")
         cond_val.type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
-        self._current_block.instructions.append(
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # list index loop fragment 通过窄 host contract 调用共享 lowering 能力
             MirInstr(
                 opcode=Opcode.CMP_LT,
                 dest=cond_val,
@@ -400,7 +400,7 @@ class ListIndexLoopLoweringMixin:
                 rhs=MirOperand(kind="var", value=len_var),
             )
         )
-        self._current_block.terminator = MirInstr(
+        self._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # list index loop fragment 通过窄 host contract 调用共享 lowering 能力
             opcode=Opcode.BR_COND,
             lhs=MirOperand(kind="var", value=cond_val),
             rhs=MirOperand(kind="const", value=(body_block.label, merge_block.label)),
@@ -420,45 +420,45 @@ class ListIndexLoopLoweringMixin:
     ) -> None:
         """发出 list element 读取、target store 和用户循环体。"""
 
-        self._current_block = body_block
+        self._current_block = body_block  # pyright: ignore[reportPrivateUsage]  # list index loop fragment 通过窄 host contract 调用共享 lowering 能力
         for target_name, _, source in target_specs:
             if source == "index":
-                self._current_block.instructions.append(
+                self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # list index loop fragment 通过窄 host contract 调用共享 lowering 能力
                     MirInstr(
                         opcode=Opcode.STORE,
                         lhs=MirOperand(kind="var", value=idx_val),
                         rhs=MirOperand(kind="var", value=state.target_allocs[target_name]),
                     )
                 )
-        elem_addr = self._new_list_index_value("list_iter_elem", list_type.inner, state)
-        self._current_block.instructions.append(
+        elem_addr = self._new_list_index_value("list_iter_elem", list_type.inner, state)  # pyright: ignore[reportPrivateUsage]  # list index loop fragment 通过窄 host contract 调用共享 lowering 能力
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # list index loop fragment 通过窄 host contract 调用共享 lowering 能力
             MirInstr(
                 opcode=Opcode.LIST_GET_ADDR,
                 dest=elem_addr,
                 lhs=MirOperand(kind="var", value=list_var),
                 rhs=MirOperand(
                     kind="const",
-                    value=self._list_index_element_metadata(state, list_type.inner, idx_val),
+                    value=self._list_index_element_metadata(state, list_type.inner, idx_val),  # pyright: ignore[reportPrivateUsage]  # list index loop fragment 通过窄 host contract 调用共享 lowering 能力
                 ),
             )
         )
-        elem_val = self._new_list_index_value("list_iter_value", list_type.inner, state)
-        self._current_block.instructions.append(
+        elem_val = self._new_list_index_value("list_iter_value", list_type.inner, state)  # pyright: ignore[reportPrivateUsage]  # list index loop fragment 通过窄 host contract 调用共享 lowering 能力
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # list index loop fragment 通过窄 host contract 调用共享 lowering 能力
             MirInstr(
                 opcode=Opcode.LOAD,
                 dest=elem_val,
                 lhs=MirOperand(kind="var", value=elem_addr),
             )
         )
-        self._store_loop_value_targets(
+        self._store_loop_value_targets(  # pyright: ignore[reportPrivateUsage]  # list index loop fragment 通过窄 host contract 调用共享 lowering 能力
             target_specs, state.target_allocs, elem_val, list_type.inner
         )
         self._enter_scope()
         for statement in stmt.body:
             self._lower_stmt(statement)
         self._leave_scope()
-        if self._current_block.terminator is None:
-            self._current_block.terminator = MirInstr(
+        if self._current_block.terminator is None:  # pyright: ignore[reportPrivateUsage]  # list index loop fragment 通过窄 host contract 调用共享 lowering 能力
+            self._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # list index loop fragment 通过窄 host contract 调用共享 lowering 能力
                 opcode=Opcode.BR,
                 lhs=MirOperand(kind="const", value=step_block.label),
             )
@@ -472,7 +472,7 @@ class ListIndexLoopLoweringMixin:
         value = self._current_func.new_var(name)
         value.type = typ
         value.callable_storage_abi = state.elem_callable_storage_abi
-        self._apply_list_index_element_metadata(value, typ, state.elem_metadata)
+        self._apply_list_index_element_metadata(value, typ, state.elem_metadata)  # pyright: ignore[reportPrivateUsage]  # list index loop fragment 通过窄 host contract 调用共享 lowering 能力
         return value
 
     def _apply_list_index_element_metadata(
@@ -481,7 +481,7 @@ class ListIndexLoopLoweringMixin:
         typ: HirType,
         metadata: CallableStorageMetadata,
     ) -> None:
-        self._apply_list_element_callable_metadata(
+        self._apply_list_element_callable_metadata(  # pyright: ignore[reportPrivateUsage]  # list index loop fragment 通过窄 host contract 调用共享 lowering 能力
             value,
             typ,
             elem_callable_abi=metadata.get("elem_callable_abi"),
@@ -566,15 +566,15 @@ class ListIndexLoopLoweringMixin:
     ) -> None:
         """发出 index increment 和回跳条件块。"""
 
-        self._current_block = step_block
+        self._current_block = step_block  # pyright: ignore[reportPrivateUsage]  # list index loop fragment 通过窄 host contract 调用共享 lowering 能力
         step_idx = self._current_func.new_var("list_idx")
         step_idx.type = int64_type
-        self._current_block.instructions.append(
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # list index loop fragment 通过窄 host contract 调用共享 lowering 能力
             MirInstr(opcode=Opcode.LOAD, dest=step_idx, lhs=MirOperand(kind="var", value=idx_alloc))
         )
         one = self._current_func.new_var("one")
         one.type = int64_type
-        self._current_block.instructions.append(
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # list index loop fragment 通过窄 host contract 调用共享 lowering 能力
             MirInstr(
                 opcode=Opcode.ADD,
                 dest=one,
@@ -584,7 +584,7 @@ class ListIndexLoopLoweringMixin:
         )
         next_idx = self._current_func.new_var("list_next_idx")
         next_idx.type = int64_type
-        self._current_block.instructions.append(
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # list index loop fragment 通过窄 host contract 调用共享 lowering 能力
             MirInstr(
                 opcode=Opcode.ADD,
                 dest=next_idx,
@@ -592,14 +592,14 @@ class ListIndexLoopLoweringMixin:
                 rhs=MirOperand(kind="var", value=one),
             )
         )
-        self._current_block.instructions.append(
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # list index loop fragment 通过窄 host contract 调用共享 lowering 能力
             MirInstr(
                 opcode=Opcode.STORE,
                 lhs=MirOperand(kind="var", value=next_idx),
                 rhs=MirOperand(kind="var", value=idx_alloc),
             )
         )
-        self._current_block.terminator = MirInstr(
+        self._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # list index loop fragment 通过窄 host contract 调用共享 lowering 能力
             opcode=Opcode.BR,
             lhs=MirOperand(kind="const", value=cond_block.label),
         )

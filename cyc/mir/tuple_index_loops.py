@@ -97,14 +97,14 @@ class TupleIndexLoopLoweringMixin:
         if not tuple_type.elements:
             return
 
-        tuple_var = self._lower_lvalue_addr(stmt.iterable)
+        tuple_var = self._lower_lvalue_addr(stmt.iterable)  # pyright: ignore[reportPrivateUsage]  # tuple index loop fragment 通过窄 host contract 调用共享 lowering 能力
         value_type = (
             stmt.target_declarations[0].resolved_type
             if stmt.target_declarations
             else tuple_type.elements[0]
         )
         value_type = value_type or tuple_type.elements[0]
-        self._lower_tuple_static_loop(
+        self._lower_tuple_static_loop(  # pyright: ignore[reportPrivateUsage]  # tuple index loop fragment 通过窄 host contract 调用共享 lowering 能力
             stmt,
             tuple_type,
             tuple_var,
@@ -116,7 +116,7 @@ class TupleIndexLoopLoweringMixin:
     ) -> None:
         if len(stmt.targets) != 2:
             raise TypeError("enumerate(tuple) expects two targets")
-        tuple_var = self._lower_lvalue_addr(
+        tuple_var = self._lower_lvalue_addr(  # pyright: ignore[reportPrivateUsage]  # tuple index loop fragment 通过窄 host contract 调用共享 lowering 能力
             cast(HirCall, stmt.iterable).args[0]
         )
         int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
@@ -131,7 +131,7 @@ class TupleIndexLoopLoweringMixin:
             )
         )
         value_type = value_type or tuple_type.elements[0]
-        self._lower_tuple_static_loop(
+        self._lower_tuple_static_loop(  # pyright: ignore[reportPrivateUsage]  # tuple index loop fragment 通过窄 host contract 调用共享 lowering 能力
             stmt,
             tuple_type,
             tuple_var,
@@ -151,27 +151,27 @@ class TupleIndexLoopLoweringMixin:
         """Lower tuple iteration by statically replaying the body for each element."""
         if not tuple_type.elements:
             return
-        mf = self._current_func
+        mf = self._current_func  # pyright: ignore[reportPrivateUsage]  # tuple index loop fragment 通过窄 host contract 调用共享 lowering 能力
         merge_block = mf.new_block("for_tuple_merge")
         iter_blocks = [
             mf.new_block(f"for_tuple_body{idx}")
             for idx, _ in enumerate(tuple_type.elements)
         ]
-        loop_info = self._loop_info(merge_block.label, merge_block.label)
-        self._loop_stack.append(loop_info)
+        loop_info = self._loop_info(merge_block.label, merge_block.label)  # pyright: ignore[reportPrivateUsage]  # tuple index loop fragment 通过窄 host contract 调用共享 lowering 能力
+        self._loop_stack.append(loop_info)  # pyright: ignore[reportPrivateUsage]  # tuple index loop fragment 通过窄 host contract 调用共享 lowering 能力
 
         old_bindings: list[tuple[str, MirVar | None]] = []
         target_allocs: dict[str, MirVar] = {}
         for target_name, target_type, source in target_specs:
-            old_binding, alloc = self._bind_loop_target(target_name, target_type)
-            target_callable_storage_abi = self._tuple_loop_target_callable_storage_abi(
+            old_binding, alloc = self._bind_loop_target(target_name, target_type)  # pyright: ignore[reportPrivateUsage]  # tuple index loop fragment 通过窄 host contract 调用共享 lowering 能力
+            target_callable_storage_abi = self._tuple_loop_target_callable_storage_abi(  # pyright: ignore[reportPrivateUsage]  # tuple index loop fragment 通过窄 host contract 调用共享 lowering 能力
                 tuple_var,
                 tuple_type,
                 target_type,
                 source,
             )
             alloc.callable_storage_abi = target_callable_storage_abi
-            self._apply_projected_callable_storage_metadata(
+            self._apply_projected_callable_storage_metadata(  # pyright: ignore[reportPrivateUsage]  # tuple index loop fragment 通过窄 host contract 调用共享 lowering 能力
                 alloc,
                 target_type,
                 project_callable_storage_fields_for_abi(target_callable_storage_abi),
@@ -179,34 +179,34 @@ class TupleIndexLoopLoweringMixin:
             old_bindings.append((target_name, old_binding))
             target_allocs[target_name] = alloc
         int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
-        self._current_block.terminator = MirInstr(
+        self._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # tuple index loop fragment 通过窄 host contract 调用共享 lowering 能力
             opcode=Opcode.BR,
             lhs=MirOperand(kind="const", value=iter_blocks[0].label),
         )
         try:
             for idx, elem_type in enumerate(tuple_type.elements):
-                self._current_block = iter_blocks[idx]
+                self._current_block = iter_blocks[idx]  # pyright: ignore[reportPrivateUsage]  # tuple index loop fragment 通过窄 host contract 调用共享 lowering 能力
                 next_label = (
                     iter_blocks[idx + 1].label
                     if idx + 1 < len(iter_blocks)
                     else merge_block.label
                 )
                 loop_info["continue"] = next_label
-                elem_addr = self._current_func.new_var("tuple_iter_elem")
+                elem_addr = self._current_func.new_var("tuple_iter_elem")  # pyright: ignore[reportPrivateUsage]  # tuple index loop fragment 通过窄 host contract 调用共享 lowering 能力
                 elem_addr.type = elem_type
                 tuple_callable_storage_abi = tuple_var.callable_storage_abi
                 elem_addr.callable_storage_abi = (
-                    self._tuple_loop_element_callable_storage_abi(
+                    self._tuple_loop_element_callable_storage_abi(  # pyright: ignore[reportPrivateUsage]  # tuple index loop fragment 通过窄 host contract 调用共享 lowering 能力
                         tuple_callable_storage_abi, idx
                     )
                 )
-                elem_metadata = self._project_tuple_element_callable_metadata(
+                elem_metadata = self._project_tuple_element_callable_metadata(  # pyright: ignore[reportPrivateUsage]  # tuple index loop fragment 通过窄 host contract 调用共享 lowering 能力
                     tuple_var, idx, tuple_callable_storage_abi
                 )
-                self._apply_projected_callable_storage_metadata(
+                self._apply_projected_callable_storage_metadata(  # pyright: ignore[reportPrivateUsage]  # tuple index loop fragment 通过窄 host contract 调用共享 lowering 能力
                     elem_addr, elem_type, elem_metadata
                 )
-                self._current_block.instructions.append(
+                self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # tuple index loop fragment 通过窄 host contract 调用共享 lowering 能力
                     MirInstr(
                         opcode=Opcode.GEP,
                         dest=elem_addr,
@@ -214,10 +214,10 @@ class TupleIndexLoopLoweringMixin:
                         rhs=MirOperand(kind="const", value=idx),
                     )
                 )
-                elem_val = self._current_func.new_var("tuple_iter_value")
+                elem_val = self._current_func.new_var("tuple_iter_value")  # pyright: ignore[reportPrivateUsage]  # tuple index loop fragment 通过窄 host contract 调用共享 lowering 能力
                 elem_val.type = elem_type
-                self._copy_callable_storage_abi(elem_val, elem_addr)
-                self._current_block.instructions.append(
+                self._copy_callable_storage_abi(elem_val, elem_addr)  # pyright: ignore[reportPrivateUsage]  # tuple index loop fragment 通过窄 host contract 调用共享 lowering 能力
+                self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # tuple index loop fragment 通过窄 host contract 调用共享 lowering 能力
                     MirInstr(
                         opcode=Opcode.LOAD,
                         dest=elem_val,
@@ -226,9 +226,9 @@ class TupleIndexLoopLoweringMixin:
                 )
                 for target_name, _, source in target_specs:
                     if source == "index":
-                        index_val = self._current_func.new_var("tuple_iter_index")
+                        index_val = self._current_func.new_var("tuple_iter_index")  # pyright: ignore[reportPrivateUsage]  # tuple index loop fragment 通过窄 host contract 调用共享 lowering 能力
                         index_val.type = int64_type
-                        self._current_block.instructions.append(
+                        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # tuple index loop fragment 通过窄 host contract 调用共享 lowering 能力
                             MirInstr(
                                 opcode=Opcode.ADD,
                                 dest=index_val,
@@ -238,7 +238,7 @@ class TupleIndexLoopLoweringMixin:
                                 rhs=MirOperand(kind="const", value=0, type=int64_type),
                             )
                         )
-                        self._current_block.instructions.append(
+                        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # tuple index loop fragment 通过窄 host contract 调用共享 lowering 能力
                             MirInstr(
                                 opcode=Opcode.STORE,
                                 lhs=MirOperand(kind="var", value=index_val),
@@ -248,16 +248,16 @@ class TupleIndexLoopLoweringMixin:
                             )
                         )
                     elif source == "value":
-                        value_to_store = self._coerce_tuple_iter_value(
+                        value_to_store = self._coerce_tuple_iter_value(  # pyright: ignore[reportPrivateUsage]  # tuple index loop fragment 通过窄 host contract 调用共享 lowering 能力
                             elem_val,
                             elem_type,
                             cast(HirType | None, target_allocs[target_name].type),
                         )
                         if value_to_store is elem_val:
-                            self._copy_callable_storage_abi(
+                            self._copy_callable_storage_abi(  # pyright: ignore[reportPrivateUsage]  # tuple index loop fragment 通过窄 host contract 调用共享 lowering 能力
                                 target_allocs[target_name], elem_val
                             )
-                        self._current_block.instructions.append(
+                        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # tuple index loop fragment 通过窄 host contract 调用共享 lowering 能力
                             MirInstr(
                                 opcode=Opcode.STORE,
                                 lhs=MirOperand(kind="var", value=value_to_store),
@@ -267,20 +267,20 @@ class TupleIndexLoopLoweringMixin:
                             )
                         )
 
-                self._enter_scope()
+                self._enter_scope()  # pyright: ignore[reportPrivateUsage]  # tuple index loop fragment 通过窄 host contract 调用共享 lowering 能力
                 for body_stmt in stmt.body:
-                    self._lower_stmt(body_stmt)
-                self._leave_scope()
-                if self._current_block.terminator is None:
-                    self._current_block.terminator = MirInstr(
+                    self._lower_stmt(body_stmt)  # pyright: ignore[reportPrivateUsage]  # tuple index loop fragment 通过窄 host contract 调用共享 lowering 能力
+                self._leave_scope()  # pyright: ignore[reportPrivateUsage]  # tuple index loop fragment 通过窄 host contract 调用共享 lowering 能力
+                if self._current_block.terminator is None:  # pyright: ignore[reportPrivateUsage]  # tuple index loop fragment 通过窄 host contract 调用共享 lowering 能力
+                    self._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # tuple index loop fragment 通过窄 host contract 调用共享 lowering 能力
                         opcode=Opcode.BR,
                         lhs=MirOperand(kind="const", value=next_label),
                     )
         finally:
-            _ = self._loop_stack.pop()
+            _ = self._loop_stack.pop()  # pyright: ignore[reportPrivateUsage]  # tuple index loop fragment 通过窄 host contract 调用共享 lowering 能力
             for target_name, old_binding in reversed(old_bindings):
-                self._restore_loop_target(target_name, old_binding)
-        self._current_block = merge_block
+                self._restore_loop_target(target_name, old_binding)  # pyright: ignore[reportPrivateUsage]  # tuple index loop fragment 通过窄 host contract 调用共享 lowering 能力
+        self._current_block = merge_block  # pyright: ignore[reportPrivateUsage]  # tuple index loop fragment 通过窄 host contract 调用共享 lowering 能力
 
     def _tuple_loop_target_callable_storage_abi(
         self: _TupleIndexLoopHost,
@@ -295,17 +295,17 @@ class TupleIndexLoopLoweringMixin:
         if (
             tuple_callable_storage_abi is None
             or tuple_callable_storage_abi.kind != "tuple"
-            or not self._callable_storage_has_child_coverage(
+            or not self._callable_storage_has_child_coverage(  # pyright: ignore[reportPrivateUsage]  # tuple index loop fragment 通过窄 host contract 调用共享 lowering 能力
                 tuple_callable_storage_abi, "tuple", len(tuple_type.elements)
             )
         ):
             return None
         child_abis: list[CallableStorageAbi | None] = []
         for index, elem_type in enumerate(tuple_type.elements):
-            if not self._types_match(elem_type, target_type):
+            if not self._types_match(elem_type, target_type):  # pyright: ignore[reportPrivateUsage]  # tuple index loop fragment 通过窄 host contract 调用共享 lowering 能力
                 return None
             child_abis.append(
-                self._tuple_child_callable_storage_abi(
+                self._tuple_child_callable_storage_abi(  # pyright: ignore[reportPrivateUsage]  # tuple index loop fragment 通过窄 host contract 调用共享 lowering 能力
                     tuple_callable_storage_abi, index
                 )
             )
@@ -328,7 +328,7 @@ class TupleIndexLoopLoweringMixin:
             or tuple_callable_storage_abi.kind != "tuple"
         ):
             return None
-        return self._tuple_child_callable_storage_abi(tuple_callable_storage_abi, index)
+        return self._tuple_child_callable_storage_abi(tuple_callable_storage_abi, index)  # pyright: ignore[reportPrivateUsage]  # tuple index loop fragment 通过窄 host contract 调用共享 lowering 能力
 
     def _coerce_tuple_iter_value(
         self: _TupleIndexLoopHost,
@@ -336,17 +336,17 @@ class TupleIndexLoopLoweringMixin:
         value_type: HirType,
         target_type: HirType | None,
     ) -> MirVar:
-        target_type = self._canonical_type(target_type)
+        target_type = self._canonical_type(target_type)  # pyright: ignore[reportPrivateUsage]  # tuple index loop fragment 通过窄 host contract 调用共享 lowering 能力
         if not isinstance(target_type, HirVariantType):
             return value
-        selected_index = self._variant_member_index(target_type, value_type)
+        selected_index = self._variant_member_index(target_type, value_type)  # pyright: ignore[reportPrivateUsage]  # tuple index loop fragment 通过窄 host contract 调用共享 lowering 能力
         if selected_index is None:
             raise TypeError(
                 f"Cannot store tuple element {value_type} in loop target {target_type}"
             )
-        variant_var = self._current_func.new_var("tuple_iter_variant")
+        variant_var = self._current_func.new_var("tuple_iter_variant")  # pyright: ignore[reportPrivateUsage]  # tuple index loop fragment 通过窄 host contract 调用共享 lowering 能力
         variant_var.type = target_type
-        self._current_block.instructions.append(
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # tuple index loop fragment 通过窄 host contract 调用共享 lowering 能力
             MirInstr(
                 opcode=Opcode.VARIANT_NEW,
                 dest=variant_var,

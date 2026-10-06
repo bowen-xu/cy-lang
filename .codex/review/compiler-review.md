@@ -4799,3 +4799,9 @@ ownership 与 ABI 不变；完整 lowerer session/collaborator 迁移和 PRE-013
 `assignment_lowering_orchestration.py` 与 `cleanup_ownership_registration.py` 共收口 85 条 `reportPrivateUsage`；目标
 compileall、Ruff、BasedPyright 全绿，lower/EH/callable 精准回归 `361 passed / 14 subtests`。未改变 assignment、cleanup
 ownership、payload 或 ABI，完整 lowerer session/collaborator 迁移仍未完成。
+
+### 2026-10-06 PRE-002 index-loop contract closure
+
+`cyc/mir/list_index_loops.py` 与 `cyc/mir/tuple_index_loops.py` 共收口 87 条 `reportPrivateUsage`；目标 compileall、Ruff、
+BasedPyright 全绿，lower/EH/callable 精准回归 `361 passed / 14 subtests`。当前 `cyc/mir` 目录 protected-use 已清零；完整
+lowerer session/collaborator 迁移与 PRE-013 全量门禁仍未完成。

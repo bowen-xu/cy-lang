@@ -3,6 +3,10 @@
 > 2026-10-06 最新快照：`cyc/mir` BasedPyright `277 files / 0 errors / 172 warnings`，全仓手写 Python coding-standard strict
 > `1010 modules / 0 findings`。剩余 protected-use 仍记录为 composition-root/session 解耦待办；PRE-013 全量门禁尚未关闭。
 
+2026-10-06 PRE-002 index-loop contract closure：list/tuple index loop fragment 共 87 条 protected-use 已按窄 host contract
+补充中文说明；目标 compileall、Ruff、BasedPyright 全绿，lower/EH/callable 精准回归 `361 passed / 14 subtests`，当前 `cyc/mir`
+protected-use 清零。完整 root session/collaborator 迁移和 PRE-013 全量门禁继续列为未完成。
+
 ### 2026-10-06 PRE-002 array iterator host contract
 
 - `cyc/mir/array_iterator_loops.py` 的 52 条 protected-use 诊断均对应既有 array-iterator host contract，已逐处添加带中文

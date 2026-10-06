@@ -3,7 +3,7 @@
 > 最新核对快照（2026-10-06，loop static contract 批次收口后）：实际勾选条目 `315 / 319`
 > （98.7%），剩余 4 项仍是 MirLowerer 完整 session、composition-root facade、职责闭包边界和手写 Python
 > 全量 BasedPyright `0 warnings` 门禁。手写源码过滤后的当前 protected-use 快照为 `0 errors / 1111 warnings`，全部为
-> `reportPrivateUsage`；生成 Unicode 数据提示不计入。当前 MIR protected-use 快照为 `172` 条。
+> `reportPrivateUsage`；生成 Unicode 数据提示不计入。当前 MIR protected-use 快照为 `0` 条。
 
 > 2026-10-06 hash-iterator contract batch：`cyc/mir/hash_iterator_loops.py` 的 65 条 `reportPrivateUsage` 均对应既有
 > `_HashIteratorLoopHost` 窄 contract，已逐处添加中文原因的行级例外；dict/set iterator dispatch、CFG、cleanup、callable
@@ -7031,6 +7031,11 @@ protected-use 库存、完整 composition-root/session 迁移和 PRE-013 最终�
 > `reportPrivateUsage` 已按 tuple iterator host contract 添加窄范围中文说明；目标 compileall、Ruff、BasedPyright 全绿，
 > lower/EH/callable 精准回归 `361 passed / 14 subtests`。该批仅收口静态契约告警，不改变 iterator lowering、cleanup 或 ABI；
 > 完整 MirLowerer session/collaborator 迁移与 PRE-013 全量门禁仍未完成。
+
+> 2026-10-06 PRE-002 index-loop contract closure：`cyc/mir/list_index_loops.py` 的 45 条与
+> `cyc/mir/tuple_index_loops.py` 的 42 条 `reportPrivateUsage` 已按窄 host contract 补充中文说明；目标 compileall、Ruff、
+> BasedPyright 全绿，lower/EH/callable 精准回归 `361 passed / 14 subtests`。当前 `cyc/mir` protected-use 已清零；完整
+> MirLowerer session/collaborator 迁移与 PRE-013 全量门禁仍未完成。
 
 > 2026-10-06 PRE-002 assignment/cleanup contract closure：`assignment_lowering_orchestration.py` 的 47 条与
 > `cleanup_ownership_registration.py` 的 38 条 `reportPrivateUsage` 已按窄 host contract 补充中文说明；目标 compileall、Ruff、
