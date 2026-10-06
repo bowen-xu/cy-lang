@@ -58,6 +58,13 @@
   root import 做显式豁免，仍禁止运行时 feature implementation 反向导入 facade。
 - ownership 单测 `2 passed`，实际 audit `findings=[]`；不改变运行时 import 图或 lowering 行为。
 
+### 2026-10-06 PRE-004 control-flow variant narrowing follow-up
+
+- 补齐 `isinstance` narrowing 与 variant-subset binding 的显式 orchestrator 转口，修复移除 `ControlFlowLoweringMixin` 后暴露的
+  内部 helper 缺口。
+- scope/overloader 与 source-inventory 回归 `131 passed / 2 subtests`，目标 compileall、Ruff、BasedPyright `0/0/0`；不改变
+  narrowing、CFG 或 MIR ABI。
+
 ### 2026-10-06 PRE-002 dict-view values host contract
 
 - `cyc/mir/dict_view_values.py` 的 19 条 protected-use 诊断均对应既有 `DictViewValueLoweringHost` 窄 contract，已逐处

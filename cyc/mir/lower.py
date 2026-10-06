@@ -50,6 +50,7 @@ from cyc.hir.nodes import (
     HirType,
     HirTypeExpr,
     HirVarDecl,
+    HirVariantType,
     HirWhile,
 )
 from cyc.mir.array_membership import (
@@ -1206,6 +1207,30 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
 
         return self._control_flow_orchestrator.if_isinstance_narrowing(
             condition, truthy=truthy
+        )
+
+    def _lower_if_isinstance_narrowed_var(
+        self,
+        condition: HirIsinstance,
+        *,
+        truthy: bool,
+    ) -> MirVar | None:
+        """通过 control-flow collaborator 降低 isinstance variant narrowing。"""
+
+        return self._control_flow_orchestrator.lower_if_isinstance_narrowed_var(
+            condition, truthy=truthy
+        )
+
+    def _lower_variant_subset_binding_value(
+        self,
+        subject_type: HirVariantType,
+        subject_value: MirVar,
+        bind_type: HirVariantType,
+    ) -> MirVar:
+        """通过 control-flow collaborator 降低 variant 子集绑定值。"""
+
+        return self._control_flow_orchestrator.lower_variant_subset_binding_value(
+            subject_type, subject_value, bind_type
         )
 
     def _lower_static_condition_effects(self, expression: HirExpression) -> None:

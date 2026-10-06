@@ -26,6 +26,10 @@
 > 对 `if TYPE_CHECKING` 中仅用于静态 contract 的 root import 做显式豁免，仍禁止运行时 feature implementation 反向导入 facade。
 > ownership 单测 `2 passed`，实际 audit `findings=[]`；不改变运行时 import 图或 lowering 行为。
 
+> 2026-10-06 control-flow variant narrowing follow-up：补齐 `isinstance` narrowing 与 variant-subset binding 的显式
+> orchestrator 转口，修复移除 `ControlFlowLoweringMixin` 后暴露的内部 helper 缺口。scope/overloader 与 source-inventory 回归
+> `131 passed / 2 subtests`，目标 compileall、Ruff、BasedPyright `0/0/0`；不改变 narrowing、CFG 或 MIR ABI。
+
 > 2026-10-06 array iterator host contract batch：`cyc/mir/array_iterator_loops.py` 的 52 条
 > `reportPrivateUsage` 已按既有 array-iterator host contract 逐处收口为带中文原因的行级 ignore；array iterator CFG、
 > cleanup、callable metadata、ownership 和 ABI 均未改写。目标 compileall、Ruff、BasedPyright 通过，MIR dependency/

@@ -29,6 +29,7 @@ from cyc.mir.control_flow_static_conditions import (
 from cyc.mir.ir import MirBasicBlock, MirInstr, MirOperand, MirVar, Opcode
 from cyc.mir.match_control_flow import MatchLoweringMixin
 from cyc.mir.match_control_flow_host import MatchControlFlowHost
+from cyc.mir.match_variant_subset import MatchVariantSubsetLoweringMixin
 
 __all__: list[str] = ["ControlFlowLoweringMixin", "ControlFlowLoweringOrchestrator"]
 
@@ -87,6 +88,30 @@ class ControlFlowLoweringOrchestrator:
 
         return ControlFlowLoweringMixin._if_isinstance_narrowing(  # pyright: ignore[reportPrivateUsage]  # 通过窄 host contract 调用 fragment 内核
             self.host, condition, truthy=truthy
+        )
+
+    def lower_if_isinstance_narrowed_var(
+        self,
+        condition: HirIsinstance,
+        *,
+        truthy: bool,
+    ) -> MirVar | None:
+        """降低 isinstance 分支中的 variant narrowing 绑定。"""
+
+        return ControlFlowLoweringMixin._lower_if_isinstance_narrowed_var(  # pyright: ignore[reportPrivateUsage]  # 通过窄 host contract 调用 fragment 内核
+            self.host, condition, truthy=truthy
+        )
+
+    def lower_variant_subset_binding_value(
+        self,
+        subject_type: HirVariantType,
+        subject_value: MirVar,
+        bind_type: HirVariantType,
+    ) -> MirVar:
+        """降低 variant 子集绑定值。"""
+
+        return MatchVariantSubsetLoweringMixin._lower_variant_subset_binding_value(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType, reportUnknownVariableType]  # 通过窄 match-variant host contract 调用 fragment 内核
+            self.host, subject_type, subject_value, bind_type
         )
 
     def lower_static_condition_effects(self, expression: HirExpression) -> None:
