@@ -122,6 +122,13 @@
 - 目标 compileall、Ruff、BasedPyright `0/0/0`，lower/dependency/EH/callable 精准回归 `361 passed / 14 subtests`；过滤生成代码后的
   MIR protected-use 快照由 `619` 降至 `548`。
 
+### 2026-10-06 PRE-002 hash-iterator contract
+
+- `cyc/mir/hash_iterator_loops.py` 的 65 条 protected-use 诊断均对应既有 `_HashIteratorLoopHost` 窄 contract，已逐处添加中文
+  原因的行级 `reportPrivateUsage` 例外；dict/set iterator dispatch、CFG、cleanup、callable metadata、ownership 和 MIR ABI 未改变。
+- 目标 compileall、Ruff、BasedPyright `0/0/0`，lower/dependency/EH/callable 精准回归 `361 passed / 14 subtests`；过滤生成代码后的
+  MIR protected-use 快照由 `548` 降至 `483`。
+
 ### 2026-10-06 PRE-013 gate recheck
 
 - dependency audit `615 modules / 2370 edges / 0 SCC`、feature ownership audit `0 findings` 均通过。
