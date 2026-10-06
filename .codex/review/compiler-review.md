@@ -31,6 +31,12 @@
   class 默认参数与实例化保留窄转口。compileall、Ruff、BasedPyright `0/0/0`，feature ownership audit `0 findings`，结构门禁
   `12 passed / 42 subtests`，调用/泛型/作用域/class-assign/ref-model/vref 精准回归 `871 passed / 41 subtests`；closed-interface/vref ABI、
   payload ownership、destructor exception boundary 与 HIR/MIR/LLVM 边界不变。
+- 2026-10-07 PRE-004 TypeInferrer protocol-inference responsibility closure：新增 `ProtocolInferenceAnalyzer`/`ProtocolInferenceHost`，将
+  protocol 声明、associated type、class interface、runtime surface/default 与 sequence/iterator protocol 从 root 的直接
+  `ProtocolInferenceMixin` MRO 移入显式 analyzer；root 仅保留 typed compatibility adapters。compileall、Ruff、BasedPyright
+  `0/0/0`，feature ownership audit `0 findings`，结构门禁 `11 passed / 27 subtests`，调用/泛型/作用域/class-assign/ref-model/vref
+  精准回归 `871 passed / 41 subtests`；protocol resolution、class-interface/vref ABI、associated-type specialization、payload ownership
+  与 HIR/MIR/LLVM 边界不变。
 - 2026-10-07 PRE-004 TypeInferrer expression-form responsibility closure：新增 `ExpressionFormAnalyzer`/`ExpressionFormHost`，将
   ref/cref/vref、attribute、subscript、array/tuple/variant 与 collection expression 推断从 `TypeInferrer` 的
   `ExpressionFormInferenceMixin` 直接 MRO 移入显式 analyzer；root 仅保留 typed adapter。目标 compileall、Ruff、BasedPyright `0/0/0`，

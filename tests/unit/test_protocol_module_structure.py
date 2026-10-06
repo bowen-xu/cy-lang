@@ -16,6 +16,10 @@ from cyc.hir.nodes import (
 )
 from cyc.hir.semantic_analysis.protocol import ProtocolInferenceMixin
 from cyc.hir.semantic_analysis.protocol_host import ProtocolInferenceMixinBase
+from cyc.hir.semantic_analysis.protocol_orchestration import (
+    ProtocolInferenceAnalyzer,
+)
+from cyc.hir.semantic_analysis.type_inference import TypeInferrer
 from tools.compiler_dependency_audit import audit_compiler_dependencies
 from tools.python_coding_standard_audit import audit_python_coding_standard
 
@@ -117,6 +121,12 @@ def _exported_names(tree: ast.Module) -> tuple[str, ...]:
 
 class ProtocolModuleStructureTests(unittest.TestCase):
     """验证 facade、公开职责模块、typed host 与显式 metadata。"""
+
+    def test_type_inferrer_uses_protocol_collaborator(self) -> None:
+        """TypeInferrer 通过显式 analyzer 访问 protocol inference。"""
+
+        self.assertNotIn(ProtocolInferenceMixin, TypeInferrer.__mro__)
+        self.assertEqual("ProtocolInferenceAnalyzer", ProtocolInferenceAnalyzer.__name__)
 
     def test_family_has_no_import_scc(self) -> None:
         """目标模块族不得属于非平凡 import 强连通分量。"""

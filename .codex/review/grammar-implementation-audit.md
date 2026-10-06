@@ -5395,3 +5395,11 @@ compileall、Ruff、BasedPyright `0/0/0`，
 精准回归 `871 passed / 41 subtests`；compiler coding-standard strict 为 `629 modules / 0 findings`，全仓 strict 为
 `1024 modules / 0 findings`。该批不改变调用解析、closed-interface/vref ABI、payload ownership、destructor exception boundary、
 HIR/MIR/LLVM ABI 或 LLJIT/native 边界。
+
+2026-10-07 PRE-004 TypeInferrer protocol-inference responsibility closure：新增 `protocol_orchestration.py` 与显式
+`ProtocolInferenceHost`，将 protocol 声明、associated type、class interface、runtime surface/default 与 sequence/iterator protocol
+从 composition root 的直接 `ProtocolInferenceMixin` MRO 中隔离；root 仅保留 typed compatibility adapters。compileall、Ruff、
+BasedPyright `0/0/0`，feature ownership audit `0 findings`，结构门禁 `11 passed / 27 subtests`，调用/泛型/作用域/class-assign/
+ref-model/vref 精准回归 `871 passed / 41 subtests`；compiler coding-standard strict 为 `630 modules / 0 findings`，全仓 strict 为
+`1025 modules / 0 findings`。该批不改变 protocol resolution、class-interface/vref ABI、associated-type specialization、payload ownership、
+HIR/MIR/LLVM ABI 或 LLJIT/native 边界。
