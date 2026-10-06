@@ -7064,3 +7064,6 @@ protected-use 库存、完整 composition-root/session 迁移和 PRE-013 最终�
 > `cyc/mir/sequence_loops.py` 共收口 109 条 `reportPrivateUsage`，均按窄 host contract 添加中文说明；目标 compileall、Ruff、
 > BasedPyright 全绿，lower/EH/callable 精准回归 `361 passed / 14 subtests`。该批不改变 iterator lowering、cleanup、ABI，
 > 完整 MirLowerer session/collaborator 迁移与 PRE-013 全量门禁仍未完成。
+
+> 2026-10-06 integration recheck：重跑容器、sequence iterator 与 exception integration 集合，结果 `471 passed / 35 subtests`；
+> 与 match dispatch 修复后的窄回归共同证明本轮 contract 批次未引入行为、cleanup、payload ownership 或 ABI 回归。
