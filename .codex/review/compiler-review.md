@@ -15,6 +15,10 @@
 
 - 最近更新：2026-10-05
 - 当前阶段：全仓手写 Python coding-standard strict 已绿；TypeFlow engine/context/summary/fixture payload 边界已收口；HIR declaration、MIR session 继续按职责闭包收口；最终 PRE-013 长测仍待执行
+- 2026-10-06 dict-view values contract batch：`cyc/mir/dict_view_values.py` 的 19 条 `reportPrivateUsage` 已按窄
+  host contract 逐处收口为行级 ignore；compileall、Ruff、BasedPyright 目标检查通过，MIR dependency/EH 精准回归
+  `158 passed / 11 subtests`。手写源码过滤后的 BasedPyright warning 快照由 `1593` 降至 `1574`，仍未宣称全仓
+  `0 warnings` 或完成 composition-root/session 迁移。
 - MIR exception lowering state 已迁入 `MirLoweringSession.exception`，由 `MirExceptionLoweringState` 单一拥有；`MirLoweringSessionFacade` 与独立 EH probe 保留显式 property 兼容入口，host `.pyi`/Protocol 不再重复声明可变字段。目标 compileall、Ruff、BasedPyright 均为 `0 errors / 0 warnings / 0 notes`，MIR/EH 相关单测 `201 passed / 84 subtests`，exception integration `288 passed / 39 subtests`。本批次不改变 raise/catch/finally、zero-cost EH、payload ownership、cleanup 或 ABI；完整 MirLowerer collaborator 迁移和 PRE-013 全量门禁仍未完成。
 - `cyc/mir/cleanup_scope_stack.py` 的 session-owned cleanup-range property 写回已限定为单行 contract ignore，`basedpyright cyc/mir` 的真实 error 清零（当前仅剩既有 warning 库存）；MIR EH 与 exception integration 继续保持全绿。
 - `externalize_imported_dependencies` 已迁入 `MirLoweringSession`，`MirLowerer` 仅通过 property 读写；variant standalone probe 以独立 property 保留默认兼容值，避免 root 与 feature fragment 共享普通可变字段。目标 compileall、Ruff、BasedPyright `0/0/0`，MIR EH/variant/capability 回归 `153 passed / 17 subtests`。

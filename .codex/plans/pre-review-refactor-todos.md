@@ -21,6 +21,12 @@
 > 2026-10-06 follow-up：移除 lifetime metadata 中由 TypedDict 已保证非空的冗余 `None` 比较；目标文件 BasedPyright
 > `0 errors`、Ruff 通过，MIR 精准回归保持 `30 passed / 44 subtests`。
 
+> 2026-10-06 dict-view values contract batch：`cyc/mir/dict_view_values.py` 的 19 条
+> `reportPrivateUsage` 已按已声明的窄 host contract 逐处收口为带中文原因的行级 ignore；未改写 dict-view
+> materialization、callable metadata、ownership 或 MIR ABI。目标 compileall、Ruff、BasedPyright 均通过，MIR
+> dependency/EH 精准回归 `158 passed / 11 subtests`；手写源码过滤后的 BasedPyright 快照由 `1593` 降至 `1574`
+> 条 warning，仍全部是待后续 composition-root/session 收口的 protected-use 库存。
+
 > 2026-10-06 MIR loop call-result cleanup：为 array/list/tuple/hash/dict-view/sequence/iterator loop 中 18 个只依赖副作用
 > 的调用显式消费返回值，避免把 ABI helper 的返回契约误报为未使用；目标 Ruff、compileall 通过，MIR 精准回归
 > `30 passed / 44 subtests`。不改变循环 CFG、cleanup、payload ownership 或 ABI。

@@ -72,7 +72,7 @@ class DictViewValueLoweringMixin:
     ) -> MirVar:
         key_addr = self._current_func.new_var("dict_view_key_addr")
         key_addr.type = key_type
-        self._current_block.instructions.append(
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
             MirInstr(
                 opcode=Opcode.DICT_KEY_ADDR,
                 dest=key_addr,
@@ -85,7 +85,7 @@ class DictViewValueLoweringMixin:
         )
         key_var = self._current_func.new_var("dict_view_key")
         key_var.type = key_type
-        self._current_block.instructions.append(
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
             MirInstr(
                 opcode=Opcode.LOAD,
                 dest=key_var,
@@ -101,21 +101,21 @@ class DictViewValueLoweringMixin:
         idx_val: MirVar,
     ) -> MirVar:
         dict_callable_storage_abi = dict_var.callable_storage_abi
-        value_callable_storage_abi = self._dict_value_callable_storage_abi(
+        value_callable_storage_abi = self._dict_value_callable_storage_abi(  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
             dict_var, dict_callable_storage_abi
         )
-        value_metadata = self._project_dict_value_callable_metadata(
+        value_metadata = self._project_dict_value_callable_metadata(  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
             dict_var, dict_callable_storage_abi
         )
         value_addr = self._current_func.new_var("dict_view_value_addr")
         value_addr.type = value_type
         value_addr.callable_storage_abi = value_callable_storage_abi
-        self._apply_dict_value_callable_metadata(
+        self._apply_dict_value_callable_metadata(  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
             value_addr,
             value_type,
             **value_metadata,
         )
-        self._current_block.instructions.append(
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
             MirInstr(
                 opcode=Opcode.DICT_VALUE_ADDR,
                 dest=value_addr,
@@ -134,12 +134,12 @@ class DictViewValueLoweringMixin:
         value_var = self._current_func.new_var("dict_view_value")
         value_var.type = value_type
         value_var.callable_storage_abi = value_callable_storage_abi
-        self._apply_dict_value_callable_metadata(
+        self._apply_dict_value_callable_metadata(  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
             value_var,
             value_type,
             **value_metadata,
         )
-        self._current_block.instructions.append(
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
             MirInstr(
                 opcode=Opcode.LOAD,
                 dest=value_var,
@@ -157,10 +157,10 @@ class DictViewValueLoweringMixin:
         return (
             view_type.name in {"dict.values", "dict.items"}
             and source in {"value", "dict_value"}
-            and self._dict_value_callable_abi_for_clean_signature(
+            and self._dict_value_callable_abi_for_clean_signature(  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
                 HirDictType(
-                    key=self._dict_view_key_type(view_type),
-                    value=self._dict_view_value_type(view_type),
+                    key=self._dict_view_key_type(view_type),  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
+                    value=self._dict_view_value_type(view_type),  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
                 )
             )
             == "clean"
@@ -175,10 +175,10 @@ class DictViewValueLoweringMixin:
         return (
             view_type.name in {"dict.values", "dict.items"}
             and source in {"value", "dict_value"}
-            and self._dict_value_list_elem_callable_abi_for_clean_signature(
+            and self._dict_value_list_elem_callable_abi_for_clean_signature(  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
                 HirDictType(
-                    key=self._dict_view_key_type(view_type),
-                    value=self._dict_view_value_type(view_type),
+                    key=self._dict_view_key_type(view_type),  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
+                    value=self._dict_view_value_type(view_type),  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
                 )
             )
             == "clean"
@@ -205,12 +205,12 @@ class DictViewValueLoweringMixin:
             None,
             value_var.ref_inner_callable_abi,
         )
-        self._current_block.instructions.append(
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
             MirInstr(opcode=Opcode.ALLOCA, dest=iter_var)
         )
         key_elem = self._current_func.new_var("dict_view_item_key")
         key_elem.type = key_type
-        self._current_block.instructions.append(
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
             MirInstr(
                 opcode=Opcode.GEP,
                 dest=key_elem,
@@ -218,7 +218,7 @@ class DictViewValueLoweringMixin:
                 rhs=MirOperand(kind="const", value=0),
             )
         )
-        self._current_block.instructions.append(
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
             MirInstr(
                 opcode=Opcode.STORE,
                 lhs=MirOperand(kind="var", value=key_var),
@@ -230,7 +230,7 @@ class DictViewValueLoweringMixin:
         value_elem.callable_storage_abi = value_callable_storage_abi
         value_elem.callable_abi = value_var.callable_abi
         value_elem.ref_inner_callable_abi = value_var.ref_inner_callable_abi
-        self._current_block.instructions.append(
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
             MirInstr(
                 opcode=Opcode.GEP,
                 dest=value_elem,
@@ -238,7 +238,7 @@ class DictViewValueLoweringMixin:
                 rhs=MirOperand(kind="const", value=1),
             )
         )
-        self._current_block.instructions.append(
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view host contract
             MirInstr(
                 opcode=Opcode.STORE,
                 lhs=MirOperand(kind="var", value=value_var),
