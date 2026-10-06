@@ -39,7 +39,10 @@ def lower_tuple_membership(
 
     # 跨职责 host contract。
     tuple_ptr = host._lower_tuple_operand_addr(tuple_expr)  # pyright: ignore[reportPrivateUsage]
-    needle_var, _ = host._lower_expr(needle_expr)
+    # 跨职责 host contract。
+    needle_var, _ = host._lower_expr(  # pyright: ignore[reportPrivateUsage]
+        needle_expr
+    )
     # 跨职责 host contract。
     result = host._const_bool_var(False, "tuple_contains")  # pyright: ignore[reportPrivateUsage]
     for index, elem_type in enumerate(tuple_type.elements):
@@ -71,7 +74,10 @@ def lower_tuple_membership_elem(
     elem_value = host._load_tuple_equality_elem(  # pyright: ignore[reportPrivateUsage]
         elem_addr, elem_type, "tuple_contains_elem"
     )
-    matches = host._current_func.new_var("tuple_contains_match")
+    # 跨职责 host contract。
+    matches = host._current_func.new_var(  # pyright: ignore[reportPrivateUsage]
+        "tuple_contains_match"
+    )
     matches.type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
     # 跨职责 host contract。
     host._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]

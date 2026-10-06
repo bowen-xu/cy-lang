@@ -4635,6 +4635,11 @@ subtests`。完整 session/state 单一 owner 和 facade 去隐式 self 仍未�
 随后移除 root 的 `_lvalue_orchestrator` 字段别名，所有 lvalue dispatch 均直接经过 `MirLoweringCollaborators.lvalue`，使该职责
 只有一个 runtime owner；目标静态检查与 `20 passed / 11 subtests` 保持通过。
 
+### 2026-10-06 PRE-002 tuple-membership warning closure
+
+`cyc/mir/tuple_membership.py` 的 tuple expression lowering 与 current-function allocation 两处 protected-use 已补充窄 host
+contract 说明；目标 compileall、Ruff、BasedPyright、coding-standard 全绿，lower/exception 精准回归 `22 passed / 13 subtests`。
+
 ### 2026-10-06 PRE-002 lexer wrapper warning closure
 
 `cyc/grammar/lexer.py` 的异常位置字段已显式注解，ANTLR `ErrorListener` 四个重载回调已标记 `@override`；目标 compileall、Ruff、
