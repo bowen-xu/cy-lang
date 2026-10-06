@@ -29,6 +29,7 @@ from cyc.hir.nodes import (
     HirProtocol,
     HirRaise,
     HirSetType,
+    HirStatement,
     HirSubscript,
     HirTupleType,
     HirType,
@@ -56,7 +57,10 @@ from cyc.hir.semantic_analysis.class_inference_orchestration import (
 from cyc.hir.semantic_analysis.expression_forms import ExpressionFormInferenceMixin
 from cyc.hir.semantic_analysis.expressions import ExpressionInferenceMixin
 from cyc.hir.semantic_analysis.flow import FlowInferenceMixin
-from cyc.hir.semantic_analysis.function_context import FunctionInferenceMixin
+from cyc.hir.semantic_analysis.function_inference_orchestration import (
+    FunctionInferenceAnalyzer,
+    FunctionInferenceHost,
+)
 from cyc.hir.semantic_analysis.loops import LoopInferenceMixin
 from cyc.hir.semantic_analysis.match_flow import MatchFlowInferenceMixin
 from cyc.hir.semantic_analysis.module_inference import (
@@ -107,7 +111,6 @@ class TypeInferrer(
     ExpressionInferenceMixin,
     FlowInferenceMixin,
     MatchFlowInferenceMixin,
-    FunctionInferenceMixin,
     LoopInferenceMixin,
     ProtocolInferenceMixin,
     StatementInferenceMixin,
@@ -135,6 +138,7 @@ class TypeInferrer(
     _type_check_analyzer: TypeCheckAnalyzer
     _builtin_call_analyzer: BuiltinCallAnalyzer
     _class_inference_analyzer: ClassInferenceAnalyzer
+    _function_inference_analyzer: FunctionInferenceAnalyzer
 
     def __init__(self) -> None:
         self._semantic_session = TypeInferenceSemanticSession(self)
@@ -147,6 +151,9 @@ class TypeInferrer(
         )
         self._class_inference_analyzer = ClassInferenceAnalyzer(
             cast(ClassInferenceHost, cast(object, self))
+        )
+        self._function_inference_analyzer = FunctionInferenceAnalyzer(
+            cast(FunctionInferenceHost, cast(object, self))
         )
 
     @property
@@ -649,6 +656,170 @@ class TypeInferrer(
         return self._class_inference_analyzer.record_external_class_field(
             cls, name, typ
         )
+
+    # Function-inference host contract.  Function body traversal owns its
+    # return-ABI and temporary state transitions; the root supplies only
+    # session/state access and semantic collaborators.
+    def function_inference_state(self) -> TypeInferenceState:
+        """返回 function inference 使用的函数级状态。"""
+
+        return self._state
+
+    def function_inference_module_session(self) -> TypeInferenceModuleSession:
+        """返回 function inference 使用的模块级状态。"""
+
+        return self._module_session
+
+    def function_inference_module(self) -> HirModule | None:
+        """返回 function inference 使用的根模块。"""
+
+        return self._module
+
+    def function_inference_module_assigned(self) -> set[str]:
+        """返回模块级确定赋值名称。"""
+
+        return self._module_assigned
+
+    def function_inference_inferred_functions(self) -> set[int]:
+        """返回已完成函数推断集合。"""
+
+        return self._inferred_functions
+
+    def function_inference_replace_inferred_functions(self, value: set[int]) -> None:
+        """替换已完成函数推断集合。"""
+
+        self._state.inferred_functions = value
+
+    def function_inference_inferring_functions(self) -> set[int]:
+        """返回正在进行函数推断集合。"""
+
+        return self._inferring_functions
+
+    def function_inference_replace_inferring_functions(self, value: set[int]) -> None:
+        """替换正在进行函数推断集合。"""
+
+        self._state.inferring_functions = value
+
+    def function_inference_resolve_type(self, typ: HirType | None) -> HirType | None:
+        """为 function inference 解析类型。"""
+
+        return self._type_check_analyzer.resolve_type(typ)
+
+    def function_inference_check_assignable(
+        self, declared: HirType, inferred: HirType
+    ) -> None:
+        """为 function inference 检查赋值性。"""
+
+        self._type_check_analyzer.check_assignable(declared, inferred)
+
+    def function_inference_coerce_argument_expr(
+        self, expr: HirExpression, expected_type: HirType
+    ) -> HirExpression:
+        """为 function inference 转换参数表达式。"""
+
+        return self._coerce_argument_expr(expr, expected_type)
+
+    def function_inference_coerce_protocol_value(
+        self, expected_type: HirType, expr: HirExpression
+    ) -> HirExpression:
+        """为 function inference 转换 protocol 值。"""
+
+        return self._coerce_protocol_value(expected_type, expr)
+
+    def function_inference_has_class_constraints(
+        self, func: HirFunction, *, skip_self: bool = False
+    ) -> bool:
+        """判断函数是否含 class constraint 参数。"""
+
+        return self._function_has_class_constraint_params(func, skip_self=skip_self)
+
+    def function_inference_has_duck_params(
+        self, func: HirFunction, *, skip_self: bool = False
+    ) -> bool:
+        """判断函数是否含 duck 参数。"""
+
+        return self._function_has_duck_params(func, skip_self=skip_self)
+
+    def function_inference_has_kwargs(
+        self, func: HirFunction, *, skip_self: bool = False
+    ) -> bool:
+        """判断函数是否含 kwargs 参数。"""
+
+        return self._function_has_kwargs(func, skip_self=skip_self)
+
+    def function_inference_has_union_params(self, func: HirFunction) -> bool:
+        """判断函数是否含 union 参数。"""
+
+        return self._function_has_union_params(func)
+
+    def function_inference_has_varargs(
+        self, func: HirFunction, *, skip_self: bool = False
+    ) -> bool:
+        """判断函数是否含 varargs 参数。"""
+
+        return self._function_has_varargs(func, skip_self=skip_self)
+
+    def function_inference_infer_expr(self, expr: HirExpression) -> None:
+        """为 function inference 推断表达式。"""
+
+        self._infer_expr(expr)
+
+    def function_inference_infer_stmt(self, stmt: HirStatement) -> None:
+        """为 function inference 推断语句。"""
+
+        self._infer_stmt(stmt)
+
+    def function_inference_is_protocol_type(self, typ: HirType) -> bool:
+        """为 function inference 判断 protocol 类型。"""
+
+        return self._is_protocol_type(typ)
+
+    def function_inference_protocol_storage_type(self, typ: HirType) -> HirType:
+        """为 function inference 返回 protocol storage 类型。"""
+
+        return self._protocol_storage_type(typ)
+
+    def function_inference_resolve_class_value_param_assign(
+        self, func: HirFunction
+    ) -> None:
+        """为 function inference 解析 class-value 参数赋值。"""
+
+        self._resolve_class_value_param_assign(func)
+
+    def function_inference_stmt_stops_current_flow(
+        self, stmt: HirStatement
+    ) -> bool:
+        """为 function inference 判断 flow 是否终止。"""
+
+        return self._stmt_stops_current_flow(stmt)
+
+    def function_inference_storage_type_context(self, typ: HirType) -> HirType:
+        """为 function inference 返回 storage context 类型。"""
+
+        return self._storage_type_context(typ)
+
+    def function_inference_type_error_cls(self) -> type[Exception]:
+        """返回 function inference 类型错误类。"""
+
+        return self._type_error_cls
+
+    @override
+    def _infer_function(self, func: HirFunction) -> None:
+        """兼容入口：委托 function inference analyzer。"""
+
+        self._function_inference_analyzer.infer_function(func)
+
+    @override
+    def _ensure_function_inferred(self, func: HirFunction) -> None:
+        """兼容入口：委托函数推断完成检查。"""
+
+        self._function_inference_analyzer.ensure_function_inferred(func)
+
+    @override
+    def _function_effective_return_type(self, func: HirFunction) -> HirType | None:
+        """兼容入口：委托有效返回类型查询。"""
+
+        return self._function_inference_analyzer.function_effective_return_type(func)
 
     def builtin_grounding(self) -> GroundingSpace:
         """返回 builtin call analyzer 使用的 grounding。"""

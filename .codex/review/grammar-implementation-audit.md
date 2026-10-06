@@ -5328,3 +5328,8 @@ ownership 与后续 MIR lowering metadata 不变。
 interface-default 推断已由 `ClassInferenceAnalyzer`/`ClassInferenceHost` 组成独立职责闭包，root 不再直接继承
 `ClassInferenceMixin`。目标 compileall、Ruff、BasedPyright 为 `0/0/0`，feature ownership audit 无发现；class-assign integration
 `26 passed`，HIR/protocol/scope 精准回归 `277 passed / 42 subtests`。保持 class layout、协议诊断、字段推断与 HIR ABI 不变。
+
+2026-10-06 PRE-004 TypeInferrer function-inference responsibility closure：函数体、参数 preparation、模板 defer、返回类型与
+closed-return ABI 状态推断已由 `FunctionInferenceAnalyzer`/`FunctionInferenceHost` 组成独立职责闭包，root 不再直接继承
+`FunctionInferenceMixin`。目标 compileall、Ruff、BasedPyright 为 `0/0/0`，feature ownership audit 无发现；函数/泛型/调用/作用域精准回归
+`277 passed`。保持函数推断顺序、返回 ABI 与 HIR metadata 不变。

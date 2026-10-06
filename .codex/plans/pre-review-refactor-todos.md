@@ -1,6 +1,6 @@
 # 人工 Review 前重构待办
 
-> 最新核对快照（2026-10-06，TypeInferrer class-inference responsibility closure 批次收口后）：实际勾选条目 `322 / 323`
+> 最新核对快照（2026-10-06，TypeInferrer function-inference responsibility closure 批次收口后）：实际勾选条目 `323 / 324`
 > （99.7%），剩余 1 项仍是三大 composition-root 的全部职责闭包迁移；手写 Python
 > 全量 BasedPyright `0 warnings` 门禁。手写源码过滤后的当前快照为 `0 errors / 0 warnings`；生成 ANTLR 与 Unicode 数据提示不计入。
 > 当前 MIR protected-use 快照为 `0` 条。
@@ -10,6 +10,12 @@
 > associated type、hard protocol 与 interface-default 推断闭包；`TypeInferrer` 已移除 `ClassInferenceMixin` 直接 MRO，保留
 > typed adapter。目标 compileall、Ruff、BasedPyright 为 `0/0/0`，feature ownership audit 无发现；class-assign integration
 > `26 passed`，HIR/protocol/scope 精准回归 `277 passed / 42 subtests`，不改变 class layout、协议诊断、字段推断或 HIR ABI。
+
+> 2026-10-06 PRE-004 TypeInferrer function-inference responsibility closure：新增
+> `function_inference_orchestration.py`，由 `FunctionInferenceAnalyzer` 在显式 `FunctionInferenceHost` 上拥有函数体、参数
+> preparation、模板 defer、返回类型与 closed-return ABI 状态闭包；`TypeInferrer` 已移除 `FunctionInferenceMixin` 直接 MRO，保留
+> typed adapter。目标 compileall、Ruff、BasedPyright 为 `0/0/0`，feature ownership audit 无发现；函数/泛型/调用/作用域精准回归
+> `277 passed`，不改变函数推断顺序、返回 ABI 或 HIR metadata。
 
 > 2026-10-06 PRE-013 final gate closure：`tests/unit` 通过 `4590 passed / 2151 subtests`，`tests/integration` 通过
 > `1738 passed / 213 subtests`；callable/payload/EH 组合通过 `1378 passed / 73 subtests`，codegen/LLVM/LLJIT/native
@@ -808,6 +814,9 @@ composition-root 收口重新纳入待办；先以窄类型边界和结构门禁
   `ClassInferenceMixin`，只保留 class 字段、associated type 与 interface-default 的 typed adapter。目标 compileall、Ruff、BasedPyright
   为 `0/0/0`，class-assign integration `26 passed`，HIR/protocol/scope 精准回归 `277 passed / 42 subtests`；class layout、协议诊断、字段
   推断与 HIR ABI 行为保持不变。
+- [x] `TypeInferrer` function-inference responsibility closure 已迁入 `FunctionInferenceAnalyzer` 与显式 `FunctionInferenceHost`；root 不再直接继承
+  `FunctionInferenceMixin`，只保留函数体、模板/参数与返回 ABI 的 typed adapter。目标 compileall、Ruff、BasedPyright 为 `0/0/0`，函数/泛型/调用/作用域
+  精准回归 `277 passed`；函数推断顺序、返回 ABI 与 HIR metadata 行为保持不变。
 - [x] TypeFlow report universe 已改为沿入口 HIR 的已解析 import 图遍历，不再从混合编译缓存吸收不可达模块；共享 cache 隔离回归已补齐。（后续 TypeFlow 收敛已恢复）
 - [x] `MirLowerer` 已改为统一 lowering session/state + feature collaborator bundle；root 实例只保存 `_session`，module/function/analysis/callable/loop/exception/cleanup 与 19 个 collaborators 均有单一 owner。剩余兼容 mixin 的公开职责闭包迁移由 PRE-004 相邻未完成项单独覆盖。
 - [x] `MirLoweringCollaborators` 已集中拥有 18 个 lowering orchestrator；`MirLowerer` 仅装配显式 host view 并保留兼容 dispatch alias，结构回归 `30 passed / 34 subtests`。
