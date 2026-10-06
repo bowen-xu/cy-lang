@@ -41,8 +41,8 @@ class MirLoweringCapabilityTests(unittest.TestCase):
 
         self.assertIs(lowerer._function_context.current_block, block)
         self.assertIs(lowerer._function_context.variables, variables)
-        self.assertIs(lowerer._function_context.cleanup_entries, cleanup_entries)
-        self.assertIs(lowerer._function_context.scope_stack, scope_stack)
+        self.assertIs(lowerer._cleanup_state.entries, cleanup_entries)
+        self.assertIs(lowerer._cleanup_state.scope_stack, scope_stack)
 
 
 if __name__ == "__main__":

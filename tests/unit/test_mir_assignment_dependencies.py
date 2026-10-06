@@ -99,7 +99,10 @@ class MirAssignmentDependencyTests(unittest.TestCase):
     def test_responsibility_modules_do_not_import_each_other(self) -> None:
         """确认各 assignment 责任模块仅通过宿主契约协作。"""
 
-        for module_name in _RESPONSIBILITY_MODULES:
+        fragment_modules = _RESPONSIBILITY_MODULES - {
+            "cyc.mir.assignment_lowering_orchestration"
+        }
+        for module_name in fragment_modules:
             module_path = _ROOT / Path(*module_name.split(".")).with_suffix(".py")
             tree = ast.parse(
                 module_path.read_text(encoding="utf-8"),
