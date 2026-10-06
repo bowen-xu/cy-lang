@@ -155,21 +155,21 @@ class MirTypeHelperMixin:
         """Static type compatibility used by the current isinstance implementation."""
         if actual is None or expected is None:
             return False
-        actual = self._canonical_type(actual)
-        expected = self._canonical_type(expected)
+        actual = self._canonical_type(actual)  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
+        expected = self._canonical_type(expected)  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
         if isinstance(actual, (HirRefType, HirCrefType, HirVrefType)):
-            actual = self._canonical_type(actual.inner)
+            actual = self._canonical_type(actual.inner)  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
         if isinstance(expected, (HirRefType, HirCrefType, HirVrefType)):
-            expected = self._canonical_type(expected.inner)
+            expected = self._canonical_type(expected.inner)  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
         if isinstance(expected, HirVariantType):
             return any(
-                self._type_matches(actual, member) for member in expected.members
+                self._type_matches(actual, member) for member in expected.members  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
             )
         if isinstance(actual, HirTupleType) and isinstance(expected, HirTupleType):
             if len(actual.elements) != len(expected.elements):
                 return False
             return all(
-                self._types_match(actual_element, expected_element)
+                self._types_match(actual_element, expected_element)  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
                 for actual_element, expected_element in zip(
                     actual.elements, expected.elements
                 )
@@ -180,10 +180,10 @@ class MirTypeHelperMixin:
             expected, HirPrimitiveType
         ):
             return actual.kind == expected.kind
-        if self._is_runtime_protocol_type(expected):
-            return self._type_satisfies_runtime_protocol(actual, expected)
-        if self._is_runtime_class_interface_type(expected):
-            class_interface_result = self._type_satisfies_runtime_class_interface(
+        if self._is_runtime_protocol_type(expected):  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
+            return self._type_satisfies_runtime_protocol(actual, expected)  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
+        if self._is_runtime_class_interface_type(expected):  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
+            class_interface_result = self._type_satisfies_runtime_class_interface(  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
                 actual, expected
             )
             if class_interface_result is not None:
@@ -193,7 +193,7 @@ class MirTypeHelperMixin:
         ):
             if actual.name == expected.name:
                 return True
-            return self._is_subclass_name(actual.name, expected.name)
+            return self._is_subclass_name(actual.name, expected.name)  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
         return semantic_types_equal(actual, expected)
 
     def _canonical_type(
@@ -203,39 +203,39 @@ class MirTypeHelperMixin:
             return None
         if isinstance(typ, HirUnresolvedType) and typ.name in ("None", "NoneType"):
             return HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
-        if self._is_list_iterator_type(typ):
-            metadata = self._iterator_type_metadata(typ)
-            metadata.inner = _canonical_type_for_field(self._canonical_type(metadata.inner))
+        if self._is_list_iterator_type(typ):  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
+            metadata = self._iterator_type_metadata(typ)  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
+            metadata.inner = _canonical_type_for_field(self._canonical_type(metadata.inner))  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
             return typ
-        if self._is_array_iterator_type(typ):
-            metadata = self._iterator_type_metadata(typ)
-            metadata.inner = _canonical_type_for_field(self._canonical_type(metadata.inner))
+        if self._is_array_iterator_type(typ):  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
+            metadata = self._iterator_type_metadata(typ)  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
+            metadata.inner = _canonical_type_for_field(self._canonical_type(metadata.inner))  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
             return typ
-        if self._is_dict_iterator_type(typ):
-            metadata = self._iterator_type_metadata(typ)
-            metadata.key = _canonical_type_for_field(self._canonical_type(metadata.key))
+        if self._is_dict_iterator_type(typ):  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
+            metadata = self._iterator_type_metadata(typ)  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
+            metadata.key = _canonical_type_for_field(self._canonical_type(metadata.key))  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
             metadata.value = _canonical_type_for_field(
-                self._canonical_type(metadata.value)
+                self._canonical_type(metadata.value)  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
             )
             return typ
-        if self._is_set_iterator_type(typ):
-            metadata = self._iterator_type_metadata(typ)
-            metadata.inner = _canonical_type_for_field(self._canonical_type(metadata.inner))
+        if self._is_set_iterator_type(typ):  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
+            metadata = self._iterator_type_metadata(typ)  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
+            metadata.inner = _canonical_type_for_field(self._canonical_type(metadata.inner))  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
             return typ
-        if self._is_dict_view_iterator_type(typ):
-            metadata = self._iterator_type_metadata(typ)
-            metadata.key = _canonical_type_for_field(self._canonical_type(metadata.key))
+        if self._is_dict_view_iterator_type(typ):  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
+            metadata = self._iterator_type_metadata(typ)  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
+            metadata.key = _canonical_type_for_field(self._canonical_type(metadata.key))  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
             metadata.value = _canonical_type_for_field(
-                self._canonical_type(metadata.value)
+                self._canonical_type(metadata.value)  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
             )
             return typ
-        if self._is_tuple_iterator_type(typ):
-            metadata = self._iterator_type_metadata(typ)
+        if self._is_tuple_iterator_type(typ):  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
+            metadata = self._iterator_type_metadata(typ)  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
             if metadata.elements is None:
                 raise TypeError("tuple.iterator is missing its element types")
             canonical_elements: list[HirType] = []
             for item in metadata.elements:
-                element = self._canonical_type(item)
+                element = self._canonical_type(item)  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
                 if element is None:
                     raise TypeError(
                         "tuple.iterator contains an unresolved empty element"
@@ -243,34 +243,34 @@ class MirTypeHelperMixin:
                 canonical_elements.append(element)
             metadata.elements = tuple(canonical_elements)
             metadata.value_type = _canonical_type_for_field(
-                self._canonical_type(metadata.value_type)
+                self._canonical_type(metadata.value_type)  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
             )
             return typ
         if isinstance(typ, HirArrayType):
-            typ.inner = _canonical_type_for_field(self._canonical_type(typ.inner))
+            typ.inner = _canonical_type_for_field(self._canonical_type(typ.inner))  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
             return typ
         if isinstance(typ, HirListType):
-            typ.inner = _canonical_type_for_field(self._canonical_type(typ.inner))
+            typ.inner = _canonical_type_for_field(self._canonical_type(typ.inner))  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
             return typ
         if isinstance(typ, HirDictType):
-            typ.key = _canonical_type_for_field(self._canonical_type(typ.key))
-            typ.value = _canonical_type_for_field(self._canonical_type(typ.value))
+            typ.key = _canonical_type_for_field(self._canonical_type(typ.key))  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
+            typ.value = _canonical_type_for_field(self._canonical_type(typ.value))  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
             return typ
         if isinstance(typ, HirSetType):
-            typ.inner = _canonical_type_for_field(self._canonical_type(typ.inner))
+            typ.inner = _canonical_type_for_field(self._canonical_type(typ.inner))  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
             return typ
         if isinstance(typ, HirVrefType):
-            typ.inner = _canonical_type_for_field(self._canonical_type(typ.inner))
+            typ.inner = _canonical_type_for_field(self._canonical_type(typ.inner))  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
             return typ
         if is_variant_family_type(typ):
             def normalize_member(member: HirType) -> HirType:
-                return _canonical_type_for_field(self._canonical_type(member))
+                return _canonical_type_for_field(self._canonical_type(member))  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
 
             return normalize_variant_family_type(typ, normalize_member)
         return typ
 
     def _is_none_type(self: _TypeHelperHost, typ: HirType | None) -> bool:
-        typ = self._canonical_type(typ)
+        typ = self._canonical_type(typ)  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
         return isinstance(typ, HirPrimitiveType) and typ.kind == PrimitiveKind.NONETYPE
 
     def _is_subclass_name(self: _TypeHelperHost, cls_name: str, base_name: str) -> bool:
@@ -283,7 +283,7 @@ class MirTypeHelperMixin:
             if current_name in seen:
                 continue
             seen.add(current_name)
-            current = self._classes.get(current_name)
+            current = self._classes.get(current_name)  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
             if current is None:
                 continue
             for parent_name in direct_nominal_base_names(current):
@@ -302,7 +302,7 @@ class MirTypeHelperMixin:
                 continue
             seen.add(current_name)
             names.append(current_name)
-            current = self._classes.get(current_name)
+            current = self._classes.get(current_name)  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
             if current is not None:
                 stack.extend(reversed(direct_nominal_base_names(current)))
         return names
@@ -310,11 +310,11 @@ class MirTypeHelperMixin:
     def _class_has_member(
         self: _TypeHelperHost, cls_name: str, member_name: str
     ) -> bool:
-        for current_name in self._class_ancestor_names(cls_name):
-            fields = self._class_fields.get(current_name, {})
+        for current_name in self._class_ancestor_names(cls_name):  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
+            fields = self._class_fields.get(current_name, {})  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
             if member_name in fields:
                 return True
-            methods = self._class_methods.get(current_name, set())
+            methods = self._class_methods.get(current_name, set())  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
             if member_name in methods or f"{current_name}__{member_name}" in methods:
                 return True
         return False
@@ -322,7 +322,7 @@ class MirTypeHelperMixin:
     def _protocol_has_member(
         self: _TypeHelperHost, protocol_name: str, member_name: str
     ) -> bool:
-        protocol = self._protocols.get(protocol_name)
+        protocol = self._protocols.get(protocol_name)  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
         if protocol is None:
             return False
         for method in protocol.all_methods or protocol.methods:
@@ -333,38 +333,38 @@ class MirTypeHelperMixin:
     def _type_has_member(
         self: _TypeHelperHost, typ: HirType | None, member_name: str
     ) -> bool:
-        typ = self._canonical_type(typ)
+        typ = self._canonical_type(typ)  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
         if isinstance(typ, (HirRefType, HirCrefType, HirVrefType)):
-            return self._type_has_member(typ.inner, member_name)
+            return self._type_has_member(typ.inner, member_name)  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
         if isinstance(typ, HirPrimitiveType):
             if member_name == "__str__":
                 return True
-            return self._primitive_method_target(typ, member_name) is not False
-        protocol_name = self._protocol_type_name(typ)
-        if protocol_name in self._protocols:
-            return self._protocol_has_member(protocol_name, member_name)
-        if self._is_runtime_class_interface_type(typ):
-            target_key = self._protocol_runtime_key(typ)
-            methods = self._vref_class_interface_methods_for_target_name(
+            return self._primitive_method_target(typ, member_name) is not False  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
+        protocol_name = self._protocol_type_name(typ)  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
+        if protocol_name in self._protocols:  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
+            return self._protocol_has_member(protocol_name, member_name)  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
+        if self._is_runtime_class_interface_type(typ):  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
+            target_key = self._protocol_runtime_key(typ)  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
+            methods = self._vref_class_interface_methods_for_target_name(  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
                 target_key or protocol_name or ""
             )
             return any(
                 (method.source_name or method.name) == member_name for method in methods
             )
         if isinstance(typ, HirUnresolvedType):
-            return self._class_has_member(typ.name, member_name)
+            return self._class_has_member(typ.name, member_name)  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
         return False
 
     def _is_runtime_protocol_type(
         self: _TypeHelperHost, typ: HirType | None
     ) -> bool:
-        typ = self._canonical_type(typ)
-        return self._protocol_type_name(typ) in self._protocols
+        typ = self._canonical_type(typ)  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
+        return self._protocol_type_name(typ) in self._protocols  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
 
     def _protocol_type_name(
         self: _TypeHelperHost, typ: HirType | None
     ) -> str | None:
-        typ = self._canonical_type(typ)
+        typ = self._canonical_type(typ)  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
         if isinstance(typ, HirUnresolvedType):
             return typ.name
         if isinstance(typ, HirConstrainedProtocolType):
@@ -374,19 +374,19 @@ class MirTypeHelperMixin:
     def _protocol_runtime_key(
         self: _TypeHelperHost, typ: HirType | None
     ) -> str | None:
-        typ = self._canonical_type(typ)
+        typ = self._canonical_type(typ)  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
         if isinstance(typ, HirUnresolvedType):
             return typ.name
         if isinstance(typ, HirConstrainedProtocolType):
             parts = [
-                f"{name}_{self._protocol_type_key(associated_type)}"
+                f"{name}_{self._protocol_type_key(associated_type)}"  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
                 for name, associated_type in sorted(typ.associated_types.items())
             ]
             return typ.name + "__" + "__".join(parts)
         return None
 
     def _protocol_type_key(self: _TypeHelperHost, typ: HirType | None) -> str:
-        canonical = self._canonical_type(typ)
+        canonical = self._canonical_type(typ)  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
         if canonical is None:
             return "none"
         text = semantic_type_spelling(canonical)
@@ -405,13 +405,13 @@ class MirTypeHelperMixin:
     def _runtime_protocol_class_names(
         self: _TypeHelperHost, protocol_type: HirType | None
     ) -> list[str]:
-        protocol_name = self._protocol_type_name(protocol_type)
+        protocol_name = self._protocol_type_name(protocol_type)  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
         if protocol_name is None:
             return []
-        protocol = self._protocols.get(protocol_name)
+        protocol = self._protocols.get(protocol_name)  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
         if protocol is None:
             return []
-        key = self._protocol_runtime_key(protocol_type)
+        key = self._protocol_runtime_key(protocol_type)  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
         if key is not None and key != protocol_name:
             return list(protocol.runtime_class_names_by_key.get(key, []))
         return list(protocol.runtime_class_names)
@@ -419,46 +419,46 @@ class MirTypeHelperMixin:
     def _type_satisfies_runtime_protocol(
         self: _TypeHelperHost, actual: HirType | None, protocol_type: HirType
     ) -> bool:
-        actual = self._canonical_type(actual)
+        actual = self._canonical_type(actual)  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
         if isinstance(actual, (HirRefType, HirCrefType, HirVrefType)):
-            actual = self._canonical_type(actual.inner)
+            actual = self._canonical_type(actual.inner)  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
         if not isinstance(actual, HirUnresolvedType):
             return False
-        protocol_name = self._protocol_type_name(protocol_type)
+        protocol_name = self._protocol_type_name(protocol_type)  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
         if protocol_name is None:
             return False
         if actual.name == protocol_name:
             return True
-        protocol = self._protocols.get(protocol_name)
+        protocol = self._protocols.get(protocol_name)  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
         if protocol is None:
             return False
-        return actual.name in self._runtime_protocol_class_names(protocol_type)
+        return actual.name in self._runtime_protocol_class_names(protocol_type)  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
 
     def _is_runtime_class_interface_type(
         self: _TypeHelperHost, typ: HirType | None
     ) -> bool:
-        class_name = self._protocol_type_name(typ)
+        class_name = self._protocol_type_name(typ)  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
         if class_name is None:
             return False
-        cls = self._classes.get(class_name)
+        cls = self._classes.get(class_name)  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
         if cls is None:
             return False
-        return is_interface_only_class(cls, self._classes)
+        return is_interface_only_class(cls, self._classes)  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
 
     def _is_runtime_class_type(self: _TypeHelperHost, typ: HirType | None) -> bool:
-        class_name = self._protocol_type_name(typ)
-        return class_name in self._classes
+        class_name = self._protocol_type_name(typ)  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
+        return class_name in self._classes  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
 
     def _runtime_class_interface_class_names(
         self: _TypeHelperHost, interface_type: HirType | None
     ) -> list[str]:
-        class_name = self._protocol_type_name(interface_type)
+        class_name = self._protocol_type_name(interface_type)  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
         if class_name is None:
             return []
-        cls = self._classes.get(class_name)
+        cls = self._classes.get(class_name)  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
         if cls is None:
             return []
-        key = self._protocol_runtime_key(interface_type)
+        key = self._protocol_runtime_key(interface_type)  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
         if key is not None and key != class_name:
             return list(cls.runtime_class_names_by_key.get(key, []))
         return list(cls.runtime_class_names)
@@ -466,26 +466,26 @@ class MirTypeHelperMixin:
     def _type_satisfies_runtime_class_interface(
         self: _TypeHelperHost, actual: HirType | None, interface_type: HirType
     ) -> bool | None:
-        actual = self._canonical_type(actual)
+        actual = self._canonical_type(actual)  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
         if isinstance(actual, (HirRefType, HirCrefType, HirVrefType)):
-            actual = self._canonical_type(actual.inner)
+            actual = self._canonical_type(actual.inner)  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
         if not isinstance(actual, HirUnresolvedType):
             return False
-        class_name = self._protocol_type_name(interface_type)
-        if class_name not in self._classes:
+        class_name = self._protocol_type_name(interface_type)  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
+        if class_name not in self._classes:  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
             return None
-        if actual.name == class_name or self._is_subclass_name(actual.name, class_name):
-            return self._class_interface_explicit_bindings_match_actual(
+        if actual.name == class_name or self._is_subclass_name(actual.name, class_name):  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
+            return self._class_interface_explicit_bindings_match_actual(  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
                 actual.name, interface_type
             )
-        if not self._is_runtime_class_interface_type(interface_type):
+        if not self._is_runtime_class_interface_type(interface_type):  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
             return None
-        runtime_names = self._runtime_class_interface_class_names(interface_type)
+        runtime_names = self._runtime_class_interface_class_names(interface_type)  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
         if runtime_names:
             return actual.name in runtime_names
-        target_cls = self._classes.get(class_name)
+        target_cls = self._classes.get(class_name)  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
         if target_cls is not None:
-            surface = self._vref_class_interface_methods_for_target_name(class_name)
+            surface = self._vref_class_interface_methods_for_target_name(class_name)  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
             if surface:
                 return False
         return None
@@ -493,10 +493,10 @@ class MirTypeHelperMixin:
     def _class_interface_explicit_bindings_match_actual(
         self: _TypeHelperHost, actual_name: str, interface_type: HirType
     ) -> bool:
-        interface_type = cast(HirType, self._canonical_type(interface_type))
+        interface_type = cast(HirType, self._canonical_type(interface_type))  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
         if not isinstance(interface_type, HirConstrainedProtocolType):
             return True
-        actual_cls = self._classes.get(actual_name)
+        actual_cls = self._classes.get(actual_name)  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
         if actual_cls is None:
             return False
         actual_bindings = actual_cls.associated_type_bindings
@@ -505,8 +505,8 @@ class MirTypeHelperMixin:
             if actual is None:
                 return False
             if not semantic_types_equal(
-                self._canonical_type(actual),
-                self._canonical_type(required),
+                self._canonical_type(actual),  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
+                self._canonical_type(required),  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
             ):
                 return False
         return True
@@ -530,24 +530,24 @@ class MirTypeHelperMixin:
 
     def _runtime_type_id(self: _TypeHelperHost, typ: HirType | None) -> int:
         """Type id exposed by ``type(expr)`` for runtime wrapper types."""
-        typ = self._canonical_type(typ)
+        typ = self._canonical_type(typ)  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
         if isinstance(typ, (HirRefType, HirCrefType, HirVrefType)):
-            return self._type_id(self._canonical_type(typ.inner))
-        return self._type_id(typ)
+            return self._type_id(self._canonical_type(typ.inner))  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
+        return self._type_id(typ)  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
 
     def _variant_member_index(
         self: _TypeHelperHost, variant_type: HirVariantType, target_type: HirType
     ) -> int | None:
-        indexes = self._variant_member_indexes(variant_type, target_type)
+        indexes = self._variant_member_indexes(variant_type, target_type)  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
         return indexes[0] if indexes else None
 
     def _variant_member_indexes(
         self: _TypeHelperHost, variant_type: HirVariantType, target_type: HirType
     ) -> list[int]:
-        target_type = cast(HirType, self._canonical_type(target_type))
+        target_type = cast(HirType, self._canonical_type(target_type))  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
         indexes: list[int] = []
         for index, member in enumerate(variant_type.members):
-            if self._type_matches(member, target_type):
+            if self._type_matches(member, target_type):  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
                 indexes.append(index)
         return indexes
 
@@ -555,8 +555,8 @@ class MirTypeHelperMixin:
         self: _TypeHelperHost, left: HirType | None, right: HirType | None
     ) -> bool:
         return semantic_types_equal(
-            self._canonical_type(left),
-            self._canonical_type(right),
+            self._canonical_type(left),  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
+            self._canonical_type(right),  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
         )
 
     def _is_list_iterator_type(self: _TypeHelperHost, typ: HirType | None) -> bool:
@@ -573,13 +573,13 @@ class MirTypeHelperMixin:
         return typ.iterator_metadata
 
     def _list_iterator_value_type(self: _TypeHelperHost, typ: HirType) -> HirType:
-        inner = self._iterator_type_metadata(typ).inner
+        inner = self._iterator_type_metadata(typ).inner  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
         if inner is None:
             raise TypeError("list.iterator is missing its element type")
         return inner
 
     def _array_iterator_value_type(self: _TypeHelperHost, typ: HirType) -> HirType:
-        inner = self._iterator_type_metadata(typ).inner
+        inner = self._iterator_type_metadata(typ).inner  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
         if inner is None:
             raise TypeError("array.iterator is missing its element type")
         return inner
@@ -587,14 +587,14 @@ class MirTypeHelperMixin:
     def _array_iterator_array_type(
         self: _TypeHelperHost, typ: HirType
     ) -> HirArrayType:
-        inner = self._array_iterator_value_type(typ)
-        size = self._iterator_type_metadata(typ).array_size
+        inner = self._array_iterator_value_type(typ)  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
+        size = self._iterator_type_metadata(typ).array_size  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
         if size is None:
             raise TypeError("array.iterator is missing its array size")
         return HirArrayType(inner=inner, size=size)
 
     def _array_iterator_size(self: _TypeHelperHost, typ: HirType) -> int:
-        return self._array_size(self._array_iterator_array_type(typ))
+        return self._array_size(self._array_iterator_array_type(typ))  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
 
     def _is_dict_iterator_type(self: _TypeHelperHost, typ: HirType | None) -> bool:
         return isinstance(typ, HirUnresolvedType) and typ.name == "dict.iterator"
@@ -603,7 +603,7 @@ class MirTypeHelperMixin:
         return isinstance(typ, HirUnresolvedType) and typ.name == "set.iterator"
 
     def _is_hash_iterator_type(self: _TypeHelperHost, typ: HirType | None) -> bool:
-        return self._is_dict_iterator_type(typ) or self._is_set_iterator_type(typ)
+        return self._is_dict_iterator_type(typ) or self._is_set_iterator_type(typ)  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
 
     def _is_dict_view_iterator_type(
         self: _TypeHelperHost, typ: HirType | None
@@ -617,13 +617,13 @@ class MirTypeHelperMixin:
         return isinstance(typ, HirUnresolvedType) and typ.name == "tuple.iterator"
 
     def _dict_iterator_value_type(self: _TypeHelperHost, typ: HirType) -> HirType:
-        key = self._iterator_type_metadata(typ).key
+        key = self._iterator_type_metadata(typ).key  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
         if key is None:
             raise TypeError("dict.iterator is missing its key type")
         return key
 
     def _set_iterator_value_type(self: _TypeHelperHost, typ: HirType) -> HirType:
-        inner = self._iterator_type_metadata(typ).inner
+        inner = self._iterator_type_metadata(typ).inner  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
         if inner is None:
             raise TypeError("set.iterator is missing its element type")
         return inner
@@ -631,7 +631,7 @@ class MirTypeHelperMixin:
     def _dict_view_iterator_value_type(
         self: _TypeHelperHost, typ: HirType
     ) -> HirType:
-        metadata = self._iterator_type_metadata(typ)
+        metadata = self._iterator_type_metadata(typ)  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
         key = metadata.key
         value = metadata.value
         if key is None or value is None:
@@ -646,13 +646,13 @@ class MirTypeHelperMixin:
     def _tuple_iterator_tuple_type(
         self: _TypeHelperHost, typ: HirType
     ) -> HirTupleType:
-        elements = self._iterator_type_metadata(typ).elements
+        elements = self._iterator_type_metadata(typ).elements  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
         if elements is None:
             raise TypeError("tuple.iterator is missing its element types")
         return HirTupleType(elements=list(elements))
 
     def _tuple_iterator_value_type(self: _TypeHelperHost, typ: HirType) -> HirType:
-        value_type = self._iterator_type_metadata(typ).value_type
+        value_type = self._iterator_type_metadata(typ).value_type  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
         if value_type is None:
             raise TypeError("tuple.iterator is missing its value type")
         return value_type
@@ -664,7 +664,7 @@ class MirTypeHelperMixin:
     ) -> str | bool | None:
         if not isinstance(obj_type, HirPrimitiveType):
             return False
-        return self._grounding.primitive_method(obj_type.kind.name.lower(), method_name)
+        return self._grounding.primitive_method(obj_type.kind.name.lower(), method_name)  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
 
     def _primitive_binop_target(
         self: _TypeHelperHost,
@@ -672,7 +672,7 @@ class MirTypeHelperMixin:
         left_value: MirVar | None = None,
         right_value: MirVar | None = None,
     ) -> GroundedFunction | None:
-        method_name = self._get_operator_method(expr.op)
+        method_name = self._get_operator_method(expr.op)  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
         if method_name not in {
             "__add__",
             "__sub__",
@@ -693,17 +693,17 @@ class MirTypeHelperMixin:
             "__ge__",
         }:
             return None
-        left_type = self._primitive_type_name(expr.left.resolved_type)
-        right_type = self._primitive_type_name(expr.right.resolved_type)
+        left_type = self._primitive_type_name(expr.left.resolved_type)  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
+        right_type = self._primitive_type_name(expr.right.resolved_type)  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
         if left_type is None and left_value is not None:
-            left_type = self._primitive_type_name(mir_hir_type(left_value))
+            left_type = self._primitive_type_name(mir_hir_type(left_value))  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
         if right_type is None and right_value is not None:
-            right_type = self._primitive_type_name(mir_hir_type(right_value))
+            right_type = self._primitive_type_name(mir_hir_type(right_value))  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
         if left_type is None or right_type is None:
             return None
         if left_type == "str" or right_type == "str":
             return None
-        target = self._grounding.primitive_method_function(
+        target = self._grounding.primitive_method_function(  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
             left_type, method_name, (right_type,)
         )
         if target is False or target is None:
@@ -720,14 +720,14 @@ class MirTypeHelperMixin:
         }.get(expr.op)
         if method_name is None:
             return None
-        operand_type = self._primitive_type_name(expr.operand.resolved_type)
+        operand_type = self._primitive_type_name(expr.operand.resolved_type)  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
         if operand_type is None or operand_type == "str":
             return None
         if method_name == "__neg__" and operand_type == "bool":
             return None
         if method_name == "__invert__" and operand_type.startswith("float"):
             return None
-        target = self._grounding.primitive_method_function(
+        target = self._grounding.primitive_method_function(  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
             operand_type, method_name, ()
         )
         if target is False or target is None:
@@ -737,9 +737,9 @@ class MirTypeHelperMixin:
     def _primitive_type_name(
         self: _TypeHelperHost, typ: HirType | None
     ) -> str | None:
-        typ = self._canonical_type(typ)
+        typ = self._canonical_type(typ)  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
         if isinstance(typ, HirConstType):
-            typ = self._canonical_type(typ.inner)
+            typ = self._canonical_type(typ.inner)  # pyright: ignore[reportPrivateUsage]  # 窄 type-helper host contract
         if isinstance(typ, HirPrimitiveType):
             return typ.kind.name.lower()
         return None

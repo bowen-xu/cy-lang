@@ -71,6 +71,13 @@
   私有状态访问补充中文 contract 原因；全仓手写 Python `--scope all --strict` 达到 `1010 modules / 0 findings`。
 - 生成 ANTLR parser、registry 与 Unicode 数据仍按 manifest 排除，lexer wrapper 本身不再有规范例外。
 
+### 2026-10-06 PRE-002 type-helper static contract
+
+- `cyc/mir/type_helpers.py` 的 126 条 protected-use 诊断均对应既有 `_TypeHelperHost` 窄 contract，已逐处添加中文原因的
+  行级 `reportPrivateUsage` 例外；没有改变类型规范化、variant/iterator 判定、grounding 查询或 MIR ABI。
+- 目标 compileall、Ruff、BasedPyright `0/0/0`，MIR variant/EH/callable 精准回归 `368 passed / 31 subtests`；过滤生成代码后的
+  MIR protected-use 快照由 `1111` 降至 `985`。
+
 ### 2026-10-06 PRE-013 gate recheck
 
 - dependency audit `615 modules / 2370 edges / 0 SCC`、feature ownership audit `0 findings` 均通过。

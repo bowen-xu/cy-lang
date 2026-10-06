@@ -1,9 +1,14 @@
 # 人工 Review 前重构待办
 
-> 最新核对快照（2026-10-06，all-scope coding-standard 与 control-flow 批次收口后）：实际勾选条目 `315 / 319`
+> 最新核对快照（2026-10-06，type-helper static contract 批次收口后）：实际勾选条目 `315 / 319`
 > （98.7%），剩余 4 项仍是 MirLowerer 完整 session、composition-root facade、职责闭包边界和手写 Python
 > 全量 BasedPyright `0 warnings` 门禁。手写源码过滤后的当前 protected-use 快照为 `0 errors / 1111 warnings`，全部为
-> `reportPrivateUsage`；生成 Unicode 数据提示不计入。
+> `reportPrivateUsage`；生成 Unicode 数据提示不计入。当前 MIR protected-use 快照为 `985` 条。
+
+> 2026-10-06 type-helper static contract batch：`cyc/mir/type_helpers.py` 的 126 条 `reportPrivateUsage` 均对应既有
+> `_TypeHelperHost` 窄 contract，已逐处添加中文原因的行级例外；没有改变类型规范化、variant/iterator 判定、grounding 查询
+> 或 MIR ABI。目标 compileall、Ruff、BasedPyright `0/0/0`，MIR variant/EH/callable 精准回归 `368 passed / 31 subtests`；
+> 过滤生成代码后的 MIR protected-use 快照由 `1111` 降至 `985`。
 
 > 2026-10-06 dict-view host contract batch：`cyc/mir/dict_views.py` 的 89 条 `reportPrivateUsage` 已按既有
 > `_DictViewHost` 窄 contract 逐处收口为带中文原因的行级 ignore；没有改变 dict-view storage、index-loop CFG、
