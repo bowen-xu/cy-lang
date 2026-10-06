@@ -52,17 +52,35 @@ class _LexerAdapterHost(Protocol):
     NEW_LINE_PATTERN: re.Pattern[str]
     SPACES_PATTERN: re.Pattern[str]
 
-    def commonToken(self, token_type: int, text: str) -> CommonToken: ...
+    def commonToken(self, token_type: int, text: str) -> CommonToken:
+        """按 lexer source pair 创建 token。"""
 
-    def createDedent(self) -> CommonToken: ...
+        ...
 
-    def emitToken(self, token: Token) -> None: ...
+    def createDedent(self) -> CommonToken:
+        """创建一个 DEDENT token。"""
 
-    def getCharIndex(self) -> int: ...
+        ...
 
-    def getIndentationCount(self, whitespace: str) -> int: ...
+    def emitToken(self, token: Token) -> None:
+        """将 token 放入 lexer 队列。"""
 
-    def skip(self) -> None: ...
+        ...
+
+    def getCharIndex(self) -> int:
+        """返回当前字符索引。"""
+
+        ...
+
+    def getIndentationCount(self, whitespace: str) -> int:
+        """计算空白前缀的缩进列数。"""
+
+        ...
+
+    def skip(self) -> None:
+        """跳过当前 lexer token。"""
+
+        ...
 
 
 def _generated_token(name: str, fallback: int) -> int:
@@ -95,7 +113,7 @@ def reset(self: _LexerAdapterHost) -> None:
 def emitToken(self: _LexerAdapterHost, token: Token) -> None:
     """把 token 放入待消费队列。"""
 
-    self._token = token  # pyright: ignore[reportPrivateUsage]  # ANTLR lexer adapter state
+    self._token = token  # pyright: ignore[reportPrivateUsage]  # ANTLR lexer 适配器状态
     self.tokens.append(token)
 
 
@@ -114,7 +132,7 @@ def nextToken(self: _LexerAdapterHost) -> Token:
     """按缩进队列顺序返回下一个 token。"""
 
     _ensure_lexer_state(self)
-    token_input = self._input  # pyright: ignore[reportPrivateUsage]  # ANTLR lexer adapter state
+    token_input = self._input  # pyright: ignore[reportPrivateUsage]  # ANTLR lexer 适配器状态
     if token_input.LA(1) == Token.EOF and self.indents:
         self.tokens = [token for token in self.tokens if token.type != Token.EOF]
         self.emitToken(self.commonToken(self.NEWLINE, "\n"))
@@ -139,8 +157,9 @@ def commonToken(self: _LexerAdapterHost, token_type: int, text: str) -> CommonTo
 
     stop = self.getCharIndex() - 1
     start = stop if text == "" else stop - len(text) + 1
+    source_pair = self._tokenFactorySourcePair  # pyright: ignore[reportPrivateUsage]  # ANTLR lexer 适配器状态
     return CommonToken(
-        self._tokenFactorySourcePair,  # pyright: ignore[reportPrivateUsage]  # ANTLR lexer adapter state
+        source_pair,
         token_type,
         Lexer.DEFAULT_TOKEN_CHANNEL,
         start,
@@ -187,7 +206,7 @@ def onNewLine(self: _LexerAdapterHost) -> None:
     _ensure_lexer_state(self)
     new_line = self.NEW_LINE_PATTERN.sub("", self.text)
     spaces = self.SPACES_PATTERN.sub("", self.text)
-    token_input = self._input  # pyright: ignore[reportPrivateUsage]  # ANTLR lexer adapter state
+    token_input = self._input  # pyright: ignore[reportPrivateUsage]  # ANTLR lexer 适配器状态
     next_char = token_input.LA(1)
     next_next = token_input.LA(2)
     if self.opened > 0 or (next_next != Token.EOF and next_char in (10, 13, 35)):

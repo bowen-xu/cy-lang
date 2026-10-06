@@ -65,6 +65,12 @@
 - scope/overloader 与 source-inventory 回归 `131 passed / 2 subtests`，目标 compileall、Ruff、BasedPyright `0/0/0`；不改变
   narrowing、CFG 或 MIR ABI。
 
+### 2026-10-06 PRE-001 all-scope coding-standard closure
+
+- `cyc/grammar/definition/CyLexerBase.py` 已补齐 lexer adapter Protocol 的公共 docstring、收窄一处长行，并为 4 个 ANTLR
+  私有状态访问补充中文 contract 原因；全仓手写 Python `--scope all --strict` 达到 `1010 modules / 0 findings`。
+- 生成 ANTLR parser、registry 与 Unicode 数据仍按 manifest 排除，lexer wrapper 本身不再有规范例外。
+
 ### 2026-10-06 PRE-002 dict-view values host contract
 
 - `cyc/mir/dict_view_values.py` 的 19 条 protected-use 诊断均对应既有 `DictViewValueLoweringHost` 窄 contract，已逐处

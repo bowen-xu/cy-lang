@@ -51,6 +51,10 @@
 - 2026-10-06 control-flow variant narrowing follow-up：补齐 `isinstance` narrowing 与 variant-subset binding 的显式
   orchestrator 转口，修复移除 `ControlFlowLoweringMixin` 后暴露的内部 helper 缺口。scope/overloader 与 source-inventory 回归
   `131 passed / 2 subtests`，目标 compileall、Ruff、BasedPyright `0/0/0`；不改变 narrowing、CFG 或 MIR ABI。
+- 2026-10-06 all-scope coding-standard closure：`cyc/grammar/definition/CyLexerBase.py` 补齐 lexer adapter Protocol 的公共
+  docstring、收窄一处长行并为 4 个 ANTLR 私有状态访问补充中文 contract 原因；全仓手写 Python `--scope all --strict`
+  达到 `1010 modules / 0 findings`。生成 ANTLR parser、registry 与 Unicode 数据仍按 manifest 排除，lexer wrapper 本身不再
+  有规范例外。
 - 2026-10-06 dict-view values contract batch：`cyc/mir/dict_view_values.py` 的 19 条 `reportPrivateUsage` 已按窄
   host contract 逐处收口为行级 ignore；compileall、Ruff、BasedPyright 目标检查通过，MIR dependency/EH 精准回归
   `158 passed / 11 subtests`。手写源码过滤后的 BasedPyright warning 快照由 `1593` 降至 `1574`，仍未宣称全仓
