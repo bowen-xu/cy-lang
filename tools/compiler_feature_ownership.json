@@ -86,6 +86,7 @@
     ],
     "control_flow": [
       "cyc/hir/semantic_analysis/flow*.py",
+      "cyc/hir/semantic_analysis/loop_inference_orchestration.py",
       "cyc/hir/semantic_analysis/loops.py",
       "cyc/mir/control_flow.py",
       "cyc/mir/loops.py",

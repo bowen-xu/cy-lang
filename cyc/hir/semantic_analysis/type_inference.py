@@ -17,6 +17,7 @@ from cyc.hir.nodes import (
     HirCrefType,
     HirDictType,
     HirExpression,
+    HirFor,
     HirFunction,
     HirGenericClassConsExpr,
     HirGenericClassType,
@@ -61,7 +62,10 @@ from cyc.hir.semantic_analysis.function_inference_orchestration import (
     FunctionInferenceAnalyzer,
     FunctionInferenceHost,
 )
-from cyc.hir.semantic_analysis.loops import LoopInferenceMixin
+from cyc.hir.semantic_analysis.loop_inference_orchestration import (
+    LoopInferenceAnalyzer,
+    LoopInferenceHost,
+)
 from cyc.hir.semantic_analysis.match_flow import MatchFlowInferenceMixin
 from cyc.hir.semantic_analysis.module_inference import (
     ModuleInferenceOrchestrator,
@@ -111,7 +115,6 @@ class TypeInferrer(
     ExpressionInferenceMixin,
     FlowInferenceMixin,
     MatchFlowInferenceMixin,
-    LoopInferenceMixin,
     ProtocolInferenceMixin,
     StatementInferenceMixin,
     VariableInferenceMixin,
@@ -139,6 +142,7 @@ class TypeInferrer(
     _builtin_call_analyzer: BuiltinCallAnalyzer
     _class_inference_analyzer: ClassInferenceAnalyzer
     _function_inference_analyzer: FunctionInferenceAnalyzer
+    _loop_inference_analyzer: LoopInferenceAnalyzer
 
     def __init__(self) -> None:
         self._semantic_session = TypeInferenceSemanticSession(self)
@@ -154,6 +158,9 @@ class TypeInferrer(
         )
         self._function_inference_analyzer = FunctionInferenceAnalyzer(
             cast(FunctionInferenceHost, cast(object, self))
+        )
+        self._loop_inference_analyzer = LoopInferenceAnalyzer(
+            cast(LoopInferenceHost, cast(object, self))
         )
 
     @property
@@ -821,6 +828,126 @@ class TypeInferrer(
 
         return self._function_inference_analyzer.function_effective_return_type(func)
 
+    # Loop-inference host contract.  Iterable-family recognition and loop
+    # target metadata stay together in the analyzer; state and protocol
+    # queries cross the root only through these named adapters.
+    def loop_inference_state(self) -> TypeInferenceState:
+        """返回 loop inference 使用的函数级状态。"""
+
+        return self._state
+
+    def loop_inference_type_error_cls(self) -> type[Exception]:
+        """返回 loop inference 类型错误类。"""
+
+        return self._type_error_cls
+
+    def loop_inference_assigned(self) -> set[str]:
+        """返回 loop inference 的确定赋值集合。"""
+
+        return self._state.assigned
+
+    def loop_inference_replace_assigned(self, value: set[str]) -> None:
+        """替换 loop inference 的确定赋值集合。"""
+
+        self._state.assigned = value
+
+    def loop_inference_deleted_refs(self) -> set[str]:
+        """返回 loop inference 的 deleted-ref 集合。"""
+
+        return self._state.deleted_refs
+
+    def loop_inference_replace_deleted_refs(self, value: set[str]) -> None:
+        """替换 loop inference 的 deleted-ref 集合。"""
+
+        self._state.deleted_refs = value
+
+    def loop_inference_destructor_local_receivers(self) -> set[str]:
+        """返回局部构造器析构 receiver 集合。"""
+
+        return self._state.destructor_local_constructor_receivers
+
+    def loop_inference_replace_destructor_local_receivers(
+        self, value: set[str]
+    ) -> None:
+        """替换局部构造器析构 receiver 集合。"""
+
+        self._state.destructor_local_constructor_receivers = value
+
+    def loop_inference_destructor_self_receivers(self) -> set[str]:
+        """返回 self-ref 析构 receiver 集合。"""
+
+        return self._state.destructor_self_ref_receivers
+
+    def loop_inference_replace_destructor_self_receivers(
+        self, value: set[str]
+    ) -> None:
+        """替换 self-ref 析构 receiver 集合。"""
+
+        self._state.destructor_self_ref_receivers = value
+
+    def loop_inference_coerce_cref_rvalue(
+        self, expr: HirExpression, expected_type: HirType | None = None
+    ) -> HirExpression:
+        """为 loop inference 转换 cref rvalue。"""
+
+        return self._coerce_cref_rvalue(expr, expected_type)
+
+    def loop_inference_infer_expr(self, expr: HirExpression) -> None:
+        """为 loop inference 推断 iterable 表达式。"""
+
+        self._infer_expr(expr)
+
+    def loop_inference_infer_stmt(self, stmt: HirStatement) -> None:
+        """为 loop inference 推断 body 语句。"""
+
+        self._infer_stmt(stmt)
+
+    def loop_inference_mark_ref_reassigned(self, name: str) -> None:
+        """为 loop inference 标记 ref 重新赋值。"""
+
+        self._mark_ref_reassigned(name)
+
+    def loop_inference_sequence_protocol_methods(
+        self, typ: HirType
+    ) -> tuple[HirFunction, HirFunction] | None:
+        """为 loop inference 返回 sequence protocol 方法。"""
+
+        return self._sequence_protocol_methods(typ)
+
+    def loop_inference_iterator_protocol_methods(
+        self, typ: HirType
+    ) -> tuple[HirFunction, HirFunction] | None:
+        """为 loop inference 返回 iterator protocol 方法。"""
+
+        return self._iterator_protocol_methods(typ)
+
+    def loop_inference_sequence_item_type(self, return_type: HirType | None) -> HirType:
+        """为 loop inference 返回 sequence item 类型。"""
+
+        return self._sequence_item_type(return_type)
+
+    def loop_inference_tuple_iter_value_type(self, typ: HirTupleType) -> HirType:
+        """为 loop inference 返回 tuple iterator value 类型。"""
+
+        return self._tuple_iter_value_type(typ)
+
+    def loop_inference_resolve_type(self, typ: HirType | None) -> HirType | None:
+        """为 loop inference 解析 iterable 类型。"""
+
+        return self._type_check_analyzer.resolve_type(typ)
+
+    @override
+    def _infer_for_stmt(self, stmt: HirFor) -> None:
+        """兼容入口：委托 loop inference analyzer。"""
+
+        self._loop_inference_analyzer.infer_for_stmt(stmt)
+
+    @override
+    def _is_dict_view_type(self, typ: HirType | None) -> bool:
+        """兼容入口：委托 loop analyzer 判断 dict view。"""
+
+        return self._loop_inference_analyzer.is_dict_view_type(typ)
+
     def builtin_grounding(self) -> GroundingSpace:
         """返回 builtin call analyzer 使用的 grounding。"""
 
@@ -870,49 +997,49 @@ class TypeInferrer(
     def builtin_array_iterator_type(self, typ: HirArrayType) -> HirUnresolvedType:
         """返回 array iterator 类型。"""
 
-        return self._array_iterator_type(typ)
+        return self._loop_inference_analyzer.array_iterator_type(typ)
 
     def builtin_dict_iterator_type(self, typ: HirDictType) -> HirUnresolvedType:
         """返回 dict iterator 类型。"""
 
-        return self._dict_iterator_type(typ)
+        return self._loop_inference_analyzer.dict_iterator_type(typ)
 
     def builtin_dict_view_iterator_type(self, typ: HirUnresolvedType) -> HirUnresolvedType:
         """返回 dict-view iterator 类型。"""
 
-        return self._dict_view_iterator_type(typ)
+        return self._loop_inference_analyzer.dict_view_iterator_type(typ)
 
     def builtin_dict_view_type(
         self, typ: HirDictType, view_name: str
     ) -> HirUnresolvedType:
         """返回 dict view 类型。"""
 
-        return self._dict_view_type(typ, view_name)
+        return self._loop_inference_analyzer.dict_view_type(typ, view_name)
 
     def builtin_list_iterator_type(self, typ: HirListType) -> HirUnresolvedType:
         """返回 list iterator 类型。"""
 
-        return self._list_iterator_type(typ)
+        return self._loop_inference_analyzer.list_iterator_type(typ)
 
     def builtin_set_iterator_type(self, typ: HirSetType) -> HirUnresolvedType:
         """返回 set iterator 类型。"""
 
-        return self._set_iterator_type(typ)
+        return self._loop_inference_analyzer.set_iterator_type(typ)
 
     def builtin_tuple_iterator_type(self, typ: HirTupleType) -> HirUnresolvedType:
         """返回 tuple iterator 类型。"""
 
-        return self._tuple_iterator_type(typ)
+        return self._loop_inference_analyzer.tuple_iterator_type(typ)
 
     def builtin_is_dict_view_type(self, typ: HirType | None) -> bool:
         """判断类型是否为 dict view。"""
 
-        return self._is_dict_view_type(typ)
+        return self._loop_inference_analyzer.is_dict_view_type(typ)
 
     def builtin_is_supported_for_iterable_type(self, typ: HirType) -> bool:
         """判断类型是否支持 builtin iterable。"""
 
-        return self._is_supported_for_iterable_type(typ)
+        return self._loop_inference_analyzer.is_supported_for_iterable_type(typ)
 
     def builtin_iterator_protocol_methods(
         self, typ: HirType
@@ -1405,7 +1532,6 @@ class TypeInferrer(
 
         return self._semantic_session.class_assign_analyzer.assignment_target_type(target)
 
-    @override
     def _resolve_class_value_param_assign(self, func: HirFunction) -> None:
         """委托 session-owned class assignment analyzer 解析参数。"""
 

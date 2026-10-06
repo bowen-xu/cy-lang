@@ -4928,3 +4928,8 @@ interface-default 推断已由 `ClassInferenceAnalyzer`/`ClassInferenceHost` 组
 closed-return ABI 状态推断已由 `FunctionInferenceAnalyzer`/`FunctionInferenceHost` 组成独立职责闭包，root 不再直接继承
 `FunctionInferenceMixin`。目标 compileall、Ruff、BasedPyright 为 `0/0/0`，feature ownership audit 无发现；函数/泛型/调用/作用域精准回归
 `277 passed`。保持函数推断顺序、返回 ABI 与 HIR metadata 不变。
+
+2026-10-06 PRE-004 TypeInferrer loop-inference responsibility closure：for target、iterable family 与 iterator metadata 推断
+已由 `LoopInferenceAnalyzer`/`LoopInferenceHost` 组成独立职责闭包，root 不再直接继承 `LoopInferenceMixin`；membership 的
+dict-view 判断保留为显式 typed adapter。目标 compileall、Ruff、BasedPyright 为 `0/0/0`，feature ownership audit 无发现；sequence
+iterator integration `62 passed`，container/scope integration `366 passed`。保持 loop dispatch、cleanup 与 HIR metadata 不变。
