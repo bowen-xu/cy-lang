@@ -1,6 +1,6 @@
 # 人工 Review 前重构待办
 
-> 最新核对快照（2026-10-06，dict-view host contract 批次收口后）：实际勾选条目 `314 / 318`
+> 最新核对快照（2026-10-06，control-flow composition-root 批次收口后）：实际勾选条目 `315 / 319`
 > （98.7%），剩余 4 项仍是 MirLowerer 完整 session、composition-root facade、职责闭包边界和手写 Python
 > 全量 BasedPyright `0 warnings` 门禁。手写源码过滤后的当前 protected-use 快照为 `0 errors / 1111 warnings`，全部为
 > `reportPrivateUsage`；生成 Unicode 数据提示不计入。
@@ -731,6 +731,8 @@ composition-root 收口重新纳入待办；先以窄类型边界和结构门禁
 - [x] TypeFlow report universe 已改为沿入口 HIR 的已解析 import 图遍历，不再从混合编译缓存吸收不可达模块；共享 cache 隔离回归已补齐。（后续 TypeFlow 收敛已恢复）
 - [ ] `MirLowerer` 改为 lowering session/state + feature lowerer；cleanup、EH、callable 和 ownership 状态必须有单一 owner。
 - [x] `MirLoweringCollaborators` 已集中拥有 17 个 lowering orchestrator；`MirLowerer` 仅装配显式 host view 并保留兼容 dispatch alias，结构回归 `30 passed / 34 subtests`。
+- [x] `ControlFlowLoweringMixin` 已从 `MirLowerer` 直接继承链移除；if/match/while/break/continue 及静态条件 helper 由
+  `ControlFlowLoweringOrchestrator` 通过窄 host contract 调用，root 仅保留显式 dispatch wrapper；CFG/narrowing/cleanup 行为不变。
 - [x] `LvalueLoweringMixin` 已迁为 `LvalueLoweringOrchestrator`，并由 `MirLoweringCollaborators.lvalue` 作为唯一 owner；root 仅保留窄兼容 wrapper，地址、切片、subscript cleanup 与 ABI metadata 行为保持，结构/依赖回归 `20 passed / 11 subtests`。
 - [x] `MirLowerer` 的 imported-dependency externalization 已改为显式构造参数；编译主线不再跨对象写入私有字段，默认值与 split-object 行为保持不变。
 - [x] MIR function/exception lowering 的静态 host contract 已与真实 exception state、可空函数上下文和共享能力边界对齐；完整 lowerer session 拆分仍未完成。
