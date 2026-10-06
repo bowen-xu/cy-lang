@@ -79,6 +79,11 @@
 > variant/array/callable cleanup dispatch 和 active range context 未改写。目标 compileall、Ruff、BasedPyright 通过，cleanup/EH/
 > scope 精准回归 `165 passed / 14 subtests`；手写源码过滤后的 BasedPyright 快照由 `1352` 降至 `1309` 条 warning。
 
+> 2026-10-06 lifetime orchestration contract batch：`cyc/mir/lifetimes.py` 的 57 条 `reportPrivateUsage` 已按
+> `LifetimeLoweringHost` 窄 contract 收口；del/new、array/object placement、zero-cost constructor cleanup、payload rethrow、
+> constructor call 和 lifetime ownership/ABI 边界未改写。目标 compileall、Ruff、BasedPyright 通过，cleanup/EH/callable-storage
+> 精准回归 `352 passed / 15 subtests`；手写源码过滤后的 BasedPyright 快照由 `1309` 降至 `1252` 条 warning。
+
 > 2026-10-06 MIR loop call-result cleanup：为 array/list/tuple/hash/dict-view/sequence/iterator loop 中 18 个只依赖副作用
 > 的调用显式消费返回值，避免把 ABI helper 的返回契约误报为未使用；目标 Ruff、compileall 通过，MIR 精准回归
 > `30 passed / 44 subtests`。不改变循环 CFG、cleanup、payload ownership 或 ABI。

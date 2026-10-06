@@ -84,6 +84,14 @@
 - 目标 compileall、Ruff、BasedPyright 通过，cleanup/EH/scope 回归 `165 passed / 14 subtests`；手写源码过滤后的
   BasedPyright warnings 从 `1352` 降至 `1309`，剩余 warning 继续登记为 composition-root/session 库存。
 
+### 2026-10-06 PRE-002 lifetime orchestration host contract
+
+- `cyc/mir/lifetimes.py` 的 57 条 protected-use 诊断均对应 `LifetimeLoweringHost` 已声明的 del/new、array/object placement、
+  zero-cost constructor cleanup、payload rethrow、constructor call 和 current function/block 能力，已逐处添加带中文原因的
+  行级 `reportPrivateUsage` 例外；没有改变 lifetime ownership、cleanup ordering、zero-cost EH 或 ABI。
+- 目标 compileall、Ruff、BasedPyright 通过，cleanup/EH/callable-storage 回归 `352 passed / 15 subtests`；手写源码过滤后的
+  BasedPyright warnings 从 `1309` 降至 `1252`，剩余 warning 继续登记为 composition-root/session 库存。
+
 ### 2026-10-05 PRE-002 MIR exception lowering session state
 
 - `MirLoweringSession` 新增 session-owned `MirExceptionLoweringState`，统一拥有 exception binding slots、try/catch/finally、constructor cleanup、zero-cost catch 与 builtin throw helper 状态；`MirLoweringSessionFacade` 仅通过显式 property/setter 暴露兼容字段名。
