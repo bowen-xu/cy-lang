@@ -4907,3 +4907,9 @@ verifier/LLJIT/native provider 组合门禁。
 assignment/return 组合单测通过 `1378 passed / 73 subtests`；codegen EH、LLVM verifier、LLJIT/native C ABI 与 provider surface
 integration 通过 `145 passed / 174 subtests`；`PYTHONPATH=lljit/src python -m pytest -q lljit/tests` 通过 `242 passed`。这些
 结果关闭 PRE-013 的行为与边界验证；剩余未完成项仅为完整 composition-root 兼容 mixin 的职责名迁移。
+
+2026-10-06 PRE-004 TypeInferrer type-check responsibility closure：新增 `type_check_orchestration.py`，由
+`TypeCheckAnalyzer` 在显式 `TypeCheckHost` 上拥有 type resolution、assignability、runtime shape、callable ABI 与 generic
+class resolution 闭包；`TypeInferrer` 已移除 `TypeCheckSupportMixin` 直接 MRO，仅保留 typed adapter。结构回归 `65 passed /
+103 subtests`、ref/scope integration `513 passed`，目标 Ruff/compileall/BasedPyright 为 `0/0/0`；不改变类型推断顺序、
+异常诊断、callable specialization 或 ABI 行为。

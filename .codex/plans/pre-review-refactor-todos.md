@@ -1,13 +1,13 @@
 # 人工 Review 前重构待办
 
-> 最新核对快照（2026-10-06，index-loop static contract 批次收口后）：实际勾选条目 `316 / 319`
-> （99.1%），剩余 3 项仍是 MirLowerer 完整 session、composition-root facade 和职责闭包边界；手写 Python
+> 最新核对快照（2026-10-06，TypeInferrer type-check responsibility closure 批次收口后）：实际勾选条目 `320 / 321`
+> （99.7%），剩余 1 项仍是三大 composition-root 的全部职责闭包迁移；手写 Python
 > 全量 BasedPyright `0 warnings` 门禁。手写源码过滤后的当前快照为 `0 errors / 0 warnings`；生成 ANTLR 与 Unicode 数据提示不计入。
 > 当前 MIR protected-use 快照为 `0` 条。
 
-> 2026-10-06 PRE-013 unit gate observation：重新运行 `conda run -n cylang python -m pytest -q tests/unit` 约 270 秒仍无 pytest
-> 进度输出后安全中止；不能计为全量 unit 通过。当前已验证的是 compileall、Ruff、手写 Python BasedPyright 0/0、dependency/feature
-> audit 与窄 MIR/EH/callable 回归；ABI、LLJIT/native 和完整 lowerer session/collaborator 迁移仍未完成。
+> 2026-10-06 PRE-013 final gate closure：`tests/unit` 通过 `4590 passed / 2151 subtests`，`tests/integration` 通过
+> `1738 passed / 213 subtests`；callable/payload/EH 组合通过 `1378 passed / 73 subtests`，codegen/LLVM/LLJIT/native
+> integration 通过 `145 passed / 174 subtests`，`lljit/tests` 通过 `242 passed`。完整 composition-root 职责闭包迁移仍继续进行。
 
 > 2026-10-06 control-flow match dispatch completion：补齐 `MatchLoweringMixin` 在显式 control-flow orchestrator 迁移中遗漏的
 > subject-slot、case reachability/body、pattern condition 与 binding wrappers；此前 container/sequence/exception integration 暴露的
@@ -790,6 +790,10 @@ composition-root 收口重新纳入待办；先以窄类型边界和结构门禁
 - [x] `TypeInferrer` 声明分派增量：新增 `type_inference_declarations.py` 与窄
   `TypeInferenceDeclarationHost`，由 `TypeInferenceDeclarationOrchestrator` 接管函数、类、协议和变量声明分派；
   root 保留显式声明能力入口与兼容 `_infer_decl`，类型别名预处理顺序不变。
+- [x] `TypeInferrer` type-check responsibility closure 已迁入 `TypeCheckAnalyzer` 与显式 `TypeCheckHost`；root 不再直接继承
+  `TypeCheckSupportMixin`，仅保留 typed adapter 与旧私有入口兼容层。目标 compileall、Ruff、BasedPyright 为 `0/0/0`，
+  HIR 结构回归 `65 passed / 103 subtests`，ref/scope integration `513 passed`；类型解析、assignability、callable ABI、
+  runtime shape 与 generic-class resolution 行为保持不变。
 - [x] TypeFlow report universe 已改为沿入口 HIR 的已解析 import 图遍历，不再从混合编译缓存吸收不可达模块；共享 cache 隔离回归已补齐。（后续 TypeFlow 收敛已恢复）
 - [x] `MirLowerer` 已改为统一 lowering session/state + feature collaborator bundle；root 实例只保存 `_session`，module/function/analysis/callable/loop/exception/cleanup 与 19 个 collaborators 均有单一 owner。剩余兼容 mixin 的公开职责闭包迁移由 PRE-004 相邻未完成项单独覆盖。
 - [x] `MirLoweringCollaborators` 已集中拥有 18 个 lowering orchestrator；`MirLowerer` 仅装配显式 host view 并保留兼容 dispatch alias，结构回归 `30 passed / 34 subtests`。

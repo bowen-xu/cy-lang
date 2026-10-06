@@ -5313,3 +5313,8 @@ LLVM verifier、LLJIT/native provider 组合门禁仍待单独执行。
 `1378 passed / 73 subtests`；codegen/LLVM verifier/LLJIT/native provider integration 通过 `145 passed / 174 subtests`，
 lljit 子模块通过 `242 passed`。因此语法实现的行为、所有权和 native 边界证据已闭合；剩余记录项是 composition-root 的兼容
 mixin 迁移，不影响已验证的 grammar/HIR/MIR/LLVM 行为。
+
+2026-10-06 PRE-004 TypeInferrer type-check responsibility closure：类型解析、assignability、runtime shape、callable ABI 与
+generic class resolution 已由 `TypeCheckAnalyzer`/`TypeCheckHost` 组成独立职责闭包，root 不再直接继承 `TypeCheckSupportMixin`。
+结构回归 `65 passed / 103 subtests`，ref/scope integration `513 passed`，目标静态检查 `0/0/0`；该批保持 HIR 类型推断行为与
+后续 MIR/LLVM 边界不变。

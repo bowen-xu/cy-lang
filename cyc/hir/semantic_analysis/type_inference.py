@@ -2,7 +2,7 @@
 
 from abc import ABC
 from collections.abc import Sequence
-from typing import ClassVar, cast, override
+from typing import ClassVar, cast, overload, override
 
 from cyc.grounding.grounding_space import GroundingSpace
 from cyc.hir.candidate_outcomes import CandidateMismatch
@@ -17,12 +17,12 @@ from cyc.hir.nodes import (
     HirExpression,
     HirFunction,
     HirGenericClassConsExpr,
+    HirGenericClassType,
     HirGenericParam,
     HirModule,
     HirNewExpr,
     HirNode,
     HirParam,
-    HirPrimitiveType,
     HirProtocol,
     HirRaise,
     HirSubscript,
@@ -30,6 +30,7 @@ from cyc.hir.nodes import (
     HirType,
     HirTypeAlias,
     HirTypeObjectType,
+    HirUnresolvedType,
     HirVarDecl,
     HirVariantConsExpr,
     HirVariantType,
@@ -37,6 +38,9 @@ from cyc.hir.nodes import (
 )
 from cyc.hir.semantic_analysis.builtin_calls import BuiltinCallInferenceMixin
 from cyc.hir.semantic_analysis.call_expressions import CallExpressionInferenceMixin
+from cyc.hir.semantic_analysis.call_generic_classes import (
+    CallGenericClassResolutionMixin,
+)
 from cyc.hir.semantic_analysis.calls import CallInferenceMixin
 from cyc.hir.semantic_analysis.classes import ClassInferenceMixin
 from cyc.hir.semantic_analysis.expression_forms import ExpressionFormInferenceMixin
@@ -53,7 +57,10 @@ from cyc.hir.semantic_analysis.statements import StatementInferenceMixin
 from cyc.hir.semantic_analysis.type_alias_inference import (
     attach_type_alias_constructor_metadata,
 )
-from cyc.hir.semantic_analysis.type_checks import TypeCheckSupportMixin
+from cyc.hir.semantic_analysis.type_check_orchestration import (
+    TypeCheckAnalyzer,
+    TypeCheckHost,
+)
 from cyc.hir.semantic_analysis.type_inference_declarations import (
     TypeInferenceDeclarationOrchestrator,
 )
@@ -97,7 +104,6 @@ class TypeInferrer(
     ProtocolInferenceMixin,
     StatementInferenceMixin,
     VariableInferenceMixin,
-    TypeCheckSupportMixin,
     ABC,
 ):
     """Infers types for all expressions and validates type constraints.
@@ -118,10 +124,14 @@ class TypeInferrer(
 
     _COMPARE_RESULT: ClassVar[PrimitiveKind] = PrimitiveKind.BOOL
     _semantic_session: TypeInferenceSemanticSession
+    _type_check_analyzer: TypeCheckAnalyzer
 
     def __init__(self) -> None:
         self._semantic_session = TypeInferenceSemanticSession(self)
         self._type_error_cls: type[Exception] = TypeInferError
+        self._type_check_analyzer = TypeCheckAnalyzer(
+            cast(TypeCheckHost, cast(object, self))
+        )
 
     @property
     def _session(self) -> TypeInferenceSession:
@@ -245,14 +255,352 @@ class TypeInferrer(
 
         return self._type_error_cls
 
+    # Type-checking host contract.  These named adapters keep the type-check
+    # responsibility closure independent from the composition root while
+    # preserving the existing semantic collaborators' compatibility methods.
+    def type_check_classes(self) -> dict[str, HirClass]:
+        """返回当前模块的 class 索引。"""
+
+        return self._classes
+
+    def type_check_replace_classes(self, value: dict[str, HirClass]) -> None:
+        """替换当前模块的 class 索引。"""
+
+        self._module_session.classes = value
+
+    def type_check_class_aliases(self) -> dict[str, HirClass]:
+        """返回当前模块的 class alias 索引。"""
+
+        return self._class_aliases
+
+    def type_check_replace_class_aliases(self, value: dict[str, HirClass]) -> None:
+        """替换当前模块的 class alias 索引。"""
+
+        self._module_session.class_aliases = value
+
+    def type_check_type_aliases(self) -> dict[str, HirType]:
+        """返回当前模块的 type alias 索引。"""
+
+        return self._type_aliases
+
+    def type_check_replace_type_aliases(self, value: dict[str, HirType]) -> None:
+        """替换当前模块的 type alias 索引。"""
+
+        self._module_session.type_aliases = value
+
+    def type_check_resolving_type_aliases(self) -> set[str]:
+        """返回当前正在解析的 alias 名称集合。"""
+
+        return self._resolving_type_aliases
+
+    def type_check_replace_resolving_type_aliases(self, value: set[str]) -> None:
+        """替换当前正在解析的 alias 名称集合。"""
+
+        self._module_session.resolving_type_aliases = value
+
+    def type_check_mono_instances(self) -> list[HirFunction]:
+        """返回待追加的单态化函数列表。"""
+
+        return self._mono_instances
+
+    def type_check_replace_mono_instances(self, value: list[HirFunction]) -> None:
+        """替换 session-owned 单态化函数列表。"""
+
+        self._state.mono_instances = value
+
+    def type_check_error_cls(self) -> type[Exception]:
+        """返回类型检查失败时使用的异常类。"""
+
+        return self._type_error_cls
+
+    def type_check_ensure_class_interface_can_be_runtime_vref(
+        self, interface_type: HirType
+    ) -> None:
+        """校验 class interface 是否可用于运行时 vref。"""
+
+        self._ensure_class_interface_can_be_runtime_vref(interface_type)
+
+    def type_check_ensure_protocol_can_be_runtime_vref(
+        self, protocol_type: HirType
+    ) -> None:
+        """校验 protocol 是否可用于运行时 vref。"""
+
+        self._ensure_protocol_can_be_runtime_vref(protocol_type)
+
+    def type_check_is_class_interface_type(self, typ: HirType | None) -> bool:
+        """判断类型是否为 class interface。"""
+
+        return self._is_class_interface_type(typ)
+
+    def type_check_normalize_class_interface_target_type(
+        self, typ: HirType
+    ) -> HirType:
+        """规范化 class interface 目标类型。"""
+
+        return self._normalize_class_interface_target_type(typ)
+
+    def type_check_infer_class(self, cls: HirClass) -> None:
+        """推断类型检查需要的 class。"""
+
+        self._infer_class(cls)
+
+    def type_check_class_hard_requirement_methods_for_type(
+        self, interface_type: HirType
+    ) -> list[HirFunction]:
+        """返回 hard protocol 的要求方法。"""
+
+        return self._class_hard_requirement_methods_for_type(interface_type)
+
+    def type_check_class_static_interface_methods_for_type(
+        self, interface_type: HirType
+    ) -> list[HirFunction]:
+        """返回静态 interface 的要求方法。"""
+
+        return self._class_static_interface_methods_for_type(interface_type)
+
+    def type_check_class_concrete_method_for_requirement(
+        self, cls: HirClass, requirement: HirFunction
+    ) -> HirFunction | None:
+        """查找 class 对 interface requirement 的具体实现。"""
+
+        return self._class_concrete_method_for_requirement(cls, requirement)
+
+    def type_check_class_interface_type_name(self, typ: HirType | None) -> str | None:
+        """返回 interface 类型名称。"""
+
+        return self._class_interface_type_name(typ)
+
+    def type_check_class_interface_target_has_surface(
+        self, interface_type: HirType
+    ) -> bool:
+        """判断 class interface 是否有可检查的 method surface。"""
+
+        return self._class_interface_target_has_surface(interface_type)
+
+    def type_check_class_satisfies_class_interface(
+        self, actual_type: HirType, interface_type: HirType
+    ) -> bool | None:
+        """判断实际 class 是否满足 class interface。"""
+
+        return self._class_satisfies_class_interface(actual_type, interface_type)
+
+    def type_check_class_satisfies_protocol(
+        self, cls_type: HirUnresolvedType, protocol_type: HirType
+    ) -> bool:
+        """判断 class 是否满足 protocol。"""
+
+        return self._class_satisfies_protocol(cls_type, protocol_type)
+
+    def type_check_is_protocol_type(self, typ: HirType) -> bool:
+        """判断类型是否为 protocol。"""
+
+        return self._is_protocol_type(typ)
+
+    def type_check_kind_name(self, typ: HirType) -> str:
+        """返回类型的诊断名称。"""
+
+        return self._kind_name(typ)
+
+    def type_check_select_variant_member(
+        self, variant_type: HirVariantType, value_type: HirType
+    ) -> int | None:
+        """选择 variant 中与值类型匹配的成员。"""
+
+        return self._select_variant_member(variant_type, value_type)
+
+    def type_check_variant_target_type(self, typ: HirType) -> HirVariantType:
+        """规范化 variant 目标类型。"""
+
+        return self._variant_target_type(typ)
+
+    def type_check_callable_params(
+        self, func: HirFunction, *, param_offset: int = 0
+    ) -> list[HirParam]:
+        """返回 callable 的有效参数列表。"""
+
+        return self._callable_params(func, param_offset=param_offset)
+
+    def type_check_ensure_function_inferred(self, func: HirFunction) -> None:
+        """确保 callable 特化前函数已完成推断。"""
+
+        self._ensure_function_inferred(func)
+
+    def type_check_clear_inferred_function(self, func: HirFunction) -> None:
+        """清除特化函数的推断标记。"""
+
+        self._clear_inferred_function(func)
+
+    def type_check_type_key(self, typ: HirType | None) -> str:
+        """生成稳定的类型 specialization key。"""
+
+        return self._type_key(typ)
+
+    def type_check_resolve_generic_class_type(
+        self, typ: HirGenericClassType
+    ) -> HirUnresolvedType:
+        """为 type-check analyzer 提供 generic class 类型解析。"""
+
+        return CallGenericClassResolutionMixin._resolve_generic_class_type(self, typ)
+
+    @overload
+    def _resolve_type(self, typ: HirType) -> HirType: ...
+
+    @overload
+    def _resolve_type(self, typ: None) -> None: ...
+
+    @override
+    def _resolve_type(self, typ: HirType | None) -> HirType | None:
+        """兼容入口：委托 type-check analyzer 解析类型。"""
+
+        return self._type_check_analyzer.resolve_type(typ)
+
+    @override
+    def _check_assignable(  # pyright: ignore[reportIncompatibleMethodOverride]  # Flow contract 将该入口声明为 callable 属性
+        self, declared: HirType, inferred: HirType
+    ) -> None:
+        """兼容入口：委托 type-check analyzer 检查赋值性。"""
+
+        self._type_check_analyzer.check_assignable(declared, inferred)
+
+    @override
+    def _check_explicit_numeric_conversion_assignable(
+        self, declared: HirType, inferred: HirType
+    ) -> None:
+        """兼容入口：委托显式数值转换检查。"""
+
+        self._type_check_analyzer.check_explicit_numeric_conversion_assignable(
+            declared, inferred
+        )
+
+    @override
+    def _check_callable_param_compatible(
+        self, declared: HirType, inferred: HirType
+    ) -> None:
+        """兼容入口：委托 callable 参数赋值检查。"""
+
+        self._type_check_analyzer.check_callable_param_compatible(declared, inferred)
+
+    @override
+    def _check_callable_argument_assignable(
+        self, parameter_type: HirType, argument_type: HirType
+    ) -> None:
+        """兼容入口：委托 callable 参数方向检查。"""
+
+        self._type_check_analyzer.check_callable_argument_assignable(
+            parameter_type, argument_type
+        )
+
+    @override
+    def _check_hashable_runtime_type(self, t: HirType, role: str) -> None:
+        """兼容入口：委托运行时 hashable 检查。"""
+
+        self._type_check_analyzer.check_hashable_runtime_type(t, role)
+
+    @override
+    def _type_object_static_interface_assignable(
+        self, declared_inner: HirType, inferred_inner: HirType
+    ) -> bool:
+        """兼容入口：委托静态 interface 类型对象检查。"""
+
+        return self._type_check_analyzer.type_object_static_interface_assignable(
+            declared_inner, inferred_inner
+        )
+
+    @override
+    def _check_function_value_runtime_escape(
+        self,
+        declared: HirType,
+        value: HirExpression,
+        *,
+        context: str = "assignment",
+    ) -> None:
+        """兼容入口：委托 callable runtime escape 检查。"""
+
+        self._type_check_analyzer.check_function_value_runtime_escape(
+            declared, value, context=context
+        )
+
+    @override
+    def _is_subclass(self, cls_name: str, base_name: str) -> bool:
+        """兼容入口：委托 nominal subclass 检查。"""
+
+        return self._type_check_analyzer.is_subclass(cls_name, base_name)
+
+    @override
+    def _is_numeric_primitive_type(self, typ: HirType | None) -> bool:
+        """兼容入口：委托 numeric primitive 判断。"""
+
+        return self._type_check_analyzer.is_numeric_primitive_type(typ)
+
+    @override
+    def _is_slice_type(self, typ: HirType | None) -> bool:
+        """兼容入口：委托 slice 类型判断。"""
+
+        return self._type_check_analyzer.is_slice_type(typ)
+
+    @override
+    def _resolve_array_size(self, size: object) -> int | str | None:
+        """兼容入口：委托固定数组长度解析。"""
+
+        return self._type_check_analyzer.resolve_array_size(size)
+
+    @override
+    def _resolve_generic_class_type(self, typ: HirGenericClassType) -> HirUnresolvedType:
+        """兼容入口：委托泛型 class 类型解析。"""
+
+        return self._type_check_analyzer.resolve_generic_class_type(typ)
+
+    @override
+    def _callable_runtime_param_type(self, param_type: HirType) -> HirType:
+        """兼容入口：委托 callable runtime 参数类型解析。"""
+
+        return self._type_check_analyzer.callable_runtime_param_type(param_type)
+
+    @override
+    def _callable_duck_instance(
+        self, target: HirFunction, concrete_types: dict[str, HirType]
+    ) -> HirFunction:
+        """兼容入口：委托 duck callable 特化。"""
+
+        return self._type_check_analyzer.callable_duck_instance(target, concrete_types)
+
+    @override
+    def _callable_union_instance(
+        self, target: HirFunction, concrete_types: dict[int, HirType]
+    ) -> HirFunction:
+        """兼容入口：委托 union callable 特化。"""
+
+        return self._type_check_analyzer.callable_union_instance(target, concrete_types)
+
+    @override
+    def _prepare_callable_union_dispatch(
+        self, declared: HirType, target: HirFunction
+    ) -> None:
+        """兼容入口：委托 callable union dispatch 准备。"""
+
+        self._type_check_analyzer.prepare_callable_union_dispatch(declared, target)
+
+    @override
+    def _specialize_function_value_for_callable_type(
+        self, target: HirFunction, declared: HirType
+    ) -> HirFunction:
+        """兼容入口：委托 function value 特化。"""
+
+        return self._type_check_analyzer.specialize_function_value_for_callable_type(
+            target, declared
+        )
+
+    @override
+    def _function_value_target(self, value: HirExpression) -> HirFunction | None:
+        """兼容入口：委托 function value 目标解析。"""
+
+        return self._type_check_analyzer.function_value_target(value)
+
     @override
     def _is_none_type(self, typ: HirType) -> bool:
         """保留统一的 None 类型判断入口，消除多宿主签名歧义。"""
 
-        resolved = cast(HirType | None, self._resolve_type(typ))
-        return isinstance(resolved, HirPrimitiveType) and (
-            resolved.kind == PrimitiveKind.NONETYPE
-        )
+        return self._type_check_analyzer.is_none_type(typ)
 
     @property
     def cref_classes(self) -> dict[str, HirClass]:
@@ -1143,7 +1491,7 @@ class TypeInferrer(
     def _resolve_required_type(self, typ: HirType) -> HirType:
         """解析语义阶段已经确认非空的类型节点。"""
 
-        resolved = cast(HirType | None, self._resolve_type(typ))
+        resolved = self._type_check_analyzer.resolve_type(typ)
         if resolved is None:
             raise TypeError("required HIR type resolved to None")
         return resolved

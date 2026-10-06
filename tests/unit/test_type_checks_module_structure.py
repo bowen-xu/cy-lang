@@ -10,7 +10,9 @@ from typing import Final, cast
 from cyc.hir.callable_dispatch import CallableUnionDispatch
 from cyc.hir.nodes import HirClass, HirFunction, HirPrimitiveType, PrimitiveKind
 from cyc.hir.semantic_analysis.type_check_host import TypeCheckMixinBase
+from cyc.hir.semantic_analysis.type_check_orchestration import TypeCheckAnalyzer
 from cyc.hir.semantic_analysis.type_checks import TypeCheckSupportMixin
+from cyc.hir.semantic_analysis.type_inference import TypeInferrer
 from tools.compiler_dependency_audit import audit_compiler_dependencies
 from tools.python_coding_standard_audit import audit_python_coding_standard
 
@@ -21,6 +23,7 @@ _PACKAGE: Final[str] = "cyc.hir.semantic_analysis"
 _ROOT: Final[Path] = Path(__file__).resolve().parents[2]
 _FACADE: Final[str] = f"{_PACKAGE}.type_checks"
 _HOST: Final[str] = f"{_PACKAGE}.type_check_host"
+_ORCHESTRATOR: Final[str] = f"{_PACKAGE}.type_check_orchestration"
 _CONTRACT: Final[str] = "cyc.hir.callable_dispatch"
 _FRAGMENTS: Final[tuple[str, ...]] = (
     f"{_PACKAGE}.type_resolution_support",
@@ -49,7 +52,9 @@ _LEGACY_METADATA: Final[frozenset[str]] = frozenset(
         "_" + "is_hard_protocol",
     }
 )
-_FAMILY: Final[frozenset[str]] = frozenset({_FACADE, _HOST, _CONTRACT, *_FRAGMENTS})
+_FAMILY: Final[frozenset[str]] = frozenset(
+    {_FACADE, _HOST, _ORCHESTRATOR, _CONTRACT, *_FRAGMENTS}
+)
 
 
 def _module_path(module: str, *, suffix: str = ".py") -> Path:
@@ -160,6 +165,23 @@ class TypeChecksModuleStructureTests(unittest.TestCase):
             ("TypeCheckMixinBase",),
             _exported_names(_tree(_HOST, suffix=".pyi")),
         )
+
+    def test_type_inferrer_uses_explicit_type_check_collaborator(self) -> None:
+        """TypeInferrer 不得再直接承载 type-check mixin MRO。"""
+        self.assertNotIn(TypeCheckSupportMixin, TypeInferrer.__mro__)
+        self.assertEqual(
+            "TypeCheckAnalyzer",
+            TypeCheckAnalyzer.__name__,
+        )
+        root_tree = _tree(f"{_PACKAGE}.type_inference")
+        base_names = {
+            base.id
+            for statement in root_tree.body
+            if isinstance(statement, ast.ClassDef) and statement.name == "TypeInferrer"
+            for base in statement.bases
+            if isinstance(base, ast.Name)
+        }
+        self.assertNotIn("TypeCheckSupportMixin", base_names)
 
     def test_fragments_have_no_dynamic_probes_any_or_suppression(self) -> None:
         """职责模块不得恢复动态字段探测、``Any`` 或检查抑制。"""
