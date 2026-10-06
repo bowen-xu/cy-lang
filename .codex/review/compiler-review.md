@@ -27,6 +27,11 @@
   `reportPrivateUsage` 已按 `AssignmentLoweringHost` 窄 contract 收口；覆盖写入前 variant/tuple/array/container/callable
   析构的指令、ownership metadata 和 cleanup 顺序不变。compileall、Ruff、BasedPyright 目标检查通过，assignment/cleanup/
   container 结构回归 `20 passed / 30 subtests`；手写源码过滤后的 warning 快照由 `1553` 降至 `1530`。
+- 2026-10-06 lifetime array allocation contract batch：`cyc/mir/lifetime_array_allocations.py` 的 26 条
+  `reportPrivateUsage` 已按 `LifetimeArrayAllocationHost` 窄 contract 收口；array/placement allocation、zero-cost default
+  constructor、callable-storage metadata 和 element address 生成不变。目标 compileall、Ruff、BasedPyright 通过；MIR lower
+  structure `15 passed / 11 subtests`、callable-storage `202 passed / 3 subtests`。手写源码过滤后的 warning 快照由 `1530`
+  降至 `1504`；`test_codegen_eh.py` 长时间无输出后中止，仍未形成 codegen EH 全量证据。
 - MIR exception lowering state 已迁入 `MirLoweringSession.exception`，由 `MirExceptionLoweringState` 单一拥有；`MirLoweringSessionFacade` 与独立 EH probe 保留显式 property 兼容入口，host `.pyi`/Protocol 不再重复声明可变字段。目标 compileall、Ruff、BasedPyright 均为 `0 errors / 0 warnings / 0 notes`，MIR/EH 相关单测 `201 passed / 84 subtests`，exception integration `288 passed / 39 subtests`。本批次不改变 raise/catch/finally、zero-cost EH、payload ownership、cleanup 或 ABI；完整 MirLowerer collaborator 迁移和 PRE-013 全量门禁仍未完成。
 - `cyc/mir/cleanup_scope_stack.py` 的 session-owned cleanup-range property 写回已限定为单行 contract ignore，`basedpyright cyc/mir` 的真实 error 清零（当前仅剩既有 warning 库存）；MIR EH 与 exception integration 继续保持全绿。
 - `externalize_imported_dependencies` 已迁入 `MirLoweringSession`，`MirLowerer` 仅通过 property 读写；variant standalone probe 以独立 property 保留默认兼容值，避免 root 与 feature fragment 共享普通可变字段。目标 compileall、Ruff、BasedPyright `0/0/0`，MIR EH/variant/capability 回归 `153 passed / 17 subtests`。

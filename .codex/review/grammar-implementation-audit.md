@@ -25,6 +25,15 @@
 - 目标 compileall、Ruff、BasedPyright 通过，assignment/cleanup/container 结构回归 `20 passed / 30 subtests`；手写源码
   过滤后的 BasedPyright warnings 从 `1553` 降至 `1530`，剩余 warning 继续登记为 composition-root/session 库存。
 
+### 2026-10-06 PRE-002 lifetime array allocation host contract
+
+- `cyc/mir/lifetime_array_allocations.py` 的 26 条 protected-use 诊断均对应 `LifetimeArrayAllocationHost` 已声明的
+  allocation、placement、zero-cost constructor、callable metadata 和 current block 能力，已逐处添加带中文原因的行级
+  `reportPrivateUsage` 例外；没有改变 array allocation、placement construction、element address、ownership 或 ABI。
+- 目标 compileall、Ruff、BasedPyright 通过；`test_mir_lower_dependencies.py` 为 `15 passed / 11 subtests`，callable-storage
+  回归 `202 passed / 3 subtests`。手写源码过滤后的 BasedPyright warnings 从 `1530` 降至 `1504`；`test_codegen_eh.py`
+  超过 120 秒无输出后中止，仍记录为未验证。
+
 ### 2026-10-05 PRE-002 MIR exception lowering session state
 
 - `MirLoweringSession` 新增 session-owned `MirExceptionLoweringState`，统一拥有 exception binding slots、try/catch/finally、constructor cleanup、zero-cost catch 与 builtin throw helper 状态；`MirLoweringSessionFacade` 仅通过显式 property/setter 暴露兼容字段名。
