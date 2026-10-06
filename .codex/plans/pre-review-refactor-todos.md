@@ -1,6 +1,6 @@
 # 人工 Review 前重构待办
 
-> 最新核对快照（2026-10-06，control-flow composition-root 批次收口后）：实际勾选条目 `315 / 319`
+> 最新核对快照（2026-10-06，all-scope coding-standard 与 control-flow 批次收口后）：实际勾选条目 `315 / 319`
 > （98.7%），剩余 4 项仍是 MirLowerer 完整 session、composition-root facade、职责闭包边界和手写 Python
 > 全量 BasedPyright `0 warnings` 门禁。手写源码过滤后的当前 protected-use 快照为 `0 errors / 1111 warnings`，全部为
 > `reportPrivateUsage`；生成 Unicode 数据提示不计入。
@@ -34,6 +34,10 @@
 > docstring、收窄一处长行并为 4 个 ANTLR 私有状态访问补充中文 contract 原因；全仓手写 Python `--scope all --strict`
 > 达到 `1010 modules / 0 findings`。生成 ANTLR parser、registry 与 Unicode 数据仍按 manifest 排除，lexer wrapper 本身不再
 > 有规范例外。
+
+> 2026-10-06 PRE-013 gate recheck：dependency audit `615 modules / 2370 edges / 0 SCC`、feature ownership audit `0 findings`
+> 均通过；全量 `tests/unit` 单进程运行约 5 分钟无任何进度输出后中止，不能计为全量 unit 通过。已通过的窄回归和已有正确
+> Python 3.14 integration/ABI/LLJIT 证据继续保留，但本轮最终 PRE-013 全量证明仍未关闭。
 
 > 2026-10-06 array iterator host contract batch：`cyc/mir/array_iterator_loops.py` 的 52 条
 > `reportPrivateUsage` 已按既有 array-iterator host contract 逐处收口为带中文原因的行级 ignore；array iterator CFG、
