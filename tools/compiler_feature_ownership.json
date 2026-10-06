@@ -2,11 +2,12 @@
   "schema_version": 1,
   "composition_roots": [
     "cyc.hir.semantic_analysis.type_inference",
+    "cyc.hir.semantic_analysis.calls",
+    "cyc.hir.semantic_analysis.call_inference_orchestration",
     "cyc.mir.lower",
     "cyc.codegen.llvm_gen",
     "cyc.codegen.types",
     "cyc.codegen.inline_builtins",
-    "cyc.hir.semantic_analysis.calls",
     "cyc.hir.semantic_analysis.expressions",
     "cyc.mir.expression_calls",
     "cyc.mir.expression_constructors",

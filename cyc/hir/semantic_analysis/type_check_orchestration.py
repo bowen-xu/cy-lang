@@ -420,6 +420,21 @@ class TypeCheckAnalyzer(TypeCheckSupportMixin):
             declared, value, context=context
         )
 
+    def class_interface_target_has_surface(self, interface_type: HirType) -> bool:
+        """判断 class interface 是否具有可用 surface。"""
+
+        return self._class_interface_target_has_surface(interface_type)
+
+    def clear_inferred_function(self, func: HirFunction) -> None:
+        """清理单态化函数的推断状态。"""
+
+        self._clear_inferred_function(func)
+
+    def type_key(self, typ: HirType | None) -> str:
+        """返回用于函数特化命名的稳定类型键。"""
+
+        return self._type_key(typ)
+
     def is_subclass(self, cls_name: str, base_name: str) -> bool:
         """判断 nominal class 继承关系。"""
 

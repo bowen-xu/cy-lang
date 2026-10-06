@@ -1,6 +1,6 @@
 # 人工 Review 前重构待办
 
-> 最新核对快照（2026-10-06，TypeInferrer variable-inference responsibility closure 批次收口后）：实际勾选条目 `326 / 327`
+> 最新核对快照（2026-10-06，TypeInferrer call-inference responsibility closure 批次收口后）：实际勾选条目 `327 / 328`
 > （99.7%），剩余 1 项仍是三大 composition-root 的全部职责闭包迁移；手写 Python
 > 全量 BasedPyright `0 warnings` 门禁。手写源码过滤后的当前快照为 `0 errors / 0 warnings`；生成 ANTLR 与 Unicode 数据提示不计入。
 > 当前 MIR protected-use 快照为 `0` 条。
@@ -34,6 +34,13 @@
 > coercion、type-alias metadata 与 destructor receiver 分析闭包；`TypeInferrer` 已移除 `VariableInferenceMixin` 直接 MRO，保留
 > typed declaration/ref adapters。目标 compileall、Ruff、BasedPyright 为 `0/0/0`，feature ownership audit 无发现；声明/function-context/
 > scope/class-assign/ref-model 精准回归 `556 passed`，不改变 storage ownership、cleanup 或 HIR metadata。
+
+> 2026-10-06 PRE-004 TypeInferrer call-inference responsibility closure：新增
+> `call_inference_orchestration.py`，由 `CallInferenceAnalyzer` 在显式 `CallInferenceHost` 上拥有名称/模块调用解析、参数补全与
+> coercion、runtime keyword unpack、generic duck/union/varargs/kwargs/class-constraint specialization 以及函数实例状态闭包；
+> `TypeInferrer` 已移除 `CallInferenceMixin` 直接 MRO，保留 typed call/generic adapters。目标 compileall、Ruff、BasedPyright 为
+> `0/0/0`，feature ownership audit 为 `0 findings`，调用/函数/泛型/作用域/class-assign 精准回归 `278 passed`，不改变调用解析顺序、
+> generic specialization、payload/ownership 或 HIR ABI。
 
 > 2026-10-06 PRE-013 final gate closure：`tests/unit` 通过 `4590 passed / 2151 subtests`，`tests/integration` 通过
 > `1738 passed / 213 subtests`；callable/payload/EH 组合通过 `1378 passed / 73 subtests`，codegen/LLVM/LLJIT/native
@@ -844,6 +851,9 @@ composition-root 收口重新纳入待办；先以窄类型边界和结构门禁
 - [x] `TypeInferrer` variable-inference responsibility closure 已迁入 `VariableInferenceAnalyzer` 与显式 `VariableInferenceHost`；root 不再直接继承
   `VariableInferenceMixin`，只保留 variable declaration、storage/ref 与 class-assignment 的 typed adapter。目标 compileall、Ruff、BasedPyright 为
   `0/0/0`，声明/function-context/scope/class-assign/ref-model 精准回归 `556 passed`；storage ownership、cleanup 与 HIR metadata 行为保持不变。
+- [x] `TypeInferrer` call-inference responsibility closure 已迁入 `CallInferenceAnalyzer` 与显式 `CallInferenceHost`；root 不再直接继承
+  `CallInferenceMixin`，仅保留 call/generic 的 typed adapter。compileall、Ruff、BasedPyright `0/0/0`，feature ownership `0 findings`，
+  调用/函数/泛型/作用域/class-assign 精准回归 `278 passed`；调用解析、参数 coercion、generic specialization、payload ownership 与 HIR ABI 行为保持不变。
 - [x] TypeFlow report universe 已改为沿入口 HIR 的已解析 import 图遍历，不再从混合编译缓存吸收不可达模块；共享 cache 隔离回归已补齐。（后续 TypeFlow 收敛已恢复）
 - [x] `MirLowerer` 已改为统一 lowering session/state + feature collaborator bundle；root 实例只保存 `_session`，module/function/analysis/callable/loop/exception/cleanup 与 19 个 collaborators 均有单一 owner。剩余兼容 mixin 的公开职责闭包迁移由 PRE-004 相邻未完成项单独覆盖。
 - [x] `MirLoweringCollaborators` 已集中拥有 18 个 lowering orchestrator；`MirLowerer` 仅装配显式 host view 并保留兼容 dispatch alias，结构回归 `30 passed / 34 subtests`。

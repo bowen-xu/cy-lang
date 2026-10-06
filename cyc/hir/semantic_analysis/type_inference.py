@@ -2,7 +2,7 @@
 
 from abc import ABC
 from collections.abc import Sequence
-from typing import ClassVar, cast, overload, override
+from typing import ClassVar, TypeVar, cast, overload, override
 
 from cyc.grounding.grounding_space import GroundingSpace
 from cyc.hir.candidate_outcomes import CandidateMismatch
@@ -44,6 +44,7 @@ from cyc.hir.nodes import (
     HirVariantType,
     PrimitiveKind,
 )
+from cyc.hir.scope_contract import OverloadSetView
 from cyc.hir.semantic_analysis.builtin_call_orchestration import (
     BuiltinCallAnalyzer,
     BuiltinCallHost,
@@ -52,7 +53,10 @@ from cyc.hir.semantic_analysis.call_expressions import CallExpressionInferenceMi
 from cyc.hir.semantic_analysis.call_generic_classes import (
     CallGenericClassResolutionMixin,
 )
-from cyc.hir.semantic_analysis.calls import CallInferenceMixin
+from cyc.hir.semantic_analysis.call_inference_orchestration import (
+    CallInferenceAnalyzer,
+    CallInferenceHost,
+)
 from cyc.hir.semantic_analysis.class_inference_orchestration import (
     ClassInferenceAnalyzer,
     ClassInferenceHost,
@@ -104,8 +108,11 @@ from cyc.hir.semantic_analysis.variable_inference_orchestration import (
     VariableInferenceAnalyzer,
     VariableInferenceHost,
 )
+from cyc.hir.type_identity import semantic_type_spelling
 
 __all__: list[str] = ["TypeInferError", "TypeInferrer"]
+
+_TransformNodeT = TypeVar("_TransformNodeT", HirExpression, HirStatement)
 
 
 class TypeInferError(CandidateMismatch):
@@ -119,7 +126,6 @@ class TypeInferrer(
     TypeInferenceStateFacade,
     TypeInferenceModuleSessionFacade,
     CallExpressionInferenceMixin,
-    CallInferenceMixin,
     ExpressionFormInferenceMixin,
     ExpressionInferenceMixin,
     FlowInferenceMixin,
@@ -147,6 +153,7 @@ class TypeInferrer(
     _semantic_session: TypeInferenceSemanticSession
     _type_check_analyzer: TypeCheckAnalyzer
     _builtin_call_analyzer: BuiltinCallAnalyzer
+    _call_inference_analyzer: CallInferenceAnalyzer
     _class_inference_analyzer: ClassInferenceAnalyzer
     _function_inference_analyzer: FunctionInferenceAnalyzer
     _loop_inference_analyzer: LoopInferenceAnalyzer
@@ -161,6 +168,9 @@ class TypeInferrer(
         )
         self._builtin_call_analyzer = BuiltinCallAnalyzer(
             cast(BuiltinCallHost, cast(object, self))
+        )
+        self._call_inference_analyzer = CallInferenceAnalyzer(
+            cast(CallInferenceHost, cast(object, self))
         )
         self._class_inference_analyzer = ClassInferenceAnalyzer(
             cast(ClassInferenceHost, cast(object, self))
@@ -420,7 +430,9 @@ class TypeInferrer(
     ) -> bool:
         """判断 class interface 是否有可检查的 method surface。"""
 
-        return self._class_interface_target_has_surface(interface_type)
+        return ProtocolInferenceMixin._class_interface_target_has_surface(
+            self, interface_type
+        )
 
     def type_check_class_satisfies_class_interface(
         self, actual_type: HirType, interface_type: HirType
@@ -473,12 +485,50 @@ class TypeInferrer(
     def type_check_clear_inferred_function(self, func: HirFunction) -> None:
         """清除特化函数的推断标记。"""
 
-        self._clear_inferred_function(func)
+        for param in func.params:
+            if param.declaration is not None:
+                param.declaration.resolved_type = param.type_annotation
+        self._clear_inference_state(func.body)
 
     def type_check_type_key(self, typ: HirType | None) -> str:
         """生成稳定的类型 specialization key。"""
 
-        return self._type_key(typ)
+        if typ is None:
+            return "unknown"
+        text = semantic_type_spelling(self._resolve_type(typ))
+        for old, new in (
+            ("Unresolved(", ""),
+            ("(", "_"),
+            (")", ""),
+            ("[", "_"),
+            ("]", "_"),
+            (", ", "_"),
+            (" ", ""),
+            ("|", "_or_"),
+            (".", "_"),
+        ):
+            text = text.replace(old, new)
+        return text
+
+    @override
+    def _clear_inferred_function(self, func: HirFunction) -> None:
+        """兼容入口：委托 type-check analyzer 清理特化状态。"""
+
+        self._type_check_analyzer.clear_inferred_function(func)
+
+    @override
+    def _type_key(self, typ: HirType | None) -> str:
+        """兼容入口：委托 type-check analyzer 生成类型键。"""
+
+        return self._type_check_analyzer.type_key(typ)
+
+    @override
+    def _class_interface_target_has_surface(self, interface_type: HirType) -> bool:
+        """兼容入口：委托 type-check analyzer 查询 interface surface。"""
+
+        return self._type_check_analyzer.class_interface_target_has_surface(
+            interface_type
+        )
 
     def type_check_resolve_generic_class_type(
         self, typ: HirGenericClassType
@@ -1405,7 +1455,6 @@ class TypeInferrer(
 
         self._variable_inference_analyzer.infer_var_decl(decl)
 
-    @override
     def _coerce_type_object_value(
         self, expr: HirExpression, expected_type: HirType
     ) -> HirExpression:
@@ -1426,6 +1475,540 @@ class TypeInferrer(
         """兼容入口：委托 deleted-ref 标记。"""
 
         self._variable_inference_analyzer.mark_deleted_ref_name(target)
+
+    # Call-inference host contract.  Call selection, generic specialization and
+    # argument coercion stay inside the analyzer; the root only exposes the
+    # semantic capabilities that cross a real responsibility boundary.
+    def call_inference_classes(self) -> dict[str, HirClass]:
+        """返回 call inference 的 class 索引。"""
+
+        return self._classes
+
+    def call_inference_replace_classes(self, value: dict[str, HirClass]) -> None:
+        """替换 call inference 的 class 索引。"""
+
+        self._module_session.classes = value
+
+    def call_inference_current_generic_params(self) -> list[HirGenericParam]:
+        """返回 call inference 的当前 generic 参数。"""
+
+        return self._current_generic_params
+
+    def call_inference_replace_current_generic_params(
+        self, value: list[HirGenericParam]
+    ) -> None:
+        """替换 call inference 的当前 generic 参数。"""
+
+        self._state.current_generic_params = value
+
+    def call_inference_current_class(self) -> HirClass | None:
+        """返回 call inference 的当前 class。"""
+
+        return self._current_class
+
+    def call_inference_replace_current_class(self, value: HirClass | None) -> None:
+        """替换 call inference 的当前 class。"""
+
+        self._state.current_class = value
+
+    def call_inference_mono_instances(self) -> list[HirFunction]:
+        """返回 call inference 已生成的函数特化实例。"""
+
+        return self._mono_instances
+
+    def call_inference_replace_mono_instances(
+        self, value: list[HirFunction]
+    ) -> None:
+        """替换 call inference 的函数特化实例列表。"""
+
+        self._state.mono_instances = value
+
+    def call_inference_type_error_cls(self) -> type[Exception]:
+        """返回 call inference 类型错误类。"""
+
+        return self._type_error_cls
+
+    def call_inference_check_assignable(
+        self, declared: HirType, inferred: HirType
+    ) -> None:
+        """为 call inference 检查类型赋值性。"""
+
+        self._type_check_analyzer.check_assignable(declared, inferred)
+
+    def call_inference_infer_expr(self, expr: HirExpression) -> None:
+        """为 call inference 推断表达式。"""
+
+        self._infer_expr(expr)
+
+    def call_inference_bind_cref_argument(
+        self, expr: HirExpression, expected_type: HirType
+    ) -> HirExpression:
+        """为 call inference 绑定 cref 参数。"""
+
+        return self._bind_cref_argument(expr, expected_type)
+
+    def call_inference_box_variant_expr(
+        self, target_type: HirType, value: HirExpression
+    ) -> HirVariantConsExpr:
+        """为 call inference 装箱 variant 参数。"""
+
+        return self._box_variant_expr(target_type, value)
+
+    def call_inference_check_destructor_call_boundary(
+        self,
+        target: HirFunction | None,
+        *,
+        allow_self_method: bool = False,
+        allow_self_field_method: bool = False,
+        allow_local_constructor_method: bool = False,
+    ) -> None:
+        """为 call inference 检查 destructor call 边界。"""
+
+        self._check_destructor_call_boundary(
+            target,
+            allow_self_method=allow_self_method,
+            allow_self_field_method=allow_self_field_method,
+            allow_local_constructor_method=allow_local_constructor_method,
+        )
+
+    def call_inference_check_numeric_assignable(
+        self, declared: HirType, inferred: HirType
+    ) -> None:
+        """为 call inference 检查显式数值转换赋值性。"""
+
+        self._type_check_analyzer.check_explicit_numeric_conversion_assignable(
+            declared, inferred
+        )
+
+    def call_inference_coerce_closed_interface_argument(
+        self,
+        arg: HirExpression,
+        param: HirParam,
+        *,
+        generic_params: list[HirGenericParam] | None = None,
+        source_name: str,
+        source_label: str,
+    ) -> HirExpression:
+        """为 call inference 转换 closed interface 参数。"""
+
+        return self._coerce_closed_interface_argument_for_param(
+            arg,
+            param,
+            generic_params=generic_params,
+            source_name=source_name,
+            source_label=source_label,
+        )
+
+    def call_inference_coerce_cref_rvalue(
+        self, expr: HirExpression, expected_type: HirType | None = None
+    ) -> HirExpression:
+        """为 call inference 转换 cref rvalue。"""
+
+        return self._coerce_cref_rvalue(expr, expected_type)
+
+    def call_inference_coerce_protocol_value(
+        self, expected_type: HirType, expr: HirExpression
+    ) -> HirExpression:
+        """为 call inference 转换 protocol 参数值。"""
+
+        return self._coerce_protocol_value(expected_type, expr)
+
+    def call_inference_coerce_type_object_value(
+        self, expr: HirExpression, expected_type: HirType
+    ) -> HirExpression:
+        """为 call inference 转换 type-object 参数值。"""
+
+        return self._coerce_type_object_value(expr, expected_type)
+
+    def call_inference_current_function_is_destructor(self) -> bool:
+        """判断当前函数是否为 destructor。"""
+
+        return self._current_function_is_destructor()
+
+    def call_inference_function_effective_return_type(
+        self, func: HirFunction
+    ) -> HirType | None:
+        """为 call inference 返回函数的有效返回类型。"""
+
+        return self._function_inference_analyzer.function_effective_return_type(func)
+
+    def call_inference_check_function_value_escape(
+        self,
+        declared: HirType,
+        value: HirExpression,
+        *,
+        context: str = "assignment",
+    ) -> None:
+        """为 call inference 检查 callable value 的 runtime escape。"""
+
+        self._type_check_analyzer.check_function_value_runtime_escape(
+            declared, value, context=context
+        )
+
+    def call_inference_class_interface_target_has_surface(
+        self, interface_type: HirType
+    ) -> bool:
+        """为 call inference 查询 class interface surface。"""
+
+        return self._type_check_analyzer.class_interface_target_has_surface(
+            interface_type
+        )
+
+    def call_inference_infer_function(self, func: HirFunction) -> None:
+        """为 call inference 推断选中的函数。"""
+
+        self._function_inference_analyzer.infer_function(func)
+
+    def call_inference_infer_storage_expr(
+        self, expr: HirExpression, expected_type: HirType
+    ) -> HirExpression:
+        """为 call inference 推断 storage 表达式。"""
+
+        return self._infer_storage_expr(expr, expected_type)
+
+    def call_inference_interface_callable_label(
+        self, func: HirFunction | None
+    ) -> str:
+        """为 call inference 返回 interface callable 标签。"""
+
+        return self._interface_callable_label(func)
+
+    def call_inference_is_protocol_type(self, typ: HirType) -> bool:
+        """为 call inference 判断 protocol 类型。"""
+
+        return self._is_protocol_type(typ)
+
+    def call_inference_is_variant_target(self, typ: HirType) -> bool:
+        """为 call inference 判断 variant target。"""
+
+        return self._is_variant_target(typ)
+
+    def call_inference_mark_deleted_ref_name(self, target: HirExpression) -> None:
+        """为 call inference 标记已删除引用。"""
+
+        self._variable_inference_analyzer.mark_deleted_ref_name(target)
+
+    def call_inference_resolve_constructor(
+        self, cls: HirClass, class_name: str, expr: HirCall | HirNewExpr
+    ) -> HirFunction | None:
+        """为 call inference 解析 constructor。"""
+
+        return self._semantic_session.constructor_analyzer.resolve_constructor_for_expr(
+            cls, class_name, expr
+        )
+
+    def call_inference_runtime_kw_unpack_overload_target(
+        self,
+        expr: HirCall,
+        overloads: OverloadSetView[HirFunction] | OverloadSetView[HirNode] | None,
+        display_name: str,
+    ) -> HirFunction | None:
+        """为 call inference 解析 runtime keyword-unpack overload。"""
+
+        return self._runtime_kw_unpack_overload_target(
+            expr, overloads, display_name
+        )
+
+    def call_inference_expand_runtime_kw_star_call_args(
+        self, expr: HirCall, target: HirFunction, *, skip_self: bool = False
+    ) -> None:
+        """为 call inference 展开 runtime keyword-star 参数。"""
+
+        self._expand_runtime_kw_star_call_args_for_function(
+            expr, target, skip_self=skip_self
+        )
+
+    def call_inference_resolve_type(
+        self, typ: HirType | None
+    ) -> HirType | None:
+        """为 call inference 解析类型。"""
+
+        return self._type_check_analyzer.resolve_type(typ)
+
+    @override
+    def _resolve_function_call(self, expr: HirCall) -> HirFunction | None:
+        """兼容入口：委托 call inference analyzer 解析名称调用。"""
+
+        return self._call_inference_analyzer.resolve_function_call(expr)
+
+    @override
+    def _resolve_module_attr_call(self, expr: HirCall) -> bool:
+        """兼容入口：委托 call inference analyzer 解析模块属性调用。"""
+
+        return self._call_inference_analyzer.resolve_module_attr_call(expr)
+
+    @override
+    def _resolve_method_by_call(
+        self, cls: HirClass, method_name: str, call: HirCall
+    ) -> HirFunction | None:
+        """兼容入口：委托 call inference analyzer 解析成员方法。"""
+
+        return self._call_inference_analyzer.resolve_method_by_call(
+            cls, method_name, call
+        )
+
+    @override
+    def _check_call_kwargs(self, func: HirFunction, call: HirCall) -> None:
+        """兼容入口：委托 call inference analyzer 校验关键字参数。"""
+
+        self._call_inference_analyzer.check_call_kwargs(func, call)
+
+    def _coerce_call_args(
+        self, call: HirCall, func: HirFunction, *, skip_self: bool = False
+    ) -> None:
+        """兼容入口：委托 call inference analyzer 转换位置参数。"""
+
+        self._call_inference_analyzer.coerce_call_args(
+            call, func, skip_self=skip_self
+        )
+
+    @override
+    def _complete_and_coerce_call_args(
+        self,
+        call: HirCall,
+        func: HirFunction,
+        *,
+        skip_self: bool = False,
+        closed_interface: bool = False,
+    ) -> None:
+        """兼容入口：委托 call inference analyzer 补全并转换参数。"""
+
+        self._call_inference_analyzer.complete_and_coerce_call_args(
+            call,
+            func,
+            skip_self=skip_self,
+            closed_interface=closed_interface,
+        )
+
+    @override
+    def _callable_params(
+        self, func: HirFunction, *, param_offset: int = 0
+    ) -> list[HirParam]:
+        """兼容入口：委托 call inference analyzer 返回有效参数。"""
+
+        return self._call_inference_analyzer.callable_params(
+            func, param_offset=param_offset
+        )
+
+    def _coerce_argument_for_param(
+        self,
+        arg: HirExpression,
+        param: HirParam,
+        *,
+        generic_params: list[HirGenericParam] | None = None,
+    ) -> HirExpression:
+        """兼容入口：委托 call inference analyzer 转换单个参数。"""
+
+        return self._call_inference_analyzer.coerce_argument_for_param(
+            arg, param, generic_params=generic_params
+        )
+
+    @override
+    def _coerce_argument_expr(
+        self, expr: HirExpression, expected_type: HirType
+    ) -> HirExpression:
+        """兼容入口：委托 call inference analyzer 转换参数表达式。"""
+
+        return self._call_inference_analyzer.coerce_argument_expr(
+            expr, expected_type
+        )
+
+    @override
+    def _function_has_duck_params(
+        self, func: HirFunction, *, skip_self: bool = False
+    ) -> bool:
+        """兼容入口：查询 call inference 的 duck 参数。"""
+
+        return self._call_inference_analyzer.function_has_duck_params(
+            func, skip_self=skip_self
+        )
+
+    @override
+    def _function_has_class_constraint_params(
+        self, func: HirFunction, *, skip_self: bool = False
+    ) -> bool:
+        """兼容入口：查询 call inference 的 class constraint 参数。"""
+
+        return self._call_inference_analyzer.function_has_class_constraint_params(
+            func, skip_self=skip_self
+        )
+
+    @override
+    def _monomorphize_duck_params(
+        self,
+        func: HirFunction,
+        args: list[HirExpression],
+        kwargs: dict[str, HirExpression] | None = None,
+        *,
+        skip_self: bool = False,
+        owner_class: HirClass | None = None,
+    ) -> HirFunction | None:
+        """兼容入口：委托 call inference 特化 duck 参数。"""
+
+        return self._call_inference_analyzer.monomorphize_duck_params(
+            func, args, kwargs, skip_self=skip_self, owner_class=owner_class
+        )
+
+    @override
+    def _monomorphize_union_params(
+        self,
+        func: HirFunction,
+        args: list[HirExpression],
+        kwargs: dict[str, HirExpression] | None = None,
+        *,
+        skip_self: bool = False,
+        owner_class: HirClass | None = None,
+    ) -> HirFunction | None:
+        """兼容入口：委托 call inference 特化 union 参数。"""
+
+        return self._call_inference_analyzer.monomorphize_union_params(
+            func, args, kwargs, skip_self=skip_self, owner_class=owner_class
+        )
+
+    @override
+    def _monomorphize_varargs(
+        self,
+        func: HirFunction,
+        args: list[HirExpression],
+        kwargs: dict[str, HirExpression] | None = None,
+        *,
+        skip_self: bool = False,
+        owner_class: HirClass | None = None,
+        call_expr: HirCall | None = None,
+    ) -> HirFunction | None:
+        """兼容入口：委托 call inference 特化 varargs 参数。"""
+
+        return self._call_inference_analyzer.monomorphize_varargs(
+            func,
+            args,
+            kwargs,
+            skip_self=skip_self,
+            owner_class=owner_class,
+            call_expr=call_expr,
+        )
+
+    @override
+    def _monomorphize_kwargs(
+        self,
+        func: HirFunction,
+        args: list[HirExpression],
+        kwargs: dict[str, HirExpression] | None = None,
+        *,
+        skip_self: bool = False,
+        owner_class: HirClass | None = None,
+        call_expr: HirCall | None = None,
+    ) -> HirFunction | None:
+        """兼容入口：委托 call inference 特化 kwargs 参数。"""
+
+        return self._call_inference_analyzer.monomorphize_kwargs(
+            func,
+            args,
+            kwargs,
+            skip_self=skip_self,
+            owner_class=owner_class,
+            call_expr=call_expr,
+        )
+
+    @override
+    def _infer_function_with_owner_class(
+        self, func: HirFunction, owner_class: HirClass | None = None
+    ) -> None:
+        """兼容入口：委托 call inference 推断带 class owner 的函数。"""
+
+        self._call_inference_analyzer.infer_function_with_owner_class(
+            func, owner_class
+        )
+
+    @override
+    def _substitute_type_args(
+        self, typ: HirType, type_args: dict[str, HirType]
+    ) -> HirType:
+        """兼容入口：委托 call inference 替换泛型类型参数。"""
+
+        return self._call_inference_analyzer.substitute_type_args(typ, type_args)
+
+    @overload
+    def _substitute_type_object_exprs(
+        self,
+        node: HirExpression,
+        type_args: dict[str, HirType],
+    ) -> HirExpression: ...
+
+    @overload
+    def _substitute_type_object_exprs(
+        self,
+        node: HirStatement,
+        type_args: dict[str, HirType],
+    ) -> HirStatement: ...
+
+    @override
+    def _substitute_type_object_exprs(
+        self,
+        node: _TransformNodeT,
+        type_args: dict[str, HirType],
+    ) -> _TransformNodeT:
+        """兼容入口：委托 call inference 替换 type-object 表达式。"""
+
+        return self._call_inference_analyzer.substitute_type_object_exprs(
+            node, type_args
+        )
+
+    @override
+    def _monomorphize_class_constraint_params(
+        self,
+        func: HirFunction,
+        args: list[HirExpression],
+        kwargs: dict[str, HirExpression] | None = None,
+        *,
+        skip_self: bool = False,
+        owner_class: HirClass | None = None,
+    ) -> HirFunction | None:
+        """兼容入口：委托 call inference 特化 class constraint 参数。"""
+
+        return self._call_inference_analyzer.monomorphize_class_constraint_params(
+            func,
+            args,
+            kwargs,
+            skip_self=skip_self,
+            owner_class=owner_class,
+        )
+
+    @override
+    def _function_has_kwargs(
+        self, func: HirFunction, *, skip_self: bool = False
+    ) -> bool:
+        """兼容入口：查询 call inference 的 kwargs 参数。"""
+
+        return self._call_inference_analyzer.function_has_kwargs(
+            func, skip_self=skip_self
+        )
+
+    @override
+    def _function_has_union_params(
+        self, func: HirFunction, *, skip_self: bool = False
+    ) -> bool:
+        """兼容入口：查询 call inference 的 union 参数。"""
+
+        return self._call_inference_analyzer.function_has_union_params(
+            func, skip_self=skip_self
+        )
+
+    @override
+    def _function_has_varargs(
+        self, func: HirFunction, *, skip_self: bool = False
+    ) -> bool:
+        """兼容入口：查询 call inference 的 varargs 参数。"""
+
+        return self._call_inference_analyzer.function_has_varargs(
+            func, skip_self=skip_self
+        )
+
+    def _clear_inference_state(
+        self, node: HirNode | Sequence[HirNode] | None
+    ) -> None:
+        """兼容入口：清理 call inference 的特化状态。"""
+
+        self._call_inference_analyzer.clear_inference_state(node)
 
     def builtin_grounding(self) -> GroundingSpace:
         """返回 builtin call analyzer 使用的 grounding。"""
@@ -1759,7 +2342,6 @@ class TypeInferrer(
             expr, expected_type
         )
 
-    @override
     def _bind_cref_argument(
         self, expr: HirExpression, expected_type: HirType
     ) -> HirExpression:

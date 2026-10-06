@@ -5350,3 +5350,9 @@ destructor receiver 分析已由 `VariableInferenceAnalyzer`/`VariableInferenceH
 `VariableInferenceMixin`；声明、ref 与 class-assignment 入口保留为显式 typed adapters。目标 compileall、Ruff、BasedPyright 为 `0/0/0`，
 feature ownership audit 无发现；声明/function-context/scope/class-assign/ref-model 精准回归 `556 passed`。保持 storage ownership、
 cleanup 与 HIR metadata 不变。
+
+2026-10-06 PRE-004 TypeInferrer call-inference responsibility closure：调用名称/模块解析、参数补全与 coercion、runtime keyword unpack、
+generic duck/union/varargs/kwargs/class-constraint specialization 及函数实例状态已迁入 `CallInferenceAnalyzer`/`CallInferenceHost`；
+`TypeInferrer` 不再直接继承 `CallInferenceMixin`，仅保留显式 typed adapter。compileall、Ruff、BasedPyright `0/0/0`，feature ownership
+audit `0 findings`，调用/函数/泛型/作用域/class-assign 精准回归 `278 passed`；调用顺序、generic specialization、payload ownership、
+HIR ABI 与后续 MIR/LLVM 边界不变。完整三大 composition-root session/collaborator 迁移仍未完成。

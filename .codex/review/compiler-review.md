@@ -21,6 +21,10 @@
 - 2026-10-06 control-flow match dispatch completion：补齐显式 control-flow orchestrator 的 match subject/case/pattern/binding
   wrappers，修复 integration 暴露的 2 个 match-in-exception 回归；相关精准回归 `641 passed / 49 subtests`，另 2 个用例单独通过，
   并新增 MRO/dispatch 结构断言。
+- 2026-10-06 PRE-004 TypeInferrer call-inference responsibility closure：新增 `CallInferenceAnalyzer`/`CallInferenceHost`，将名称/模块调用解析、
+  参数补全与 coercion、runtime keyword unpack、generic specialization 和函数实例状态从 `TypeInferrer` 的 `CallInferenceMixin` 直接 MRO
+  移入显式 analyzer；root 仅保留 typed adapter，调用顺序、generic specialization、payload ownership、HIR ABI 与后续 MIR/LLVM 边界不变。
+  目标 compileall、Ruff、BasedPyright `0/0/0`，feature ownership audit `0 findings`，调用/函数/泛型/作用域/class-assign 精准回归 `278 passed`。
 - 2026-10-06 integration recheck：容器、sequence iterator、exception 集合 `471 passed / 35 subtests`；静态门禁仍为
   coding-standard `1010/0`、dependency `0 SCC`、feature ownership `0 findings`，全量 unit 长测仍按未验证记录。
 - 2026-10-06 native/LLJIT recheck：`lljit/tests` 通过 `242 passed`；runtime optimization gate 单独运行约 90 秒无进度输出后中止，
