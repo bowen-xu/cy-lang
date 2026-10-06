@@ -5220,3 +5220,7 @@ ignore 收口，未改变 tuple comparison、callable metadata 或 MIR/LLVM ABI 
 2026-10-06 PRE-002 loop warning closure：loop fragment 的 65 条 protected-use 已按窄 host contract 补充中文说明；目标
 compileall、Ruff、BasedPyright 全绿，lower/EH/callable 精准回归 `361 passed / 14 subtests`。该批不改变 loop lowering、cleanup、
 payload ownership 或 MIR/LLVM ABI，完整 root session/collaborator 迁移继续列为未完成。
+
+2026-10-06 PRE-002 assignment/cleanup contract closure：赋值编排与 cleanup ownership fragment 共 85 条 protected-use 已按
+窄 host contract 补充中文说明；目标 compileall、Ruff、BasedPyright 全绿，lower/EH/callable 精准回归 `361 passed / 14 subtests`。
+该批不改变 assignment、cleanup ownership、payload 或 MIR/LLVM ABI，完整 root session/collaborator 迁移继续列为未完成。

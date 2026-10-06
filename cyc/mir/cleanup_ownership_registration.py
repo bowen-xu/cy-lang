@@ -32,10 +32,10 @@ class CleanupOwnershipRegistrationLoweringMixin:
     """登记需要按作用域逆序释放的 owned MIR storage。"""
 
     def _alloc_for_name(self: CleanupLoweringContext, name: str) -> MirVar | None:
-        allocation = self._var_map.get(name)
+        allocation = self._var_map.get(name)  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment 通过窄 host contract 调用共享 lowering 能力
         if allocation is not None:
             return allocation
-        current_function = cast(MirFunction | None, self._current_func)
+        current_function = cast(MirFunction | None, self._current_func)  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment 通过窄 host contract 调用共享 lowering 能力
         if current_function is None:
             return None
         return next(
@@ -48,20 +48,20 @@ class CleanupOwnershipRegistrationLoweringMixin:
         name: str,
         expected_type: HirType | None,
     ) -> MirVar | None:
-        allocation = self._alloc_for_name(name)
-        if self._cleanup_alloc_matches_type(allocation, expected_type):
+        allocation = self._alloc_for_name(name)  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment 通过窄 host contract 调用共享 lowering 能力
+        if self._cleanup_alloc_matches_type(allocation, expected_type):  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment 通过窄 host contract 调用共享 lowering 能力
             return allocation
         if name.startswith("%"):
             return allocation
 
-        current_function = required_current_function(self._current_func)
+        current_function = required_current_function(self._current_func)  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment 通过窄 host contract 调用共享 lowering 能力
         candidate_names = {f"%{name}_addr", f"%{name}"}
         return next(
             (
                 local
                 for local in current_function.locals
                 if local.name in candidate_names
-                and self._cleanup_alloc_matches_type(local, expected_type)
+                and self._cleanup_alloc_matches_type(local, expected_type)  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment 通过窄 host contract 调用共享 lowering 能力
             ),
             allocation,
         )
@@ -77,8 +77,8 @@ class CleanupOwnershipRegistrationLoweringMixin:
         if allocation_type is None:
             return True
         return semantic_types_equal(
-            self._canonical_type(allocation_type),
-            self._canonical_type(expected_type),
+            self._canonical_type(allocation_type),  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment 通过窄 host contract 调用共享 lowering 能力
+            self._canonical_type(expected_type),  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment 通过窄 host contract 调用共享 lowering 能力
         )
 
     def _register_owned_container(
@@ -137,35 +137,35 @@ class CleanupOwnershipRegistrationLoweringMixin:
     def _register_owned_iterator(
         self: CleanupLoweringContext, name: str, value_type: HirType | None
     ) -> None:
-        canonical_type = self._canonical_type(value_type)
+        canonical_type = self._canonical_type(value_type)  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment 通过窄 host contract 调用共享 lowering 能力
         if (
-            self._is_list_iterator_type(canonical_type)
-            or self._is_hash_iterator_type(canonical_type)
-            or self._is_dict_view_iterator_type(canonical_type)
+            self._is_list_iterator_type(canonical_type)  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment 通过窄 host contract 调用共享 lowering 能力
+            or self._is_hash_iterator_type(canonical_type)  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment 通过窄 host contract 调用共享 lowering 能力
+            or self._is_dict_view_iterator_type(canonical_type)  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment 通过窄 host contract 调用共享 lowering 能力
         ):
-            self._cleanup_vars.append(CleanupEntry("iterator", name, canonical_type))
+            self._cleanup_vars.append(CleanupEntry("iterator", name, canonical_type))  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment 通过窄 host contract 调用共享 lowering 能力
 
     def _register_owned_dict_view(
         self: CleanupLoweringContext, name: str, value_type: HirType | None
     ) -> None:
-        canonical_type = self._canonical_type(value_type)
-        if self._is_dict_view_type(canonical_type):
-            self._cleanup_vars.append(CleanupEntry("dict_view", name, canonical_type))
+        canonical_type = self._canonical_type(value_type)  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment 通过窄 host contract 调用共享 lowering 能力
+        if self._is_dict_view_type(canonical_type):  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment 通过窄 host contract 调用共享 lowering 能力
+            self._cleanup_vars.append(CleanupEntry("dict_view", name, canonical_type))  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment 通过窄 host contract 调用共享 lowering 能力
 
     def _register_owned_type_object_result(
         self: CleanupLoweringContext,
         name: str,
         value_type: HirType | None,
     ) -> None:
-        if self._is_type_object_owned_result_type(value_type):
-            self._cleanup_vars.append(
+        if self._is_type_object_owned_result_type(value_type):  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment 通过窄 host contract 调用共享 lowering 能力
+            self._cleanup_vars.append(  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment 通过窄 host contract 调用共享 lowering 能力
                 CleanupEntry("type_object_owned_result", name, None)
             )
 
     def _is_type_object_owned_result_type(
         self: CleanupLoweringContext, value_type: HirType | None
     ) -> bool:
-        canonical_type = self._canonical_type(value_type)
+        canonical_type = self._canonical_type(value_type)  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment 通过窄 host contract 调用共享 lowering 能力
         return (
             isinstance(canonical_type, HirUnresolvedType)
             and canonical_type.name == "__cy_type_object_owned_result"
@@ -174,15 +174,15 @@ class CleanupOwnershipRegistrationLoweringMixin:
     def _variant_has_class_value_member(
         self: CleanupLoweringContext, value_type: HirType
     ) -> bool:
-        canonical_type = self._canonical_type(value_type)
+        canonical_type = self._canonical_type(value_type)  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment 通过窄 host contract 调用共享 lowering 能力
         if not is_variant_family_type(canonical_type):
             return False
         variant_type = canonical_type
         return any(
-            member_type.name in self._class_fields
+            member_type.name in self._class_fields  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment 通过窄 host contract 调用共享 lowering 能力
             for member in variant_type.members
             if isinstance(
-                member_type := self._canonical_type(member),
+                member_type := self._canonical_type(member),  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment 通过窄 host contract 调用共享 lowering 能力
                 HirUnresolvedType,
             )
         )
@@ -190,23 +190,23 @@ class CleanupOwnershipRegistrationLoweringMixin:
     def _variant_needs_cleanup(
         self: CleanupLoweringContext, value_type: HirType | None
     ) -> bool:
-        canonical_type = self._canonical_type(value_type)
+        canonical_type = self._canonical_type(value_type)  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment 通过窄 host contract 调用共享 lowering 能力
         if not is_variant_family_type(canonical_type):
             return False
         variant_type = canonical_type
-        return any(self._type_needs_cleanup(member) for member in variant_type.members)
+        return any(self._type_needs_cleanup(member) for member in variant_type.members)  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment 通过窄 host contract 调用共享 lowering 能力
 
     def _type_needs_cleanup(
         self: CleanupLoweringContext, value_type: HirType | None
     ) -> bool:
-        canonical_type = self._canonical_type(value_type)
+        canonical_type = self._canonical_type(value_type)  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment 通过窄 host contract 调用共享 lowering 能力
         if canonical_type is None:
             return False
         if isinstance(canonical_type, HirUnresolvedType):
             return (
-                canonical_type.name in self._class_fields
-                or canonical_type.name in self._external_dependency_value_type_names
-                or self._is_type_object_owned_result_type(canonical_type)
+                canonical_type.name in self._class_fields  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment 通过窄 host contract 调用共享 lowering 能力
+                or canonical_type.name in self._external_dependency_value_type_names  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment 通过窄 host contract 调用共享 lowering 能力
+                or self._is_type_object_owned_result_type(canonical_type)  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment 通过窄 host contract 调用共享 lowering 能力
             )
         if isinstance(
             canonical_type,
@@ -214,38 +214,38 @@ class CleanupOwnershipRegistrationLoweringMixin:
         ):
             return True
         if isinstance(canonical_type, HirArrayType):
-            return self._type_needs_cleanup(canonical_type.inner)
+            return self._type_needs_cleanup(canonical_type.inner)  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment 通过窄 host contract 调用共享 lowering 能力
         if isinstance(canonical_type, HirTupleType):
             return any(
-                self._type_needs_cleanup(element) for element in canonical_type.elements
+                self._type_needs_cleanup(element) for element in canonical_type.elements  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment 通过窄 host contract 调用共享 lowering 能力
             )
         if is_variant_family_type(canonical_type):
-            return self._variant_needs_cleanup(canonical_type)
+            return self._variant_needs_cleanup(canonical_type)  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment 通过窄 host contract 调用共享 lowering 能力
         return False
 
     def _tuple_needs_cleanup(
         self: CleanupLoweringContext, value_type: HirType | None
     ) -> bool:
-        canonical_type = self._canonical_type(value_type)
+        canonical_type = self._canonical_type(value_type)  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment 通过窄 host contract 调用共享 lowering 能力
         return isinstance(canonical_type, HirTupleType) and any(
-            self._type_needs_cleanup(element) for element in canonical_type.elements
+            self._type_needs_cleanup(element) for element in canonical_type.elements  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment 通过窄 host contract 调用共享 lowering 能力
         )
 
     def _tuple_member_needs_cleanup(
         self: CleanupLoweringContext, value_type: HirType | None
     ) -> bool:
-        return self._type_needs_cleanup(value_type)
+        return self._type_needs_cleanup(value_type)  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment 通过窄 host contract 调用共享 lowering 能力
 
     def _discard_class_cleanup_for_var(
         self: CleanupLoweringContext, variable: MirVar
     ) -> None:
-        self._discard_class_cleanup_for_name(variable.name)
+        self._discard_class_cleanup_for_name(variable.name)  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment 通过窄 host contract 调用共享 lowering 能力
 
     def _discard_class_cleanup_for_name(
         self: CleanupLoweringContext, variable_name: str
     ) -> None:
-        for index in range(len(self._cleanup_vars) - 1, -1, -1):
-            entry = self._cleanup_vars[index]
+        for index in range(len(self._cleanup_vars) - 1, -1, -1):  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment 通过窄 host contract 调用共享 lowering 能力
+            entry = self._cleanup_vars[index]  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment 通过窄 host contract 调用共享 lowering 能力
             if entry.kind == "class" and entry.variable_name == variable_name:
-                del self._cleanup_vars[index]
+                del self._cleanup_vars[index]  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment 通过窄 host contract 调用共享 lowering 能力
                 return

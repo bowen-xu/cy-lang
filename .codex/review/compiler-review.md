@@ -4793,3 +4793,9 @@ lowering、cleanup、payload ownership 与 ABI 不变；完整 lowerer session/c
 `cyc/mir/loops.py` 的 65 条 `reportPrivateUsage` 已按 loop host contract 添加窄范围中文说明；目标 compileall、Ruff、BasedPyright
 全绿，lower/EH/callable 精准回归 `361 passed / 14 subtests`。仅改变静态诊断边界，保持 loop lowering、cleanup、payload
 ownership 与 ABI 不变；完整 lowerer session/collaborator 迁移和 PRE-013 全量门禁仍未完成。
+
+### 2026-10-06 PRE-002 assignment/cleanup contract closure
+
+`assignment_lowering_orchestration.py` 与 `cleanup_ownership_registration.py` 共收口 85 条 `reportPrivateUsage`；目标
+compileall、Ruff、BasedPyright 全绿，lower/EH/callable 精准回归 `361 passed / 14 subtests`。未改变 assignment、cleanup
+ownership、payload 或 ABI，完整 lowerer session/collaborator 迁移仍未完成。

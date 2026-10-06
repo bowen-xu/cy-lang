@@ -396,32 +396,32 @@ class AssignmentOrchestrationMixin:
                 if emit_class_assign(stmt, target_addr):
                     return
 
-        if self._emit_constructor_assignment_to_target(
+        if self._emit_constructor_assignment_to_target(  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
             stmt,
             is_constructor_field_initializer=is_constructor_field_initializer,
         ):
             return
 
-        val, val_type = self._lower_assignment_value(stmt)
+        val, val_type = self._lower_assignment_value(stmt)  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
         if isinstance(stmt.target, HirTupleLiteral):
-            self._lower_tuple_destructure(stmt, val, val_type)
+            self._lower_tuple_destructure(stmt, val, val_type)  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
             return
         if isinstance(stmt.target, HirSubscript):
-            self._store_to_existing_target(
+            self._store_to_existing_target(  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
                 stmt.target,
                 val,
                 cleanup_existing=not is_constructor_field_initializer,
             )
             return
         if isinstance(stmt.target, (HirAttr, HirCall)):
-            self._store_constructor_member_target(
+            self._store_constructor_member_target(  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
                 stmt,
                 val,
                 is_constructor_field_initializer=is_constructor_field_initializer,
             )
             return
         if isinstance(stmt.target, HirNameRef):
-            self._store_name_target(stmt, val)
+            self._store_name_target(stmt, val)  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
 
     def _lower_assignment_value(
         self: AssignmentLoweringHost,
@@ -430,10 +430,10 @@ class AssignmentOrchestrationMixin:
         value_expected_type: HirType | None = None
         value_allow_clean_callable = True
         if isinstance(stmt.target, HirSubscript) and not (
-            self._is_slice_assignment_target(stmt.target)
+            self._is_slice_assignment_target(stmt.target)  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
         ):
-            target_obj_type = self._canonical_type(
-                self._expr_storage_type_hint(stmt.target.obj)
+            target_obj_type = self._canonical_type(  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
+                self._expr_storage_type_hint(stmt.target.obj)  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
             )
             if isinstance(target_obj_type, (HirListType, HirArrayType)):
                 value_expected_type = target_obj_type.inner
@@ -441,35 +441,35 @@ class AssignmentOrchestrationMixin:
                 value_expected_type = target_obj_type.value
             if value_expected_type is not None:
                 value_allow_clean_callable = (
-                    self._type_can_use_clean_callable_storage_context(
+                    self._type_can_use_clean_callable_storage_context(  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
                         value_expected_type
                     )
                 )
 
         if value_expected_type is not None:
-            return self._lower_expr_with_callable_abi_context(
+            return self._lower_expr_with_callable_abi_context(  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
                 stmt.value,
                 expected_type=value_expected_type,
                 allow_clean_callable=value_allow_clean_callable,
             )
 
         target_alloc = (
-            self._assign_target_alloc(stmt.target)
+            self._assign_target_alloc(stmt.target)  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
             if isinstance(stmt.target, HirNameRef)
             else None
         )
-        target_type = self._assignment_storage_type(stmt.target, target_alloc)
+        target_type = self._assignment_storage_type(stmt.target, target_alloc)  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
         if (
             target_alloc is not None
             and isinstance(target_type, HirFuncType)
             and target_alloc.callable_abi != "clean"
         ):
-            return self._lower_expr_with_callable_abi_context(
+            return self._lower_expr_with_callable_abi_context(  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
                 stmt.value,
                 expected_type=target_type,
                 allow_clean_callable=False,
             )
-        return self._lower_expr(stmt.value)
+        return self._lower_expr(stmt.value)  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
 
     def _assignment_storage_type(
         self: AssignmentLoweringHost,
@@ -481,7 +481,7 @@ class AssignmentOrchestrationMixin:
             alloc_type = cast(object, target_alloc.type)
             if isinstance(alloc_type, HirType):
                 target_type = alloc_type
-        return self._canonical_type(target_type)
+        return self._canonical_type(target_type)  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
 
     def _store_constructor_member_target(
         self: AssignmentLoweringHost,
@@ -494,17 +494,17 @@ class AssignmentOrchestrationMixin:
         if isinstance(target, HirCall) and target.args:
             return
         if is_constructor_field_initializer:
-            self._emit_constructor_self_field_overwrite_cleanup_if_needed(stmt)
-        self._store_to_existing_target(
+            self._emit_constructor_self_field_overwrite_cleanup_if_needed(stmt)  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
+        self._store_to_existing_target(  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
             target,
             val,
             cleanup_existing=not is_constructor_field_initializer,
         )
-        self._mark_constructor_self_field_runtime_initialized(stmt)
+        self._mark_constructor_self_field_runtime_initialized(stmt)  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
 
     def _store_name_target(self: AssignmentLoweringHost, stmt: HirAssign, val: MirVar) -> None:
         target = cast(HirNameRef, stmt.target)
-        alloc = self._assign_target_alloc(target)
+        alloc = self._assign_target_alloc(target)  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
         if alloc is None:
             return
 
@@ -513,27 +513,27 @@ class AssignmentOrchestrationMixin:
             and stmt.value.op in ("+", "-")
             and alloc.type_hint == "ref"
         ):
-            self._lower_ref_ptr_arith(stmt, alloc, val)
+            self._lower_ref_ptr_arith(stmt, alloc, val)  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
             return
 
-        stored_value = self._reject_clean_callable_to_legacy_slot_if_needed(
+        stored_value = self._reject_clean_callable_to_legacy_slot_if_needed(  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
             alloc,
             val,
             stmt.value,
-            force_legacy_slot=self._has_registered_cleanup_owner(target.name),
+            force_legacy_slot=self._has_registered_cleanup_owner(target.name),  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
         )
-        initialized_flag = self._emit_registered_cleanup_before_store(target.name)
-        self._sync_assignment_callable_storage_metadata(alloc, stored_value)
-        self._current_block.instructions.append(
+        initialized_flag = self._emit_registered_cleanup_before_store(target.name)  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
+        self._sync_assignment_callable_storage_metadata(alloc, stored_value)  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
             MirInstr(
                 opcode=Opcode.STORE,
                 lhs=MirOperand(kind="var", value=stored_value),
                 rhs=MirOperand(kind="var", value=alloc),
             )
         )
-        self._mark_cleanup_owner_reinitialized(target.name)
-        self._store_class_cleanup_initialized_flag(initialized_flag, True)
-        self._invalidate_match_narrowing_for_name_assignment(target, alloc)
+        self._mark_cleanup_owner_reinitialized(target.name)  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
+        self._store_class_cleanup_initialized_flag(initialized_flag, True)  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
+        self._invalidate_match_narrowing_for_name_assignment(target, alloc)  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
 
     def _invalidate_match_narrowing_for_name_assignment(
         self: AssignmentLoweringHost,
@@ -542,7 +542,7 @@ class AssignmentOrchestrationMixin:
     ) -> None:
         key = match_expr_key(target)
         if key is not None:
-            self._match_narrowing_stack.append({key: alloc})
+            self._match_narrowing_stack.append({key: alloc})  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
 
     def _invalidate_match_narrowing_for_assignment_target(
         self: AssignmentLoweringHost,
@@ -551,13 +551,13 @@ class AssignmentOrchestrationMixin:
     ) -> None:
         key = match_expr_key(target)
         if key is not None:
-            self._match_narrowing_stack.append({key: None})
+            self._match_narrowing_stack.append({key: None})  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
 
     def _mark_constructor_self_field_initializer(
         self: AssignmentLoweringHost, stmt: HirAssign
     ) -> bool:
-        initialized_stack = self._constructor_initialized_fields_stack
-        if not initialized_stack or not self._is_constructor_self_field_assign(stmt):
+        initialized_stack = self._constructor_initialized_fields_stack  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
+        if not initialized_stack or not self._is_constructor_self_field_assign(stmt):  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
             return False
         target = cast(HirAttr, stmt.target)
         initialized_stack[-1].add(target.name)
@@ -567,8 +567,8 @@ class AssignmentOrchestrationMixin:
         self: AssignmentLoweringHost,
         stmt: HirAssign,
     ) -> None:
-        context_stack = self._constructor_cleanup_context_stack
-        if not context_stack or not self._is_constructor_self_field_assign(stmt):
+        context_stack = self._constructor_cleanup_context_stack  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
+        if not context_stack or not self._is_constructor_self_field_assign(stmt):  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
             return
         context = context_stack[-1]
         target = cast(HirAttr, stmt.target)
@@ -577,7 +577,7 @@ class AssignmentOrchestrationMixin:
             return
 
         bool_type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
-        self._current_block.instructions.append(
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
             MirInstr(
                 opcode=Opcode.STORE,
                 lhs=MirOperand(kind="const", value=True, type=bool_type),
@@ -590,8 +590,8 @@ class AssignmentOrchestrationMixin:
         self: AssignmentLoweringHost,
         stmt: HirAssign,
     ) -> None:
-        context_stack = self._constructor_cleanup_context_stack
-        if not context_stack or not self._is_constructor_self_field_assign(stmt):
+        context_stack = self._constructor_cleanup_context_stack  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
+        if not context_stack or not self._is_constructor_self_field_assign(stmt):  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
             return
         context = context_stack[-1]
         target = cast(HirAttr, stmt.target)
@@ -604,22 +604,22 @@ class AssignmentOrchestrationMixin:
             return
 
         bool_type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
-        flag_value = self._current_func.new_var(
+        flag_value = self._current_func.new_var(  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
             f"{field_name}_overwrite_initialized"
         )
         flag_value.type = bool_type
-        self._current_block.instructions.append(
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
             MirInstr(
                 opcode=Opcode.LOAD,
                 dest=flag_value,
                 lhs=MirOperand(kind="var", value=flag),
             )
         )
-        cleanup_block = self._current_func.new_block(
+        cleanup_block = self._current_func.new_block(  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
             f"{field_name}_overwrite_cleanup"
         )
-        next_block = self._current_func.new_block("constructor_overwrite_next")
-        self._current_block.terminator = MirInstr(
+        next_block = self._current_func.new_block("constructor_overwrite_next")  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
+        self._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
             opcode=Opcode.BR_COND,
             lhs=MirOperand(kind="var", value=flag_value),
             rhs=MirOperand(
@@ -627,13 +627,13 @@ class AssignmentOrchestrationMixin:
                 value=(cleanup_block.label, next_block.label),
             ),
         )
-        self._set_current_block(cleanup_block)
-        self._emit_class_fields_cleanup_for_addr(
+        self._set_current_block(cleanup_block)  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
+        self._emit_class_fields_cleanup_for_addr(  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
             self_var,
             context["class_name"],
             [field_name],
         )
-        self._current_block.instructions.append(
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
             MirInstr(
                 opcode=Opcode.STORE,
                 lhs=MirOperand(kind="const", value=False, type=bool_type),
@@ -644,7 +644,7 @@ class AssignmentOrchestrationMixin:
             opcode=Opcode.BR,
             lhs=MirOperand(kind="const", value=next_block.label),
         )
-        self._set_current_block(next_block)
+        self._set_current_block(next_block)  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
 
     def _is_constructor_self_field_assign(self: AssignmentLoweringHost, stmt: HirAssign) -> bool:
         target = stmt.target
