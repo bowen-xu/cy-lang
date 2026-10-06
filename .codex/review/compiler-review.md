@@ -27,6 +27,10 @@
   snapshot；`MirLowerer` 只通过受控 property 暴露兼容视图，消除 root/session 双重所有权。目标 compileall、Ruff、
   BasedPyright `0 errors / 0 warnings`，MIR dependency/EH 精准回归保持 `233 passed / 16 subtests`，全仓手写源码过滤快照
   保持 `0 errors / 1200 warnings`；完整 feature-lowerer 迁移仍未宣称完成。
+- 2026-10-06 collaborator alias ownership follow-up：root 上 17 个 orchestrator 兼容别名改为从 session-owned
+  `MirLoweringCollaborators` 读取的只读派生属性，root 初始化不再持有可替换 alias。目标 compileall、Ruff、BasedPyright
+  `0 errors / 0 warnings`，MIR dependency/EH 精准回归保持 `233 passed / 16 subtests`，全仓手写源码过滤快照保持
+  `0 errors / 1200 warnings`。
 - 2026-10-06 dict-view values contract batch：`cyc/mir/dict_view_values.py` 的 19 条 `reportPrivateUsage` 已按窄
   host contract 逐处收口为行级 ignore；compileall、Ruff、BasedPyright 目标检查通过，MIR dependency/EH 精准回归
   `158 passed / 11 subtests`。手写源码过滤后的 BasedPyright warning 快照由 `1593` 降至 `1574`，仍未宣称全仓

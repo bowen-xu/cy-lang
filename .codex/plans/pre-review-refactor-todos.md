@@ -22,6 +22,11 @@
 > 目标 compileall、Ruff、BasedPyright 为 `0 errors / 0 warnings`，MIR dependency/EH 精准回归保持 `233 passed /
 > 16 subtests`，手写源码全仓过滤快照保持 `0 errors / 1200 warnings`。完整 feature-lowerer 迁移仍继续列为未完成项。
 
+> 2026-10-06 MIR collaborator alias ownership follow-up：root 上 17 个 orchestrator 兼容别名已改为从 session-owned
+> `MirLoweringCollaborators` 只读派生属性，初始化阶段不再在 root 创建第二组可变 alias；目标 compileall、Ruff、BasedPyright
+> `0 errors / 0 warnings`，MIR dependency/EH 精准回归保持 `233 passed / 16 subtests`，全仓手写源码过滤快照保持
+> `0 errors / 1200 warnings`。
+
 > 2026-10-06 MIR override contract micro-batch：为 dict-view iterator/value、array allocation、list index loop、loop
 > orchestration 与 exception host stub 补齐缺失的 `@override` 声明；目标 compileall、Ruff 通过，目标 BasedPyright 保持
 > `0 errors`，并消除 10 条 `reportImplicitOverride`。相关 MIR dependency/capability/cleanup/EH 精准回归为 `30 passed /

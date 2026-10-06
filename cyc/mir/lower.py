@@ -227,23 +227,6 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     """
 
     _session: MirLoweringSession
-    _statement_finally_orchestrator: StatementFinallyLoweringOrchestrator
-    _return_dispatch_orchestrator: ReturnDispatchLoweringOrchestrator
-    _container_return_orchestrator: ContainerReturnLoweringOrchestrator
-    _aggregate_return_orchestrator: AggregateReturnLoweringOrchestrator
-    _function_param_orchestrator: FunctionParamLoweringOrchestrator
-    _list_membership_orchestrator: ListMembershipLoweringOrchestrator
-    _dict_view_membership_orchestrator: DictViewMembershipLoweringOrchestrator
-    _tuple_orchestrator: TupleLoweringOrchestrator
-    _reflection_orchestrator: ReflectionLoweringOrchestrator
-    _global_variable_orchestrator: GlobalVariableLoweringOrchestrator
-    _lifetime_orchestrator: LifetimeLoweringOrchestrator
-    _variable_orchestrator: VariableLoweringOrchestrator
-    _control_flow_orchestrator: ControlFlowLoweringOrchestrator
-    _assignment_orchestrator: AssignmentLoweringOrchestrator
-    _loop_orchestrator: LoopLoweringOrchestrator
-    _exception_orchestrator: ExceptionLoweringOrchestrator
-    _cleanup_scope_orchestrator: CleanupScopeLoweringOrchestrator
 
     def _lower_array_membership(
         self,
@@ -1545,6 +1528,76 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     def _collaborators(self, value: MirLoweringCollaborators) -> None:
         self._session.collaborators = value
 
+    @property
+    def _statement_finally_orchestrator(self) -> StatementFinallyLoweringOrchestrator:
+        return self._collaborators.statement_finally
+
+    @property
+    def _return_dispatch_orchestrator(self) -> ReturnDispatchLoweringOrchestrator:
+        return self._collaborators.return_dispatch
+
+    @property
+    def _container_return_orchestrator(self) -> ContainerReturnLoweringOrchestrator:
+        return self._collaborators.container_return
+
+    @property
+    def _aggregate_return_orchestrator(self) -> AggregateReturnLoweringOrchestrator:
+        return self._collaborators.aggregate_return
+
+    @property
+    def _function_param_orchestrator(self) -> FunctionParamLoweringOrchestrator:
+        return self._collaborators.function_param
+
+    @property
+    def _list_membership_orchestrator(self) -> ListMembershipLoweringOrchestrator:
+        return self._collaborators.list_membership
+
+    @property
+    def _dict_view_membership_orchestrator(
+        self,
+    ) -> DictViewMembershipLoweringOrchestrator:
+        return self._collaborators.dict_view_membership
+
+    @property
+    def _tuple_orchestrator(self) -> TupleLoweringOrchestrator:
+        return self._collaborators.tuple
+
+    @property
+    def _reflection_orchestrator(self) -> ReflectionLoweringOrchestrator:
+        return self._collaborators.reflection
+
+    @property
+    def _global_variable_orchestrator(self) -> GlobalVariableLoweringOrchestrator:
+        return self._collaborators.global_variable
+
+    @property
+    def _lifetime_orchestrator(self) -> LifetimeLoweringOrchestrator:
+        return self._collaborators.lifetime
+
+    @property
+    def _variable_orchestrator(self) -> VariableLoweringOrchestrator:
+        return self._collaborators.variable
+
+    @property
+    def _control_flow_orchestrator(self) -> ControlFlowLoweringOrchestrator:
+        return self._collaborators.control_flow
+
+    @property
+    def _assignment_orchestrator(self) -> AssignmentLoweringOrchestrator:
+        return self._collaborators.assignment
+
+    @property
+    def _loop_orchestrator(self) -> LoopLoweringOrchestrator:
+        return self._collaborators.loop
+
+    @property
+    def _exception_orchestrator(self) -> ExceptionLoweringOrchestrator:
+        return self._collaborators.exception
+
+    @property
+    def _cleanup_scope_orchestrator(self) -> CleanupScopeLoweringOrchestrator:
+        return self._collaborators.cleanup_scope
+
     def __init__(self, *, externalize_imported_dependencies: bool = False) -> None:
         # Exception state mixins initialize the zero-cost region stack during
         # ``super().__init__``; install its backing session before that call so
@@ -1579,25 +1632,6 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
                 cleanup=cast(CleanupLoweringContext, cast(object, self)),
             )
         )
-        self._statement_finally_orchestrator = self._collaborators.statement_finally
-        self._return_dispatch_orchestrator = self._collaborators.return_dispatch
-        self._container_return_orchestrator = self._collaborators.container_return
-        self._aggregate_return_orchestrator = self._collaborators.aggregate_return
-        self._function_param_orchestrator = self._collaborators.function_param
-        self._list_membership_orchestrator = self._collaborators.list_membership
-        self._dict_view_membership_orchestrator = (
-            self._collaborators.dict_view_membership
-        )
-        self._tuple_orchestrator = self._collaborators.tuple
-        self._reflection_orchestrator = self._collaborators.reflection
-        self._global_variable_orchestrator = self._collaborators.global_variable
-        self._lifetime_orchestrator = self._collaborators.lifetime
-        self._variable_orchestrator = self._collaborators.variable
-        self._control_flow_orchestrator = self._collaborators.control_flow
-        self._assignment_orchestrator = self._collaborators.assignment
-        self._loop_orchestrator = self._collaborators.loop
-        self._exception_orchestrator = self._collaborators.exception
-        self._cleanup_scope_orchestrator = self._collaborators.cleanup_scope
         # HIR 已完成语义解析后 effect 不再变化；按 function identity 缓存根查询，
         # 避免 eligibility 与各 lowering consumer 重复遍历同一调用图。
 

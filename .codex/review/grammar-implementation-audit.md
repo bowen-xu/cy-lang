@@ -22,6 +22,13 @@
 - 目标 compileall、Ruff、BasedPyright 为 `0 errors / 0 warnings`，MIR dependency/EH 精准回归保持 `233 passed /
   16 subtests`，手写源码全仓过滤快照保持 `0 errors / 1200 warnings`；完整 feature-lowerer 迁移仍保留为结构待办。
 
+### 2026-10-06 PRE-004 collaborator alias ownership
+
+- root 上 17 个 orchestrator 兼容别名已改为从 session-owned `MirLoweringCollaborators` 派生的只读属性，root 初始化
+  不再持有可替换 alias；collaborator 生命周期继续由单一 session owner 管理。
+- 目标 compileall、Ruff、BasedPyright `0 errors / 0 warnings`，MIR dependency/EH 精准回归保持 `233 passed / 16 subtests`，
+  手写源码全仓过滤快照保持 `0 errors / 1200 warnings`。
+
 ### 2026-10-06 PRE-002 dict-view values host contract
 
 - `cyc/mir/dict_view_values.py` 的 19 条 protected-use 诊断均对应既有 `DictViewValueLoweringHost` 窄 contract，已逐处
