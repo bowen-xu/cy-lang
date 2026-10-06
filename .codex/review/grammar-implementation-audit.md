@@ -4965,6 +4965,8 @@ subtests`，完整 lowerer session/state 迁移仍保留为未完成项。
 2026-10-06 PRE-004 lvalue responsibility closure：地址与切片语法单元已由 `LvalueLoweringOrchestrator` 显式拥有，root 只做
 兼容 wrapper；`MirLowerer` 不再直接继承 `LvalueLoweringMixin`，结构/依赖回归 `20 passed / 11 subtests`。
 
+后续已删除 root 的 lvalue collaborator 别名，统一通过 `MirLoweringCollaborators.lvalue` dispatch，避免重复状态 owner。
+
 2026-10-06 PRE-002 lexer wrapper warning closure：`LexerError`/`ParseError` 的位置字段和 ANTLR error-listener override 已完成显式
 类型声明；目标静态检查与 scope/overloader `112 passed` 通过，生成目录保持未修改。
 

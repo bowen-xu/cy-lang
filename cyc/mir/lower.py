@@ -163,7 +163,6 @@ from cyc.mir.lowering_module_session import MirLoweringModuleSession
 from cyc.mir.lowering_session import MirLoweringSession
 from cyc.mir.lowering_session_facade import MirLoweringSessionFacade
 from cyc.mir.lvalue_host import LvalueLoweringHost
-from cyc.mir.lvalues import LvalueLoweringOrchestrator
 from cyc.mir.match_control_flow_host import MatchControlFlowHost
 from cyc.mir.membership import (
     MembershipExpressionLoweringHost,
@@ -246,7 +245,6 @@ class MirLowerer(
     _control_flow_orchestrator: ControlFlowLoweringOrchestrator
     _assignment_orchestrator: AssignmentLoweringOrchestrator
     _loop_orchestrator: LoopLoweringOrchestrator
-    _lvalue_orchestrator: LvalueLoweringOrchestrator
     _exception_orchestrator: ExceptionLoweringOrchestrator
     _cleanup_scope_orchestrator: CleanupScopeLoweringOrchestrator
     _collaborators: MirLoweringCollaborators
@@ -753,7 +751,7 @@ class MirLowerer(
     def _is_lowerable_lvalue_expr(self, expression: HirExpression) -> bool:
         """通过 lvalue collaborator 判断地址可用性。"""
 
-        return self._lvalue_orchestrator.is_lowerable_lvalue_expr(expression)
+        return self._collaborators.lvalue.is_lowerable_lvalue_expr(expression)
 
     @override
     def _materialize_owned_subscript_source(
@@ -768,7 +766,7 @@ class MirLowerer(
     ) -> MirVar:
         """通过 lvalue collaborator materialize 拥有 cleanup 的 source。"""
 
-        return self._lvalue_orchestrator.materialize_owned_subscript_source(
+        return self._collaborators.lvalue.materialize_owned_subscript_source(
             value,
             typ,
             transfer_callable_ownership=transfer_callable_ownership,
@@ -782,21 +780,21 @@ class MirLowerer(
     ) -> dict[str, MirVar | bool]:
         """通过 lvalue collaborator lower slice index metadata。"""
 
-        return self._lvalue_orchestrator.lower_slice_index_parts(expr)
+        return self._collaborators.lvalue.lower_slice_index_parts(expr)
 
     def _lower_slice_field(
         self, expr: HirExpression, field_name: str
     ) -> MirVar:
         """通过 lvalue collaborator lower slice field。"""
 
-        return self._lvalue_orchestrator.lower_slice_field(expr, field_name)
+        return self._collaborators.lvalue.lower_slice_field(expr, field_name)
 
     def _lower_slice_bool_field(
         self, expr: HirExpression, field_name: str
     ) -> MirVar:
         """通过 lvalue collaborator lower slice boolean field。"""
 
-        return self._lvalue_orchestrator.lower_slice_bool_field(expr, field_name)
+        return self._collaborators.lvalue.lower_slice_bool_field(expr, field_name)
 
     @override
     def _lower_slice_part(
@@ -804,7 +802,7 @@ class MirLowerer(
     ) -> MirVar:
         """通过 lvalue collaborator lower slice boundary。"""
 
-        return self._lvalue_orchestrator.lower_slice_part(expr, default_value)
+        return self._collaborators.lvalue.lower_slice_part(expr, default_value)
 
     @override
     def _lower_slice_subscript(
@@ -812,7 +810,7 @@ class MirLowerer(
     ) -> ExpressionLoweringResult:
         """通过 lvalue collaborator lower list slice。"""
 
-        return self._lvalue_orchestrator.lower_slice_subscript(expr)
+        return self._collaborators.lvalue.lower_slice_subscript(expr)
 
     @override
     def _lower_slice_assign(
@@ -820,7 +818,7 @@ class MirLowerer(
     ) -> bool:
         """通过 lvalue collaborator lower list slice assignment。"""
 
-        return self._lvalue_orchestrator.lower_slice_assign(target, value)
+        return self._collaborators.lvalue.lower_slice_assign(target, value)
 
     @override
     def _lower_lvalue_addr(
@@ -828,7 +826,7 @@ class MirLowerer(
     ) -> MirVar:
         """通过 lvalue collaborator lower addressable expression。"""
 
-        return self._lvalue_orchestrator.lower_lvalue_addr(
+        return self._collaborators.lvalue.lower_lvalue_addr(
             expression, use_narrowing=use_narrowing
         )
 
@@ -838,7 +836,7 @@ class MirLowerer(
     ) -> MirVar:
         """通过 lvalue collaborator materialize class value address。"""
 
-        return self._lvalue_orchestrator.lower_class_value_temp_addr(expr, typ)
+        return self._collaborators.lvalue.lower_class_value_temp_addr(expr, typ)
 
     @override
     def _lower_subscript_addr(
@@ -846,7 +844,7 @@ class MirLowerer(
     ) -> MirVar | None:
         """通过 lvalue collaborator lower subscript address。"""
 
-        return self._lvalue_orchestrator.lower_subscript_addr(expr)
+        return self._collaborators.lvalue.lower_subscript_addr(expr)
 
     @override
     def _lower_assign(self, stmt: HirAssign) -> None:
@@ -1339,7 +1337,6 @@ class MirLowerer(
         self._control_flow_orchestrator = self._collaborators.control_flow
         self._assignment_orchestrator = self._collaborators.assignment
         self._loop_orchestrator = self._collaborators.loop
-        self._lvalue_orchestrator = self._collaborators.lvalue
         self._exception_orchestrator = self._collaborators.exception
         self._cleanup_scope_orchestrator = self._collaborators.cleanup_scope
         # HIR 已完成语义解析后 effect 不再变化；按 function identity 缓存根查询，

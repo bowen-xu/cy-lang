@@ -49,7 +49,7 @@ class MirLvalueStructureTests(unittest.TestCase):
         lowerer = MirLowerer()
         self.assertNotIn(LvalueLoweringMixin, MirLowerer.__mro__)
         self.assertIsInstance(
-            lowerer._lvalue_orchestrator,  # pyright: ignore[reportPrivateUsage]  # 窄 owner contract
+            lowerer._collaborators.lvalue,  # pyright: ignore[reportPrivateUsage]  # 窄 owner contract
             LvalueLoweringOrchestrator,
         )
 
