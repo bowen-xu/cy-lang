@@ -2,8 +2,8 @@
 
 > 最新核对快照（2026-10-06，index-loop static contract 批次收口后）：实际勾选条目 `316 / 319`
 > （99.1%），剩余 3 项仍是 MirLowerer 完整 session、composition-root facade 和职责闭包边界；手写 Python
-> 全量 BasedPyright `0 warnings` 门禁。手写源码过滤后的当前 protected-use 快照为 `0 errors / 1111 warnings`，全部为
-> `reportPrivateUsage`；生成 Unicode 数据提示不计入。当前 MIR protected-use 快照为 `0` 条。
+> 全量 BasedPyright `0 warnings` 门禁。手写源码过滤后的当前快照为 `0 errors / 0 warnings`；生成 ANTLR 与 Unicode 数据提示不计入。
+> 当前 MIR protected-use 快照为 `0` 条。
 
 > 2026-10-06 PRE-013 unit gate observation：重新运行 `conda run -n cylang python -m pytest -q tests/unit` 约 270 秒仍无 pytest
 > 进度输出后安全中止；不能计为全量 unit 通过。当前已验证的是 compileall、Ruff、手写 Python BasedPyright 0/0、dependency/feature
