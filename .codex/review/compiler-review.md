@@ -32,6 +32,49 @@
 
 这些失败例子没有修改编译器实现，也没有改写成绕开问题的示例；它们作为后续回归和 bug 报告入口保留。用户可见索引见 [`examples/README.md`](../../examples/README.md)。
 
+### 2026-12-05 实际使用示例验证：递归、动态规划与动态派发第二批
+
+第二批新增并验证：
+
+- `factorial_recursive.cy`、`fibonacci_iterative.cy`：递归调用、循环和函数返回，分别返回 720、55。
+- `prefix_sum.cy`、`coin_change.cy`：列表参数、列表返回、追加、动态下标读写和嵌套循环，分别返回 2468、2。
+- `closure_factory.cy`：闭包捕获外层值并返回函数，返回 22。
+- `template_method.cy`：继承、覆写和基类方法调用覆写方法，返回 28。
+- `dynamic_dispatch.cy`：`@interface`、`vref` 构造和两个 concrete class 的运行期派发，返回 33。
+
+第二批全部通过 `conda run -n cylang python -m cyc.main run <file>` 的编译、链接和 LLJIT 执行验证。
+
+### 2026-12-05 实际使用示例验证：图算法与对象协作模式第三批
+
+第三批新增并验证：
+
+- `floyd_warshall.cy`：嵌套列表、三层循环和动态下标写入，返回 4。
+- `builder.cy`：class 的可变字段、链式方法和 `self` 返回，返回 220。
+- `null_object.cy`：`vref` interface 的 Null Object 实现，返回 195。
+
+第三批全部通过编译、链接和 LLJIT 执行；其中 Floyd-Warshall 也验证了嵌套列表的动态读写路径。
+
+### 2026-12-05 实际使用示例验证：BFS、Repository 与 Visitor 第四批
+
+第四批验证结果：
+
+- `patterns/visitor.cy` 通过，Visitor 接口、两个 concrete shape 和 `vref` 调度返回 25。
+- `algorithms/graph_bfs.cy` 暴露与前面列表问题相近的诊断：使用名为 `queue` 的局部列表、`append` 和 `len` 的 BFS 被报告为 `Undefined generic class: queue`；保留为复现。
+- `patterns/repository.cy` 在 `dict[str, int64]` 的 class 封装和动态 key 访问路径上被拒绝为 `unsupported zero-cost exception boundary (unsupported_body_or_dynamic_abi_boundary)`；保留为复现。
+
+这些结果说明普通列表和静态 interface 路径已有可用子集，但容器变量名/控制流组合以及可抛出字典访问的异常 ABI 边界仍需单独修复和回归。
+
+### 2026-12-05 实际使用示例验证：查找、频次统计与行为封装第五批
+
+第五批新增并验证：
+
+- `linear_search.cy`：列表参数、循环和动态下标读取，返回 2。
+- `count_frequency.cy`：`dict[int64, int64]`、`in` 判断和动态 key 写入，返回 321；这条路径与 class 中的动态字典访问不同，当前可运行。
+- `decorator.cy`：闭包包装函数值，返回 23。
+- `memento.cy`：对象状态快照、修改和恢复，返回 4。
+
+第五批全部通过编译、链接和 LLJIT 执行。
+
 - 最近更新：2026-10-06
 - 当前阶段：全仓手写 Python coding-standard strict 已绿；TypeFlow engine/context/summary/fixture payload 边界已收口；HIR declaration、MIR session 继续按职责闭包收口；unit/integration 与 ABI/LLJIT/native 组合门禁均已绿，剩余仅为兼容 mixin 职责名迁移
 - 2026-10-06 全仓 BasedPyright 快照：`1082 files / 1043 generated-source errors / 4635 generated-source warnings`；过滤 ANTLR 与 Unicode 生成源后为 `0 errors / 0 warnings`。

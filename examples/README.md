@@ -19,6 +19,14 @@
 | `algorithms/insertion_sort.cy` | 原地插入排序 | 发现列表下标写入触发编译器 abort，保留为 bug 复现 |
 | `algorithms/sieve.cy` | 埃拉托斯特尼筛法 | 通过，返回 10 |
 | `algorithms/knapsack.cy` | 一维 0/1 背包动态规划 | 通过，返回 7 |
+| `algorithms/factorial_recursive.cy` | 递归阶乘 | 通过，返回 720 |
+| `algorithms/fibonacci_iterative.cy` | 迭代 Fibonacci | 通过，返回 55 |
+| `algorithms/prefix_sum.cy` | 列表前缀和 | 通过，返回 2468 |
+| `algorithms/coin_change.cy` | 最少硬币数动态规划 | 通过，返回 2 |
+| `algorithms/floyd_warshall.cy` | Floyd-Warshall 全源最短路 | 通过，返回 4 |
+| `algorithms/graph_bfs.cy` | 邻接矩阵 BFS | 发现 `queue` 列表路径诊断错误，保留为 bug 复现 |
+| `algorithms/linear_search.cy` | 线性查找 | 通过，返回 2 |
+| `algorithms/count_frequency.cy` | dict 频次统计 | 通过，返回 321 |
 
 ### 设计模式
 
@@ -28,6 +36,15 @@
 | `patterns/factory.cy` | 分支工厂创建不同 class | 发现局部变量类型合并错误，保留为 bug 复现 |
 | `patterns/adapter.cy` | FahrenheitAdapter 包装 CelsiusSensor | 通过，返回 68 |
 | `patterns/state_machine.cy` | TrafficLight 状态转换 | 通过，返回 1 |
+| `patterns/closure_factory.cy` | 闭包工厂 | 通过，返回 22 |
+| `patterns/template_method.cy` | 继承与 Template Method | 通过，返回 28 |
+| `patterns/dynamic_dispatch.cy` | `vref` interface 动态派发 | 通过，返回 33 |
+| `patterns/builder.cy` | Builder 链式构造 | 通过，返回 220 |
+| `patterns/null_object.cy` | Null Object 配合 `vref` | 通过，返回 195 |
+| `patterns/repository.cy` | dict 封装 Repository | 发现动态字典访问触发 zero-cost EH 边界拒绝，保留为 bug 复现 |
+| `patterns/visitor.cy` | Visitor + `vref` 双重派发 | 通过，返回 25 |
+| `patterns/decorator.cy` | 闭包 Decorator | 通过，返回 23 |
+| `patterns/memento.cy` | 状态保存与恢复 | 通过，返回 4 |
 
 失败示例仍然保留在验证集里，因为它们代表用户会自然编写的程序形态。它们不通过改写 Cy 源码来规避，而是在编译器 review 记录中维护最小复现和诊断。
 
