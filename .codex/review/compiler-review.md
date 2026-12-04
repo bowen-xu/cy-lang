@@ -13,6 +13,25 @@
 
 ## 1. 当前状态
 
+### 2026-12-05 实际使用示例验证：算法与设计模式第一批
+
+为验证语言能否承载常见用户程序，新增了 `examples/algorithms/` 和 `examples/patterns/` 第一批示例，并逐文件通过 CLI + LLJIT 执行。通过的示例包括：
+
+- `sieve.cy`：列表追加、下标读写、嵌套循环和布尔列表，返回 10。
+- `knapsack.cy`：一维 0/1 背包动态规划，返回 7。
+- `strategy.cy`：函数值作为 Strategy，返回 29。
+- `adapter.cy`：class 包装另一个 class，返回 68。
+- `state_machine.cy`：class 状态字段和状态转换，返回 1。
+
+同批次保留了 4 个符合用户自然写法但暴露实现问题的最小例子：
+
+- `algorithms/gcd.cy`：变量作除数的 `%` 组合在 LLJIT 执行时触发 Python 进程段错误；常量除数 `%` 可运行，说明问题位于编译器生成/执行路径而不是算法逻辑。
+- `algorithms/binary_search.cy`：列表参数配合 `len`、循环和动态下标访问时，编译器报告 `Undefined generic class: xs`；同类简单列表参数可以工作。
+- `algorithms/insertion_sort.cy`：列表下标写入的排序程序触发编译器 abort；只读下标和追加路径可以工作。
+- `patterns/factory.cy`：两个不同 class 在互斥分支中分别绑定同名局部变量时，编译器错误报告 `Cannot assign Square to Circle`；这是分支类型合并问题，不应通过把示例改成不自然的变量名来掩盖。
+
+这些失败例子没有修改编译器实现，也没有改写成绕开问题的示例；它们作为后续回归和 bug 报告入口保留。用户可见索引见 [`examples/README.md`](../../examples/README.md)。
+
 - 最近更新：2026-10-06
 - 当前阶段：全仓手写 Python coding-standard strict 已绿；TypeFlow engine/context/summary/fixture payload 边界已收口；HIR declaration、MIR session 继续按职责闭包收口；unit/integration 与 ABI/LLJIT/native 组合门禁均已绿，剩余仅为兼容 mixin 职责名迁移
 - 2026-10-06 全仓 BasedPyright 快照：`1082 files / 1043 generated-source errors / 4635 generated-source warnings`；过滤 ANTLR 与 Unicode 生成源后为 `0 errors / 0 warnings`。
