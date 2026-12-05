@@ -5121,3 +5121,9 @@ feature-import 与 ownership 门禁均通过；完整 unit 为 `4,607 passed / 2
 新增 KMP、Rabin–Karp、字节回文、字节 RLE 和线段相交。`kmp.cy`、`byte_palindrome.cy`、`segment_intersection.cy` 分别返回 10、1、1，编译、链接和 LLJIT 通过。
 
 `rabin_karp.cy` 和 `run_length_encoding.cy` 均以 abort 退出。独立最小复现为 `text = "a"; index = 1; if index < len(text) and text.byte_at(index) == 97: ...`：左侧为 false 时右侧仍执行并触发越界 trap。TypeFlow 现有测试将 `and` 建模为短路，因此记录为 BUG-ALG-010。两个示例保留自然写法，没有修改编译器。
+
+### 2026-12-05 示例覆盖路线图第七批 GoF 模式
+
+新增 Factory Method、Composite、Interpreter、Mediator、Flyweight 和 Iterator。`composite.cy`、`interpreter.cy`、`mediator.cy`、`flyweight.cy`、`iterator.cy` 分别返回 12、6、30、9、10，编译、链接和 LLJIT 通过。
+
+`factory_method.cy` 将对象字段构造成 `vref[Product]` 时生成无效 LLVM IR：`insertvalue { ptr, ptr } ... { i64 } %field1, 0`，对象槽需要指针却得到 class value。记录为 BUG-PAT-005，保留原始示例，不修改编译器。

@@ -88,6 +88,12 @@
 | `patterns/observer.cy` | 订阅者列表与通知 | 通过，返回 77 |
 | `patterns/command.cy` | 可撤销 Command | 引用字段解引用被解析为方法，保留为问题复现 |
 | `patterns/prototype.cy` | 含列表对象的 Prototype 克隆 | 返回类型触发 zero-cost EH 边界拒绝，保留为问题复现 |
+| `patterns/factory_method.cy` | Factory Method | 字段转 `vref` 生成无效 LLVM IR，保留为 bug 复现 |
+| `patterns/composite.cy` | Composite 对象树 | 通过，返回 12 |
+| `patterns/interpreter.cy` | 表达式 Interpreter | 通过，返回 6 |
+| `patterns/mediator.cy` | Dialog Mediator | 通过，返回 30 |
+| `patterns/flyweight.cy` | 共享 Style Flyweight | 通过，返回 9 |
+| `patterns/iterator.cy` | 自定义 Iterator 协议 | 通过，返回 10 |
 
 失败示例仍然保留在验证集里，因为它们代表用户会自然编写的程序形态。它们不通过改写 Cy 源码来规避，而是在编译器 review 记录中维护最小复现和诊断。
 

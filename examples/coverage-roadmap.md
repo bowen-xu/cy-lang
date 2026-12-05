@@ -4,8 +4,8 @@
 
 ## 当前基线
 
-- 当前验证集：`examples/algorithms/`、`examples/data_structures/` 与 `examples/patterns/` 共 62 个示例。
-- 最近一次全量运行：38 个通过，24 个暴露编译器或运行时边界问题。
+- 当前验证集：`examples/algorithms/`、`examples/data_structures/` 与 `examples/patterns/` 共 68 个示例。
+- 最近一次全量运行：43 个通过，25 个暴露编译器或运行时边界问题。
 - 运行命令：`conda run -n cylang python -m cyc.main run <file.cy>`。
 - 每个通过示例还应在合适阶段补充 `build` 路径验证；当前清单中的“通过”首先指 JIT 编译、链接和执行通过。
 
@@ -36,6 +36,7 @@
 | BUG-PAT-002 | `examples/patterns/repository.cy` | class 中动态字典访问被拒绝为 `unsupported zero-cost exception boundary` | 明确 dict lookup 的异常 effect，并接入 zero-cost EH lowering |
 | BUG-PAT-003 | `examples/patterns/command.cy` | `self.counter()` 对 `ref[Counter]` 字段解引用时误报 `IncrementCommand has no method counter` | 检查引用字段的显式解引用与方法调用解析边界 |
 | BUG-PAT-004 | `examples/patterns/prototype.cy` | 返回包含 `list[int64]` 字段的 class value 被拒绝为 `unsupported_return_type` | 确认 class 返回的 zero-cost EH 支持边界和 copy/cleanup |
+| BUG-PAT-005 | `examples/patterns/factory_method.cy` | 将 class value 字段构造成 `vref[Product]` 生成无效 `insertvalue`，把对象值而不是指针写入 vref 对象槽 | 检查字段 lvalue 地址、vref 构造和 LLVM IR 验证 |
 | BUG-DS-001 | `examples/data_structures/stack.cy`、`queue.cy`、`circular_queue.cy` | class 的列表状态访问被拒绝为 `unsupported_body_or_dynamic_abi_boundary` | 对照 BUG-ALG-006 检查容器字段方法和调用方的异常 effect |
 | BUG-DS-002 | `examples/data_structures/min_heap.cy` | 最小堆下标操作报 `subscript lowering not implemented for this type` | 检查 class 列表字段的动态下标类型和 MIR lowering |
 | BUG-DS-003 | `examples/data_structures/binary_tree_traversal.cy` | 有 `-> int64` 的递归方法调用被推断为 `NoneType`，导致 `Unsupported primitive operator nonetype + int64` | 检查递归方法返回类型和调用绑定 |
@@ -142,7 +143,7 @@ BUG-ALG-010 的独立最小复现：`text = "a"; index = 1; if index < len(text)
 
 ### 创建型
 
-- `待新增`：真正的 Factory Method（通过基类/接口延迟创建）。
+- `被 bug 阻塞`：Factory Method 已有 `factory_method.cy`，等待 BUG-PAT-005。
 - `被 bug 阻塞`：Abstract Factory；先等待 `factory.cy` 的分支类型合并问题确认。
 - `被 bug 阻塞`：Prototype 已有 `prototype.cy`，等待 BUG-PAT-004；仍需验证深浅拷贝边界。
 - `待新增`：Object Pool（资源复用、借出和归还）。
@@ -150,9 +151,9 @@ BUG-ALG-010 的独立最小复现：`text = "a"; index = 1; if index < len(text)
 ### 结构型
 
 - `可作为参考`：Bridge 已有 `bridge.cy`，返回 23。
-- `待新增`：Composite（树形对象组合）。
+- `可作为参考`：Composite 已有 `composite.cy`，返回 12。
 - `可作为参考`：Facade 已有 `facade.cy`，返回 13。
-- `待新增`：Flyweight。
+- `可作为参考`：Flyweight 已有 `flyweight.cy`，返回 9。
 - `可作为参考`：访问控制 Proxy 已有 `proxy.cy`，返回 24；仍可补缓存或延迟创建。
 - `待新增`：Decorator 的多层组合和异常传播边界；基础版本已有。
 
@@ -160,9 +161,9 @@ BUG-ALG-010 的独立最小复现：`text = "a"; index = 1; if index < len(text)
 
 - `可作为参考`：Chain of Responsibility 已有 `chain_of_responsibility.cy`，返回 7。
 - `被 bug 阻塞`：Command 已有 `command.cy`，等待 BUG-PAT-003；仍需验证撤销和重放。
-- `待新增`：Interpreter。
-- `待新增`：Iterator（自定义迭代器协议和失效边界）。
-- `待新增`：Mediator。
+- `可作为参考`：Interpreter 已有 `interpreter.cy`，返回 6。
+- `可作为参考`：Iterator 已有 `iterator.cy`，返回 10；仍需失效边界。
+- `可作为参考`：Mediator 已有 `mediator.cy`，返回 30。
 - `可作为参考`：Observer 已有 `observer.cy`，两个订阅者收到两次通知后返回 77。
 - `可作为参考`：State、Strategy、Template Method、Visitor、Memento 已有基础版本。
 
