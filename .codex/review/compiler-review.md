@@ -5522,3 +5522,10 @@ def main() -> int64:
 在 `b59e50bf6` 上重新执行索引中未核对预期值的 22 个示例：18 个由 zero-cost EH/类值生命周期边界拒绝，`patterns/factory.cy` 仍报 `Cannot assign Square to Circle`；`algorithms/insertion_sort.cy`、`quick_sort.cy` 分别运行返回 52413、51423，仍待核对示例按值传参意图；迭代器观察项返回 203、语义未规定。另行执行 12 个待修探针，其中动态对象析构异常的外围局部 cleanup 已通过，其余 11 个仍失败。`03deb2da3` 提交后的 98 个标记通过示例在 LLJIT 和原生构建均通过；后续 MIR 修改后的动态派发相关三个示例也已复跑通过。全量单元测试在 `6d989bc41` 隔离快照运行，不能作为后续提交的全量通过证明。
 
 循环条件临时值的重复构造复现也已通过原生构建确认：循环执行三次，作用域退出时只观察到一次析构，实际返回 1、预期 3，与 LLJIT 一致。
+
+
+### 2026-12-05 全量 unit 与 callable ABI 测试修正
+
+`6d989bc41` 隔离快照全量 unit 完成：4612 通过、2151 个子测试通过、9 失败。九项均集中于 `test_callable_storage_abi.py`，并在更早的 `0cb146dba` 快照逐项复现；其断言仍只查找旧的普通 MIR 清理指令，或在缺少函数上下文时登记聚合 owner。更新测试以同时检查带异常边的 aggregate/container/slice 清理 metadata，并在真实函数入口校验 variant owner flag；保留原有递归 callable ABI 和清理数量断言。
+
+修改后该文件 202 项、3 个子测试通过；相关 callable gate、聚合异常和动态 owner 回归 10 项通过。Ruff 对该旧测试文件仍有原基线的 6 条告警，本批未增加告警；完整测试需在最终提交版本重跑。

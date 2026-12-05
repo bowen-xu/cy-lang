@@ -52,6 +52,12 @@ from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.callable_storage_abi import clean_callable_storage_abi_for_type
 from cyc.mir.callable_storage_abi import project_callable_storage_fields_for_abi
 from cyc.mir.expr_utils import ExpressionHelperMixin
+from cyc.mir.cleanup_contract import AggregateCleanupMetadata
+from cyc.mir.eh import (
+    MirAggregateFreeInvokeTerminator,
+    MirContainerFreeInvokeTerminator,
+    MirListSliceInvokeTerminator,
+)
 from cyc.mir.ir import MirBasicBlock, MirFunction, MirGlobalVar, MirInstr, MirOperand, MirTypeObjectConstructorEntry, MirVar, Opcode
 from cyc.mir.lower import MirLowerer
 from cyc.mir.module_abi import (
@@ -63,6 +69,38 @@ from cyc.vref_abi import type_object_constructor_argument_key
 
 INT64 = HirPrimitiveType(kind=PrimitiveKind.INT64)
 CALLABLE_INT = HirFuncType(params=[INT64], return_type=INT64)
+
+
+def _cleanup_payloads(function: MirFunction, opcode: Opcode) -> list[dict[str, object]]:
+    """提取普通清理指令或带异常边清理终结符的同一 ABI metadata。"""
+
+    aggregate_key = {
+        Opcode.ARRAY_CTOR_CLEANUP: "array_type",
+        Opcode.VARIANT_DESTROY: "variant_type",
+    }.get(opcode)
+    payloads: list[dict[str, object]] = []
+    for block in function.blocks.values():
+        for instruction in block.instructions:
+            if (
+                instruction.opcode == opcode
+                or (
+                    opcode == Opcode.CONTAINER_FREE
+                    and instruction.opcode == Opcode.CONTAINER_FREE_SLOT
+                )
+            ) and instruction.rhs is not None and isinstance(instruction.rhs.value, dict):
+                payloads.append(instruction.rhs.value)
+        terminator = block.terminator
+        if (
+            aggregate_key is not None
+            and isinstance(terminator, MirAggregateFreeInvokeTerminator)
+            and aggregate_key in terminator.payload
+        ):
+            payloads.append(dict(terminator.payload))
+        elif opcode == Opcode.CONTAINER_FREE and isinstance(
+            terminator, MirContainerFreeInvokeTerminator
+        ):
+            payloads.append(terminator.payload.as_metadata())
+    return payloads
 
 
 def _class_field_storage_metadata(
@@ -1214,12 +1252,12 @@ class CallableStorageAbiTests(unittest.TestCase):
             and instr.dest is not None
             and instr.dest.name.startswith("%values_cleanup_addr")
         )
-        cleanup = next(instr for instr in entry.instructions if instr.opcode == Opcode.CONTAINER_FREE)
+        cleanup = _cleanup_payloads(func, Opcode.CONTAINER_FREE)[0]
 
         self.assertEqual(field_addr.callable_storage_abi.describe(), "list(tuple(tuple(callable(clean))))")
         self.assertEqual(field_addr.list_elem_tuple_elem_tuple_elem_callable_abis, (("clean",),))
-        self.assertEqual(cleanup.rhs.value["callable_storage_abi"].describe(), "list(tuple(tuple(callable(clean))))")
-        self.assertEqual(cleanup.rhs.value["elem_tuple_elem_tuple_elem_callable_abis"], (("clean",),))
+        self.assertEqual(cleanup["callable_storage_abi"].describe(), "list(tuple(tuple(callable(clean))))")
+        self.assertEqual(cleanup["elem_tuple_elem_tuple_elem_callable_abis"], (("clean",),))
 
     def test_codegen_class_field_layout_consumes_recursive_storage_metadata(self):
         tuple_child = HirTupleType(elements=[CALLABLE_INT])
@@ -2032,7 +2070,6 @@ class CallableStorageAbiTests(unittest.TestCase):
             for instr in block.instructions
             if instr.opcode in {Opcode.LIST_GET_ADDR, Opcode.DICT_GET_ADDR}
         }
-
         self.assertEqual(
             by_opcode[Opcode.LIST_GET_ADDR].rhs.value["callable_storage_abi"].describe(),
             "list(tuple(tuple(callable(clean))))",
@@ -2104,6 +2141,10 @@ class CallableStorageAbiTests(unittest.TestCase):
             for instr in block.instructions
             if instr.opcode in {Opcode.LIST_SLICE, Opcode.LIST_SET_SLICE}
         }
+        for block in handle.blocks.values():
+            if isinstance(block.terminator, MirListSliceInvokeTerminator):
+                instruction = block.terminator.instruction
+                by_opcode[instruction.opcode] = instruction
 
         self.assertEqual(
             by_opcode[Opcode.LIST_SLICE].rhs.value["callable_storage_abi"].describe(),
@@ -3074,17 +3115,12 @@ class CallableStorageAbiTests(unittest.TestCase):
 
         mir = MirLowerer().lower_module(module)
         handle = next(item for item in mir.functions if item.name == "handle")
-        cleanup = next(
-            instr
-            for block in handle.blocks.values()
-            for instr in block.instructions
-            if instr.opcode == Opcode.ARRAY_CTOR_CLEANUP
-        )
+        cleanup = _cleanup_payloads(handle, Opcode.ARRAY_CTOR_CLEANUP)[0]
 
-        self.assertFalse(cleanup.rhs.value["owns_storage"])
-        self.assertEqual(cleanup.rhs.value["constructed_count"], 1)
+        self.assertFalse(cleanup["owns_storage"])
+        self.assertEqual(cleanup["constructed_count"], 1)
         self.assertEqual(
-            cleanup.rhs.value["callable_storage_abi"].describe(),
+            cleanup["callable_storage_abi"].describe(),
             "array(tuple(callable(clean)))",
         )
 
@@ -3103,17 +3139,12 @@ class CallableStorageAbiTests(unittest.TestCase):
 
         mir = MirLowerer().lower_module(module)
         handle = next(item for item in mir.functions if item.name == "handle")
-        cleanup = next(
-            instr
-            for block in handle.blocks.values()
-            for instr in block.instructions
-            if instr.opcode == Opcode.ARRAY_CTOR_CLEANUP
-        )
+        cleanup = _cleanup_payloads(handle, Opcode.ARRAY_CTOR_CLEANUP)[0]
 
-        self.assertFalse(cleanup.rhs.value["owns_storage"])
-        self.assertEqual(cleanup.rhs.value["constructed_count"], 1)
+        self.assertFalse(cleanup["owns_storage"])
+        self.assertEqual(cleanup["constructed_count"], 1)
         self.assertEqual(
-            cleanup.rhs.value["callable_storage_abi"].describe(),
+            cleanup["callable_storage_abi"].describe(),
             "array(tuple(callable(clean)))",
         )
 
@@ -3143,20 +3174,15 @@ class CallableStorageAbiTests(unittest.TestCase):
 
         mir = MirLowerer().lower_module(module)
         handle = next(item for item in mir.functions if item.name == "handle")
-        cleanups = [
-            instr
-            for block in handle.blocks.values()
-            for instr in block.instructions
-            if instr.opcode == Opcode.ARRAY_CTOR_CLEANUP
-        ]
+        cleanups = _cleanup_payloads(handle, Opcode.ARRAY_CTOR_CLEANUP)
 
         self.assertGreaterEqual(len(cleanups), 2)
-        self.assertTrue(all(not instr.rhs.value["owns_storage"] for instr in cleanups))
+        self.assertTrue(all(not cleanup["owns_storage"] for cleanup in cleanups))
         self.assertGreaterEqual(
             sum(
                 1
-                for instr in cleanups
-                if instr.rhs.value["callable_storage_abi"].describe()
+                for cleanup in cleanups
+                if cleanup["callable_storage_abi"].describe()
                 == "array(tuple(callable(clean)))"
             ),
             2,
@@ -4144,13 +4170,8 @@ class CallableStorageAbiTests(unittest.TestCase):
 
         mir = MirLowerer().lower_module(module)
         handle = next(item for item in mir.functions if item.name == "handle")
-        cleanup = next(
-            instr
-            for block in handle.blocks.values()
-            for instr in block.instructions
-            if instr.opcode == Opcode.VARIANT_DESTROY
-        )
-        member_abis = cleanup.rhs.value.get("member_callable_storage_abis")
+        cleanup = _cleanup_payloads(handle, Opcode.VARIANT_DESTROY)[0]
+        member_abis = cleanup.get("member_callable_storage_abis")
 
         self.assertIsNotNone(member_abis)
         self.assertEqual(member_abis[0].describe(), "tuple(list(callable(clean)))")
@@ -4184,13 +4205,8 @@ class CallableStorageAbiTests(unittest.TestCase):
 
         mir = MirLowerer().lower_module(module)
         handle = next(item for item in mir.functions if item.name == "handle")
-        cleanup = next(
-            instr
-            for block in handle.blocks.values()
-            for instr in block.instructions
-            if instr.opcode == Opcode.CONTAINER_FREE
-        )
-        abi = cleanup.rhs.value.get("callable_storage_abi")
+        cleanup = _cleanup_payloads(handle, Opcode.CONTAINER_FREE)[0]
+        abi = cleanup.get("callable_storage_abi")
 
         self.assertIsNotNone(abi)
         self.assertEqual(abi.describe(), "dict_value(tuple(dict_value(tuple(tuple(tuple(callable(clean)))))))")
@@ -4214,15 +4230,10 @@ class CallableStorageAbiTests(unittest.TestCase):
 
         mir = MirLowerer().lower_module(module)
         handle = next(item for item in mir.functions if item.name == "handle")
-        cleanup = next(
-            instr
-            for block in handle.blocks.values()
-            for instr in block.instructions
-            if instr.opcode == Opcode.CONTAINER_FREE
-        )
+        cleanup = _cleanup_payloads(handle, Opcode.CONTAINER_FREE)[0]
 
-        self.assertEqual(cleanup.rhs.value["callable_storage_abi"].describe(), "list(tuple(tuple(callable(clean))))")
-        self.assertEqual(cleanup.rhs.value["elem_tuple_elem_tuple_elem_callable_abis"], (("clean",),))
+        self.assertEqual(cleanup["callable_storage_abi"].describe(), "list(tuple(tuple(callable(clean))))")
+        self.assertEqual(cleanup["elem_tuple_elem_tuple_elem_callable_abis"], (("clean",),))
 
     def test_codegen_tuple_layout_uses_recursive_storage_metadata(self):
         typ = HirTupleType(elements=[HirTupleType(elements=[HirTupleType(elements=[CALLABLE_INT])])])
@@ -5678,13 +5689,20 @@ class CallableStorageAbiTests(unittest.TestCase):
         union_type = HirUnionType(members=[union_member, INT64])
         lowerer = MirLowerer()
         lowerer._cleanup_vars = []
+        function = MirFunction(name="variant_cleanup")
+        function.entry_block = function.new_block("entry")
+        lowerer._current_func = function
+        lowerer._current_block = function.entry_block
 
         lowerer._register_owned_variant("value", union_type)
 
         self.assertEqual(len(lowerer._cleanup_vars), 1)
-        kind, name, cleanup_type = lowerer._cleanup_vars[0]
+        kind, name, metadata = lowerer._cleanup_vars[0]
         self.assertEqual(kind, "variant")
         self.assertEqual(name, "value")
+        self.assertIsInstance(metadata, AggregateCleanupMetadata)
+        self.assertIn(metadata.initialized_flag, function.locals)
+        cleanup_type = metadata.value_type
         self.assertIsInstance(cleanup_type, HirVariantType)
         self.assertEqual(len(cleanup_type.members), 2)
 
