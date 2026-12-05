@@ -51,6 +51,10 @@ class OwnedResultCleanupLowerer(CleanupLoweringMixin):
     def _canonical_type(self, typ):
         return typ
 
+    def _uses_zero_cost_exceptions(self) -> bool:
+        """此隔离夹具验证不含 EH 后继时的普通清理指令。"""
+        return False
+
 
 class OwnedResultVariantLowerer(VariantLoweringMixin):
     def _uses_zero_cost_exceptions(self):

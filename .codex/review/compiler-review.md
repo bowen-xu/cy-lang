@@ -5544,3 +5544,8 @@ def main() -> int64:
 `ref(self)` 元素替换的地址约束也经原生构建验证，修改目标字段后通过自引用读取的返回值为 99。
 
 循环临时值的 LLVM 取证：`evaluate` 的 `Item_ctor2` 是 `while_cond` 内的 `alloca`，每次条件求值产生新地址；作用域 cleanup 却仅引用该静态 SSA 名称对应的最后一次执行值，故三个实例只析构一次。运行时登记必须保存每次成功构造的地址并在所属作用域按实际构造顺序清理；不能通过将单个栈槽提升到入口来解决，因为 vref 和 `ref(self)` 可能持有这些地址。
+
+
+### 2026-12-05 owned-result 单元夹具补齐
+
+当前生产代码快照的全量 unit 在 `test_mir_owned_result.py` 发现一个由本轮 MIR invoke 改动暴露的夹具失败：该隔离 cleanup host 未实现 `_uses_zero_cost_exceptions`。夹具现明确返回 false，继续验证无异常后继时的普通销毁指令；真实 zero-cost 异常边仍由局部/跨函数 catch 与多个动态 owner 的集成测试验证。该单元文件及相关集成共 6 项通过；全量快照其余结果仍待结束，快照中此项失败不能算作通过。
