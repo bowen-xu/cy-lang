@@ -5115,3 +5115,9 @@ feature-import 与 ownership 门禁均通过；完整 unit 为 `4,607 passed / 2
 新增固定容量栈、队列、循环队列、最小堆和二叉树中序遍历，均保留自然实现以验证 class 列表字段和递归方法。
 
 `stack.cy`、`queue.cy`、`circular_queue.cy` 均被拒绝为 `unsupported zero-cost exception boundary (unsupported_body_or_dynamic_abi_boundary)`，归入 BUG-DS-001；`min_heap.cy` 报 `subscript lowering not implemented for this type`，记录 BUG-DS-002；`binary_tree_traversal.cy` 的 `-> int64` 递归方法调用被推断为 `NoneType`，报 `Unsupported primitive operator nonetype + int64`，记录 BUG-DS-003。没有修改编译器实现。
+
+### 2026-12-05 示例覆盖路线图第六批字符串与几何
+
+新增 KMP、Rabin–Karp、字节回文、字节 RLE 和线段相交。`kmp.cy`、`byte_palindrome.cy`、`segment_intersection.cy` 分别返回 10、1、1，编译、链接和 LLJIT 通过。
+
+`rabin_karp.cy` 和 `run_length_encoding.cy` 均以 abort 退出。独立最小复现为 `text = "a"; index = 1; if index < len(text) and text.byte_at(index) == 97: ...`：左侧为 false 时右侧仍执行并触发越界 trap。TypeFlow 现有测试将 `and` 建模为短路，因此记录为 BUG-ALG-010。两个示例保留自然写法，没有修改编译器。

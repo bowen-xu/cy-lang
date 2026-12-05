@@ -4,8 +4,8 @@
 
 ## 当前基线
 
-- 当前验证集：`examples/algorithms/`、`examples/data_structures/` 与 `examples/patterns/` 共 57 个示例。
-- 最近一次全量运行：35 个通过，22 个暴露编译器或运行时边界问题。
+- 当前验证集：`examples/algorithms/`、`examples/data_structures/` 与 `examples/patterns/` 共 62 个示例。
+- 最近一次全量运行：38 个通过，24 个暴露编译器或运行时边界问题。
 - 运行命令：`conda run -n cylang python -m cyc.main run <file.cy>`。
 - 每个通过示例还应在合适阶段补充 `build` 路径验证；当前清单中的“通过”首先指 JIT 编译、链接和执行通过。
 
@@ -31,6 +31,7 @@
 | BUG-ALG-007 | `examples/algorithms/lcs.cy` | 嵌套列表 DP 生成不满足 LLVM dominance 的 alloca/load/store | 检查循环 block 中局部变量地址的 placement 和 CFG 支配关系 |
 | BUG-ALG-008 | `examples/algorithms/edit_distance.cy` | 编辑距离的嵌套列表 DP 复现 `Instruction does not dominate all uses` | 与 BUG-ALG-007 合并修复局部地址和循环 CFG 生成 |
 | BUG-ALG-009 | `examples/algorithms/modular_power.cy` | 运行超过 46 秒仍占用 CPU；循环中重新赋值函数参数的简化例子 5 秒内不退出 | 对比等价局部变量循环，检查参数存储和循环回边；模运算仍需单独验证 |
+| BUG-ALG-010 | `examples/algorithms/rabin_karp.cy`、`run_length_encoding.cy` | `and` 的右侧在左侧为 false 时仍执行，导致 `byte_at` 越界 abort | 检查布尔表达式 lowering 的短路 CFG 与有副作用或 trap 的右操作数 |
 | BUG-PAT-001 | `examples/patterns/factory.cy` | 互斥分支中不同 class 绑定同名局部变量时错误报告 `Cannot assign Square to Circle` | 修复分支 flow state 的类型合并或明确诊断限制 |
 | BUG-PAT-002 | `examples/patterns/repository.cy` | class 中动态字典访问被拒绝为 `unsupported zero-cost exception boundary` | 明确 dict lookup 的异常 effect，并接入 zero-cost EH lowering |
 | BUG-PAT-003 | `examples/patterns/command.cy` | `self.counter()` 对 `ref[Counter]` 字段解引用时误报 `IncrementCommand has no method counter` | 检查引用字段的显式解引用与方法调用解析边界 |
@@ -54,6 +55,8 @@ def steps(value: int64) -> int64:
 def main() -> int64:
     return steps(10)
 ```
+
+BUG-ALG-010 的独立最小复现：`text = "a"; index = 1; if index < len(text) and text.byte_at(index) == 97: ...`。左侧为 false，预期跳过右侧；实际以 abort 退出。TypeFlow 现有测试也将 `and` 建模为短路。
 
 ## 算法示例
 
@@ -109,12 +112,12 @@ def main() -> int64:
 
 | 状态 | 示例 | 备注 |
 | --- | --- | --- |
-| 待新增 | KMP | 前缀函数和字符串访问 |
-| 待新增 | Rabin-Karp | 哈希与滑动窗口 |
+| 可作为参考 | KMP | `kmp.cy` 按 UTF-8 字节查找，返回 10 |
+| 被 bug 阻塞 | Rabin-Karp | 已有 `rabin_karp.cy`，等待 BUG-ALG-010 |
 | 待新增 | Trie | 前缀树、节点 children 容器 |
-| 待新增 | 回文检测 | 字节、码点和 Unicode 边界 |
-| 待新增 | RLE/简单压缩 | 字符串构造和遍历 |
-| 待新增 | 线段相交 | 几何对象与方向判断 |
+| 可作为参考 | 字节回文检测 | `byte_palindrome.cy` 返回 1；仍需码点和 Unicode 边界 |
+| 被 bug 阻塞 | RLE/简单压缩 | 已有 `run_length_encoding.cy`，等待 BUG-ALG-010 |
+| 可作为参考 | 线段相交 | `segment_intersection.cy` 返回 1；仍需共线和端点边界 |
 | 待新增 | 凸包 | 单调链或 Graham 扫描 |
 
 ## 数据结构示例
