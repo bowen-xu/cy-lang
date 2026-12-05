@@ -179,6 +179,8 @@ class ExpressionDispatchAndValueLoweringMixin(_ExpressionDispatchAndValueHost, A
 
     @override
     def _lower_name_ref_expr(self, expr: HirNameRef) -> ExpressionLoweringResult:
+        if expr.generic_type_object_type is not None:
+            return self._lower_type_object_value(expr.resolved_type)
         resolved = expr.resolved_def
         if isinstance(resolved, HirFunction):
             v = self._current_func.new_var("function_ptr")

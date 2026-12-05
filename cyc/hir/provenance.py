@@ -3,8 +3,13 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Literal
 
-__all__: list[str] = ["HirProvenance", "SourceDeclarationIdentity"]
+__all__: list[str] = [
+    "GenericParameterIdentity",
+    "HirProvenance",
+    "SourceDeclarationIdentity",
+]
 
 
 @dataclass(frozen=True, slots=True)
@@ -16,6 +21,15 @@ class SourceDeclarationIdentity:
     module_name: str
     module_order: int
     class_member_order: int | None
+
+
+@dataclass(frozen=True, slots=True)
+class GenericParameterIdentity:
+    """源码声明及序号，区分同名类型形参；不编码外部 ABI。"""
+
+    owner: SourceDeclarationIdentity
+    owner_kind: Literal["function", "class"]
+    index: int
 
 
 @dataclass(slots=True)

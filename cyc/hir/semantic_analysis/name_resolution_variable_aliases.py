@@ -7,6 +7,7 @@ from typing import cast, override
 from cyc.hir.nodes import (
     HirExpression,
     HirFunction,
+    HirGenericParam,
     HirNameRef,
     HirType,
     HirVarDecl,
@@ -25,7 +26,10 @@ class VariableAliasNameResolutionMixin(BodyNameResolutionMixinBase):
     def _resolve_var_decl(self, declaration: HirVarDecl) -> None:
         self._resolve_type_exprs(declaration.type_annotation)
         existing = self._current_scope.lookup(declaration.name)
-        if existing is not None and existing is not declaration:
+        if isinstance(existing, HirGenericParam):
+            self._check_implicit_local_write_after_outer_read(declaration.name)
+            self._current_scope.define(declaration.name, declaration)
+        elif existing is not None and existing is not declaration:
             if self._current_scope.lookup_local(declaration.name) is None:
                 self._check_implicit_local_write_after_outer_read(declaration.name)
             declaration.is_redefinition = True

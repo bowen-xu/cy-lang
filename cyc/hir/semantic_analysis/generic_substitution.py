@@ -5,7 +5,12 @@ from __future__ import annotations
 import copy
 from typing import TypeVar, override
 
-from cyc.hir.declaration_nodes import HirClass, HirFunction, HirTypeAlias
+from cyc.hir.declaration_nodes import (
+    HirClass,
+    HirFunction,
+    HirGenericParam,
+    HirTypeAlias,
+)
 from cyc.hir.expression_nodes import (
     HirArrayConsExpr,
     HirAttr,
@@ -37,6 +42,7 @@ from cyc.hir.expression_nodes import (
     HirVrefExpr,
 )
 from cyc.hir.function_specialization import FunctionSpecializationKind
+from cyc.hir.generic_binding import ResolvedGenericBindings
 from cyc.hir.semantic_analysis.generic_call_host import GenericCallInferenceMixinBase
 from cyc.hir.statement_nodes import (
     HirAssign,
@@ -82,6 +88,8 @@ class GenericSubstitutionMixin(GenericCallInferenceMixinBase):
         for param in func.params:
             if param.declaration is not None:
                 param.declaration.resolved_type = param.type_annotation
+            if param.default is not None:
+                self._clear_inference_state(param.default)
         self._clear_inference_state(func.body)
 
     def _infer_function_with_owner_class(
@@ -234,6 +242,7 @@ class GenericSubstitutionMixin(GenericCallInferenceMixinBase):
             + "_".join(str(value).replace(" ", "") for value in type_args.values())
         )
         instance = copy.deepcopy(func)
+        type_args = ResolvedGenericBindings(type_args, instance.generic_params)
         instance.name = key
         instance.generic_params = []
         instance.is_template = False
@@ -285,7 +294,12 @@ class GenericSubstitutionMixin(GenericCallInferenceMixinBase):
                 node.declared_target_type,
                 type_args,
             )
-        if isinstance(node, HirNameRef) and node.name in type_args:
+        if (
+            isinstance(node, HirNameRef)
+            and isinstance(node.resolved_def, HirGenericParam)
+            and isinstance(type_args, ResolvedGenericBindings)
+            and type_args.contains_parameter(node.resolved_def)
+        ):
             node.generic_type_object_type = copy.deepcopy(type_args[node.name])
             node.resolved_def = None
             node.resolved_type = HirTypeObjectType(
@@ -309,6 +323,25 @@ class GenericSubstitutionMixin(GenericCallInferenceMixinBase):
         node: _TransformNodeT,
         type_args: dict[str, HirType],
     ) -> _TransformNodeT | None:
+        if isinstance(node, HirFunction):
+            for param in node.params:
+                if param.type_annotation is not None:
+                    param.type_annotation = self._substitute_type_args(
+                        param.type_annotation, type_args
+                    )
+                if param.default is not None:
+                    param.default = self._substitute_type_object_exprs(
+                        param.default, type_args
+                    )
+            if node.return_type is not None:
+                node.return_type = self._substitute_type_args(
+                    node.return_type, type_args
+                )
+            node.body = [
+                self._substitute_type_object_exprs(stmt, type_args)
+                for stmt in node.body
+            ]
+            return node
         if isinstance(node, HirVarDecl):
             if node.type_annotation is not None:
                 node.type_annotation = self._substitute_type_args(

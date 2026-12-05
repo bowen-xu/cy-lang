@@ -22,7 +22,6 @@ from cyc.hir.nodes import (
 )
 from cyc.hir.semantic_analysis.monomorphize import Monomorphizer
 
-
 INT64 = HirPrimitiveType(PrimitiveKind.INT64)
 
 
@@ -81,6 +80,8 @@ class MonomorphizerInstanceTests(unittest.TestCase):
             body=[HirReturn(HirNameRef("value"))],
             is_template=True,
         )
+        assert isinstance(default.callee, HirNameRef)
+        default.callee.resolved_def = template.generic_params[0]
         first = _call(template, HirLiteral(3, "int"))
         second = _call(template, HirLiteral(4, "int"))
         caller = HirFunction("main", body=[HirExprStmt(first), HirExprStmt(second)])
@@ -119,6 +120,9 @@ class MonomorphizerInstanceTests(unittest.TestCase):
             ],
             is_template=True,
         )
+        assert isinstance(default.args[0], HirCall)
+        assert isinstance(default.args[0].callee, HirNameRef)
+        default.args[0].callee.resolved_def = template.generic_params[0]
         call = _call(template, HirLiteral(3, "int"))
         module = HirModule(
             "generic",

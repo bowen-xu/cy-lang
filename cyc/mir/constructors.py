@@ -78,8 +78,11 @@ def constructor_class_for_call(
 ) -> HirClass | None:
     """解析非动态 dispatch 构造调用对应的 class。"""
 
+    # HIR 已解析为 primitive/type-object 零值构造时，callee 的词法名字
+    # 可能与调用方的动态 class type-object 变量同名；不得重新推断为 class。
     if (
-        call.runtime_dispatch.interface_type_object_constructor_cases
+        call.is_type_object_zero_call
+        or call.runtime_dispatch.interface_type_object_constructor_cases
         or call.runtime_dispatch.variant_type_object_constructor_cases
     ):
         return None

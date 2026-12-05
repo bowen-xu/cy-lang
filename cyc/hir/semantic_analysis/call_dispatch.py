@@ -43,6 +43,8 @@ class CallDispatchMixin(CallExpressionInferenceMixinBase):
     """分派调用入口并展开静态位置与关键字参数。"""
 
     def _infer_call_expr(self, expr: HirCall) -> None:
+        # 再推断可能改变 callee 类型，旧的零值调用决策不能带入新分派。
+        expr.is_type_object_zero_call = False
         alias_constructor_class = self._type_alias_call_constructor_class(expr)
         if alias_constructor_class is not None:
             if not isinstance(expr.callee, HirNameRef):
@@ -203,6 +205,8 @@ class CallDispatchMixin(CallExpressionInferenceMixinBase):
     def _type_alias_call_constructor_class(self, expr: HirCall) -> HirClass | None:
         if not isinstance(expr.callee, HirNameRef):
             return None
+        if expr.callee.generic_type_object_type is not None:
+            return None
         alias_decl = None
         target = expr.callee.resolved_def
         if isinstance(target, HirTypeAlias):
@@ -230,6 +234,8 @@ class CallDispatchMixin(CallExpressionInferenceMixinBase):
     @override
     def _class_name_call_target(self, expr: HirCall) -> HirClass | None:
         if not isinstance(expr.callee, HirNameRef):
+            return None
+        if expr.callee.generic_type_object_type is not None:
             return None
         target = expr.callee.resolved_def
         if isinstance(target, HirClass):

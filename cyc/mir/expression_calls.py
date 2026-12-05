@@ -99,6 +99,12 @@ class CallExpressionLoweringMixin(
         self,
         expr: HirCall,
     ) -> ExpressionLoweringResult | None:
+        # HIR 已完成零值构造分派；不能让同名动态 type-object 或
+        # 旧的 dispatch metadata 抢先改变已解析的调用目标。
+        if expr.is_type_object_zero_call:
+            return self._zero_value(
+                self._current_func, expr.resolved_type
+            ), expr.resolved_type
 
         deref_call = self._lower_explicit_deref_call(expr)
         if deref_call is not None:
@@ -148,11 +154,6 @@ class CallExpressionLoweringMixin(
                     CleanupEntry("class", struct_var.name, class_name)
                 )
             return struct_var, None
-
-        if expr.is_type_object_zero_call:
-            return self._zero_value(
-                self._current_func, expr.resolved_type
-            ), expr.resolved_type
 
         if isinstance(expr.callee, HirNameRef):
             callee_name = expr.callee.name

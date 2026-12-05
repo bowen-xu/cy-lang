@@ -10,6 +10,7 @@ from cyc.hir.expression_nodes import (
     HirExpression,
 )
 from cyc.hir.function_specialization import FunctionSpecializationMetadata
+from cyc.hir.provenance import GenericParameterIdentity
 from cyc.hir.scope_contract import SemanticScopeView
 from cyc.hir.statement_nodes import (
     HirStatement,
@@ -89,6 +90,9 @@ class HirGenericParam(HirNode):
     """泛型类型形参。"""
 
     name: str
+    source_identity: GenericParameterIdentity | None = field(
+        default=None, init=False, repr=False, compare=False
+    )
     constraint: HirType | None = None
     default: HirType | None = None
 

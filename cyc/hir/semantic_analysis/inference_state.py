@@ -62,6 +62,7 @@ class InferenceStateResetMixin:
         if isinstance(node, HirCall):
             node.resolved_func = None
             node.concrete_types = None
+            node.is_type_object_zero_call = False
             self._clear_inference_state(node.callee)
             self._clear_inference_state(node.args)
             self._clear_inference_state(list(node.kwargs.values()))

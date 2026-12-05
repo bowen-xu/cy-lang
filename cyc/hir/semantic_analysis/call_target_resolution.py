@@ -110,7 +110,7 @@ class CallTargetResolutionMixin(CallExpressionInferenceMixinBase):
         return None
 
     def _type_object_expr_interface_class(self, expr: HirExpression) -> HirClass | None:
-        if isinstance(expr, HirNameRef):
+        if isinstance(expr, HirNameRef) and expr.generic_type_object_type is None:
             resolved = expr.resolved_def
             if isinstance(resolved, (HirClass, HirProtocol)):
                 return None

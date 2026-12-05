@@ -529,6 +529,8 @@ class TypeInferrer(
         for param in func.params:
             if param.declaration is not None:
                 param.declaration.resolved_type = param.type_annotation
+            if param.default is not None:
+                self._clear_inference_state(param.default)
         self._clear_inference_state(func.body)
 
     def type_check_type_key(self, typ: HirType | None) -> str:

@@ -108,6 +108,9 @@ class ExpressionNameResolutionMixin(_ExpressionNameResolutionHostBase):
             "SemanticScopeView[HirNode, HirNode]", cast(object, self._current_scope)
         )
         if isinstance(expr, HirNameRef):
+            if expr.generic_type_object_type is not None:
+                expr.resolved_def = None
+                return
             target = self._current_scope.lookup(expr.name)
             if target:
                 expr.resolved_def = target

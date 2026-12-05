@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 from typing import cast, override
 
+from cyc.hir.generic_binding import ResolvedGenericBindings
 from cyc.hir.generic_subscript_fallback import generic_subscript_fallback_index
 from cyc.hir.nodes import (
     HirAssociatedTypeDecl,
@@ -224,6 +225,7 @@ class CallGenericClassResolutionMixin(CallExpressionInferenceMixinBase):
             return existing
 
         concrete = copy.deepcopy(template)
+        type_args = ResolvedGenericBindings(type_args, concrete.generic_params)
         concrete.name = concrete_name
         concrete.generic_params = []
         concrete.is_template = False
@@ -335,7 +337,6 @@ class CallGenericClassResolutionMixin(CallExpressionInferenceMixinBase):
                 )
             return
         if isinstance(node, HirFunction):
-            node.generic_params = []
             for param in node.params:
                 if param.default is not None:
                     param.default = self._substitute_type_object_exprs(

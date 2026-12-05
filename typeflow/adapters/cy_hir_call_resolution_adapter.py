@@ -52,6 +52,13 @@ class CyHIRCallResolutionAdapter(  # pyright: ignore[reportImplicitAbstractClass
         if self._is_ref_like_load_call(node):
             return Deref(self.adapt_expr(node.callee))
         if isinstance(node.callee, cy.HirNameRef):
+            if node.callee.generic_type_object_type is not None:
+                type_object_name = self._type_object_name_ref_target(node.callee)
+                if type_object_name is None:
+                    raise UnsupportedHIRNode(node.callee)
+                return Invoke(
+                    TypeLiteral(type_object_name), args, kwargs, kwarg_unpacks
+                )
             class_name = self._class_alias_name(node.callee)
             if class_name is not None:
                 return NewObject(class_name, args, kwargs, kwarg_unpacks)
@@ -173,12 +180,12 @@ class CyHIRCallResolutionAdapter(  # pyright: ignore[reportImplicitAbstractClass
     ) -> str | None:
         if not isinstance(node, cy.HirNameRef):
             return None
-        resolved = optional_attribute(node, "resolved_def")
-        if isinstance(resolved, (cy.HirVarDecl, cy.HirParam)):
-            return None
         generic_type_object = node.generic_type_object_type
         if generic_type_object is not None:
             return self.adapt_type(generic_type_object)
+        resolved = optional_attribute(node, "resolved_def")
+        if isinstance(resolved, (cy.HirVarDecl, cy.HirParam)):
+            return None
         resolved_type = optional_attribute(node, "resolved_type")
         if isinstance(resolved_type, cy.HirTypeObjectType):
             return self.adapt_type(resolved_type.inner)

@@ -7,6 +7,7 @@ from typing import override
 
 from cyc.hir.decorators import decorators_mark_staticmethod
 from cyc.hir.function_specialization import FunctionSpecializationKind
+from cyc.hir.generic_binding import ResolvedGenericBindings
 from cyc.hir.nodes import (
     HirAssociatedTypeRef,
     HirClass,
@@ -171,6 +172,7 @@ class ProtocolClassSpecializationMixin(ProtocolInferenceMixinBase):
             return existing
 
         instance = copy.deepcopy(candidate)
+        type_args = ResolvedGenericBindings(type_args, instance.generic_params)
         instance.name = key
         instance.generic_params = []
         instance.is_template = False

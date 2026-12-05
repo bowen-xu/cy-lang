@@ -5,6 +5,7 @@ from collections.abc import Callable
 from typing import final, overload, override
 
 from cyc.hir.function_specialization import FunctionSpecializationKind
+from cyc.hir.generic_binding import ResolvedGenericBindings
 from cyc.hir.nodes import (
     HirArrayType,
     HirAssign,
@@ -20,6 +21,7 @@ from cyc.hir.nodes import (
     HirFor,
     HirFunction,
     HirGenericClassType,
+    HirGenericParam,
     HirIf,
     HirIListType,
     HirListType,
@@ -193,6 +195,7 @@ class Monomorphizer:
             return self._instances[key]
 
         instance = copy.deepcopy(func)
+        type_args = ResolvedGenericBindings(type_args, instance.generic_params)
         instance.name = key
         instance.symbol_identity.instance_kind = FunctionInstanceKind.VARARGS
         if func.symbol_identity.source_name == "print":
@@ -222,7 +225,25 @@ class Monomorphizer:
     def _substitute_type_args(
         self, typ: HirType, type_args: dict[str, HirType]
     ) -> HirType:
-        typ = copy.deepcopy(typ)
+        if (
+            isinstance(typ, HirUnresolvedType)
+            and isinstance(type_args, ResolvedGenericBindings)
+            and typ.scope is not None
+        ):
+            target = typ.scope.lookup(typ.name)
+            if target is not None and (
+                not isinstance(target, HirGenericParam)
+                or not type_args.contains_parameter(target)
+            ):
+                return copy.deepcopy(typ, {id(typ.scope): typ.scope})
+        memo = (
+            type_args.deepcopy_memo()
+            if isinstance(type_args, ResolvedGenericBindings)
+            else {}
+        )
+        if typ.scope is not None:
+            memo[id(typ.scope)] = typ.scope
+        typ = copy.deepcopy(typ, memo)
         if isinstance(typ, HirUnresolvedType) and typ.name in type_args:
             return copy.deepcopy(type_args[typ.name])
         if isinstance(typ, HirGenericClassType):
@@ -521,5 +542,7 @@ class Monomorphizer:
         for current in walk_hir([node]):
             if isinstance(current, HirExpression):
                 current.resolved_type = None
+            if isinstance(current, HirCall):
+                current.is_type_object_zero_call = False
             if isinstance(current, HirNameRef):
                 current.resolved_def = None
