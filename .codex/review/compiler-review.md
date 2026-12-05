@@ -5079,3 +5079,21 @@ feature-import 与 ownership 门禁均通过；完整 unit 为 `4,607 passed / 2
 `lljit/tests` 为 `242 passed`。这些结果覆盖本轮职责闭包、TypeFlow adapter/bridge 重命名与最后静态装配修复；未发现
 语言行为、公共 API、MIR/LLVM ABI、zero-cost EH、payload ownership、cleanup 或 LLJIT/native IR 边界回归。生成代码与
 `lljit/` 子模块保持未修改状态。
+
+### 2026-12-05 示例覆盖路线图第一批算法实现
+
+按 `examples/coverage-roadmap.md` 新增快速排序、DFS、Dijkstra、Kahn 拓扑排序、并查集和 LCS 示例。
+
+- `dfs.cy` 和 `dijkstra.cy` 通过 LLJIT，分别返回 4 和 4。DFS 初版把 `visited` 按值传递，递归结果为 7；根据 Cy 的值语义改为 `ref[list[bool]]` 后返回 4，这不是编译器 bug。
+- `quick_sort.cy` 在 LLVM codegen 阶段报 `KeyError: Unknown variable during LLVM codegen: %temporary_addr`，记录为 BUG-ALG-005。
+- `topological_sort.cy` 报 `Undefined generic class: queue`，与 BFS 的队列列表路径相同，归入 BUG-ALG-004。
+- `union_find.cy` 被拒绝为 `unsupported zero-cost exception boundary (unsupported_body_or_dynamic_abi_boundary)`，记录为 BUG-ALG-006。
+- `lcs.cy` 生成的 LLVM IR 出现多条 `Instruction does not dominate all uses`，涉及循环内局部变量地址，记录为 BUG-ALG-007。
+
+这批没有修改编译器实现；失败程序保留为自然写法的复现样例。
+
+### 2026-12-05 示例覆盖路线图第二批算法实现
+
+新增 LIS、钢条切割、编辑距离、活动选择、子集和与 N 皇后示例。`lis.cy`、`rod_cutting.cy`、`activity_selection.cy`、`subset_sum.cy`、`n_queens.cy` 分别返回 4、22、4、1、1，均通过编译、链接和 LLJIT 执行。
+
+`edit_distance.cy` 的嵌套列表 DP 在 LLVM verifier 中报告 `Instruction does not dominate all uses`，与 `lcs.cy` 类似，记录为 BUG-ALG-008。失败例子保留自然写法，未修改编译器实现。

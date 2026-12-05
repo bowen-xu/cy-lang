@@ -35,6 +35,12 @@
 | `algorithms/topological_sort.cy` | Kahn 拓扑排序 | 发现队列列表路径诊断错误，保留为 bug 复现 |
 | `algorithms/union_find.cy` | 并查集 | 发现 class 列表状态触发 zero-cost EH 边界拒绝，保留为 bug 复现 |
 | `algorithms/lcs.cy` | 最长公共子序列 | 发现 LLVM IR dominance 错误，保留为 bug 复现 |
+| `algorithms/lis.cy` | 最长递增子序列 | 通过，返回 4 |
+| `algorithms/rod_cutting.cy` | 钢条切割动态规划 | 通过，返回 22 |
+| `algorithms/edit_distance.cy` | 编辑距离动态规划 | 发现 LLVM IR dominance 错误，保留为 bug 复现 |
+| `algorithms/activity_selection.cy` | 活动选择贪心算法 | 通过，返回 4 |
+| `algorithms/subset_sum.cy` | 子集和回溯 | 通过，返回 1 |
+| `algorithms/n_queens.cy` | N 皇后回溯 | 通过，返回 1 |
 
 ### 设计模式
 

@@ -4,8 +4,8 @@
 
 ## 当前基线
 
-- 当前验证集：`examples/algorithms/` 与 `examples/patterns/` 共 32 个示例。
-- 最近一次全量运行：22 个通过，10 个暴露编译器或运行时边界问题。
+- 当前验证集：`examples/algorithms/` 与 `examples/patterns/` 共 38 个示例。
+- 最近一次全量运行：27 个通过，11 个暴露编译器或运行时边界问题。
 - 运行命令：`conda run -n cylang python -m cyc.main run <file.cy>`。
 - 每个通过示例还应在合适阶段补充 `build` 路径验证；当前清单中的“通过”首先指 JIT 编译、链接和执行通过。
 
@@ -29,6 +29,7 @@
 | BUG-ALG-005 | `examples/algorithms/quick_sort.cy` | 列表交换的 LLVM codegen 报 `Unknown variable during LLVM codegen: %temporary_addr` | 检查临时变量地址的 MIR/LLVM 映射和分支生命周期 |
 | BUG-ALG-006 | `examples/algorithms/union_find.cy` | class 内部列表状态触发 `unsupported zero-cost exception boundary` | 检查 class method 的容器访问 effect 和 zero-cost EH contract |
 | BUG-ALG-007 | `examples/algorithms/lcs.cy` | 嵌套列表 DP 生成不满足 LLVM dominance 的 alloca/load/store | 检查循环 block 中局部变量地址的 placement 和 CFG 支配关系 |
+| BUG-ALG-008 | `examples/algorithms/edit_distance.cy` | 编辑距离的嵌套列表 DP 复现 `Instruction does not dominate all uses` | 与 BUG-ALG-007 合并修复局部地址和循环 CFG 生成 |
 | BUG-PAT-001 | `examples/patterns/factory.cy` | 互斥分支中不同 class 绑定同名局部变量时错误报告 `Cannot assign Square to Circle` | 修复分支 flow state 的类型合并或明确诊断限制 |
 | BUG-PAT-002 | `examples/patterns/repository.cy` | class 中动态字典访问被拒绝为 `unsupported zero-cost exception boundary` | 明确 dict lookup 的异常 effect，并接入 zero-cost EH lowering |
 
@@ -42,7 +43,7 @@
 | --- | --- | --- |
 | 被 bug 阻塞 | 二分查找 | 已有 `binary_search.cy`，等待 BUG-ALG-002 |
 | 被 bug 阻塞 | 插入排序 | 已有 `insertion_sort.cy`，等待 BUG-ALG-003 |
-| 待新增 | 快速排序 | 递归分区、原地交换；应覆盖重复值和空列表 |
+| 被 bug 阻塞 | 快速排序 | 已有 `quick_sort.cy`，等待 BUG-ALG-005；仍需覆盖重复值和空列表 |
 | 待新增 | 归并排序 | 递归、临时列表、稳定性 |
 | 待新增 | 堆排序 | 堆下沉和原地排序 |
 | 待新增 | 计数排序 | 非负整数范围和计数数组 |
@@ -55,35 +56,33 @@
 
 | 状态 | 示例 | 备注 |
 | --- | --- | --- |
-| 待新增 | DFS | 递归版和显式栈版 |
-| 待新增 | Dijkstra | 非负权图、优先队列或线性选择实现 |
+| 可作为参考 | DFS | `dfs.cy` 递归版返回 4；仍需显式栈版 |
+| 可作为参考 | Dijkstra | `dijkstra.cy` 邻接矩阵版返回 4；仍可补优先队列版 |
 | 待新增 | Bellman-Ford | 负权边和负环诊断 |
-| 待新增 | 拓扑排序 | Kahn 算法和环检测 |
+| 被 bug 阻塞 | 拓扑排序 | 已有 `topological_sort.cy`，等待 BUG-ALG-004；仍需环检测 |
 | 待新增 | Prim 最小生成树 | 邻接矩阵版先行 |
 | 待新增 | Kruskal 最小生成树 | 需要并查集 |
 | 待新增 | 强连通分量 | Kosaraju 或 Tarjan |
 | 待新增 | 二分图判定 | BFS/DFS 染色 |
 | 被 bug 阻塞 | BFS | 已有 `graph_bfs.cy`，等待 BUG-ALG-004 |
-| 被 bug 阻塞 | Kahn 拓扑排序 | 已有 `topological_sort.cy`，同样等待 BUG-ALG-004 |
-| 可作为参考 | DFS | 已有 `dfs.cy`；递归共享状态必须使用 `ref[list[bool]]` |
-| 可作为参考 | Dijkstra | 已有 `dijkstra.cy` |
 | 可作为参考 | 全源最短路 | 已有 `floyd_warshall.cy` |
 
 ### P1：动态规划、贪心与回溯
 
 | 状态 | 示例 | 备注 |
 | --- | --- | --- |
-| 待新增 | LCS 最长公共子序列 | 二维 DP 和结果长度 |
-| 待新增 | 编辑距离 | 字符串/字节访问能力验证 |
-| 待新增 | LIS 最长递增子序列 | O(n²) 版本先行 |
+| 被 bug 阻塞 | LCS 最长公共子序列 | 已有 `lcs.cy`，等待 BUG-ALG-007 |
+| 被 bug 阻塞 | 编辑距离 | 已有 `edit_distance.cy`，等待 BUG-ALG-008；仍需字符串/字节输入 |
+| 可作为参考 | LIS 最长递增子序列 | 已有 `lis.cy`，返回 4 |
 | 待新增 | 矩阵链乘 | 区间 DP |
-| 待新增 | 钢条切割 | 一维 DP |
+| 可作为参考 | 钢条切割 | 已有 `rod_cutting.cy`，返回 22 |
 | 可作为参考 | 0/1 背包 | 已有 `knapsack.cy` |
 | 可作为参考 | 硬币兑换 | 已有 `coin_change.cy` |
-| 待新增 | 活动选择/区间调度 | 排序后贪心 |
+| 可作为参考 | 活动选择/区间调度 | 已有 `activity_selection.cy`，输入按结束时间排序 |
 | 待新增 | Huffman 编码 | 需要优先队列或等价选择结构 |
-| 待新增 | N 皇后 | 回溯、集合/位掩码 |
-| 待新增 | 子集和与排列生成 | 递归状态和容器复制 |
+| 可作为参考 | N 皇后 | 已有 `n_queens.cy`，4x4 实例返回 1 |
+| 可作为参考 | 子集和 | 已有 `subset_sum.cy`，返回 1 |
+| 待新增 | 排列生成 | 递归状态和容器复制 |
 | 待新增 | Sudoku 求解 | 作为大型回溯压力样例，可放到扩展批次 |
 
 ### P2：字符串、几何和数据处理
@@ -105,7 +104,8 @@
 - `待新增`：栈、队列、双端队列、循环队列。
 - `待新增`：单向链表、双向链表、LRU 缓存。
 - `待新增`：二叉树遍历、BST、AVL 树、堆、优先队列。
-- `待新增`：并查集、Trie、邻接表图、稀疏矩阵。
+- `被 bug 阻塞`：并查集已有 `union_find.cy`，等待 BUG-ALG-006。
+- `待新增`：Trie、邻接表图、稀疏矩阵。
 - `待新增`：不可变快照、copy-on-write 容器和迭代器失效边界。
 - `被 bug 影响`：动态字典封装 Repository，等待 BUG-PAT-002；独立 dict 频次统计已通过。
 
