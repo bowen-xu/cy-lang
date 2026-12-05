@@ -1,4 +1,5 @@
 import unittest
+from typing import cast
 
 from tests.unit import codegen_ir_helpers as ll
 
@@ -81,6 +82,8 @@ def _cleanup_payloads(function: MirFunction, opcode: Opcode) -> list[dict[str, o
     payloads: list[dict[str, object]] = []
     for block in function.blocks.values():
         for instruction in block.instructions:
+            if not isinstance(instruction, MirInstr):
+                continue
             if (
                 instruction.opcode == opcode
                 or (
@@ -88,7 +91,7 @@ def _cleanup_payloads(function: MirFunction, opcode: Opcode) -> list[dict[str, o
                     and instruction.opcode == Opcode.CONTAINER_FREE_SLOT
                 )
             ) and instruction.rhs is not None and isinstance(instruction.rhs.value, dict):
-                payloads.append(instruction.rhs.value)
+                payloads.append(cast(dict[str, object], instruction.rhs.value))
         terminator = block.terminator
         if (
             aggregate_key is not None
