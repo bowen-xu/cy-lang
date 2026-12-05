@@ -5659,3 +5659,7 @@ base-view 调整原先将前置字段大小相加，忽略后续字段的对齐�
 ### 2026-12-06 HIR class 方法的声明身份
 
 class 方法此前到 MIR 才补写 owner；语义阶段跨模块依赖收集可能把不同 class 的同名方法误认为顶层同名函数。名称绑定时登记方法的声明 class，泛型 class 具体化时将模板 owner 更新为实例 class；继承接口错误诊断继续显示用户调用时的接收者。HIR 单测覆盖普通类和泛型实例，隔离快照相关回归 641 项、19 个子测试，索引 99 个已标记示例的 LLJIT/native 均通过。该前置修复不包含默认参数作用域、跨模块模板特化和 owned class 复制的后续工作。
+
+### 2026-12-06 基类布局 gate 和 ABI 测试替身修正
+
+完整单元测试发现基类地址重构后 callable ABI gate 仍调用已删除的 `_class_field_byte_offset`，触发多项连锁失败。gate 现通过真实 class 布局声明检查递归字段 callable metadata，删除旧宿主声明及旧审计豁免。dependency drop provider 新逻辑读取既有 `result_layout_headers`，相关 mock 增补真实集合已有的该字段；后端单元与依赖析构集成共 51 项、10 个子测试通过。另一个快照的 native runtime 文件检查失败是快照仅链接 lljit/src、缺少 lljit 根文件所致，重跑须链接完整子模块；不得当成生产回归。

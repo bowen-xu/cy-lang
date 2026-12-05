@@ -58,6 +58,7 @@ def _fake_interface_abi():
         static_count=0,
         constructor_count=0,
         result_layouts=[],
+        result_layout_headers=[],
         merged_vref_descriptors=[],
         merged_result_layouts=[],
         merged_static_tables=[],

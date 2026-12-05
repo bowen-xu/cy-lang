@@ -142,11 +142,6 @@ class _CodeGen(Protocol):
 
         ...
 
-    def _class_field_byte_offset(self, class_name: str, field_offset: int) -> int:
-        """查询 class 字段字节偏移。"""
-
-        ...
-
     def _closure_capture_metadata(
         self, function: HirFunction, capture_sources: list[object]
     ) -> object:
@@ -493,8 +488,8 @@ def run(state: _CallableStorageVerifyState) -> object:
         }
         state.layout_codegen.register_hir_classes([state.base_cls, state.child_cls])
         # gate 跨对象契约
-        state.layout_codegen._class_field_byte_offset(  # pyright: ignore[reportPrivateUsage, reportUnusedCallResult]
-            state.child_cls.name, 1
+        state.layout_codegen._declare_class_type(  # pyright: ignore[reportPrivateUsage]
+            state.child_cls
         )
     state.inherited_field_offset_variant_abis = state.seen_layout_variant_abis[
         state.inherited_field_offset_seen_offset :

@@ -749,8 +749,6 @@
     ["dynamic-getattr","cyc.codegen.objects","ObjectLifecycleCodegenMixin._array_element_needs_cleanup","inner",1],
     ["dynamic-getattr","cyc.codegen.objects","ObjectLifecycleCodegenMixin._array_static_size","size",1],
     ["dynamic-getattr","cyc.codegen.type_predicates","LLVMTypePredicateMixin._llvm_types_equivalent","pointee",2],
-    ["dynamic-getattr","cyc.codegen.values","LLVMValueCodegenMixin._class_field_byte_offset","_hir_class_map",1],
-    ["dynamic-getattr","cyc.codegen.values","LLVMValueCodegenMixin._class_pointer_adjustment_byte_offset","_hir_class_map",2],
     ["dynamic-getattr","cyc.codegen.values","LLVMValueCodegenMixin._is_unsigned","name",1],
     ["dynamic-getattr","cyc.codegen.values","LLVMValueCodegenMixin._mark_llvm_unsigned","name",1],
     ["dynamic-getattr","cyc.codegen.vref","VrefCodegenMixin._adjust_class_pointer_by_type_id","_hir_class_map",2],
