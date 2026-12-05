@@ -257,11 +257,9 @@ class ExceptionRecordContainerFlowAnalyzer:
             )
         ):
             return True
-        if (
-            payload_field_allowed
-            and self.queries.expr_is_exception_record_container_type_guard_view(
-                expr, local_name
-            )
+        # 仅检查 record 类型不读取 payload，完整遍历 guard 的子表达式也应安全。
+        if self.queries.expr_is_exception_record_container_type_guard_view(
+            expr, local_name
         ):
             return True
         return self.queries.expr_is_safe_exception_record_container_field_view(
