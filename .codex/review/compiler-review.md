@@ -5757,3 +5757,7 @@ MIR/HIR 结构门禁的另一项失败已修复：局部重定义复用构造赋
 ### 2026-12-06 class 参数复制的异常效果
 
 class 按值参数的 `__assign__` 在进入函数体前执行，旧异常摘要只分析函数体，导致调用者及已完成参数的 owner 在 hook 抛异常时可能漏清理。函数体分析与参数复制 hook 的效果现由共享入口汇总，递归 callable 调用也消费该结果；仅有声明的未知目标保守传播 unknown，函数体内 catch 不吞掉入口复制异常。隔离完整环境中异常/class 宽回归 173 项、90 个子测试，vref/owned cleanup 210 项、4 个子测试通过；主树新增及结构测试 11 项、30 个子测试、Ruff/BasedPyright 通过。hook 默认实参的补全和效果、class 深复制及部分初始化清理仍未完成。
+
+### 2026-12-06 TypeFlow 泛型类型对象的解析优先级
+
+HIR 已解析 `generic_type_object_type`，但 TypeFlow adapter 先把同名调用方变量当作运行时类型对象，导致 `T()` 在 audit 模式下被错误遮蔽。adapter 现优先消费语义阶段确定的泛型类型，再保留普通运行时类型对象变量的动态行为。完整环境隔离回归 adapter 168 项、bridge 39 项及定向测试通过；主树定向 7 项、8 个子测试，Ruff/BasedPyright 通过。apply 模式的更早 bootstrap 仍缺实例化信息，不属于本次修复。
