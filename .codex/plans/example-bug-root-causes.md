@@ -207,3 +207,8 @@ list、dict value 与 tuple/array/variant 中的 class 已递归清理字段，�
 ## 2026-12-05 class 字段析构临时边界
 
 完整 unit 的 callable ABI gate 揭示 class owned 字段浅拷贝与递归清理组合会重复释放。已将新字段 wrapper 限定于无需递归 owned-value 复制的 class，保留旧边界并补回归；这只是防止新增崩溃，不能视为已解决 owned 字段复制和清理。
+
+
+## 2026-12-05 全局引用删除
+
+已修复 `del` 仅清空局部槽而遗漏 module/global 引用的问题；正常及析构异常退出均按名称绑定定位实际槽并清空，LLJIT 与原生回归通过。

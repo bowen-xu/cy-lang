@@ -5479,3 +5479,8 @@ def main() -> int64:
 全量 unit 在 callable ABI gate 中以信号 6 中止：`variant[A, B]` 的 A 含 callable list/dict 字段，variant 复制目前浅拷贝这些字段，新递归析构使多个值释放相同存储。修复前相同探针返回 42；修复后独立复现 abort。已先以字段递归所有权分析限制新增 wrapper：若任意字段需要 owned-value 复制，则保持此前仅调用用户析构的行为；无 owned 字段的嵌套 class 仍使用新 wrapper。引用不拥有目标，array/tuple/variant 和嵌套 class 递归分析；缺少类型信息时保守视为需要复制。
 
 这是避免新回归的临时边界，不代表含 owned 字段的 class 已正确清理；class value 复制、转移、异常回滚和跨模块 ABI 仍须作为整体修复。最小 variant callable 容器程序在 LLJIT 和原生均返回 42，相关嵌套字段及异常 cleanup 回归继续通过。
+
+
+### 2026-12-05 显式删除全局引用
+
+删除名称时旧路径仅通过局部 `_var_map` 查找原槽；`global` 引用在正常或异常删除后仍指向已释放存储。复用赋值目标的解析规则寻找局部或 module/global 槽，并在正常删除后或异常传播前清空实际槽。无需修改其它别名。新增可抛与不可抛析构的全局引用用例，分别经 LLJIT 与原生执行；堆生命周期与借用测试共 53 项、2 个子测试通过。

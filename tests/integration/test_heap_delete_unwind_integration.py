@@ -18,14 +18,19 @@ from tests.integration.ref_model_helpers import compile_source, ir_function
 class HeapDeleteUnwindTests(unittest.TestCase):
     """显式删除应释放已销毁对象并传播异常。"""
 
-    def _assert_execution(self, source: str, name: str) -> None:
+    def _assert_execution(
+        self, source: str, name: str, *, expect_unwind_wrapper: bool = True
+    ) -> None:
         _, ir = compile_source(source)
-        wrapper = re.search(r'define internal void @"?(__cy_heap_delete_\d+)"?\(', ir)
-        self.assertIsNotNone(wrapper)
-        cleanup_ir = ir_function(ir, wrapper.group(1))
-        unwind = cleanup_ir[cleanup_ir.index("aggregate_unwind_1:") :]
-        self.assertRegex(unwind, r'call void @"?cy_dealloc"?\(')
-        self.assertIn("resume", unwind)
+        if expect_unwind_wrapper:
+            wrapper = re.search(
+                r'define internal void @"?(__cy_heap_delete_\d+)"?\(', ir
+            )
+            self.assertIsNotNone(wrapper)
+            cleanup_ir = ir_function(ir, wrapper.group(1))
+            unwind = cleanup_ir[cleanup_ir.index("aggregate_unwind_1:") :]
+            self.assertRegex(unwind, r'call void @"?cy_dealloc"?\(')
+            self.assertIn("resume", unwind)
         result = run_linked_main_result_isolated(ir, module_name=name)
         self.assertFalse(result.stderr, result.stderr)
         self.assertEqual(result.returncode, 42)
@@ -113,6 +118,60 @@ class HeapDeleteUnwindTests(unittest.TestCase):
                 return 99
         """
         self._assert_execution(source, "delete_binding_visibility")
+
+    def test_nonthrowing_global_delete_clears_binding(self) -> None:
+        source = """
+            class Item:
+                def __init__(self):
+                    pass
+                def __del__(self):
+                    pass
+            item: ref[Item] = None
+            def main() -> int64:
+                global item
+                item = new Item()
+                del item
+                if item == None:
+                    return 42
+                return 1
+        """
+        self._assert_execution(
+            source, "delete_global_nothrow", expect_unwind_wrapper=False
+        )
+
+    def test_global_binding_is_cleared_on_normal_and_exceptional_delete(self) -> None:
+        source = """
+            armed: bool = False
+            destroyed: int64 = 0
+            class Item:
+                def __init__(self):
+                    pass
+                def __del__(self):
+                    global armed
+                    global destroyed
+                    destroyed = destroyed + 1
+                    if armed:
+                        armed = False
+                        raise ValueError("expected")
+            item: ref[Item] = None
+            def main() -> int64:
+                global armed
+                global item
+                item = new Item()
+                del item
+                if item != None:
+                    return 1
+                item = new Item()
+                try:
+                    armed = True
+                    del item
+                except ValueError:
+                    if item == None and destroyed == 2:
+                        return 42
+                    return destroyed
+                return 99
+        """
+        self._assert_execution(source, "delete_global_binding")
 
     def test_delete_exception_reaches_caller(self) -> None:
         source = """

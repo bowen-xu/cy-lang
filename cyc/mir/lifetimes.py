@@ -93,6 +93,7 @@ if TYPE_CHECKING:
         ) -> list[MirVar]: ...
 
         def _set_current_block(self, block: MirBasicBlock) -> None: ...
+        def _assign_target_alloc(self, target: HirNameRef) -> MirVar | None: ...
         def _active_zero_cost_unwind_label(self) -> str | None: ...
         def _active_zero_cost_call_unwind_label(self) -> str | None: ...
         def _zero_cost_function_cleanup_unwind_label(self) -> str | None: ...
@@ -193,6 +194,29 @@ else:
         """运行时空基类；静态检查阶段由 lifetime host contract 替代。"""
 
 
+def _append_deleted_slot_clear(
+    host: LifetimeLoweringHost, target_slot: MirVar, target_type: HirRefType
+) -> None:
+    """清空已销毁引用的局部或模块存储槽。"""
+    null_ref = host._current_func.new_var("null_ref")  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
+    null_ref.type = target_type
+    host._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
+        MirInstr(
+            opcode=Opcode.ADD,
+            dest=null_ref,
+            lhs=MirOperand(kind="const", value=0, type=target_type),
+            rhs=MirOperand(kind="const", value=0, type=target_type),
+        )
+    )
+    host._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
+        MirInstr(
+            opcode=Opcode.STORE,
+            lhs=MirOperand(kind="var", value=null_ref),
+            rhs=MirOperand(kind="var", value=target_slot),
+        )
+    )
+
+
 class LifetimeLoweringMixin(LifetimeArrayAllocationMixin):
     """Lower ``new`` and ``del`` into lifetime-specific MIR opcodes."""
 
@@ -227,18 +251,16 @@ class LifetimeLoweringMixin(LifetimeArrayAllocationMixin):
 
         inner_type = self._canonical_type(target_type.inner)  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
         may_unwind = self._owned_cleanup_may_unwind(inner_type)  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
-        clear_slot = (
-            self._var_map.get(stmt.target.name)  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
-            if may_unwind and isinstance(stmt.target, HirNameRef)
+        name_slot = (
+            self._assign_target_alloc(stmt.target)  # pyright: ignore[reportPrivateUsage]  # 复用名称绑定的局部与全局存储解析
+            if isinstance(stmt.target, HirNameRef)
             else None
         )
         self._emit_delete(  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
-            target_var, inner_type, clear_slot=clear_slot
+            target_var, inner_type, clear_slot=name_slot if may_unwind else None
         )
-        if isinstance(stmt.target, HirNameRef) and clear_slot is None:
-            self._clear_deleted_name_slot(  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
-                stmt.target.name, target_type
-            )
+        if name_slot is not None and not may_unwind:
+            _append_deleted_slot_clear(self, name_slot, target_type)
 
     def _emit_delete(
         self: LifetimeLoweringHost,
@@ -311,23 +333,7 @@ class LifetimeLoweringMixin(LifetimeArrayAllocationMixin):
         target_slot = self._var_map.get(name)  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
         if target_slot is None:
             return
-        null_ref = self._current_func.new_var("null_ref")  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
-        null_ref.type = target_type
-        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
-            MirInstr(
-                opcode=Opcode.ADD,
-                dest=null_ref,
-                lhs=MirOperand(kind="const", value=0, type=target_type),
-                rhs=MirOperand(kind="const", value=0, type=target_type),
-            )
-        )
-        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
-            MirInstr(
-                opcode=Opcode.STORE,
-                lhs=MirOperand(kind="var", value=null_ref),
-                rhs=MirOperand(kind="var", value=target_slot),
-            )
-        )
+        _append_deleted_slot_clear(self, target_slot, target_type)
 
     def _lower_new_expr(
         self: LifetimeLoweringHost, expr: HirNewExpr
