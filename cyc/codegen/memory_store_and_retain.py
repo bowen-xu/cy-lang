@@ -195,6 +195,13 @@ class MemoryCodegenStoreAndRetainMixin:
             and not source_variable.is_address_value
             and not self._store_is_pointer_value(source, destination)
         ):
+            # 已拥有的临时 array 由本次 STORE 接管；借用值及后续使用仍需复制。
+            if (
+                source_variable.owns_cleanup_resource("array")
+                and not source_variable.cleanup_ownership_was_moved("array")
+            ):
+                source_variable.mark_cleanup_ownership_moved("array")
+                return source
             return self._retain_array_for_value_boundary(
                 source,
                 source_hir_type,
