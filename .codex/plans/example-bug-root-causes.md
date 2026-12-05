@@ -16,6 +16,8 @@
 - 基线：`run_length_encoding.cy` 运行时 abort；独立 `false and byte_at(out_of_bounds)` 同样 abort。
 - 已观察：`HirBinOp` 的 `and`/`or` 在 HIR 中返回 bool；`cyc/mir/expression_binary_operators.py` 当前先 lowering 左右两侧，随后映射到 `Opcode.AND/OR`，造成右侧无条件执行。
 - 设计方向：在 MIR 表达式分派处建立按左值控制右值的 CFG，并在合并点提供规范 bool 结果；必须验证嵌套、条件/值上下文、短路副作用、异常和临时资源 cleanup，保持 `&`/`|` 位运算与既有 ABI 不变。
+- 隔离探针：仅引入条件跳转后，`rabin_karp`、`run_length_encoding`、`huffman_cost`、`convex_hull` 和 `huffman_tree` 分别返回 6、632、224、4、224；`insertion_sort` 可运行但按值传参仍保留原列表。上述结果仅证明原 abort 的短路关联，探针未合入且这些例子仍不计为通过。
+- 生命周期阻碍：右侧 `vref[T](Temporary())` 只能在右侧求值时构造，但需活到当前词法作用域结束；探针在作用域末尾无条件引用分支内 alloca，LLVM 报 dominance。循环条件可重复构造多个临时值，单个初始化标记或入口槽不能保留全部实例及其逆序析构，必须设计可表达多次运行时登记的 cleanup，并覆盖异常传播。
 - 状态：分析中；尚未修改编译器。
 
 ## 已修复：参数重新赋值后读取旧值
