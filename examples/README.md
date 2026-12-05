@@ -143,7 +143,7 @@
 | `patterns/layered_decorator.cy` | 多层 Decorator 与异常传播 | 通过，返回 23 |
 | `patterns/ttl_cache.cy` | 注入逻辑时钟的 TTL 缓存 | 通过，返回 1 |
 | `patterns/caching_proxy.cy` | 缓存 Proxy | 通过，返回 1 |
-| `patterns/object_pool_lifecycle.cy` | 对象池借还与资源析构 | 可空引用返回被误判，保留为 bug 复现 |
+| `patterns/object_pool_lifecycle.cy` | 对象池借还与资源析构 | 通过，返回 1 |
 | `patterns/command_replay.cy` | Command 撤销与重放 | 被导入的引用字段解引用问题阻塞 |
 | `patterns/singleton.cy` | 显式生命周期的 Singleton | 通过，返回 42 |
 

@@ -131,9 +131,12 @@ class StatementInferenceMixin(_StatementInferenceHostBase):
                     or storage_return_target
                     or stmt.value.resolved_type
                 )
-            elif self._infer_current_return_type and self._is_none_type(
-                cast(HirType, stmt.value.resolved_type)
+            elif (
+                self._infer_current_return_type
+                and return_constraint is None
+                and self._is_none_type(cast(HirType, stmt.value.resolved_type))
             ):
+                # 无显式约束时才拒绝混合返回；有约束时交由目标类型验证 None。
                 raise self._type_error_cls(
                     "Cannot mix bare return and value return in an inferred-return function"
                 )

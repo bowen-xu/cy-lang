@@ -877,7 +877,7 @@ first value return sets _current_return_type = int64
 function end writes func.return_type = int64
 ```
 
-如果后面又出现 bare return，就会报错，因为当前实现不允许 inferred-return 函数混合 `return` 和 `return value`。
+没有显式返回约束时，混合无值或 `None` 返回与其他值返回会报错。有显式返回约束时，`return None` 是带值返回，应交给目标类型的赋值与存储规则检查：可空 `ref[T]` 可接受它，`cref[T]` 和非空 primitive 不可接受；裸 `return` 仍按无值返回单独检查。
 
 ## 一个例子：if 后变量是否已赋值
 

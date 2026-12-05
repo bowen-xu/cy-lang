@@ -5,11 +5,11 @@
 ## 当前基线
 
 - 当前验证集：`examples/algorithms/`、`examples/data_structures/` 与 `examples/patterns/` 共 120 个示例。
-- 当前状态：74 个通过，45 个暴露编译器或运行时边界问题，1 个为无规范预期的观察项。
+- 当前状态：75 个通过，44 个暴露编译器或运行时边界问题，1 个为无规范预期的观察项。
 - 运行命令：`conda run -n cylang python -m cyc.main run <file.cy>`。
-- 当前 74 个通过示例均已验证原生 `build` 和可执行文件退出码；大于 255 的返回值按进程退出码低 8 位比较。
+- 当前 75 个通过示例均已验证原生 `build` 和可执行文件退出码；大于 255 的返回值按进程退出码低 8 位比较。
 
-清单中的具体算法、数据结构和模式均已有独立示例或观察程序。45 个失败/超时示例保留为实现问题或受控边界复现；迭代器修改语义和并发模型仍需语言设计，不能把当前观察当成稳定保证。编译器修复及复测在独立的根因修复计划中持续记录。
+清单中的具体算法、数据结构和模式均已有独立示例或观察程序。44 个失败/超时示例保留为实现问题或受控边界复现；迭代器修改语义和并发模型仍需语言设计，不能把当前观察当成稳定保证。编译器修复及复测在独立的根因修复计划中持续记录。
 
 状态含义：
 
@@ -42,7 +42,7 @@
 | BUG-PAT-003 | `examples/patterns/command.cy` | `self.counter()` 对 `ref[Counter]` 字段解引用时误报 `IncrementCommand has no method counter` | 检查引用字段的显式解引用与方法调用解析边界 |
 | BUG-PAT-004 | `examples/patterns/prototype.cy` | 返回包含 `list[int64]` 字段的 class value 被拒绝为 `unsupported_return_type` | 确认 class 返回的 zero-cost EH 支持边界和 copy/cleanup |
 | BUG-PAT-005 | `examples/patterns/factory_method.cy` | 将 class value 字段构造成 `vref[Product]` 生成无效 `insertvalue`，把对象值而不是指针写入 vref 对象槽 | 检查字段 lvalue 地址、vref 构造和 LLVM IR 验证 |
-| BUG-PAT-006 | `examples/patterns/object_pool_lifecycle.cy` | 显式 `-> ref[Resource]` 的函数在分支返回对象和 `None` 时误报混用裸返回和值返回 | 检查 `return None` 与可空 ref 的返回类型推导；独立最小复现具有相同诊断 |
+| BUG-PAT-006 | `examples/patterns/object_pool_lifecycle.cy` | 已修复：显式可空引用返回的 `None` 被误按无约束推断规则拒绝 | 按显式返回约束验证 `None`；对象池生命周期示例返回 1 |
 | BUG-DS-001 | `examples/data_structures/stack.cy`、`queue.cy`、`circular_queue.cy` | class 的列表状态访问被拒绝为 `unsupported_body_or_dynamic_abi_boundary` | 对照 BUG-ALG-006 检查容器字段方法和调用方的异常 effect |
 | BUG-DS-002 | `examples/data_structures/min_heap.cy` | 最小堆下标操作报 `subscript lowering not implemented for this type` | 检查 class 列表字段的动态下标类型和 MIR lowering |
 | BUG-DS-003 | `examples/data_structures/binary_tree_traversal.cy` | 有 `-> int64` 的递归方法调用被推断为 `NoneType`，导致 `Unsupported primitive operator nonetype + int64` | 检查递归方法返回类型和调用绑定 |
@@ -193,7 +193,7 @@ BUG-ALG-010 的独立最小复现：`text = "a"; index = 1; if index < len(text)
 - `被 bug 阻塞`：Factory Method 已有 `factory_method.cy`，等待 BUG-PAT-005。
 - `被 bug 阻塞`：Abstract Factory 已有 `abstract_factory.cy`，复现 BUG-PAT-005。
 - `被 bug 阻塞`：Prototype 已有 `prototype.cy`，等待 BUG-PAT-004；仍需验证深浅拷贝边界。
-- `被 bug 阻塞`：Object Pool 已有 `object_pool.cy` 和资源析构 `object_pool_lifecycle.cy`，分别等待 BUG-DS-001、BUG-PAT-006。
+- `被 bug 阻塞`：Object Pool 的 `object_pool.cy` 等待 BUG-DS-001；资源析构 `object_pool_lifecycle.cy` 已返回 1，BUG-PAT-006 已修复。
 
 ### 结构型
 
