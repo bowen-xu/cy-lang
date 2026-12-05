@@ -9,6 +9,8 @@
 - 运行命令：`conda run -n cylang python -m cyc.main run <file.cy>`。
 - 当前 66 个通过示例均已验证原生 `build` 和可执行文件退出码；大于 255 的返回值按进程退出码低 8 位比较。
 
+清单中的具体算法、数据结构和模式均已有独立示例或观察程序。53 个失败/超时示例保留为实现问题或受控边界复现；迭代器修改语义和并发模型仍需语言设计，不能把当前观察当成稳定保证。后续复测与编译器修复不属于本轮示例实现。
+
 状态含义：
 
 - `待新增`：尚未创建示例。
@@ -161,7 +163,7 @@ BUG-ALG-010 的独立最小复现：`text = "a"; index = 1; if index < len(text)
 - `可作为参考`：BST `bst.cy` 验证查找和节点释放，返回 1；插入/删除 `bst_mutation.cy` 复现 BUG-DS-004。
 - `被 bug 阻塞`：AVL 树已有 `avl_tree.cy`，复现 BUG-DS-004；优先队列已有 `priority_queue.cy`，复现 BUG-DS-001。
 - `被 bug 阻塞`：并查集已有 `union_find.cy`，等待 BUG-ALG-006。
-- `被 bug 阻塞`：邻接表图与稀疏矩阵已有示例，复现 BUG-DS-001。
+- `被 bug 阻塞`：`adjacency_list.cy` 与 `sparse_matrix.cy` 复现 BUG-DS-001。
 - `被 bug 阻塞`：Trie 已有 `trie.cy`，复现 BUG-DS-001。
 - `被 bug 阻塞`：不可变快照已有 `immutable_snapshot.cy`，复现 BUG-DS-001；copy-on-write 已有 `copy_on_write.cy`，等待 BUG-DS-005。
 - `待设计`：迭代器遍历期间修改容器的失效语义；`iterator_mutation_probe.cy` 当前 LLJIT 和原生构建均观察到 203（遍历 2 个元素、和为 3），但用户文档和语法设计未规定可依赖结果，不把观察当作保证。
