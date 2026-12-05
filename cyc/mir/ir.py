@@ -122,6 +122,7 @@ class Opcode(Enum):
     DELETE_OBJECT = auto()
     DELETE_ARRAY = auto()
     CONTAINER_FREE = auto()
+    CONTAINER_FREE_SLOT = auto()
     # Built-in str runtime/value helpers
     STR_LEN = auto()
     STR_BYTE_AT = auto()

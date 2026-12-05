@@ -19,6 +19,7 @@ from cyc.mir.cleanup_models import (
     CleanupEntry,
     CleanupKind,
     CleanupLoopInfo,
+    ContainerFreePayload,
 )
 from cyc.mir.ir import MirBasicBlock, MirFunction, MirOperand, MirVar
 
@@ -69,6 +70,14 @@ if TYPE_CHECKING:
             object(),
         )
         _external_dependency_value_type_names: set[str] = cast(set[str], object())
+
+        def _owned_cleanup_may_unwind(
+            self, typ: HirType, visiting: set[str] | None = None
+        ) -> bool: ...
+        def _class_name_from_type(self, typ: HirType | None) -> str | None: ...
+        def _emit_container_destructor_for_addr(
+            self, allocation: MirVar, payload: ContainerFreePayload
+        ) -> None: ...
 
         def _set_current_block(self, _block: MirBasicBlock) -> None: ...
 

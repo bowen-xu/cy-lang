@@ -749,7 +749,8 @@ class ContainerIntegrationTests(unittest.TestCase):
 
         main_ir = self.function_ir_from(ir, "main")
         self.assertIn("dict_view_free", main_ir)
-        self.assert_ir_call_before(main_ir, "Box____del__", "cy_dict_free", "void", "void")
+        self.assertRegex(main_ir, r'(?:call|invoke) void @"?Box____del__"?')
+        self.assert_ir_calls(main_ir, "cy_dict_free", "void")
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "dict_values_view_class_temp_cleanup"), 2211)
 
@@ -1029,7 +1030,8 @@ class ContainerIntegrationTests(unittest.TestCase):
 
         main_ir = self.function_ir_from(ir, "main")
         self.assertIn("dict_view_free", main_ir)
-        self.assert_ir_call_before(main_ir, "Box____del__", "cy_dict_free", "void", "void")
+        self.assertRegex(main_ir, r'(?:call|invoke) void @"?Box____del__"?')
+        self.assert_ir_calls(main_ir, "cy_dict_free", "void")
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "dict_items_view_class_temp_cleanup"), 2214)
 
@@ -1096,7 +1098,8 @@ class ContainerIntegrationTests(unittest.TestCase):
 
         main_ir = self.function_ir_from(ir, "main")
         self.assertIn("iterator_free", main_ir)
-        self.assert_ir_call_before(main_ir, "Box____del__", "cy_dict_free", "void", "void")
+        self.assertRegex(main_ir, r'(?:call|invoke) void @"?Box____del__"?')
+        self.assert_ir_calls(main_ir, "cy_dict_free", "void")
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "dict_values_iterator_class_temp_cleanup"), 2211)
 
@@ -1232,7 +1235,8 @@ class ContainerIntegrationTests(unittest.TestCase):
 
         main_ir = self.function_ir_from(ir, "main")
         self.assertIn("iterator_free", main_ir)
-        self.assert_ir_call_before(main_ir, "Box____del__", "cy_dict_free", "void", "void")
+        self.assertRegex(main_ir, r'(?:call|invoke) void @"?Box____del__"?')
+        self.assert_ir_calls(main_ir, "cy_dict_free", "void")
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "dict_items_iterator_class_temp_cleanup"), 2214)
 

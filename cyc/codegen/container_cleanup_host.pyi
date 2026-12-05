@@ -50,6 +50,19 @@ class ContainerCleanupHost(Protocol):
     _int8: object
     _void: object
 
+    def _container_free_slot_wrapper(
+        self, metadata: ContainerCleanupMetadata
+    ) -> ContainerIRFunctionLike: ...
+    def _emit_container_free_slot(
+        self, operand: MirOperand, metadata: ContainerCleanupMetadata
+    ) -> None: ...
+    def _null(self, typ: object) -> ContainerIRValueLike: ...
+    def _register_extra_personality_function(self, function_name: str, personality: str) -> None: ...
+    def _eh_landingpad_type(self) -> object: ...
+    def _invoke(self, function: object, args: Iterable[object], normal_block: object, unwind_block: object, *, name: str = "") -> ContainerIRValueLike: ...
+    def _landingpad(self, typ: object, *, name: str = "", cleanup: bool = False) -> ContainerIRValueLike: ...
+    def _resume(self, value: object) -> object: ...
+
     def _set_codegen_builder(self, builder: object) -> None: ...
     def _get_operand(self, operand: MirOperand) -> ContainerIRValueLike: ...
     def _current_function(self) -> ContainerIRFunctionLike: ...
@@ -298,6 +311,7 @@ class ContainerCleanupHost(Protocol):
         kind: CleanupContainerKind,
         container_type: HirType,
         *,
+        may_unwind: bool = True,
         elem_callable_abi: str | None = None,
         elem_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
         elem_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
@@ -337,6 +351,7 @@ class ContainerCleanupHost(Protocol):
         list_ptr: object,
         list_type: HirType,
         *,
+        may_unwind: bool = True,
         elem_callable_abi: str | None = None,
         elem_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
         elem_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
@@ -366,6 +381,7 @@ class ContainerCleanupHost(Protocol):
         dict_ptr: object,
         dict_type: HirType,
         *,
+        may_unwind: bool = True,
         value_callable_abi: str | None = None,
         value_list_elem_callable_abi: str | None = None,
         value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
@@ -385,6 +401,10 @@ class ContainerCleanupHost(Protocol):
         dtor: ContainerIRFunctionLike,
         elem_type: object,
         name: str,
+        container_ptr: object,
+        free_name: str,
+        *,
+        may_unwind: bool,
     ) -> None: ...
     def _class_dtor_for_type(
         self,

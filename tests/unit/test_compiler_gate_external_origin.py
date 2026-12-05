@@ -12,7 +12,10 @@ from tools.compiler_gate_external_origin import (
     external_origin_reaches_cleanup,
     external_origin_runtime_container_only,
 )
-from tools.compiler_gate_probe_contract import compile_gate_file_with_provider
+from tools.compiler_gate_probe_contract import (
+    compile_gate_file_with_provider,
+    llvm_reachable_cleanup_ir,
+)
 
 
 class ExternalOriginGateTests(unittest.TestCase):
@@ -55,3 +58,69 @@ class ExternalOriginGateTests(unittest.TestCase):
         self.assertFalse(
             external_origin_reaches_cleanup(Path.cwd(), incomplete_compiler)
         )
+
+
+class ReachableCleanupGateTests(unittest.TestCase):
+    """只接受调用方可达的 cleanup，避免把无关函数当作证据。"""
+
+    def test_reachable_wrappers_and_unrelated_functions(self) -> None:
+        ir = """
+define void @root() {
+  invoke void @__cy_container_owner_dtor_a(ptr %slot) to label %done unwind label %error
+}
+define internal void @__cy_container_owner_dtor_a(ptr %slot) {
+  call void @__cy_list_dtor_b(ptr %slot)
+}
+define internal void @__cy_list_dtor_b(ptr %slot) {
+  call void @cy_list_free(ptr %slot)
+}
+define internal void @unrelated() {
+  call void @wrong_cleanup()
+}
+"""
+        result = llvm_reachable_cleanup_ir(
+            ir,
+            ir[
+                ir.index("define void @root") : ir.index(
+                    "define internal void @__cy_container"
+                )
+            ],
+        )
+        self.assertIn("call void @cy_list_free", result)
+        self.assertNotIn("wrong_cleanup", result)
+
+    def test_quoted_wrapper_and_missing_definition(self) -> None:
+        ir = """
+define void @"root"() {
+  call void @"__cy_container_owner_dtor_a"(i8* null)
+  call void @"__cy_container_owner_dtor_missing"(i8* null)
+}
+define internal void @"__cy_container_owner_dtor_a"(i8* %slot) {
+  call void @"cy_list_free"(i8* null)
+}
+"""
+        root = ir[: ir.index("define internal void")]
+        result = llvm_reachable_cleanup_ir(ir, root)
+        self.assertIn('call void @"cy_list_free"', result)
+        self.assertEqual(
+            result.count('define internal void @"__cy_container_owner_dtor_a"'), 1
+        )
+
+    def test_wrapper_lookup_uses_exact_symbol_and_handles_cycle(self) -> None:
+        ir = """
+define void @root() {
+  call void @__cy_list_dtor_a(ptr null)
+}
+define internal void @__cy_list_dtor_ab(ptr %slot) {
+  call void @wrong_cleanup()
+}
+define internal void @__cy_list_dtor_a(ptr %slot) {
+  call void @__cy_list_dtor_a(ptr %slot)
+  call void @cy_list_free(ptr %slot)
+}
+"""
+        root = ir[: ir.index("define internal void")]
+        result = llvm_reachable_cleanup_ir(ir, root)
+        self.assertIn("call void @cy_list_free", result)
+        self.assertNotIn("wrong_cleanup", result)
+        self.assertEqual(result.count("define internal void @__cy_list_dtor_a("), 1)

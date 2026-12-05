@@ -37,6 +37,7 @@ from cyc.mir.assignment_overwrite_cleanup import AssignmentOverwriteCleanupMixin
 from cyc.mir.assignment_target_storage import AssignmentTargetStorageMixin
 from cyc.mir.assignment_value_staging import (
     OwnedAssignmentStagingHost,
+    replace_throwing_container,
     staged_owned_assignment,
 )
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
@@ -506,7 +507,9 @@ class AssignmentOrchestrationMixin:
         )
         self._mark_constructor_self_field_runtime_initialized(stmt)  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
 
-    def _store_name_target(self: AssignmentLoweringHost, stmt: HirAssign, val: MirVar) -> None:
+    def _store_name_target(
+        self: AssignmentLoweringHost, stmt: HirAssign, val: MirVar
+    ) -> None:
         target = cast(HirNameRef, stmt.target)
         alloc = self._assign_target_alloc(target)  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
         if alloc is None:
@@ -532,18 +535,31 @@ class AssignmentOrchestrationMixin:
             else None
         )
         staging_host = cast(OwnedAssignmentStagingHost, cast(object, self))
-        with staged_owned_assignment(staging_host, stored_value, target_type) as stored_value:
-            initialized_flag = self._emit_registered_cleanup_before_store(target.name)  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
-            self._sync_assignment_callable_storage_metadata(alloc, stored_value)  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
-            self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
-                MirInstr(
-                    opcode=Opcode.STORE,
-                    lhs=MirOperand(kind="var", value=stored_value),
-                    rhs=MirOperand(kind="var", value=alloc),
-                )
+        retired = None
+        initialized_flag = None
+        with staged_owned_assignment(
+            staging_host, stored_value, target_type
+        ) as stored_value:
+            retired = replace_throwing_container(
+                staging_host, alloc, stored_value, target_type
             )
-        self._mark_cleanup_owner_reinitialized(target.name)  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
-        self._store_class_cleanup_initialized_flag(initialized_flag, True)  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
+            if retired is None:
+                initialized_flag = self._emit_registered_cleanup_before_store(  # pyright: ignore[reportPrivateUsage]  # 赋值通过窄宿主契约协作
+                    target.name
+                )
+            self._sync_assignment_callable_storage_metadata(alloc, stored_value)  # pyright: ignore[reportPrivateUsage]  # 赋值通过窄宿主契约协作
+            if retired is None:
+                self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 赋值通过窄宿主契约协作
+                    MirInstr(
+                        opcode=Opcode.STORE,
+                        lhs=MirOperand(kind="var", value=stored_value),
+                        rhs=MirOperand(kind="var", value=alloc),
+                    )
+                )
+        self._mark_cleanup_owner_reinitialized(target.name)  # pyright: ignore[reportPrivateUsage]  # 赋值通过窄宿主契约协作
+        self._store_class_cleanup_initialized_flag(initialized_flag, True)  # pyright: ignore[reportPrivateUsage]  # 赋值通过窄宿主契约协作
+        if retired is not None:
+            self._emit_destructor_for_address(retired, target_type)  # pyright: ignore[reportPrivateUsage]  # 赋值通过窄宿主契约协作
         self._invalidate_match_narrowing_for_name_assignment(target, alloc)  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
 
     def _invalidate_match_narrowing_for_name_assignment(

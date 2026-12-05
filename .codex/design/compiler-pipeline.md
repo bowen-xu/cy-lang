@@ -449,4 +449,4 @@ def main() -> int64:
 
 `and` / `or` 依据左操作数生成条件分支，右操作数只在需要时求值，结果槽位于函数入口；`&` / `|` 保持两侧求值。若右侧产生必须延长至外围词法作用域的 owned 临时值，当前 MIR 会明确拒绝：这些临时值可能只在分支中构造，也可能在循环中构造多次，须由运行时所有权登记按实际构造顺序和异常路径清理，不能把单次静态 cleanup 当作完整实现。
 
-对具有递归 owned 资源的容器、tuple、array、variant 和 callable，覆盖已有存储前应先将右值 retain 或 move 到独立临时 owner，避免目标 cleanup 销毁与来源别名的资源；覆盖期间该临时 owner 登记在 MIR 异常 cleanup 栈，成功写入后其所有权转移给目标；容器内部析构异常尚未完整接入 EH，不能据此认为所有失败路径均可回滚。字典元素写入在 codegen 已先 retain 新值，再销毁被替换值。class value 内 owned 字段的完整递归复制和失败回滚仍受现有 zero-cost EH 边界限制。
+对具有递归 owned 资源的容器、tuple、array、variant 和 callable，覆盖已有存储前应先将右值 retain 或 move 到独立临时 owner，避免目标 cleanup 销毁与来源别名的资源；覆盖期间该临时 owner 登记在 MIR 异常 cleanup 栈，成功写入后其所有权转移给目标。对于析构可能抛异常的容器整体赋值，先将旧容器转移到独立槽并安装新值，再清理旧槽；析构期间及异常被捕获后目标可观察到新值。能证明析构不抛异常时保留原有先清理旧值的路径。list 元素和 dict 值 cleanup 遇到析构异常时继续清理剩余元素并释放容器，再传播原异常；清理期间再次抛异常的路径不承诺恢复。字典元素写入在 codegen 已先 retain 新值，再销毁被替换值；切片和单个元素的异常覆盖、dict key 与 set 析构、tuple/array/variant 内部异常清理尚未完整支持。class value 内 owned 字段的完整递归复制、跨模块生命周期 ABI 和失败回滚仍受现有 zero-cost EH 边界限制。

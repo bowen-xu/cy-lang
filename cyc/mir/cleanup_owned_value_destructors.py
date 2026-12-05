@@ -2,13 +2,21 @@
 
 from __future__ import annotations
 
+from cyc.hir.class_layout import ordered_class_field_types
 from cyc.hir.nodes import (
     HirArrayType,
+    HirCrefType,
+    HirDictType,
     HirFuncType,
+    HirListType,
+    HirRefType,
+    HirSetType,
     HirTupleType,
     HirType,
     HirUnionType,
+    HirUrefType,
     HirVariantType,
+    HirVrefType,
 )
 from cyc.mir.cleanup_contract import (
     ArrayCleanupPayload,
@@ -23,6 +31,7 @@ from cyc.mir.cleanup_contract import (
     required_current_block,
     required_current_function,
 )
+from cyc.mir.eh import MirContainerFreeInvokeTerminator
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 __all__: list[str] = ["CleanupOwnedValueDestructorLoweringMixin"]
@@ -42,32 +51,124 @@ class CleanupOwnedValueDestructorLoweringMixin:
         )
         if allocation is None:
             return
-        current_function = required_current_function(self._current_func)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup ownership host contract
-        current_block = required_current_block(self._current_block)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup ownership host contract
-        value = current_function.new_var(f"{kind}_cleanup")
-        value.type = container_type
-        current_block.instructions.append(
-            MirInstr(
-                opcode=Opcode.LOAD,
-                dest=value,
-                lhs=MirOperand(kind="var", value=allocation),
-            )
-        )
         payload = ContainerFreePayload(
             kind=kind,
             container_type=container_type,
-            callable_metadata=self._container_free_callable_metadata(  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup ownership host contract
-                allocation,
-                kind,
-            ),
+            callable_metadata=self._container_free_callable_metadata(allocation, kind),  # pyright: ignore[reportPrivateUsage]  # cleanup 通过窄宿主契约协作
         )
-        current_block.instructions.append(
-            MirInstr(
-                opcode=Opcode.CONTAINER_FREE,
-                lhs=MirOperand(kind="var", value=value),
-                rhs=MirOperand(kind="const", value=payload.as_metadata()),
+        self._emit_container_destructor_for_addr(allocation, payload)  # pyright: ignore[reportPrivateUsage]  # cleanup 通过窄宿主契约协作
+
+    def _owned_cleanup_may_unwind(
+        self: CleanupLoweringContext, typ: HirType, visiting: set[str] | None = None
+    ) -> bool:
+        """递归判定 owned 值的析构是否可能传播异常。"""
+        typ = self._canonical_type(typ)  # pyright: ignore[reportPrivateUsage]  # cleanup 通过窄宿主契约协作
+        if isinstance(typ, (HirRefType, HirCrefType, HirUrefType, HirVrefType)):
+            return False
+        if isinstance(typ, (HirListType, HirSetType, HirArrayType)):
+            return self._owned_cleanup_may_unwind(typ.inner, visiting)  # pyright: ignore[reportPrivateUsage]  # cleanup 通过窄宿主契约协作
+        if isinstance(typ, HirDictType):
+            return self._owned_cleanup_may_unwind(  # pyright: ignore[reportPrivateUsage]  # cleanup 通过窄宿主契约协作
+                typ.key, visiting
+            ) or self._owned_cleanup_may_unwind(typ.value, visiting)  # pyright: ignore[reportPrivateUsage]  # cleanup 通过窄宿主契约协作
+        if isinstance(typ, HirTupleType):
+            return any(
+                self._owned_cleanup_may_unwind(member, visiting)  # pyright: ignore[reportPrivateUsage]  # cleanup 通过窄宿主契约协作
+                for member in typ.elements
             )
-        )
+        if isinstance(typ, (HirVariantType, HirUnionType)):
+            return any(
+                self._owned_cleanup_may_unwind(member, visiting)  # pyright: ignore[reportPrivateUsage]  # cleanup 通过窄宿主契约协作
+                for member in typ.members
+            )
+        if isinstance(typ, HirFuncType):
+            return True
+        class_name = self._class_name_from_type(typ)  # pyright: ignore[reportPrivateUsage]  # cleanup 通过窄宿主契约协作
+        if class_name is None:
+            # 未知的资源拥有类型缺少 effect 摘要，必须保守处理。
+            return self._type_needs_cleanup(typ)  # pyright: ignore[reportPrivateUsage]  # cleanup 通过窄宿主契约协作
+        if visiting is None:
+            visiting = set()
+        if class_name in visiting:
+            return False
+        visiting.add(class_name)
+        try:
+            destructor = self._class_destructor_function(class_name)  # pyright: ignore[reportPrivateUsage]  # cleanup 通过窄宿主契约协作
+            if (
+                destructor is not None
+                and self._function_exception_effect_summary(  # pyright: ignore[reportPrivateUsage]  # cleanup 通过窄宿主契约协作
+                    destructor, set()
+                ).may_unwind
+            ):
+                return True
+            declaration = self._classes.get(class_name)  # pyright: ignore[reportPrivateUsage]  # cleanup 通过窄宿主契约协作
+            if declaration is None:
+                return True
+            return any(
+                self._owned_cleanup_may_unwind(field, visiting)  # pyright: ignore[reportPrivateUsage]  # cleanup 通过窄宿主契约协作
+                for field in ordered_class_field_types(
+                    declaration,
+                    self._classes,  # pyright: ignore[reportPrivateUsage]  # cleanup 通过窄宿主契约协作
+                ).values()
+            )
+        finally:
+            visiting.remove(class_name)
+
+    def _emit_container_destructor_for_addr(
+        self: CleanupLoweringContext, allocation: MirVar, payload: ContainerFreePayload
+    ) -> None:
+        """在可抛异常的 cleanup 处显式连接剩余作用域的 unwind。"""
+        current_function = required_current_function(self._current_func)  # pyright: ignore[reportPrivateUsage]  # cleanup 通过窄宿主契约协作
+        current_block = required_current_block(self._current_block)  # pyright: ignore[reportPrivateUsage]  # cleanup 通过窄宿主契约协作
+        if not self._owned_cleanup_may_unwind(payload.container_type):  # pyright: ignore[reportPrivateUsage]  # cleanup 通过窄宿主契约协作
+            value = current_function.new_var(f"{payload.kind}_cleanup")
+            value.type = payload.container_type
+            current_block.instructions.append(
+                MirInstr(
+                    opcode=Opcode.LOAD,
+                    dest=value,
+                    lhs=MirOperand(kind="var", value=allocation),
+                )
+            )
+            metadata = payload.as_metadata()
+            metadata["may_unwind"] = False
+            current_block.instructions.append(
+                MirInstr(
+                    opcode=Opcode.CONTAINER_FREE,
+                    lhs=MirOperand(kind="var", value=value),
+                    rhs=MirOperand(kind="const", value=metadata),
+                )
+            )
+            return
+        unwind = None
+        if (
+            self._uses_zero_cost_exceptions()  # pyright: ignore[reportPrivateUsage]  # cleanup 通过窄宿主契约协作
+            and not self._emitting_zero_cost_cleanup_landing  # pyright: ignore[reportPrivateUsage]  # cleanup 通过窄宿主契约协作
+            and not self._propagating_exception_cleanup  # pyright: ignore[reportPrivateUsage]  # cleanup 通过窄宿主契约协作
+        ):
+            unwind = self._class_destructor_cleanup_range_unwind_label()  # pyright: ignore[reportPrivateUsage]  # cleanup 通过窄宿主契约协作
+            if unwind is None:
+                unwind = self._active_zero_cost_call_unwind_label()  # pyright: ignore[reportPrivateUsage]  # cleanup 通过窄宿主契约协作
+            if unwind is None:
+                unwind = self._zero_cost_function_cleanup_unwind_label()  # pyright: ignore[reportPrivateUsage]  # cleanup 通过窄宿主契约协作
+        current_block = required_current_block(self._current_block)  # pyright: ignore[reportPrivateUsage]  # cleanup 通过窄宿主契约协作
+        if unwind is not None:
+            normal = current_function.new_block("container_cleanup_normal")
+            current_block.terminator = MirContainerFreeInvokeTerminator(
+                slot=allocation,
+                payload=payload,
+                normal_label=normal.label,
+                unwind_label=unwind,
+            )
+            self._set_current_block(normal)  # pyright: ignore[reportPrivateUsage]  # cleanup 通过窄宿主契约协作
+        else:
+            current_block.instructions.append(
+                MirInstr(
+                    opcode=Opcode.CONTAINER_FREE_SLOT,
+                    lhs=MirOperand(kind="var", value=allocation),
+                    rhs=MirOperand(kind="const", value=payload.as_metadata()),
+                )
+            )
 
     def _emit_callable_free(
         self: CleanupLoweringContext,

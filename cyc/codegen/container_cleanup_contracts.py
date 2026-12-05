@@ -39,6 +39,7 @@ class ContainerCleanupMetadata(TypedDict, total=False):
 
     kind: CleanupContainerKind
     type: HirType
+    may_unwind: bool
     callable_storage_abi: CallableStorageAbi
     elem_callable_abi: str
     elem_tuple_elem_callable_abis: tuple[str | None, ...]
@@ -63,6 +64,7 @@ class ContainerCleanupMetadata(TypedDict, total=False):
 class ContainerFreeKeywordArguments(TypedDict):
     """描述 ``_emit_container_free_value`` 的完整 keyword 参数。"""
 
+    may_unwind: bool
     callable_storage_abi: CallableStorageAbi | None
     elem_callable_abi: str | None
     elem_tuple_elem_callable_abis: tuple[str | None, ...] | None
@@ -204,6 +206,7 @@ def container_free_keyword_arguments(
     """返回 container free emitter 的完整强类型 keyword 参数。"""
 
     return ContainerFreeKeywordArguments(
+        may_unwind=metadata.get("may_unwind", True),
         callable_storage_abi=metadata.get("callable_storage_abi"),
         elem_callable_abi=metadata.get("elem_callable_abi"),
         elem_tuple_elem_callable_abis=metadata.get("elem_tuple_elem_callable_abis"),

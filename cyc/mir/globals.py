@@ -424,9 +424,13 @@ class GlobalVariableLoweringMixin(_GlobalVariableHostBase):
         previous_block = self._current_block
         # module cleanup 阶段暂存当前 landing block。
         self._current_block = cleanup_block  # pyright: ignore[reportUnannotatedClassAttribute]
-        self._emit_module_global_init_rollback()
-        cleanup_block.terminator = MirResumeTerminator(landing_pad=landing_pad.result)
-        self._current_block = previous_block
+        previous_cleanup_landing = self.set_zero_cost_cleanup_landing(True)
+        try:
+            self._emit_module_global_init_rollback()
+            self._current_block.terminator = MirResumeTerminator(landing_pad=landing_pad.result)
+        finally:
+            _ = self.set_zero_cost_cleanup_landing(previous_cleanup_landing)
+            self._current_block = previous_block
         return cleanup_block
 
     @contextmanager
@@ -473,6 +477,10 @@ class GlobalVariableLoweringOrchestrator(GlobalVariableLoweringMixin):
     """拥有模块全局 lowering 入口的显式 dispatch 协作者。"""
 
     host: FunctionLoweringHost
+
+    @override
+    def set_zero_cost_cleanup_landing(self, active: bool) -> bool:
+        return self.host.set_zero_cost_cleanup_landing(active)
 
     @property
     @override

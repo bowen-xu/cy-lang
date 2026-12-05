@@ -21,6 +21,7 @@ from cyc.hir.nodes import (
     HirVrefType,
 )
 from cyc.mir.callable_storage_abi import CallableStorageAbi
+from cyc.mir.eh import DEFAULT_EH_PERSONALITY
 
 __all__: list[str] = ["ContainerCleanupElementDestructorsMixin"]
 
@@ -33,6 +34,7 @@ class ContainerCleanupElementDestructorsMixin:
         list_ptr: object,
         list_type: HirType,
         *,
+        may_unwind: bool = True,
         elem_callable_abi: str | None = None,
         elem_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
         elem_tuple_elem_list_elem_callable_abis: tuple[str | None, ...] | None = None,
@@ -103,6 +105,9 @@ class ContainerCleanupElementDestructorsMixin:
                 tuple_elem_tuple_elem_callable_abis=elem_tuple_elem_tuple_elem_callable_abis,
             ),
             "list_cleanup",
+            list_ptr,
+            "cy_list_free",
+            may_unwind=may_unwind,
         )
 
     def _emit_dict_value_dtors(
@@ -110,6 +115,7 @@ class ContainerCleanupElementDestructorsMixin:
         dict_ptr: object,
         dict_type: HirType,
         *,
+        may_unwind: bool = True,
         value_callable_abi: str | None = None,
         value_list_elem_callable_abi: str | None = None,
         value_tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
@@ -157,6 +163,9 @@ class ContainerCleanupElementDestructorsMixin:
                 tuple_elem_tuple_elem_callable_abis=value_tuple_elem_tuple_elem_callable_abis,
             ),
             "dict_cleanup",
+            dict_ptr,
+            "cy_dict_free",
+            may_unwind=may_unwind,
         )
 
     def _emit_indexed_cleanup_loop(
@@ -166,6 +175,10 @@ class ContainerCleanupElementDestructorsMixin:
         dtor: ContainerIRFunctionLike,
         elem_type: object,
         name: str,
+        container_ptr: object,
+        free_name: str,
+        *,
+        may_unwind: bool,
     ) -> None:
         """生成按逆序索引逐项调用 destructor 的控制流。"""
 
@@ -185,6 +198,7 @@ class ContainerCleanupElementDestructorsMixin:
         _ = self._cbranch(has_next, body_block, done_block)
 
         self._position_at_end(body_block)
+        # 析构可能抛异常；先推进索引，使 unwind 不会重复析构当前元素。
         next_idx = self._sub(idx, self._const_i64(1), name=f"{name}_next_idx")
         _ = self._store(next_idx, idx_slot)
         raw = get_raw_ptr(next_idx)
@@ -193,9 +207,47 @@ class ContainerCleanupElementDestructorsMixin:
         dtor_arg = raw if dtor_arg_type == self._ptr_to(self._int8) else elem_ptr
         if ir_value_type(dtor_arg) != dtor_arg_type:
             dtor_arg = self._coerce_value_to_type(dtor_arg, dtor_arg_type)
-        _ = self._call(dtor, [dtor_arg])
-        _ = self._branch(cond_block)
+        if not may_unwind:
+            _ = self._call(dtor, [dtor_arg])
+            _ = self._branch(cond_block)
+            self._position_at_end(done_block)
+            return
+        landing = self._append_basic_block(current_func, f"{name}_unwind")
+        unwind_cond = self._append_basic_block(current_func, f"{name}_unwind_cond")
+        unwind_body = self._append_basic_block(current_func, f"{name}_unwind_body")
+        unwind_done = self._append_basic_block(current_func, f"{name}_unwind_done")
+        self._register_extra_personality_function(
+            current_func.name, DEFAULT_EH_PERSONALITY
+        )
+        _ = self._invoke(dtor, [dtor_arg], cond_block, landing)
 
+        # 异常路径继续销毁剩余元素并释放容器，再传播最初的异常。
+        self._position_at_end(landing)
+        exception = self._landingpad(
+            self._eh_landingpad_type(), name=f"{name}_exception", cleanup=True
+        )
+        _ = self._branch(unwind_cond)
+        self._position_at_end(unwind_cond)
+        unwind_idx = self._load(idx_slot, name=f"{name}_unwind_index")
+        remaining = self._icmp_unsigned(
+            ">", unwind_idx, self._const_i64(0), name=f"{name}_remaining"
+        )
+        _ = self._cbranch(remaining, unwind_body, unwind_done)
+        self._position_at_end(unwind_body)
+        unwind_next = self._sub(
+            unwind_idx, self._const_i64(1), name=f"{name}_unwind_next"
+        )
+        _ = self._store(unwind_next, idx_slot)
+        unwind_raw = get_raw_ptr(unwind_next)
+        unwind_arg = self._coerce_value_to_type(unwind_raw, dtor_arg_type)
+        _ = self._call(dtor, [unwind_arg])
+        _ = self._branch(unwind_cond)
+        self._position_at_end(unwind_done)
+        free = self._get_global(free_name)
+        _ = self._call(
+            free, [self._coerce_value_to_type(container_ptr, self._ptr_to(self._int8))]
+        )
+        _ = self._resume(exception)
         self._position_at_end(done_block)
 
     def _class_dtor_for_type(

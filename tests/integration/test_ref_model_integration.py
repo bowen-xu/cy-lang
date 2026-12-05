@@ -4885,8 +4885,9 @@ class RefModelIntegrationTests(unittest.TestCase):
         main_ir = ir_function(ir, "main")
         self.assertNotIn("__cy_legacy_exc_state", main_ir)
         self.assertNotIn("__cy_legacy_callable_clean_adapter_", ir)
-        self.assertIn("dict_cleanup", main_ir)
-        self.assertIn("callable_free_env", main_ir)
+        self.assertIn("__cy_container_owner_dtor_", main_ir)
+        self.assertIn("dict_cleanup", ir)
+        self.assertIn("callable_free_env", ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "capturing_callable_nested_dict_value_env_cleanup"), 11)
 

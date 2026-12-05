@@ -24,7 +24,10 @@ from cyc.hir.nodes import (
     HirVarDecl,
     HirVrefType,
 )
-from cyc.mir.assignment_value_staging import staged_owned_assignment
+from cyc.mir.assignment_value_staging import (
+    replace_throwing_container,
+    staged_owned_assignment,
+)
 from cyc.mir.expression_contract import mir_hir_type
 from cyc.mir.function_host import FunctionLoweringHost
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
@@ -284,9 +287,7 @@ class VariableLoweringMixin(FunctionLoweringHost):
             self._register_initialized_class_cleanup(decl.name, struct_hint)
 
     @override
-    def _lower_var_redefinition(
-        self: FunctionLoweringHost, decl: HirVarDecl
-    ) -> bool:
+    def _lower_var_redefinition(self: FunctionLoweringHost, decl: HirVarDecl) -> bool:
         """Lower an initialized variable redefinition and report whether it was handled."""
 
         if not decl.is_redefinition:
@@ -319,22 +320,28 @@ class VariableLoweringMixin(FunctionLoweringHost):
             force_legacy_slot=self._has_registered_cleanup_owner(decl.name),
         )
         staged_type = None if decl.is_variant_union_initial_write else alloc_type
+        retired = None
+        target_initialized_flag = None
         with staged_owned_assignment(self, val, staged_type) as val:
-            target_initialized_flag = None
-            if not decl.is_variant_union_initial_write:
+            if self._has_registered_cleanup_owner(decl.name):
+                retired = replace_throwing_container(self, alloc, val, staged_type)
+            if retired is None and not decl.is_variant_union_initial_write:
                 target_initialized_flag = self._emit_registered_cleanup_before_store(
                     decl.name
                 )
             self._sync_assignment_callable_storage_metadata(alloc, val)
-            self._current_block.instructions.append(
-                MirInstr(
-                    opcode=Opcode.STORE,
-                    lhs=MirOperand(kind="var", value=val),
-                    rhs=MirOperand(kind="var", value=alloc),
+            if retired is None:
+                self._current_block.instructions.append(
+                    MirInstr(
+                        opcode=Opcode.STORE,
+                        lhs=MirOperand(kind="var", value=val),
+                        rhs=MirOperand(kind="var", value=alloc),
+                    )
                 )
-            )
         self._mark_cleanup_owner_reinitialized(decl.name)
         self._store_class_cleanup_initialized_flag(target_initialized_flag, True)
+        if retired is not None:
+            self._emit_destructor_for_address(retired, staged_type)
         self._invalidate_match_narrowing_for_var_redefinition(decl, alloc)
         return True
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import subprocess
 from pathlib import Path
 from typing import Protocol, cast
@@ -20,6 +21,7 @@ __all__: list[str] = [
     "llvm_ir_has_invoke",
     "llvm_ir_has_no_call_exc_flag",
     "llvm_ir_has_no_legacy_state",
+    "llvm_reachable_cleanup_ir",
 ]
 
 COMPILER_GATE_ROOT: Path = Path(__file__).resolve().parents[1]
@@ -115,10 +117,39 @@ def llvm_function_ir(ir: str, name: str) -> str:
         if line_end == -1:
             line_end = len(ir)
         header = ir[define_start:line_end]
-        if f'@"{name}"' in header or f"@{name}" in header:
+        if f'@"{name}"(' in header or f"@{name}(" in header:
             next_define = ir.find("\ndefine ", line_end)
             return ir[define_start:] if next_define == -1 else ir[define_start:next_define]
         start = line_end + 1
+
+
+def llvm_reachable_cleanup_ir(module_ir: str, function_ir: str) -> str:
+    """收集函数实际调用的内部 cleanup，实现跨 wrapper 的生命周期检查。
+
+    Args:
+        module_ir: 包含调用方及其内部 cleanup 函数的 LLVM 模块。
+        function_ir: 待核对的调用方函数定义。
+
+    Returns:
+        调用方及可达内部 cleanup 函数的 IR 文本；无关函数不会加入。
+    """
+    pattern: re.Pattern[str] = re.compile(
+        r'(?:call|invoke)\s+void\s+@"?(__cy_(?:container_owner_dtor|list_dtor|dict_dtor|tuple_dtor|array_dtor|callable_clean_dtor)[A-Za-z0-9_]+)"?\s*\('
+    )
+    parts = [function_ir]
+    seen: set[str] = set()
+    index = 0
+    while index < len(parts):
+        for match in pattern.finditer(parts[index]):
+            name = match.group(1)
+            if name in seen:
+                continue
+            seen.add(name)
+            callee = llvm_function_ir(module_ir, name)
+            if callee:
+                parts.append(callee)
+        index += 1
+    return "\n".join(parts)
 
 
 def llvm_ir_has_call(ir: str, return_type: str, name: str) -> bool:

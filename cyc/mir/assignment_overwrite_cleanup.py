@@ -150,29 +150,13 @@ class AssignmentOverwriteCleanupMixin:
         container_type: HirListType | HirDictType | HirSetType,
         kind: Literal["list", "dict", "set"],
     ) -> None:
-        value_var = self._current_func.new_var(f"{kind}_cleanup")  # pyright: ignore[reportPrivateUsage]  # 窄 assignment cleanup host contract
-        value_var.type = storage_type
-        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 assignment cleanup host contract
-            MirInstr(
-                opcode=Opcode.LOAD,
-                dest=value_var,
-                lhs=MirOperand(kind="var", value=addr),
-            )
-        )
+        _ = storage_type  # cleanup 消费已规范化的 container_type。
         payload = ContainerFreePayload(
             kind=kind,
             container_type=container_type,
-            callable_metadata=self._container_free_callable_metadata(  # pyright: ignore[reportPrivateUsage]  # 窄 assignment cleanup host contract
-                addr, kind
-            ),
+            callable_metadata=self._container_free_callable_metadata(addr, kind),  # pyright: ignore[reportPrivateUsage]  # cleanup 通过窄宿主契约协作
         )
-        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 assignment cleanup host contract
-            MirInstr(
-                opcode=Opcode.CONTAINER_FREE,
-                lhs=MirOperand(kind="var", value=value_var),
-                rhs=MirOperand(kind="const", value=payload.as_metadata()),
-            )
-        )
+        self._emit_container_destructor_for_addr(addr, payload)  # pyright: ignore[reportPrivateUsage]  # cleanup 通过窄宿主契约协作
 
     def _emit_assignment_callable_destructor(
         self: AssignmentLoweringHost,

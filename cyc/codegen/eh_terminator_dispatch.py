@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import cast
 
+from cyc.codegen.container_cleanup_contracts import optional_container_cleanup_metadata
+from cyc.codegen.container_cleanup_host import ContainerCleanupHost
 from cyc.codegen.eh_codegen_contracts import (
     EHIRValueLike,
     constant_callee_name,
@@ -15,12 +17,13 @@ from cyc.eh_abi import EH_RETHROW_SYMBOL, EH_THROW_SYMBOL
 from cyc.hir.nodes import HirFuncType, HirType
 from cyc.mir.eh import (
     MirCatchDispatchTerminator,
+    MirContainerFreeInvokeTerminator,
     MirInvokeTerminator,
     MirResumeTerminator,
     MirRethrowTerminator,
     MirThrowTerminator,
 )
-from cyc.mir.ir import MirFunction, MirVar
+from cyc.mir.ir import MirFunction, MirOperand, MirVar
 
 __all__: list[str] = ["EHTerminatorDispatchMixin"]
 
@@ -29,6 +32,21 @@ class EHTerminatorDispatchMixin:
     """生成 EH terminator 的 normal/unwind edges 与 catch dispatch。"""
 
     def _translate_eh_terminator(self: EHCodegenHost, terminator: object) -> bool:
+        if isinstance(terminator, MirContainerFreeInvokeTerminator):
+            host = cast(ContainerCleanupHost, cast(object, self))
+            metadata = optional_container_cleanup_metadata(
+                terminator.payload.as_metadata()
+            )
+            wrapper = host._container_free_slot_wrapper(metadata)
+            slot = host._get_operand(MirOperand(kind="var", value=terminator.slot))
+            arg = self._coerce_value_to_type(slot, self._ptr_to(self._int8))
+            _ = self._invoke(
+                wrapper,
+                [arg],
+                self._block_cache[terminator.normal_label],
+                self._block_cache[terminator.unwind_label],
+            )
+            return True
         if isinstance(terminator, MirCatchDispatchTerminator):
             self._emit_catch_dispatch(terminator)
             return True

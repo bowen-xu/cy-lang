@@ -38,7 +38,7 @@ class ContainerCodegenMixin(  # pyright: ignore[reportImplicitAbstractClass]
         ListContainerCodegenMixin._LIST_CONTAINER_OPS
         | DictContainerCodegenMixin._DICT_CONTAINER_OPS
         | SetContainerCodegenMixin._SET_CONTAINER_OPS
-        | {Opcode.CONTAINER_FREE}
+        | {Opcode.CONTAINER_FREE, Opcode.CONTAINER_FREE_SLOT}
     )
 
     def _emit_container_instr(self, instr: MirInstr) -> bool:
@@ -53,6 +53,12 @@ class ContainerCodegenMixin(  # pyright: ignore[reportImplicitAbstractClass]
             else {}
         )
         meta = with_projected_callable_storage_fields(meta)
+        if instr.opcode == Opcode.CONTAINER_FREE_SLOT:
+            cast(ContainerCleanupHost, cast(object, self))._emit_container_free_slot(
+                required_cleanup_operand(instr.lhs),
+                optional_container_cleanup_metadata(meta),
+            )
+            return True
         if instr.opcode == Opcode.CONTAINER_FREE:
             cast(ContainerCleanupHost, cast(object, self))._emit_container_free(
                 required_cleanup_operand(instr.lhs),

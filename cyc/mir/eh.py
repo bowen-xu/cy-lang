@@ -12,6 +12,7 @@ from enum import Enum
 
 from cyc.eh_abi import EH_PERSONALITY_SYMBOL
 from cyc.hir.nodes import HirPrimitiveType, HirType, HirUrefType, PrimitiveKind
+from cyc.mir.cleanup_models import ContainerFreePayload
 from cyc.mir.ir import (
     MirBasicBlock,
     MirFunction,
@@ -35,6 +36,7 @@ __all__: list[str] = [
     "MirCaughtExceptionFieldInstr",
     "MirCleanupAction",
     "MirCleanupKind",
+    "MirContainerFreeInvokeTerminator",
     "MirEHRegion",
     "MirEndCatchInstr",
     "MirInvokeTerminator",
@@ -136,6 +138,16 @@ class MirInvokeTerminator(MirTerminator):
     unwind_label: str
     dest: MirVar | None = None
     return_type: HirType | None = None
+
+
+@dataclass(frozen=True)
+class MirContainerFreeInvokeTerminator(MirTerminator):
+    """A container owner cleanup with normal and exception control-flow edges."""
+
+    slot: MirVar
+    payload: ContainerFreePayload
+    normal_label: str
+    unwind_label: str
 
 
 @dataclass(frozen=True)
