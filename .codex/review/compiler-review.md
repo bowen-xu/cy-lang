@@ -5529,3 +5529,8 @@ def main() -> int64:
 `6d989bc41` 隔离快照全量 unit 完成：4612 通过、2151 个子测试通过、9 失败。九项均集中于 `test_callable_storage_abi.py`，并在更早的 `0cb146dba` 快照逐项复现；其断言仍只查找旧的普通 MIR 清理指令，或在缺少函数上下文时登记聚合 owner。更新测试以同时检查带异常边的 aggregate/container/slice 清理 metadata，并在真实函数入口校验 variant owner flag；保留原有递归 callable ABI 和清理数量断言。
 
 修改后该文件 202 项、3 个子测试通过；相关 callable gate、聚合异常和动态 owner 回归 10 项通过。Ruff 对该旧测试文件仍有原基线的 6 条告警，本批未增加告警；完整测试需在最终提交版本重跑。
+
+
+### 2026-12-05 class 元素替换的构造失败
+
+独立 LLJIT 复现：`list[Item]` 原元素 `value = 1`，执行 `values[0] = Item(2)`；构造器写入 `value` 后抛出 `ValueError`，catch 读到 2 而非旧值 1。原因是赋值目标的直接构造路径先销毁旧元素、再在原地址执行可能失败的构造；普通局部重定义先求值右侧，因此同一赋值形态的失败行为不一致。新增待修复测试，目前失败。须同时处理可能抛异常的旧析构、部分初始化、外部可观察对象地址以及 list/array/ref/field 目标，不能仅把构造搬到临时槽而假设 `self` 地址不可观察。
