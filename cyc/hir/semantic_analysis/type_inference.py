@@ -1,6 +1,6 @@
 """HIR type inference and type checking."""
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import TypeVar, cast, overload, override
 
 from cyc.grounding.grounding_space import GroundingSpace
@@ -1275,7 +1275,7 @@ class TypeInferrer(
         return self._resolve_method_by_call(cls, method_name, call)
 
     def protocol_inference_substitute_type_args(
-        self, typ: HirType, type_args: dict[str, HirType]
+        self, typ: HirType, type_args: Mapping[str, HirType]
     ) -> HirType:
         """为 protocol inference 替换 generic 类型参数。"""
 
@@ -1283,7 +1283,7 @@ class TypeInferrer(
 
     def protocol_inference_substitute_type_object_exprs[
         NodeT: (HirExpression, HirStatement)
-    ](self, node: NodeT, type_args: dict[str, HirType]) -> NodeT:
+    ](self, node: NodeT, type_args: Mapping[str, HirType]) -> NodeT:
         """为 protocol inference 替换 type-object 表达式。"""
 
         return self._substitute_type_object_exprs(node, type_args)
@@ -2019,7 +2019,7 @@ class TypeInferrer(
         return self._is_readonly_expr(expr)
 
     def call_expression_monomorphize(
-        self, func: HirFunction, type_args: dict[str, HirType]
+        self, func: HirFunction, type_args: Mapping[str, HirType]
     ) -> HirFunction | None:
         """为 call-expression 协作者提供 monomorphize 能力。"""
         return self._monomorphize(func, type_args)
@@ -2157,14 +2157,14 @@ class TypeInferrer(
         return self._select_variant_member(variant_type, value_type)
 
     def call_expression_substitute_type_args(
-        self, typ: HirType, type_args: dict[str, HirType]
+        self, typ: HirType, type_args: Mapping[str, HirType]
     ) -> HirType:
         """为 call-expression 协作者提供 substitute type args 能力。"""
         return self._substitute_type_args(typ, type_args)
 
     def call_expression_substitute_type_object_exprs[
         NodeT: (HirExpression, HirStatement)
-    ](self, node: NodeT, type_args: dict[str, HirType]) -> NodeT:
+    ](self, node: NodeT, type_args: Mapping[str, HirType]) -> NodeT:
         """为 call-expression 协作者提供 substitute type object exprs 能力。"""
         return self._substitute_type_object_exprs(node, type_args)
 
@@ -3554,7 +3554,7 @@ class TypeInferrer(
         self._call_inference_analyzer.infer_function_with_owner_class(func, owner_class)
 
     def _substitute_type_args(
-        self, typ: HirType, type_args: dict[str, HirType]
+        self, typ: HirType, type_args: Mapping[str, HirType]
     ) -> HirType:
         """兼容入口：委托 call inference 替换泛型类型参数。"""
 
@@ -3588,7 +3588,7 @@ class TypeInferrer(
         )
 
     def _monomorphize(
-        self, func: HirFunction, type_args: dict[str, HirType]
+        self, func: HirFunction, type_args: Mapping[str, HirType]
     ) -> HirFunction | None:
         """兼容入口：委托 call inference 创建单态化副本。"""
 
@@ -3598,20 +3598,20 @@ class TypeInferrer(
     def _substitute_type_object_exprs(
         self,
         node: HirExpression,
-        type_args: dict[str, HirType],
+        type_args: Mapping[str, HirType],
     ) -> HirExpression: ...
 
     @overload
     def _substitute_type_object_exprs(
         self,
         node: HirStatement,
-        type_args: dict[str, HirType],
+        type_args: Mapping[str, HirType],
     ) -> HirStatement: ...
 
     def _substitute_type_object_exprs(
         self,
         node: _TransformNodeT,
-        type_args: dict[str, HirType],
+        type_args: Mapping[str, HirType],
     ) -> _TransformNodeT:
         """兼容入口：委托 call inference 替换 type-object 表达式。"""
 

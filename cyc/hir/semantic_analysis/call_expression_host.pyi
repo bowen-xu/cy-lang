@@ -1,5 +1,7 @@
 """声明调用表达式推导职责依赖的静态宿主能力。"""
 
+from collections.abc import Mapping
+
 from cyc.hir.metadata import HirTypeObjectConstructorCase
 from cyc.hir.nodes import (
     HirCall,
@@ -213,7 +215,7 @@ class CallExpressionInferenceMixinBase(SemanticInferenceHostBase):
     def _monomorphize(
         self,
         func: HirFunction,
-        type_args: dict[str, HirType],
+        type_args: Mapping[str, HirType],
     ) -> HirFunction | None: ...
     def _monomorphize_generic_method_call(
         self,
@@ -309,12 +311,12 @@ class CallExpressionInferenceMixinBase(SemanticInferenceHostBase):
     def _substitute_type_args(
         self,
         typ: HirType,
-        type_args: dict[str, HirType],
+        type_args: Mapping[str, HirType],
     ) -> HirType: ...
     def _substitute_type_object_exprs[NodeT: (HirExpression, HirStatement)](
         self,
         node: NodeT,
-        type_args: dict[str, HirType],
+        type_args: Mapping[str, HirType],
     ) -> NodeT: ...
     def _check_destructor_call_boundary(
         self,

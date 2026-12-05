@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+from collections.abc import Mapping
 from typing import override
 
 from cyc.hir.decorators import decorators_mark_staticmethod
@@ -172,7 +173,9 @@ class ProtocolClassSpecializationMixin(ProtocolInferenceMixinBase):
             return existing
 
         instance = copy.deepcopy(candidate)
-        type_args = ResolvedGenericBindings(type_args, instance.generic_params)
+        session = ResolvedGenericBindings(
+            type_args, instance.generic_params
+        ).new_session()
         instance.name = key
         instance.generic_params = []
         instance.is_template = False
@@ -185,20 +188,20 @@ class ProtocolClassSpecializationMixin(ProtocolInferenceMixinBase):
             FunctionSpecializationKind.DUCK_PARAMETER,
             template=candidate,
         )
-        if type_args:
+        if session:
             instance.specialization.mark_instance(
                 FunctionSpecializationKind.GENERIC,
                 template=candidate,
             )
         set_function_owner(instance, owner_cls.name)
-        if type_args:
+        if session:
             instance.return_type = (
-                self._substitute_type_args(instance.return_type, type_args)
+                self._substitute_type_args(instance.return_type, session)
                 if instance.return_type
                 else None
             )
             instance.body = [
-                self._substitute_type_object_exprs(stmt, type_args)
+                self._substitute_type_object_exprs(stmt, session)
                 for stmt in instance.body
             ]
         if associated_bindings and instance.return_type is not None:
@@ -208,13 +211,13 @@ class ProtocolClassSpecializationMixin(ProtocolInferenceMixinBase):
                 associated_bindings=associated_bindings,
             )
         for param in instance.params:
-            if type_args and param.default is not None:
+            if session and param.default is not None:
                 param.default = self._substitute_type_object_exprs(
-                    param.default, type_args
+                    param.default, session
                 )
-            if type_args and param.type_annotation is not None:
+            if session and param.type_annotation is not None:
                 param.type_annotation = self._substitute_type_args(
-                    param.type_annotation, type_args
+                    param.type_annotation, session
                 )
                 if param.declaration is not None:
                     param.declaration.type_annotation = param.type_annotation
@@ -257,7 +260,7 @@ class ProtocolClassSpecializationMixin(ProtocolInferenceMixinBase):
     def _interface_slot_candidate_type(
         self,
         typ: HirType,
-        type_args: dict[str, HirType],
+        type_args: Mapping[str, HirType],
         *,
         associated_bindings: dict[str, HirType] | None = None,
     ) -> HirType:
@@ -317,7 +320,7 @@ class ProtocolClassSpecializationMixin(ProtocolInferenceMixinBase):
         self,
         typ: HirType,
         generic_names: set[str],
-        type_args: dict[str, HirType],
+        type_args: Mapping[str, HirType],
     ) -> bool:
         if not generic_names:
             return False

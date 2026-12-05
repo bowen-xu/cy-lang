@@ -1,6 +1,6 @@
 """声明泛型调用职责依赖的最小静态宿主能力。"""
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import overload
 
 from cyc.hir.declaration_nodes import HirClass, HirFunction, HirParam
@@ -137,17 +137,17 @@ class GenericCallInferenceMixinBase(SemanticInferenceHostBase):
     def _substitute_type_args(
         self,
         typ: HirType,
-        type_args: dict[str, HirType],
+        type_args: Mapping[str, HirType],
     ) -> HirType: ...
     def _substitute_type_object_exprs[NodeT: (HirExpression, HirStatement)](
         self,
         node: NodeT,
-        type_args: dict[str, HirType],
+        type_args: Mapping[str, HirType],
     ) -> NodeT: ...
     def _substitute_type_object_match_case(
         self,
         case: HirMatchCase,
-        type_args: dict[str, HirType],
+        type_args: Mapping[str, HirType],
     ) -> None: ...
     def _substitute_vararg_match_case(
         self,

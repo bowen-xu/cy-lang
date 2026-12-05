@@ -1,6 +1,6 @@
 """声明协议推导职责依赖的静态宿主能力。"""
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 
 from cyc.hir.nodes import (
     HirAssociatedTypeDecl,
@@ -248,7 +248,7 @@ class ProtocolInferenceMixinBase(SemanticInferenceHostBase):
     def _interface_slot_candidate_type(
         self,
         typ: HirType,
-        type_args: dict[str, HirType],
+        type_args: Mapping[str, HirType],
         *,
         associated_bindings: dict[str, HirType] | None = None,
     ) -> HirType: ...
@@ -269,7 +269,7 @@ class ProtocolInferenceMixinBase(SemanticInferenceHostBase):
         self,
         typ: HirType,
         generic_names: set[str],
-        type_args: dict[str, HirType],
+        type_args: Mapping[str, HirType],
     ) -> bool: ...
     def _is_class_interface_type(self, typ: HirType | None) -> bool: ...
     def _is_protocol_type(self, typ: HirType) -> bool: ...
@@ -440,12 +440,12 @@ class ProtocolInferenceMixinBase(SemanticInferenceHostBase):
     def _substitute_type_args(
         self,
         typ: HirType,
-        type_args: dict[str, HirType],
+        type_args: Mapping[str, HirType],
     ) -> HirType: ...
     def _substitute_type_object_exprs[NodeT: (HirExpression, HirStatement)](
         self,
         node: NodeT,
-        type_args: dict[str, HirType],
+        type_args: Mapping[str, HirType],
     ) -> NodeT: ...
     def _type_associated_type_ref_names(self, typ: HirType | None) -> set[str]: ...
     def _type_contains_associated_type_ref(self, typ: HirType | None) -> bool: ...

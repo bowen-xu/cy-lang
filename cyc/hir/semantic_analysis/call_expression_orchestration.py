@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Protocol, overload, override
 
 from cyc.grounding.grounding_space import GroundingSpace
@@ -457,7 +458,7 @@ class CallExpressionHost(Protocol):
         ...
 
     def call_expression_monomorphize(
-        self, func: HirFunction, type_args: dict[str, HirType]
+        self, func: HirFunction, type_args: Mapping[str, HirType]
     ) -> HirFunction | None:
         """声明 call-expression 所需的 monomorphize 宿主能力。"""
         ...
@@ -575,14 +576,14 @@ class CallExpressionHost(Protocol):
         ...
 
     def call_expression_substitute_type_args(
-        self, typ: HirType, type_args: dict[str, HirType]
+        self, typ: HirType, type_args: Mapping[str, HirType]
     ) -> HirType:
         """声明 call-expression 所需的 substitute type args 宿主能力。"""
         ...
 
     def call_expression_substitute_type_object_exprs[
         NodeT: (HirExpression, HirStatement)
-    ](self, node: NodeT, type_args: dict[str, HirType]) -> NodeT:
+    ](self, node: NodeT, type_args: Mapping[str, HirType]) -> NodeT:
         """声明 call-expression 所需的 substitute type object exprs 宿主能力。"""
         ...
 
@@ -1008,7 +1009,7 @@ class CallExpressionAnalyzer(CallExpressionInferenceMixin):
 
     @override
     def _monomorphize(
-        self, func: HirFunction, type_args: dict[str, HirType]
+        self, func: HirFunction, type_args: Mapping[str, HirType]
     ) -> HirFunction | None:
         return self._host.call_expression_monomorphize(func, type_args)
 
@@ -1144,13 +1145,13 @@ class CallExpressionAnalyzer(CallExpressionInferenceMixin):
 
     @override
     def _substitute_type_args(
-        self, typ: HirType, type_args: dict[str, HirType]
+        self, typ: HirType, type_args: Mapping[str, HirType]
     ) -> HirType:
         return self._host.call_expression_substitute_type_args(typ, type_args)
 
     @override
     def _substitute_type_object_exprs[NodeT: (HirExpression, HirStatement)](
-        self, node: NodeT, type_args: dict[str, HirType]
+        self, node: NodeT, type_args: Mapping[str, HirType]
     ) -> NodeT:
         return self._host.call_expression_substitute_type_object_exprs(node, type_args)
 

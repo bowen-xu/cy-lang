@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import copy
+from collections.abc import Mapping
 from typing import override
 
 from cyc.hir.declaration_nodes import HirGenericParam
-from cyc.hir.generic_binding import ResolvedGenericBindings
+from cyc.hir.generic_binding import resolved_generic_bindings
 from cyc.hir.semantic_analysis.generic_call_host import GenericCallInferenceMixinBase
 from cyc.hir.type_nodes import (
     HirArrayType,
@@ -37,24 +38,21 @@ class GenericTypeSubstitutionMixin(GenericCallInferenceMixinBase):
     def _substitute_type_args(
         self,
         typ: HirType,
-        type_args: dict[str, HirType],
+        type_args: Mapping[str, HirType],
     ) -> HirType:
+        scoped_bindings = resolved_generic_bindings(type_args)
         if (
             isinstance(typ, HirUnresolvedType)
-            and isinstance(type_args, ResolvedGenericBindings)
+            and scoped_bindings is not None
             and typ.scope is not None
         ):
             target = typ.scope.lookup(typ.name)
             if target is not None and (
                 not isinstance(target, HirGenericParam)
-                or not type_args.contains_parameter(target)
+                or not scoped_bindings.contains_parameter(target)
             ):
                 return copy.deepcopy(typ, {id(typ.scope): typ.scope})
-        memo = (
-            type_args.deepcopy_memo()
-            if isinstance(type_args, ResolvedGenericBindings)
-            else {}
-        )
+        memo = scoped_bindings.deepcopy_memo() if scoped_bindings is not None else {}
         if typ.scope is not None:
             memo[id(typ.scope)] = typ.scope
         typ = copy.deepcopy(typ, memo)

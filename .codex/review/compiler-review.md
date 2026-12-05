@@ -1,5 +1,28 @@
 # Cy 编译器 Review 与例子工作记录
 
+## 2026-12-06 泛型共享合流声明特化隔离审查
+
+- 基线 `5e8f71db`，完整 LLJIT；未修改主工作树或子模块。
+- if/match 的显式泛型 variant 合流声明未进入特化遍历，语义期存储类型仍含未绑定的类型形参。
+  有作用域的语法树遍历需要同时覆盖共享预声明、try/except/finally、模式类型和局部类型别名。
+- 特化访问状态按单轮 session 隔离，复用源 binding 的下一轮创建新快照；同轮共享声明只替换一次，
+  防止 `T→U` 再被误替换为 `int64`。缓存模板和词法形参身份需要随每轮验证。
+- 复制 session 时同步复制当前映射对应的词法形参身份：外围泛型 `T=int64` 与局部类型别名 `T=str`
+  的合流声明分别保持原始绑定。普通映射复用和节点重推断不会继承旧轮次 visited 状态。
+- 单轮实参和词法 binding 通过 `Mapping` 与只读代理组合封装，现有普通 `dict` 输入仍受支持；
+  构建泛型实参的阶段保留可变 dict，特化阶段仅消费只读映射。
+- 单轮对特化遍历到的语法节点按身份缓存重写结果，覆盖 generic constructor 与 resolved_call 共享参数、
+  调用展开临时和运行时关键字来源；图引用与防御性循环均保持。真实 `Box[U](seed)` 的解析 HIR
+  确实共享参数，但已观察到的特化时刻尚未出现同一轮链式替换，不能把该源码当成运行时反例。
+- 源码 `work[T,U](U(), 3)` 可产生模块 class `U` 与泛型参数 `U` 并存的类型映射；运行期同时
+  使用两种 type pattern 的用例覆盖词法身份。TypeFlow apply 对该模板字段读取仍保留基线拒绝。
+- 原型验证包括 JIT/native、多个类型实参和跨模块缓存；`variant[type[T],str]` 与 `raise T()` 在
+  TypeFlow apply 仍有基线同样的未初始化/未知调用错误，不能声称其 apply 支持已完整。
+- 相关仍未闭合边界：try/except 自身未注解共享声明的类型合流、普通 class 的分支所有权，以及
+  finally 内多路径预分配槽的 baseline dominance 错误；不把本特化补丁当成上述问题的修复。
+- 索引：`/private/tmp/cy-match-generic-alias.cy`、`/private/tmp/cy-match-generic-typeobject.cy`、
+  `/private/tmp/cy-match-generic-raise.cy`、`/private/tmp/cy-match-finally-generic.cy`。
+
 本文件是编译器 review、修改和例子程序工作的长期记录入口。相关路线、计划、笔记、问题、决策、
 验证结果与例子索引统一维护在这里，避免散落在临时对话或仓库根目录。
 

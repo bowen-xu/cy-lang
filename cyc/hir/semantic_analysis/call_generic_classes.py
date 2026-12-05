@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+from collections.abc import Mapping
 from typing import cast, override
 
 from cyc.hir.generic_binding import ResolvedGenericBindings
@@ -183,7 +184,7 @@ class CallGenericClassResolutionMixin(CallExpressionInferenceMixinBase):
         return completed
 
     def _check_generic_class_type_args(
-        self, target: HirClass, type_args: dict[str, HirType]
+        self, target: HirClass, type_args: Mapping[str, HirType]
     ) -> None:
         for param in target.generic_params:
             constraint = param.constraint
@@ -200,7 +201,7 @@ class CallGenericClassResolutionMixin(CallExpressionInferenceMixinBase):
                 ) from exc
 
     def _generic_class_instance(
-        self, template: HirClass, type_args: dict[str, HirType]
+        self, template: HirClass, type_args: Mapping[str, HirType]
     ) -> HirClass:
         key = (
             template.name,
@@ -225,7 +226,9 @@ class CallGenericClassResolutionMixin(CallExpressionInferenceMixinBase):
             return existing
 
         concrete = copy.deepcopy(template)
-        type_args = ResolvedGenericBindings(type_args, concrete.generic_params)
+        type_args = ResolvedGenericBindings(
+            type_args, concrete.generic_params
+        ).new_session()
         concrete.name = concrete_name
         concrete.generic_params = []
         concrete.is_template = False
@@ -285,7 +288,7 @@ class CallGenericClassResolutionMixin(CallExpressionInferenceMixinBase):
         return "".join(ch if ch.isalnum() else "_" for ch in text).strip("_") or "T"
 
     def _substitute_generic_class_types(
-        self, cls: HirClass, type_args: dict[str, HirType]
+        self, cls: HirClass, type_args: Mapping[str, HirType]
     ) -> None:
         cls.base_types = [
             self._substitute_type_args(base, type_args) for base in cls.base_types
@@ -296,7 +299,7 @@ class CallGenericClassResolutionMixin(CallExpressionInferenceMixinBase):
             self._substitute_generic_class_node(member, type_args)
 
     def _substitute_generic_class_type_metadata(
-        self, cls: HirClass, type_args: dict[str, HirType]
+        self, cls: HirClass, type_args: Mapping[str, HirType]
     ) -> None:
         cls.declared_field_types = {
             name: self._substitute_type_args(typ, type_args)
@@ -314,7 +317,7 @@ class CallGenericClassResolutionMixin(CallExpressionInferenceMixinBase):
     def _substitute_generic_class_node(
         self,
         node: HirNode,
-        type_args: dict[str, HirType],
+        type_args: Mapping[str, HirType],
     ) -> None:
         if isinstance(node, HirExpression) and node.resolved_type is not None:
             node.resolved_type = self._substitute_type_args(

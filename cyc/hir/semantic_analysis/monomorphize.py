@@ -1,11 +1,11 @@
 """模板函数与静态 varargs 的按需单态化。"""
 
 import copy
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import final, overload, override
 
 from cyc.hir.function_specialization import FunctionSpecializationKind
-from cyc.hir.generic_binding import ResolvedGenericBindings
+from cyc.hir.generic_binding import ResolvedGenericBindings, resolved_generic_bindings
 from cyc.hir.nodes import (
     HirArrayType,
     HirAssign,
@@ -83,18 +83,18 @@ class _PostInferenceTypeObjectSubstitution(GenericSubstitutionMixin):
     """复用语义阶段的语法替换规则，不引入另一套表达式遍历。"""
 
     def __init__(
-        self, substitute_type: Callable[[HirType, dict[str, HirType]], HirType]
+        self, substitute_type: Callable[[HirType, Mapping[str, HirType]], HirType]
     ) -> None:
         self._substitute_type = substitute_type
 
     @override
     def _substitute_type_args(
-        self, typ: HirType, type_args: dict[str, HirType]
+        self, typ: HirType, type_args: Mapping[str, HirType]
     ) -> HirType:
         return self._substitute_type(typ, type_args)
 
     def substitute[NodeT: (HirExpression, HirStatement)](
-        self, node: NodeT, type_args: dict[str, HirType]
+        self, node: NodeT, type_args: Mapping[str, HirType]
     ) -> NodeT:
         """在后置实例中替换语法表达式及其类型。"""
         return self._substitute_type_object_exprs(node, type_args)
@@ -184,7 +184,7 @@ class Monomorphizer:
     def _get_or_create_instance(
         self,
         func: HirFunction,
-        type_args: dict[str, HirType],
+        type_args: Mapping[str, HirType],
     ) -> HirFunction:
         type_key = "_".join(
             semantic_type_spelling(value).replace(" ", "")
@@ -195,7 +195,9 @@ class Monomorphizer:
             return self._instances[key]
 
         instance = copy.deepcopy(func)
-        type_args = ResolvedGenericBindings(type_args, instance.generic_params)
+        type_args = ResolvedGenericBindings(
+            type_args, instance.generic_params
+        ).new_session()
         instance.name = key
         instance.symbol_identity.instance_kind = FunctionInstanceKind.VARARGS
         if func.symbol_identity.source_name == "print":
@@ -223,24 +225,21 @@ class Monomorphizer:
         return instance
 
     def _substitute_type_args(
-        self, typ: HirType, type_args: dict[str, HirType]
+        self, typ: HirType, type_args: Mapping[str, HirType]
     ) -> HirType:
+        scoped_bindings = resolved_generic_bindings(type_args)
         if (
             isinstance(typ, HirUnresolvedType)
-            and isinstance(type_args, ResolvedGenericBindings)
+            and scoped_bindings is not None
             and typ.scope is not None
         ):
             target = typ.scope.lookup(typ.name)
             if target is not None and (
                 not isinstance(target, HirGenericParam)
-                or not type_args.contains_parameter(target)
+                or not scoped_bindings.contains_parameter(target)
             ):
                 return copy.deepcopy(typ, {id(typ.scope): typ.scope})
-        memo = (
-            type_args.deepcopy_memo()
-            if isinstance(type_args, ResolvedGenericBindings)
-            else {}
-        )
+        memo = scoped_bindings.deepcopy_memo() if scoped_bindings is not None else {}
         if typ.scope is not None:
             memo[id(typ.scope)] = typ.scope
         typ = copy.deepcopy(typ, memo)

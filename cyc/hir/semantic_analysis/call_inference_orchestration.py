@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from typing import Protocol, TypeVar, overload, override
 
 from cyc.hir.nodes import (
@@ -622,7 +622,7 @@ class CallInferenceAnalyzer(CallInferenceMixin):
         self._infer_function_with_owner_class(func, owner_class)
 
     def substitute_type_args(
-        self, typ: HirType, type_args: dict[str, HirType]
+        self, typ: HirType, type_args: Mapping[str, HirType]
     ) -> HirType:
         """替换类型中的泛型参数。"""
 
@@ -656,14 +656,14 @@ class CallInferenceAnalyzer(CallInferenceMixin):
         )
 
     def monomorphize(
-        self, func: HirFunction, type_args: dict[str, HirType]
+        self, func: HirFunction, type_args: Mapping[str, HirType]
     ) -> HirFunction | None:
         """按泛型实参创建函数单态化副本。"""
 
         return self._monomorphize(func, type_args)
 
     def substitute_type_object_exprs(
-        self, node: _TransformNodeT, type_args: dict[str, HirType]
+        self, node: _TransformNodeT, type_args: Mapping[str, HirType]
     ) -> _TransformNodeT:
         """替换节点中的 type-object 泛型表达式。"""
 
