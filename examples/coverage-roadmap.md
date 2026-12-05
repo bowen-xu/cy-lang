@@ -4,8 +4,8 @@
 
 ## 当前基线
 
-- 当前验证集：`examples/algorithms/` 与 `examples/patterns/` 共 38 个示例。
-- 最近一次全量运行：27 个通过，11 个暴露编译器或运行时边界问题。
+- 当前验证集：`examples/algorithms/` 与 `examples/patterns/` 共 45 个示例。
+- 最近一次全量运行：32 个通过，13 个暴露编译器或运行时边界问题。
 - 运行命令：`conda run -n cylang python -m cyc.main run <file.cy>`。
 - 每个通过示例还应在合适阶段补充 `build` 路径验证；当前清单中的“通过”首先指 JIT 编译、链接和执行通过。
 
@@ -32,6 +32,8 @@
 | BUG-ALG-008 | `examples/algorithms/edit_distance.cy` | 编辑距离的嵌套列表 DP 复现 `Instruction does not dominate all uses` | 与 BUG-ALG-007 合并修复局部地址和循环 CFG 生成 |
 | BUG-PAT-001 | `examples/patterns/factory.cy` | 互斥分支中不同 class 绑定同名局部变量时错误报告 `Cannot assign Square to Circle` | 修复分支 flow state 的类型合并或明确诊断限制 |
 | BUG-PAT-002 | `examples/patterns/repository.cy` | class 中动态字典访问被拒绝为 `unsupported zero-cost exception boundary` | 明确 dict lookup 的异常 effect，并接入 zero-cost EH lowering |
+| BUG-PAT-003 | `examples/patterns/command.cy` | `self.counter()` 对 `ref[Counter]` 字段解引用时误报 `IncrementCommand has no method counter` | 检查引用字段的显式解引用与方法调用解析边界 |
+| BUG-PAT-004 | `examples/patterns/prototype.cy` | 返回包含 `list[int64]` 字段的 class value 被拒绝为 `unsupported_return_type` | 确认 class 返回的 zero-cost EH 支持边界和 copy/cleanup |
 
 修复后必须重新运行原示例，并补充负面测试，证明修复没有把异常、ownership 或容器 cleanup 推回旧 fallback。
 
@@ -119,26 +121,26 @@
 
 - `待新增`：真正的 Factory Method（通过基类/接口延迟创建）。
 - `被 bug 阻塞`：Abstract Factory；先等待 `factory.cy` 的分支类型合并问题确认。
-- `待新增`：Prototype（对象复制和深浅拷贝边界）。
+- `被 bug 阻塞`：Prototype 已有 `prototype.cy`，等待 BUG-PAT-004；仍需验证深浅拷贝边界。
 - `待新增`：Object Pool（资源复用、借出和归还）。
 
 ### 结构型
 
-- `待新增`：Bridge。
+- `可作为参考`：Bridge 已有 `bridge.cy`，返回 23。
 - `待新增`：Composite（树形对象组合）。
-- `待新增`：Facade。
+- `可作为参考`：Facade 已有 `facade.cy`，返回 13。
 - `待新增`：Flyweight。
-- `待新增`：Proxy（访问控制、缓存或延迟创建）。
+- `可作为参考`：访问控制 Proxy 已有 `proxy.cy`，返回 24；仍可补缓存或延迟创建。
 - `待新增`：Decorator 的多层组合和异常传播边界；基础版本已有。
 
 ### 行为型
 
-- `待新增`：Chain of Responsibility。
-- `待新增`：Command（命令对象、撤销和重放）。
+- `可作为参考`：Chain of Responsibility 已有 `chain_of_responsibility.cy`，返回 7。
+- `被 bug 阻塞`：Command 已有 `command.cy`，等待 BUG-PAT-003；仍需验证撤销和重放。
 - `待新增`：Interpreter。
 - `待新增`：Iterator（自定义迭代器协议和失效边界）。
 - `待新增`：Mediator。
-- `待新增`：Observer/事件订阅。
+- `可作为参考`：Observer 已有 `observer.cy`，两个订阅者收到两次通知后返回 77。
 - `可作为参考`：State、Strategy、Template Method、Visitor、Memento 已有基础版本。
 
 ## 工程模式示例

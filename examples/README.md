@@ -59,6 +59,13 @@
 | `patterns/visitor.cy` | Visitor + `vref` 双重派发 | 通过，返回 25 |
 | `patterns/decorator.cy` | 闭包 Decorator | 通过，返回 23 |
 | `patterns/memento.cy` | 状态保存与恢复 | 通过，返回 4 |
+| `patterns/facade.cy` | Checkout 协调库存和支付 | 通过，返回 13 |
+| `patterns/bridge.cy` | Shape 与 Renderer 分离 | 通过，返回 23 |
+| `patterns/proxy.cy` | 访问控制 Proxy | 通过，返回 24 |
+| `patterns/chain_of_responsibility.cy` | 责任链校验 | 通过，返回 7 |
+| `patterns/observer.cy` | 订阅者列表与通知 | 通过，返回 77 |
+| `patterns/command.cy` | 可撤销 Command | 引用字段解引用被解析为方法，保留为问题复现 |
+| `patterns/prototype.cy` | 含列表对象的 Prototype 克隆 | 返回类型触发 zero-cost EH 边界拒绝，保留为问题复现 |
 
 失败示例仍然保留在验证集里，因为它们代表用户会自然编写的程序形态。它们不通过改写 Cy 源码来规避，而是在编译器 review 记录中维护最小复现和诊断。
 

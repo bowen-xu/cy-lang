@@ -5097,3 +5097,9 @@ feature-import 与 ownership 门禁均通过；完整 unit 为 `4,607 passed / 2
 新增 LIS、钢条切割、编辑距离、活动选择、子集和与 N 皇后示例。`lis.cy`、`rod_cutting.cy`、`activity_selection.cy`、`subset_sum.cy`、`n_queens.cy` 分别返回 4、22、4、1、1，均通过编译、链接和 LLJIT 执行。
 
 `edit_distance.cy` 的嵌套列表 DP 在 LLVM verifier 中报告 `Instruction does not dominate all uses`，与 `lcs.cy` 类似，记录为 BUG-ALG-008。失败例子保留自然写法，未修改编译器实现。
+
+### 2026-12-05 示例覆盖路线图第三批设计模式
+
+新增 Facade、Bridge、Proxy、Chain of Responsibility、Command、Prototype 和 Observer。`facade.cy`、`bridge.cy`、`proxy.cy`、`chain_of_responsibility.cy`、`observer.cy` 分别返回 13、23、24、7、77，均通过编译、链接和 LLJIT 执行。Observer 的 interface 方法按设计补齐 `-> NoneType` 后通过。
+
+`command.cy` 中 `self.counter()` 对 `ref[Counter]` 字段解引用被误解析为方法，报 `IncrementCommand has no method counter`，记录为 BUG-PAT-003；`prototype.cy` 返回含列表字段的 class value 时被 zero-cost EH 拒绝为 `unsupported_return_type`，记录为 BUG-PAT-004。失败程序保留原始写法，未修改编译器。
