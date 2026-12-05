@@ -156,9 +156,10 @@ class CallMethodResolutionMixin(CallExpressionInferenceMixinBase):
             self._check_interface_call_args_closed_abi(
                 expr, method, skip_self=binds_receiver
             )
+        return_type = self._function_effective_return_type(method)
         expr.resolved_type = (
-            self._resolve_type(method.return_type)
-            if method.return_type
+            self._resolve_type(return_type)
+            if return_type
             else HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
         )
         self._check_destructor_call_boundary(
@@ -342,9 +343,10 @@ class CallMethodResolutionMixin(CallExpressionInferenceMixinBase):
         )
         if is_interface_call:
             self._check_interface_call_args_closed_abi(expr, method)
+        return_type = self._function_effective_return_type(method)
         expr.resolved_type = (
-            self._resolve_type(method.return_type)
-            if method.return_type
+            self._resolve_type(return_type)
+            if return_type
             else HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
         )
         self._check_destructor_call_boundary(method)

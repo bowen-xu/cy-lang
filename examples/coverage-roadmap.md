@@ -45,7 +45,7 @@
 | BUG-PAT-006 | `examples/patterns/object_pool_lifecycle.cy` | 已修复：显式可空引用返回的 `None` 被误按无约束推断规则拒绝 | 按显式返回约束验证 `None`；对象池生命周期示例返回 1 |
 | BUG-DS-001 | `examples/data_structures/stack.cy`、`queue.cy`、`circular_queue.cy` | class 的列表状态访问被拒绝为 `unsupported_body_or_dynamic_abi_boundary` | 对照 BUG-ALG-006 检查容器字段方法和调用方的异常 effect |
 | BUG-DS-002 | `examples/data_structures/min_heap.cy` | 最小堆下标操作报 `subscript lowering not implemented for this type` | 检查 class 列表字段的动态下标类型和 MIR lowering |
-| BUG-DS-003 | `examples/data_structures/binary_tree_traversal.cy` | 有 `-> int64` 的递归方法调用被推断为 `NoneType`，导致 `Unsupported primitive operator nonetype + int64` | 检查递归方法返回类型和调用绑定 |
+| BUG-DS-003 | `examples/data_structures/binary_tree_traversal.cy` | 递归方法返回推断已修复；原示例随后被 zero-cost EH 边界拒绝 | 方法调用消费有效返回约束；继续排查容器字段调用的 EH 边界 |
 | BUG-DS-004 | `examples/data_structures/doubly_linked_list.cy` | 链式引用字段访问报 `native Cy IR load currently supports alloca/global pointer values only` | 检查 ref 字段投影后的地址表达和 native IR load 支持 |
 | BUG-DS-005 | `examples/data_structures/copy_on_write.cy` | 引用字段上的容器访问报 `native Cy IR GEP requires a value with known pointee type` | 检查 ref 字段投影、pointee 类型传播和 copy/destroy |
 | BUG-DS-006 | `examples/data_structures/container_lifecycle.cy` | 含列表字段的 class 析构函数被拒绝为 `method_owner_storage_boundary` | 检查 destructor owner storage 的 zero-cost EH、copy 和 cleanup 契约 |
@@ -159,7 +159,7 @@ BUG-ALG-010 的独立最小复现：`text = "a"; index = 1; if index < len(text)
 - `可作为参考`：单向链表已有 `singly_linked_list.cy`，返回 6，并显式释放节点。
 - `被 bug 阻塞`：双向链表已有 `doubly_linked_list.cy`，等待 BUG-DS-004。
 - `被 bug 阻塞`：LRU 缓存已有 `lru_cache.cy`，复现 BUG-DS-001。
-- `被 bug 阻塞`：二叉树遍历与最小堆已有示例，分别等待 BUG-DS-003 和 BUG-DS-002。
+- `被 bug 阻塞`：二叉树遍历的递归返回推断已修复，仍受 zero-cost EH 边界阻塞；最小堆等待 BUG-DS-002。
 - `可作为参考`：BST `bst.cy` 验证查找和节点释放，返回 1；插入/删除 `bst_mutation.cy` 复现 BUG-DS-004。
 - `被 bug 阻塞`：AVL 树已有 `avl_tree.cy`，复现 BUG-DS-004；优先队列已有 `priority_queue.cy`，复现 BUG-DS-001。
 - `被 bug 阻塞`：并查集已有 `union_find.cy`，等待 BUG-ALG-006。

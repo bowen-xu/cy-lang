@@ -83,7 +83,7 @@
 | `data_structures/queue.cy` | 固定容量队列 | class 列表状态触发 zero-cost EH 边界拒绝 |
 | `data_structures/circular_queue.cy` | 循环队列 | class 列表状态触发 zero-cost EH 边界拒绝 |
 | `data_structures/min_heap.cy` | 最小堆 | 下标 lowering 失败，保留为问题复现 |
-| `data_structures/binary_tree_traversal.cy` | 二叉树中序遍历 | 递归方法返回类型推断错误，保留为问题复现 |
+| `data_structures/binary_tree_traversal.cy` | 二叉树中序遍历 | 递归返回推断修复后被 zero-cost EH 边界拒绝 |
 | `data_structures/singly_linked_list.cy` | 单向链表和手动释放 | 通过，返回 6 |
 | `data_structures/doubly_linked_list.cy` | 双向链表 | 链式引用访问的 native IR load 失败，保留为问题复现 |
 | `data_structures/bst.cy` | 二叉搜索树查找 | 通过，返回 1 |
