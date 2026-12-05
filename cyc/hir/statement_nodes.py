@@ -226,6 +226,10 @@ class HirIf(HirStatement):
         default_factory=list
     )
     else_body: list[HirStatement] | None = None
+    # 分支编号按 then、各 elif、else 排列；解析后供 MIR 恢复名称绑定。
+    isolated_exit_branches: set[int] = field(
+        default_factory=set, init=False, repr=False, compare=False
+    )
     is_elif_clause: bool = field(
         default=False,
         init=False,

@@ -54,6 +54,13 @@ __all__: list[str] = [
 def _allocate_local_storage(host: FunctionLoweringHost, allocation: MirVar) -> None:
     """在函数入口分配局部槽，初始化与清理仍留在原控制流位置。"""
     function = host._current_func
+    used_names = {local.name for local in (*function.params, *function.locals)}
+    if allocation.name in used_names:
+        base_name = allocation.name
+        suffix = len(function.locals)
+        while allocation.name in used_names:
+            allocation.name = f"{base_name}__cy_scope{suffix}"
+            suffix += 1
     function.locals.append(allocation)
     entry = function.entry_block or host._current_block
     insert_at = 0

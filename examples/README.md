@@ -108,7 +108,7 @@
 | 文件 | 内容 | 当前状态 |
 | --- | --- | --- |
 | `patterns/strategy.cy` | 函数值实现 Strategy | 通过，返回 29 |
-| `patterns/factory.cy` | 分支工厂创建不同 class | 同名绑定报 `Cannot assign Square to Circle`；提前返回后的绑定语义待核实 |
+| `patterns/factory.cy` | 分支工厂创建不同 class | 通过，返回 50 |
 | `patterns/adapter.cy` | FahrenheitAdapter 包装 CelsiusSensor | 通过，返回 68 |
 | `patterns/state_machine.cy` | TrafficLight 状态转换 | 通过，返回 1 |
 | `patterns/closure_factory.cy` | 闭包工厂 | 通过，返回 22 |

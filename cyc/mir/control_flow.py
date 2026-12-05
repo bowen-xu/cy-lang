@@ -54,11 +54,13 @@ class ControlFlowLoweringOrchestrator:
             self.host, value
         )
 
-    def lower_if_body(self, body: list[HirStatement]) -> None:
+    def lower_if_body(
+        self, body: list[HirStatement], *, isolated: bool = False
+    ) -> None:
         """降低一个带 scope 的 if body。"""
 
         ControlFlowLoweringMixin._lower_if_body(  # pyright: ignore[reportPrivateUsage]  # 通过窄 host contract 调用 fragment 内核
-            self.host, body
+            self.host, body, isolated=isolated
         )
 
     def push_if_condition_narrowings(
@@ -912,7 +914,7 @@ class ControlFlowLoweringMixin(MatchLoweringMixin):
                 self._push_if_condition_narrowings(failed_conditions, truthy=False)
                 self._push_if_isinstance_narrowing(cond, truthy=True)
                 try:
-                    self._lower_if_body(body)
+                    self._lower_if_body(body, isolated=i in stmt.isolated_exit_branches)
                 finally:
                     del self._match_narrowing_stack[narrowing_len:]
                 if merge_block is not None:
@@ -945,7 +947,7 @@ class ControlFlowLoweringMixin(MatchLoweringMixin):
             self._push_if_condition_narrowings(failed_conditions, truthy=False)
             self._push_if_isinstance_narrowing(cond, truthy=True)
             try:
-                self._lower_if_body(body)
+                self._lower_if_body(body, isolated=i in stmt.isolated_exit_branches)
             finally:
                 del self._match_narrowing_stack[narrowing_len:]
             branch_to_merge()
@@ -957,7 +959,10 @@ class ControlFlowLoweringMixin(MatchLoweringMixin):
                 narrowing_len = len(self._match_narrowing_stack)
                 self._push_if_condition_narrowings(failed_conditions, truthy=False)
                 try:
-                    self._lower_if_body(stmt.else_body)
+                    self._lower_if_body(
+                        stmt.else_body,
+                        isolated=len(branch_specs) in stmt.isolated_exit_branches,
+                    )
                 finally:
                     del self._match_narrowing_stack[narrowing_len:]
             if merge_block is not None and self._current_block is not merge_block:
@@ -966,13 +971,22 @@ class ControlFlowLoweringMixin(MatchLoweringMixin):
             self._current_block = merge_block
 
     @override
-    def _lower_if_body(self: MatchControlFlowHost, body: list[HirStatement]) -> None:
+    def _lower_if_body(
+        self: MatchControlFlowHost,
+        body: list[HirStatement],
+        *,
+        isolated: bool = False,
+    ) -> None:
+        incoming_bindings = dict(self._var_map) if isolated else None
         self._enter_scope()
         for s in body:
             self._lower_stmt(s)
             if self._current_block.terminator is not None:
                 break
         self._leave_scope()
+        if incoming_bindings is not None:
+            self._var_map.clear()
+            self._var_map.update(incoming_bindings)
 
     @override
     def _push_if_condition_narrowings(

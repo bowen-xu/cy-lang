@@ -407,6 +407,8 @@ array[float64, 4]()                   # 默认初始化
 - **显式外层声明**：`nonlocal x` 或 `global x` 声明外层作用域变量
 - **歧义报错**：若同一作用域内存在分支——一条分支读取 `x`（外层），另一条分支写入 `x`（本层）——编译器应报错
 
+在函数内，若编译器证明某个分支只会以 `return` 或向函数外传播的异常结束，该分支首次创建的局部绑定不进入其它分支或后续路径；分支前已有的同名绑定仍沿用原存储。不同路径上的独立绑定可以有不同类型，这不构成同一存储的隐式 variant 合流。目前只对可证明的简单退出路径实施该规则：包含未建模的循环控制、局部函数或异常区域时保守保留原有绑定；`break` 和 `continue` 可能抵达函数内后继，不能按函数退出处理。
+
 当前实现会在 name resolution 阶段检查这个分支歧义：同一个 `if` / `elif` / `else` 或 `try` / `except` 结构中，只要某个分支读取外层 binding，而另一个分支通过首次赋值或解构赋值在当前作用域隐式创建同名 binding，就会报错。需要明确写外层变量时应使用 `nonlocal` 或 `global`；需要本地变量时，应在分支前显式建立本地 binding。
 
 当前实现中，module 顶层的普通变量会 lowering 为 module-level storage。编译器会生成内部 `__cy_module_init()`，按 module/source 顺序执行这些 storage 的 initializer；入口 `main()` 的 entry block 会先调用 `__cy_module_init()`，再执行用户写在 `main()` 中的语句。函数体内读取 module 全局变量会从该 storage `load`；若要写入已有 module 全局变量，必须先写 `global x`，否则同名赋值会按普通局部变量/重定义规则处理。`global x` 要求 `x` 已在当前 module 顶层声明，不能隐式创建全局变量，也不能指向 prelude/builtin 名字。被当前 executable 实际 lower 的 imported functions 若引用其 origin module 的 global variable，编译器会为这些 imported globals 分配独立 storage（例如 `dep.x` 和 `main.x` 不冲突），并在 `__cy_module_init()` 中初始化；若 imported global 的 initializer 又引用同 module 的其它 global，这些传递依赖也会一起纳入 storage 和初始化序列。

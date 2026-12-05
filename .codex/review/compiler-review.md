@@ -5558,3 +5558,10 @@ def main() -> int64:
 ### 2026-12-05 综合项目 gate
 
 已执行 `python -m tools.compiler_runtime_optimization_gate`。首次运行缺少预构建 Fibonacci C++ 基准；在 `/private/tmp` 构建对照后重跑，callable ABI、析构策略、外部生命周期和 primitive 检查通过，异常 ABI 扫描覆盖 204 个 Cy 源文件，其中 19 个报错文件恰为当前 19 个失败示例，因此总体 gate 仍失败。重跑时临时 C++ 对照使用 `-O3`，另按报告所标示的 `-O2` 在临时目录重建并单独执行相同 Fibonacci 三次/IR/原生 guard：通过，Cy/C++ 最佳时间比为 0.977（阈值 1.25）。这些结果不改变示例和独立回归仍待修的状态。`python -m compileall -q cyc typeflow tools` 通过。
+
+
+### 2026-12-05 函数退出分支的名称绑定
+
+`factory.cy` 的提前返回分支首次创建 `shape`，名称解析仍把声明留在函数后续路径，使后续 Square 被误判为给 Circle 赋值。对能证明离开函数的分支，名称解析保存独立绑定及 HIR 元数据，MIR 在该分支 cleanup 后恢复名称映射，并为不同声明分配不同的入口槽；分支前绑定继续共享。不引入自动 variant 合流。`break` / `continue`、局部函数与本函数异常区域可能抵达其它路径，当前分析对未完整建模的结构保守保留原有规则。
+
+对象正常和抛异常析构、嵌套/elif、已有绑定、循环 break、闭包捕获和 try/finally 增加回归；`factory.cy` 的 LLJIT 与原生执行均返回 50。独立快照的作用域、引用和 variant 集成 523 项通过；新增场景及其原生路径 7 项通过。当前工作区的作用域、引用、variant 及新增回归集成共 530 项通过；相关单元与新增集成共 92 项、155 个子测试通过；Ruff、BasedPyright 和 compileall 通过。全量 unit 和示例复核仍在运行。
