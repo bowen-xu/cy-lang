@@ -333,6 +333,19 @@ class LvalueLoweringMixin:
             callee_type = self._canonical_type(expr.callee.resolved_type)
             if isinstance(callee_type, (HirRefType, HirCrefType)):
                 ref_var, _ = self._lower_expr(expr.callee)
+                # 地址复用同一个 SSA 值，但下游消费的是 pointee 的类型和 ABI；
+                # 使用独立 metadata 视图，避免回写并污染引用值本身。
+                address = copy.copy(ref_var)
+                address.type = expr.resolved_type
+                if (
+                    isinstance(self._canonical_type(expr.resolved_type), HirFuncType)
+                    and ref_var.ref_inner_callable_abi == "clean"
+                ):
+                    address.callable_abi = "clean"
+                self._apply_ref_inner_callable_storage_abi(
+                    address, expr.resolved_type, ref_var
+                )
+                return address
             else:
                 ref_var, _ = self._lower_expr(expr)
             return ref_var

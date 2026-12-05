@@ -5307,3 +5307,7 @@ class 返回路径 `materialize_direct_value` 先加载结构体，再清理源�
 ### 2026-12-05 class 所有权递归与自赋值隔离验证
 
 仅在 class store/return 的直接字段做递归复制，三个最小例子通过，但包含 `list[Class]` 的容器内 class 字段仍共享 owned 列表，证明复制能力须贯穿 aggregate/container 的元素值边界。普通重赋值探针返回 42；加入 `original = original` 后 abort，因为旧目标 cleanup 发生在从源地址完成安全复制之前。须统一处理源目标别名、递归字段及异常清理；实验只在临时工作树，不放宽主分支 EH 边界。
+
+### 2026-12-05 引用解引用地址的 callable ABI 回归
+
+引用字段地址修复后，`ref`/`cref` 解引用可作为左值直接投影，但引用内部 callable 或嵌套存储的 ABI 元数据没有投影到所借用的 pointee 地址，导致原本有效的 tuple 内 callable 调用被 zero-cost EH 拒绝。现以独立的 MIR 地址元数据视图保留相同 SSA 地址，并传播 pointee 类型和内部 callable ABI，避免污染引用值本身。新增引用重新绑定和重复只读访问的运行回归；相关 clean ABI、动态派发和 LLVM verifier 测试通过，两个动态派发测试移除对临时 SSA 名称的依赖，保留调用、异常清理和运行结果检查。

@@ -21851,7 +21851,6 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('define internal void @"__cy_list_dtor_', ir)
         for function_ir in (ref_ir, cref_ir):
             self.assertIn("personality", function_ir)
-            self.assertIn('%"deref', function_ir)
             self.assertIn("tuple_dyn_case0:", function_ir)
             self.assertIn("tuple_dyn_case1:", function_ir)
             self.assertIn('%"vref_clean_slots" = extractvalue {i8**, i8**, i64, i64} %"vtable", 1', function_ir)
@@ -21923,7 +21922,6 @@ class CodegenEHTests(unittest.TestCase):
         self.assertIn('define internal void @"__cy_list_dtor_', ir)
         for function_ir in (ref_ir, cref_ir):
             self.assertIn("personality", function_ir)
-            self.assertIn('%"deref', function_ir)
             self.assertIn("tuple_dyn_case0:", function_ir)
             self.assertIn("tuple_dyn_case1:", function_ir)
             self.assertIn('%"vref_clean_slots" = extractvalue {i8**, i8**, i64, i64} %"vtable", 1', function_ir)
