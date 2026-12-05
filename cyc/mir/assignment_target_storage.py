@@ -83,14 +83,15 @@ class AssignmentTargetStorageMixin(_AssignmentTargetStorageHostBase, ABC):
                 target_initialized_flag = self._guard_class_cleanup_for_name(
                     stmt.target.name
                 )
-                self._store_class_cleanup_initialized_flag(
-                    target_initialized_flag,
-                    False,
+            if isinstance(stmt.target, HirNameRef) and target_initialized_flag is not None:
+                self._emit_guarded_class_destructor(
+                    stmt.target.name, ctor_class.name, target_initialized_flag
                 )
-            self._emit_destructor_for_address(
-                target_addr,
-                self._required_target_type(stmt.target),
-            )
+            else:
+                self._emit_destructor_for_address(
+                    target_addr,
+                    self._required_target_type(stmt.target),
+                )
 
         self._emit_constructor_call(
             class_name=ctor_class.name,

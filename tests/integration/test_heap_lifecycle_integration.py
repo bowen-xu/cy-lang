@@ -794,10 +794,6 @@ class HeapLifecycleIntegrationTests(unittest.TestCase):
                 return destroyed
         """)
 
-        main_ir = ir[ir.index('define i64 @"main"'):]
-        then_ir = ir_block(main_ir, "then")
-        self.assertIn('call void @"Tracked____del__"', then_ir)
-        self.assertLess(then_ir.index('call void @"Tracked____del__"'), then_ir.index('br label %"while_merge"'))
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "break_cleanup"), 1)
 
@@ -823,9 +819,5 @@ class HeapLifecycleIntegrationTests(unittest.TestCase):
                 return destroyed
         """)
 
-        main_ir = ir[ir.index('define i64 @"main"'):]
-        then_ir = ir_block(main_ir, "then")
-        self.assertIn('call void @"Tracked____del__"', then_ir)
-        self.assertLess(then_ir.index('call void @"Tracked____del__"'), then_ir.index('br label %"while_cond"'))
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "continue_cleanup_once"), 3)

@@ -381,11 +381,12 @@ class ExceptionRaiseDispatchMixin:
             self._emit_cleanup_range(start, len(cleanup_vars))
         finally:
             _ = self.set_zero_cost_cleanup_landing(previous_cleanup_landing_state)
-        previous = cleanup_block.cleanup_emitted_start
-        cleanup_block.cleanup_emitted_start = (
+        active_cleanup_block = self._current_block
+        previous = active_cleanup_block.cleanup_emitted_start
+        active_cleanup_block.cleanup_emitted_start = (
             start if previous is None else min(previous, start)
         )
-        cleanup_block.terminator = MirRethrowTerminator(
+        active_cleanup_block.terminator = MirRethrowTerminator(
             caught_exception=caught_exception,
             unwind_label=parent_unwind_label,
         )

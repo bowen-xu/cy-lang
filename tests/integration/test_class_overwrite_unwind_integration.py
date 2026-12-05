@@ -1,0 +1,127 @@
+"""验证覆盖写入中析构失败的存储生命周期。"""
+
+from __future__ import annotations
+
+import unittest
+
+from tests.integration.lljit_execution_helpers import run_linked_main_result_isolated
+from tests.integration.ref_model_helpers import compile_source
+
+
+class ClassOverwriteUnwindIntegrationTests(unittest.TestCase):
+    """已析构的旧值不能在异常传播后重复清理。"""
+
+    def test_throwing_field_destructor_in_overwrite_cleans_siblings(self) -> None:
+        _, ir = compile_source(
+            """
+            destroyed: int64 = 0
+            raised: bool = False
+
+            class Inner:
+                def __init__(self):
+                    pass
+                def __del__(self):
+                    global destroyed
+                    destroyed = destroyed + 1
+
+            class Failing:
+                inner: Inner
+                def __init__(self):
+                    self.inner = Inner()
+                def __del__(self):
+                    global raised
+                    if not raised:
+                        raised = True
+                        raise ValueError("field")
+
+            class Outer:
+                first: Inner
+                second: Failing
+                def __init__(self):
+                    self.first = Inner()
+                    self.second = Failing()
+
+            def exercise() -> int64:
+                value = Outer()
+                try:
+                    value = Outer()
+                except ValueError:
+                    return destroyed
+                return 99
+
+            def main() -> int64:
+                before_scope_exit = exercise()
+                return before_scope_exit * 10 + destroyed
+            """
+        )
+        result = run_linked_main_result_isolated(
+            ir, module_name="class_field_overwrite_unwind"
+        )
+        self.assertFalse(result.stderr, result.stderr)
+        self.assertEqual(result.returncode, 44)
+
+    def test_failed_replacement_constructor_preserves_original_until_scope_exit(
+        self,
+    ) -> None:
+        _, ir = compile_source(
+            """
+            destroyed: int64 = 0
+            fail: bool = False
+
+            class Item:
+                def __init__(self):
+                    if fail:
+                        raise ValueError("replacement")
+                def __del__(self):
+                    global destroyed
+                    destroyed = destroyed + 1
+
+            def exercise() -> int64:
+                global fail
+                value = Item()
+                fail = True
+                try:
+                    value = Item()
+                except ValueError:
+                    return destroyed
+                return 99
+
+            def main() -> int64:
+                during_catch = exercise()
+                return during_catch * 10 + destroyed
+            """
+        )
+        result = run_linked_main_result_isolated(
+            ir, module_name="class_failed_replacement"
+        )
+        self.assertFalse(result.stderr, result.stderr)
+        self.assertEqual(result.returncode, 1)
+
+    def test_assignment_branch_not_taken_keeps_initialized_value(self) -> None:
+        _, ir = compile_source(
+            """
+            destroyed: int64 = 0
+
+            class Item:
+                def __init__(self):
+                    pass
+                def __del__(self):
+                    global destroyed
+                    destroyed = destroyed + 1
+
+            def exercise(replace: bool) -> int64:
+                value = Item()
+                if replace:
+                    value = Item()
+                return destroyed
+
+            def main() -> int64:
+                before_exit = exercise(False)
+                return before_exit * 10 + destroyed
+            """
+        )
+        result = run_linked_main_result_isolated(
+            ir, module_name="class_branch_no_replacement"
+        )
+        self.assertFalse(result.stderr, result.stderr)
+        self.assertEqual(result.returncode, 1)

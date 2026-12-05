@@ -419,6 +419,9 @@ if TYPE_CHECKING:
         ) -> list[MirVar]: ...
 
         def _guard_class_cleanup_for_name(self, variable_name: str) -> MirVar | None: ...
+        def _emit_guarded_class_destructor(
+            self, variable_name: str, class_name: str | None, initialized_flag: MirVar
+        ) -> None: ...
 
         def _emit_constructor_call(
             self,

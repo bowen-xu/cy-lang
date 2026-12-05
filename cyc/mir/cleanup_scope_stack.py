@@ -22,6 +22,7 @@ from cyc.mir.cleanup_contract import (
     CleanupLoweringContext,
     CleanupRangeContext,
     required_class_cleanup_metadata,
+    required_current_block,
 )
 from cyc.mir.ir import MirBasicBlock, MirFunction, MirVar
 
@@ -171,6 +172,7 @@ class CleanupScopeStackLoweringMixin:
         if end <= start:
             return
         self._emit_cleanup_range(start, end)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
+        current_block = required_current_block(self._current_block)  # pyright: ignore[reportPrivateUsage]  # cleanup 可改变当前块
         previous = current_block.cleanup_emitted_start
         current_block.cleanup_emitted_start = (
             start if previous is None else min(previous, start)

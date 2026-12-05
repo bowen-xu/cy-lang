@@ -549,6 +549,9 @@ if TYPE_CHECKING:
 
             raise NotImplementedError
 
+        def _register_initialized_class_cleanup(
+            self, variable_name: str, class_name: str
+        ) -> None: ...
         def _guard_class_cleanup_for_name(
             self,
             _variable_name: str,

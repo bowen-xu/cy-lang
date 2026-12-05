@@ -24,7 +24,6 @@ from cyc.hir.nodes import (
     HirVarDecl,
     HirVrefType,
 )
-from cyc.mir.cleanup_contract import CleanupEntry
 from cyc.mir.expression_contract import mir_hir_type
 from cyc.mir.function_host import FunctionLoweringHost
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
@@ -212,7 +211,7 @@ class VariableLoweringMixin(FunctionLoweringHost):
             return
         if self._emit_class_assign_for_decl(decl, alloc_var):
             if struct_hint:
-                self._cleanup_vars.append(CleanupEntry("class", decl.name, struct_hint))
+                self._register_initialized_class_cleanup(decl.name, struct_hint)
             return
         if isinstance(decl_type, HirCrefType) and isinstance(initializer, HirNameRef):
             bound = self._var_map.get(initializer.name)
@@ -281,7 +280,7 @@ class VariableLoweringMixin(FunctionLoweringHost):
         self._register_owned_dict_view(decl.name, decl_type)
         self._register_owned_type_object_result(decl.name, decl_type)
         if struct_hint and not self._is_ref_like_type(decl_type):
-            self._cleanup_vars.append(CleanupEntry("class", decl.name, struct_hint))
+            self._register_initialized_class_cleanup(decl.name, struct_hint)
 
     @override
     def _lower_var_redefinition(
@@ -590,7 +589,7 @@ class VariableLoweringMixin(FunctionLoweringHost):
             args=self._lower_constructor_arg_exprs(ctor, call),
         )
         if self._current_block.terminator is None:
-            self._cleanup_vars.append(CleanupEntry("class", decl.name, class_name))
+            self._register_initialized_class_cleanup(decl.name, class_name)
 
 
 def lower_var_initializer_kernel(

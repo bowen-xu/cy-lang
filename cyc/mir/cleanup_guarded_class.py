@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from cyc.hir.nodes import HirPrimitiveType, PrimitiveKind
 from cyc.mir.cleanup_contract import (
     ClassCleanupMetadata,
     CleanupEntry,
@@ -18,6 +19,46 @@ __all__: list[str] = ["CleanupGuardedClassLoweringMixin"]
 
 class CleanupGuardedClassLoweringMixin:
     """维护 class 初始化 guard，并在 storage 覆盖前执行 cleanup。"""
+
+    def _register_initialized_class_cleanup(
+        self: CleanupLoweringContext,
+        variable_name: str,
+        class_name: str,
+    ) -> None:
+        """为已构造的局部 class 建立跨控制流的初始化状态。"""
+
+        # 跨职责 host contract。
+        function = required_current_function(self._current_func)  # pyright: ignore[reportPrivateUsage]
+        flag = function.new_var(f"{variable_name}_initialized")
+        flag.type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
+        # 跨职责 host contract。
+        entry = function.entry_block or required_current_block(
+            self._current_block  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup host
+        )
+        index = 0
+        while index < len(entry.instructions):
+            instruction = entry.instructions[index]
+            if (
+                not isinstance(instruction, MirInstr)
+                or instruction.opcode != Opcode.ALLOCA
+            ):
+                break
+            index += 1
+        entry.instructions.insert(index, MirInstr(opcode=Opcode.ALLOCA, dest=flag))
+        entry.instructions.insert(
+            index + 1,
+            MirInstr(
+                opcode=Opcode.STORE,
+                lhs=MirOperand(kind="const", value=False, type=mir_hir_type(flag)),
+                rhs=MirOperand(kind="var", value=flag),
+            ),
+        )
+        # 跨职责 host contract。
+        self._cleanup_vars.append(  # pyright: ignore[reportPrivateUsage]
+            CleanupEntry("class", variable_name, ClassCleanupMetadata(class_name, flag))
+        )
+        # 跨职责 host contract。
+        self._store_class_cleanup_initialized_flag(flag, True)  # pyright: ignore[reportPrivateUsage]
 
     def _guard_class_cleanup_for_name(
         self: CleanupLoweringContext,
@@ -166,11 +207,17 @@ class CleanupGuardedClassLoweringMixin:
         self._set_current_block(  # pyright: ignore[reportPrivateUsage]  # 跨职责 host contract
             cleanup_block
         )
+        # 析构一旦开始，失败时不能再次清理同一 storage。
         # 跨职责 host contract。
-        self._emit_class_destructor(  # pyright: ignore[reportPrivateUsage]
+        self._store_class_cleanup_initialized_flag(  # pyright: ignore[reportPrivateUsage]
+            initialized_flag, False
+        )
+        self._emit_class_destructor(  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup host
             variable_name, class_name
         )
-        cleanup_block.terminator = MirInstr(
+        # 跨职责 host contract。
+        active_block = required_current_block(self._current_block)  # pyright: ignore[reportPrivateUsage]
+        active_block.terminator = MirInstr(
             opcode=Opcode.BR,
             lhs=MirOperand(kind="const", value=next_block.label),
         )

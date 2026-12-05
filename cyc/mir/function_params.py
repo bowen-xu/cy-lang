@@ -16,7 +16,6 @@ from cyc.hir.nodes import (
     HirUnresolvedType,
 )
 from cyc.hir.type_normalization import is_variant_family_type
-from cyc.mir.cleanup_contract import CleanupEntry
 from cyc.mir.function_host import FunctionLoweringHost
 from cyc.mir.ir import (
     MirBasicBlock,
@@ -260,16 +259,15 @@ class FunctionParamLoweringOrchestrator:
             MirInstr(opcode=Opcode.ALLOCA, dest=alloc_var)
         )
         host._var_map[param.name] = alloc_var
-        host._cleanup_vars.append(CleanupEntry("class", param.name, cls_name))
-        if host._emit_class_assign_from_vars(param, alloc_var, [param_var]):
-            return
-        current_block.instructions.append(
-            MirInstr(
-                opcode=Opcode.STORE,
-                lhs=MirOperand(kind="var", value=param_var),
-                rhs=MirOperand(kind="var", value=alloc_var),
+        if not host._emit_class_assign_from_vars(param, alloc_var, [param_var]):
+            current_block.instructions.append(
+                MirInstr(
+                    opcode=Opcode.STORE,
+                    lhs=MirOperand(kind="var", value=param_var),
+                    rhs=MirOperand(kind="var", value=alloc_var),
+                )
             )
-        )
+        host._register_initialized_class_cleanup(param.name, cls_name)
 
     def class_param_name(self, param: HirParam) -> str | None:
         """返回参数对应的已知 class 名称。
