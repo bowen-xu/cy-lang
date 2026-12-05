@@ -24,6 +24,7 @@ from cyc.hir.nodes import (
     HirVarDecl,
     HirVrefType,
 )
+from cyc.mir.assignment_value_staging import staged_owned_assignment
 from cyc.mir.expression_contract import mir_hir_type
 from cyc.mir.function_host import FunctionLoweringHost
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
@@ -317,19 +318,21 @@ class VariableLoweringMixin(FunctionLoweringHost):
             decl.initializer,
             force_legacy_slot=self._has_registered_cleanup_owner(decl.name),
         )
-        target_initialized_flag = None
-        if not decl.is_variant_union_initial_write:
-            target_initialized_flag = self._emit_registered_cleanup_before_store(
-                decl.name
+        staged_type = None if decl.is_variant_union_initial_write else alloc_type
+        with staged_owned_assignment(self, val, staged_type) as val:
+            target_initialized_flag = None
+            if not decl.is_variant_union_initial_write:
+                target_initialized_flag = self._emit_registered_cleanup_before_store(
+                    decl.name
+                )
+            self._sync_assignment_callable_storage_metadata(alloc, val)
+            self._current_block.instructions.append(
+                MirInstr(
+                    opcode=Opcode.STORE,
+                    lhs=MirOperand(kind="var", value=val),
+                    rhs=MirOperand(kind="var", value=alloc),
+                )
             )
-        self._sync_assignment_callable_storage_metadata(alloc, val)
-        self._current_block.instructions.append(
-            MirInstr(
-                opcode=Opcode.STORE,
-                lhs=MirOperand(kind="var", value=val),
-                rhs=MirOperand(kind="var", value=alloc),
-            )
-        )
         self._mark_cleanup_owner_reinitialized(decl.name)
         self._store_class_cleanup_initialized_flag(target_initialized_flag, True)
         self._invalidate_match_narrowing_for_var_redefinition(decl, alloc)

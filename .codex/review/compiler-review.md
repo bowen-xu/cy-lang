@@ -5341,3 +5341,9 @@ Rabin–Karp、RLE、Huffman cost、凸包、Huffman tree 的 LLJIT/原生返回
 切片替换此前先析构目标中的旧元素，再 retain 右侧；`values[:] = values` 的元素为 list 等 owned 值时，右侧引用已被析构的元素并 abort。将右侧元素的 retained copy 提前到旧元素 cleanup 之前，保持原有切片写入和临时容器的转移规则。新增整段及反向扩展切片的嵌套 list 自赋值回归，LLJIT 和原生均返回 42；相关切片测试、Ruff 和 BasedPyright 通过。
 
 额外复现：被替换的嵌套元素若包含会抛异常的 class 析构，当前容器 cleanup 发出的调用没有将异常传播至外围 try，LLJIT 报未捕获异常。该路径还须确保准备好的替换副本在异常中被清理；当前切片别名修复并不解决这一异常生命周期问题。
+
+### 2026-12-05 owned 赋值与来源别名
+
+普通 list、dict、set、含资源 tuple/array/variant 和带环境 callable 的重新赋值，在旧目标 cleanup 后才复制来源；自赋值、`ref` 别名及嵌套元素因此访问已释放资源。MIR 在局部名称、字段/下标或引用覆盖前先通过已有 retain/move 规则把右值放入入口分配的临时 owner 槽；该槽在目标 cleanup 期间登记到 MIR 异常清理栈，写入成功后转移给目标；容器内部析构异常尚未完整接入该异常路径。字典元素写入已有 retain-before-destroy 路径，不重复包装。新增多类型自赋值、别名、循环、非别名复制和右侧抛异常回归；11 组 JIT/原生最小例子及 967 项集成测试、44 个子测试通过。class value 的递归 owned 字段复制仍不包含在该暂存支持中；容器内抛异常析构也仍需完善独立异常 cleanup。
+
+示例索引重新验证：98 个通过案例的 LLJIT 和原生返回值均正确，其余 22 个包括受限/语义待核实案例、两个排序示例和一个观察项，未计为通过。

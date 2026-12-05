@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from abc import ABC
-from typing import TYPE_CHECKING, override
+from typing import TYPE_CHECKING, cast, override
 
 from cyc.hir.nodes import (
     HirAssign,
@@ -26,6 +26,10 @@ from cyc.mir.assignment_lowering_contract import (
     DictSetPayload,
     callable_storage_abi,
     resolved_sequence_setitem,
+)
+from cyc.mir.assignment_value_staging import (
+    OwnedAssignmentStagingHost,
+    staged_owned_assignment,
 )
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
@@ -286,15 +290,18 @@ class AssignmentTargetStorageMixin(_AssignmentTargetStorageHostBase, ABC):
         *,
         cleanup_existing: bool = True,
     ) -> None:
-        if cleanup_existing:
-            self._emit_destructor_for_address(addr, target_type)
-        self._current_block.instructions.append(
-            MirInstr(
-                opcode=Opcode.STORE,
-                lhs=MirOperand(kind="var", value=val),
-                rhs=MirOperand(kind="var", value=addr),
+        staged_type = target_type if cleanup_existing else None
+        staging_host = cast(OwnedAssignmentStagingHost, cast(object, self))
+        with staged_owned_assignment(staging_host, val, staged_type) as staged:
+            if cleanup_existing:
+                self._emit_destructor_for_address(addr, target_type)
+            self._current_block.instructions.append(
+                MirInstr(
+                    opcode=Opcode.STORE,
+                    lhs=MirOperand(kind="var", value=staged),
+                    rhs=MirOperand(kind="var", value=addr),
+                )
             )
-        )
 
     @override
     def _assign_target_alloc(self: AssignmentLoweringHost, target: HirNameRef) -> MirVar | None:

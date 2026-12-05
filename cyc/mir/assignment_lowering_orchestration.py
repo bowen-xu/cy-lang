@@ -35,6 +35,10 @@ from cyc.mir.assignment_lowering_contract import (
 )
 from cyc.mir.assignment_overwrite_cleanup import AssignmentOverwriteCleanupMixin
 from cyc.mir.assignment_target_storage import AssignmentTargetStorageMixin
+from cyc.mir.assignment_value_staging import (
+    OwnedAssignmentStagingHost,
+    staged_owned_assignment,
+)
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 __all__: list[str] = [
@@ -522,15 +526,22 @@ class AssignmentOrchestrationMixin:
             stmt.value,
             force_legacy_slot=self._has_registered_cleanup_owner(target.name),  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
         )
-        initialized_flag = self._emit_registered_cleanup_before_store(target.name)  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
-        self._sync_assignment_callable_storage_metadata(alloc, stored_value)  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
-        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
-            MirInstr(
-                opcode=Opcode.STORE,
-                lhs=MirOperand(kind="var", value=stored_value),
-                rhs=MirOperand(kind="var", value=alloc),
-            )
+        target_type = (
+            self._assignment_storage_type(target, alloc)  # pyright: ignore[reportPrivateUsage]  # 窄 assignment host contract
+            if self._has_registered_cleanup_owner(target.name)  # pyright: ignore[reportPrivateUsage]  # 窄 assignment host contract
+            else None
         )
+        staging_host = cast(OwnedAssignmentStagingHost, cast(object, self))
+        with staged_owned_assignment(staging_host, stored_value, target_type) as stored_value:
+            initialized_flag = self._emit_registered_cleanup_before_store(target.name)  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
+            self._sync_assignment_callable_storage_metadata(alloc, stored_value)  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
+            self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
+                MirInstr(
+                    opcode=Opcode.STORE,
+                    lhs=MirOperand(kind="var", value=stored_value),
+                    rhs=MirOperand(kind="var", value=alloc),
+                )
+            )
         self._mark_cleanup_owner_reinitialized(target.name)  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
         self._store_class_cleanup_initialized_flag(initialized_flag, True)  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
         self._invalidate_match_narrowing_for_name_assignment(target, alloc)  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
