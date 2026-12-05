@@ -4,8 +4,8 @@
 
 ## 当前基线
 
-- 当前验证集：`examples/algorithms/`、`examples/data_structures/` 与 `examples/patterns/` 共 97 个示例。
-- 最近一次全量运行：55 个通过，42 个暴露编译器或运行时边界问题。
+- 当前验证集：`examples/algorithms/`、`examples/data_structures/` 与 `examples/patterns/` 共 105 个示例。
+- 最近一次全量运行：61 个通过，44 个暴露编译器或运行时边界问题。
 - 运行命令：`conda run -n cylang python -m cyc.main run <file.cy>`。
 - 每个通过示例还应在合适阶段补充 `build` 路径验证；当前清单中的“通过”首先指 JIT 编译、链接和执行通过。
 
@@ -75,9 +75,9 @@ BUG-ALG-010 的独立最小复现：`text = "a"; index = 1; if index < len(text)
 | 被 bug 阻塞 | 二分查找 | 已有 `binary_search.cy`，等待 BUG-ALG-002 |
 | 被 bug 阻塞 | 插入排序 | 已有 `insertion_sort.cy`，等待 BUG-ALG-003 |
 | 被 bug 阻塞 | 快速排序 | 已有 `quick_sort.cy`，等待 BUG-ALG-005；仍需覆盖重复值和空列表 |
-| 可作为参考 | 归并排序 | `merge_sort.cy` 返回 12345；仍需重复值、空列表和稳定性验证 |
+| 可作为参考 | 归并排序 | `merge_sort.cy` 返回 12345；`merge_sort_edges.cy` 和 `merge_stability.cy` 覆盖空输入、重复值和稳定归并 |
 | 可作为参考 | 堆排序 | `heap_sort.cy` 使用 `ref` 原地排序，返回 12345 |
-| 可作为参考 | 计数排序 | `counting_sort.cy` 返回 11234；仍需空列表和范围边界 |
+| 可作为参考 | 计数排序 | `counting_sort.cy` 返回 11234；`counting_sort_edges.cy` 覆盖空输入和 0/最大值 |
 | 被 bug 阻塞 | 基数排序 | 已有 `radix_sort.cy`，等待 BUG-ALG-011 |
 | 可作为参考 | 线性查找 | 已有 `linear_search.cy` |
 | 被 bug 阻塞 | 模快速幂 | 已有 `modular_power.cy`，等待 BUG-ALG-009 |
@@ -87,7 +87,7 @@ BUG-ALG-010 的独立最小复现：`text = "a"; index = 1; if index < len(text)
 
 | 状态 | 示例 | 备注 |
 | --- | --- | --- |
-| 可作为参考 | DFS | `dfs.cy` 递归版返回 4；仍需显式栈版 |
+| 可作为参考 | DFS | `dfs.cy` 递归版返回 4；`dfs_iterative.cy` 显式栈版复现 BUG-ALG-004 的列表名称诊断 |
 | 可作为参考 | Dijkstra | `dijkstra.cy` 邻接矩阵版返回 4；仍可补优先队列版 |
 | 被 bug 阻塞 | Bellman-Ford | 已有 `bellman_ford.cy`，复现 BUG-ALG-007 的 LLVM dominance 错误 |
 | 被 bug 阻塞 | 拓扑排序 | 已有 `topological_sort.cy`，等待 BUG-ALG-004；仍需环检测 |
@@ -123,9 +123,9 @@ BUG-ALG-010 的独立最小复现：`text = "a"; index = 1; if index < len(text)
 | 可作为参考 | KMP | `kmp.cy` 按 UTF-8 字节查找，返回 10 |
 | 被 bug 阻塞 | Rabin-Karp | 已有 `rabin_karp.cy`，等待 BUG-ALG-010 |
 | 被 bug 阻塞 | Trie | 已有 `data_structures/trie.cy`，复现 BUG-DS-001 |
-| 可作为参考 | 字节回文检测 | `byte_palindrome.cy` 返回 1；仍需码点和 Unicode 边界 |
+| 可作为参考 | 回文检测 | `byte_palindrome.cy` 覆盖字节；`codepoint_palindrome.cy` 覆盖 UTF-8 码点，均返回 1 |
 | 被 bug 阻塞 | RLE/简单压缩 | 已有 `run_length_encoding.cy`，等待 BUG-ALG-010 |
-| 可作为参考 | 线段相交 | `segment_intersection.cy` 返回 1；仍需共线和端点边界 |
+| 可作为参考 | 线段相交 | `segment_intersection.cy` 和 `segment_intersection_edges.cy` 覆盖相交、共线、端点和分离，均返回 1 |
 | 被 bug 阻塞 | 凸包 | 已有 `convex_hull.cy`，复现 BUG-ALG-010 |
 
 ## 数据结构示例
@@ -138,7 +138,7 @@ BUG-ALG-010 的独立最小复现：`text = "a"; index = 1; if index < len(text)
 - `被 bug 阻塞`：双向链表已有 `doubly_linked_list.cy`，等待 BUG-DS-004。
 - `被 bug 阻塞`：LRU 缓存已有 `lru_cache.cy`，复现 BUG-DS-001。
 - `被 bug 阻塞`：二叉树遍历与最小堆已有示例，分别等待 BUG-DS-003 和 BUG-DS-002。
-- `可作为参考`：BST 已有 `bst.cy`，验证查找和节点释放，返回 1；仍需插入/删除算法。
+- `可作为参考`：BST `bst.cy` 验证查找和节点释放，返回 1；插入/删除 `bst_mutation.cy` 复现 BUG-DS-004。
 - `被 bug 阻塞`：AVL 树已有 `avl_tree.cy`，复现 BUG-DS-004；优先队列已有 `priority_queue.cy`，复现 BUG-DS-001。
 - `被 bug 阻塞`：并查集已有 `union_find.cy`，等待 BUG-ALG-006。
 - `被 bug 阻塞`：邻接表图与稀疏矩阵已有示例，复现 BUG-DS-001。
@@ -187,7 +187,7 @@ BUG-ALG-010 的独立最小复现：`text = "a"; index = 1; if index < len(text)
 - `可作为参考`：构造注入已有 `dependency_injection.cy`，返回 45。
 - `可作为参考`：事件总线已有 `event_bus.cy`，返回 7。
 - `可作为参考`：Pipeline 已有 `pipeline.cy`，返回 14。
-- `被 bug 阻塞`：LRU 缓存已有 `lru_cache.cy`，复现 BUG-DS-001；TTL 和失效策略仍待新增。
+- `被 bug 阻塞`：LRU 缓存已有 `lru_cache.cy`，复现 BUG-DS-001；`ttl_cache.cy` 使用注入逻辑时钟验证过期边界，返回 1。
 - `被 bug 影响`：Repository 的完整 CRUD 和异常路径，等待 BUG-PAT-002。
 - `被 bug 阻塞`：事务回滚已有 `transaction.cy`，复现 BUG-PAT-003。
 - `待设计`：生产者/消费者和并发语义。当前 [语法设计](../.codex/design/grammar.md) 将并发模型列为未涉及的后续扩展，暂不伪造线程/异步示例。

@@ -110,7 +110,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     parser = argparse.ArgumentParser(description="核对示例索引与 LLJIT 返回值")
     _ = parser.add_argument(
-        "--timeout", type=float, default=5.0, help="每个示例的秒数上限"
+        "--timeout", type=float, default=20.0, help="每个示例的秒数上限"
     )
     args = parser.parse_args(argv)
     timeout = cast(float, args.timeout)

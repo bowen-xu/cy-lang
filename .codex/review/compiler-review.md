@@ -5167,3 +5167,9 @@ feature-import 与 ownership 门禁均通过；完整 unit 为 `4,607 passed / 2
 新增 AVL 插入旋转、优先队列、LRU、不可变快照和 copy-on-write 示例。`avl_tree.cy` 复现链式引用字段 native IR load 限制（BUG-DS-004）；`priority_queue.cy`、`lru_cache.cy`、`immutable_snapshot.cy` 复现 class 列表状态的 zero-cost EH 拒绝（BUG-DS-001）；`copy_on_write.cy` 报 `native Cy IR GEP requires a value with known pointee type`，记录 BUG-DS-005。`set` 为语法保留字，示例方法按语言语法命名为 `set_value`；随后出现的 GEP 错误保留为实现问题。
 
 当前语法设计将并发模型列为未涉及的后续扩展；容器遍历期间修改的迭代器失效语义未找到可依赖规范。两者在路线图标为待设计，没有伪造预期。未修改编译器。
+
+### 2026-12-05 示例覆盖路线图第十三批边界验证
+
+新增归并空输入/重复值、稳定归并、计数排序空输入/范围边界、显式栈 DFS、Unicode 码点回文、线段共线/端点边界、BST 插入删除和 TTL 缓存。`merge_sort_edges.cy`、`merge_stability.cy`、`counting_sort_edges.cy`、`codepoint_palindrome.cy`、`segment_intersection_edges.cy`、`ttl_cache.cy` 均返回 1。线段边界组合约 13 秒完成，因此结果验证工具默认单例超时由 5 秒调整为 20 秒。
+
+`dfs_iterative.cy` 报 `Undefined generic class: stack`，归入 BUG-ALG-004；`bst_mutation.cy` 报 `native Cy IR load currently supports alloca/global pointer values only`，归入 BUG-DS-004。失败程序保留自然写法，未修改编译器。

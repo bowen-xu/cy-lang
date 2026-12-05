@@ -62,6 +62,12 @@
 | `algorithms/huffman_cost.cy` | Huffman 合并成本 | 布尔短路失效导致越界 abort，保留为 bug 复现 |
 | `algorithms/sudoku.cy` | 4×4 Sudoku 求解和完整解验证 | 通过，返回 1 |
 | `algorithms/convex_hull.cy` | 单调链凸包 | 布尔短路失效导致越界 abort，保留为 bug 复现 |
+| `algorithms/merge_sort_edges.cy` | 归并排序空输入和重复值 | 通过，返回 1 |
+| `algorithms/merge_stability.cy` | 归并稳定性 | 通过，返回 1 |
+| `algorithms/counting_sort_edges.cy` | 计数排序空输入和范围边界 | 通过，返回 1 |
+| `algorithms/dfs_iterative.cy` | 显式栈 DFS | 列表名称解析失败，保留为 bug 复现 |
+| `algorithms/codepoint_palindrome.cy` | Unicode 码点回文 | 通过，返回 1 |
+| `algorithms/segment_intersection_edges.cy` | 共线与端点相交边界 | 通过，返回 1 |
 
 ### 数据结构
 
@@ -84,6 +90,7 @@
 | `data_structures/lru_cache.cy` | LRU 缓存 | class 列表状态触发 EH 边界拒绝 |
 | `data_structures/immutable_snapshot.cy` | 值语义快照 | class 列表状态触发 EH 边界拒绝 |
 | `data_structures/copy_on_write.cy` | Copy-on-write 容器 | native IR GEP 缺少 pointee 类型，保留为问题复现 |
+| `data_structures/bst_mutation.cy` | BST 插入、删除与清理 | 链式引用访问的 native IR load 失败 |
 
 ### 设计模式
 
@@ -123,6 +130,7 @@
 | `patterns/object_pool.cy` | 固定容量对象池 | class 列表状态触发 EH 边界拒绝，保留为问题复现 |
 | `patterns/abstract_factory.cy` | Abstract Factory | 字段转 `vref` 生成无效 LLVM IR，保留为 bug 复现 |
 | `patterns/layered_decorator.cy` | 多层 Decorator 与异常传播 | 通过，返回 23 |
+| `patterns/ttl_cache.cy` | 注入逻辑时钟的 TTL 缓存 | 通过，返回 1 |
 
 失败示例仍然保留在验证集里，因为它们代表用户会自然编写的程序形态。它们不通过改写 Cy 源码来规避，而是在编译器 review 记录中维护最小复现和诊断。
 
@@ -131,4 +139,4 @@
 - `PASS` 表示编译、链接和 LLJIT 执行完成。
 - `BUG` 表示示例本身符合当前语言文档的写法，但编译器出现崩溃、错误诊断或错误的类型推断。
 - 新增一批示例后，应逐文件运行 `conda run -n cylang python -m cyc.main run <file>`，并把结果写回本页和 `.codex/review/compiler-review.md`。
-- 运行 `conda run -n cylang python tools/verify_example_results.py`，核对索引完整性和所有标记通过示例的预期返回值；已知问题示例会列入跳过数量。
+- 运行 `conda run -n cylang python tools/verify_example_results.py`，核对索引完整性和所有标记通过示例的预期返回值；已知问题示例会列入跳过数量。默认每例 20 秒，可用 `--timeout` 调整。
