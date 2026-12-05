@@ -5553,3 +5553,8 @@ def main() -> int64:
 `436a736bf` 隔离快照全量 unit 最终结果为 4621 通过、2164 个子测试通过、1 失败；唯一失败为上述已修复的 owned-result 隔离夹具，复测通过。当前 `14747bd32` 快照全量 unit 已重新启动，结果未出。后续仅有 review 文档和独立集成回归增加，不改变生产代码。
 
 `14747bd32` 隔离快照完整 unit 重跑通过：4622 passed、2164 subtests passed、1 条既有 pytest 收集警告，耗时 1229.26 秒。此快照包含目前生产代码，之后的提交仅为 review 记录和额外独立集成回归；未跟踪的待修复 integration 探针不属于本次 `tests/unit`。`436a736bf` 的唯一失败夹具已在此版本得到修复。
+
+
+### 2026-12-05 综合项目 gate
+
+已执行 `python -m tools.compiler_runtime_optimization_gate`。首次运行缺少预构建 Fibonacci C++ 基准；在 `/private/tmp` 构建对照后重跑，callable ABI、析构策略、外部生命周期和 primitive 检查通过，异常 ABI 扫描覆盖 204 个 Cy 源文件，其中 19 个报错文件恰为当前 19 个失败示例，因此总体 gate 仍失败。重跑时临时 C++ 对照使用 `-O3`，另按报告所标示的 `-O2` 在临时目录重建并单独执行相同 Fibonacci 三次/IR/原生 guard：通过，Cy/C++ 最佳时间比为 0.977（阈值 1.25）。这些结果不改变示例和独立回归仍待修的状态。`python -m compileall -q cyc typeflow tools` 通过。
