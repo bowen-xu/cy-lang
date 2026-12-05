@@ -125,7 +125,7 @@
 | `patterns/proxy.cy` | 访问控制 Proxy | 通过，返回 24 |
 | `patterns/chain_of_responsibility.cy` | 责任链校验 | 通过，返回 7 |
 | `patterns/observer.cy` | 订阅者列表与通知 | 通过，返回 77 |
-| `patterns/command.cy` | 可撤销 Command | 引用字段解引用被解析为方法，保留为问题复现 |
+| `patterns/command.cy` | 可撤销 Command | 通过，返回 10 |
 | `patterns/prototype.cy` | 含列表对象的 Prototype 克隆 | 返回类型触发 zero-cost EH 边界拒绝，保留为问题复现 |
 | `patterns/factory_method.cy` | Factory Method | 字段转 `vref` 生成无效 LLVM IR，保留为 bug 复现 |
 | `patterns/composite.cy` | Composite 对象树 | 通过，返回 12 |
@@ -137,14 +137,14 @@
 | `patterns/pipeline.cy` | 两阶段数据处理 | 通过，返回 14 |
 | `patterns/mvc.cy` | Counter MVC | 通过，返回 20 |
 | `patterns/event_bus.cy` | 事件总线 | 通过，返回 7 |
-| `patterns/transaction.cy` | 事务回滚 | 引用字段解引用误解析，保留为问题复现 |
+| `patterns/transaction.cy` | 事务回滚 | 通过，返回 100 |
 | `patterns/object_pool.cy` | 固定容量对象池 | class 列表状态触发 EH 边界拒绝，保留为问题复现 |
 | `patterns/abstract_factory.cy` | Abstract Factory | 字段转 `vref` 生成无效 LLVM IR，保留为 bug 复现 |
 | `patterns/layered_decorator.cy` | 多层 Decorator 与异常传播 | 通过，返回 23 |
 | `patterns/ttl_cache.cy` | 注入逻辑时钟的 TTL 缓存 | 通过，返回 1 |
 | `patterns/caching_proxy.cy` | 缓存 Proxy | 通过，返回 1 |
 | `patterns/object_pool_lifecycle.cy` | 对象池借还与资源析构 | 通过，返回 1 |
-| `patterns/command_replay.cy` | Command 撤销与重放 | 被导入的引用字段解引用问题阻塞 |
+| `patterns/command_replay.cy` | Command 撤销与重放 | 通过，返回 15 |
 | `patterns/singleton.cy` | 显式生命周期的 Singleton | 通过，返回 42 |
 
 失败示例仍然保留在验证集里，因为它们代表用户会自然编写的程序形态。它们不通过改写 Cy 源码来规避，而是在编译器 review 记录中维护最小复现和诊断。

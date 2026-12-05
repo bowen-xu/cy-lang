@@ -5,11 +5,11 @@
 ## 当前基线
 
 - 当前验证集：`examples/algorithms/`、`examples/data_structures/` 与 `examples/patterns/` 共 120 个示例。
-- 当前状态：75 个通过，44 个暴露编译器或运行时边界问题，1 个为无规范预期的观察项。
+- 当前状态：78 个通过，41 个暴露编译器或运行时边界问题，1 个为无规范预期的观察项。
 - 运行命令：`conda run -n cylang python -m cyc.main run <file.cy>`。
-- 当前 75 个通过示例均已验证原生 `build` 和可执行文件退出码；大于 255 的返回值按进程退出码低 8 位比较。
+- 当前 78 个通过示例均已验证原生 `build` 和可执行文件退出码；大于 255 的返回值按进程退出码低 8 位比较。
 
-清单中的具体算法、数据结构和模式均已有独立示例或观察程序。44 个失败/超时示例保留为实现问题或受控边界复现；迭代器修改语义和并发模型仍需语言设计，不能把当前观察当成稳定保证。编译器修复及复测在独立的根因修复计划中持续记录。
+清单中的具体算法、数据结构和模式均已有独立示例或观察程序。41 个失败/超时示例保留为实现问题或受控边界复现；迭代器修改语义和并发模型仍需语言设计，不能把当前观察当成稳定保证。编译器修复及复测在独立的根因修复计划中持续记录。
 
 状态含义：
 
@@ -39,7 +39,7 @@
 | BUG-ALG-011 | `examples/algorithms/radix_sort.cy` | 嵌套下标赋值 `output[counts[digit]]` 报 `not a generic class form or expression subscript` | 检查嵌套 subscript 的语义解析和赋值目标 lowering |
 | BUG-PAT-001 | `examples/patterns/factory.cy` | 互斥分支中不同 class 绑定同名局部变量时错误报告 `Cannot assign Square to Circle` | 修复分支 flow state 的类型合并或明确诊断限制 |
 | BUG-PAT-002 | `examples/patterns/repository.cy` | class 中动态字典访问被拒绝为 `unsupported zero-cost exception boundary` | 明确 dict lookup 的异常 effect，并接入 zero-cost EH lowering |
-| BUG-PAT-003 | `examples/patterns/command.cy` | `self.counter()` 对 `ref[Counter]` 字段解引用时误报 `IncrementCommand has no method counter` | 检查引用字段的显式解引用与方法调用解析边界 |
+| BUG-PAT-003 | `examples/patterns/command.cy`、`command_replay.cy`、`transaction.cy` | 已修复：引用字段解引用被当成方法，且 class 对象写入曾落在临时副本上 | 结合字段类型解析调用，并保持解引用结果的原始地址；示例分别返回 10、15、100 |
 | BUG-PAT-004 | `examples/patterns/prototype.cy` | 返回包含 `list[int64]` 字段的 class value 被拒绝为 `unsupported_return_type` | 确认 class 返回的 zero-cost EH 支持边界和 copy/cleanup |
 | BUG-PAT-005 | `examples/patterns/factory_method.cy` | 将 class value 字段构造成 `vref[Product]` 生成无效 `insertvalue`，把对象值而不是指针写入 vref 对象槽 | 检查字段 lvalue 地址、vref 构造和 LLVM IR 验证 |
 | BUG-PAT-006 | `examples/patterns/object_pool_lifecycle.cy` | 已修复：显式可空引用返回的 `None` 被误按无约束推断规则拒绝 | 按显式返回约束验证 `None`；对象池生命周期示例返回 1 |
@@ -207,7 +207,7 @@ BUG-ALG-010 的独立最小复现：`text = "a"; index = 1; if index < len(text)
 ### 行为型
 
 - `可作为参考`：Chain of Responsibility 已有 `chain_of_responsibility.cy`，返回 7。
-- `被 bug 阻塞`：Command 与撤销/重放 `command_replay.cy` 均等待 BUG-PAT-003。
+- `可作为参考`：Command 与撤销/重放 `command_replay.cy` 分别返回 10、15；BUG-PAT-003 已修复。
 - `可作为参考`：Interpreter 已有 `interpreter.cy`，返回 6。
 - `可作为参考`：Iterator 已有 `iterator.cy`，返回 10；仍需失效边界。
 - `可作为参考`：Mediator 已有 `mediator.cy`，返回 30。
@@ -224,7 +224,7 @@ BUG-ALG-010 的独立最小复现：`text = "a"; index = 1; if index < len(text)
 - `可作为参考`：Pipeline 已有 `pipeline.cy`，返回 14。
 - `被 bug 阻塞`：LRU 缓存已有 `lru_cache.cy`，复现 BUG-DS-001；`ttl_cache.cy` 使用注入逻辑时钟验证过期边界，返回 1。
 - `被 bug 影响`：Repository 的完整 CRUD 和异常路径，等待 BUG-PAT-002。
-- `被 bug 阻塞`：事务回滚已有 `transaction.cy`，复现 BUG-PAT-003。
+- `可作为参考`：事务回滚 `transaction.cy` 返回 100；BUG-PAT-003 已修复。
 - `待设计`：生产者/消费者和并发语义。当前 [语法设计](../.codex/design/grammar.md) 将并发模型列为未涉及的后续扩展，暂不伪造线程/异步示例。
 
 ## 每个新增示例的完成标准

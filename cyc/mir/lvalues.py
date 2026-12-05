@@ -10,6 +10,7 @@ from cyc.hir.nodes import (
     HirAttr,
     HirCall,
     HirCrefLoadExpr,
+    HirCrefType,
     HirDictType,
     HirExpression,
     HirFunction,
@@ -44,12 +45,14 @@ class LvalueLoweringMixin:
     def _is_lowerable_lvalue_expr(
         host: LvalueLoweringHost, expression: HirExpression
     ) -> bool:
-        _ = host
         expr = expression
         if isinstance(expr, (HirNameRef, HirAttr, HirSubscript, HirCrefLoadExpr)):
             return True
-        if isinstance(expr, HirCall) and not expr.args:
-            return isinstance(expr.resolved_type, HirRefType)
+        if isinstance(expr, HirCall) and not expr.args and not expr.kwargs:
+            callee_type = host._canonical_type(expr.callee.resolved_type)
+            return isinstance(callee_type, (HirRefType, HirCrefType)) or isinstance(
+                expr.resolved_type, HirRefType
+            )
         return False
 
     @staticmethod
@@ -324,8 +327,12 @@ class LvalueLoweringMixin:
             )
             return gep_var
 
-        if isinstance(expr, HirCall) and len(expr.args) == 0:
-            ref_var, _ = self._lower_expr(expr.callee)
+        if isinstance(expr, HirCall) and not expr.args and not expr.kwargs:
+            callee_type = self._canonical_type(expr.callee.resolved_type)
+            if isinstance(callee_type, (HirRefType, HirCrefType)):
+                ref_var, _ = self._lower_expr(expr.callee)
+            else:
+                ref_var, _ = self._lower_expr(expr)
             return ref_var
 
         if isinstance(expr, HirSubscript):

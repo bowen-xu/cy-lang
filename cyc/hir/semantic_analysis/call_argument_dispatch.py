@@ -233,14 +233,14 @@ class CallArgumentDispatchMixin(CallExpressionInferenceMixinBase):
             self._infer_class_method_call(expr, obj_type)
             if expr.resolved_type is not None:
                 return
-            if self._infer_callable_attr_value_call_expr(expr, obj_type):
+            if self._infer_attr_value_call_expr(expr, obj_type):
                 return
 
-    def _infer_callable_attr_value_call_expr(
+    def _infer_attr_value_call_expr(
         self, expr: HirCall, obj_type: HirType
     ) -> bool:
         if not isinstance(expr.callee, HirAttr):
-            raise TypeError("callable field inference requires an attribute callee")
+            raise TypeError("field call inference requires an attribute callee")
         owner_type = (
             obj_type.inner
             if isinstance(obj_type, (HirRefType, HirCrefType))
@@ -253,8 +253,10 @@ class CallArgumentDispatchMixin(CallExpressionInferenceMixinBase):
             expr.callee.name
         )
         field_type = self._resolve_type(field_type)
-        if not isinstance(field_type, HirFuncType):
+        if not isinstance(field_type, (HirFuncType, HirRefType, HirCrefType)):
             return False
         self._infer_attr_expr(expr.callee)
+        if isinstance(field_type, (HirRefType, HirCrefType)):
+            return self._infer_nullary_ref_load(expr)
         self._infer_function_value_call_expr(expr, field_type)
         return True

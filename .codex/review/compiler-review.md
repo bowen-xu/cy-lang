@@ -5235,3 +5235,7 @@ feature-import 与 ownership 门禁均通过；完整 unit 为 `4,607 passed / 2
 ### 2026-12-05 项目 gate 验证入口
 
 项目 gate 原有 external lifecycle 探针在编译 imported dependency 的调用处传入 `externalize_imported_dependencies=True`，但带测试 provider 的共享编译包装函数没有该参数，导致 TypeError，未执行实际检查。包装函数现按编译器公开接口转发该选项，不改变编译器默认行为。独立生命周期 gate 现可完成运行，两个源码形状检查仍失败：`external_dependency_value_type_origin_is_runtime_container_only`、`external_dependency_value_type_origin_reaches_codegen_cleanup`；检查定位仍指向重构前的 facade 和旧字符串，代码职责已拆分到 `function_external_dependency_types.py`、`function_module_orchestration.py`、`container_cleanup_element_destructors.py` 和 `_prepare_module_declarations`。运行期和 IR 探针结果及两个失败项保留在临时报告中，不能将 gate 标为通过。目标 Ruff lint 与 BasedPyright 通过；格式检查的其余差异在本次修改前已存在。
+
+### 2026-12-05 引用字段解引用与地址传播
+
+属性调用先推断 receiver，未推断字段，因此 `self.counter()` 被误判为不存在的方法；修正分派后还发现 class 解引用作为成员访问的 receiver 时被复制到临时槽，写入无法作用于原对象。HIR 在方法解析失败后按字段类型分派 ref/cref 解引用，MIR 则识别引用 callee 并保留实际地址，也区分返回引用的普通调用。覆盖整数和 class 字段读写、cref 可读不可写；330 个引用及 class 集成测试通过，Command、重放、事务 LLJIT/原生分别返回 10、15、100。
