@@ -23,7 +23,7 @@
 | `algorithms/knapsack.cy` | 一维 0/1 背包动态规划 | 通过，返回 7 |
 | `algorithms/factorial_recursive.cy` | 递归阶乘 | 通过，返回 720 |
 | `algorithms/fibonacci_iterative.cy` | 迭代 Fibonacci | 通过，返回 55 |
-| `algorithms/prefix_sum.cy` | 列表前缀和 | 通过，返回 2468 |
+| `algorithms/prefix_sum.cy` | 列表前缀和 | 通过，返回 2740 |
 | `algorithms/coin_change.cy` | 最少硬币数动态规划 | 通过，返回 2 |
 | `algorithms/floyd_warshall.cy` | Floyd-Warshall 全源最短路 | 通过，返回 4 |
 | `algorithms/graph_bfs.cy` | 邻接矩阵 BFS | 发现 `queue` 列表路径诊断错误，保留为 bug 复现 |
@@ -73,7 +73,7 @@
 | `patterns/adapter.cy` | FahrenheitAdapter 包装 CelsiusSensor | 通过，返回 68 |
 | `patterns/state_machine.cy` | TrafficLight 状态转换 | 通过，返回 1 |
 | `patterns/closure_factory.cy` | 闭包工厂 | 通过，返回 22 |
-| `patterns/template_method.cy` | 继承与 Template Method | 通过，返回 28 |
+| `patterns/template_method.cy` | Template Method 与 `vref` hooks | 通过，返回 28 |
 | `patterns/dynamic_dispatch.cy` | `vref` interface 动态派发 | 通过，返回 33 |
 | `patterns/builder.cy` | Builder 链式构造 | 通过，返回 220 |
 | `patterns/null_object.cy` | Null Object 配合 `vref` | 通过，返回 195 |

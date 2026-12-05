@@ -5133,3 +5133,9 @@ feature-import 与 ownership 门禁均通过；完整 unit 为 `4,607 passed / 2
 新增构造注入、Pipeline、MVC、事件总线、事务回滚和对象池。`dependency_injection.cy`、`pipeline.cy`、`mvc.cy`、`event_bus.cy` 分别返回 45、14、20、7，编译、链接和 LLJIT 通过。
 
 `transaction.cy` 中 `self.account()` 报 `Transaction has no method account`，复现引用字段解引用问题 BUG-PAT-003；`object_pool.cy` 被 zero-cost EH 拒绝为 `unsupported_body_or_dynamic_abi_boundary`，归入 class 列表状态边界 BUG-DS-001。失败程序保留原始写法，没有修改编译器。
+
+### 2026-12-05 示例结果核对与历史记录修正
+
+逐项比较 README 中 47 个通过示例的预期返回值与 LLJIT 输出，发现此前 3 条记录不准确：`prefix_sum.cy` 的计算结果为 2740 而非 2468；`floyd_warshall.cy` 原本按值传入列表，实际返回 10 而非预期 4；`template_method.cy` 原本通过普通 class 调用 hooks，实际返回 18 而非预期 28。
+
+依据已文档化的值语义和 `vref` 动态派发，Floyd–Warshall 改为显式 `ref` 更新调用方矩阵；Template Method 的 renderer 通过 `vref[Report]` 调用 hooks。两者现在分别返回 4、28；前缀和仅修正索引预期，不改算法。`insertion_sort.cy` 和 `quick_sort.cy` 也使用值参数，但当前先保留为编译器失败复现，并在路线图记录后续需使用显式引用验证调用方原地排序。此前批次中关于 Floyd、Template Method 和前缀和的结果描述以本条为准。

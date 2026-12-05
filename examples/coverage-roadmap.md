@@ -43,6 +43,8 @@
 
 后续修复后应重新运行原示例，并补充负面测试，证明修复没有把异常、ownership 或容器 cleanup 推回旧 fallback。
 
+`insertion_sort.cy` 和 `quick_sort.cy` 当前还以值参数接收待排序列表；依照 Cy 值语义，后续要验证调用方原地排序时应使用显式引用。现阶段保留原文件作为编译器失败复现，不将它们计为可用排序示例。
+
 BUG-ALG-009 的独立最小复现如下；预期 `steps(10)` 返回 4，实际运行 5 秒未结束。同样的循环若把 `value = 10` 放在 `main` 的局部变量中，则返回 4。
 
 ```cy
@@ -89,7 +91,7 @@ BUG-ALG-010 的独立最小复现：`text = "a"; index = 1; if index < len(text)
 | 待新增 | 强连通分量 | Kosaraju 或 Tarjan |
 | 被 bug 阻塞 | 二分图判定 | 已有 `bipartite.cy`，复现 BUG-ALG-004 的队列诊断 |
 | 被 bug 阻塞 | BFS | 已有 `graph_bfs.cy`，等待 BUG-ALG-004 |
-| 可作为参考 | 全源最短路 | 已有 `floyd_warshall.cy` |
+| 可作为参考 | 全源最短路 | `floyd_warshall.cy` 通过 `ref` 原地更新，返回 4 |
 
 ### P1：动态规划、贪心与回溯
 
