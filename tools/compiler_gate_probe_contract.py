@@ -74,6 +74,7 @@ def compile_gate_file_with_provider(
     search_paths: list[str],
     compiled: dict[str, object],
     ir_backend_provider: IRBackendProvider,
+    externalize_imported_dependencies: bool = False,
     opt_level: str | int | None = 0,
 ) -> str:
     """通过指定测试后端编译单个 gate 探针。"""
@@ -85,6 +86,7 @@ def compile_gate_file_with_provider(
         search_paths=search_paths,
         compiled=compiled,
         ir_backend_provider=ir_backend_provider,
+        externalize_imported_dependencies=externalize_imported_dependencies,
         opt_level=opt_level,
     )
 
