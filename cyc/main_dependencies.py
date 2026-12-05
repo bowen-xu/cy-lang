@@ -6,6 +6,7 @@ import hashlib
 import os
 import re
 from contextlib import AbstractContextManager
+from functools import partial
 from typing import Protocol
 
 from cyc.main_models import DependencySourceArtifacts, LinkInputPaths
@@ -104,7 +105,7 @@ def _dependency_source_artifacts(
     if not link_inputs.dependency_source_paths:
         return DependencySourceArtifacts()
 
-    from cyc.compiler import compile_file
+    from cyc.compiler import compile_prepared_dependency_ir
     from cyc.support import cy_cache_root, emit_object
 
     object_paths: list[str] = []
@@ -113,38 +114,21 @@ def _dependency_source_artifacts(
         abs_path = os.path.abspath(path)
         if not os.path.exists(abs_path):
             raise RuntimeError(f"dependency source file not found: {abs_path}")
-        dependency_ir = compile_file(
+        module_name = os.path.splitext(os.path.basename(abs_path))[0]
+        preparation = partial(
+            _prepare_dependency_source_for_optimization,
+            source_path=abs_path,
+            module_name=module_name,
+            qualify_public_functions=qualify_public_functions,
+        )
+        dependency_ir = compile_prepared_dependency_ir(
             abs_path,
             search_paths=[os.path.dirname(abs_path), PROJECT_ROOT],
-            compiled={},
-            include_entry_declarations=False,
             externalize_imported_dependencies=externalize_imports,
             opt_level=opt_level,
             typeflow_return_gate=typeflow_return_gate,
             profiler=profiler,
-        )
-        module_name = os.path.splitext(os.path.basename(abs_path))[0]
-        extra_exports: set[str] = set()
-        if qualify_public_functions:
-            public_symbols = _dependency_source_public_function_symbols(abs_path)
-            dependency_ir, qualified = _qualify_dependency_source_public_functions(
-                dependency_ir,
-                module_name=module_name,
-                public_symbols=public_symbols,
-            )
-            extra_exports.update(qualified)
-            dependency_ir = _export_dependency_source_public_globals(
-                dependency_ir,
-                module_name=module_name,
-                public_symbols=_dependency_source_public_global_symbols(abs_path),
-            )
-        dependency_ir = _prepare_dependency_source_ir(dependency_ir, module_name=module_name)
-        dependency_ir = _internalize_dependency_source_non_abi_definitions(
-            dependency_ir,
-            extra_exported_symbols=extra_exports,
-        )
-        dependency_ir = _add_dependency_result_drop_exports(
-            dependency_ir, provider_key=abs_path
+            prepare_ir_for_optimization=preparation,
         )
         digest = hashlib.sha256()
         digest.update(abs_path.encode("utf-8"))
@@ -165,6 +149,34 @@ def _dependency_source_artifacts(
         object_paths=tuple(object_paths),
         interface_abi_irs=tuple(sidecar_irs),
     )
+
+
+def _prepare_dependency_source_for_optimization(
+    ir: str,
+    *,
+    source_path: str,
+    module_name: str,
+    qualify_public_functions: bool,
+) -> str:
+    """在 LLVM 优化前保留依赖 ABI、模块生命周期和析构提供者。"""
+    extra_exports: set[str] = set()
+    if qualify_public_functions:
+        ir, qualified = _qualify_dependency_source_public_functions(
+            ir,
+            module_name=module_name,
+            public_symbols=_dependency_source_public_function_symbols(source_path),
+        )
+        extra_exports.update(qualified)
+        ir = _export_dependency_source_public_globals(
+            ir,
+            module_name=module_name,
+            public_symbols=_dependency_source_public_global_symbols(source_path),
+        )
+    ir = _prepare_dependency_source_ir(ir, module_name=module_name)
+    ir = _internalize_dependency_source_non_abi_definitions(
+        ir, extra_exported_symbols=extra_exports
+    )
+    return _add_dependency_result_drop_exports(ir, provider_key=source_path)
 
 
 def _dependency_source_import_artifacts(

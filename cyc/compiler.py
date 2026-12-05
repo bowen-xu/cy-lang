@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+from collections.abc import Callable
 from contextlib import AbstractContextManager
 from typing import Protocol, cast
 
@@ -40,6 +41,7 @@ from cyc.profiler import NULL_COMPILER_PROFILER
 __all__: list[str] = [
     "CompileError",
     "compile_file",
+    "compile_prepared_dependency_ir",
     "run_post_inference_hir_passes",
 ]
 
@@ -134,6 +136,100 @@ def compile_file(
     Raises:
         CompileError: HIR 加载、语义分析、MIR lowering 或 TypeFlow gate 失败。
     """
+    return _compile_file_impl(
+        filepath,
+        search_paths=search_paths,
+        compiled=compiled,
+        include_entry_declarations=include_entry_declarations,
+        externalize_imported_dependencies=externalize_imported_dependencies,
+        opt_level=opt_level,
+        typeflow_return_gate=typeflow_return_gate,
+        profiler=profiler,
+        ir_backend_provider=ir_backend_provider,
+    )
+
+
+def compile_prepared_dependency_ir(
+    filepath: str,
+    *,
+    prepare_ir_for_optimization: Callable[[str], str],
+    search_paths: list[str] | None = None,
+    externalize_imported_dependencies: bool = False,
+    opt_level: str | int | None = 0,
+    typeflow_return_gate: str | None = None,
+    profiler: _CompilerProfiler | None = None,
+) -> str:
+    """在独立编译图中准备依赖 ABI，再执行目标等级优化。
+
+    Args:
+        filepath: 待编译的依赖源码路径。
+        prepare_ir_for_optimization: 在优化前确定依赖 ABI 的 IR 准备步骤。
+        search_paths: import 模块搜索路径。
+        externalize_imported_dependencies: 是否由外部目标提供 imported 定义。
+        opt_level: LLVM 优化等级。
+        typeflow_return_gate: TypeFlow 返回类型 gate 模式。
+        profiler: 接收阶段、事件和快照的编译 profiler。
+
+    Returns:
+        已准备依赖 ABI 并完成优化的 LLVM IR。
+
+    Raises:
+        CompileError: HIR 加载、语义分析、MIR lowering 或 TypeFlow gate 失败。
+    """
+    # 依赖 IR 准备可能失败，且 HIR 的 post-inference 会修改编译图；
+    # 不能与其他编译共享可变 HIR 或无准备步骤的 LLVM IR 缓存。
+    return _compile_file_impl(
+        filepath,
+        search_paths=search_paths,
+        compiled={},
+        include_entry_declarations=False,
+        externalize_imported_dependencies=externalize_imported_dependencies,
+        opt_level=opt_level,
+        typeflow_return_gate=typeflow_return_gate,
+        profiler=profiler,
+        prepare_ir_for_optimization=prepare_ir_for_optimization,
+    )
+
+
+def _compile_file_impl(
+    filepath: str,
+    *,
+    search_paths: list[str] | None = None,
+    compiled: dict[str, object] | None = None,
+    include_entry_declarations: bool = True,
+    externalize_imported_dependencies: bool = False,
+    opt_level: str | int | None = 0,
+    typeflow_return_gate: str | None = None,
+    profiler: _CompilerProfiler | None = None,
+    ir_backend_provider: IRBackendProvider | None = None,
+    prepare_ir_for_optimization: Callable[[str], str] | None = None,
+) -> str:
+    """编译一个 Cy 源文件并返回 LLVM IR 文本。
+
+    本函数是编译器主干：先生成具有完整语义信息的 HIR，再经 MIR lowering 和
+    LLVM codegen 生成 IR。纵向追踪语言特性时，应从 HIR 节点及其 resolved metadata
+    开始，确认 MIR 如何消费这些信息，最后查看对应 LLVM codegen mixin。
+
+    Args:
+        filepath: 待编译的 Cy 源文件路径。
+        search_paths: import 模块搜索路径；未提供时使用源文件目录和
+            当前目录。
+        compiled: 本次编译共享的缓存，当前同时保存 HIR 与 LLVM IR。
+        include_entry_declarations: 是否按入口模块注入入口相关声明。
+        externalize_imported_dependencies: 是否只声明 imported dependency，
+            由外部目标提供定义。
+        opt_level: LLVM 优化等级。
+        typeflow_return_gate: TypeFlow 返回类型 gate 模式。
+        profiler: 接收阶段、事件和快照的编译 profiler。
+        ir_backend_provider: 可选的 LLVM IR 对象构造后端。
+        prepare_ir_for_optimization: 可选的优化前 IR 准备；启用时跳过 IR 缓存。
+
+    Returns:
+        编译并优化后的 LLVM IR 文本。
+
+    Raises:
+        CompileError: HIR 加载、语义分析、MIR lowering 或 TypeFlow gate 失败。
+    """
     # 第一步：补齐一次编译所需的默认协作者，
     # 并规范化会影响产物的编译选项。
     profiler = profiler or NULL_COMPILER_PROFILER
@@ -157,10 +253,14 @@ def compile_file(
         f"ir_backend_provider={_ir_backend_provider_cache_key(ir_backend_provider)}"
     )
     with profiler.stage("compile.cache.lookup", cache_key=cache_key):
-        if cache_key in compiled:
+        # 回调携带调用方状态，无法安全使用普通编译产物的缓存身份。
+        if prepare_ir_for_optimization is not None:
+            profiler.event("compile.cache_bypass", reason="ir_preparation")
+        elif cache_key in compiled:
             profiler.event("compile.cache_hit", cache_key=cache_key)
             return cast(str, compiled[cache_key])
-        profiler.event("compile.cache_miss", cache_key=cache_key)
+        else:
+            profiler.event("compile.cache_miss", cache_key=cache_key)
 
     # 第三步：加载模块、解析 imports，
     # 并完成首轮名称绑定、类型推导和常量求值。
@@ -231,6 +331,9 @@ def compile_file(
     )
     with profiler.stage("llvm.codegen", module=module_name):
         raw_ir = codegen.generate_ir(mir_module)
+    if prepare_ir_for_optimization is not None:
+        with profiler.stage("llvm.prepare", module=module_name):
+            raw_ir = prepare_ir_for_optimization(raw_ir)
     profiler.snapshot("llvm.before_opt", raw_ir, kind="llvm-ir")
 
     # 第八步：统一执行目标优化等级，并用 residual check 保证 always-inline
@@ -247,7 +350,8 @@ def compile_file(
 
     # 第九步：只有所有阶段和后置约束均成功后才缓存最终 IR，
     # 避免失败产物污染后续编译。
-    compiled[cache_key] = result_ir
+    if prepare_ir_for_optimization is None:
+        compiled[cache_key] = result_ir
     return result_ir
 
 
