@@ -51,11 +51,14 @@ class ExceptionRaiseZeroCostSupportMixin:
     def _zero_cost_eh_region(
         self: ExceptionLoweringHost, region: MirEHRegion
     ) -> Generator[MirEHRegion]:
+        previous_cleanup_start = region.cleanup_start
+        region.cleanup_start = len(self._cleanup_vars)
         self._zero_cost_eh_region_stack.append(region)
         try:
             yield region
         finally:
             popped = self._zero_cost_eh_region_stack.pop()
+            region.cleanup_start = previous_cleanup_start
             if popped is not region:
                 raise RuntimeError("zero-cost EH region stack was unbalanced")
 

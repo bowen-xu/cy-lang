@@ -185,6 +185,7 @@ class ExceptionTryCatchLoweringMixin:
                 else set()
             )
             self._zero_cost_catch_sequence_stack.append(layout.landing_sequence)
+            catch_cleanup.region.cleanup_start = len(self._cleanup_vars)
             self._zero_cost_catch_cleanup_stack.append(catch_cleanup)
             try:
                 self._enter_scope()

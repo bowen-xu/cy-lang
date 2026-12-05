@@ -23,6 +23,7 @@ class MirCleanupLoweringState:
     scope_stack: list[int] = field(default_factory=list)
     active_range_context: CleanupRangeContext | None = None
     emitting_zero_cost_landing: bool = False
+    propagating_exception_cleanup: bool = False
 
     @classmethod
     def create(cls) -> MirCleanupLoweringState:

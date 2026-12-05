@@ -320,6 +320,14 @@ class ExceptionLoweringStateMixin:
     def _emitting_zero_cost_cleanup_landing(self, value: bool) -> None:
         self._cleanup_state.emitting_zero_cost_landing = value
 
+    @property
+    def _propagating_exception_cleanup(self) -> bool:
+        return self._cleanup_state.propagating_exception_cleanup
+
+    @_propagating_exception_cleanup.setter
+    def _propagating_exception_cleanup(self, value: bool) -> None:
+        self._cleanup_state.propagating_exception_cleanup = value
+
     def __init__(self) -> None:
         # 组合根会在委托 MRO 前安装 context；独立 EH probe 也需要最小 context。
         self._function_context = MirFunctionContextState.create()
@@ -365,6 +373,13 @@ class ExceptionLoweringStateMixin:
 
         previous = self._emitting_zero_cost_cleanup_landing
         self._emitting_zero_cost_cleanup_landing = active
+        return previous
+
+    def set_propagating_exception_cleanup(self, active: bool) -> bool:
+        """切换异常已在传播的清理状态，并返回原状态。"""
+
+        previous = self._propagating_exception_cleanup
+        self._propagating_exception_cleanup = active
         return previous
 
     def _reset_exception_lowering_state(self) -> None:

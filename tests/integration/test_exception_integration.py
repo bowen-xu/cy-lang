@@ -5577,10 +5577,8 @@ class ExceptionIntegrationTests(unittest.TestCase):
         """)
 
         main_ir = ir_function(ir, "main")
-        cleanup_ir = main_ir[main_ir.index("call_exception_cleanup:"):]
-        cleanup_ir = cleanup_ir[:cleanup_ir.index("invoke_normal_1:")]
-        self.assertIn('call void @"Box____del__"', cleanup_ir)
-        self.assertNotIn('invoke void @"Box____del__"', cleanup_ir)
+        self.assertIn('call void @"Box____del__"', main_ir)
+        self.assertNotIn('invoke void @"Box____del__"', main_ir)
         self.assertNotIn("__cy_legacy_exc_state", main_ir)
         self.assertNotIn("call_exc_flag", main_ir)
         with self.assertRaises(Exception) as raised:

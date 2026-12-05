@@ -110,6 +110,8 @@ class CleanupClassDestructorLoweringMixin:
             return False
         if self._emitting_zero_cost_cleanup_landing:  # pyright: ignore[reportPrivateUsage]  # 窄 class-cleanup host contract
             return False
+        if self._propagating_exception_cleanup:  # pyright: ignore[reportPrivateUsage]  # 正在传播异常时析构不能进入同一 catch
+            return False
         return self._function_exception_effect_summary(  # pyright: ignore[reportPrivateUsage]  # 窄 class-cleanup host contract
             destructor, set()
         ).may_unwind

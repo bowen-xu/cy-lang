@@ -117,6 +117,7 @@ class MirEHRegion:
     landing_pad: MirLandingPad
     cleanup_actions: list[MirCleanupAction] = field(default_factory=list)
     parent: str | None = None
+    cleanup_start: int | None = None
 
     @property
     def landing_label(self) -> str:

@@ -333,6 +333,14 @@ class MirLoweringSessionFacade:
         self._cleanup_state.emitting_zero_cost_landing = value
 
     @property
+    def _propagating_exception_cleanup(self) -> bool:
+        return self._cleanup_state.propagating_exception_cleanup
+
+    @_propagating_exception_cleanup.setter
+    def _propagating_exception_cleanup(self, value: bool) -> None:
+        self._cleanup_state.propagating_exception_cleanup = value
+
+    @property
     def _zero_cost_eh_region_stack(self) -> list[MirEHRegion]:
         return self._function_context.zero_cost_regions
 

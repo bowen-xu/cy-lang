@@ -339,7 +339,12 @@ class ExceptionReraiseTransferMixin:
 
     def _emit_current_scope_cleanups_for_exception(self: ExceptionLoweringHost) -> None:
         start = self._scope_stack[-1] if self._scope_stack else 0
-        self._emit_cleanup_range(start, len(self._cleanup_vars))
+        start = self._active_zero_cost_cleanup_start(start)
+        previous_propagating = self.set_propagating_exception_cleanup(True)
+        try:
+            self._emit_cleanup_range(start, len(self._cleanup_vars))
+        finally:
+            _ = self.set_propagating_exception_cleanup(previous_propagating)
         previous = self._current_block.cleanup_emitted_start
         self._current_block.cleanup_emitted_start = (
             start if previous is None else min(previous, start)

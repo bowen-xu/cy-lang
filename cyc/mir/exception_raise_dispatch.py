@@ -91,8 +91,12 @@ class ExceptionRaiseDispatchMixin:
                 else None
             )
             if active_unwind_label is None:
-                self._emit_pending_destructors()
-                self._emit_constructor_initialized_fields_cleanup()
+                previous_propagating = self.set_propagating_exception_cleanup(True)
+                try:
+                    self._emit_pending_destructors()
+                    self._emit_constructor_initialized_fields_cleanup()
+                finally:
+                    _ = self.set_propagating_exception_cleanup(previous_propagating)
             else:
                 self._emit_current_scope_cleanups_for_exception()
             if thrown_object is not None and active_unwind_label is not None:
@@ -228,14 +232,25 @@ class ExceptionRaiseDispatchMixin:
             return None
         if not self._current_func or not self._current_block:
             return None
-        if end <= start:
-            return None
-        has_cleanup = self._cleanup_range_has_effect(start, end)
-        if not has_cleanup:
-            return None
+        parent_unwind_label, start = self._zero_cost_cleanup_target(end, start)
+        has_cleanup = end > start and self._cleanup_range_has_effect(start, end)
+        if not has_cleanup and parent_unwind_label is not None:
+            return parent_unwind_label
 
         cleanup_block = self._current_func.new_block("remaining_cleanup_landing")
-        landing_pad = MirLandingPad(label=cleanup_block.label, cleanup=True)
+        landing_pad = MirLandingPad(
+            label=cleanup_block.label,
+            cleanup=True,
+            catches=[]
+            if parent_unwind_label is None
+            else [
+                MirCatchClause(
+                    type_name=None,
+                    type_id=None,
+                    target_label=cleanup_block.label,
+                )
+            ],
+        )
         landing_pad.result = MirVar(name=f"%{cleanup_block.label}_lp")
         self._current_func.locals.append(landing_pad.result)
         self._current_func.landing_blocks[cleanup_block.label] = landing_pad
@@ -244,16 +259,80 @@ class ExceptionRaiseDispatchMixin:
 
         saved_block = self._current_block
         self.activate_mir_block(cleanup_block)
+        caught_exception = None
+        if parent_unwind_label is not None:
+            caught_exception = self._current_func.new_var(
+                f"{cleanup_block.label}_exception"
+            )
+            caught_exception.type = HirUrefType()
+            cleanup_block.instructions.append(
+                MirBeginCatchInstr(
+                    landing_pad=landing_pad.result,
+                    dest=caught_exception,
+                )
+            )
         previous_cleanup_landing_state = self.set_zero_cost_cleanup_landing(True)
         try:
-            self._emit_cleanup_range(start, end)
+            if has_cleanup:
+                self._emit_cleanup_range(start, end)
         finally:
             _ = self.set_zero_cost_cleanup_landing(previous_cleanup_landing_state)
-        self._current_block.terminator = MirResumeTerminator(
-            landing_pad=landing_pad.result
-        )
+        if parent_unwind_label is not None and caught_exception is not None:
+            self._current_block.terminator = MirRethrowTerminator(
+                caught_exception=caught_exception,
+                unwind_label=parent_unwind_label,
+            )
+        else:
+            self._current_block.terminator = MirResumeTerminator(
+                landing_pad=landing_pad.result
+            )
         self.activate_mir_block(saved_block)
         return cleanup_block.label
+
+    def _zero_cost_cleanup_target(
+        self: ExceptionLoweringHost, current_index: int, fallback: int
+    ) -> tuple[str | None, int]:
+        """按正在析构的值选择仍然包围该值的异常区域。"""
+
+        catch_label = self._active_zero_cost_catch_cleanup_label()
+        if catch_label is not None:
+            region = self._zero_cost_catch_cleanup_stack[-1].region
+            if region.cleanup_start is None or region.cleanup_start <= current_index:
+                return catch_label, (
+                    fallback if region.cleanup_start is None else region.cleanup_start
+                )
+
+        regions = self._zero_cost_eh_region_stack
+        if self._current_block.zero_cost_finally_exception_consumed:
+            regions = regions[:-1]
+        for region in reversed(regions):
+            if region.cleanup_start is None or region.cleanup_start <= current_index:
+                return self._zero_cost_region_unwind_label(region), (
+                    fallback if region.cleanup_start is None else region.cleanup_start
+                )
+        return None, 0
+
+    def _active_zero_cost_cleanup_start(
+        self: ExceptionLoweringHost, fallback: int
+    ) -> int:
+        """返回异常传播至当前接收区域前应清理的最早局部值。"""
+
+        if self._active_zero_cost_catch_cleanup_label() is not None:
+            region = self._zero_cost_catch_cleanup_stack[-1].region
+        elif self._active_zero_cost_unwind_label() is None:
+            return 0
+        else:
+            region_index = (
+                -2 if self._current_block.zero_cost_finally_exception_consumed else -1
+            )
+            if len(self._zero_cost_eh_region_stack) < -region_index:
+                return fallback
+            region = self._zero_cost_eh_region_stack[region_index]
+        return (
+            fallback
+            if region.cleanup_start is None
+            else region.cleanup_start
+        )
 
     def _zero_cost_scope_cleanup_rethrow_unwind_label(
         self: ExceptionLoweringHost, parent_unwind_label: str | None
@@ -264,7 +343,7 @@ class ExceptionRaiseDispatchMixin:
             return None
         scope_stack = self._scope_stack
         cleanup_vars = self._cleanup_vars
-        start = scope_stack[-1] if scope_stack else 0
+        start = self._active_zero_cost_cleanup_start(scope_stack[-1] if scope_stack else 0)
         has_cleanup = self._cleanup_range_has_effect(start, len(cleanup_vars))
         if not has_cleanup:
             return parent_unwind_label
