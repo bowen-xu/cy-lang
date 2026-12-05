@@ -5283,3 +5283,7 @@ feature-import 与 ownership 门禁均通过；完整 unit 为 `4,607 passed / 2
 ### 2026-12-05 工厂示例的同名绑定复核
 
 `factory.cy` 中 `if` 分支先定义 `shape = Circle(size)` 并返回，后续又写入 `shape = Square(size)`。当前名称解析把它们视为同一个局部绑定，按首次推断类型拒绝 Square；语言文档禁止为同一存储自动合成 variant。隔离探针只将两个名字分别改为 `circle`、`square` 后返回 50，但这不足以确定提前返回分支是否应允许独立绑定；因此保留原例失败并标记语义待核实，不将它确定为编译器类型合并 bug。
+
+### 2026-12-05 class 容器字段的值边界与清理回归
+
+class 返回路径 `materialize_direct_value` 先加载结构体，再清理源对象；含 owned 容器字段时加载会保留浅拷贝指针，源对象 cleanup 后返回字段失效。局部复制、参数、赋值与嵌套 class 同样需要一致的递归 owned-field 复制和异常清理，不能只修改函数返回或放开 EH 白名单。新增待修复的独立回归覆盖局部复制、从函数返回与嵌套 class；当前均被 zero-cost EH 正确拒绝。此前函数退出 cleanup 修复又经引用、vref、class 赋值与作用域集成测试验证：746 项、4 个子测试通过；93 个已标记通过的示例在 LLJIT 和原生两种执行方式复测全部通过。
