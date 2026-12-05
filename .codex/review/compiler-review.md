@@ -5103,3 +5103,9 @@ feature-import 与 ownership 门禁均通过；完整 unit 为 `4,607 passed / 2
 新增 Facade、Bridge、Proxy、Chain of Responsibility、Command、Prototype 和 Observer。`facade.cy`、`bridge.cy`、`proxy.cy`、`chain_of_responsibility.cy`、`observer.cy` 分别返回 13、23、24、7、77，均通过编译、链接和 LLJIT 执行。Observer 的 interface 方法按设计补齐 `-> NoneType` 后通过。
 
 `command.cy` 中 `self.counter()` 对 `ref[Counter]` 字段解引用被误解析为方法，报 `IncrementCommand has no method counter`，记录为 BUG-PAT-003；`prototype.cy` 返回含列表字段的 class value 时被 zero-cost EH 拒绝为 `unsupported_return_type`，记录为 BUG-PAT-004。失败程序保留原始写法，未修改编译器。
+
+### 2026-12-05 示例覆盖路线图第四批图、排序与数论算法
+
+新增 Bellman-Ford、Prim、二分图判定、归并排序、计数排序、模快速幂和素因数分解。`prim.cy`、`merge_sort.cy`、`counting_sort.cy` 分别返回 4、12345、11234，编译、链接和 LLJIT 通过。
+
+`bellman_ford.cy` 复现循环局部变量的 LLVM dominance 错误（BUG-ALG-007）；`bipartite.cy` 复现 `Undefined generic class: queue`（BUG-ALG-004）；`prime_factors.cy` 以信号 11 退出，复现变量除数路径段错误（BUG-ALG-001）。`modular_power.cy` 持续占用 CPU 超过 46 秒后中止；独立的函数参数循环 `while value > 0: value = value // 2` 在 5 秒内不退出，而等价局部变量版本返回 4，记录 BUG-ALG-009。失败例子保留原样，未修改编译器。

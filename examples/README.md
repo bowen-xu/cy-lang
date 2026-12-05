@@ -41,6 +41,13 @@
 | `algorithms/activity_selection.cy` | 活动选择贪心算法 | 通过，返回 4 |
 | `algorithms/subset_sum.cy` | 子集和回溯 | 通过，返回 1 |
 | `algorithms/n_queens.cy` | N 皇后回溯 | 通过，返回 1 |
+| `algorithms/bellman_ford.cy` | Bellman-Ford 负权最短路 | 发现 LLVM IR dominance 错误，保留为 bug 复现 |
+| `algorithms/prim.cy` | Prim 最小生成树 | 通过，返回 4 |
+| `algorithms/bipartite.cy` | 二分图染色 | 发现队列列表路径诊断错误，保留为 bug 复现 |
+| `algorithms/merge_sort.cy` | 归并排序 | 通过，返回 12345 |
+| `algorithms/counting_sort.cy` | 计数排序 | 通过，返回 11234 |
+| `algorithms/modular_power.cy` | 模快速幂 | 运行超时，保留为 bug 复现 |
+| `algorithms/prime_factors.cy` | 素因数分解 | 变量除数路径触发段错误，保留为 bug 复现 |
 
 ### 设计模式
 

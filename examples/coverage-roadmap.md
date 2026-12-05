@@ -4,8 +4,8 @@
 
 ## 当前基线
 
-- 当前验证集：`examples/algorithms/` 与 `examples/patterns/` 共 45 个示例。
-- 最近一次全量运行：32 个通过，13 个暴露编译器或运行时边界问题。
+- 当前验证集：`examples/algorithms/` 与 `examples/patterns/` 共 52 个示例。
+- 最近一次全量运行：35 个通过，17 个暴露编译器或运行时边界问题。
 - 运行命令：`conda run -n cylang python -m cyc.main run <file.cy>`。
 - 每个通过示例还应在合适阶段补充 `build` 路径验证；当前清单中的“通过”首先指 JIT 编译、链接和执行通过。
 
@@ -16,9 +16,9 @@
 - `被 bug 阻塞`：示例写法符合当前文档，失败原因已经判断为编译器/运行时问题。
 - `可作为参考`：已有通过示例，但仍可补充边界输入或其他后端验证。
 
-## P0：先处理已有 bug，再扩大容器和控制流覆盖
+## P0：记录已有 bug，并在后续修复后重跑
 
-这些问题会影响后续大量算法示例，优先保留原始复现并修复编译器后重跑：
+这些问题会影响后续大量算法示例。当前任务只保留原始复现、记录证据并继续独立示例；编译器修复由后续单独任务处理：
 
 | 编号 | 复现示例 | 问题 | 处理要求 |
 | --- | --- | --- | --- |
@@ -30,12 +30,27 @@
 | BUG-ALG-006 | `examples/algorithms/union_find.cy` | class 内部列表状态触发 `unsupported zero-cost exception boundary` | 检查 class method 的容器访问 effect 和 zero-cost EH contract |
 | BUG-ALG-007 | `examples/algorithms/lcs.cy` | 嵌套列表 DP 生成不满足 LLVM dominance 的 alloca/load/store | 检查循环 block 中局部变量地址的 placement 和 CFG 支配关系 |
 | BUG-ALG-008 | `examples/algorithms/edit_distance.cy` | 编辑距离的嵌套列表 DP 复现 `Instruction does not dominate all uses` | 与 BUG-ALG-007 合并修复局部地址和循环 CFG 生成 |
+| BUG-ALG-009 | `examples/algorithms/modular_power.cy` | 运行超过 46 秒仍占用 CPU；循环中重新赋值函数参数的简化例子 5 秒内不退出 | 对比等价局部变量循环，检查参数存储和循环回边；模运算仍需单独验证 |
 | BUG-PAT-001 | `examples/patterns/factory.cy` | 互斥分支中不同 class 绑定同名局部变量时错误报告 `Cannot assign Square to Circle` | 修复分支 flow state 的类型合并或明确诊断限制 |
 | BUG-PAT-002 | `examples/patterns/repository.cy` | class 中动态字典访问被拒绝为 `unsupported zero-cost exception boundary` | 明确 dict lookup 的异常 effect，并接入 zero-cost EH lowering |
 | BUG-PAT-003 | `examples/patterns/command.cy` | `self.counter()` 对 `ref[Counter]` 字段解引用时误报 `IncrementCommand has no method counter` | 检查引用字段的显式解引用与方法调用解析边界 |
 | BUG-PAT-004 | `examples/patterns/prototype.cy` | 返回包含 `list[int64]` 字段的 class value 被拒绝为 `unsupported_return_type` | 确认 class 返回的 zero-cost EH 支持边界和 copy/cleanup |
 
-修复后必须重新运行原示例，并补充负面测试，证明修复没有把异常、ownership 或容器 cleanup 推回旧 fallback。
+后续修复后应重新运行原示例，并补充负面测试，证明修复没有把异常、ownership 或容器 cleanup 推回旧 fallback。
+
+BUG-ALG-009 的独立最小复现如下；预期 `steps(10)` 返回 4，实际运行 5 秒未结束。同样的循环若把 `value = 10` 放在 `main` 的局部变量中，则返回 4。
+
+```cy
+def steps(value: int64) -> int64:
+    count = 0
+    while value > 0:
+        value = value // 2
+        count = count + 1
+    return count
+
+def main() -> int64:
+    return steps(10)
+```
 
 ## 算法示例
 
@@ -46,13 +61,13 @@
 | 被 bug 阻塞 | 二分查找 | 已有 `binary_search.cy`，等待 BUG-ALG-002 |
 | 被 bug 阻塞 | 插入排序 | 已有 `insertion_sort.cy`，等待 BUG-ALG-003 |
 | 被 bug 阻塞 | 快速排序 | 已有 `quick_sort.cy`，等待 BUG-ALG-005；仍需覆盖重复值和空列表 |
-| 待新增 | 归并排序 | 递归、临时列表、稳定性 |
+| 可作为参考 | 归并排序 | `merge_sort.cy` 返回 12345；仍需重复值、空列表和稳定性验证 |
 | 待新增 | 堆排序 | 堆下沉和原地排序 |
-| 待新增 | 计数排序 | 非负整数范围和计数数组 |
+| 可作为参考 | 计数排序 | `counting_sort.cy` 返回 11234；仍需空列表和范围边界 |
 | 待新增 | 基数排序 | 多轮稳定分配；若字符串/数组能力不足，记录语言限制 |
 | 可作为参考 | 线性查找 | 已有 `linear_search.cy` |
-| 待新增 | 模快速幂 | 大整数乘法、奇偶位分解 |
-| 待新增 | 素因数分解 | 与已有筛法结合 |
+| 被 bug 阻塞 | 模快速幂 | 已有 `modular_power.cy`，等待 BUG-ALG-009 |
+| 被 bug 阻塞 | 素因数分解 | 已有 `prime_factors.cy`，复现 BUG-ALG-001 的变量除数段错误 |
 
 ### P1：图算法
 
@@ -60,12 +75,12 @@
 | --- | --- | --- |
 | 可作为参考 | DFS | `dfs.cy` 递归版返回 4；仍需显式栈版 |
 | 可作为参考 | Dijkstra | `dijkstra.cy` 邻接矩阵版返回 4；仍可补优先队列版 |
-| 待新增 | Bellman-Ford | 负权边和负环诊断 |
+| 被 bug 阻塞 | Bellman-Ford | 已有 `bellman_ford.cy`，复现 BUG-ALG-007 的 LLVM dominance 错误 |
 | 被 bug 阻塞 | 拓扑排序 | 已有 `topological_sort.cy`，等待 BUG-ALG-004；仍需环检测 |
-| 待新增 | Prim 最小生成树 | 邻接矩阵版先行 |
+| 可作为参考 | Prim 最小生成树 | `prim.cy` 邻接矩阵版返回 4 |
 | 待新增 | Kruskal 最小生成树 | 需要并查集 |
 | 待新增 | 强连通分量 | Kosaraju 或 Tarjan |
-| 待新增 | 二分图判定 | BFS/DFS 染色 |
+| 被 bug 阻塞 | 二分图判定 | 已有 `bipartite.cy`，复现 BUG-ALG-004 的队列诊断 |
 | 被 bug 阻塞 | BFS | 已有 `graph_bfs.cy`，等待 BUG-ALG-004 |
 | 可作为参考 | 全源最短路 | 已有 `floyd_warshall.cy` |
 
