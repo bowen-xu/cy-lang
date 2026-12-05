@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from abc import ABC
+from collections.abc import Callable
 from typing import TYPE_CHECKING, override
 
 __all__: list[str] = ["ExpressionBinaryAndOperatorCallLoweringMixin"]
@@ -11,11 +12,14 @@ from cyc.hir.nodes import (
     HirBinOp,
     HirExpression,
     HirFunction,
+    HirIsinstance,
     HirListType,
+    HirLiteral,
     HirPrimitiveType,
     HirRefType,
     HirTypeExpr,
     HirTypeObjectType,
+    HirUnaryOp,
 )
 from cyc.mir.callable_storage_abi import (
     CallableStorageAbi,
@@ -42,6 +46,42 @@ else:
 
     class _ExpressionBinaryAndOperatorCallHost:
         """运行时空基类；静态检查阶段由完整宿主契约替代。"""
+
+
+def _static_short_circuit_value(
+    expression: HirExpression,
+    *,
+    resolved_isinstance_value: Callable[[HirExpression], bool | None],
+) -> bool | None:
+    """只证明与运行时数值精度无关的布尔条件。"""
+    if isinstance(expression, HirLiteral) and isinstance(expression.value, bool):
+        return expression.value
+    if isinstance(expression, HirIsinstance):
+        if expression.exception_reflection_kind is not None:
+            return None
+        return resolved_isinstance_value(expression)
+    if isinstance(expression, HirUnaryOp) and expression.op == "not":
+        value = _static_short_circuit_value(
+            expression.operand, resolved_isinstance_value=resolved_isinstance_value
+        )
+        return None if value is None else not value
+    if (
+        isinstance(expression, HirBinOp)
+        and expression.resolved_operator_function is None
+        and expression.op in ("and", "or")
+    ):
+        left = _static_short_circuit_value(
+            expression.left, resolved_isinstance_value=resolved_isinstance_value
+        )
+        if expression.op == "and" and left is False:
+            return False
+        if expression.op == "or" and left is True:
+            return True
+        if left is not None:
+            return _static_short_circuit_value(
+                expression.right, resolved_isinstance_value=resolved_isinstance_value
+            )
+    return None
 
 
 class ExpressionBinaryAndOperatorCallLoweringMixin(
@@ -199,8 +239,17 @@ class ExpressionBinaryAndOperatorCallLoweringMixin(
         """按左操作数决定右操作数是否参与求值。"""
 
         function = self._current_func
+        static_left = _static_short_circuit_value(
+            expr.left, resolved_isinstance_value=self._static_condition_bool
+        )
         left, _ = self._lower_expr(expr.left)
         condition = self._ensure_i1(left)
+        if (expr.op == "and" and static_left is False) or (
+            expr.op == "or" and static_left is True
+        ):
+            # 左值已求值；静态短路路径不会构造或清理右侧对象。
+            condition.type = expr.resolved_type
+            return condition, expr.resolved_type
         result_slot = function.new_var("logical_result_slot")
         result_slot.type = expr.resolved_type
         entry = function.entry_block or self._current_block
