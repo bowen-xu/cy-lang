@@ -48,6 +48,20 @@ __all__: list[str] = [
 ]
 
 
+def _allocate_local_storage(host: FunctionLoweringHost, allocation: MirVar) -> None:
+    """在函数入口分配局部槽，初始化与清理仍留在原控制流位置。"""
+    function = host._current_func
+    function.locals.append(allocation)
+    entry = function.entry_block or host._current_block
+    insert_at = 0
+    while insert_at < len(entry.instructions):
+        instruction = entry.instructions[insert_at]
+        if not isinstance(instruction, MirInstr) or instruction.opcode != Opcode.ALLOCA:
+            break
+        insert_at += 1
+    entry.instructions.insert(insert_at, MirInstr(opcode=Opcode.ALLOCA, dest=allocation))
+
+
 class VariableLoweringMixin(FunctionLoweringHost):
     """Lower variable declarations and constructor-backed locals."""
 
@@ -58,7 +72,6 @@ class VariableLoweringMixin(FunctionLoweringHost):
         VariableLoweringMixin._lower_var_decl(host, decl)
 
     def _lower_var_decl(self: FunctionLoweringHost, decl: HirVarDecl) -> None:
-        mf = self._current_func
         if self._lower_var_redefinition(decl):
             return
 
@@ -159,13 +172,7 @@ class VariableLoweringMixin(FunctionLoweringHost):
                 and self._callable_target_can_use_clean_abi(callable_target)
             ):
                 alloc_var.callable_abi = "clean"
-        mf.locals.append(alloc_var)
-        self._current_block.instructions.append(
-            MirInstr(
-                opcode=Opcode.ALLOCA,
-                dest=alloc_var,
-            )
-        )
+        _allocate_local_storage(self, alloc_var)
         self._var_map[decl.name] = alloc_var
 
         if decl.initializer and self._is_dict_view_type(
@@ -493,10 +500,7 @@ class VariableLoweringMixin(FunctionLoweringHost):
             and self._callable_target_can_use_clean_abi(target)
         ):
             alloc_var.callable_abi = "clean"
-        self._current_func.locals.append(alloc_var)
-        self._current_block.instructions.append(
-            MirInstr(opcode=Opcode.ALLOCA, dest=alloc_var)
-        )
+        _allocate_local_storage(self, alloc_var)
         self._var_map[decl.name] = alloc_var
 
         value = self._current_func.new_var("function_ptr")
@@ -563,7 +567,6 @@ class VariableLoweringMixin(FunctionLoweringHost):
         self: FunctionLoweringHost, decl: HirVarDecl, call: HirCall
     ) -> None:
         """Lower a constructor call: p = Point(args)."""
-        mf = self._current_func
         ctor_class = self._constructor_class_for_call(call)
         class_name = (
             ctor_class.name
@@ -572,13 +575,7 @@ class VariableLoweringMixin(FunctionLoweringHost):
         )
 
         alloc_var = MirVar(name=f"%{decl.name}_addr", type_hint=class_name)
-        mf.locals.append(alloc_var)
-        self._current_block.instructions.append(
-            MirInstr(
-                opcode=Opcode.ALLOCA,
-                dest=alloc_var,
-            )
-        )
+        _allocate_local_storage(self, alloc_var)
         self._var_map[decl.name] = alloc_var
 
         ctor = self._resolved_constructor_for_call(call)

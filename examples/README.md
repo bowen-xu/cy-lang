@@ -32,16 +32,16 @@
 | `algorithms/quick_sort.cy` | 原地快速排序 | 发现 LLVM codegen 的临时变量丢失，保留为 bug 复现 |
 | `algorithms/dfs.cy` | 递归深度优先搜索 | 通过，使用 `ref[list[bool]]` 共享 visited，返回 4 |
 | `algorithms/dijkstra.cy` | 邻接矩阵 Dijkstra | 通过，返回 4 |
-| `algorithms/topological_sort.cy` | Kahn 拓扑排序 | 名称解析修复后出现 LLVM dominance 错误 |
+| `algorithms/topological_sort.cy` | Kahn 拓扑排序 | 通过，返回 4 |
 | `algorithms/union_find.cy` | 并查集 | 发现 class 列表状态触发 zero-cost EH 边界拒绝，保留为 bug 复现 |
-| `algorithms/lcs.cy` | 最长公共子序列 | 发现 LLVM IR dominance 错误，保留为 bug 复现 |
+| `algorithms/lcs.cy` | 最长公共子序列 | 通过，返回 3 |
 | `algorithms/lis.cy` | 最长递增子序列 | 通过，返回 4 |
 | `algorithms/rod_cutting.cy` | 钢条切割动态规划 | 通过，返回 22 |
-| `algorithms/edit_distance.cy` | 编辑距离动态规划 | 发现 LLVM IR dominance 错误，保留为 bug 复现 |
+| `algorithms/edit_distance.cy` | 编辑距离动态规划 | 通过，返回 2 |
 | `algorithms/activity_selection.cy` | 活动选择贪心算法 | 通过，返回 4 |
 | `algorithms/subset_sum.cy` | 子集和回溯 | 通过，返回 1 |
 | `algorithms/n_queens.cy` | N 皇后回溯 | 通过，返回 1 |
-| `algorithms/bellman_ford.cy` | Bellman-Ford 负权最短路 | 发现 LLVM IR dominance 错误，保留为 bug 复现 |
+| `algorithms/bellman_ford.cy` | Bellman-Ford 负权最短路 | 通过，返回 5 |
 | `algorithms/prim.cy` | Prim 最小生成树 | 通过，返回 4 |
 | `algorithms/bipartite.cy` | 二分图染色 | 通过，返回 1 |
 | `algorithms/merge_sort.cy` | 归并排序 | 通过，返回 12345 |
@@ -70,8 +70,8 @@
 | `algorithms/segment_intersection_edges.cy` | 共线与端点相交边界 | 通过，返回 1 |
 | `algorithms/quick_sort_ref.cy` | 引用语义快速排序及空/重复值 | 临时变量的 LLVM codegen 失败，保留为 bug 复现 |
 | `algorithms/dijkstra_priority_queue.cy` | 优先队列 Dijkstra | 队列 class 触发 EH 边界拒绝 |
-| `algorithms/topological_cycle.cy` | 拓扑排序环检测 | 名称解析修复后出现 LLVM dominance 错误 |
-| `algorithms/edit_distance_string.cy` | 字节串编辑距离 | LLVM IR dominance 错误，保留为 bug 复现 |
+| `algorithms/topological_cycle.cy` | 拓扑排序环检测 | 通过，返回 1 |
+| `algorithms/edit_distance_string.cy` | 字节串编辑距离 | 通过，返回 3 |
 | `algorithms/huffman_tree.cy` | Huffman 编码树与码字输出 | 名称解析修复后出现递归深度错误 |
 | `algorithms/sudoku9.cy` | 9×9 Sudoku 求解和完整解验证 | 通过，返回 1 |
 

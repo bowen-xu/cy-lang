@@ -5,11 +5,11 @@
 ## 当前基线
 
 - 当前验证集：`examples/algorithms/`、`examples/data_structures/` 与 `examples/patterns/` 共 120 个示例。
-- 当前状态：78 个通过，41 个暴露编译器或运行时边界问题，1 个为无规范预期的观察项。
+- 当前状态：84 个通过，35 个暴露编译器或运行时边界问题，1 个为无规范预期的观察项。
 - 运行命令：`conda run -n cylang python -m cyc.main run <file.cy>`。
-- 当前 78 个通过示例均已验证原生 `build` 和可执行文件退出码；大于 255 的返回值按进程退出码低 8 位比较。
+- 当前 84 个通过示例均已验证原生 `build` 和可执行文件退出码；大于 255 的返回值按进程退出码低 8 位比较。
 
-清单中的具体算法、数据结构和模式均已有独立示例或观察程序。41 个失败/超时示例保留为实现问题或受控边界复现；迭代器修改语义和并发模型仍需语言设计，不能把当前观察当成稳定保证。编译器修复及复测在独立的根因修复计划中持续记录。
+清单中的具体算法、数据结构和模式均已有独立示例或观察程序。35 个失败/超时示例保留为实现问题或受控边界复现；迭代器修改语义和并发模型仍需语言设计，不能把当前观察当成稳定保证。编译器修复及复测在独立的根因修复计划中持续记录。
 
 状态含义：
 
@@ -29,11 +29,11 @@
 | BUG-ALG-001 | `examples/algorithms/gcd.cy`、`prime_factors.cy` | 已修复：参数重新赋值后读取旧入口值，可能使除数最终为零 | 参数读取改为消费当前局部存储；LLJIT 和原生程序分别返回 6、2237 |
 | BUG-ALG-002 | `examples/algorithms/binary_search.cy` | 已修复：循环体丢弃名称解析后的替换语句，将下标表达式误作类型别名 | 在 `while` 和 `match` 块保留解析替换；示例返回 3 |
 | BUG-ALG-003 | `examples/algorithms/insertion_sort.cy` 及下方缩减片段 | 原文件的列表名称诊断已修复，现与缩减片段一样运行时 abort | 检查短路、lvalue、容器写入及异常边界 |
-| BUG-ALG-004 | `examples/algorithms/graph_bfs.cy` 等 | 原列表名称诊断与 BUG-ALG-002 同根并已修复；部分示例暴露后续错误 | BFS、二分图、迭代 DFS、强连通分量通过；拓扑排序和 Huffman 树继续排查 |
+| BUG-ALG-004 | `examples/algorithms/graph_bfs.cy` 等 | 原列表名称诊断与 BUG-ALG-002 同根并已修复；部分示例暴露后续错误 | BFS、二分图、迭代 DFS、强连通分量和拓扑排序通过；Huffman 树继续排查 |
 | BUG-ALG-005 | `examples/algorithms/quick_sort.cy` | 列表交换的 LLVM codegen 报 `Unknown variable during LLVM codegen: %temporary_addr` | 检查临时变量地址的 MIR/LLVM 映射和分支生命周期 |
 | BUG-ALG-006 | `examples/algorithms/union_find.cy` | class 内部列表状态触发 `unsupported zero-cost exception boundary` | 检查 class method 的容器访问 effect 和 zero-cost EH contract |
-| BUG-ALG-007 | `examples/algorithms/lcs.cy` | 嵌套列表 DP 生成不满足 LLVM dominance 的 alloca/load/store | 检查循环 block 中局部变量地址的 placement 和 CFG 支配关系 |
-| BUG-ALG-008 | `examples/algorithms/edit_distance.cy` | 编辑距离的嵌套列表 DP 复现 `Instruction does not dominate all uses` | 与 BUG-ALG-007 合并修复局部地址和循环 CFG 生成 |
+| BUG-ALG-007 | `examples/algorithms/lcs.cy`、`bellman_ford.cy` | 已修复：循环中分配的局部槽被循环后访问，地址不满足支配关系 | 在函数入口分配局部槽，原位置执行初始化与清理；示例分别返回 3、5 |
+| BUG-ALG-008 | `examples/algorithms/edit_distance.cy`、`edit_distance_string.cy` | 已修复：与 BUG-ALG-007 共用局部槽支配关系根因 | 原示例分别返回 2、3 |
 | BUG-ALG-009 | `examples/algorithms/modular_power.cy` | 已修复：循环读取重新赋值前的参数入口值，导致不退出 | 与 BUG-ALG-001 同根；LLJIT 和原生程序返回 24，参数循环回归测试通过 |
 | BUG-ALG-010 | `examples/algorithms/rabin_karp.cy`、`run_length_encoding.cy`、`huffman_cost.cy`、`convex_hull.cy` | `and`/`or` 的右侧在应短路时仍执行，导致越界 abort | 检查布尔表达式 lowering 的短路 CFG 与有副作用或 trap 的右操作数 |
 | BUG-ALG-011 | `examples/algorithms/radix_sort.cy` | 嵌套下标赋值 `output[counts[digit]]` 报 `not a generic class form or expression subscript` | 检查嵌套 subscript 的语义解析和赋值目标 lowering |
@@ -111,8 +111,8 @@ BUG-ALG-010 的独立最小复现：`text = "a"; index = 1; if index < len(text)
 | --- | --- | --- |
 | 可作为参考 | DFS | `dfs.cy` 与 `dfs_iterative.cy` 均返回 4 |
 | 可作为参考 | Dijkstra | `dijkstra.cy` 邻接矩阵版返回 4；优先队列版 `dijkstra_priority_queue.cy` 复现 BUG-DS-001 |
-| 被 bug 阻塞 | Bellman-Ford | 已有 `bellman_ford.cy`，复现 BUG-ALG-007 的 LLVM dominance 错误 |
-| 被 bug 阻塞 | 拓扑排序 | `topological_sort.cy` 和 `topological_cycle.cy` 名称解析修复后均报 LLVM dominance 错误 |
+| 可作为参考 | Bellman-Ford | `bellman_ford.cy` 返回 5；BUG-ALG-007 已修复 |
+| 可作为参考 | 拓扑排序 | `topological_sort.cy` 和 `topological_cycle.cy` 分别返回 4、1 |
 | 可作为参考 | Prim 最小生成树 | `prim.cy` 邻接矩阵版返回 4 |
 | 可作为参考 | Kruskal 最小生成树 | `kruskal.cy` 使用预排序边，返回 4 |
 | 可作为参考 | 强连通分量 | `strong_components.cy` 返回 2 |
@@ -124,8 +124,8 @@ BUG-ALG-010 的独立最小复现：`text = "a"; index = 1; if index < len(text)
 
 | 状态 | 示例 | 备注 |
 | --- | --- | --- |
-| 被 bug 阻塞 | LCS 最长公共子序列 | 已有 `lcs.cy`，等待 BUG-ALG-007 |
-| 被 bug 阻塞 | 编辑距离 | 整数序列 `edit_distance.cy` 和字节串 `edit_distance_string.cy` 均等待 BUG-ALG-008 |
+| 可作为参考 | LCS 最长公共子序列 | `lcs.cy` 返回 3 |
+| 可作为参考 | 编辑距离 | `edit_distance.cy` 和 `edit_distance_string.cy` 分别返回 2、3 |
 | 可作为参考 | LIS 最长递增子序列 | 已有 `lis.cy`，返回 4 |
 | 可作为参考 | 矩阵链乘 | `matrix_chain.cy` 返回 18000 |
 | 可作为参考 | 钢条切割 | 已有 `rod_cutting.cy`，返回 22 |
