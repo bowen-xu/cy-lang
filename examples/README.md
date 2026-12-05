@@ -108,3 +108,4 @@
 - `PASS` 表示编译、链接和 LLJIT 执行完成。
 - `BUG` 表示示例本身符合当前语言文档的写法，但编译器出现崩溃、错误诊断或错误的类型推断。
 - 新增一批示例后，应逐文件运行 `conda run -n cylang python -m cyc.main run <file>`，并把结果写回本页和 `.codex/review/compiler-review.md`。
+- 运行 `conda run -n cylang python tools/verify_example_results.py`，核对索引完整性和所有标记通过示例的预期返回值；已知问题示例会列入跳过数量。

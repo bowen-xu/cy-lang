@@ -190,3 +190,4 @@ BUG-ALG-010 的独立最小复现：`text = "a"; index = 1; if index < len(text)
 4. 失败时保留最小自然写法，记录完整命令、错误输出和判断依据；不通过改写示例绕开编译器问题。
 5. 涉及容器、class、引用、variant、异常或动态派发时，同时检查 copy/destroy/assignment/return/cleanup 路径。
 6. 完成一批后同步更新本清单、[`examples/README.md`](README.md) 和 [`compiler-review.md`](../.codex/review/compiler-review.md)。
+7. 运行 `conda run -n cylang python tools/verify_example_results.py`，核对索引完整性和已通过示例的预期返回值；已知问题仍单独记录与复现。

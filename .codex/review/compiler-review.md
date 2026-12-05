@@ -5139,3 +5139,7 @@ feature-import 与 ownership 门禁均通过；完整 unit 为 `4,607 passed / 2
 逐项比较 README 中 47 个通过示例的预期返回值与 LLJIT 输出，发现此前 3 条记录不准确：`prefix_sum.cy` 的计算结果为 2740 而非 2468；`floyd_warshall.cy` 原本按值传入列表，实际返回 10 而非预期 4；`template_method.cy` 原本通过普通 class 调用 hooks，实际返回 18 而非预期 28。
 
 依据已文档化的值语义和 `vref` 动态派发，Floyd–Warshall 改为显式 `ref` 更新调用方矩阵；Template Method 的 renderer 通过 `vref[Report]` 调用 hooks。两者现在分别返回 4、28；前缀和仅修正索引预期，不改算法。`insertion_sort.cy` 和 `quick_sort.cy` 也使用值参数，但当前先保留为编译器失败复现，并在路线图记录后续需使用显式引用验证调用方原地排序。此前批次中关于 Floyd、Template Method 和前缀和的结果描述以本条为准。
+
+### 2026-12-05 示例结果验证入口
+
+新增 `tools/verify_example_results.py`：检查算法、数据结构和模式目录与 README 索引一一对应，并逐个运行标记通过的示例，比较 LLJIT 返回值；已知问题示例只计入跳过数量。当前检查 47 个通过样例，0 个结果不符，27 个已知问题样例跳过。索引缺少预期值和实际结果不匹配的负面检查均能被检测。目标 Ruff、BasedPyright 和 compileall 通过。
