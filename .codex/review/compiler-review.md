@@ -5143,3 +5143,9 @@ feature-import 与 ownership 门禁均通过；完整 unit 为 `4,607 passed / 2
 ### 2026-12-05 示例结果验证入口
 
 新增 `tools/verify_example_results.py`：检查算法、数据结构和模式目录与 README 索引一一对应，并逐个运行标记通过的示例，比较 LLJIT 返回值；已知问题示例只计入跳过数量。当前检查 47 个通过样例，0 个结果不符，27 个已知问题样例跳过。索引缺少预期值和实际结果不匹配的负面检查均能被检测。目标 Ruff、BasedPyright 和 compileall 通过。
+
+### 2026-12-05 示例覆盖路线图第九批高级算法
+
+新增堆排序、基数排序、Kruskal、强连通分量、矩阵链乘、排列生成和 Huffman 合并成本。`heap_sort.cy`、`kruskal.cy`、`matrix_chain.cy`、`permutations.cy` 分别返回 12345、4、18000、61332，通过编译、链接和 LLJIT。
+
+`radix_sort.cy` 的 `output[counts[digit]]` 赋值报 `not a generic class form or expression subscript`，记录 BUG-ALG-011；`strong_components.cy` 报 `Undefined generic class: order`，与 BUG-ALG-004 同类；`huffman_cost.cy` 以 abort 退出，独立 `first == -1 or values[first] > 0` 复现右侧在应短路时执行越界，扩展 BUG-ALG-010。失败程序保留原样，没有修改编译器。
