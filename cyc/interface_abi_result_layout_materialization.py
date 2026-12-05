@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from cyc.interface_abi_contract import (
     InterfaceAbiManifestCollection,
     MergedTypeObjectResultLayout,
@@ -53,6 +55,7 @@ def materialize_linked_type_object_result_layout_index(
     *,
     main_collection: InterfaceAbiManifestCollection,
     linkable_collection: InterfaceAbiManifestCollection,
+    dependency_drop_exports: dict[tuple[int, str], tuple[str, ...]] | None = None,
 ) -> str:
     """把依赖模块的 result layout 合并到主模块 lookup index。
 
@@ -64,6 +67,7 @@ def materialize_linked_type_object_result_layout_index(
         main_ir: 待改写的主模块 LLVM IR。
         main_collection: 主模块已有的 interface ABI 视图。
         linkable_collection: 将参与最终链接的模块 interface ABI 视图。
+        dependency_drop_exports: 按 actual type 和原始符号索引的 provider 符号。
 
     Returns:
         已扩展 result layout lookup index 的 LLVM IR。
@@ -86,7 +90,20 @@ def materialize_linked_type_object_result_layout_index(
         materialized_symbol = _materialized_result_layout_symbol(layout.actual_type_id)
         layout_symbols.append(materialized_symbol)
         if _global_definition_match(main_ir, materialized_symbol) is None:
-            cloned_layouts.append(layout)
+            drop = layout.drop_helper_symbol
+            aliases = (
+                (dependency_drop_exports or {}).get((layout.actual_type_id, drop), ())
+                if drop
+                else ()
+            )
+            if len(aliases) > 1:
+                raise ValueError(
+                    "ambiguous dependency result-drop providers for actual type id "
+                    + str(layout.actual_type_id)
+                )
+            cloned_layouts.append(
+                replace(layout, drop_helper_symbol=aliases[0]) if aliases else layout
+            )
 
     if not layout_symbols:
         return main_ir

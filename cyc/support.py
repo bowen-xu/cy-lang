@@ -23,6 +23,7 @@ from cyc.build_backend import (
 )
 from cyc.compiler import compile_file
 from cyc.interface_abi import (
+    TypeObjectResultLayoutDescriptor,
     collect_interface_abi_manifests,
     materialize_linked_type_object_constructor_tables,
     materialize_linked_type_object_result_layout_index,
@@ -162,6 +163,64 @@ class _SupportLLJIT(Protocol):
         ...
 
 
+def _dependency_result_drop_exports(
+    ir_modules: list[str],
+) -> dict[tuple[int, str], tuple[str, ...]]:
+    """读取 provider 符号；旧的外部 canonical 符号继续优先。"""
+    import re
+
+    result: dict[tuple[int, str], set[str]] = {}
+    externally_available: set[tuple[int, str]] = set()
+    pattern = re.compile(
+        r'(?m)^define\s+(?P<linkage>[^@\n]*?)void\s+@"?(?P<alias>__cy_dependency_drop_'
+        + r'[0-9a-f]{64}_(?P<type_id>[0-9a-f]{16}))"?\s*\('
+    )
+    for ir in ir_modules:
+        layouts = collect_interface_abi_manifests([ir]).result_layout_headers
+        by_id: dict[int, TypeObjectResultLayoutDescriptor] = {}
+        normalized_collisions: set[int] = set()
+        for layout in layouts:
+            if layout.drop_helper_symbol is None:
+                continue
+            actual = layout.actual_type_id
+            normalized = actual & ((1 << 64) - 1)
+            previous = by_id.get(normalized)
+            if previous is not None and previous.actual_type_id != actual:
+                normalized_collisions.add(normalized)
+            by_id[normalized] = layout
+        for layout in layouts:
+            drop = layout.drop_helper_symbol
+            if drop is None:
+                continue
+            symbol = re.escape(drop)
+            definition = re.search(
+                rf'(?m)^(?:declare|define)\s+(?P<linkage>[^@\n]*)@(?:"{symbol}"|{symbol})\s*\(',
+                ir,
+            )
+            if definition and not re.search(
+                r"\b(?:internal|private|available_externally)\b",
+                definition.group("linkage"),
+            ):
+                externally_available.add((layout.actual_type_id, drop))
+        for match in pattern.finditer(ir):
+            if re.search(
+                r"\b(?:internal|private|available_externally)\b", match.group("linkage")
+            ):
+                continue
+            normalized = int(match.group("type_id"), 16)
+            if normalized in normalized_collisions:
+                raise ValueError("conflicting signed representations of actual type id")
+            layout = by_id.get(normalized)
+            if layout is None or layout.drop_helper_symbol is None:
+                raise ValueError("invalid dependency result-drop export")
+            key = (layout.actual_type_id, layout.drop_helper_symbol)
+            result.setdefault(key, set()).add(match.group("alias"))
+    # 可用的旧式符号保持既有分派，避免混合 sidecar 改变既有行为。
+    for key in externally_available:
+        _ = result.pop(key, None)
+    return {key: tuple(sorted(aliases)) for key, aliases in result.items()}
+
+
 def link_support_into_module(
     main_ir: str,
     *,
@@ -244,6 +303,9 @@ def link_support_into_module(
                 materialized_main_ir,
                 main_collection=main_interface_abi,
                 linkable_collection=linkable_interface_abi,
+                dependency_drop_exports=_dependency_result_drop_exports(
+                    [*dependency_irs, *materialization_abi_irs]
+                ),
             )
             materialized_main_ir = materialize_linked_type_object_constructor_tables(
                 materialized_main_ir,

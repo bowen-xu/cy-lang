@@ -155,6 +155,7 @@ def materialize_linked_type_object_result_layout_index(
     *,
     main_collection: InterfaceAbiManifestCollection,
     linkable_collection: InterfaceAbiManifestCollection,
+    dependency_drop_exports: dict[tuple[int, str], tuple[str, ...]] | None = None,
 ) -> str:
     """在主模块中物化链接后的 result layout index。
 
@@ -162,6 +163,7 @@ def materialize_linked_type_object_result_layout_index(
         main_ir: 待改写的主模块 LLVM IR。
         main_collection: 主模块自身的 interface ABI 视图。
         linkable_collection: 可链接模块的合并 interface ABI 视图。
+        dependency_drop_exports: 按 actual type 和原始符号索引的 provider 符号。
 
     Returns:
         已改写 result layout index 的 LLVM IR。
@@ -171,6 +173,7 @@ def materialize_linked_type_object_result_layout_index(
         main_ir,
         main_collection=main_collection,
         linkable_collection=linkable_collection,
+        dependency_drop_exports=dependency_drop_exports,
     )
 
 

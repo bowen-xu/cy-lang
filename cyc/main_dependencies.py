@@ -143,6 +143,9 @@ def _dependency_source_artifacts(
             dependency_ir,
             extra_exported_symbols=extra_exports,
         )
+        dependency_ir = _add_dependency_result_drop_exports(
+            dependency_ir, provider_key=abs_path
+        )
         digest = hashlib.sha256()
         digest.update(abs_path.encode("utf-8"))
         digest.update(b"\0")
@@ -449,6 +452,33 @@ def _internalize_dependency_source_non_abi_definitions(
         replace,
         ir,
     )
+
+
+def _add_dependency_result_drop_exports(ir: str, *, provider_key: str) -> str:
+    """导出专属转发符号，保留本对象的原始 internal 析构实现。"""
+    from cyc.interface_abi import collect_interface_abi_manifests
+
+    layouts = collect_interface_abi_manifests([ir]).result_layout_headers
+    provider = hashlib.sha256(provider_key.encode("utf-8")).hexdigest()
+    definitions: list[str] = []
+    seen: set[tuple[int, str]] = set()
+    for layout in layouts:
+        drop = layout.drop_helper_symbol
+        if drop is None or not _has_global_function_definition(ir, drop):
+            continue
+        key = (layout.actual_type_id, drop)
+        if key in seen:
+            continue
+        seen.add(key)
+        type_id = layout.actual_type_id & ((1 << 64) - 1)
+        alias = f"__cy_dependency_drop_{provider}_{type_id:016x}"
+        definitions.append(
+            f'define void @"{alias}"(ptr %p) {{\n'
+            + f'  call void @"{drop}"(ptr %p)\n  ret void\n}}'
+        )
+    if not definitions:
+        return ir
+    return ir.rstrip() + "\n\n" + "\n\n".join(definitions) + "\n"
 
 
 def _dependency_lifecycle_symbols(ir: str) -> set[str]:

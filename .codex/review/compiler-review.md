@@ -5625,3 +5625,7 @@ list/array 文档要求覆盖时先析构旧元素；实测旧析构可通过别
 ### 2026-12-06 堆对象分配的目标布局
 
 `new` class 和固定数组此前用字段大小简单求和来申请内存，忽略内部及尾部 padding；例如 `{bool, int64}` 申请 9 字节，而目标 LLVM 布局占 16 字节，数组会进一步放大差异。改为对目标类型的空指针做非 inbounds 单元素 GEP，再转换为字节数，由目标 LLVM DataLayout 决定存储跨度。该修复保留现有对象布局与分配 ABI；回归在 O0/O2 的 LLJIT 和原生构建覆盖带 padding 的 class/数组、空 class、自引用和构造异常释放。隔离快照相关回归 494 项、3 个子测试通过；不代表 list/dict 的 stride、variant payload、基类偏移及旧对象布局兼容已经解决。
+
+### 2026-12-06 分离对象 result-layout 析构符号
+
+多个 source dependency 的独立对象中，result-layout 指向的 drop helper 会被内部化；主对象克隆 descriptor 后引用同名外部符号，native 链接报 undefined。依赖对象增加 provider 专属转发符号并保留原内部 helper，物化 descriptor 时从 dependency IR 或 sidecar 解析对应提供者，避免同名实现被别的对象抢占。旧式外部 canonical 符号保持优先；必须克隆且多个新 provider 无法判别时报告歧义。回归覆盖真实多依赖原生与 LLJIT、同名不同实现、仅 dependency IR、旧 sidecar、优化和不可导出 linkage；隔离快照相关集 259 项、18 个子测试通过。本修复不解决不同 sidecar 对相同 i64 类型标识的 signed/unsigned 写法规范化。
