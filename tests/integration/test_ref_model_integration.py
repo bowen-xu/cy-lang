@@ -34,6 +34,15 @@ def execute_linked_main_value(ir: str) -> int:
     return run_linked_main_value(ir, module_name="ref_model_value")
 
 
+def _slice_cleanup_function(ir: str) -> str:
+    """提取 main 实际调用的切片异常清理函数。"""
+    main_ir = ir_function(ir, "main")
+    match = re.search(r'invoke void @"(__cy_slice_[^"]+)"', main_ir)
+    if match is None:
+        raise AssertionError("missing slice cleanup invocation")
+    return ir_function(ir, match.group(1))
+
+
 class RefModelIntegrationTests(unittest.TestCase):
     def setUp(self):
         reset_jit_state()
@@ -4798,7 +4807,9 @@ class RefModelIntegrationTests(unittest.TestCase):
 
         main_ir = ir[ir.index('define i64 @"main"'):]
         self.assertIn("list_slice_repl_retain", main_ir)
-        self.assertIn("list_slice_dtor", main_ir)
+        cleanup_ir = _slice_cleanup_function(ir)
+        self.assertIn("retired_reverse", cleanup_ir)
+        self.assertIn("list_cleanup", cleanup_ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "capturing_callable_list_slice_assign_copy"), 1213)
 
@@ -4817,7 +4828,9 @@ class RefModelIntegrationTests(unittest.TestCase):
         main_ir = ir[ir.index('define i64 @"main"'):]
         self.assertIn("list_slice_repl_retain", main_ir)
         self.assertIn("tuple_copy_callable", main_ir)
-        self.assertIn("list_slice_dtor", main_ir)
+        cleanup_ir = _slice_cleanup_function(ir)
+        self.assertIn("retired_reverse", cleanup_ir)
+        self.assertIn("list_cleanup", cleanup_ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "capturing_callable_tuple_list_slice_assign_copy"), 1213)
 

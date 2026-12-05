@@ -18,6 +18,8 @@ __all__: list[str] = ["LvalueLoweringHost"]
 class LvalueLoweringHost(ExpressionLoweringContext, Protocol):
     """为静态检查声明 lvalue lowering 的宿主状态与协作能力。"""
 
+    def _owned_cleanup_may_unwind(self, typ: HirType) -> bool: ...
+    def _active_zero_cost_call_unwind_label(self) -> str | None: ...
     def _emit_sequence_protocol_getitem_addr(
         self,
         object_variable: MirVar,

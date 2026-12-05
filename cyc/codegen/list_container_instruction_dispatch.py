@@ -4,12 +4,18 @@ from __future__ import annotations
 
 from typing import cast
 
+from cyc.codegen.container_cleanup_contracts import (
+    container_free_keyword_arguments,
+    optional_container_cleanup_metadata,
+)
+from cyc.codegen.container_cleanup_host import ContainerCleanupHost
 from cyc.codegen.container_runtime_contracts import (
     ContainerIRFunctionLike,
     ContainerIRValueLike,
 )
 from cyc.codegen.list_container_contracts import (
     ListContainerMetadata,
+    list_container_instruction_metadata,
     list_element_storage_abi,
     projected_list_container_metadata,
     required_destination,
@@ -18,7 +24,8 @@ from cyc.codegen.list_container_contracts import (
 )
 from cyc.codegen.list_container_host import ListContainerHost
 from cyc.hir.nodes import HirListType, HirType
-from cyc.mir.ir import MirInstr, MirOperand, Opcode
+from cyc.mir.eh import MirListSliceInvokeTerminator
+from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 __all__: list[str] = ["ListContainerInstructionDispatchMixin"]
 
@@ -47,6 +54,80 @@ class ListContainerInstructionDispatchMixin:
         }
         handler = handlers.get(instr.opcode)
         return handler(self, instr, meta) if handler is not None else False
+
+    def _emit_list_slice_invoke(
+        self: ListContainerHost, terminator: MirListSliceInvokeTerminator
+    ) -> None:
+        """生成可传播旧元素析构异常的切片替换及其控制流。"""
+        instr = terminator.instruction
+        meta = list_container_instruction_metadata(instr)
+        name = f"__cy_slice_{self._current_function().name}_{terminator.normal_label}"
+        ptr = self._ptr_to(self._int8)
+        wrapper = self._create_function(
+            name,
+            self._void,
+            [ptr, self._int64, self._int64, self._int64, self._int1, self._int1, ptr],
+        )
+        self._set_linkage(wrapper, "internal")
+        self._func_cache[name] = wrapper
+        saved = self._builder
+        try:
+            self._set_codegen_builder(
+                self._ir_builder_at(self._append_basic_block(wrapper, "entry"))
+            )
+            parameters = self._function_args(wrapper)
+            variables = [MirVar(name=f"%{name}_arg_{i}") for i in range(7)]
+            for variable, arg in zip(variables, parameters, strict=True):
+                _ = self._bind_mir_var(variable, arg)
+            helper_meta = ListContainerMetadata(**meta)
+            helper_meta.update(
+                start=variables[1],
+                stop=variables[2],
+                step=variables[3],
+                has_start=variables[4],
+                has_stop=variables[5],
+                replacement=variables[6],
+                transactional=True,
+            )
+            inner = MirInstr(
+                opcode=Opcode.LIST_SET_SLICE,
+                lhs=MirOperand(kind="var", value=variables[0]),
+            )
+            _ = _emit_list_set_slice(self, inner, helper_meta)
+            _ = self._ret_void()
+        finally:
+            self._set_codegen_builder(saved)
+        target = self._get_operand(required_lhs(instr))
+        args = [self._coerce_value_to_type(target, ptr)]
+        for key in ("start", "stop", "step"):
+            value = cast(MirVar | None, meta.get(key))
+            if value is None:
+                raise TypeError(f"slice replacement requires {key}")
+            args.append(
+                self._coerce_index_to_i64(
+                    self._get_operand(MirOperand(kind="var", value=value))
+                )
+            )
+        args.extend(
+            [
+                self._slice_flag_i1(meta.get("has_start"), "slice_has_start"),
+                self._slice_flag_i1(meta.get("has_stop"), "slice_has_stop"),
+            ]
+        )
+        replacement = meta.get("replacement")
+        if replacement is None:
+            raise TypeError("slice replacement requires replacement")
+        args.append(
+            self._coerce_value_to_type(
+                self._get_operand(MirOperand(kind="var", value=replacement)), ptr
+            )
+        )
+        _ = self._invoke(
+            wrapper,
+            args,
+            self._block_cache[terminator.normal_label],
+            self._block_cache[terminator.unwind_label],
+        )
 
 
 def _emit_list_new(
@@ -455,9 +536,37 @@ def _emit_list_set_slice(
     replacement, replacement_clone = _prepare_list_set_slice_replacement(
         host, elem_type, meta
     )
-    _emit_list_set_slice_replaced_dtors(
-        host, list_ptr, start, stop, step, elem_type, meta
-    )
+    retired = None
+    if meta.get("transactional"):
+        # 快照只转移被替换元素的所有权；逆序后复用容器的逆序析构，保持切片原有清理次序。
+        snapshot_args = [
+            list_ptr,
+            start,
+            stop,
+            step,
+            host._slice_flag_i64(meta.get("has_start"), "snapshot_has_start"),
+            host._slice_flag_i64(meta.get("has_stop"), "snapshot_has_stop"),
+        ]
+        snapshot = host._call(
+            host._get_global("cy_list_slice"), snapshot_args, name="retired_snapshot"
+        )
+        retired = host._call(
+            host._get_global("cy_list_slice"),
+            [
+                snapshot,
+                host._const_i64(0),
+                host._const_i64(0),
+                host._const_i64(-1),
+                host._const_i64(0),
+                host._const_i64(0),
+            ],
+            name="retired_reverse",
+        )
+        _ = host._call(host._get_global("cy_list_free"), [snapshot])
+    else:
+        _emit_list_set_slice_replaced_dtors(
+            host, list_ptr, start, stop, step, elem_type, meta
+        )
     args = [
         list_ptr,
         start,
@@ -482,6 +591,17 @@ def _emit_list_set_slice(
                 raw_clone, i8_ptr, name="list_slice_repl_retain_raw"
             )
         _ = host._call(free_fn, [raw_clone])
+    if retired is not None:
+        # 新值已安装，异常或析构回调观察到的目标始终是有效容器。
+        cleanup_host = cast(ContainerCleanupHost, cast(object, host))
+        cleanup_host._emit_container_free_value(
+            retired,
+            "list",
+            HirListType(inner=elem_type),
+            **container_free_keyword_arguments(
+                optional_container_cleanup_metadata(meta)
+            ),
+        )
     return True
 
 

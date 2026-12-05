@@ -31,6 +31,7 @@ from cyc.hir.nodes import (
 )
 from cyc.hir.type_normalization import is_variant_family_type
 from cyc.mir.cleanup_contract import CleanupEntry
+from cyc.mir.eh import MirListSliceInvokeTerminator
 from cyc.mir.expression_contract import ExpressionLoweringResult
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 from cyc.mir.lvalue_host import LvalueLoweringHost
@@ -228,7 +229,9 @@ class LvalueLoweringMixin:
         return v
 
     @staticmethod
-    def _lower_slice_assign(host: LvalueLoweringHost, target: HirSubscript, value: MirVar) -> bool:
+    def _lower_slice_assign(
+        host: LvalueLoweringHost, target: HirSubscript, value: MirVar
+    ) -> bool:
         self = host
         obj_type = self._canonical_type(self._expr_storage_type_hint(target.obj))
         if not isinstance(obj_type, HirListType):
@@ -242,22 +245,36 @@ class LvalueLoweringMixin:
         elem_metadata = self._project_list_element_callable_metadata(
             list_var, list_callable_storage_abi
         )
-        self._current_block.instructions.append(
-            MirInstr(
-                opcode=Opcode.LIST_SET_SLICE,
-                lhs=MirOperand(kind="var", value=list_var),
-                rhs=MirOperand(
-                    kind="const",
-                    value={
-                        **slice_meta,
-                        "replacement": value,
-                        "elem_type": obj_type.inner,
-                        **elem_metadata,
-                        "callable_storage_abi": list_callable_storage_abi,
-                    },
-                ),
-            )
+        may_unwind = self._owned_cleanup_may_unwind(obj_type.inner)
+        instruction = MirInstr(
+            opcode=Opcode.LIST_SET_SLICE,
+            lhs=MirOperand(kind="var", value=list_var),
+            rhs=MirOperand(
+                kind="const",
+                value={
+                    **slice_meta,
+                    "replacement": value,
+                    "elem_type": obj_type.inner,
+                    "transactional": may_unwind,
+                    **elem_metadata,
+                    "callable_storage_abi": list_callable_storage_abi,
+                },
+            ),
         )
+        if may_unwind:
+            unwind = self._active_zero_cost_call_unwind_label()
+            if unwind is None:
+                unwind = self._zero_cost_function_cleanup_unwind_label()
+            if unwind is not None:
+                normal = self._current_func.new_block("slice_cleanup_normal")
+                self._current_block.terminator = MirListSliceInvokeTerminator(
+                    instruction=instruction,
+                    normal_label=normal.label,
+                    unwind_label=unwind,
+                )
+                self._set_current_block(normal)
+                return True
+        self._current_block.instructions.append(instruction)
         return True
 
     @staticmethod

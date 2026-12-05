@@ -59,6 +59,7 @@ class ListContainerMetadata(TypedDict, total=False):
     stop: MirVar
     step: MirVar
     replacement: MirVar
+    transactional: bool
     has_start: bool | MirVar
     has_stop: bool | MirVar
     callable_storage_abi: CallableStorageAbi

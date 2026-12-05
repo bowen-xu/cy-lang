@@ -16,6 +16,7 @@ from cyc.mir.cleanup_models import ContainerFreePayload
 from cyc.mir.ir import (
     MirBasicBlock,
     MirFunction,
+    MirInstr,
     MirInstruction,
     MirOperand,
     MirTerminator,
@@ -42,6 +43,7 @@ __all__: list[str] = [
     "MirInvokeTerminator",
     "MirIteratorNextEHLayout",
     "MirLandingPad",
+    "MirListSliceInvokeTerminator",
     "MirResumeTerminator",
     "MirRethrowTerminator",
     "MirThrowTerminator",
@@ -138,6 +140,15 @@ class MirInvokeTerminator(MirTerminator):
     unwind_label: str
     dest: MirVar | None = None
     return_type: HirType | None = None
+
+
+@dataclass(frozen=True)
+class MirListSliceInvokeTerminator(MirTerminator):
+    """A list slice replacement with explicit normal and unwind edges."""
+
+    instruction: MirInstr
+    normal_label: str
+    unwind_label: str
 
 
 @dataclass(frozen=True)
