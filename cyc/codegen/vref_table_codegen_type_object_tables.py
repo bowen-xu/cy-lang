@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from typing import cast
 
+from cyc.codegen.container_cleanup_host import ContainerCleanupHost
 from cyc.codegen.vref_table_codegen_contracts import (
     VrefTableIRFunctionLike,
     VrefTableIRValueLike,
 )
 from cyc.codegen.vref_table_codegen_host import VrefTableCodegenHost
+from cyc.hir.nodes import HirUnresolvedType
 from cyc.mir.ir import (
     MirModule,
     MirTypeObjectConstructorEntry,
@@ -26,6 +29,7 @@ from cyc.vref_abi import (
     TYPE_OBJECT_STATIC_WITNESS_TABLE_COUNT_SYMBOL,
     TYPE_OBJECT_STATIC_WITNESS_TABLE_INDEX_SYMBOL,
     abi_identity_hash,
+    module_abi_symbol_component,
     module_type_object_constructor_table_count_symbol,
     module_type_object_constructor_table_index_symbol,
     module_type_object_result_layout_count_symbol,
@@ -52,6 +56,7 @@ class VrefTableCodegenTypeObjectTablesMixin:
             self._emit_type_object_static_witness_table(table)
         for table in mir.type_object_constructor_tables:
             self._emit_type_object_constructor_table(table)
+        self._emit_fresh_constructor_index(mir)
         self._emit_type_object_result_layout_index(
             descriptors=self._type_object_result_layout_descriptors,
             index_symbol=TYPE_OBJECT_RESULT_LAYOUT_INDEX_SYMBOL,
@@ -175,10 +180,14 @@ class VrefTableCodegenTypeObjectTablesMixin:
     def _emit_type_object_constructor_helper(
         self: VrefTableCodegenHost,
         entry: MirTypeObjectConstructorEntry,
+        *,
+        fresh: bool = False,
     ) -> VrefTableIRFunctionLike | None:
-        """生成把 concrete constructor 结果写入 erased storage 的 helper。"""
+        """生成旧 boxed 或 fresh-storage constructor helper。"""
 
         helper_name = entry.helper_name
+        if helper_name is not None and fresh:
+            helper_name += "_fresh_v1"
         class_name = entry.class_name
         if helper_name is None:
             return None
@@ -220,6 +229,8 @@ class VrefTableCodegenTypeObjectTablesMixin:
             ],
         )
         helper = self._create_function_from_type(helper_name, helper_type)
+        if fresh:
+            self._set_linkage(helper, "internal")
         self._func_cache[helper_name] = helper
 
         saved_builder = self._builder
@@ -229,7 +240,12 @@ class VrefTableCodegenTypeObjectTablesMixin:
         self._builder: object = builder  # pyright: ignore[reportUninitializedInstanceVariable]
         tag_ptr, data_ptr, result_index, *constructor_args = self._function_args(helper)
         _ = self._store(result_index, tag_ptr)
-        obj_slot = self._alloca(struct_type, name="type_object_ctor_box_obj")
+        if fresh:
+            obj_slot = self._bitcast(
+                data_ptr, self._ptr_to(struct_type), name="fresh_ctor_data"
+            )
+        else:
+            obj_slot = self._alloca(struct_type, name="type_object_ctor_box_obj")
         _ = self._store(self._null(struct_type), obj_slot)
         constructor_name = entry.constructor_name
         if constructor_name is not None:
@@ -246,20 +262,92 @@ class VrefTableCodegenTypeObjectTablesMixin:
             ):
                 call_args.append(self._coerce_value_to_type(value, target_type))
             _ = self._call(ctor, call_args)
-        typed_data_ptr = self._bitcast(
-            data_ptr,
-            self._ptr_to(struct_type),
-            name="type_object_ctor_box_data",
-        )
-        value = self._load(obj_slot, name="type_object_ctor_box_value")
-        _ = self._store(value, typed_data_ptr)
+        if not fresh:
+            typed_data_ptr = self._bitcast(
+                data_ptr,
+                self._ptr_to(struct_type),
+                name="type_object_ctor_box_data",
+            )
+            value = self._load(obj_slot, name="type_object_ctor_box_value")
+            _ = self._store(value, typed_data_ptr)
         _ = self._ret_void()
         self._builder = saved_builder
         return helper
 
+    def _emit_fresh_constructor_index(
+        self: VrefTableCodegenHost, mir: MirModule
+    ) -> None:
+        """生成 optional boxed-helper 到 fresh-helper 的模块索引。"""
+        ptr = self._ptr_to(self._int8)
+        pair_type = self._struct_type([ptr, ptr, ptr, ptr])
+        pairs: list[VrefTableIRValueLike] = []
+        seen: set[str] = set()
+        for table in mir.type_object_constructor_tables:
+            for entry in table.entries:
+                if entry.helper_name is None or entry.helper_name in seen:
+                    continue
+                seen.add(entry.helper_name)
+                old = self._emit_type_object_constructor_helper(entry)
+                new = self._emit_type_object_constructor_helper(entry, fresh=True)
+                if old is not None and new is not None and entry.class_name is not None:
+                    layout = self._emit_type_object_result_layout(entry.class_name, fresh=True)
+                    if layout is None:
+                        continue
+                    # 第二个旧指针是占位；优化后绑定到 provider 内部 alias。
+                    pairs.append(
+                        self._const(
+                            pair_type,
+                            [
+                                self._bitcast_value(old, ptr),
+                                self._bitcast_value(old, ptr),
+                                self._bitcast_value(new, ptr),
+                                self._bitcast_value(layout, ptr),
+                            ],
+                        )
+                    )
+        pair_array = self._array_type(pair_type, len(pairs))
+        module = module_abi_symbol_component(self._module_name or "module")
+        prefix = f"__cy_module_{module}_owned_fresh"
+        module_data = self._global_variable(
+            f"__cy_module_{module}_owned_fresh_ctor_v1", pair_array
+        )
+        self._set_global_constant(module_data, True)
+        self._set_initializer(module_data, self._const(pair_array, pairs))
+        module_count = self._global_variable(
+            f"__cy_module_{module}_owned_fresh_ctor_v1_count", self._int64
+        )
+        self._set_global_constant(module_count, True)
+        self._set_initializer(module_count, self._const_i64(len(pairs)))
+
+        # 运行期读取 provider 原始条目；链接前不能折叠这组可变索引。
+        pointer_array = self._array_type(ptr, len(pairs))
+        pointers = [
+            self._bitcast_value(
+                self._gep_value(module_data, [self._const_i32(0), self._const_i32(i)]),
+                ptr,
+            )
+            for i in range(len(pairs))
+        ]
+        data = self._global_variable(f"{prefix}_lookup_data", pointer_array)
+        self._set_global_constant(data, False)
+        self._set_initializer(data, self._const(pointer_array, pointers))
+        pointer = self._global_variable(f"{prefix}_lookup", self._ptr_to(ptr))
+        self._set_global_constant(pointer, False)
+        if pairs:
+            self._set_initializer(
+                pointer, self._gep_value(data, [self._const_i32(0), self._const_i32(0)])
+            )
+        else:
+            self._set_initializer(pointer, self._null(self._ptr_to(ptr)))
+        count = self._global_variable(f"{prefix}_count", self._int64)
+        self._set_global_constant(count, False)
+        self._set_initializer(count, self._const_i64(len(pairs)))
+
     def _emit_type_object_result_layout(
         self: VrefTableCodegenHost,
         class_name: str,
+        *,
+        fresh: bool = False,
     ) -> VrefTableIRValueLike | None:
         """生成 concrete class 的 owned-result layout descriptor。"""
 
@@ -277,7 +365,11 @@ class VrefTableCodegenTypeObjectTablesMixin:
             module_name=module_name,
             actual_name=class_name,
         )
+        if fresh:
+            symbol += "_fresh_v1"
         existing = self._find_global(symbol)
+        if self._is_global_variable_value(existing) and fresh:
+            return existing
         if self._is_global_variable_value(existing):
             _ = self._type_object_result_layout_descriptors.setdefault(
                 symbol,
@@ -290,6 +382,7 @@ class VrefTableCodegenTypeObjectTablesMixin:
         drop_fn = self._emit_type_object_result_drop_helper(
             module_name=module_name,
             class_name=class_name,
+            fresh=fresh,
         )
         descriptor = self._global_variable(
             symbol,
@@ -297,6 +390,27 @@ class VrefTableCodegenTypeObjectTablesMixin:
         )
         self._set_linkage(descriptor, "internal")
         self._set_global_constant(descriptor, True)
+        if fresh:
+            # 目标布局决定完整步长和对齐；null GEP 会折叠为常量表达式。
+            size_fn = self._create_function_from_type(
+                symbol + "_sizeexpr", self._fn_type(self._void, [])
+            )
+            self._set_linkage(size_fn, "internal")
+            previous_builder = self._builder
+            self._builder = self._ir_builder_at(self._append_basic_block(size_fn, "entry"))
+            end = self._gep_value(self._null(self._ptr_to(struct_type)), [self._const_i64(1)])
+            actual_size = self._ptrtoint(end, self._int64)
+            alignment_probe = self._struct_type([self._int8, struct_type])
+            aligned_field = self._gep_value(
+                self._null(self._ptr_to(alignment_probe)),
+                [self._const_i32(0), self._const_i32(1)],
+            )
+            actual_align = self._ptrtoint(aligned_field, self._int64)
+            _ = self._ret_void()
+            self._builder = previous_builder
+        else:
+            actual_size = self._const_i64(self._abi_sizeof(struct_type))
+            actual_align = self._const_i64(8)
         self._set_initializer(
             descriptor,
             self._const(
@@ -304,13 +418,14 @@ class VrefTableCodegenTypeObjectTablesMixin:
                 [
                     self._const_i64(TYPE_OBJECT_RESULT_LAYOUT_ABI_VERSION),
                     self._const_i64(self._static_class_type_id(class_name)),
-                    self._const_i64(self._abi_sizeof(struct_type)),
-                    self._const_i64(8),
+                    actual_size,
+                    actual_align,
                     self._bitcast_value(drop_fn, self._ptr_to(self._int8)),
                 ],
             ),
         )
-        self._type_object_result_layout_descriptors[symbol] = descriptor
+        if not fresh:
+            self._type_object_result_layout_descriptors[symbol] = descriptor
         return descriptor
 
     def _emit_type_object_result_drop_helper(
@@ -318,6 +433,7 @@ class VrefTableCodegenTypeObjectTablesMixin:
         *,
         module_name: str,
         class_name: str,
+        fresh: bool = False,
     ) -> VrefTableIRFunctionLike:
         """生成 owned-result storage 的 concrete class destructor helper。"""
 
@@ -325,6 +441,8 @@ class VrefTableCodegenTypeObjectTablesMixin:
             module_name=module_name,
             actual_name=class_name,
         )
+        if fresh:
+            helper_name += "_fresh_v1"
         existing = self._func_cache.get(helper_name)
         if self._is_function_value(existing):
             return existing
@@ -342,7 +460,11 @@ class VrefTableCodegenTypeObjectTablesMixin:
         entry_block = self._append_basic_block(helper, "entry")
         self._builder = self._ir_builder_at(entry_block)
         raw_ptr = self._function_args(helper)[0]
-        dtor = self._class_destructor_function(class_name)
+        if fresh:
+            cleanup_host = cast(ContainerCleanupHost, cast(object, self))
+            dtor = cleanup_host._class_dtor_for_type(HirUnresolvedType(name=class_name))
+        else:
+            dtor = self._class_destructor_function(class_name)
         if dtor is not None:
             typed_ptr = self._bitcast(
                 raw_ptr,

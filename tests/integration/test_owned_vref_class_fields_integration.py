@@ -1,0 +1,77 @@
+"""复现 type-object owned result 丢失 class 字段清理。"""
+
+from __future__ import annotations
+
+import unittest
+
+from tests.integration.lljit_execution_helpers import run_linked_main_result_isolated
+from tests.integration.ref_model_helpers import compile_source
+
+
+class OwnedVrefClassFieldCleanupTests(unittest.TestCase):
+    """动态构造的拥有结果仍须递归析构具体对象字段。"""
+
+    def test_owned_result_cleans_class_fields(self) -> None:
+        _, ir = compile_source("""
+            destroyed: int64 = 0
+            class Speaker:
+                @interface
+                def speak(self) -> int64: ...
+            class Child:
+                def __init__(self):
+                    pass
+                def __del__(self):
+                    global destroyed
+                    destroyed = destroyed + 1
+            class Dog:
+                child: Child
+                def __init__(self):
+                    self.child = Child()
+                def speak(self) -> int64:
+                    return 42
+            def exercise() -> int64:
+                t: type[Speaker] = Dog
+                item = vref[Speaker](t())
+                return item.speak()
+            def main() -> int64:
+                value = exercise()
+                return destroyed * 10 + (value == 42)
+        """)
+        result = run_linked_main_result_isolated(ir, module_name="owned_vref_class_field")
+        self.assertFalse(result.stderr, result.stderr)
+        self.assertEqual(result.returncode, 11)
+
+    def test_throwing_owned_result_destructor_cleans_earlier_local(self) -> None:
+        _, ir = compile_source("""
+            destroyed: int64 = 0
+            class Speaker:
+                @interface
+                def speak(self) -> int64: ...
+            class Guard:
+                def __init__(self):
+                    pass
+                def __del__(self):
+                    global destroyed
+                    destroyed = destroyed + 1
+            class Dog:
+                def __init__(self):
+                    pass
+                def __del__(self):
+                    raise ValueError("drop")
+                def speak(self) -> int64:
+                    return 42
+            def exercise() -> int64:
+                guard = Guard()
+                t: type[Speaker] = Dog
+                item = vref[Speaker](t())
+                return item.speak()
+            def main() -> int64:
+                try:
+                    exercise()
+                except ValueError:
+                    return destroyed + 10
+                return 0
+        """)
+        result = run_linked_main_result_isolated(ir, module_name="owned_vref_drop_throw")
+        self.assertFalse(result.stderr, result.stderr)
+        self.assertEqual(result.returncode, 11)

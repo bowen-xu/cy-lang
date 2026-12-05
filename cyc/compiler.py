@@ -237,6 +237,10 @@ def compile_file(
     # primitive 不再以 call、invoke 或 declaration 形式残留在优化后的 IR 中。
     with profiler.stage("llvm.optimize", opt_level=normalized_opt_level):
         result_ir = optimize_ir(raw_ir, normalized_opt_level)
+    from cyc.interface_abi_fresh_constructors import bind_fresh_constructor_aliases
+
+    # 优化后绑定 provider 局部地址，防止可抢占的旧符号被误配到新析构逻辑。
+    result_ir = bind_fresh_constructor_aliases(result_ir)
     profiler.snapshot("llvm.after_opt", result_ir, kind="llvm-ir")
     with profiler.stage("llvm.inline_primitive_check", opt_level=normalized_opt_level):
         assert_no_inline_primitive_calls(result_ir, normalized_opt_level)

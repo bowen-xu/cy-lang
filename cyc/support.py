@@ -312,6 +312,13 @@ def link_support_into_module(
                 main_collection=main_interface_abi,
                 linkable_collection=linkable_interface_abi,
             )
+            from cyc.interface_abi_fresh_constructors import (
+                materialize_fresh_constructor_index,
+            )
+
+            materialized_main_ir = materialize_fresh_constructor_index(
+                materialized_main_ir, [*dependency_irs, *materialization_abi_irs]
+            )
             if materialized_main_ir != main_ir:
                 profiler.event(
                     "support.interface_abi.materialized_type_object_tables",

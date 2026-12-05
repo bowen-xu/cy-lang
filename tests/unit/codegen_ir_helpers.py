@@ -286,6 +286,9 @@ class LLVMLiteIRBuilderProviderMixin(IRBackendBuilderProvider):
         return builder.inttoptr(value, target_type, name=name)
 
     def builder_ptrtoint(self, builder, value, target_type, name: str = ""):
+        # LLVM IRBuilder 对常量输入返回常量表达式，供全局 initializer 使用。
+        if isinstance(value, _ir.Constant):
+            return value.ptrtoint(target_type)
         return builder.ptrtoint(value, target_type, name=name)
 
     def builder_zext(self, builder, value, target_type, name: str = ""):

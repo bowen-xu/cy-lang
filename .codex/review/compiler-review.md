@@ -5667,3 +5667,9 @@ class 方法此前到 MIR 才补写 owner；语义阶段跨模块依赖收集可
 ### 2026-12-06 Python 编码规范审计
 
 默认编译器范围审计发现本目标先前修改遗留的长行、公开方法文档与布局 helper 的忽略说明；已只修正这些问题，不改变语义。`tools.audit_python_coding_standard` 通过，634 个模块、0 项新增 finding；对应 Ruff、BasedPyright 与 compileall 通过。
+
+### 2026-12-06 动态构造的最终地址与递归字段清理
+
+旧 boxed helper 在临时槽构造后整值搬迁，动态 owned result 中构造器保存的 `self` 地址会失效；直接改旧 helper 又会破坏其参数别名和构造失败时的外部 ABI 行为。新增可选 provider 能力，将在最终地址构造的 helper 与目标布局及其 drop 成对选择；旧 provider/caller 和 variant 路径保持旧 ABI。新 drop 复用现有递归 class cleanup 与 owned-field 保护。回归覆盖字段析构、借用复制、构造异常、自引用地址、独立 object、O0/O2 及 macOS 符号替换回退；主树定向 26 项、19 个子测试及静态检查通过，隔离快照相关宽回归 300 项、57 个子测试通过。ELF/COFF 仅验证对象重定位，尚未做相应系统运行时验证；普通 variant、owned 字段复制与旧版描述符布局问题仍待修。另在此批之前的主树上完整 compiler gate 单元通过 95 项、747 个子测试。
+
+动态构造候选在主工作区进一步通过 vref、跨模块析构、继承布局、HIR 依赖与 ABI 的联合回归 252 项、44 个子测试；compiler 范围编码规范审计通过。

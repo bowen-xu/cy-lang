@@ -12,6 +12,7 @@ from cyc.codegen.vref_table_codegen_host import VrefTableCodegenHost
 from cyc.mir.ir import MirInstr, MirOperand
 from cyc.vref_abi import (
     TYPE_OBJECT_OWNED_RESULT_ALLOC_SYMBOL,
+    module_abi_symbol_component,
 )
 
 __all__: list[str] = ["VrefTableCodegenConstructorDispatchMixin"]
@@ -19,6 +20,75 @@ __all__: list[str] = ["VrefTableCodegenConstructorDispatchMixin"]
 
 class VrefTableCodegenConstructorDispatchMixin:
     """按 runtime type id 调用 constructor helper 并写入结果。"""
+
+    def _select_fresh_constructor(
+        self: VrefTableCodegenHost, original: VrefTableIRValueLike,
+        old_layout: VrefTableIRValueLike,
+    ) -> tuple[VrefTableIRValueLike, VrefTableIRValueLike]:
+        """命中版本化能力索引时使用 fresh-storage helper，否则保留旧 helper。"""
+        module = module_abi_symbol_component(self._module_name or "module")
+        prefix = f"__cy_module_{module}_owned_fresh"
+        pointer = self._find_global(f"{prefix}_lookup")
+        count = self._find_global(f"{prefix}_count")
+        if pointer is None or count is None:
+            raise TypeError("fresh constructor lookup globals are missing")
+        current = self._current_function()
+        loop = self._append_basic_block(current, "fresh_ctor_scan")
+        check = self._append_basic_block(current, "fresh_ctor_check")
+        found = self._append_basic_block(current, "fresh_ctor_found")
+        advance = self._append_basic_block(current, "fresh_ctor_advance")
+        done = self._append_basic_block(current, "fresh_ctor_done")
+        index = self._alloca(self._int64, name="fresh_ctor_index")
+        result = self._alloca(self._ptr_to(self._int8), name="fresh_ctor_selected")
+        _ = self._store(self._const_i64(0), index)
+        _ = self._store(original, result)
+        # 能力未命中时必须同时沿用旧 helper 与旧 drop descriptor。
+        selected_layout = self._alloca(self._ptr_to(self._int8), name="fresh_layout_selected")
+        _ = self._store(self._bitcast(old_layout, self._ptr_to(self._int8)), selected_layout)
+        entries = self._load(pointer, name="fresh_ctor_entries")
+        pair_type = self._struct_type(
+            [self._ptr_to(self._int8)] * 4
+        )
+        entries = self._bitcast(
+            entries, self._ptr_to(self._ptr_to(self._int8)), name="fresh_ctor_entries_typed"
+        )
+        total = self._load(count, name="fresh_ctor_count")
+        _ = self._branch(loop)
+        self._position_at_end(loop)
+        value = self._load(index, name="fresh_ctor_index_value")
+        within = self._icmp_unsigned("<", value, total, name="fresh_ctor_within")
+        _ = self._cbranch(within, check, done)
+        self._position_at_end(check)
+        entry_slot = self._gep(entries, [value], name="fresh_ctor_entry_slot")
+        entry = self._bitcast(
+            self._load(entry_slot), self._ptr_to(pair_type), name="fresh_ctor_entry"
+        )
+        # 从 provider 原始条目读取不可抢占的 alias；地址不同即使用旧路径。
+        old_ptr = self._gep(
+            entry, [self._const_i32(0), self._const_i32(1)], name="fresh_ctor_old_ptr"
+        )
+        old = self._load(old_ptr, name="fresh_ctor_old")
+        match = self._icmp_unsigned("==", original, old, name="fresh_ctor_match")
+        _ = self._cbranch(match, found, advance)
+        self._position_at_end(found)
+        new_ptr = self._gep(
+            entry, [self._const_i32(0), self._const_i32(2)], name="fresh_ctor_new_ptr"
+        )
+        new = self._load(new_ptr, name="fresh_ctor_new")
+        _ = self._store(new, result)
+        layout_ptr = self._gep(entry, [self._const_i32(0), self._const_i32(3)])
+        _ = self._store(self._load(layout_ptr), selected_layout)
+        _ = self._branch(done)
+        self._position_at_end(advance)
+        following = self._add(value, self._const_i64(1), name="fresh_ctor_next")
+        _ = self._store(following, index)
+        _ = self._branch(loop)
+        self._position_at_end(done)
+        layout = self._bitcast(
+            self._load(selected_layout),
+            self._ptr_to(self._type_object_result_layout_descriptor_type),
+        )
+        return self._load(result, name="fresh_ctor_helper"), layout
 
     def _emit_type_object_constructor_call(
         self: VrefTableCodegenHost, instr: MirInstr
@@ -143,6 +213,9 @@ class VrefTableCodegenConstructorDispatchMixin:
             layout_ptr = self._emit_type_object_result_layout_lookup_value(
                 actual_type_id,
                 name=f"{result_name}_layout",
+            )
+            constructor_raw, layout_ptr = self._select_fresh_constructor(
+                constructor_raw, layout_ptr
             )
             alloc_fn = self._get_global(TYPE_OBJECT_OWNED_RESULT_ALLOC_SYMBOL)
             data_i8_ptr = self._call(

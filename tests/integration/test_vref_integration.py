@@ -972,7 +972,7 @@ class VrefIntegrationTests(unittest.TestCase):
         """)
 
         main_ir = llvm_function_ir(ir, "main")
-        self.assertRegex(main_ir, r"(?:call|invoke) void %type_object_dispatch_entry_constructor")
+        self.assertRegex(main_ir, r"(?:call|invoke) void %fresh_ctor_helper")
         linked = link_support_into_module(ir)
         self.assertEqual(execute_linked_ir(linked, "owned_result_vref_throwing_ctor_success"), 42)
 
@@ -1008,7 +1008,7 @@ class VrefIntegrationTests(unittest.TestCase):
         """)
 
         main_ir = llvm_function_ir(ir, "main")
-        self.assertRegex(main_ir, r"(?:call|invoke) void %type_object_dispatch_entry_constructor")
+        self.assertRegex(main_ir, r"(?:call|invoke) void %fresh_ctor_helper")
         linked = link_support_into_module(ir)
         self.assertEqual(execute_linked_ir(linked, "owned_result_vref_throwing_ctor_cleanup"), 0)
 
