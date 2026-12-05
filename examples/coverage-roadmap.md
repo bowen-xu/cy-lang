@@ -4,10 +4,10 @@
 
 ## 当前基线
 
-- 当前验证集：`examples/algorithms/`、`examples/data_structures/` 与 `examples/patterns/` 共 105 个示例。
-- 最近一次全量运行：61 个通过，44 个暴露编译器或运行时边界问题。
+- 当前验证集：`examples/algorithms/`、`examples/data_structures/` 与 `examples/patterns/` 共 109 个示例。
+- 最近一次全量运行：63 个通过，46 个暴露编译器或运行时边界问题。
 - 运行命令：`conda run -n cylang python -m cyc.main run <file.cy>`。
-- 当前 61 个通过示例均已验证原生 `build` 和可执行文件退出码；大于 255 的返回值按进程退出码低 8 位比较。
+- 当前 63 个通过示例均已验证原生 `build` 和可执行文件退出码；大于 255 的返回值按进程退出码低 8 位比较。
 
 状态含义：
 
@@ -44,6 +44,7 @@
 | BUG-DS-003 | `examples/data_structures/binary_tree_traversal.cy` | 有 `-> int64` 的递归方法调用被推断为 `NoneType`，导致 `Unsupported primitive operator nonetype + int64` | 检查递归方法返回类型和调用绑定 |
 | BUG-DS-004 | `examples/data_structures/doubly_linked_list.cy` | 链式引用字段访问报 `native Cy IR load currently supports alloca/global pointer values only` | 检查 ref 字段投影后的地址表达和 native IR load 支持 |
 | BUG-DS-005 | `examples/data_structures/copy_on_write.cy` | 引用字段上的容器访问报 `native Cy IR GEP requires a value with known pointee type` | 检查 ref 字段投影、pointee 类型传播和 copy/destroy |
+| BUG-DS-006 | `examples/data_structures/container_lifecycle.cy` | 含列表字段的 class 析构函数被拒绝为 `method_owner_storage_boundary` | 检查 destructor owner storage 的 zero-cost EH、copy 和 cleanup 契约 |
 
 后续修复后应重新运行原示例，并补充负面测试，证明修复没有把异常、ownership 或容器 cleanup 推回旧 fallback。
 
@@ -148,6 +149,8 @@ BUG-ALG-010 的独立最小复现：`text = "a"; index = 1; if index < len(text)
 - `被 bug 影响`：动态字典封装 Repository，等待 BUG-PAT-002；独立 dict 频次统计已通过。
 
 每个可变数据结构至少需要验证：创建、复制、更新、删除、返回、异常路径和离开作用域后的 cleanup。
+
+当前生命周期证据：`list_value_lifecycle.cy` 验证列表返回、复制、更新和赋值隔离；`exception_cleanup.cy` 验证异常展开析构，均返回 1。`linked_list_lifecycle.cy` 的引用返回、更新与析构计数被 BUG-DS-004 阻塞；`container_lifecycle.cy` 的含列表 class 复制和析构被 BUG-DS-006 阻塞。其余被拒绝的数据结构要在对应问题修复后逐项补齐生命周期路径。
 
 ## 设计模式示例
 

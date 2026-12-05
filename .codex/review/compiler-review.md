@@ -5177,3 +5177,11 @@ feature-import 与 ownership 门禁均通过；完整 unit 为 `4,607 passed / 2
 ### 2026-12-05 示例原生构建验证
 
 `tools/verify_example_results.py` 新增 `--build` 模式，逐个构建 README 标记通过的示例，并执行临时目录中的原生可执行文件；预期返回值按进程退出码低 8 位比较。当前 61 个通过示例的 LLJIT 和原生构建均为 0 个不符，44 个已知问题样例跳过。错误预期退出码的负面检查可检测；目标 Ruff、BasedPyright 通过。所有构建产物均在临时目录中清理。
+
+### 2026-12-05 示例覆盖路线图第十四批生命周期验证
+
+新增列表值生命周期、链表引用生命周期、异常 cleanup 和含列表 class 生命周期示例。`list_value_lifecycle.cy` 验证返回、复制、更新和赋值隔离，`exception_cleanup.cy` 验证异常展开时局部对象析构，均返回 1。
+
+`linked_list_lifecycle.cy` 复现链式引用字段的 native IR load 限制（BUG-DS-004）；`container_lifecycle.cy` 的析构函数被 zero-cost EH 拒绝为 `method_owner_storage_boundary`，记录 BUG-DS-006。失败程序保留原始写法，没有修改编译器。
+
+本批验证后，`tools/verify_example_results.py` 的 LLJIT 与 `--build` 模式均检查 63 个通过样例，0 个不符，46 个已知问题样例跳过。

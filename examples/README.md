@@ -91,6 +91,10 @@
 | `data_structures/immutable_snapshot.cy` | 值语义快照 | class 列表状态触发 EH 边界拒绝 |
 | `data_structures/copy_on_write.cy` | Copy-on-write 容器 | native IR GEP 缺少 pointee 类型，保留为问题复现 |
 | `data_structures/bst_mutation.cy` | BST 插入、删除与清理 | 链式引用访问的 native IR load 失败 |
+| `data_structures/list_value_lifecycle.cy` | 列表返回、复制与赋值隔离 | 通过，返回 1 |
+| `data_structures/linked_list_lifecycle.cy` | 链表引用、返回和析构计数 | 链式引用访问的 native IR load 失败 |
+| `data_structures/exception_cleanup.cy` | 异常展开时析构 | 通过，返回 1 |
+| `data_structures/container_lifecycle.cy` | 含列表 class 的复制和析构 | 析构函数触发 zero-cost EH 边界拒绝 |
 
 ### 设计模式
 
