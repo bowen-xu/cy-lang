@@ -124,11 +124,15 @@ def _dependency_roots(
     roots: list[HirNode] = []
     for decl in hir_module.declarations:
         if isinstance(decl, HirFunction):
+            roots.extend(_function_signature_class_refs(decl, modules_by_name))
             roots.extend(decl.body)
             roots.extend(_referenced_global_initializers(decl.body, modules_by_name))
         elif isinstance(decl, HirClass):
             for member in decl.members:
                 if isinstance(member, HirFunction):
+                    roots.extend(
+                        _function_signature_class_refs(member, modules_by_name)
+                    )
                     roots.extend(member.body)
                     roots.extend(
                         _referenced_global_initializers(member.body, modules_by_name)
@@ -139,6 +143,24 @@ def _dependency_roots(
                 _referenced_global_initializers([decl.initializer], modules_by_name)
             )
     return roots
+
+
+def _function_signature_class_refs(
+    function: HirFunction,
+    modules_by_name: dict[str, HirModule],
+) -> list[HirNameRef]:
+    """保留函数签名递归引用的 class，供跨模块布局和生命周期使用。"""
+    refs: list[HirNameRef] = []
+    for typ in (
+        function.return_type,
+        function.return_constraint_type,
+        function.surface_return_type,
+    ):
+        refs.extend(_type_class_refs(typ, function, modules_by_name))
+    for param in function.params:
+        for typ in (param.type_annotation, param.resolved_type):
+            refs.extend(_type_class_refs(typ, function, modules_by_name))
+    return refs
 
 
 def _referenced_global_initializers(
@@ -169,7 +191,7 @@ def _global_decl_type_class_refs(
 
 def _type_class_refs(
     typ: HirType | None,
-    origin_decl: HirVarDecl | None,
+    origin_decl: HirNode | None,
     modules_by_name: dict[str, HirModule],
 ) -> list[HirNameRef]:
     if typ is None:
@@ -237,7 +259,7 @@ def _type_class_refs(
 
 def _class_from_origin_module(
     name: str,
-    origin_decl: HirVarDecl | None,
+    origin_decl: HirNode | None,
     modules_by_name: dict[str, HirModule],
 ) -> HirClass | None:
     if origin_decl is None:

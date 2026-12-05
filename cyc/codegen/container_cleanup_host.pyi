@@ -16,6 +16,7 @@ from cyc.codegen.container_runtime_contracts import (
 from cyc.codegen.variant_codegen_contracts import VariantInstructionMetadata
 from cyc.hir.nodes import (
     HirArrayType,
+    HirClass,
     HirDictType,
     HirFuncType,
     HirTupleType,
@@ -41,6 +42,8 @@ class ContainerCleanupHost(Protocol):
     def _builder(self) -> object: ...
     @_builder.setter
     def _builder(self, value: object) -> None: ...
+    @property
+    def _hir_class_map(self) -> dict[str, HirClass]: ...
     @property
     def _external_dependency_value_type_origins(self) -> dict[str, str]: ...
     @_external_dependency_value_type_origins.setter

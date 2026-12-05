@@ -14,6 +14,7 @@ from cyc.codegen.container_runtime_contracts import (
 from cyc.hir.nodes import (
     HirCrefType,
     HirDictType,
+    HirFunction,
     HirListType,
     HirRefType,
     HirType,
@@ -277,6 +278,17 @@ class ContainerCleanupElementDestructorsMixin:
 
         origin = self._external_dependency_value_type_origins.get(class_name)
         if not origin:
+            return None
+        declaration = self._hir_class_map.get(class_name)
+        if declaration is None:
+            raise TypeError(
+                f"external class cleanup requires a resolved declaration: {class_name}"
+            )
+        if not any(
+            isinstance(member, HirFunction)
+            and member.symbol_identity.source_name == "__del__"
+            for member in declaration.members
+        ):
             return None
         symbol = f"{origin}__{class_name}____del__"
         existing = self._func_cache.get(symbol)

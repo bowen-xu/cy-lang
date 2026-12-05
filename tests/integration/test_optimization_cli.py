@@ -43,6 +43,7 @@ from cyc.support import emit_object, ir_needs_zero_cost_eh_execution, jit_execut
 from tests.integration.ref_model_helpers import ir_function
 from tests.unit.codegen_ir_helpers import LLVMCodeGen, create_test_ir_backend_provider
 from tools.compare_fibonacci_perf import assert_clean_fibonacci_hot_path, assert_direct_native_fibonacci_call
+from tools.compiler_gate_probe_contract import llvm_reachable_cleanup_ir
 
 
 # 优化套件保留 typed-pointer IR 的精细文本断言；CLI 子进程仍覆盖默认 native producer。
@@ -3512,7 +3513,10 @@ class OptimizationCliTests(unittest.TestCase):
         scope_ir = ir_function(main_ir, "scope")
         self.assertIn('__cy_tuple_dtor_', scope_ir)
         self.assertIn('call void @"cy_list_free"', scope_ir)
-        self.assertIn('call void @"dep__Box____del__"', main_ir)
+        self.assertRegex(
+            llvm_reachable_cleanup_ir(main_ir, scope_ir),
+            r'(?:call|invoke) void @"dep__Box____del__"',
+        )
         self.assertIn('declare i8* @"dep__make_list"', main_ir)
         self.assertIn('declare void @"dep__Box____del__"', main_ir)
         self.assertNotIn('define i8* @"dep__make_list"', main_ir)
@@ -3598,7 +3602,10 @@ class OptimizationCliTests(unittest.TestCase):
                 self.assertNotIn('define void @"dep__Box____del__"', main_ir)
                 self.assertIn('__cy_tuple_dtor_', consume_ir)
                 self.assertIn('call void @"cy_list_free"', consume_ir)
-                self.assertIn('call void @"dep__Box____del__"', main_ir)
+                self.assertRegex(
+                    llvm_reachable_cleanup_ir(main_ir, consume_ir),
+                    r'(?:call|invoke) void @"dep__Box____del__"',
+                )
                 if expect_cleanup_landing:
                     self.assertIn('invoke i64 @"fail"', consume_ir)
                     self.assertIn("function_cleanup_landing", consume_ir)
@@ -3860,7 +3867,10 @@ class OptimizationCliTests(unittest.TestCase):
 
                 self.assertEqual(run_result.returncode, 82, run_result.stderr)
                 scope_ir = ir_function(main_ir, "scope")
-                self.assertIn('call void @"dep__Box____del__"', main_ir)
+                self.assertRegex(
+                    llvm_reachable_cleanup_ir(main_ir, scope_ir),
+                    r'(?:call|invoke) void @"dep__Box____del__"',
+                )
                 self.assertIn('declare {', main_ir)
                 self.assertIn('@"dep__make_tuple"', main_ir)
                 self.assertIn('declare void @"dep__Box____del__"', main_ir)

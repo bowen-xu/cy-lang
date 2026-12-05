@@ -182,3 +182,8 @@ variant 活动值为 tuple 或 array 时已复用递归聚合析构；容器内�
 ## 2026-12-05 局部 variant 异常 cleanup
 
 局部 variant 已接入 aggregate owner guard、异常出口与覆盖暂存；分支预分配在首次写入前保持未初始化，循环和异常分支各有回归。LLJIT、原生、相关集成及外部生命周期 gate 通过。仍待容器单个元素写入/删除、dict key/set runtime、class owned 字段及 scoped temporary 生命周期。
+
+
+## 2026-12-05 外部 class 签名和析构符号
+
+已保留外部函数签名嵌套类型引用的 class，按实际声明选择析构符号，消除无析构 class 的错误链接；无析构聚合原生构建及原有外部异常析构均有回归。class 自有容器字段的复制、完整清理和跨模块 ABI 仍未完成。
