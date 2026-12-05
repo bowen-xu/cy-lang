@@ -24,7 +24,11 @@ from cyc.hir.nodes import (
     HirVariantType,
 )
 from cyc.mir.callable_storage_abi import CallableStorageAbi
-from cyc.mir.cleanup_contract import CleanupContainerKind
+from cyc.mir.cleanup_contract import (
+    ArrayCleanupPayload,
+    CleanupContainerKind,
+    TupleCleanupPayload,
+)
 from cyc.mir.ir import MirInstr, MirOperand, MirVar
 
 __all__: list[str] = ["ContainerCleanupHost"]
@@ -55,6 +59,9 @@ class ContainerCleanupHost(Protocol):
         self, wrapper: ContainerIRFunctionLike,
         actions: list[tuple[ContainerIRFunctionLike, ContainerIRValueLike]],
     ) -> None: ...
+    def _aggregate_dtor_from_payload(
+        self, payload: TupleCleanupPayload | ArrayCleanupPayload
+    ) -> ContainerIRFunctionLike: ...
     def _container_free_slot_wrapper(
         self, metadata: ContainerCleanupMetadata
     ) -> ContainerIRFunctionLike: ...

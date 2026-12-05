@@ -7,6 +7,9 @@ from pathlib import Path
 from typing import Protocol
 
 from tools.compiler_gate_probe_contract import llvm_function_ir as _llvm_function_ir
+from tools.compiler_gate_probe_contract import (
+    llvm_reachable_cleanup_ir as _llvm_reachable_cleanup_ir,
+)
 
 __all__: list[str] = []
 
@@ -109,7 +112,7 @@ def run(state: _ExternalLifecyclePrepareState) -> object:
             'define [1 x i8*] @"dep__make_array"' not in ir
         )
         target["does_not_define_external_destructor"] = 'define void @"dep__Box____del__"' not in ir
-        target["scope_frees_inner_list"] = 'call void @"cy_list_free"' in scope_ir
+        target["scope_frees_inner_list"] = 'call void @"cy_list_free"' in _llvm_reachable_cleanup_ir(ir, scope_ir)
         target["module_ir_calls_external_destructor"] = 'call void @"dep__Box____del__"' in ir
 
     state.fill_array_ir_checks = fill_array_ir_checks
@@ -126,7 +129,7 @@ def run(state: _ExternalLifecyclePrepareState) -> object:
             'define [1 x i8*] @"dep__make_array"' not in ir
         )
         target["does_not_define_external_destructor"] = 'define void @"dep__Box____del__"' not in ir
-        target["consume_frees_inner_list"] = 'call void @"cy_list_free"' in consume_ir
+        target["consume_frees_inner_list"] = 'call void @"cy_list_free"' in _llvm_reachable_cleanup_ir(ir, consume_ir)
         target["module_ir_calls_external_destructor"] = 'call void @"dep__Box____del__"' in ir
         target["caller_has_no_call_exception_cleanup"] = "call_exception_cleanup" not in main_ir
 

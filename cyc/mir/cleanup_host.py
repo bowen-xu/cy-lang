@@ -15,11 +15,14 @@ from cyc.hir.nodes import (
 )
 from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.cleanup_models import (
+    AggregateCleanupMetadata,
+    ArrayCleanupPayload,
     CleanupContainerKind,
     CleanupEntry,
     CleanupKind,
     CleanupLoopInfo,
     ContainerFreePayload,
+    TupleCleanupPayload,
 )
 from cyc.mir.ir import MirBasicBlock, MirFunction, MirOperand, MirVar
 
@@ -71,9 +74,16 @@ if TYPE_CHECKING:
         )
         _external_dependency_value_type_names: set[str] = cast(set[str], object())
 
+        def _new_initialized_cleanup_flag(self, name: str) -> MirVar: ...
         def _owned_cleanup_may_unwind(
             self, typ: HirType, visiting: set[str] | None = None
         ) -> bool: ...
+        def _emit_aggregate_destructor_for_addr(
+            self, allocation: MirVar, payload: TupleCleanupPayload | ArrayCleanupPayload
+        ) -> None: ...
+        def _emit_guarded_aggregate_cleanup(
+            self, entry: CleanupEntry, metadata: AggregateCleanupMetadata
+        ) -> None: ...
         def _class_name_from_type(self, typ: HirType | None) -> str | None: ...
         def _emit_container_destructor_for_addr(
             self, allocation: MirVar, payload: ContainerFreePayload

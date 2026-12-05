@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from cyc.mir.cleanup_host import CleanupLoweringContext, CleanupRangeContext
 from cyc.mir.cleanup_models import (
+    AggregateCleanupMetadata,
     ArrayCleanupPayload,
     CallableCleanupPayload,
     ClassCleanupMetadata,
@@ -24,6 +25,7 @@ from cyc.mir.cleanup_models import (
 )
 
 __all__: list[str] = [
+    "AggregateCleanupMetadata",
     "ArrayCleanupPayload",
     "CallableCleanupPayload",
     "ClassCleanupMetadata",

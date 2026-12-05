@@ -31,7 +31,11 @@ from cyc.hir.nodes import (
     HirVarDecl,
 )
 from cyc.mir.callable_storage_abi import CallableStorageAbi
-from cyc.mir.cleanup_models import ContainerFreePayload
+from cyc.mir.cleanup_models import (
+    ArrayCleanupPayload,
+    ContainerFreePayload,
+    TupleCleanupPayload,
+)
 from cyc.mir.constructor_cleanup_state import (
     ConstructorCleanupContext as _ConstructorCleanupContext,
 )
@@ -494,6 +498,10 @@ if TYPE_CHECKING:
         ) -> None: ...
         def _emit_assignment_array_destructor(
             self, addr: MirVar, array_type: HirArrayType
+        ) -> None: ...
+        def _owned_cleanup_may_unwind(self, typ: HirType) -> bool: ...
+        def _emit_aggregate_destructor_for_addr(
+            self, allocation: MirVar, payload: TupleCleanupPayload | ArrayCleanupPayload
         ) -> None: ...
         def _emit_container_destructor_for_addr(
             self, allocation: MirVar, payload: ContainerFreePayload

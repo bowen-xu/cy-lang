@@ -167,3 +167,8 @@
 ## 2026-12-05 variant 活动聚合成员
 
 variant 活动值为 tuple 或 array 时已复用递归聚合析构；容器内两种异常反例在 LLJIT 和原生均通过，外部生命周期 gate 通过。局部 variant 的 owner 状态、异常出口和赋值仍需实现。
+
+
+## 2026-12-05 局部 tuple/array 异常 cleanup
+
+已实现局部 tuple 和 array 的初始化 guard、析构 unwind 及整体覆盖暂存；新目标在旧值析构期间及异常捕获后保持有效。相关 MIR、集成、原生和外部生命周期 gate 已验证。局部 variant 需要同样的状态和覆盖语义；容器单个元素写入/删除及 dict key/set runtime 异常仍待处理。

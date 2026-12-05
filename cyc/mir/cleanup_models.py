@@ -18,6 +18,7 @@ from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.ir import MirBasicBlock, MirFunction, MirVar
 
 __all__: list[str] = [
+    "AggregateCleanupMetadata",
     "ArrayCleanupPayload",
     "CallableCleanupPayload",
     "ClassCleanupMetadata",
@@ -63,7 +64,15 @@ class ClassCleanupMetadata:
     initialized_flag: MirVar | None = None
 
 
-CleanupMetadata = HirType | str | ClassCleanupMetadata | None
+@dataclass(frozen=True, slots=True)
+class AggregateCleanupMetadata:
+    """记录聚合类型和运行期所有权状态。"""
+
+    value_type: HirType
+    initialized_flag: MirVar
+
+
+CleanupMetadata = HirType | str | ClassCleanupMetadata | AggregateCleanupMetadata | None
 
 
 class CleanupEntry(NamedTuple):

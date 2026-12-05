@@ -37,7 +37,7 @@ from cyc.mir.assignment_overwrite_cleanup import AssignmentOverwriteCleanupMixin
 from cyc.mir.assignment_target_storage import AssignmentTargetStorageMixin
 from cyc.mir.assignment_value_staging import (
     OwnedAssignmentStagingHost,
-    replace_throwing_container,
+    replace_throwing_owned_value,
     staged_owned_assignment,
 )
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
@@ -540,7 +540,7 @@ class AssignmentOrchestrationMixin:
         with staged_owned_assignment(
             staging_host, stored_value, target_type
         ) as stored_value:
-            retired = replace_throwing_container(
+            retired = replace_throwing_owned_value(
                 staging_host, alloc, stored_value, target_type
             )
             if retired is None:

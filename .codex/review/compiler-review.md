@@ -5397,3 +5397,10 @@ list 中 tuple、array、tuple 内 array，以及三成员中间析构失败的�
 ### 2026-12-05 variant 活动聚合成员 cleanup
 
 variant 活动成员为 tuple 或 array 时，原路径在调用方内联逐个析构；首个异常会跳过剩余成员，即使外围容器能够继续清理也无法补救。改为按已解析类型及 recursive callable ABI 复用聚合析构 wrapper，确保成员逆序清理后再传播异常；callable-only 的局部规则保持原路径。list 中分别持有 tuple 和 array 的 variant 两个反例在 LLJIT 与原生均通过，旧快照均失败。相关集成 689 项、35 个子测试及外部生命周期 gate 通过；codegen 单元 161 项、5 个子测试通过，三项旧调用位置断言追踪可达 wrapper 后复测通过。局部 aggregate cleanup 的异常边、所有权 guard 和覆盖赋值仍待闭合。
+
+
+### 2026-12-05 局部 tuple 与 array 的异常所有权
+
+局部聚合原有析构是普通 MIR 指令，成员异常绕过外围作用域清理；覆盖时还会先销毁旧目标，导致 catch 观察失效存储。对可能抛异常的 tuple/array，cleanup entry 复用 class owner 的入口初始化标记：析构开始前撤销所有权，并通过 MIR 显式 unwind 边继续清理；整体覆盖先将旧值转移到独立槽并安装已取得所有权的新值，再清理旧槽。无抛异常的类型保持原有路径。名称、引用目标、自赋值、异常退出和析构次数比较均有回归；四种覆盖和引用目标在原生运行中通过。
+
+作用域、异常、tuple 与引用集成 853 项和 35 个子测试通过，另一项追踪实际可达 wrapper 后复测通过；tuple/array codegen 单元 142 项，MIR/cleanup 单元 158 项、30 个子测试，补充所有权测试 17 项、31 个子测试及外部生命周期 gate 通过。class 共享初始化标记提取后相关 27 项通过；Ruff 与 BasedPyright 通过。局部 variant 和单个元素覆盖/删除的异常所有权仍待完成。

@@ -20,6 +20,7 @@ from cyc.codegen.list_container_contracts import ListContainerMetadata
 from cyc.codegen.list_container_host import ListContainerHost
 from cyc.codegen.set_container_contracts import SetContainerMetadata
 from cyc.codegen.set_container_host import SetContainerHost
+from cyc.mir.cleanup_models import ArrayCleanupPayload, TupleCleanupPayload
 from cyc.mir.ir import MirInstr, Opcode
 
 __all__: list[str] = ["ContainerCodegenMixin"]
@@ -38,7 +39,7 @@ class ContainerCodegenMixin(  # pyright: ignore[reportImplicitAbstractClass]
         ListContainerCodegenMixin._LIST_CONTAINER_OPS
         | DictContainerCodegenMixin._DICT_CONTAINER_OPS
         | SetContainerCodegenMixin._SET_CONTAINER_OPS
-        | {Opcode.CONTAINER_FREE, Opcode.CONTAINER_FREE_SLOT}
+        | {Opcode.CONTAINER_FREE, Opcode.CONTAINER_FREE_SLOT, Opcode.AGGREGATE_FREE_SLOT}
     )
 
     def _emit_container_instr(self, instr: MirInstr) -> bool:
@@ -53,6 +54,17 @@ class ContainerCodegenMixin(  # pyright: ignore[reportImplicitAbstractClass]
             else {}
         )
         meta = with_projected_callable_storage_fields(meta)
+        if instr.opcode == Opcode.AGGREGATE_FREE_SLOT:
+            host = cast(ContainerCleanupHost, cast(object, self))
+            payload = cast(
+                TupleCleanupPayload | ArrayCleanupPayload, cast(object, meta)
+            )
+            wrapper = host._aggregate_dtor_from_payload(payload)
+            slot = host._get_operand(required_cleanup_operand(instr.lhs))
+            _ = host._call(
+                wrapper, [host._coerce_value_to_type(slot, host._ptr_to(host._int8))]
+            )
+            return True
         if instr.opcode == Opcode.CONTAINER_FREE_SLOT:
             cast(ContainerCleanupHost, cast(object, self))._emit_container_free_slot(
                 required_cleanup_operand(instr.lhs),

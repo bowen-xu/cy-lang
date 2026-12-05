@@ -25,7 +25,7 @@ from cyc.hir.nodes import (
     HirVrefType,
 )
 from cyc.mir.assignment_value_staging import (
-    replace_throwing_container,
+    replace_throwing_owned_value,
     staged_owned_assignment,
 )
 from cyc.mir.expression_contract import mir_hir_type
@@ -324,7 +324,7 @@ class VariableLoweringMixin(FunctionLoweringHost):
         target_initialized_flag = None
         with staged_owned_assignment(self, val, staged_type) as val:
             if self._has_registered_cleanup_owner(decl.name):
-                retired = replace_throwing_container(self, alloc, val, staged_type)
+                retired = replace_throwing_owned_value(self, alloc, val, staged_type)
             if retired is None and not decl.is_variant_union_initial_write:
                 target_initialized_flag = self._emit_registered_cleanup_before_store(
                     decl.name

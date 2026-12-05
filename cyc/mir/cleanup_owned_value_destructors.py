@@ -31,7 +31,10 @@ from cyc.mir.cleanup_contract import (
     required_current_block,
     required_current_function,
 )
-from cyc.mir.eh import MirContainerFreeInvokeTerminator
+from cyc.mir.eh import (
+    MirAggregateFreeInvokeTerminator,
+    MirContainerFreeInvokeTerminator,
+)
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 __all__: list[str] = ["CleanupOwnedValueDestructorLoweringMixin"]
@@ -167,6 +170,43 @@ class CleanupOwnedValueDestructorLoweringMixin:
                     opcode=Opcode.CONTAINER_FREE_SLOT,
                     lhs=MirOperand(kind="var", value=allocation),
                     rhs=MirOperand(kind="const", value=payload.as_metadata()),
+                )
+            )
+
+    def _emit_aggregate_destructor_for_addr(
+        self: CleanupLoweringContext,
+        allocation: MirVar,
+        payload: TupleCleanupPayload | ArrayCleanupPayload,
+    ) -> None:
+        """为可抛异常的聚合析构连接外围作用域 cleanup。"""
+        current_function = required_current_function(self._current_func)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+        unwind = None
+        if (
+            self._uses_zero_cost_exceptions()  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+            and not self._emitting_zero_cost_cleanup_landing  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+            and not self._propagating_exception_cleanup  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+        ):
+            unwind = self._class_destructor_cleanup_range_unwind_label()  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+            if unwind is None:
+                unwind = self._active_zero_cost_call_unwind_label()  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+            if unwind is None:
+                unwind = self._zero_cost_function_cleanup_unwind_label()  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+        block = required_current_block(self._current_block)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+        if unwind is not None:
+            normal = current_function.new_block("aggregate_cleanup_normal")
+            block.terminator = MirAggregateFreeInvokeTerminator(
+                slot=allocation,
+                payload=payload,
+                normal_label=normal.label,
+                unwind_label=unwind,
+            )
+            self._set_current_block(normal)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+        else:
+            block.instructions.append(
+                MirInstr(
+                    opcode=Opcode.AGGREGATE_FREE_SLOT,
+                    lhs=MirOperand(kind="var", value=allocation),
+                    rhs=MirOperand(kind="const", value=payload),
                 )
             )
 
@@ -339,6 +379,9 @@ class CleanupOwnedValueDestructorLoweringMixin:
             ),
             owns_storage=False,
         )
+        if self._owned_cleanup_may_unwind(array_type):  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+            self._emit_aggregate_destructor_for_addr(allocation, payload)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+            return
         required_current_block(self._current_block).instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup ownership host contract
             MirInstr(
                 opcode=Opcode.ARRAY_CTOR_CLEANUP,
@@ -383,6 +426,9 @@ class CleanupOwnedValueDestructorLoweringMixin:
                 allocation.tuple_elem_dict_value_callable_abis
             ),
         )
+        if self._owned_cleanup_may_unwind(tuple_type):  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+            self._emit_aggregate_destructor_for_addr(allocation, payload)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+            return
         required_current_block(self._current_block).instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup ownership host contract
             MirInstr(
                 opcode=Opcode.TUPLE_DESTROY,

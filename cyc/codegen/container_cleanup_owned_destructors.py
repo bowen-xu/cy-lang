@@ -17,6 +17,7 @@ from cyc.codegen.variant_codegen_contracts import tuple_child_cleanup_metadata
 from cyc.hir.nodes import HirArrayType, HirFuncType, HirListType, HirTupleType, HirType
 from cyc.hir.type_identity import storage_abi_type_key
 from cyc.mir.callable_storage_abi import CallableStorageAbi
+from cyc.mir.cleanup_models import ArrayCleanupPayload, TupleCleanupPayload
 from cyc.mir.eh import DEFAULT_EH_PERSONALITY
 from cyc.vref_abi import abi_identity_hash
 
@@ -25,6 +26,29 @@ __all__: list[str] = ["ContainerCleanupOwnedDestructorsMixin"]
 
 class ContainerCleanupOwnedDestructorsMixin:
     """生成 callable、tuple、array 与 dict value 的 owned destructor。"""
+
+    def _aggregate_dtor_from_payload(
+        self: ContainerCleanupHost, payload: TupleCleanupPayload | ArrayCleanupPayload
+    ) -> ContainerIRFunctionLike:
+        """按 MIR 聚合类型及 callable ABI 选择复用的析构函数。"""
+        if "tuple_type" in payload:
+            return self._tuple_owned_dtor_for_type(
+                payload["tuple_type"],
+                callable_storage_abi=payload["callable_storage_abi"],
+                tuple_elem_callable_abis=payload["tuple_elem_callable_abis"],
+                tuple_elem_list_elem_callable_abis=payload[
+                    "tuple_elem_list_elem_callable_abis"
+                ],
+                tuple_elem_tuple_elem_callable_abis=payload[
+                    "tuple_elem_tuple_elem_callable_abis"
+                ],
+                tuple_elem_dict_value_callable_abis=payload[
+                    "tuple_elem_dict_value_callable_abis"
+                ],
+            )
+        return self._array_owned_dtor_for_type(
+            payload["array_type"], callable_storage_abi=payload["callable_storage_abi"]
+        )
 
     def _callable_dtor_for_type(
         self: ContainerCleanupHost,

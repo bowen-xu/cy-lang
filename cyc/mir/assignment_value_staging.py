@@ -19,7 +19,7 @@ from cyc.hir.type_normalization import is_variant_family_type
 from cyc.mir.cleanup_contract import CleanupEntry
 from cyc.mir.ir import MirBasicBlock, MirFunction, MirInstr, MirOperand, MirVar, Opcode
 
-__all__: list[str] = ["OwnedAssignmentStagingHost", "replace_throwing_container", "staged_owned_assignment"]
+__all__: list[str] = ["OwnedAssignmentStagingHost", "replace_throwing_owned_value", "staged_owned_assignment"]
 
 
 class OwnedAssignmentStagingHost(Protocol):
@@ -55,22 +55,22 @@ class OwnedAssignmentStagingHost(Protocol):
     ) -> None: ...
 
 
-def replace_throwing_container(
+def replace_throwing_owned_value(
     host: OwnedAssignmentStagingHost,
     address: MirVar,
     value: MirVar,
     target_type: HirType | None,
 ) -> MirVar | None:
-    """先安装新容器，并将旧容器转移到待析构的独立槽。
+    """先安装新值，并将旧 owned 值转移到待析构的独立槽。
 
     Args:
         host: 提供当前 MIR 与所有权分析的 lowering 宿主。
-        address: 将被覆盖的容器存储地址。
+        address: 将被覆盖的 owned 存储地址。
         value: 已经取得所有权的赋值右值。
-        target_type: 目标容器的已解析类型。
+        target_type: 目标值的已解析类型。
 
     Returns:
-        需要清理的旧容器槽；无需事务式替换时返回 ``None``。
+        需要清理的旧值槽；无需事务式替换时返回 ``None``。
     """
     target_type = host._canonical_type(target_type)  # pyright: ignore[reportPrivateUsage]  # 赋值通过窄宿主契约协作
     if isinstance(target_type, HirListType):
@@ -79,20 +79,27 @@ def replace_throwing_container(
         kind = "dict"
     elif isinstance(target_type, HirSetType):
         kind = "set"
+    elif isinstance(target_type, HirTupleType) and host._tuple_needs_cleanup(target_type):  # pyright: ignore[reportPrivateUsage]  # 窄赋值宿主
+        kind = "tuple"
+    elif isinstance(target_type, HirArrayType) and host._type_needs_cleanup(target_type):  # pyright: ignore[reportPrivateUsage]  # 窄赋值宿主
+        kind = "array"
     else:
         return None
     if not host._owned_cleanup_may_unwind(target_type):  # pyright: ignore[reportPrivateUsage]  # 赋值通过窄宿主契约协作
         return None
     function = host._current_func  # pyright: ignore[reportPrivateUsage]  # 赋值通过窄宿主契约协作
     block = host._current_block  # pyright: ignore[reportPrivateUsage]  # 赋值通过窄宿主契约协作
-    retired = function.new_var("retired_container")
+    retired = function.new_var("retired_owner")
     retired.type = target_type
     host._copy_callable_storage_abi(retired, address)  # pyright: ignore[reportPrivateUsage]  # 赋值通过窄宿主契约协作
     entry = function.entry_block or block
     entry.instructions.insert(0, MirInstr(opcode=Opcode.ALLOCA, dest=retired))
-    old = function.new_var("retired_container_value")
+    old = function.new_var("retired_owner_value")
     old.type = target_type
-    old.mark_cleanup_resource_owned(kind)
+    if kind == "tuple":
+        old.mark_tuple_environment_owned()
+    else:
+        old.mark_cleanup_resource_owned(kind)
     block.instructions.extend(
         [
             MirInstr(

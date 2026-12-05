@@ -17,6 +17,7 @@ from cyc.codegen.list_container_host import ListContainerHost
 from cyc.eh_abi import EH_RETHROW_SYMBOL, EH_THROW_SYMBOL
 from cyc.hir.nodes import HirFuncType, HirType
 from cyc.mir.eh import (
+    MirAggregateFreeInvokeTerminator,
     MirCatchDispatchTerminator,
     MirContainerFreeInvokeTerminator,
     MirInvokeTerminator,
@@ -34,6 +35,18 @@ class EHTerminatorDispatchMixin:
     """生成 EH terminator 的 normal/unwind edges 与 catch dispatch。"""
 
     def _translate_eh_terminator(self: EHCodegenHost, terminator: object) -> bool:
+        if isinstance(terminator, MirAggregateFreeInvokeTerminator):
+            host = cast(ContainerCleanupHost, cast(object, self))
+            wrapper = host._aggregate_dtor_from_payload(terminator.payload)
+            slot = host._get_operand(MirOperand(kind="var", value=terminator.slot))
+            arg = self._coerce_value_to_type(slot, self._ptr_to(self._int8))
+            _ = self._invoke(
+                wrapper,
+                [arg],
+                self._block_cache[terminator.normal_label],
+                self._block_cache[terminator.unwind_label],
+            )
+            return True
         if isinstance(terminator, MirListSliceInvokeTerminator):
             host = cast(ListContainerHost, cast(object, self))
             host._emit_list_slice_invoke(terminator)

@@ -16,6 +16,7 @@ from cyc.hir.nodes import (
 )
 from cyc.hir.type_normalization import is_variant_family_type
 from cyc.mir.cleanup_contract import (
+    AggregateCleanupMetadata,
     CleanupEntry,
     CleanupKind,
     CleanupLoopInfo,
@@ -23,8 +24,9 @@ from cyc.mir.cleanup_contract import (
     CleanupRangeContext,
     required_class_cleanup_metadata,
     required_current_block,
+    required_current_function,
 )
-from cyc.mir.ir import MirBasicBlock, MirFunction, MirVar
+from cyc.mir.ir import MirBasicBlock, MirFunction, MirInstr, MirOperand, MirVar, Opcode
 
 __all__: list[str] = [
     "CleanupScopeLoweringOrchestrator",
@@ -35,6 +37,8 @@ __all__: list[str] = [
 def _required_cleanup_type(entry: CleanupEntry) -> HirType:
     """返回 cleanup 项必须携带的 HIR 类型 metadata。"""
 
+    if isinstance(entry.metadata, AggregateCleanupMetadata):
+        return entry.metadata.value_type
     if isinstance(entry.metadata, HirType):
         return entry.metadata
     raise TypeError(f"{entry.kind} cleanup requires HIR type metadata")
@@ -194,7 +198,44 @@ class CleanupScopeStackLoweringMixin:
             finally:
                 self._set_active_cleanup_range_context(previous_context)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
 
+    def _emit_guarded_aggregate_cleanup(
+        self: CleanupLoweringContext,
+        entry: CleanupEntry,
+        metadata: AggregateCleanupMetadata,
+    ) -> None:
+        """析构开始前撤销当前 owner，避免异常展开时重复清理。"""
+        function = required_current_function(self._current_func)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+        block = required_current_block(self._current_block)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+        active = function.new_var("aggregate_cleanup_initialized")
+        active.type = metadata.initialized_flag.type
+        block.instructions.append(
+            MirInstr(
+                opcode=Opcode.LOAD,
+                dest=active,
+                lhs=MirOperand(kind="var", value=metadata.initialized_flag),
+            )
+        )
+        cleanup = function.new_block("aggregate_guarded_cleanup")
+        done = function.new_block("aggregate_guarded_done")
+        block.terminator = MirInstr(
+            opcode=Opcode.BR_COND,
+            lhs=MirOperand(kind="var", value=active),
+            rhs=MirOperand(kind="const", value=(cleanup.label, done.label)),
+        )
+        self._set_current_block(cleanup)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+        self._store_class_cleanup_initialized_flag(metadata.initialized_flag, False)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+        self._emit_cleanup_entry(  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+            CleanupEntry(entry.kind, entry.variable_name, metadata.value_type)
+        )
+        required_current_block(self._current_block).terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+            opcode=Opcode.BR, lhs=MirOperand(kind="const", value=done.label)
+        )
+        self._set_current_block(done)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+
     def _emit_cleanup_entry(self: CleanupLoweringContext, entry: CleanupEntry) -> None:
+        if isinstance(entry.metadata, AggregateCleanupMetadata):
+            self._emit_guarded_aggregate_cleanup(entry, entry.metadata)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+            return
         if entry.kind == "class":
             metadata = required_class_cleanup_metadata(entry)
             if metadata.initialized_flag is None:

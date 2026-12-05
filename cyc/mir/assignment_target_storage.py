@@ -29,7 +29,7 @@ from cyc.mir.assignment_lowering_contract import (
 )
 from cyc.mir.assignment_value_staging import (
     OwnedAssignmentStagingHost,
-    replace_throwing_container,
+    replace_throwing_owned_value,
     staged_owned_assignment,
 )
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
@@ -295,7 +295,7 @@ class AssignmentTargetStorageMixin(_AssignmentTargetStorageHostBase, ABC):
         staging_host = cast(OwnedAssignmentStagingHost, cast(object, self))
         retired = None
         with staged_owned_assignment(staging_host, val, staged_type) as staged:
-            retired = replace_throwing_container(
+            retired = replace_throwing_owned_value(
                 staging_host, addr, staged, staged_type
             )
             if retired is None:

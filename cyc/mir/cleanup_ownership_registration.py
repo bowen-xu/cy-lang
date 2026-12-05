@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import cast
+from typing import Literal, cast
 
 from cyc.hir.nodes import (
     HirArrayType,
@@ -17,6 +17,7 @@ from cyc.hir.nodes import (
 from cyc.hir.type_identity import semantic_types_equal
 from cyc.hir.type_normalization import is_variant_family_type
 from cyc.mir.cleanup_contract import (
+    AggregateCleanupMetadata,
     CleanupEntry,
     CleanupLoweringContext,
     mir_hir_type,
@@ -26,6 +27,19 @@ from cyc.mir.function_host import FunctionLoweringHost
 from cyc.mir.ir import MirFunction, MirVar
 
 __all__: list[str] = ["CleanupOwnershipRegistrationLoweringMixin"]
+
+
+def _register_guarded_aggregate_cleanup(
+    host: FunctionLoweringHost,
+    kind: Literal["tuple", "array"],
+    name: str,
+    value_type: HirType,
+) -> None:
+    """登记聚合，并在入口初始化其跨异常路径的运行时所有权标记。"""
+    flag = host._new_initialized_cleanup_flag(name)
+    host._cleanup_vars.append(
+        CleanupEntry(kind, name, AggregateCleanupMetadata(value_type, flag))
+    )
 
 
 class CleanupOwnershipRegistrationLoweringMixin:
@@ -103,7 +117,10 @@ class CleanupOwnershipRegistrationLoweringMixin:
         if isinstance(canonical_type, HirArrayType) and self._type_needs_cleanup(
             canonical_type
         ):
-            self._cleanup_vars.append(CleanupEntry("array", name, canonical_type))
+            if self._owned_cleanup_may_unwind(canonical_type):
+                _register_guarded_aggregate_cleanup(self, "array", name, canonical_type)
+            else:
+                self._cleanup_vars.append(CleanupEntry("array", name, canonical_type))
 
     def _register_owned_variant(
         self: FunctionLoweringHost,
@@ -123,7 +140,10 @@ class CleanupOwnershipRegistrationLoweringMixin:
         if isinstance(canonical_type, HirTupleType) and self._tuple_needs_cleanup(
             canonical_type
         ):
-            self._cleanup_vars.append(CleanupEntry("tuple", name, canonical_type))
+            if self._owned_cleanup_may_unwind(canonical_type):
+                _register_guarded_aggregate_cleanup(self, "tuple", name, canonical_type)
+            else:
+                self._cleanup_vars.append(CleanupEntry("tuple", name, canonical_type))
 
     def _register_owned_callable(
         self: FunctionLoweringHost,

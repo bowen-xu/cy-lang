@@ -16,6 +16,7 @@ from tests.integration.ref_model_helpers import REF_MODEL, ROOT
 from tests.integration.ref_model_helpers import compile_source as _compile_source
 from tests.integration.ref_model_helpers import function, ir_block, ir_function
 from tests.unit.codegen_ir_helpers import create_test_ir_backend_provider
+from tools.compiler_gate_probe_contract import llvm_reachable_cleanup_ir
 
 
 # 该历史集成套件同时执行程序并检查 typed-pointer IR 的细粒度 ABI 形状。
@@ -4651,8 +4652,9 @@ class RefModelIntegrationTests(unittest.TestCase):
         """)
 
         apply_ir = ir[ir.index('define i64 @"apply"'):ir.index('define i64 @"main"')]
-        self.assertIn("tuple_destroy", apply_ir)
-        self.assertIn("callable_free_env", apply_ir)
+        cleanup_ir = llvm_reachable_cleanup_ir(ir, apply_ir)
+        self.assertIn("tuple_destroy", cleanup_ir)
+        self.assertIn("callable_free_env", cleanup_ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "capturing_callable_tuple_literal_arg"), 11)
 

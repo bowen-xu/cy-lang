@@ -12,7 +12,11 @@ from enum import Enum
 
 from cyc.eh_abi import EH_PERSONALITY_SYMBOL
 from cyc.hir.nodes import HirPrimitiveType, HirType, HirUrefType, PrimitiveKind
-from cyc.mir.cleanup_models import ContainerFreePayload
+from cyc.mir.cleanup_models import (
+    ArrayCleanupPayload,
+    ContainerFreePayload,
+    TupleCleanupPayload,
+)
 from cyc.mir.ir import (
     MirBasicBlock,
     MirFunction,
@@ -27,6 +31,7 @@ DEFAULT_EH_PERSONALITY = EH_PERSONALITY_SYMBOL
 
 __all__: list[str] = [
     "DEFAULT_EH_PERSONALITY",
+    "MirAggregateFreeInvokeTerminator",
     "MirBeginCatchInstr",
     "MirBuildStrValueInstr",
     "MirCatchClause",
@@ -147,6 +152,16 @@ class MirListSliceInvokeTerminator(MirTerminator):
     """A list slice replacement with explicit normal and unwind edges."""
 
     instruction: MirInstr
+    normal_label: str
+    unwind_label: str
+
+
+@dataclass(frozen=True)
+class MirAggregateFreeInvokeTerminator(MirTerminator):
+    """An aggregate cleanup with explicit normal and unwind edges."""
+
+    slot: MirVar
+    payload: TupleCleanupPayload | ArrayCleanupPayload
     normal_label: str
     unwind_label: str
 

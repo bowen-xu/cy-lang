@@ -109,6 +109,9 @@ class AssignmentOverwriteCleanupMixin:
                 addr.tuple_elem_dict_value_callable_abis
             ),
         )
+        if self._owned_cleanup_may_unwind(tuple_type):  # pyright: ignore[reportPrivateUsage]  # 窄 assignment host
+            self._emit_aggregate_destructor_for_addr(addr, metadata)  # pyright: ignore[reportPrivateUsage]  # 窄 assignment host
+            return
         self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 assignment cleanup host contract
             MirInstr(
                 opcode=Opcode.TUPLE_DESTROY,
@@ -135,6 +138,9 @@ class AssignmentOverwriteCleanupMixin:
             ),
             owns_storage=False,
         )
+        if self._owned_cleanup_may_unwind(array_type):  # pyright: ignore[reportPrivateUsage]  # 窄 assignment host
+            self._emit_aggregate_destructor_for_addr(addr, metadata)  # pyright: ignore[reportPrivateUsage]  # 窄 assignment host
+            return
         self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 assignment cleanup host contract
             MirInstr(
                 opcode=Opcode.ARRAY_CTOR_CLEANUP,

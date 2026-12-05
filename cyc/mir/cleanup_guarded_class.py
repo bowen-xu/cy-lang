@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from cyc.hir.nodes import HirPrimitiveType, PrimitiveKind
 from cyc.mir.cleanup_contract import (
+    AggregateCleanupMetadata,
     ClassCleanupMetadata,
     CleanupEntry,
     CleanupLoweringContext,
@@ -20,20 +21,15 @@ __all__: list[str] = ["CleanupGuardedClassLoweringMixin"]
 class CleanupGuardedClassLoweringMixin:
     """维护 class 初始化 guard，并在 storage 覆盖前执行 cleanup。"""
 
-    def _register_initialized_class_cleanup(
-        self: CleanupLoweringContext,
-        variable_name: str,
-        class_name: str,
-    ) -> None:
-        """为已构造的局部 class 建立跨控制流的初始化状态。"""
-
-        # 跨职责 host contract。
-        function = required_current_function(self._current_func)  # pyright: ignore[reportPrivateUsage]
+    def _new_initialized_cleanup_flag(
+        self: CleanupLoweringContext, variable_name: str
+    ) -> MirVar:
+        """为已初始化的 owner 创建跨控制流的运行时标记。"""
+        function = required_current_function(self._current_func)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
         flag = function.new_var(f"{variable_name}_initialized")
         flag.type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
-        # 跨职责 host contract。
         entry = function.entry_block or required_current_block(
-            self._current_block  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup host
+            self._current_block  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
         )
         index = 0
         while index < len(entry.instructions):
@@ -53,12 +49,19 @@ class CleanupGuardedClassLoweringMixin:
                 rhs=MirOperand(kind="var", value=flag),
             ),
         )
-        # 跨职责 host contract。
-        self._cleanup_vars.append(  # pyright: ignore[reportPrivateUsage]
+        self._store_class_cleanup_initialized_flag(flag, True)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+        return flag
+
+    def _register_initialized_class_cleanup(
+        self: CleanupLoweringContext,
+        variable_name: str,
+        class_name: str,
+    ) -> None:
+        """为已构造的局部 class 建立跨控制流的初始化状态。"""
+        flag = self._new_initialized_cleanup_flag(variable_name)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+        self._cleanup_vars.append(  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
             CleanupEntry("class", variable_name, ClassCleanupMetadata(class_name, flag))
         )
-        # 跨职责 host contract。
-        self._store_class_cleanup_initialized_flag(flag, True)  # pyright: ignore[reportPrivateUsage]
 
     def _guard_class_cleanup_for_name(
         self: CleanupLoweringContext,
@@ -146,6 +149,13 @@ class CleanupGuardedClassLoweringMixin:
         )
         if allocation is not None:
             allocation.reset_cleanup_ownership_transfers()
+        for entry in reversed(self._cleanup_vars):  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+            if (
+                entry.variable_name == variable_name
+                and isinstance(entry.metadata, AggregateCleanupMetadata)
+            ):
+                self._store_class_cleanup_initialized_flag(entry.metadata.initialized_flag, True)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+                break
 
     def _store_class_cleanup_initialized_flag(
         self: CleanupLoweringContext,
