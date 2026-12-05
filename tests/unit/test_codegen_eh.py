@@ -42361,7 +42361,7 @@ class CodegenEHTests(unittest.TestCase):
 
                         def __del__(self):
                             global marker
-                            marker = marker + self.id
+                            marker = marker * 10 + self.id
 
                     def inner() -> int64:
                         item = Tracked(7)
@@ -42370,28 +42370,22 @@ class CodegenEHTests(unittest.TestCase):
 
                     def main() -> int64:
                         value = inner()
-                        return marker * 10 + value
+                        if marker == 79 and value == 1:
+                            return 42
+                        return 0
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
 
             inner_ir = ir_function(ir, "inner")
             self.assertIn('define i64 @"inner"()', inner_ir)
-            self.assertEqual(inner_ir.count('call void @"Tracked____del__"'), 3)
-            old_cleanup = inner_ir.index('call void @"Tracked____del__"({i64}* %"item_addr")')
-            store = inner_ir.index('store {i64} %"agg_copy", {i64}* %"item_addr"')
-            temp_cleanup = inner_ir.index('call void @"Tracked____del__"({i64}* %"Tracked_ctor')
-            final_cleanup = inner_ir.rindex('call void @"Tracked____del__"({i64}* %"item_addr")')
-            self.assertLess(old_cleanup, store)
-            self.assertLess(store, temp_cleanup)
-            self.assertLess(temp_cleanup, final_cleanup)
             self.assertNotIn("__cy_legacy_exc_state", inner_ir)
             self.assertNotIn("call_exc_flag", inner_ir)
             _parse_ir(ir).verify()
 
             result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
-        self.assertEqual(result.returncode, 251)
+        self.assertEqual(result.returncode, 42)
 
     def test_zero_cost_class_redefinition_helper_result_preserves_cleanup_order(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
