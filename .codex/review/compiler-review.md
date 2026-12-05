@@ -5489,3 +5489,8 @@ def main() -> int64:
 ### 2026-12-05 callable ABI gate 的 cleanup 取证
 
 修正 class 析构回归后，callable gate 不再崩溃，但三个检查仍因聚合 cleanup 改为 MIR 异常终结符、数组析构复用递归 wrapper 及 list 指令拆分 handler 而误报。gate 现同时读取普通数组 cleanup 和异常终结符的 ABI metadata，在数组 wrapper 实际选择元素析构时记录递归 ABI，并用 AST 检查被分派的 list handler 确实调用统一元素布局投影。对取证入口增加正向和负向单测；不修改被检查的编译器语义。
+
+
+### 2026-12-05 动态 owned result 的析构异常
+
+新增独立回归：函数先创建 `Guard`，再通过 `t: type[Speaker] = Dog` 与 `vref[Speaker](t())` 持有动态对象；`Dog.__del__` 抛出 `ValueError`。外层 catch 能捕获，但 `Guard.__del__` 未执行，实际为 10 而预期为 11。该测试和字段清理测试目前分别失败，不能视为完成。MIR 当前对 owned-result destroy 发射普通指令，缺少外围 cleanup 的异常边；runtime drop callback 失败时的释放也需同批解决。待补正常与异常路径、字段析构和跨模块验证。
