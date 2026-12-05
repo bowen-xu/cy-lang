@@ -5353,3 +5353,9 @@ Rabin–Karp、RLE、Huffman cost、凸包、Huffman tree 的 LLJIT/原生返回
 容器元素 cleanup 的 class destructor 查询调用 `_type_name`，该辅助函数会解包 `ref[T]` 和 `vref[T]`，把借用引用误认成拥有的 class value。显式区分 ref、cref、uref 和 vref 后再查询 class destructor；不改变真实 class value 的析构。`list[ref[Item]]`、`dict[int64, ref[Item]]` 和 `list[vref[Item]]` 的 JIT 与原生回归确认退出容器不触发目标析构，显式 `del` 只析构一次；引用/vref/生命周期集成 274 项、6 个子测试及 cleanup 结构单元 10 项、20 个子测试通过。
 
 另发现容器、tuple 和 array 内的 class value cleanup 只调用 class 自己的 `__del__`，遗漏其 owned 字段；即使 class 没有自身析构，也可能有需清理的字段。隔离探针生成 class 字段递归清理 wrapper 后通过 list、dict、tuple 和 array 的最小复现，但字段异常传播和跨模块 ABI 尚需完成，不能凭此解除 class 容器字段的 EH 保护。
+
+### 2026-12-05 class 递归复制与析构隔离复核
+
+固定提交 `5585fe551` 的完整 `tests/unit` 结果为 4616 项、2151 个子测试通过。后续隔离探针把 class 默认字段复制、赋值暂存与递归析构 wrapper 联合验证：局部复制、返回、嵌套容器、引用自赋值、带 callable 字段和析构计数的最小场景通过；单独引入析构 wrapper 会使 tuple 中含 callable 字段的 class 浅拷贝重复释放，因此主工作树没有合入该不完整实现。
+
+进一步发现 class 含 `list[自身类型]` 时，放宽字段边界会使 zero-cost 资格分析递归；探针加循环检测后，非空递归树复制可运行。容器元素析构抛异常时，wrapper 能清理当前元素字段，但现有 `CONTAINER_FREE` 是普通 MIR 指令，异常会绕过剩余容器元素及外围局部值 cleanup；这仍阻止解除 class owned 字段的 EH 边界。后续必须同时闭合递归 copy、跨模块 callable ABI、元素/容器 cleanup unwind 和 partially initialized 值的回滚。

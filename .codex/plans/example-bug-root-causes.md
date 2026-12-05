@@ -137,3 +137,5 @@
 ## 2026-12-05 容器元素引用与 class 字段 cleanup
 
 容器保存的 ref/vref 是借用，不能通过解包类型名调用目标 class 析构；该错误已修复并覆盖 list、dict、vref 及显式 delete。另一根因是容器/tuple/array 内 class 元素只调用用户 `__del__`，不会递归清理 class 字段；隔离的 wrapper 探针通过多个最小例子，但仍需统一 callable 字段 ABI、跨模块 class 生命周期、析构抛异常与部分字段清理后再启用 owned 字段。
+
+隔离试验补充：只增加 class 元素递归析构会让含 callable 字段的浅拷贝重复释放，因此复制与析构必须同批闭合。允许 `list[自身 class]` 字段还要求 zero-cost 类型资格分析具备循环检测，并对递归复制生成可复用函数。容器元素析构若抛异常，当前 `CONTAINER_FREE` 缺少 unwind 边，不能清理剩余元素和外围局部值；继续保留 EH 限制直至这些路径有完整实现和回归。
