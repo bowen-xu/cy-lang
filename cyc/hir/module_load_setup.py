@@ -93,10 +93,14 @@ def tag_module_origin(hir_module: HirModule) -> None:
     """记录顶层声明及类成员的来源模块和稳定顺序。"""
     for index, decl in enumerate(hir_module.body):
         decl.provenance.origin_module_name = hir_module.name
+        decl.provenance.origin_source_path = hir_module.source_path
+        decl.provenance.origin_source_digest = hir_module.source_digest
         decl.provenance.module_order = index
         if isinstance(decl, HirClass):
             for member_index, member in enumerate(decl.members):
                 member.provenance.origin_module_name = hir_module.name
+                member.provenance.origin_source_path = hir_module.source_path
+                member.provenance.origin_source_digest = hir_module.source_digest
                 member.provenance.module_order = index
                 member.provenance.class_member_order = member_index
 

@@ -70,6 +70,9 @@ class HirModule(HirNode):
         compare=False,
     )
     source_path: str | None = field(default=None, init=False, repr=False, compare=False)
+    source_digest: str | None = field(
+        default=None, init=False, repr=False, compare=False
+    )
     include_entry_declarations: bool = field(
         default=False,
         init=False,

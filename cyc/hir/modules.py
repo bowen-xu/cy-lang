@@ -11,6 +11,7 @@ from __future__ import annotations
 import os
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
+from hashlib import sha256
 from typing import Protocol
 
 from cyc.grammar.lexer import LexerError, ParseError, parse
@@ -409,6 +410,7 @@ def _build_hir(
                 raise ModuleLoadError(
                     f"Builder did not produce HirModule for {filepath}"
                 )
+            module.source_digest = sha256(source.encode("utf-8")).hexdigest()
             return module, builder
     except (
         LexerError,

@@ -51,6 +51,24 @@ else:
 __all__: list[str] = ["VariableInferenceMixin"]
 
 
+def _same_generic_class_template(first: HirClass, second: HirClass) -> bool:
+    """比较模板源声明；来源未知或具体实例不得按源声明合并。"""
+
+    if first is second:
+        return True
+    if (
+        first.is_generic_class_instance
+        or second.is_generic_class_instance
+        or not first.generic_params
+        or not second.generic_params
+    ):
+        return False
+    source = first.provenance.source_declaration_identity()
+    return (
+        source is not None and source == second.provenance.source_declaration_identity()
+    )
+
+
 class VariableInferenceMixin(_VariableInferenceHostBase):
     """Infer variable declarations and track ref reassignment/delete state."""
 
@@ -361,9 +379,11 @@ class VariableInferenceMixin(_VariableInferenceHostBase):
         if not isinstance(inner, HirUnresolvedType):
             return False
         concrete = self._classes.get(inner.name)
-        return (
-            isinstance(concrete, HirClass)
-            and concrete.generic_class_template is template
+        if not isinstance(concrete, HirClass):
+            return False
+        concrete_template = concrete.generic_class_template
+        return concrete_template is not None and _same_generic_class_template(
+            concrete_template, template
         )
 
     def _bind_function_alias(self, decl: HirVarDecl, alias_target: HirFunction) -> None:
