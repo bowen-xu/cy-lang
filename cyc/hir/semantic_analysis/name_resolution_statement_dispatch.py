@@ -61,8 +61,8 @@ class StatementDispatchNameResolutionMixin(StatementNameResolutionMixinBase):
             self._resolve_match_stmt(stmt)
         elif isinstance(stmt, HirWhile):
             self._resolve_expr(stmt.cond)
-            for child in stmt.body:
-                _ = self._resolve_stmt(child)
+            for index, child in enumerate(stmt.body):
+                stmt.body[index] = self._resolve_stmt(child)
         elif isinstance(stmt, HirFor):
             self._resolve_for_stmt(stmt)
         elif isinstance(stmt, HirTry):

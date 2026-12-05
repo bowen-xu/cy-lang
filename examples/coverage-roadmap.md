@@ -5,11 +5,11 @@
 ## 当前基线
 
 - 当前验证集：`examples/algorithms/`、`examples/data_structures/` 与 `examples/patterns/` 共 120 个示例。
-- 当前状态：69 个通过，50 个暴露编译器或运行时边界问题，1 个为无规范预期的观察项。
+- 当前状态：74 个通过，45 个暴露编译器或运行时边界问题，1 个为无规范预期的观察项。
 - 运行命令：`conda run -n cylang python -m cyc.main run <file.cy>`。
-- 当前 69 个通过示例均已验证原生 `build` 和可执行文件退出码；大于 255 的返回值按进程退出码低 8 位比较。
+- 当前 74 个通过示例均已验证原生 `build` 和可执行文件退出码；大于 255 的返回值按进程退出码低 8 位比较。
 
-清单中的具体算法、数据结构和模式均已有独立示例或观察程序。50 个失败/超时示例保留为实现问题或受控边界复现；迭代器修改语义和并发模型仍需语言设计，不能把当前观察当成稳定保证。编译器修复及复测在独立的根因修复计划中持续记录。
+清单中的具体算法、数据结构和模式均已有独立示例或观察程序。45 个失败/超时示例保留为实现问题或受控边界复现；迭代器修改语义和并发模型仍需语言设计，不能把当前观察当成稳定保证。编译器修复及复测在独立的根因修复计划中持续记录。
 
 状态含义：
 
@@ -27,9 +27,9 @@
 | 编号 | 复现示例 | 问题 | 处理要求 |
 | --- | --- | --- | --- |
 | BUG-ALG-001 | `examples/algorithms/gcd.cy`、`prime_factors.cy` | 已修复：参数重新赋值后读取旧入口值，可能使除数最终为零 | 参数读取改为消费当前局部存储；LLJIT 和原生程序分别返回 6、2237 |
-| BUG-ALG-002 | `examples/algorithms/binary_search.cy` | 列表参数、`len`、循环和动态下标组合误报 `Undefined generic class: xs` | 对比简单列表参数和同类控制流，修复语义分析诊断/类型解析 |
-| BUG-ALG-003 | 下方缩减的插入排序片段 | 原始 `insertion_sort.cy` 报 `Undefined generic class: xs`；缩减的循环下标写入程序运行时 abort | 检查 lvalue、容器写入、cleanup 和异常边界，并分别保留两种诊断 |
-| BUG-ALG-004 | `examples/algorithms/graph_bfs.cy` | `queue` 列表配合 `append`、`len` 和循环误报 `Undefined generic class: queue` | 与 BUG-ALG-002 合并分析，确认不是变量名专属问题 |
+| BUG-ALG-002 | `examples/algorithms/binary_search.cy` | 已修复：循环体丢弃名称解析后的替换语句，将下标表达式误作类型别名 | 在 `while` 和 `match` 块保留解析替换；示例返回 3 |
+| BUG-ALG-003 | `examples/algorithms/insertion_sort.cy` 及下方缩减片段 | 原文件的列表名称诊断已修复，现与缩减片段一样运行时 abort | 检查短路、lvalue、容器写入及异常边界 |
+| BUG-ALG-004 | `examples/algorithms/graph_bfs.cy` 等 | 原列表名称诊断与 BUG-ALG-002 同根并已修复；部分示例暴露后续错误 | BFS、二分图、迭代 DFS、强连通分量通过；拓扑排序和 Huffman 树继续排查 |
 | BUG-ALG-005 | `examples/algorithms/quick_sort.cy` | 列表交换的 LLVM codegen 报 `Unknown variable during LLVM codegen: %temporary_addr` | 检查临时变量地址的 MIR/LLVM 映射和分支生命周期 |
 | BUG-ALG-006 | `examples/algorithms/union_find.cy` | class 内部列表状态触发 `unsupported zero-cost exception boundary` | 检查 class method 的容器访问 effect 和 zero-cost EH contract |
 | BUG-ALG-007 | `examples/algorithms/lcs.cy` | 嵌套列表 DP 生成不满足 LLVM dominance 的 alloca/load/store | 检查循环 block 中局部变量地址的 placement 和 CFG 支配关系 |
@@ -94,7 +94,7 @@ BUG-ALG-010 的独立最小复现：`text = "a"; index = 1; if index < len(text)
 
 | 状态 | 示例 | 备注 |
 | --- | --- | --- |
-| 被 bug 阻塞 | 二分查找 | 已有 `binary_search.cy`，等待 BUG-ALG-002 |
+| 可作为参考 | 二分查找 | `binary_search.cy` 返回 3；BUG-ALG-002 已修复 |
 | 被 bug 阻塞 | 插入排序 | 已有 `insertion_sort.cy`，等待 BUG-ALG-003 |
 | 被 bug 阻塞 | 快速排序 | `quick_sort.cy` 和引用版本 `quick_sort_ref.cy` 均复现 BUG-ALG-005；后者包含重复值和空列表 |
 | 可作为参考 | 归并排序 | `merge_sort.cy` 返回 12345；`merge_sort_edges.cy` 和 `merge_stability.cy` 覆盖空输入、重复值和稳定归并 |
@@ -109,15 +109,15 @@ BUG-ALG-010 的独立最小复现：`text = "a"; index = 1; if index < len(text)
 
 | 状态 | 示例 | 备注 |
 | --- | --- | --- |
-| 可作为参考 | DFS | `dfs.cy` 递归版返回 4；`dfs_iterative.cy` 显式栈版复现 BUG-ALG-004 的列表名称诊断 |
+| 可作为参考 | DFS | `dfs.cy` 与 `dfs_iterative.cy` 均返回 4 |
 | 可作为参考 | Dijkstra | `dijkstra.cy` 邻接矩阵版返回 4；优先队列版 `dijkstra_priority_queue.cy` 复现 BUG-DS-001 |
 | 被 bug 阻塞 | Bellman-Ford | 已有 `bellman_ford.cy`，复现 BUG-ALG-007 的 LLVM dominance 错误 |
-| 被 bug 阻塞 | 拓扑排序 | `topological_sort.cy` 和环检测 `topological_cycle.cy` 均等待 BUG-ALG-004 |
+| 被 bug 阻塞 | 拓扑排序 | `topological_sort.cy` 和 `topological_cycle.cy` 名称解析修复后均报 LLVM dominance 错误 |
 | 可作为参考 | Prim 最小生成树 | `prim.cy` 邻接矩阵版返回 4 |
 | 可作为参考 | Kruskal 最小生成树 | `kruskal.cy` 使用预排序边，返回 4 |
-| 被 bug 阻塞 | 强连通分量 | 已有 `strong_components.cy`，复现 BUG-ALG-004 的列表名称诊断 |
-| 被 bug 阻塞 | 二分图判定 | 已有 `bipartite.cy`，复现 BUG-ALG-004 的队列诊断 |
-| 被 bug 阻塞 | BFS | 已有 `graph_bfs.cy`，等待 BUG-ALG-004 |
+| 可作为参考 | 强连通分量 | `strong_components.cy` 返回 2 |
+| 可作为参考 | 二分图判定 | `bipartite.cy` 返回 1 |
+| 可作为参考 | BFS | `graph_bfs.cy` 返回 2 |
 | 可作为参考 | 全源最短路 | `floyd_warshall.cy` 通过 `ref` 原地更新，返回 4 |
 
 ### P1：动态规划、贪心与回溯
@@ -132,7 +132,7 @@ BUG-ALG-010 的独立最小复现：`text = "a"; index = 1; if index < len(text)
 | 可作为参考 | 0/1 背包 | 已有 `knapsack.cy` |
 | 可作为参考 | 硬币兑换 | 已有 `coin_change.cy` |
 | 可作为参考 | 活动选择/区间调度 | 已有 `activity_selection.cy`，输入按结束时间排序 |
-| 被 bug 阻塞 | Huffman 编码 | `huffman_cost.cy` 等待 BUG-ALG-010；编码树与码字输出 `huffman_tree.cy` 报 `Undefined generic class: nodes`，属 BUG-ALG-004 同类诊断 |
+| 被 bug 阻塞 | Huffman 编码 | `huffman_cost.cy` 等待 BUG-ALG-010；`huffman_tree.cy` 名称解析修复后出现递归深度错误 |
 | 可作为参考 | N 皇后 | 已有 `n_queens.cy`，4x4 实例返回 1 |
 | 可作为参考 | 子集和 | 已有 `subset_sum.cy`，返回 1 |
 | 可作为参考 | 排列生成 | `permutations.cy` 生成 6 个排列，编码和为 1332 |

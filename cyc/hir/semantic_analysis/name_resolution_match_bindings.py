@@ -45,8 +45,8 @@ class MatchBindingNameResolutionMixin(StatementNameResolutionMixinBase):
                 case.bind_decl = HirVarDecl(name=case.bind_name)
                 case_scope.define(case.bind_name, case.bind_decl)
             self._define_match_pattern_bindings(case)
-            for child in case.body:
-                _ = self._resolve_stmt(child)
+            for index, child in enumerate(case.body):
+                case.body[index] = self._resolve_stmt(child)
             self._current_scope = previous_scope
 
     def _prepare_match_variant_union_bindings(self, stmt: HirMatch) -> None:

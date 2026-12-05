@@ -17,8 +17,8 @@
 | 文件 | 内容 | 当前状态 |
 | --- | --- | --- |
 | `algorithms/gcd.cy` | 欧几里得算法 | 通过，返回 6 |
-| `algorithms/binary_search.cy` | 有序列表二分查找 | 发现列表参数/循环组合诊断错误，保留为 bug 复现 |
-| `algorithms/insertion_sort.cy` | 原地插入排序 | 列表名称解析失败；缩减的下标写入例子触发 abort |
+| `algorithms/binary_search.cy` | 有序列表二分查找 | 通过，返回 3 |
+| `algorithms/insertion_sort.cy` | 原地插入排序 | 名称解析修复后运行时 abort，保留为 bug 复现 |
 | `algorithms/sieve.cy` | 埃拉托斯特尼筛法 | 通过，返回 10 |
 | `algorithms/knapsack.cy` | 一维 0/1 背包动态规划 | 通过，返回 7 |
 | `algorithms/factorial_recursive.cy` | 递归阶乘 | 通过，返回 720 |
@@ -26,13 +26,13 @@
 | `algorithms/prefix_sum.cy` | 列表前缀和 | 通过，返回 2740 |
 | `algorithms/coin_change.cy` | 最少硬币数动态规划 | 通过，返回 2 |
 | `algorithms/floyd_warshall.cy` | Floyd-Warshall 全源最短路 | 通过，返回 4 |
-| `algorithms/graph_bfs.cy` | 邻接矩阵 BFS | 发现 `queue` 列表路径诊断错误，保留为 bug 复现 |
+| `algorithms/graph_bfs.cy` | 邻接矩阵 BFS | 通过，返回 2 |
 | `algorithms/linear_search.cy` | 线性查找 | 通过，返回 2 |
 | `algorithms/count_frequency.cy` | dict 频次统计 | 通过，返回 321 |
 | `algorithms/quick_sort.cy` | 原地快速排序 | 发现 LLVM codegen 的临时变量丢失，保留为 bug 复现 |
 | `algorithms/dfs.cy` | 递归深度优先搜索 | 通过，使用 `ref[list[bool]]` 共享 visited，返回 4 |
 | `algorithms/dijkstra.cy` | 邻接矩阵 Dijkstra | 通过，返回 4 |
-| `algorithms/topological_sort.cy` | Kahn 拓扑排序 | 发现队列列表路径诊断错误，保留为 bug 复现 |
+| `algorithms/topological_sort.cy` | Kahn 拓扑排序 | 名称解析修复后出现 LLVM dominance 错误 |
 | `algorithms/union_find.cy` | 并查集 | 发现 class 列表状态触发 zero-cost EH 边界拒绝，保留为 bug 复现 |
 | `algorithms/lcs.cy` | 最长公共子序列 | 发现 LLVM IR dominance 错误，保留为 bug 复现 |
 | `algorithms/lis.cy` | 最长递增子序列 | 通过，返回 4 |
@@ -43,7 +43,7 @@
 | `algorithms/n_queens.cy` | N 皇后回溯 | 通过，返回 1 |
 | `algorithms/bellman_ford.cy` | Bellman-Ford 负权最短路 | 发现 LLVM IR dominance 错误，保留为 bug 复现 |
 | `algorithms/prim.cy` | Prim 最小生成树 | 通过，返回 4 |
-| `algorithms/bipartite.cy` | 二分图染色 | 发现队列列表路径诊断错误，保留为 bug 复现 |
+| `algorithms/bipartite.cy` | 二分图染色 | 通过，返回 1 |
 | `algorithms/merge_sort.cy` | 归并排序 | 通过，返回 12345 |
 | `algorithms/counting_sort.cy` | 计数排序 | 通过，返回 11234 |
 | `algorithms/modular_power.cy` | 模快速幂 | 通过，返回 24 |
@@ -56,7 +56,7 @@
 | `algorithms/heap_sort.cy` | 堆排序 | 通过，返回 12345 |
 | `algorithms/radix_sort.cy` | 基数排序 | 嵌套下标解析失败，保留为 bug 复现 |
 | `algorithms/kruskal.cy` | Kruskal 最小生成树 | 通过，返回 4 |
-| `algorithms/strong_components.cy` | Kosaraju 强连通分量 | 列表名称解析失败，保留为 bug 复现 |
+| `algorithms/strong_components.cy` | Kosaraju 强连通分量 | 通过，返回 2 |
 | `algorithms/matrix_chain.cy` | 矩阵链乘动态规划 | 通过，返回 18000 |
 | `algorithms/permutations.cy` | 排列生成 | 通过，返回 61332 |
 | `algorithms/huffman_cost.cy` | Huffman 合并成本 | 布尔短路失效导致越界 abort，保留为 bug 复现 |
@@ -65,14 +65,14 @@
 | `algorithms/merge_sort_edges.cy` | 归并排序空输入和重复值 | 通过，返回 1 |
 | `algorithms/merge_stability.cy` | 归并稳定性 | 通过，返回 1 |
 | `algorithms/counting_sort_edges.cy` | 计数排序空输入和范围边界 | 通过，返回 1 |
-| `algorithms/dfs_iterative.cy` | 显式栈 DFS | 列表名称解析失败，保留为 bug 复现 |
+| `algorithms/dfs_iterative.cy` | 显式栈 DFS | 通过，返回 4 |
 | `algorithms/codepoint_palindrome.cy` | Unicode 码点回文 | 通过，返回 1 |
 | `algorithms/segment_intersection_edges.cy` | 共线与端点相交边界 | 通过，返回 1 |
 | `algorithms/quick_sort_ref.cy` | 引用语义快速排序及空/重复值 | 临时变量的 LLVM codegen 失败，保留为 bug 复现 |
 | `algorithms/dijkstra_priority_queue.cy` | 优先队列 Dijkstra | 队列 class 触发 EH 边界拒绝 |
-| `algorithms/topological_cycle.cy` | 拓扑排序环检测 | 被导入的队列名称诊断阻塞 |
+| `algorithms/topological_cycle.cy` | 拓扑排序环检测 | 名称解析修复后出现 LLVM dominance 错误 |
 | `algorithms/edit_distance_string.cy` | 字节串编辑距离 | LLVM IR dominance 错误，保留为 bug 复现 |
-| `algorithms/huffman_tree.cy` | Huffman 编码树与码字输出 | 列表名称解析失败，保留为 bug 复现 |
+| `algorithms/huffman_tree.cy` | Huffman 编码树与码字输出 | 名称解析修复后出现递归深度错误 |
 | `algorithms/sudoku9.cy` | 9×9 Sudoku 求解和完整解验证 | 通过，返回 1 |
 
 ### 数据结构
