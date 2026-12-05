@@ -4,8 +4,8 @@
 
 ## 当前基线
 
-- 当前验证集：`examples/algorithms/`、`examples/data_structures/` 与 `examples/patterns/` 共 86 个示例。
-- 最近一次全量运行：53 个通过，33 个暴露编译器或运行时边界问题。
+- 当前验证集：`examples/algorithms/`、`examples/data_structures/` 与 `examples/patterns/` 共 92 个示例。
+- 最近一次全量运行：55 个通过，37 个暴露编译器或运行时边界问题。
 - 运行命令：`conda run -n cylang python -m cyc.main run <file.cy>`。
 - 每个通过示例还应在合适阶段补充 `build` 路径验证；当前清单中的“通过”首先指 JIT 编译、链接和执行通过。
 
@@ -31,7 +31,7 @@
 | BUG-ALG-007 | `examples/algorithms/lcs.cy` | 嵌套列表 DP 生成不满足 LLVM dominance 的 alloca/load/store | 检查循环 block 中局部变量地址的 placement 和 CFG 支配关系 |
 | BUG-ALG-008 | `examples/algorithms/edit_distance.cy` | 编辑距离的嵌套列表 DP 复现 `Instruction does not dominate all uses` | 与 BUG-ALG-007 合并修复局部地址和循环 CFG 生成 |
 | BUG-ALG-009 | `examples/algorithms/modular_power.cy` | 运行超过 46 秒仍占用 CPU；循环中重新赋值函数参数的简化例子 5 秒内不退出 | 对比等价局部变量循环，检查参数存储和循环回边；模运算仍需单独验证 |
-| BUG-ALG-010 | `examples/algorithms/rabin_karp.cy`、`run_length_encoding.cy`、`huffman_cost.cy` | `and`/`or` 的右侧在应短路时仍执行，导致越界 abort | 检查布尔表达式 lowering 的短路 CFG 与有副作用或 trap 的右操作数 |
+| BUG-ALG-010 | `examples/algorithms/rabin_karp.cy`、`run_length_encoding.cy`、`huffman_cost.cy`、`convex_hull.cy` | `and`/`or` 的右侧在应短路时仍执行，导致越界 abort | 检查布尔表达式 lowering 的短路 CFG 与有副作用或 trap 的右操作数 |
 | BUG-ALG-011 | `examples/algorithms/radix_sort.cy` | 嵌套下标赋值 `output[counts[digit]]` 报 `not a generic class form or expression subscript` | 检查嵌套 subscript 的语义解析和赋值目标 lowering |
 | BUG-PAT-001 | `examples/patterns/factory.cy` | 互斥分支中不同 class 绑定同名局部变量时错误报告 `Cannot assign Square to Circle` | 修复分支 flow state 的类型合并或明确诊断限制 |
 | BUG-PAT-002 | `examples/patterns/repository.cy` | class 中动态字典访问被拒绝为 `unsupported zero-cost exception boundary` | 明确 dict lookup 的异常 effect，并接入 zero-cost EH lowering |
@@ -112,7 +112,7 @@ BUG-ALG-010 的独立最小复现：`text = "a"; index = 1; if index < len(text)
 | 可作为参考 | N 皇后 | 已有 `n_queens.cy`，4x4 实例返回 1 |
 | 可作为参考 | 子集和 | 已有 `subset_sum.cy`，返回 1 |
 | 可作为参考 | 排列生成 | `permutations.cy` 生成 6 个排列，编码和为 1332 |
-| 待新增 | Sudoku 求解 | 作为大型回溯压力样例，可放到扩展批次 |
+| 可作为参考 | Sudoku 求解 | `sudoku.cy` 求解并验证 4×4 行、列与宫格，返回 1；仍可扩展 9×9 |
 
 ### P2：字符串、几何和数据处理
 
@@ -120,18 +120,18 @@ BUG-ALG-010 的独立最小复现：`text = "a"; index = 1; if index < len(text)
 | --- | --- | --- |
 | 可作为参考 | KMP | `kmp.cy` 按 UTF-8 字节查找，返回 10 |
 | 被 bug 阻塞 | Rabin-Karp | 已有 `rabin_karp.cy`，等待 BUG-ALG-010 |
-| 待新增 | Trie | 前缀树、节点 children 容器 |
+| 被 bug 阻塞 | Trie | 已有 `data_structures/trie.cy`，复现 BUG-DS-001 |
 | 可作为参考 | 字节回文检测 | `byte_palindrome.cy` 返回 1；仍需码点和 Unicode 边界 |
 | 被 bug 阻塞 | RLE/简单压缩 | 已有 `run_length_encoding.cy`，等待 BUG-ALG-010 |
 | 可作为参考 | 线段相交 | `segment_intersection.cy` 返回 1；仍需共线和端点边界 |
-| 待新增 | 凸包 | 单调链或 Graham 扫描 |
+| 被 bug 阻塞 | 凸包 | 已有 `convex_hull.cy`，复现 BUG-ALG-010 |
 
 ## 数据结构示例
 
 这些示例既是算法实现，也是对 Cy value semantics、容器 ownership 和 cleanup 的验证：
 
 - `被 bug 阻塞`：固定容量栈、队列和循环队列已有示例，等待 BUG-DS-001。
-- `待新增`：双端队列。
+- `被 bug 阻塞`：双端队列已有 `deque.cy`，复现 BUG-DS-001。
 - `可作为参考`：单向链表已有 `singly_linked_list.cy`，返回 6，并显式释放节点。
 - `被 bug 阻塞`：双向链表已有 `doubly_linked_list.cy`，等待 BUG-DS-004。
 - `待新增`：LRU 缓存。
@@ -140,7 +140,7 @@ BUG-ALG-010 的独立最小复现：`text = "a"; index = 1; if index < len(text)
 - `待新增`：AVL 树和优先队列接口。
 - `被 bug 阻塞`：并查集已有 `union_find.cy`，等待 BUG-ALG-006。
 - `被 bug 阻塞`：邻接表图与稀疏矩阵已有示例，复现 BUG-DS-001。
-- `待新增`：Trie。
+- `被 bug 阻塞`：Trie 已有 `trie.cy`，复现 BUG-DS-001。
 - `待新增`：不可变快照、copy-on-write 容器和迭代器失效边界。
 - `被 bug 影响`：动态字典封装 Repository，等待 BUG-PAT-002；独立 dict 频次统计已通过。
 
@@ -153,7 +153,7 @@ BUG-ALG-010 的独立最小复现：`text = "a"; index = 1; if index < len(text)
 ### 创建型
 
 - `被 bug 阻塞`：Factory Method 已有 `factory_method.cy`，等待 BUG-PAT-005。
-- `被 bug 阻塞`：Abstract Factory；先等待 `factory.cy` 的分支类型合并问题确认。
+- `被 bug 阻塞`：Abstract Factory 已有 `abstract_factory.cy`，复现 BUG-PAT-005。
 - `被 bug 阻塞`：Prototype 已有 `prototype.cy`，等待 BUG-PAT-004；仍需验证深浅拷贝边界。
 - `被 bug 阻塞`：Object Pool 已有 `object_pool.cy`，等待 BUG-DS-001；仍需验证资源析构。
 
@@ -164,7 +164,7 @@ BUG-ALG-010 的独立最小复现：`text = "a"; index = 1; if index < len(text)
 - `可作为参考`：Facade 已有 `facade.cy`，返回 13。
 - `可作为参考`：Flyweight 已有 `flyweight.cy`，返回 9。
 - `可作为参考`：访问控制 Proxy 已有 `proxy.cy`，返回 24；仍可补缓存或延迟创建。
-- `待新增`：Decorator 的多层组合和异常传播边界；基础版本已有。
+- `可作为参考`：多层 Decorator 与异常传播已有 `layered_decorator.cy`，返回 23。
 
 ### 行为型
 

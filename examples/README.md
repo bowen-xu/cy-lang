@@ -60,6 +60,8 @@
 | `algorithms/matrix_chain.cy` | 矩阵链乘动态规划 | 通过，返回 18000 |
 | `algorithms/permutations.cy` | 排列生成 | 通过，返回 61332 |
 | `algorithms/huffman_cost.cy` | Huffman 合并成本 | 布尔短路失效导致越界 abort，保留为 bug 复现 |
+| `algorithms/sudoku.cy` | 4×4 Sudoku 求解和完整解验证 | 通过，返回 1 |
+| `algorithms/convex_hull.cy` | 单调链凸包 | 布尔短路失效导致越界 abort，保留为 bug 复现 |
 
 ### 数据结构
 
@@ -75,6 +77,8 @@
 | `data_structures/bst.cy` | 二叉搜索树查找 | 通过，返回 1 |
 | `data_structures/adjacency_list.cy` | 图邻接表 | class 列表状态触发 EH 边界拒绝 |
 | `data_structures/sparse_matrix.cy` | 稀疏矩阵行乘向量 | class 列表状态触发 EH 边界拒绝 |
+| `data_structures/trie.cy` | Trie 前缀树 | class 列表状态触发 EH 边界拒绝 |
+| `data_structures/deque.cy` | 双端队列 | class 列表状态触发 EH 边界拒绝 |
 
 ### 设计模式
 
@@ -112,6 +116,8 @@
 | `patterns/event_bus.cy` | 事件总线 | 通过，返回 7 |
 | `patterns/transaction.cy` | 事务回滚 | 引用字段解引用误解析，保留为问题复现 |
 | `patterns/object_pool.cy` | 固定容量对象池 | class 列表状态触发 EH 边界拒绝，保留为问题复现 |
+| `patterns/abstract_factory.cy` | Abstract Factory | 字段转 `vref` 生成无效 LLVM IR，保留为 bug 复现 |
+| `patterns/layered_decorator.cy` | 多层 Decorator 与异常传播 | 通过，返回 23 |
 
 失败示例仍然保留在验证集里，因为它们代表用户会自然编写的程序形态。它们不通过改写 Cy 源码来规避，而是在编译器 review 记录中维护最小复现和诊断。
 

@@ -5155,3 +5155,9 @@ feature-import 与 ownership 门禁均通过；完整 unit 为 `4,607 passed / 2
 新增单向链表、双向链表、BST、邻接表和稀疏矩阵。`singly_linked_list.cy` 和 `bst.cy` 分别返回 6 和 1，并在退出前显式 `del` 堆节点。
 
 `doubly_linked_list.cy` 的链式引用字段访问报 `native Cy IR load currently supports alloca/global pointer values only`，记录 BUG-DS-004；`adjacency_list.cy` 和 `sparse_matrix.cy` 均被 zero-cost EH 拒绝为 `unsupported_body_or_dynamic_abi_boundary`，归入 BUG-DS-001。失败示例保留自然写法，未修改编译器。
+
+### 2026-12-05 示例覆盖路线图第十一批回溯、结构与模式
+
+新增 4×4 Sudoku、Trie、凸包、双端队列、Abstract Factory 和多层 Decorator。`sudoku.cy` 求解后验证每行、列和宫格中 1–4 各出现一次，返回 1；`layered_decorator.cy` 验证两层闭包的正常结果与 ValueError 传播，返回 23。
+
+`trie.cy` 和 `deque.cy` 复现 class 列表状态的 zero-cost EH 拒绝（BUG-DS-001）；`convex_hull.cy` 的 `and` 短路越界以 abort 退出（BUG-ALG-010）；`abstract_factory.cy` 的 class 字段转 `vref` 生成无效 `insertvalue`（BUG-PAT-005）。失败示例保留原始写法，没有修改编译器。
