@@ -353,12 +353,11 @@ class HirBuilder(
         module_path = _text(ctx.dotted_name())
         # import math (no from)
         if ctx.FROM() is None:
-            names_raw = cast(_NameContext, ctx).NAME()
-            alias = (
-                _text(names_raw[1])
-                if isinstance(names_raw, list) and len(names_raw) > 1
-                else None
-            )
+            names_raw = cast(_NameContext, ctx).NAME() if ctx.AS() else None
+            if isinstance(names_raw, list):
+                alias = _text(names_raw[-1]) if names_raw else None
+            else:
+                alias = _text(names_raw) if names_raw is not None else None
             return HirImport(
                 module=module_path,
                 names=[(module_path, alias)],
