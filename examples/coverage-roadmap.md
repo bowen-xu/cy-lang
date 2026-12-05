@@ -5,11 +5,11 @@
 ## 当前基线
 
 - 当前验证集：`examples/algorithms/`、`examples/data_structures/` 与 `examples/patterns/` 共 120 个示例。
-- 当前状态：93 个通过，25 个暴露编译器或运行时边界问题，1 个示例的值语义与原地排序预期不符，1 个为无规范预期的观察项。
+- 当前状态：93 个通过，25 个失败或受限（其中工厂示例的绑定语义待核实），1 个示例的值语义与原地排序预期不符，1 个为无规范预期的观察项。
 - 运行命令：`conda run -n cylang python -m cyc.main run <file.cy>`。
 - 当前 93 个通过示例均已验证原生 `build` 和可执行文件退出码；大于 255 的返回值按进程退出码低 8 位比较。
 
-清单中的具体算法、数据结构和模式均已有独立示例或观察程序。25 个失败/超时示例保留为实现问题或受控边界复现；迭代器修改语义和并发模型仍需语言设计，不能把当前观察当成稳定保证。编译器修复及复测在独立的根因修复计划中持续记录。
+清单中的具体算法、数据结构和模式均已有独立示例或观察程序。25 个失败/受限示例保留为问题复现，其中工厂示例的语言语义仍需核实；迭代器修改语义和并发模型仍需语言设计，不能把当前观察当成稳定保证。编译器修复及复测在独立的根因修复计划中持续记录。
 
 状态含义：
 
@@ -37,7 +37,7 @@
 | BUG-ALG-009 | `examples/algorithms/modular_power.cy` | 已修复：循环读取重新赋值前的参数入口值，导致不退出 | 与 BUG-ALG-001 同根；LLJIT 和原生程序返回 24，参数循环回归测试通过 |
 | BUG-ALG-010 | `examples/algorithms/rabin_karp.cy`、`run_length_encoding.cy`、`huffman_cost.cy`、`convex_hull.cy` | `and`/`or` 的右侧在应短路时仍执行，导致越界 abort | 检查布尔表达式 lowering 的短路 CFG 与有副作用或 trap 的右操作数 |
 | BUG-ALG-011 | `examples/algorithms/radix_sort.cy` | 已修复：泛型类型形式与嵌套下标共用语法，两处消歧均无法恢复嵌套表达式 | 名称解析和类型推断统一按绑定恢复下标；示例返回 1 |
-| BUG-PAT-001 | `examples/patterns/factory.cy` | 互斥分支中不同 class 绑定同名局部变量时错误报告 `Cannot assign Square to Circle` | 修复分支 flow state 的类型合并或明确诊断限制 |
+| BUG-PAT-001 | `examples/patterns/factory.cy` | 提前返回的分支与后续代码使用同名局部变量，当前按同一绑定报告 `Cannot assign Square to Circle` | 核对提前返回后的绑定语义和显式 variant 规则，再判断是编译器问题还是示例需调整 |
 | BUG-PAT-002 | `examples/patterns/repository.cy` | class 中动态字典访问被拒绝为 `unsupported zero-cost exception boundary` | 明确 dict lookup 的异常 effect，并接入 zero-cost EH lowering |
 | BUG-PAT-003 | `examples/patterns/command.cy`、`command_replay.cy`、`transaction.cy` | 已修复：引用字段解引用被当成方法，且 class 对象写入曾落在临时副本上 | 结合字段类型解析调用，并保持解引用结果的原始地址；示例分别返回 10、15、100 |
 | BUG-PAT-004 | `examples/patterns/prototype.cy` | 返回包含 `list[int64]` 字段的 class value 被拒绝为 `unsupported_return_type` | 确认 class 返回的 zero-cost EH 支持边界和 copy/cleanup |
