@@ -350,15 +350,12 @@ def _dependency_source_public_function_symbols(path: str) -> set[str]:
         and (decl.source_name or decl.name) != "main"
         and not (decl.source_name or decl.name).startswith("_")
     }
-    exported_magic_methods = {"__init__", "__del__", "__hash__", "__eq__"}
     for decl in hir_module.declarations:
         if not isinstance(decl, HirClass):
             continue
+        # 类成员解析允许跨模块访问下划线方法，隐式协议同样依赖这些符号。
         for member in decl.members:
-            if not isinstance(member, HirFunction):
-                continue
-            source_name = member.source_name or member.name
-            if source_name in exported_magic_methods or not source_name.startswith("_"):
+            if isinstance(member, HirFunction):
                 symbols.add(f"{decl.name}__{member.name}")
     return symbols
 
