@@ -1,6 +1,6 @@
 # Cy 示例验证集
 
-这些示例面向实际使用，按算法和设计模式拆分为可独立运行的 `.cy` 文件。每个程序都有 `main() -> int64`，可以直接执行：
+这些示例面向实际使用，按算法、数据结构和设计模式拆分为可独立运行的 `.cy` 文件。每个程序都有 `main() -> int64`，可以直接执行：
 
 后续待补充的算法、数据结构和设计模式见 [示例覆盖待实现清单](coverage-roadmap.md)。
 
@@ -48,6 +48,16 @@
 | `algorithms/counting_sort.cy` | 计数排序 | 通过，返回 11234 |
 | `algorithms/modular_power.cy` | 模快速幂 | 运行超时，保留为 bug 复现 |
 | `algorithms/prime_factors.cy` | 素因数分解 | 变量除数路径触发段错误，保留为 bug 复现 |
+
+### 数据结构
+
+| 文件 | 内容 | 当前状态 |
+| --- | --- | --- |
+| `data_structures/stack.cy` | 固定容量栈 | class 列表状态触发 zero-cost EH 边界拒绝 |
+| `data_structures/queue.cy` | 固定容量队列 | class 列表状态触发 zero-cost EH 边界拒绝 |
+| `data_structures/circular_queue.cy` | 循环队列 | class 列表状态触发 zero-cost EH 边界拒绝 |
+| `data_structures/min_heap.cy` | 最小堆 | 下标 lowering 失败，保留为问题复现 |
+| `data_structures/binary_tree_traversal.cy` | 二叉树中序遍历 | 递归方法返回类型推断错误，保留为问题复现 |
 
 ### 设计模式
 

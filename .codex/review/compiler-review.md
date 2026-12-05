@@ -5109,3 +5109,9 @@ feature-import 与 ownership 门禁均通过；完整 unit 为 `4,607 passed / 2
 新增 Bellman-Ford、Prim、二分图判定、归并排序、计数排序、模快速幂和素因数分解。`prim.cy`、`merge_sort.cy`、`counting_sort.cy` 分别返回 4、12345、11234，编译、链接和 LLJIT 通过。
 
 `bellman_ford.cy` 复现循环局部变量的 LLVM dominance 错误（BUG-ALG-007）；`bipartite.cy` 复现 `Undefined generic class: queue`（BUG-ALG-004）；`prime_factors.cy` 以信号 11 退出，复现变量除数路径段错误（BUG-ALG-001）。`modular_power.cy` 持续占用 CPU 超过 46 秒后中止；独立的函数参数循环 `while value > 0: value = value // 2` 在 5 秒内不退出，而等价局部变量版本返回 4，记录 BUG-ALG-009。失败例子保留原样，未修改编译器。
+
+### 2026-12-05 示例覆盖路线图第五批数据结构
+
+新增固定容量栈、队列、循环队列、最小堆和二叉树中序遍历，均保留自然实现以验证 class 列表字段和递归方法。
+
+`stack.cy`、`queue.cy`、`circular_queue.cy` 均被拒绝为 `unsupported zero-cost exception boundary (unsupported_body_or_dynamic_abi_boundary)`，归入 BUG-DS-001；`min_heap.cy` 报 `subscript lowering not implemented for this type`，记录 BUG-DS-002；`binary_tree_traversal.cy` 的 `-> int64` 递归方法调用被推断为 `NoneType`，报 `Unsupported primitive operator nonetype + int64`，记录 BUG-DS-003。没有修改编译器实现。

@@ -4,8 +4,8 @@
 
 ## 当前基线
 
-- 当前验证集：`examples/algorithms/` 与 `examples/patterns/` 共 52 个示例。
-- 最近一次全量运行：35 个通过，17 个暴露编译器或运行时边界问题。
+- 当前验证集：`examples/algorithms/`、`examples/data_structures/` 与 `examples/patterns/` 共 57 个示例。
+- 最近一次全量运行：35 个通过，22 个暴露编译器或运行时边界问题。
 - 运行命令：`conda run -n cylang python -m cyc.main run <file.cy>`。
 - 每个通过示例还应在合适阶段补充 `build` 路径验证；当前清单中的“通过”首先指 JIT 编译、链接和执行通过。
 
@@ -35,6 +35,9 @@
 | BUG-PAT-002 | `examples/patterns/repository.cy` | class 中动态字典访问被拒绝为 `unsupported zero-cost exception boundary` | 明确 dict lookup 的异常 effect，并接入 zero-cost EH lowering |
 | BUG-PAT-003 | `examples/patterns/command.cy` | `self.counter()` 对 `ref[Counter]` 字段解引用时误报 `IncrementCommand has no method counter` | 检查引用字段的显式解引用与方法调用解析边界 |
 | BUG-PAT-004 | `examples/patterns/prototype.cy` | 返回包含 `list[int64]` 字段的 class value 被拒绝为 `unsupported_return_type` | 确认 class 返回的 zero-cost EH 支持边界和 copy/cleanup |
+| BUG-DS-001 | `examples/data_structures/stack.cy`、`queue.cy`、`circular_queue.cy` | class 的列表状态访问被拒绝为 `unsupported_body_or_dynamic_abi_boundary` | 对照 BUG-ALG-006 检查容器字段方法和调用方的异常 effect |
+| BUG-DS-002 | `examples/data_structures/min_heap.cy` | 最小堆下标操作报 `subscript lowering not implemented for this type` | 检查 class 列表字段的动态下标类型和 MIR lowering |
+| BUG-DS-003 | `examples/data_structures/binary_tree_traversal.cy` | 有 `-> int64` 的递归方法调用被推断为 `NoneType`，导致 `Unsupported primitive operator nonetype + int64` | 检查递归方法返回类型和调用绑定 |
 
 后续修复后应重新运行原示例，并补充负面测试，证明修复没有把异常、ownership 或容器 cleanup 推回旧 fallback。
 
@@ -118,9 +121,11 @@ def main() -> int64:
 
 这些示例既是算法实现，也是对 Cy value semantics、容器 ownership 和 cleanup 的验证：
 
-- `待新增`：栈、队列、双端队列、循环队列。
+- `被 bug 阻塞`：固定容量栈、队列和循环队列已有示例，等待 BUG-DS-001。
+- `待新增`：双端队列。
 - `待新增`：单向链表、双向链表、LRU 缓存。
-- `待新增`：二叉树遍历、BST、AVL 树、堆、优先队列。
+- `被 bug 阻塞`：二叉树遍历与最小堆已有示例，分别等待 BUG-DS-003 和 BUG-DS-002。
+- `待新增`：BST、AVL 树和优先队列接口。
 - `被 bug 阻塞`：并查集已有 `union_find.cy`，等待 BUG-ALG-006。
 - `待新增`：Trie、邻接表图、稀疏矩阵。
 - `待新增`：不可变快照、copy-on-write 容器和迭代器失效边界。
