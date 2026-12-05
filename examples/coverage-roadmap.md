@@ -44,7 +44,7 @@
 | BUG-PAT-005 | `examples/patterns/factory_method.cy` | 将 class value 字段构造成 `vref[Product]` 生成无效 `insertvalue`，把对象值而不是指针写入 vref 对象槽 | 检查字段 lvalue 地址、vref 构造和 LLVM IR 验证 |
 | BUG-PAT-006 | `examples/patterns/object_pool_lifecycle.cy` | 已修复：显式可空引用返回的 `None` 被误按无约束推断规则拒绝 | 按显式返回约束验证 `None`；对象池生命周期示例返回 1 |
 | BUG-DS-001 | `examples/data_structures/stack.cy`、`queue.cy`、`circular_queue.cy` | class 的列表状态访问被拒绝为 `unsupported_body_or_dynamic_abi_boundary` | 对照 BUG-ALG-006 检查容器字段方法和调用方的异常 effect |
-| BUG-DS-002 | `examples/data_structures/min_heap.cy` | 最小堆下标操作报 `subscript lowering not implemented for this type` | 检查 class 列表字段的动态下标类型和 MIR lowering |
+| BUG-DS-002 | `examples/data_structures/min_heap.cy` | 原下标 lowering 诊断未再出现，当前被 zero-cost EH 边界拒绝 | 继续核查 class 容器字段 effect 与 cleanup |
 | BUG-DS-003 | `examples/data_structures/binary_tree_traversal.cy` | 递归方法返回推断已修复；原示例随后被 zero-cost EH 边界拒绝 | 方法调用消费有效返回约束；继续排查容器字段调用的 EH 边界 |
 | BUG-DS-004 | `examples/data_structures/doubly_linked_list.cy`、`avl_tree.cy`、`bst_mutation.cy`、`linked_list_lifecycle.cy` | 已修复：递归字段占位 pointee、表达式子节点类型和重新绑定引用的地址传播存在问题 | 分别返回 444、213、1、1；覆盖递归引用读写及析构 |
 | BUG-DS-005 | `examples/data_structures/copy_on_write.cy` | 已修复：引用链 pointee 元数据与重新绑定后地址读取不一致 | 示例返回 19，验证写时复制和显式释放 |
@@ -159,7 +159,7 @@ BUG-ALG-010 的独立最小复现：`text = "a"; index = 1; if index < len(text)
 - `可作为参考`：单向链表已有 `singly_linked_list.cy`，返回 6，并显式释放节点。
 - `可作为参考`：双向链表 `doubly_linked_list.cy` 返回 444；BUG-DS-004 已修复。
 - `被 bug 阻塞`：LRU 缓存已有 `lru_cache.cy`，复现 BUG-DS-001。
-- `被 bug 阻塞`：二叉树遍历的递归返回推断已修复，仍受 zero-cost EH 边界阻塞；最小堆等待 BUG-DS-002。
+- `被 bug 阻塞`：二叉树遍历的递归返回推断已修复，最小堆原下标诊断未再出现；两者均受 zero-cost EH 边界阻塞。
 - `可作为参考`：BST `bst.cy` 验证查找和节点释放，插入/删除 `bst_mutation.cy` 验证递归清理，均返回 1。
 - `被 bug 阻塞`：AVL 树 `avl_tree.cy` 返回 213；优先队列 `priority_queue.cy` 仍复现 BUG-DS-001。
 - `被 bug 阻塞`：并查集已有 `union_find.cy`，等待 BUG-ALG-006。
