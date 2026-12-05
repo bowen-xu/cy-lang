@@ -5,11 +5,11 @@
 ## 当前基线
 
 - 当前验证集：`examples/algorithms/`、`examples/data_structures/` 与 `examples/patterns/` 共 120 个示例。
-- 当前状态：85 个通过，33 个暴露编译器或运行时边界问题，1 个示例的值语义与原地排序预期不符，1 个为无规范预期的观察项。
+- 当前状态：90 个通过，28 个暴露编译器或运行时边界问题，1 个示例的值语义与原地排序预期不符，1 个为无规范预期的观察项。
 - 运行命令：`conda run -n cylang python -m cyc.main run <file.cy>`。
-- 当前 85 个通过示例均已验证原生 `build` 和可执行文件退出码；大于 255 的返回值按进程退出码低 8 位比较。
+- 当前 90 个通过示例均已验证原生 `build` 和可执行文件退出码；大于 255 的返回值按进程退出码低 8 位比较。
 
-清单中的具体算法、数据结构和模式均已有独立示例或观察程序。33 个失败/超时示例保留为实现问题或受控边界复现；迭代器修改语义和并发模型仍需语言设计，不能把当前观察当成稳定保证。编译器修复及复测在独立的根因修复计划中持续记录。
+清单中的具体算法、数据结构和模式均已有独立示例或观察程序。28 个失败/超时示例保留为实现问题或受控边界复现；迭代器修改语义和并发模型仍需语言设计，不能把当前观察当成稳定保证。编译器修复及复测在独立的根因修复计划中持续记录。
 
 状态含义：
 
@@ -46,8 +46,8 @@
 | BUG-DS-001 | `examples/data_structures/stack.cy`、`queue.cy`、`circular_queue.cy` | class 的列表状态访问被拒绝为 `unsupported_body_or_dynamic_abi_boundary` | 对照 BUG-ALG-006 检查容器字段方法和调用方的异常 effect |
 | BUG-DS-002 | `examples/data_structures/min_heap.cy` | 最小堆下标操作报 `subscript lowering not implemented for this type` | 检查 class 列表字段的动态下标类型和 MIR lowering |
 | BUG-DS-003 | `examples/data_structures/binary_tree_traversal.cy` | 递归方法返回推断已修复；原示例随后被 zero-cost EH 边界拒绝 | 方法调用消费有效返回约束；继续排查容器字段调用的 EH 边界 |
-| BUG-DS-004 | `examples/data_structures/doubly_linked_list.cy` | 链式引用字段访问报 `native Cy IR load currently supports alloca/global pointer values only` | 检查 ref 字段投影后的地址表达和 native IR load 支持 |
-| BUG-DS-005 | `examples/data_structures/copy_on_write.cy` | 引用字段上的容器访问报 `native Cy IR GEP requires a value with known pointee type` | 检查 ref 字段投影、pointee 类型传播和 copy/destroy |
+| BUG-DS-004 | `examples/data_structures/doubly_linked_list.cy`、`avl_tree.cy`、`bst_mutation.cy`、`linked_list_lifecycle.cy` | 已修复：递归字段占位 pointee、表达式子节点类型和重新绑定引用的地址传播存在问题 | 分别返回 444、213、1、1；覆盖递归引用读写及析构 |
+| BUG-DS-005 | `examples/data_structures/copy_on_write.cy` | 已修复：引用链 pointee 元数据与重新绑定后地址读取不一致 | 示例返回 19，验证写时复制和显式释放 |
 | BUG-DS-006 | `examples/data_structures/container_lifecycle.cy` | 含列表字段的 class 析构函数被拒绝为 `method_owner_storage_boundary` | 检查 destructor owner storage 的 zero-cost EH、copy 和 cleanup 契约 |
 
 后续修复后应重新运行原示例，并补充负面测试，证明修复没有把异常、ownership 或容器 cleanup 推回旧 fallback。
@@ -157,28 +157,28 @@ BUG-ALG-010 的独立最小复现：`text = "a"; index = 1; if index < len(text)
 - `被 bug 阻塞`：固定容量栈、队列和循环队列已有示例，等待 BUG-DS-001。
 - `被 bug 阻塞`：双端队列已有 `deque.cy`，复现 BUG-DS-001。
 - `可作为参考`：单向链表已有 `singly_linked_list.cy`，返回 6，并显式释放节点。
-- `被 bug 阻塞`：双向链表已有 `doubly_linked_list.cy`，等待 BUG-DS-004。
+- `可作为参考`：双向链表 `doubly_linked_list.cy` 返回 444；BUG-DS-004 已修复。
 - `被 bug 阻塞`：LRU 缓存已有 `lru_cache.cy`，复现 BUG-DS-001。
 - `被 bug 阻塞`：二叉树遍历的递归返回推断已修复，仍受 zero-cost EH 边界阻塞；最小堆等待 BUG-DS-002。
-- `可作为参考`：BST `bst.cy` 验证查找和节点释放，返回 1；插入/删除 `bst_mutation.cy` 复现 BUG-DS-004。
-- `被 bug 阻塞`：AVL 树已有 `avl_tree.cy`，复现 BUG-DS-004；优先队列已有 `priority_queue.cy`，复现 BUG-DS-001。
+- `可作为参考`：BST `bst.cy` 验证查找和节点释放，插入/删除 `bst_mutation.cy` 验证递归清理，均返回 1。
+- `被 bug 阻塞`：AVL 树 `avl_tree.cy` 返回 213；优先队列 `priority_queue.cy` 仍复现 BUG-DS-001。
 - `被 bug 阻塞`：并查集已有 `union_find.cy`，等待 BUG-ALG-006。
 - `被 bug 阻塞`：`adjacency_list.cy` 与 `sparse_matrix.cy` 复现 BUG-DS-001。
 - `被 bug 阻塞`：Trie 已有 `trie.cy`，复现 BUG-DS-001。
-- `被 bug 阻塞`：不可变快照已有 `immutable_snapshot.cy`，复现 BUG-DS-001；copy-on-write 已有 `copy_on_write.cy`，等待 BUG-DS-005。
+- `被 bug 阻塞`：不可变快照 `immutable_snapshot.cy` 仍复现 BUG-DS-001；`copy_on_write.cy` 已返回 19。
 - `待设计`：迭代器遍历期间修改容器的失效语义；`iterator_mutation_probe.cy` 当前 LLJIT 和原生构建均观察到 203（遍历 2 个元素、和为 3），但用户文档和语法设计未规定可依赖结果，不把观察当作保证。
 - `被 bug 影响`：动态字典封装 Repository，等待 BUG-PAT-002；独立 dict 频次统计已通过。
 
 每个可变数据结构至少需要验证：创建、复制、更新、删除、返回、异常路径和离开作用域后的 cleanup。
 
-当前生命周期证据：`list_value_lifecycle.cy` 验证列表返回、复制、更新和赋值隔离；`exception_cleanup.cy` 验证异常展开析构，均返回 1。`linked_list_lifecycle.cy` 的引用返回、更新与析构计数被 BUG-DS-004 阻塞；`container_lifecycle.cy` 的含列表 class 复制和析构被 BUG-DS-006 阻塞。其余被拒绝的数据结构要在对应问题修复后逐项补齐生命周期路径。
+当前生命周期证据：`list_value_lifecycle.cy` 验证列表返回、复制、更新和赋值隔离；`exception_cleanup.cy` 验证异常展开析构，均返回 1。`linked_list_lifecycle.cy` 的引用返回、更新与析构计数已返回 1；`container_lifecycle.cy` 的含列表 class 复制和析构被 BUG-DS-006 阻塞。其余被拒绝的数据结构要在对应问题修复后逐项补齐生命周期路径。
 
 | 结构 | 当前功能证据 | 生命周期证据与剩余边界 |
 | --- | --- | --- |
-| 单向链表 | `singly_linked_list.cy` 返回 6，显式释放三个节点 | 引用返回、别名更新和析构计数由 `linked_list_lifecycle.cy` 覆盖，但被 BUG-DS-004 阻塞；异常路径待复测 |
-| BST | `bst.cy` 查找和显式释放通过 | 插入/删除/递归清理 `bst_mutation.cy` 被 BUG-DS-004 阻塞；复制和异常路径待复测 |
+| 单向链表 | `singly_linked_list.cy` 返回 6，显式释放三个节点 | 引用返回、别名更新和析构计数由 `linked_list_lifecycle.cy` 验证；异常路径待复测 |
+| BST | `bst.cy` 查找和显式释放通过 | 插入/删除/递归清理 `bst_mutation.cy` 已验证；复制和异常路径待复测 |
 | 栈、队列、双端队列、最小堆、优先队列 | 各有独立示例 | 主路径被 BUG-DS-001/002 阻塞，复制、返回、删除和异常 cleanup 尚无法验证 |
-| AVL、双向链表 | 各有独立示例 | 主路径被 BUG-DS-004 阻塞，旋转/删除与生命周期待复测 |
+| AVL、双向链表 | `avl_tree.cy` 返回 213，`doubly_linked_list.cy` 返回 444 | 旋转、链接和显式释放已验证；异常路径待复测 |
 | 邻接表、稀疏矩阵、Trie、并查集 | 各有独立示例 | 主路径被 BUG-DS-001/ALG-006 阻塞，容器元素 copy/destroy 和异常路径待复测 |
 | 快照、copy-on-write、LRU | 各有独立示例 | 主路径被 BUG-DS-001/005 阻塞，所有权转移和最终释放待复测 |
 | 普通列表值 | `list_value_lifecycle.cy` 返回、复制、赋值和更新通过 | 异常展开析构由 `exception_cleanup.cy` 验证；含列表 class 的析构被 BUG-DS-006 阻塞 |

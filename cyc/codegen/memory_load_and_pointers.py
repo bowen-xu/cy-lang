@@ -146,8 +146,6 @@ class MemoryCodegenLoadAndPointersMixin(  # pyright: ignore[reportImplicitAbstra
         value_type = ir_value_type(value)
         if not self._is_pointer_type(value_type):
             return value
-        if optional_ir_pointer_pointee(value_type) is not None:
-            return value
         hir_type = cast(HirType | None, variable.type) if variable is not None else None
         target_pointee: object | None = None
         if variable is not None and isinstance(hir_type, (HirRefType, HirCrefType)):
@@ -164,6 +162,12 @@ class MemoryCodegenLoadAndPointersMixin(  # pyright: ignore[reportImplicitAbstra
         ):
             target_pointee = self._llvm_type_for_mir_var(variable)
         if target_pointee is None:
+            return value
+        current_pointee = optional_ir_pointer_pointee(value_type)
+        # 自引用 class 的字段声明可能携带前向占位类型；MIR 已解析类型才是实际布局。
+        if current_pointee is not None and self._llvm_types_equivalent(
+            current_pointee, target_pointee
+        ):
             return value
         pointer_name = variable.name.strip("%") if variable is not None else "ptr"
         return self._bitcast(

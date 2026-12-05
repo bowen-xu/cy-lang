@@ -90,6 +90,12 @@ class ExpressionInferenceMixin(_ExpressionInferenceHostBase):
         self._check_name_ref_definite_assignment(expr)
         narrowed_type = self._match_narrowed_expr_type(expr)
         if narrowed_type is not None:
+            # 对成员/下标写入后的收窄只覆盖结果类型；MIR 仍需完整的地址链类型。
+            if isinstance(expr, HirAttr):
+                self._infer_expr(expr.obj)
+            elif isinstance(expr, HirSubscript):
+                self._infer_expr(expr.obj)
+                self._infer_expr(expr.index)
             expr.resolved_type = narrowed_type
             return
 

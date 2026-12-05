@@ -85,20 +85,20 @@
 | `data_structures/min_heap.cy` | 最小堆 | 下标 lowering 失败，保留为问题复现 |
 | `data_structures/binary_tree_traversal.cy` | 二叉树中序遍历 | 递归返回推断修复后被 zero-cost EH 边界拒绝 |
 | `data_structures/singly_linked_list.cy` | 单向链表和手动释放 | 通过，返回 6 |
-| `data_structures/doubly_linked_list.cy` | 双向链表 | 链式引用访问的 native IR load 失败，保留为问题复现 |
+| `data_structures/doubly_linked_list.cy` | 双向链表 | 通过，返回 444 |
 | `data_structures/bst.cy` | 二叉搜索树查找 | 通过，返回 1 |
 | `data_structures/adjacency_list.cy` | 图邻接表 | class 列表状态触发 EH 边界拒绝 |
 | `data_structures/sparse_matrix.cy` | 稀疏矩阵行乘向量 | class 列表状态触发 EH 边界拒绝 |
 | `data_structures/trie.cy` | Trie 前缀树 | class 列表状态触发 EH 边界拒绝 |
 | `data_structures/deque.cy` | 双端队列 | class 列表状态触发 EH 边界拒绝 |
-| `data_structures/avl_tree.cy` | AVL 插入与旋转 | 链式引用访问的 native IR load 失败 |
+| `data_structures/avl_tree.cy` | AVL 插入与旋转 | 通过，返回 213 |
 | `data_structures/priority_queue.cy` | 优先队列 | class 列表状态触发 EH 边界拒绝 |
 | `data_structures/lru_cache.cy` | LRU 缓存 | class 列表状态触发 EH 边界拒绝 |
 | `data_structures/immutable_snapshot.cy` | 值语义快照 | class 列表状态触发 EH 边界拒绝 |
-| `data_structures/copy_on_write.cy` | Copy-on-write 容器 | native IR GEP 缺少 pointee 类型，保留为问题复现 |
-| `data_structures/bst_mutation.cy` | BST 插入、删除与清理 | 链式引用访问的 native IR load 失败 |
+| `data_structures/copy_on_write.cy` | Copy-on-write 容器 | 通过，返回 19 |
+| `data_structures/bst_mutation.cy` | BST 插入、删除与清理 | 通过，返回 1 |
 | `data_structures/list_value_lifecycle.cy` | 列表返回、复制与赋值隔离 | 通过，返回 1 |
-| `data_structures/linked_list_lifecycle.cy` | 链表引用、返回和析构计数 | 链式引用访问的 native IR load 失败 |
+| `data_structures/linked_list_lifecycle.cy` | 链表引用、返回和析构计数 | 通过，返回 1 |
 | `data_structures/exception_cleanup.cy` | 异常展开时析构 | 通过，返回 1 |
 | `data_structures/container_lifecycle.cy` | 含列表 class 的复制和析构 | 析构函数触发 zero-cost EH 边界拒绝 |
 | `data_structures/iterator_mutation_probe.cy` | 迭代期间追加的观察 | 当前 LLJIT 和原生构建均返回 203；语义待设计，不作为保证 |

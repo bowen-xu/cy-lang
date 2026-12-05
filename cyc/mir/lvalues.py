@@ -298,7 +298,9 @@ class LvalueLoweringMixin:
             else:
                 obj_var = None
             obj_type = self._canonical_type(self._expr_storage_type_hint(expr.obj))
-            if obj_var is not None:
+            if obj_var is not None and isinstance(obj_type, (HirRefType, HirCrefType)):
+                obj_var, _ = self._lower_match_narrowed_expr_value(expr.obj, obj_var)
+            elif obj_var is not None:
                 pass
             elif self._is_lowerable_lvalue_expr(expr.obj) and isinstance(
                 obj_type, HirUnresolvedType
