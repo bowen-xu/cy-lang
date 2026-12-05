@@ -79,6 +79,11 @@
 | `data_structures/sparse_matrix.cy` | 稀疏矩阵行乘向量 | class 列表状态触发 EH 边界拒绝 |
 | `data_structures/trie.cy` | Trie 前缀树 | class 列表状态触发 EH 边界拒绝 |
 | `data_structures/deque.cy` | 双端队列 | class 列表状态触发 EH 边界拒绝 |
+| `data_structures/avl_tree.cy` | AVL 插入与旋转 | 链式引用访问的 native IR load 失败 |
+| `data_structures/priority_queue.cy` | 优先队列 | class 列表状态触发 EH 边界拒绝 |
+| `data_structures/lru_cache.cy` | LRU 缓存 | class 列表状态触发 EH 边界拒绝 |
+| `data_structures/immutable_snapshot.cy` | 值语义快照 | class 列表状态触发 EH 边界拒绝 |
+| `data_structures/copy_on_write.cy` | Copy-on-write 容器 | native IR GEP 缺少 pointee 类型，保留为问题复现 |
 
 ### 设计模式
 

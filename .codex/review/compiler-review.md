@@ -5161,3 +5161,9 @@ feature-import 与 ownership 门禁均通过；完整 unit 为 `4,607 passed / 2
 新增 4×4 Sudoku、Trie、凸包、双端队列、Abstract Factory 和多层 Decorator。`sudoku.cy` 求解后验证每行、列和宫格中 1–4 各出现一次，返回 1；`layered_decorator.cy` 验证两层闭包的正常结果与 ValueError 传播，返回 23。
 
 `trie.cy` 和 `deque.cy` 复现 class 列表状态的 zero-cost EH 拒绝（BUG-DS-001）；`convex_hull.cy` 的 `and` 短路越界以 abort 退出（BUG-ALG-010）；`abstract_factory.cy` 的 class 字段转 `vref` 生成无效 `insertvalue`（BUG-PAT-005）。失败示例保留原始写法，没有修改编译器。
+
+### 2026-12-05 示例覆盖路线图第十二批容器与生命周期
+
+新增 AVL 插入旋转、优先队列、LRU、不可变快照和 copy-on-write 示例。`avl_tree.cy` 复现链式引用字段 native IR load 限制（BUG-DS-004）；`priority_queue.cy`、`lru_cache.cy`、`immutable_snapshot.cy` 复现 class 列表状态的 zero-cost EH 拒绝（BUG-DS-001）；`copy_on_write.cy` 报 `native Cy IR GEP requires a value with known pointee type`，记录 BUG-DS-005。`set` 为语法保留字，示例方法按语言语法命名为 `set_value`；随后出现的 GEP 错误保留为实现问题。
+
+当前语法设计将并发模型列为未涉及的后续扩展；容器遍历期间修改的迭代器失效语义未找到可依赖规范。两者在路线图标为待设计，没有伪造预期。未修改编译器。

@@ -4,8 +4,8 @@
 
 ## 当前基线
 
-- 当前验证集：`examples/algorithms/`、`examples/data_structures/` 与 `examples/patterns/` 共 92 个示例。
-- 最近一次全量运行：55 个通过，37 个暴露编译器或运行时边界问题。
+- 当前验证集：`examples/algorithms/`、`examples/data_structures/` 与 `examples/patterns/` 共 97 个示例。
+- 最近一次全量运行：55 个通过，42 个暴露编译器或运行时边界问题。
 - 运行命令：`conda run -n cylang python -m cyc.main run <file.cy>`。
 - 每个通过示例还应在合适阶段补充 `build` 路径验证；当前清单中的“通过”首先指 JIT 编译、链接和执行通过。
 
@@ -14,6 +14,7 @@
 - `待新增`：尚未创建示例。
 - `待验证`：已有示例或草稿，但尚未完成目标验证。
 - `被 bug 阻塞`：示例写法符合当前文档，失败原因已经判断为编译器/运行时问题。
+- `待设计`：所需语言语义尚未规定，不能给示例设定可靠预期。
 - `可作为参考`：已有通过示例，但仍可补充边界输入或其他后端验证。
 
 ## P0：记录已有 bug，并在后续修复后重跑
@@ -42,6 +43,7 @@
 | BUG-DS-002 | `examples/data_structures/min_heap.cy` | 最小堆下标操作报 `subscript lowering not implemented for this type` | 检查 class 列表字段的动态下标类型和 MIR lowering |
 | BUG-DS-003 | `examples/data_structures/binary_tree_traversal.cy` | 有 `-> int64` 的递归方法调用被推断为 `NoneType`，导致 `Unsupported primitive operator nonetype + int64` | 检查递归方法返回类型和调用绑定 |
 | BUG-DS-004 | `examples/data_structures/doubly_linked_list.cy` | 链式引用字段访问报 `native Cy IR load currently supports alloca/global pointer values only` | 检查 ref 字段投影后的地址表达和 native IR load 支持 |
+| BUG-DS-005 | `examples/data_structures/copy_on_write.cy` | 引用字段上的容器访问报 `native Cy IR GEP requires a value with known pointee type` | 检查 ref 字段投影、pointee 类型传播和 copy/destroy |
 
 后续修复后应重新运行原示例，并补充负面测试，证明修复没有把异常、ownership 或容器 cleanup 推回旧 fallback。
 
@@ -134,14 +136,15 @@ BUG-ALG-010 的独立最小复现：`text = "a"; index = 1; if index < len(text)
 - `被 bug 阻塞`：双端队列已有 `deque.cy`，复现 BUG-DS-001。
 - `可作为参考`：单向链表已有 `singly_linked_list.cy`，返回 6，并显式释放节点。
 - `被 bug 阻塞`：双向链表已有 `doubly_linked_list.cy`，等待 BUG-DS-004。
-- `待新增`：LRU 缓存。
+- `被 bug 阻塞`：LRU 缓存已有 `lru_cache.cy`，复现 BUG-DS-001。
 - `被 bug 阻塞`：二叉树遍历与最小堆已有示例，分别等待 BUG-DS-003 和 BUG-DS-002。
 - `可作为参考`：BST 已有 `bst.cy`，验证查找和节点释放，返回 1；仍需插入/删除算法。
-- `待新增`：AVL 树和优先队列接口。
+- `被 bug 阻塞`：AVL 树已有 `avl_tree.cy`，复现 BUG-DS-004；优先队列已有 `priority_queue.cy`，复现 BUG-DS-001。
 - `被 bug 阻塞`：并查集已有 `union_find.cy`，等待 BUG-ALG-006。
 - `被 bug 阻塞`：邻接表图与稀疏矩阵已有示例，复现 BUG-DS-001。
 - `被 bug 阻塞`：Trie 已有 `trie.cy`，复现 BUG-DS-001。
-- `待新增`：不可变快照、copy-on-write 容器和迭代器失效边界。
+- `被 bug 阻塞`：不可变快照已有 `immutable_snapshot.cy`，复现 BUG-DS-001；copy-on-write 已有 `copy_on_write.cy`，等待 BUG-DS-005。
+- `待设计`：迭代器遍历期间修改容器的失效语义；当前用户文档和语法设计未规定可依赖结果，暂不伪造预期。
 - `被 bug 影响`：动态字典封装 Repository，等待 BUG-PAT-002；独立 dict 频次统计已通过。
 
 每个可变数据结构至少需要验证：创建、复制、更新、删除、返回、异常路径和离开作用域后的 cleanup。
@@ -184,10 +187,10 @@ BUG-ALG-010 的独立最小复现：`text = "a"; index = 1; if index < len(text)
 - `可作为参考`：构造注入已有 `dependency_injection.cy`，返回 45。
 - `可作为参考`：事件总线已有 `event_bus.cy`，返回 7。
 - `可作为参考`：Pipeline 已有 `pipeline.cy`，返回 14。
-- `待新增`：缓存（LRU、TTL、失效策略）。
+- `被 bug 阻塞`：LRU 缓存已有 `lru_cache.cy`，复现 BUG-DS-001；TTL 和失效策略仍待新增。
 - `被 bug 影响`：Repository 的完整 CRUD 和异常路径，等待 BUG-PAT-002。
 - `被 bug 阻塞`：事务回滚已有 `transaction.cy`，复现 BUG-PAT-003。
-- `待新增`：生产者/消费者和并发语义；如果当前语言尚无线程/异步模型，应记录为语言能力缺口，而不是伪造示例。
+- `待设计`：生产者/消费者和并发语义。当前 [语法设计](../.codex/design/grammar.md) 将并发模型列为未涉及的后续扩展，暂不伪造线程/异步示例。
 
 ## 每个新增示例的完成标准
 
