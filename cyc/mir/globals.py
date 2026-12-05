@@ -480,6 +480,14 @@ class GlobalVariableLoweringOrchestrator(GlobalVariableLoweringMixin):
 
     @override
     def set_zero_cost_cleanup_landing(self, active: bool) -> bool:
+        """切换异常清理 landing 状态并返回原状态。
+
+        Args:
+            active: 是否正在生成异常清理 landing。
+
+        Returns:
+            切换前的状态。
+        """
         return self.host.set_zero_cost_cleanup_landing(active)
 
     @property

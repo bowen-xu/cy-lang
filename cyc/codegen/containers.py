@@ -61,7 +61,8 @@ class ContainerCodegenMixin(  # pyright: ignore[reportImplicitAbstractClass]
         if instr.opcode == Opcode.AGGREGATE_FREE_SLOT:
             host = cast(ContainerCleanupHost, cast(object, self))
             payload = cast(
-                TupleCleanupPayload | ArrayCleanupPayload | VariantCleanupPayload, cast(object, meta)
+                TupleCleanupPayload | ArrayCleanupPayload | VariantCleanupPayload,
+                cast(object, meta),
             )
             wrapper = host._aggregate_dtor_from_payload(payload)
             address = host._aggregate_cleanup_address(required_cleanup_operand(instr.lhs))

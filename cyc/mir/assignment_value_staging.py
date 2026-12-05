@@ -19,7 +19,11 @@ from cyc.hir.type_normalization import is_variant_family_type
 from cyc.mir.cleanup_contract import CleanupEntry
 from cyc.mir.ir import MirBasicBlock, MirFunction, MirInstr, MirOperand, MirVar, Opcode
 
-__all__: list[str] = ["OwnedAssignmentStagingHost", "replace_throwing_owned_value", "staged_owned_assignment"]
+__all__: list[str] = [
+    "OwnedAssignmentStagingHost",
+    "replace_throwing_owned_value",
+    "staged_owned_assignment",
+]
 
 
 class OwnedAssignmentStagingHost(Protocol):

@@ -39,5 +39,10 @@ def target_storage_size(
         以字节为单位的 LLVM 整数值。
     """
     # 通过窄宿主契约复用 LLVM provider 的布局操作。
-    end = host._gep(host._null(host._ptr_to(value_type)), [host._const_i64(1)])  # pyright: ignore[reportPrivateUsage]
-    return cast(ContainerIRValueLike, host._ptrtoint(end, host._int64))  # pyright: ignore[reportPrivateUsage]
+    pointer_type = host._ptr_to(value_type)  # pyright: ignore[reportPrivateUsage]  # 布局宿主契约
+    pointer = host._null(pointer_type)  # pyright: ignore[reportPrivateUsage]  # 布局宿主契约
+    one = host._const_i64(1)  # pyright: ignore[reportPrivateUsage]  # 布局宿主契约
+    end = host._gep(pointer, [one])  # pyright: ignore[reportPrivateUsage]  # 布局宿主契约
+    int_type = host._int64  # pyright: ignore[reportPrivateUsage]  # 布局宿主契约
+    size = host._ptrtoint(end, int_type)  # pyright: ignore[reportPrivateUsage]  # 布局宿主契约
+    return cast(ContainerIRValueLike, size)

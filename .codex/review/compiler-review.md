@@ -5663,3 +5663,7 @@ class 方法此前到 MIR 才补写 owner；语义阶段跨模块依赖收集可
 ### 2026-12-06 基类布局 gate 和 ABI 测试替身修正
 
 完整单元测试发现基类地址重构后 callable ABI gate 仍调用已删除的 `_class_field_byte_offset`，触发多项连锁失败。gate 现通过真实 class 布局声明检查递归字段 callable metadata，删除旧宿主声明及旧审计豁免。dependency drop provider 新逻辑读取既有 `result_layout_headers`，相关 mock 增补真实集合已有的该字段；后端单元与依赖析构集成共 51 项、10 个子测试通过。另一个快照的 native runtime 文件检查失败是快照仅链接 lljit/src、缺少 lljit 根文件所致，重跑须链接完整子模块；不得当成生产回归。
+
+### 2026-12-06 Python 编码规范审计
+
+默认编译器范围审计发现本目标先前修改遗留的长行、公开方法文档与布局 helper 的忽略说明；已只修正这些问题，不改变语义。`tools.audit_python_coding_standard` 通过，634 个模块、0 项新增 finding；对应 Ruff、BasedPyright 与 compileall 通过。
