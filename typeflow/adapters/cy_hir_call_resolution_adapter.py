@@ -173,12 +173,12 @@ class CyHIRCallResolutionAdapter(  # pyright: ignore[reportImplicitAbstractClass
     ) -> str | None:
         if not isinstance(node, cy.HirNameRef):
             return None
-        generic_type_object = node.generic_type_object_type
-        if generic_type_object is not None:
-            return self.adapt_type(generic_type_object)
         resolved = optional_attribute(node, "resolved_def")
         if isinstance(resolved, (cy.HirVarDecl, cy.HirParam)):
             return None
+        generic_type_object = node.generic_type_object_type
+        if generic_type_object is not None:
+            return self.adapt_type(generic_type_object)
         resolved_type = optional_attribute(node, "resolved_type")
         if isinstance(resolved_type, cy.HirTypeObjectType):
             return self.adapt_type(resolved_type.inner)
