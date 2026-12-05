@@ -162,3 +162,8 @@
 ## 2026-12-05 容器内聚合异常 cleanup
 
 已为容器内 tuple 和 array 析构补齐异常后剩余成员清理，修复 tuple 资源判断遗漏 array 和外部 class，四个顺序与嵌套回归在 LLJIT、原生均通过，外部生命周期 gate 通过。待处理局部 tuple/array 的初始化状态与 unwind、variant 活动成员，以及聚合覆盖时的临时 owner。
+
+
+## 2026-12-05 variant 活动聚合成员
+
+variant 活动值为 tuple 或 array 时已复用递归聚合析构；容器内两种异常反例在 LLJIT 和原生均通过，外部生命周期 gate 通过。局部 variant 的 owner 状态、异常出口和赋值仍需实现。

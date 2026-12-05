@@ -5392,3 +5392,8 @@ list 元素和 dict 值析构可能抛异常时，以 MIR 显式 invoke 将 clea
 容器元素为 tuple 或 array 时，旧析构 wrapper 对成员逐个发出普通调用；某一成员抛异常后其余成员被跳过。wrapper 将各成员清理建模为带共同异常保存槽的控制流：发生异常后从下一成员继续逆序调用，恢复最初异常，再由容器 cleanup 释放剩余元素与外层值。异常路径的指令数量随成员数线性增长；二次异常仍不承诺恢复。原 tuple owned 判断与统一 variant 判断重复，遗漏 array 成员和外部 class，已改为复用统一递归判断。
 
 list 中 tuple、array、tuple 内 array，以及三成员中间析构失败的顺序回归在 LLJIT 与原生均通过；容器、引用和异常集成 690 项与 40 个子测试通过，另一个旧 IR 名称断言保留名称后复测通过。相关 codegen 单元 141 项通过，另一项沿 tuple 到 set 的实际清理链复测通过；五项 tuple/array/set 组合单元通过。外部生命周期 gate 通过，检查从拥有者函数沿实际可达 cleanup 路径接受外部析构的 call 或 invoke。局部 tuple/array 的异常控制流和 variant 活动成员的递归异常清理仍未完成。
+
+
+### 2026-12-05 variant 活动聚合成员 cleanup
+
+variant 活动成员为 tuple 或 array 时，原路径在调用方内联逐个析构；首个异常会跳过剩余成员，即使外围容器能够继续清理也无法补救。改为按已解析类型及 recursive callable ABI 复用聚合析构 wrapper，确保成员逆序清理后再传播异常；callable-only 的局部规则保持原路径。list 中分别持有 tuple 和 array 的 variant 两个反例在 LLJIT 与原生均通过，旧快照均失败。相关集成 689 项、35 个子测试及外部生命周期 gate 通过；codegen 单元 161 项、5 个子测试通过，三项旧调用位置断言追踪可达 wrapper 后复测通过。局部 aggregate cleanup 的异常边、所有权 guard 和覆盖赋值仍待闭合。

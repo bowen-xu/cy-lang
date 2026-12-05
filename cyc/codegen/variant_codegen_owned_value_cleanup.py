@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from typing import override
+from typing import cast, override
 
+from cyc.codegen.container_cleanup_host import ContainerCleanupHost
 from cyc.codegen.container_runtime_contracts import ContainerIRValueLike
 from cyc.codegen.variant_codegen_contracts import (
     VariantCleanupMetadata,
@@ -99,6 +100,20 @@ class VariantCodegenOwnedValueCleanupMixin(  # pyright: ignore[reportImplicitAbs
                         destructor_arg,
                         expected_type,
                     )
+                _ = self._call(destructor, [destructor_arg])
+            return
+
+        if isinstance(member_type, (HirTupleType, HirArrayType)) and not callable_only:
+            cleanup_host = cast(ContainerCleanupHost, cast(object, self))
+            destructor = cleanup_host._cleanup_fn_for_type(
+                member_type,
+                callable_storage_abi=callable_storage_abi,
+                tuple_elem_callable_abis=tuple_elem_callable_abis,
+            )
+            if destructor is not None:
+                destructor_arg = self._coerce_value_to_type(
+                    typed_ptr, self._function_arg_types(destructor)[0]
+                )
                 _ = self._call(destructor, [destructor_arg])
             return
 
