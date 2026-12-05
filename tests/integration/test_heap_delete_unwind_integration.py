@@ -173,6 +173,29 @@ class HeapDeleteUnwindTests(unittest.TestCase):
         """
         self._assert_execution(source, "delete_global_binding")
 
+    def test_nonlocal_binding_is_cleared_when_destructor_throws(self) -> None:
+        source = """
+            class Item:
+                def __init__(self):
+                    pass
+                def __del__(self):
+                    raise ValueError("expected")
+            def main() -> int64:
+                item: ref[Item] = new Item()
+                def dispose() -> int64:
+                    nonlocal item
+                    del item
+                    return 0
+                try:
+                    dispose()
+                except ValueError:
+                    if item == None:
+                        return 42
+                    return 1
+                return 99
+        """
+        self._assert_execution(source, "delete_nonlocal_binding")
+
     def test_delete_exception_reaches_caller(self) -> None:
         source = """
             armed: bool = False
