@@ -1039,8 +1039,8 @@ class VrefIntegrationTests(unittest.TestCase):
 
         main_ir = llvm_function_ir(ir, "main")
         cleanup_ir = ir_block(main_ir, "call_exception_cleanup")
-        self.assertIn("cy_type_object_owned_result_destroy", cleanup_ir)
-        self.assertLess(cleanup_ir.index("cy_type_object_owned_result_destroy"), cleanup_ir.index("cy_rethrow"))
+        self.assertIn("__cy_owned_result_destroy_with_unwind", cleanup_ir)
+        self.assertLess(cleanup_ir.index("__cy_owned_result_destroy_with_unwind"), cleanup_ir.index("cy_rethrow"))
         ctor_ir = ir_function(ir, "Dog____init__")
         self.assertIn("cy_list_free", ctor_ir)
         self.assertLess(ctor_ir.index("cy_list_free"), ctor_ir.index("cy_throw"))
@@ -1090,8 +1090,8 @@ class VrefIntegrationTests(unittest.TestCase):
 
         handle_ir = ir_function(ir, "handle")
         cleanup_ir = ir_block(handle_ir, "call_exception_cleanup")
-        self.assertIn("cy_type_object_owned_result_destroy", cleanup_ir)
-        self.assertLess(cleanup_ir.index("cy_type_object_owned_result_destroy"), cleanup_ir.index("cy_rethrow"))
+        self.assertIn("__cy_owned_result_destroy_with_unwind", cleanup_ir)
+        self.assertLess(cleanup_ir.index("__cy_owned_result_destroy_with_unwind"), cleanup_ir.index("cy_rethrow"))
         ctor_ir = ir_function(ir, "Dog____init__")
         self.assertIn("cy_list_free", ctor_ir)
         self.assertLess(ctor_ir.index("cy_list_free"), ctor_ir.index("cy_throw"))
@@ -1134,7 +1134,7 @@ class VrefIntegrationTests(unittest.TestCase):
         self.assertNotIn("__cy_legacy_exc_state", main_ir)
         self.assertNotIn("call_exc_flag", main_ir)
         cleanup_ir = ir_block(main_ir, "call_exception_cleanup")
-        self.assertIn("cy_type_object_owned_result_destroy", cleanup_ir)
+        self.assertIn("__cy_owned_result_destroy_with_unwind", cleanup_ir)
         linked = link_support_into_module(ir)
         self.assertEqual(execute_linked_ir(linked, "owned_result_vref_cleanup"), 1)
 

@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+from typing import cast
+
+from cyc.codegen.container_cleanup_host import ContainerCleanupHost
+from cyc.codegen.owned_result_destroy_wrapper import owned_result_destroy_wrapper
 from cyc.codegen.vref_table_codegen_contracts import (
     VrefTableIRValueLike,
     mir_instruction_dest,
@@ -11,7 +15,6 @@ from cyc.codegen.vref_table_codegen_contracts import (
 from cyc.codegen.vref_table_codegen_host import VrefTableCodegenHost
 from cyc.mir.ir import MirInstr
 from cyc.vref_abi import (
-    TYPE_OBJECT_OWNED_RESULT_DESTROY_SYMBOL,
     TYPE_OBJECT_RESULT_LAYOUT_COUNT_SYMBOL,
     TYPE_OBJECT_RESULT_LAYOUT_INDEX_SYMBOL,
 )
@@ -200,5 +203,8 @@ class VrefTableCodegenResultLayoutMixin:
             )
             _ = self._store(value, slot)
             value = slot
-        destroy_fn = self._get_global(TYPE_OBJECT_OWNED_RESULT_DESTROY_SYMBOL)
+        destroy_fn = owned_result_destroy_wrapper(
+            cast(ContainerCleanupHost, cast(object, self)),
+            self._type_object_owned_result_type,
+        )
         _ = self._call(destroy_fn, [value])

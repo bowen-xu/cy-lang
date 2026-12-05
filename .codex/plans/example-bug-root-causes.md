@@ -274,3 +274,8 @@ MIR 对动态 owned result 的销毁现在在可建立异常后继时使用 invo
 ## 2026-12-05 HIR 运行时子节点与泛型构造依赖
 
 已补全 ref/cref、del、slice、反射和数组/泛型构造语法实参遍历，保留函数默认值和 match 的既有调用方契约。泛型 class 的 `resolved_call` / fallback 中实际补全的默认实参及构造目标仍需由语义依赖扫描处理；跨模块泛型构造调用依赖模块默认函数目前报 `Unknown invoke callee`。不可无条件扫描所有签名默认值，否则未调用的默认表达式会错误地引入依赖。
+
+
+## 2026-12-05 动态 owned result 析构失败释放
+
+runtime destroy 在析构回调后释放 data；回调抛异常时原调用会跳过释放并保留 header。生成 wrapper 接住异常，将 type id 置零后复用 runtime 仅释放存储，再传播原异常。正常、未初始化、部分构造及重复销毁沿用原 runtime 合同。内嵌 class 字段的递归清理仍受浅复制保护，本批未放宽该边界。

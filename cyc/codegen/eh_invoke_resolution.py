@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+from typing import cast
+
 from cyc.codegen.call_codegen_contracts import reject_legacy_callable_value_generation
+from cyc.codegen.container_cleanup_host import ContainerCleanupHost
 from cyc.codegen.eh_codegen_contracts import (
     EHIRValueLike,
     constant_callee_name,
@@ -11,6 +14,8 @@ from cyc.codegen.eh_codegen_contracts import (
     mir_var_type,
 )
 from cyc.codegen.eh_codegen_host import EHCodegenHost
+from cyc.codegen.owned_result_destroy_wrapper import owned_result_destroy_wrapper
+from cyc.codegen.vref_table_codegen_host import VrefTableCodegenHost
 from cyc.hir.nodes import (
     HirArrayType,
     HirDictType,
@@ -22,6 +27,7 @@ from cyc.hir.nodes import (
 from cyc.hir.type_normalization import is_variant_family_type
 from cyc.mir.eh import MirInvokeTerminator
 from cyc.mir.ir import MirOperand, MirVar
+from cyc.vref_abi import TYPE_OBJECT_OWNED_RESULT_DESTROY_SYMBOL
 
 __all__: list[str] = ["EHInvokeResolutionMixin"]
 
@@ -71,6 +77,13 @@ class EHInvokeResolutionMixin:
             return callee, pointee, []
         if terminator.callee.kind == "const":
             callee_name = constant_callee_name(terminator.callee)
+            if callee_name == TYPE_OBJECT_OWNED_RESULT_DESTROY_SYMBOL:
+                host = cast(ContainerCleanupHost, cast(object, self))
+                vref_host = cast(VrefTableCodegenHost, cast(object, self))
+                wrapped = owned_result_destroy_wrapper(
+                    host, vref_host._type_object_owned_result_type
+                )
+                return wrapped, self._function_value_type(wrapped), []
             callee = self._func_cache.get(callee_name)
             if callee is None:
                 callee = self._find_global(callee_name)
