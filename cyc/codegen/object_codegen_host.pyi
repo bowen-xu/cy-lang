@@ -92,6 +92,9 @@ class ObjectLifecycleCodegenHost(ContainerRuntimeHost, Protocol):
         callable_storage_abi: CallableStorageAbi | None = None,
     ) -> ContainerIRValueLike: ...
     def _trap_if_null(self, value: object, label: str) -> None: ...
+    def _ptrtoint(
+        self, value: object, target_type: object, *, name: str = ""
+    ) -> ContainerIRValueLike: ...
     def _emit_owned_value_cleanup_from_ptr(
         self,
         ptr: object,

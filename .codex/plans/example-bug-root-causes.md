@@ -279,3 +279,8 @@ MIR 对动态 owned result 的销毁现在在可建立异常后继时使用 invo
 ## 2026-12-05 动态 owned result 析构失败释放
 
 runtime destroy 在析构回调后释放 data；回调抛异常时原调用会跳过释放并保留 header。生成 wrapper 接住异常，将 type id 置零后复用 runtime 仅释放存储，再传播原异常。正常、未初始化、部分构造及重复销毁沿用原 runtime 合同。内嵌 class 字段的递归清理仍受浅复制保护，本批未放宽该边界。
+
+
+## 2026-12-06 目标数据布局与分配边界
+
+字段大小求和不是目标 ABI 的 struct 大小或成员偏移。`new` class 与固定数组已改由目标 LLVM 的 GEP 计算实际跨度；容器元素 stride、variant payload、指针差值、基类地址调整等仍依赖错误的 `_abi_sizeof` 或字段大小累加，待统一修复。布局修正会影响跨对象的 variant 等类型表示；旧对象和新对象混链已复现静默错误，必须同时建立可验证的 ABI 兼容机制。现有 Python native IR provider 尚无统一布局查询接口，不得绕过 provider 私自连接 LLVM C API。
