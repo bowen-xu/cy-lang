@@ -100,7 +100,7 @@
 | `data_structures/list_value_lifecycle.cy` | 列表返回、复制与赋值隔离 | 通过，返回 1 |
 | `data_structures/linked_list_lifecycle.cy` | 链表引用、返回和析构计数 | 通过，返回 1 |
 | `data_structures/exception_cleanup.cy` | 异常展开时析构 | 通过，返回 1 |
-| `data_structures/container_lifecycle.cy` | 含列表 class 的复制和析构 | 析构函数触发 zero-cost EH 边界拒绝 |
+| `data_structures/container_lifecycle.cy` | 含列表 class 的复制和析构 | 被 zero-cost EH 边界拒绝；示例预期的析构次数需核对 |
 | `data_structures/iterator_mutation_probe.cy` | 迭代期间追加的观察 | 当前 LLJIT 和原生构建均返回 203；语义待设计，不作为保证 |
 
 ### 设计模式

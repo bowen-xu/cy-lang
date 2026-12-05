@@ -135,6 +135,7 @@ class ReturnDispatchLoweringOrchestrator:
         )
         if value.type_hint and not is_reference_return:
             loaded_value = mir_function.new_var("retval")
+            loaded_value.type = mir_function_return_type(mir_function)
             self.host._current_block.instructions.append(
                 MirInstr(
                     opcode=Opcode.LOAD,

@@ -574,7 +574,11 @@ class VariableLoweringMixin(FunctionLoweringHost):
             else cast(HirNameRef, call.callee).name
         )
 
-        alloc_var = MirVar(name=f"%{decl.name}_addr", type_hint=class_name)
+        alloc_var = MirVar(
+            name=f"%{decl.name}_addr",
+            type=call.resolved_type,
+            type_hint=class_name,
+        )
         _allocate_local_storage(self, alloc_var)
         self._var_map[decl.name] = alloc_var
 

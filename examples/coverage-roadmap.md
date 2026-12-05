@@ -48,7 +48,7 @@
 | BUG-DS-003 | `examples/data_structures/binary_tree_traversal.cy` | 递归方法返回推断已修复；原示例随后被 zero-cost EH 边界拒绝 | 方法调用消费有效返回约束；继续排查容器字段调用的 EH 边界 |
 | BUG-DS-004 | `examples/data_structures/doubly_linked_list.cy`、`avl_tree.cy`、`bst_mutation.cy`、`linked_list_lifecycle.cy` | 已修复：递归字段占位 pointee、表达式子节点类型和重新绑定引用的地址传播存在问题 | 分别返回 444、213、1、1；覆盖递归引用读写及析构 |
 | BUG-DS-005 | `examples/data_structures/copy_on_write.cy` | 已修复：引用链 pointee 元数据与重新绑定后地址读取不一致 | 示例返回 19，验证写时复制和显式释放 |
-| BUG-DS-006 | `examples/data_structures/container_lifecycle.cy` | 含列表字段的 class 析构函数被拒绝为 `method_owner_storage_boundary` | 检查 destructor owner storage 的 zero-cost EH、copy 和 cleanup 契约 |
+| BUG-DS-006 | `examples/data_structures/container_lifecycle.cy` | 含列表字段的 class 析构函数被拒绝为 `method_owner_storage_boundary`；示例期望两次析构，独立的 class 返回/复制案例观察到三次 | 检查 destructor owner storage 的 zero-cost EH、copy 和 cleanup 契约，并核对示例的析构次数 |
 
 后续修复后应重新运行原示例，并补充负面测试，证明修复没有把异常、ownership 或容器 cleanup 推回旧 fallback。
 
