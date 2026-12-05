@@ -141,6 +141,9 @@
 | `patterns/abstract_factory.cy` | Abstract Factory | 字段转 `vref` 生成无效 LLVM IR，保留为 bug 复现 |
 | `patterns/layered_decorator.cy` | 多层 Decorator 与异常传播 | 通过，返回 23 |
 | `patterns/ttl_cache.cy` | 注入逻辑时钟的 TTL 缓存 | 通过，返回 1 |
+| `patterns/caching_proxy.cy` | 缓存 Proxy | 通过，返回 1 |
+| `patterns/object_pool_lifecycle.cy` | 对象池借还与资源析构 | 可空引用返回被误判，保留为 bug 复现 |
+| `patterns/command_replay.cy` | Command 撤销与重放 | 被导入的引用字段解引用问题阻塞 |
 
 失败示例仍然保留在验证集里，因为它们代表用户会自然编写的程序形态。它们不通过改写 Cy 源码来规避，而是在编译器 review 记录中维护最小复现和诊断。
 

@@ -5191,3 +5191,9 @@ feature-import 与 ownership 门禁均通过；完整 unit 为 `4,607 passed / 2
 新增引用语义快速排序（空输入与重复值）、优先队列 Dijkstra、拓扑环检测、字节串编辑距离、Huffman 编码树与码字输出、9×9 Sudoku。`sudoku9.cy` 求解后验证所有行、列和宫格，返回 1。
 
 `quick_sort_ref.cy` 仍报 `Unknown variable during LLVM codegen: %temporary_addr`（BUG-ALG-005）；`dijkstra_priority_queue.cy` 被 zero-cost EH 边界拒绝（BUG-DS-001）；`topological_cycle.cy` 被导入的 `queue` 名称诊断阻塞，`huffman_tree.cy` 报 `Undefined generic class: nodes`（BUG-ALG-004 同类诊断，是否同根待确认）；`edit_distance_string.cy` 复现 LLVM dominance 错误（BUG-ALG-008）。原有失败例子保留，未修改编译器。
+
+### 2026-12-05 示例覆盖路线图第十六批模式边界与生命周期清单
+
+新增缓存 Proxy、对象池借还/资源析构、Command 撤销与重放。`caching_proxy.cy` 返回 1，验证相同请求只调用底层服务一次；`command_replay.cy` 被原 Command 的引用字段误解析（BUG-PAT-003）阻塞。
+
+`object_pool_lifecycle.cy` 的 `-> ref[Resource]` 分支返回对象或 `None` 时误报 `Cannot mix bare return and value return in an inferred-return function`。独立 `maybe(flag: bool) -> ref[Resource]` 最小例子具有相同诊断，记录 BUG-PAT-006。路线图新增逐结构生命周期证据表，明确已通过与被阻塞的复制、返回、删除和异常 cleanup 路径；未修改编译器。

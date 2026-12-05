@@ -4,10 +4,10 @@
 
 ## 当前基线
 
-- 当前验证集：`examples/algorithms/`、`examples/data_structures/` 与 `examples/patterns/` 共 115 个示例。
-- 最近一次全量运行：64 个通过，51 个暴露编译器或运行时边界问题。
+- 当前验证集：`examples/algorithms/`、`examples/data_structures/` 与 `examples/patterns/` 共 118 个示例。
+- 最近一次全量运行：65 个通过，53 个暴露编译器或运行时边界问题。
 - 运行命令：`conda run -n cylang python -m cyc.main run <file.cy>`。
-- 当前 64 个通过示例均已验证原生 `build` 和可执行文件退出码；大于 255 的返回值按进程退出码低 8 位比较。
+- 当前 65 个通过示例均已验证原生 `build` 和可执行文件退出码；大于 255 的返回值按进程退出码低 8 位比较。
 
 状态含义：
 
@@ -39,6 +39,7 @@
 | BUG-PAT-003 | `examples/patterns/command.cy` | `self.counter()` 对 `ref[Counter]` 字段解引用时误报 `IncrementCommand has no method counter` | 检查引用字段的显式解引用与方法调用解析边界 |
 | BUG-PAT-004 | `examples/patterns/prototype.cy` | 返回包含 `list[int64]` 字段的 class value 被拒绝为 `unsupported_return_type` | 确认 class 返回的 zero-cost EH 支持边界和 copy/cleanup |
 | BUG-PAT-005 | `examples/patterns/factory_method.cy` | 将 class value 字段构造成 `vref[Product]` 生成无效 `insertvalue`，把对象值而不是指针写入 vref 对象槽 | 检查字段 lvalue 地址、vref 构造和 LLVM IR 验证 |
+| BUG-PAT-006 | `examples/patterns/object_pool_lifecycle.cy` | 显式 `-> ref[Resource]` 的函数在分支返回对象和 `None` 时误报混用裸返回和值返回 | 检查 `return None` 与可空 ref 的返回类型推导；独立最小复现具有相同诊断 |
 | BUG-DS-001 | `examples/data_structures/stack.cy`、`queue.cy`、`circular_queue.cy` | class 的列表状态访问被拒绝为 `unsupported_body_or_dynamic_abi_boundary` | 对照 BUG-ALG-006 检查容器字段方法和调用方的异常 effect |
 | BUG-DS-002 | `examples/data_structures/min_heap.cy` | 最小堆下标操作报 `subscript lowering not implemented for this type` | 检查 class 列表字段的动态下标类型和 MIR lowering |
 | BUG-DS-003 | `examples/data_structures/binary_tree_traversal.cy` | 有 `-> int64` 的递归方法调用被推断为 `NoneType`，导致 `Unsupported primitive operator nonetype + int64` | 检查递归方法返回类型和调用绑定 |
@@ -152,6 +153,16 @@ BUG-ALG-010 的独立最小复现：`text = "a"; index = 1; if index < len(text)
 
 当前生命周期证据：`list_value_lifecycle.cy` 验证列表返回、复制、更新和赋值隔离；`exception_cleanup.cy` 验证异常展开析构，均返回 1。`linked_list_lifecycle.cy` 的引用返回、更新与析构计数被 BUG-DS-004 阻塞；`container_lifecycle.cy` 的含列表 class 复制和析构被 BUG-DS-006 阻塞。其余被拒绝的数据结构要在对应问题修复后逐项补齐生命周期路径。
 
+| 结构 | 当前功能证据 | 生命周期证据与剩余边界 |
+| --- | --- | --- |
+| 单向链表 | `singly_linked_list.cy` 返回 6，显式释放三个节点 | 引用返回、别名更新和析构计数由 `linked_list_lifecycle.cy` 覆盖，但被 BUG-DS-004 阻塞；异常路径待复测 |
+| BST | `bst.cy` 查找和显式释放通过 | 插入/删除/递归清理 `bst_mutation.cy` 被 BUG-DS-004 阻塞；复制和异常路径待复测 |
+| 栈、队列、双端队列、最小堆、优先队列 | 各有独立示例 | 主路径被 BUG-DS-001/002 阻塞，复制、返回、删除和异常 cleanup 尚无法验证 |
+| AVL、双向链表 | 各有独立示例 | 主路径被 BUG-DS-004 阻塞，旋转/删除与生命周期待复测 |
+| 邻接表、稀疏矩阵、Trie、并查集 | 各有独立示例 | 主路径被 BUG-DS-001/ALG-006 阻塞，容器元素 copy/destroy 和异常路径待复测 |
+| 快照、copy-on-write、LRU | 各有独立示例 | 主路径被 BUG-DS-001/005 阻塞，所有权转移和最终释放待复测 |
+| 普通列表值 | `list_value_lifecycle.cy` 返回、复制、赋值和更新通过 | 异常展开析构由 `exception_cleanup.cy` 验证；含列表 class 的析构被 BUG-DS-006 阻塞 |
+
 ## 设计模式示例
 
 当前已经覆盖 Strategy、Adapter、State、Template Method、Decorator、Visitor、Memento、Builder、Null Object、Repository 雏形、闭包工厂和 `vref` 动态派发。下面是仍待补齐的主流模式：
@@ -161,7 +172,7 @@ BUG-ALG-010 的独立最小复现：`text = "a"; index = 1; if index < len(text)
 - `被 bug 阻塞`：Factory Method 已有 `factory_method.cy`，等待 BUG-PAT-005。
 - `被 bug 阻塞`：Abstract Factory 已有 `abstract_factory.cy`，复现 BUG-PAT-005。
 - `被 bug 阻塞`：Prototype 已有 `prototype.cy`，等待 BUG-PAT-004；仍需验证深浅拷贝边界。
-- `被 bug 阻塞`：Object Pool 已有 `object_pool.cy`，等待 BUG-DS-001；仍需验证资源析构。
+- `被 bug 阻塞`：Object Pool 已有 `object_pool.cy` 和资源析构 `object_pool_lifecycle.cy`，分别等待 BUG-DS-001、BUG-PAT-006。
 
 ### 结构型
 
@@ -169,13 +180,13 @@ BUG-ALG-010 的独立最小复现：`text = "a"; index = 1; if index < len(text)
 - `可作为参考`：Composite 已有 `composite.cy`，返回 12。
 - `可作为参考`：Facade 已有 `facade.cy`，返回 13。
 - `可作为参考`：Flyweight 已有 `flyweight.cy`，返回 9。
-- `可作为参考`：访问控制 Proxy 已有 `proxy.cy`，返回 24；仍可补缓存或延迟创建。
+- `可作为参考`：访问控制 `proxy.cy` 返回 24；缓存 `caching_proxy.cy` 返回 1，验证重复请求只调用底层服务一次。
 - `可作为参考`：多层 Decorator 与异常传播已有 `layered_decorator.cy`，返回 23。
 
 ### 行为型
 
 - `可作为参考`：Chain of Responsibility 已有 `chain_of_responsibility.cy`，返回 7。
-- `被 bug 阻塞`：Command 已有 `command.cy`，等待 BUG-PAT-003；仍需验证撤销和重放。
+- `被 bug 阻塞`：Command 与撤销/重放 `command_replay.cy` 均等待 BUG-PAT-003。
 - `可作为参考`：Interpreter 已有 `interpreter.cy`，返回 6。
 - `可作为参考`：Iterator 已有 `iterator.cy`，返回 10；仍需失效边界。
 - `可作为参考`：Mediator 已有 `mediator.cy`，返回 30。
