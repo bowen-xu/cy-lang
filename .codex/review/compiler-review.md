@@ -5203,3 +5203,7 @@ feature-import 与 ownership 门禁均通过；完整 unit 为 `4,607 passed / 2
 新增 `singleton.cy`，以全局可空 `ref[Service]` 懒创建共享实例并显式释放；LLJIT 与原生构建均返回 42。
 
 复核发现此前对 `insertion_sort.cy` 的直接诊断描述不精确：原文件当前报 `Undefined generic class: xs`；单独缩减的循环下标写入片段才以 abort 退出。缩减复现和两种观察已写入路线图 BUG-ALG-003，此条更正此前将 abort 直接归于原文件的表述。未修改编译器。
+
+### 2026-12-05 迭代器修改观察
+
+新增 `iterator_mutation_probe.cy`：保存 `iter(values)` 后，在第一次迭代时向原列表追加元素，并以最多 5 次迭代保护探针。当前 LLJIT 返回 203，原生构建退出码也为 203，即观察到 2 个元素、和为 3。由于当前设计未规定迭代期间修改容器的失效语义，这只是实现观察，不判断为编译器 bug 或稳定语言保证；路线图保留待设计状态。

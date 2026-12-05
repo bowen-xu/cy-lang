@@ -4,8 +4,8 @@
 
 ## 当前基线
 
-- 当前验证集：`examples/algorithms/`、`examples/data_structures/` 与 `examples/patterns/` 共 119 个示例。
-- 最近一次全量运行：66 个通过，53 个暴露编译器或运行时边界问题。
+- 当前验证集：`examples/algorithms/`、`examples/data_structures/` 与 `examples/patterns/` 共 120 个示例。
+- 当前状态：66 个通过，53 个暴露编译器或运行时边界问题，1 个为无规范预期的观察项。
 - 运行命令：`conda run -n cylang python -m cyc.main run <file.cy>`。
 - 当前 66 个通过示例均已验证原生 `build` 和可执行文件退出码；大于 255 的返回值按进程退出码低 8 位比较。
 
@@ -15,6 +15,7 @@
 - `待验证`：已有示例或草稿，但尚未完成目标验证。
 - `被 bug 阻塞`：示例写法符合当前文档，失败原因已经判断为编译器/运行时问题。
 - `待设计`：所需语言语义尚未规定，不能给示例设定可靠预期。
+- `观察`：记录当前实现结果，不将其视为稳定语义或通过条件。
 - `可作为参考`：已有通过示例，但仍可补充边界输入或其他后端验证。
 
 ## P0：记录已有 bug，并在后续修复后重跑
@@ -163,7 +164,7 @@ BUG-ALG-010 的独立最小复现：`text = "a"; index = 1; if index < len(text)
 - `被 bug 阻塞`：邻接表图与稀疏矩阵已有示例，复现 BUG-DS-001。
 - `被 bug 阻塞`：Trie 已有 `trie.cy`，复现 BUG-DS-001。
 - `被 bug 阻塞`：不可变快照已有 `immutable_snapshot.cy`，复现 BUG-DS-001；copy-on-write 已有 `copy_on_write.cy`，等待 BUG-DS-005。
-- `待设计`：迭代器遍历期间修改容器的失效语义；当前用户文档和语法设计未规定可依赖结果，暂不伪造预期。
+- `待设计`：迭代器遍历期间修改容器的失效语义；`iterator_mutation_probe.cy` 当前 LLJIT 和原生构建均观察到 203（遍历 2 个元素、和为 3），但用户文档和语法设计未规定可依赖结果，不把观察当作保证。
 - `被 bug 影响`：动态字典封装 Repository，等待 BUG-PAT-002；独立 dict 频次统计已通过。
 
 每个可变数据结构至少需要验证：创建、复制、更新、删除、返回、异常路径和离开作用域后的 cleanup。

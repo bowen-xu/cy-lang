@@ -101,6 +101,7 @@
 | `data_structures/linked_list_lifecycle.cy` | 链表引用、返回和析构计数 | 链式引用访问的 native IR load 失败 |
 | `data_structures/exception_cleanup.cy` | 异常展开时析构 | 通过，返回 1 |
 | `data_structures/container_lifecycle.cy` | 含列表 class 的复制和析构 | 析构函数触发 zero-cost EH 边界拒绝 |
+| `data_structures/iterator_mutation_probe.cy` | 迭代期间追加的观察 | 当前 LLJIT 和原生构建均返回 203；语义待设计，不作为保证 |
 
 ### 设计模式
 
@@ -153,4 +154,4 @@
 - `PASS` 表示编译、链接和 LLJIT 执行完成。
 - `BUG` 表示示例本身符合当前语言文档的写法，但编译器出现崩溃、错误诊断或错误的类型推断。
 - 新增一批示例后，应逐文件运行 `conda run -n cylang python -m cyc.main run <file>`，并把结果写回本页和 `.codex/review/compiler-review.md`。
-- 运行 `conda run -n cylang python tools/verify_example_results.py` 核对 LLJIT 返回值；添加 `--build` 可构建并运行原生可执行文件。两种模式都检查索引完整性，并将已知问题样例计入跳过数量。默认 LLJIT 每例 20 秒、原生构建每阶段 60 秒，可用 `--timeout` 调整。
+- 运行 `conda run -n cylang python tools/verify_example_results.py` 核对 LLJIT 返回值；添加 `--build` 可构建并运行原生可执行文件。两种模式都检查索引完整性，并将已知问题与观察项计入未核对预期值的数量。默认 LLJIT 每例 20 秒、原生构建每阶段 60 秒，可用 `--timeout` 调整。

@@ -143,7 +143,7 @@ def _check_build(example: _Example, timeout: float) -> str | None:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """验证索引中标记通过的示例，并报告已知问题样例数量。
+    """验证索引中标记通过的示例，并报告未核对预期值的样例数量。
 
     Args:
         argv: 可选命令行参数；为 `None` 时读取当前进程参数。
@@ -187,7 +187,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(failure, file=sys.stderr)
     mode = "原生构建" if build_mode else "LLJIT"
     print(
-        f"{mode} 示例结果：检查 {checked}，失败 {len(failures)}，已知问题跳过 {skipped}"
+        f"{mode} 示例结果：检查 {checked}，失败 {len(failures)}，未核对预期值 {skipped}"
     )
     return 1 if failures else 0
 
