@@ -5508,3 +5508,8 @@ def main() -> int64:
 前述析构异常复现的 MIR 根因已修复：销毁动态 owned result 时，按当前 cleanup 范围建立 invoke 正常边和 unwind 边，使前序局部对象按逆序清理后传播原异常；异常传播过程中保持既有二次异常约定。局部与跨函数 catch 回归通过，跨函数场景经 LLJIT 和原生运行验证；动态派发及 class 字段异常相关集成共 211 项、4 个子测试通过。runtime 在析构回调失败后的存储释放，以及具体 class 嵌套字段清理仍待解决，不能视为整个动态所有权生命周期闭合。
 
 验证补充：17 项 type-object MIR 单元、8 项 cleanup/ABI gate 单元及 12 个子测试通过；较大专项测试因长期卡在 Python 垃圾回收而中断，中断前 428 项、12 个子测试通过，不能算作该专项完整通过。独立快照全量单元测试仍在运行。
+
+
+### 2026-12-05 class 递归复制的阶段边界
+
+核对 `class_assign.py`：局部声明、显式赋值和按值参数已有前端选择的 `class_assign_function`，但聚合中递归 class 复制缺少对应 resolved metadata。后续应在语义层确定复制方法及嵌套字段 ABI，MIR 按值边界处理 move、部分构造与异常回滚；不能由 codegen 单凭方法名选择 overload。具体验证矩阵与放开 EH 边界的前提见实现计划。

@@ -240,3 +240,10 @@ list、dict value 与 tuple/array/variant 中的 class 已递归清理字段，�
 ## 2026-12-05 动态 owned result 的外围异常清理
 
 MIR 对动态 owned result 的销毁现在在可建立异常后继时使用 invoke，复用作用域剩余 cleanup 与现有 zero-cost EH 传播；局部 catch 和跨函数 catch 均可观察已按逆序销毁的前序对象。独立 LLJIT 与原生回归通过，动态派发和字段析构相关集成 211 项、4 个子测试通过。具体对象的递归字段析构及 runtime 在回调抛异常后的存储释放仍未完成，不视为动态 owned result 生命周期整体修复。
+
+
+## 待实现：class 值复制的阶段契约
+
+现有 HIR 只在局部声明、显式赋值与值参数节点上记录已解析的 `__assign__`；聚合内 class 成员的默认递归复制目前没有同等的 resolved metadata，codegen 不能仅根据方法名猜测 overload。应先为需要复制的 class 及嵌套字段建立前端已解析的复制/移动语义与 callable ABI metadata，再让 MIR 按具体值边界消费，覆盖局部、参数、返回、class 字段、容器与 tuple/array/variant 成员。
+
+对复制和覆盖，先完成独立新值的构造并登记已完成字段；失败时只逆序清理已构造部分，成功后再替换目标并清理旧值，处理来源与目标别名及自赋值。构造异常、旧值析构异常、返回值所有权转移、用户 `__assign__` 和外部模块 ABI 都须具有独立回归。自引用 class 经容器间接递归时需要可复用的类型生命周期实现和有限的静态遍历；不能在类型分析或 codegen 中无限展开。只有这些路径闭合后才能移除当前 EH 资格限制及字段析构临时边界。
