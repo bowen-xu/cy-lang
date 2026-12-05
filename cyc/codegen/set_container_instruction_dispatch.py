@@ -14,6 +14,7 @@ from cyc.codegen.set_container_contracts import (
     set_element_storage_abi,
 )
 from cyc.codegen.set_container_host import SetContainerHost
+from cyc.codegen.target_layout import target_storage_size
 from cyc.hir.nodes import HirSetType
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
@@ -110,7 +111,7 @@ class SetContainerInstructionDispatchMixin:
         set_pointer = self._call(
             self._get_global("cy_set_create"),
             [
-                self._const_i64(self._abi_sizeof(llvm_element_type)),
+                target_storage_size(self, llvm_element_type),
                 self._const_i64(self._hash_key_kind(element_type)),
                 hash_function,
                 equality_function,

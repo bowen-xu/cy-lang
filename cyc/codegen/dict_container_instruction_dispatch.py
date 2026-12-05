@@ -17,6 +17,7 @@ from cyc.codegen.dict_container_contracts import (
     required_value_type,
 )
 from cyc.codegen.dict_container_host import DictContainerHost
+from cyc.codegen.target_layout import target_storage_size
 from cyc.hir.nodes import HirType
 from cyc.mir.ir import MirInstr, MirVar, Opcode
 
@@ -100,8 +101,8 @@ class DictContainerInstructionDispatchMixin:
         dict_pointer = self._call(
             self._get_global("cy_dict_create"),
             [
-                self._const_i64(self._abi_sizeof(key_type)),
-                self._const_i64(self._abi_sizeof(value_type)),
+                target_storage_size(self, key_type),
+                target_storage_size(self, value_type),
                 self._const_i64(self._hash_key_kind(key_hir_type)),
                 hash_function,
                 equality_function,

@@ -23,6 +23,7 @@ from cyc.codegen.list_container_contracts import (
     required_lhs,
 )
 from cyc.codegen.list_container_host import ListContainerHost
+from cyc.codegen.target_layout import target_storage_size
 from cyc.hir.nodes import HirListType, HirType
 from cyc.mir.eh import MirListSliceInvokeTerminator
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
@@ -173,7 +174,7 @@ def _emit_list_new(
     list_ptr = host._call(
         create,
         [
-            host._const_i64(host._abi_sizeof(llvm_elem_type)),
+            target_storage_size(host, llvm_elem_type),
         ],
         name=dest.name.strip("%"),
     )
@@ -439,7 +440,7 @@ def _emit_list_concat(
     result = host._call(
         create,
         [
-            host._const_i64(host._abi_sizeof(llvm_elem_type)),
+            target_storage_size(host, llvm_elem_type),
         ],
         name=dest.name.strip("%"),
     )

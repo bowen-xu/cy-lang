@@ -10,6 +10,7 @@ from cyc.codegen.dict_container_contracts import (
     projected_dict_value_metadata,
 )
 from cyc.codegen.dict_container_host import DictContainerHost
+from cyc.codegen.target_layout import target_storage_size
 from cyc.hir.nodes import HirDictType
 from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.ir import MirVar
@@ -128,8 +129,8 @@ class DictContainerRetainAndCopyMixin(  # pyright: ignore[reportImplicitAbstract
         copied = self._call(
             self._get_global("cy_dict_create"),
             [
-                self._const_i64(self._abi_sizeof(key_type)),
-                self._const_i64(self._abi_sizeof(value_type)),
+                target_storage_size(self, key_type),
+                target_storage_size(self, value_type),
                 self._const_i64(self._hash_key_kind(dict_type.key)),
                 hash_function,
                 equality_function,

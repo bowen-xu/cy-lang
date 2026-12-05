@@ -283,4 +283,4 @@ runtime destroy 在析构回调后释放 data；回调抛异常时原调用会�
 
 ## 2026-12-06 目标数据布局与分配边界
 
-字段大小求和不是目标 ABI 的 struct 大小或成员偏移。`new` class 与固定数组已改由目标 LLVM 的 GEP 计算实际跨度；原始分配与指针差值也已使用同一目标跨度；容器元素 stride、variant payload、基类地址调整等仍依赖错误的 `_abi_sizeof` 或字段大小累加，待统一修复。布局修正会影响跨对象的 variant 等类型表示；旧对象和新对象混链已复现静默错误，必须同时建立可验证的 ABI 兼容机制。现有 Python native IR provider 尚无统一布局查询接口，不得绕过 provider 私自连接 LLVM C API。
+字段大小求和不是目标 ABI 的 struct 大小或成员偏移。`new` class 与固定数组已改由目标 LLVM 的 GEP 计算实际跨度；原始分配与指针差值也已使用同一目标跨度；list/dict/set 创建和复制所用的元素 stride 已使用目标布局；variant payload、variant 字节 hash/比较及基类地址调整等仍依赖错误的 `_abi_sizeof` 或字段大小累加，待统一修复。布局修正会影响跨对象的 variant 等类型表示；旧对象和新对象混链已复现静默错误，必须同时建立可验证的 ABI 兼容机制。现有 Python native IR provider 尚无统一布局查询接口，不得绕过 provider 私自连接 LLVM C API。

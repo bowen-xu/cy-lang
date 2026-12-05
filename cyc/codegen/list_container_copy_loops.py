@@ -8,6 +8,7 @@ from cyc.codegen.container_runtime_contracts import (
 )
 from cyc.codegen.list_container_contracts import projected_list_element_metadata
 from cyc.codegen.list_container_host import ListContainerHost
+from cyc.codegen.target_layout import target_storage_size
 from cyc.hir.nodes import HirListType, HirType
 from cyc.mir.callable_storage_abi import CallableStorageAbi
 
@@ -313,7 +314,7 @@ class ListContainerCopyLoopsMixin:
         clone = self._call(
             create,
             [
-                self._const_i64(self._abi_sizeof(elem_type)),
+                target_storage_size(self, elem_type),
             ],
             name=name,
         )

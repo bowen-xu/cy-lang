@@ -10,6 +10,7 @@ from cyc.codegen.set_container_contracts import (
     set_element_storage_abi,
 )
 from cyc.codegen.set_container_host import SetContainerHost
+from cyc.codegen.target_layout import target_storage_size
 from cyc.hir.nodes import HirSetType
 from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.ir import MirVar
@@ -207,7 +208,7 @@ class SetContainerRetainAndCopyMixin(  # pyright: ignore[reportImplicitAbstractC
         copied = self._call(
             create,
             [
-                self._const_i64(self._abi_sizeof(element_type)),
+                target_storage_size(self, element_type),
                 self._const_i64(self._hash_key_kind(set_type.inner)),
                 hash_function,
                 equality_function,
