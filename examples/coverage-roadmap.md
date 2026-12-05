@@ -4,8 +4,8 @@
 
 ## 当前基线
 
-- 当前验证集：`examples/algorithms/`、`examples/data_structures/` 与 `examples/patterns/` 共 68 个示例。
-- 最近一次全量运行：43 个通过，25 个暴露编译器或运行时边界问题。
+- 当前验证集：`examples/algorithms/`、`examples/data_structures/` 与 `examples/patterns/` 共 74 个示例。
+- 最近一次全量运行：47 个通过，27 个暴露编译器或运行时边界问题。
 - 运行命令：`conda run -n cylang python -m cyc.main run <file.cy>`。
 - 每个通过示例还应在合适阶段补充 `build` 路径验证；当前清单中的“通过”首先指 JIT 编译、链接和执行通过。
 
@@ -146,7 +146,7 @@ BUG-ALG-010 的独立最小复现：`text = "a"; index = 1; if index < len(text)
 - `被 bug 阻塞`：Factory Method 已有 `factory_method.cy`，等待 BUG-PAT-005。
 - `被 bug 阻塞`：Abstract Factory；先等待 `factory.cy` 的分支类型合并问题确认。
 - `被 bug 阻塞`：Prototype 已有 `prototype.cy`，等待 BUG-PAT-004；仍需验证深浅拷贝边界。
-- `待新增`：Object Pool（资源复用、借出和归还）。
+- `被 bug 阻塞`：Object Pool 已有 `object_pool.cy`，等待 BUG-DS-001；仍需验证资源析构。
 
 ### 结构型
 
@@ -171,13 +171,13 @@ BUG-ALG-010 的独立最小复现：`text = "a"; index = 1; if index < len(text)
 
 这些不是 GoF 23 个模式的一部分，但更接近真实项目使用：
 
-- `待新增`：MVC 或 Model-View-Presenter 的最小内存实现。
-- `待新增`：依赖注入/构造注入。
-- `待新增`：事件总线和发布订阅。
-- `待新增`：Pipeline/责任链式数据处理。
+- `可作为参考`：MVC 已有 `mvc.cy`，返回 20。
+- `可作为参考`：构造注入已有 `dependency_injection.cy`，返回 45。
+- `可作为参考`：事件总线已有 `event_bus.cy`，返回 7。
+- `可作为参考`：Pipeline 已有 `pipeline.cy`，返回 14。
 - `待新增`：缓存（LRU、TTL、失效策略）。
 - `被 bug 影响`：Repository 的完整 CRUD 和异常路径，等待 BUG-PAT-002。
-- `待新增`：事务式操作与 rollback。
+- `被 bug 阻塞`：事务回滚已有 `transaction.cy`，复现 BUG-PAT-003。
 - `待新增`：生产者/消费者和并发语义；如果当前语言尚无线程/异步模型，应记录为语言能力缺口，而不是伪造示例。
 
 ## 每个新增示例的完成标准

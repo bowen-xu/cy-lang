@@ -5127,3 +5127,9 @@ feature-import 与 ownership 门禁均通过；完整 unit 为 `4,607 passed / 2
 新增 Factory Method、Composite、Interpreter、Mediator、Flyweight 和 Iterator。`composite.cy`、`interpreter.cy`、`mediator.cy`、`flyweight.cy`、`iterator.cy` 分别返回 12、6、30、9、10，编译、链接和 LLJIT 通过。
 
 `factory_method.cy` 将对象字段构造成 `vref[Product]` 时生成无效 LLVM IR：`insertvalue { ptr, ptr } ... { i64 } %field1, 0`，对象槽需要指针却得到 class value。记录为 BUG-PAT-005，保留原始示例，不修改编译器。
+
+### 2026-12-05 示例覆盖路线图第八批工程模式
+
+新增构造注入、Pipeline、MVC、事件总线、事务回滚和对象池。`dependency_injection.cy`、`pipeline.cy`、`mvc.cy`、`event_bus.cy` 分别返回 45、14、20、7，编译、链接和 LLJIT 通过。
+
+`transaction.cy` 中 `self.account()` 报 `Transaction has no method account`，复现引用字段解引用问题 BUG-PAT-003；`object_pool.cy` 被 zero-cost EH 拒绝为 `unsupported_body_or_dynamic_abi_boundary`，归入 class 列表状态边界 BUG-DS-001。失败程序保留原始写法，没有修改编译器。

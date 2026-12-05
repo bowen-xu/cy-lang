@@ -94,6 +94,12 @@
 | `patterns/mediator.cy` | Dialog Mediator | 通过，返回 30 |
 | `patterns/flyweight.cy` | 共享 Style Flyweight | 通过，返回 9 |
 | `patterns/iterator.cy` | 自定义 Iterator 协议 | 通过，返回 10 |
+| `patterns/dependency_injection.cy` | 构造注入税务策略 | 通过，返回 45 |
+| `patterns/pipeline.cy` | 两阶段数据处理 | 通过，返回 14 |
+| `patterns/mvc.cy` | Counter MVC | 通过，返回 20 |
+| `patterns/event_bus.cy` | 事件总线 | 通过，返回 7 |
+| `patterns/transaction.cy` | 事务回滚 | 引用字段解引用误解析，保留为问题复现 |
+| `patterns/object_pool.cy` | 固定容量对象池 | class 列表状态触发 EH 边界拒绝，保留为问题复现 |
 
 失败示例仍然保留在验证集里，因为它们代表用户会自然编写的程序形态。它们不通过改写 Cy 源码来规避，而是在编译器 review 记录中维护最小复现和诊断。
 
