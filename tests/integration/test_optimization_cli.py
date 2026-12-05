@@ -31,6 +31,8 @@ from cyc.grounding.grounding_space import (
 )
 from cyc.hir.modules import load_semantic_hir
 from cyc.interface_abi import collect_interface_abi_manifests
+from cyc.interface_abi_ir_syntax import global_array_initializer_body, symbol_refs
+from cyc.interface_abi_manifest_parsing import parse_type_object_result_layout_descriptor
 from cyc.mir.ir import Opcode
 from cyc.mir.lower import MirLowerer
 from cyc.optimization import (
@@ -55,6 +57,37 @@ compile_file = partial(
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 CY = os.path.join(ROOT, "cy")
+
+
+def _assert_linked_result_layout_drop_is_declared(
+    case: unittest.TestCase, ir: str, dependency_ir: str
+) -> None:
+    """依据来源 type id 验证实际使用的结果布局及其 drop 声明。"""
+    source = collect_interface_abi_manifests([dependency_ir])
+    dependency_layouts = [
+        layout
+        for layout in source.result_layout_headers
+        if layout.symbol == "__cy_type_object_result_layout_dep_Dog"
+    ]
+    case.assertEqual(len(dependency_layouts), 1)
+    expected_type_id = dependency_layouts[0].actual_type_id & ((1 << 64) - 1)
+    layout_symbols = symbol_refs(
+        global_array_initializer_body(ir, "__cy_type_object_result_layouts")
+    )
+    linked = [
+        parse_type_object_result_layout_descriptor(ir, symbol)
+        for symbol in layout_symbols
+        if symbol.startswith("__cy_linked_type_object_result_layout_")
+    ]
+    matches = [
+        layout
+        for layout in linked
+        if (layout.actual_type_id & ((1 << 64) - 1)) == expected_type_id
+    ]
+    case.assertEqual(len(matches), 1)
+    drop = matches[0].drop_helper_symbol
+    case.assertIsNotNone(drop)
+    case.assertRegex(ir, rf'declare void @"?{re.escape(drop or "")}"?\(')
 
 
 class OptimizationCliTests(unittest.TestCase):
@@ -2261,8 +2294,7 @@ class OptimizationCliTests(unittest.TestCase):
             )
 
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("__cy_linked_type_object_result_layout_", result.stdout)
-        self.assertIn("__cy_type_object_result_drop_dep_Dog", result.stdout)
+        _assert_linked_result_layout_drop_is_declared(self, result.stdout, sidecar_ir)
         self.assertIn("__cy_vref_witness_vtable_dep_", result.stdout)
         self.assertIn("__cy_vref_witness_lookup_entries_data", result.stdout)
         self.assertIn("__cy_type_object_constructor_witness_Speaker_0_entries", result.stdout)
@@ -4953,6 +4985,9 @@ class OptimizationCliTests(unittest.TestCase):
             with open(dep_path, "w") as f:
                 f.write(dependency_source)
 
+            sidecar_ir = compile_file(
+                dep_path, search_paths=[tmpdir, ROOT], include_entry_declarations=False
+            )
             result = subprocess.run(
                 [CY, "ir", "-O0", "--dependency-source", dep_path, path],
                 cwd=ROOT,
@@ -4961,8 +4996,7 @@ class OptimizationCliTests(unittest.TestCase):
             )
 
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("__cy_linked_type_object_result_layout_", result.stdout)
-        self.assertIn("__cy_type_object_result_drop_dep_Dog", result.stdout)
+        _assert_linked_result_layout_drop_is_declared(self, result.stdout, sidecar_ir)
         self.assertIn("__cy_vref_witness_vtable_dep_", result.stdout)
         self.assertIn("__cy_vref_witness_lookup_entries_data", result.stdout)
         self.assertIn("__cy_type_object_constructor_witness_Speaker_0_entries", result.stdout)
