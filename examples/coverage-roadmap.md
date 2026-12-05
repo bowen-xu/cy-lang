@@ -4,8 +4,8 @@
 
 ## 当前基线
 
-- 当前验证集：`examples/algorithms/`、`examples/data_structures/` 与 `examples/patterns/` 共 81 个示例。
-- 最近一次全量运行：51 个通过，30 个暴露编译器或运行时边界问题。
+- 当前验证集：`examples/algorithms/`、`examples/data_structures/` 与 `examples/patterns/` 共 86 个示例。
+- 最近一次全量运行：53 个通过，33 个暴露编译器或运行时边界问题。
 - 运行命令：`conda run -n cylang python -m cyc.main run <file.cy>`。
 - 每个通过示例还应在合适阶段补充 `build` 路径验证；当前清单中的“通过”首先指 JIT 编译、链接和执行通过。
 
@@ -41,6 +41,7 @@
 | BUG-DS-001 | `examples/data_structures/stack.cy`、`queue.cy`、`circular_queue.cy` | class 的列表状态访问被拒绝为 `unsupported_body_or_dynamic_abi_boundary` | 对照 BUG-ALG-006 检查容器字段方法和调用方的异常 effect |
 | BUG-DS-002 | `examples/data_structures/min_heap.cy` | 最小堆下标操作报 `subscript lowering not implemented for this type` | 检查 class 列表字段的动态下标类型和 MIR lowering |
 | BUG-DS-003 | `examples/data_structures/binary_tree_traversal.cy` | 有 `-> int64` 的递归方法调用被推断为 `NoneType`，导致 `Unsupported primitive operator nonetype + int64` | 检查递归方法返回类型和调用绑定 |
+| BUG-DS-004 | `examples/data_structures/doubly_linked_list.cy` | 链式引用字段访问报 `native Cy IR load currently supports alloca/global pointer values only` | 检查 ref 字段投影后的地址表达和 native IR load 支持 |
 
 后续修复后应重新运行原示例，并补充负面测试，证明修复没有把异常、ownership 或容器 cleanup 推回旧 fallback。
 
@@ -131,11 +132,15 @@ BUG-ALG-010 的独立最小复现：`text = "a"; index = 1; if index < len(text)
 
 - `被 bug 阻塞`：固定容量栈、队列和循环队列已有示例，等待 BUG-DS-001。
 - `待新增`：双端队列。
-- `待新增`：单向链表、双向链表、LRU 缓存。
+- `可作为参考`：单向链表已有 `singly_linked_list.cy`，返回 6，并显式释放节点。
+- `被 bug 阻塞`：双向链表已有 `doubly_linked_list.cy`，等待 BUG-DS-004。
+- `待新增`：LRU 缓存。
 - `被 bug 阻塞`：二叉树遍历与最小堆已有示例，分别等待 BUG-DS-003 和 BUG-DS-002。
-- `待新增`：BST、AVL 树和优先队列接口。
+- `可作为参考`：BST 已有 `bst.cy`，验证查找和节点释放，返回 1；仍需插入/删除算法。
+- `待新增`：AVL 树和优先队列接口。
 - `被 bug 阻塞`：并查集已有 `union_find.cy`，等待 BUG-ALG-006。
-- `待新增`：Trie、邻接表图、稀疏矩阵。
+- `被 bug 阻塞`：邻接表图与稀疏矩阵已有示例，复现 BUG-DS-001。
+- `待新增`：Trie。
 - `待新增`：不可变快照、copy-on-write 容器和迭代器失效边界。
 - `被 bug 影响`：动态字典封装 Repository，等待 BUG-PAT-002；独立 dict 频次统计已通过。
 

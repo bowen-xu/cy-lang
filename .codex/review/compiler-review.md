@@ -5149,3 +5149,9 @@ feature-import 与 ownership 门禁均通过；完整 unit 为 `4,607 passed / 2
 新增堆排序、基数排序、Kruskal、强连通分量、矩阵链乘、排列生成和 Huffman 合并成本。`heap_sort.cy`、`kruskal.cy`、`matrix_chain.cy`、`permutations.cy` 分别返回 12345、4、18000、61332，通过编译、链接和 LLJIT。
 
 `radix_sort.cy` 的 `output[counts[digit]]` 赋值报 `not a generic class form or expression subscript`，记录 BUG-ALG-011；`strong_components.cy` 报 `Undefined generic class: order`，与 BUG-ALG-004 同类；`huffman_cost.cy` 以 abort 退出，独立 `first == -1 or values[first] > 0` 复现右侧在应短路时执行越界，扩展 BUG-ALG-010。失败程序保留原样，没有修改编译器。
+
+### 2026-12-05 示例覆盖路线图第十批节点与容器结构
+
+新增单向链表、双向链表、BST、邻接表和稀疏矩阵。`singly_linked_list.cy` 和 `bst.cy` 分别返回 6 和 1，并在退出前显式 `del` 堆节点。
+
+`doubly_linked_list.cy` 的链式引用字段访问报 `native Cy IR load currently supports alloca/global pointer values only`，记录 BUG-DS-004；`adjacency_list.cy` 和 `sparse_matrix.cy` 均被 zero-cost EH 拒绝为 `unsupported_body_or_dynamic_abi_boundary`，归入 BUG-DS-001。失败示例保留自然写法，未修改编译器。
