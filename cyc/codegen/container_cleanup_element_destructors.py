@@ -12,21 +12,72 @@ from cyc.codegen.container_runtime_contracts import (
     ir_value_type,
 )
 from cyc.hir.nodes import (
+    HirArrayType,
+    HirConstType,
     HirCrefType,
     HirDictType,
     HirFunction,
+    HirFuncType,
+    HirIListType,
     HirListType,
     HirPrimitiveType,
     HirRefType,
+    HirSetType,
+    HirTupleType,
     HirType,
+    HirUnresolvedType,
     HirUrefType,
     HirVrefType,
 )
+from cyc.hir.type_normalization import is_variant_family_type
 from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.eh import DEFAULT_EH_PERSONALITY
 from cyc.vref_abi import abi_identity_hash
 
 __all__: list[str] = ["ContainerCleanupElementDestructorsMixin"]
+
+
+def _class_field_requires_owned_copy(
+    host: ContainerCleanupHost, typ: HirType | None, visiting: set[str]
+) -> bool:
+    """判断 class 字段是否需要尚未闭合的递归 owned-value 复制。"""
+    if typ is None:
+        return True
+    if isinstance(
+        typ, (HirPrimitiveType, HirRefType, HirCrefType, HirUrefType, HirVrefType)
+    ):
+        return False
+    if isinstance(
+        typ, (HirListType, HirIListType, HirDictType, HirSetType, HirFuncType)
+    ):
+        return True
+    if isinstance(typ, (HirArrayType, HirConstType)):
+        return _class_field_requires_owned_copy(host, typ.inner, visiting)
+    if isinstance(typ, HirTupleType):
+        return any(
+            _class_field_requires_owned_copy(host, item, visiting)
+            for item in typ.elements
+        )
+    if is_variant_family_type(typ):
+        return any(
+            _class_field_requires_owned_copy(host, item, visiting)
+            for item in typ.members
+        )
+    if not isinstance(typ, HirUnresolvedType):
+        return True
+    declaration = host._hir_class_map.get(typ.name)
+    if declaration is None:
+        return True
+    if typ.name in visiting:
+        return True
+    visiting.add(typ.name)
+    try:
+        return any(
+            _class_field_requires_owned_copy(host, field, visiting)
+            for field in host._ordered_class_field_types(declaration)
+        )
+    finally:
+        visiting.remove(typ.name)
 
 
 class ContainerCleanupElementDestructorsMixin:
@@ -276,6 +327,12 @@ class ContainerCleanupElementDestructorsMixin:
             return own_destructor
         field_names = self._ordered_class_field_names(declaration)
         field_types = self._ordered_class_field_types(declaration)
+        if any(
+            _class_field_requires_owned_copy(self, field, {class_name})
+            for field in field_types
+        ):
+            # class owned 字段的 value-copy 仍不完整；提前清理浅拷贝会重复释放。
+            return own_destructor
         if all(
             typ is None
             or isinstance(

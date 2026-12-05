@@ -202,3 +202,8 @@ list、dict value 与 tuple/array/variant 中的 class 已递归清理字段，�
 ## 2026-12-05 type-object owned result 的字段析构
 
 已复现动态构造 owned vref 所有者只调用具体 class 自身析构、遗漏嵌套字段。需核对 runtime drop callback 抛异常时的存储释放和 MIR 传播，再复用递归 class cleanup；最小复现见 compiler-review 中对应记录。
+
+
+## 2026-12-05 class 字段析构临时边界
+
+完整 unit 的 callable ABI gate 揭示 class owned 字段浅拷贝与递归清理组合会重复释放。已将新字段 wrapper 限定于无需递归 owned-value 复制的 class，保留旧边界并补回归；这只是防止新增崩溃，不能视为已解决 owned 字段复制和清理。

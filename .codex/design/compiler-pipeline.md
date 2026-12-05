@@ -453,6 +453,6 @@ def main() -> int64:
 
 外部函数签名中的递归聚合类型可能仅间接引用 class；HIR 依赖收集必须保留这些 class 声明及其来源，供布局与生命周期分析使用。codegen 对外部 class 清理只在已解析声明确有 `__del__` 时引用该析构符号；声明缺失时拒绝生成，而不猜测符号或静默跳过析构。
 
-容器值及 tuple、array、variant 成员的 class cleanup 使用共享递归 wrapper：先调用对象自身析构，再按逆序清理字段；某项抛异常时继续清理后续字段并传播原异常。析构 wrapper 按 class 缓存函数壳以允许递归类型引用。dict key 和 set 元素的 runtime 回调尚未纳入该契约，不能据此视为异常安全。
+容器值及 tuple、array、variant 成员的 class 若字段不需要递归 owned-value 复制，其 cleanup 使用共享递归 wrapper：先调用对象自身析构，再按逆序清理字段；某项抛异常时继续清理后续字段并传播原异常。析构 wrapper 按 class 缓存函数壳以允许递归类型引用。含容器、callable 等需要递归复制的 class 字段暂不启用该 wrapper，保持既有析构行为以避免浅拷贝重复释放；其完整复制与清理仍未实现。dict key 和 set 元素的 runtime 回调尚未纳入该契约，不能据此视为异常安全。
 
 显式删除 class 或 array 的引用时，若析构可能抛异常，MIR 显式连接外围 unwind，codegen 在释放堆存储后恢复原异常；数组元素继续完成剩余 cleanup。对于有可清空槽的名称，析构回调执行时仍能观察原引用，销毁后无论正常或异常都清空该槽；其他别名不被自动清空。
