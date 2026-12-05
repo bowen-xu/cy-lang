@@ -85,6 +85,14 @@ class CleanupClassDestructorLoweringMixin:
         result = current_function.new_var("dtor")
         if self._class_destructor_may_unwind(destructor):  # pyright: ignore[reportPrivateUsage]  # 窄 class-cleanup host contract
             unwind_label = self._class_destructor_cleanup_range_unwind_label()  # pyright: ignore[reportPrivateUsage]  # 窄 class-cleanup host contract
+            if self._class_fields_have_cleanup_effect(class_name):  # pyright: ignore[reportPrivateUsage]  # 窄 class-cleanup host contract
+                if unwind_label is None:
+                    unwind_label = self._active_zero_cost_call_unwind_label()  # pyright: ignore[reportPrivateUsage]  # 窄 class-cleanup host contract
+                if unwind_label is None:
+                    unwind_label = self._zero_cost_function_cleanup_unwind_label()  # pyright: ignore[reportPrivateUsage]  # 窄 class-cleanup host contract
+                unwind_label = self._zero_cost_class_fields_unwind_label(  # pyright: ignore[reportPrivateUsage]  # 窄 class-cleanup host contract
+                    address, class_name, None, unwind_label
+                )
             _ = self._emit_call_or_invoke(  # pyright: ignore[reportPrivateUsage]  # 窄 class-cleanup host contract
                 callee=MirOperand(kind="const", value=mangled_destructor),
                 args=[address],
@@ -119,6 +127,8 @@ class CleanupClassDestructorLoweringMixin:
     def _class_destructor_cleanup_range_unwind_label(
         self: CleanupLoweringContext,
     ) -> str | None:
+        if self._field_cleanup_unwind_label is not None:  # pyright: ignore[reportPrivateUsage]  # 窄 class-cleanup host contract
+            return self._field_cleanup_unwind_label  # pyright: ignore[reportPrivateUsage]  # 窄 class-cleanup host contract
         context = self._active_cleanup_range_context  # pyright: ignore[reportPrivateUsage]  # 窄 class-cleanup host contract
         if context is None or self._emitting_zero_cost_cleanup_landing:  # pyright: ignore[reportPrivateUsage]  # 窄 class-cleanup host contract
             return None

@@ -24,6 +24,7 @@ class MirCleanupLoweringState:
     active_range_context: CleanupRangeContext | None = None
     emitting_zero_cost_landing: bool = False
     propagating_exception_cleanup: bool = False
+    field_cleanup_unwind_label: str | None = None
 
     @classmethod
     def create(cls) -> MirCleanupLoweringState:

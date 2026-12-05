@@ -22,6 +22,7 @@ from cyc.mir.eh import (
     MirEndCatchInstr,
     MirLandingPad,
     MirResumeTerminator,
+    MirRethrowTerminator,
     MirThrowTerminator,
 )
 from cyc.mir.exception_abi import exception_object_values
@@ -164,6 +165,62 @@ class ExceptionRaiseConstructorCleanupMixin:
         self.activate_mir_block(previous_block)
         return cleanup_block
 
+    def _zero_cost_class_fields_unwind_label(
+        self: ExceptionLoweringHost,
+        address: MirVar,
+        class_name: str,
+        fields: list[str] | None,
+        parent_unwind_label: str | None,
+    ) -> str:
+        """异常传播前按逆序清理该对象尚存的字段。"""
+
+        cleanup_block = self._current_func.new_block("class_fields_cleanup_landing")
+        landing_pad = MirLandingPad(
+            label=cleanup_block.label,
+            cleanup=True,
+            catches=[]
+            if parent_unwind_label is None
+            else [
+                MirCatchClause(
+                    type_name=None, type_id=None, target_label=cleanup_block.label
+                )
+            ],
+        )
+        landing_pad.result = MirVar(name=f"%{cleanup_block.label}_lp")
+        self._current_func.locals.append(landing_pad.result)
+        self._current_func.landing_blocks[cleanup_block.label] = landing_pad
+        if self._current_func.personality is None:
+            self._current_func.personality = DEFAULT_EH_PERSONALITY
+
+        saved_block = self._current_block
+        self.activate_mir_block(cleanup_block)
+        caught_exception = None
+        if parent_unwind_label is not None:
+            caught_exception = self._current_func.new_var(
+                f"{cleanup_block.label}_exception"
+            )
+            caught_exception.type = HirUrefType()
+            cleanup_block.instructions.append(
+                MirBeginCatchInstr(
+                    landing_pad=landing_pad.result, dest=caught_exception
+                )
+            )
+        previous = self.set_zero_cost_cleanup_landing(True)
+        try:
+            self._emit_class_fields_cleanup_for_addr(address, class_name, fields)
+        finally:
+            _ = self.set_zero_cost_cleanup_landing(previous)
+        if caught_exception is None:
+            self._current_block.terminator = MirResumeTerminator(
+                landing_pad=landing_pad.result
+            )
+        else:
+            self._current_block.terminator = MirRethrowTerminator(
+                caught_exception=caught_exception, unwind_label=parent_unwind_label
+            )
+        self.activate_mir_block(saved_block)
+        return cleanup_block.label
+
     def _emit_class_fields_cleanup_for_addr(
         self: ExceptionLoweringHost,
         obj_ref: MirVar,
@@ -179,7 +236,8 @@ class ExceptionRaiseConstructorCleanupMixin:
             field_names = [
                 field_name for field_name in field_names if field_name in initialized
             ]
-        for field_name in reversed(field_names):
+        for index in range(len(field_names) - 1, -1, -1):
+            field_name = field_names[index]
             field_type = field_types.get(field_name)
             if field_type is None:
                 continue
@@ -197,7 +255,35 @@ class ExceptionRaiseConstructorCleanupMixin:
                     rhs=MirOperand(kind="const", value=field_indexes[field_name]),
                 )
             )
-            self._emit_destructor_for_address(field_addr, field_type)
+            previous_unwind_label = self._field_cleanup_unwind_label
+            if (
+                index
+                and self._type_cleanup_has_effect(field_type, set())
+                and any(
+                    previous_type is not None
+                    and self._type_cleanup_has_effect(previous_type, set())
+                    for previous_type in (
+                        field_types.get(name) for name in field_names[:index]
+                    )
+                )
+                and self._uses_zero_cost_exceptions()
+                and not self._emitting_zero_cost_cleanup_landing
+                and not self._propagating_exception_cleanup
+            ):
+                parent = self._class_destructor_cleanup_range_unwind_label()
+                if parent is None:
+                    parent = self._active_zero_cost_call_unwind_label()
+                if parent is None:
+                    parent = self._zero_cost_function_cleanup_unwind_label()
+                self.set_field_cleanup_unwind_label(
+                    self._zero_cost_class_fields_unwind_label(
+                        obj_ref, class_name, field_names[:index], parent
+                    )
+                )
+            try:
+                self._emit_destructor_for_address(field_addr, field_type)
+            finally:
+                self.set_field_cleanup_unwind_label(previous_unwind_label)
 
     def _constructor_cleanup_context(
         self: ExceptionLoweringHost,

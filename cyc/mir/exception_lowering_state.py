@@ -321,6 +321,14 @@ class ExceptionLoweringStateMixin:
         self._cleanup_state.emitting_zero_cost_landing = value
 
     @property
+    def _field_cleanup_unwind_label(self) -> str | None:
+        return self._cleanup_state.field_cleanup_unwind_label
+
+    @_field_cleanup_unwind_label.setter
+    def _field_cleanup_unwind_label(self, value: str | None) -> None:
+        self._cleanup_state.field_cleanup_unwind_label = value
+
+    @property
     def _propagating_exception_cleanup(self) -> bool:
         return self._cleanup_state.propagating_exception_cleanup
 
@@ -374,6 +382,11 @@ class ExceptionLoweringStateMixin:
         previous = self._emitting_zero_cost_cleanup_landing
         self._emitting_zero_cost_cleanup_landing = active
         return previous
+
+    def set_field_cleanup_unwind_label(self, value: str | None) -> None:
+        """设置嵌套字段清理的异常传播目标。"""
+
+        self._field_cleanup_unwind_label = value
 
     def set_propagating_exception_cleanup(self, active: bool) -> bool:
         """切换异常已在传播的清理状态，并返回原状态。"""

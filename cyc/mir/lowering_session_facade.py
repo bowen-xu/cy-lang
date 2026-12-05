@@ -333,6 +333,14 @@ class MirLoweringSessionFacade:
         self._cleanup_state.emitting_zero_cost_landing = value
 
     @property
+    def _field_cleanup_unwind_label(self) -> str | None:
+        return self._cleanup_state.field_cleanup_unwind_label
+
+    @_field_cleanup_unwind_label.setter
+    def _field_cleanup_unwind_label(self, value: str | None) -> None:
+        self._cleanup_state.field_cleanup_unwind_label = value
+
+    @property
     def _propagating_exception_cleanup(self) -> bool:
         return self._cleanup_state.propagating_exception_cleanup
 

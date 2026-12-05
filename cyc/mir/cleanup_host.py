@@ -55,6 +55,10 @@ if TYPE_CHECKING:
         @_emitting_zero_cost_cleanup_landing.setter
         def _emitting_zero_cost_cleanup_landing(self, value: bool) -> None: ...
         @property
+        def _field_cleanup_unwind_label(self) -> str | None: ...
+        @_field_cleanup_unwind_label.setter
+        def _field_cleanup_unwind_label(self, value: str | None) -> None: ...
+        @property
         def _propagating_exception_cleanup(self) -> bool: ...
         @_propagating_exception_cleanup.setter
         def _propagating_exception_cleanup(self, value: bool) -> None: ...
@@ -136,6 +140,17 @@ if TYPE_CHECKING:
             """返回剩余 cleanup 的 EH landing label。"""
 
             raise NotImplementedError
+
+        def _zero_cost_class_fields_unwind_label(
+            self,
+            _address: MirVar,
+            _class_name: str,
+            _fields: list[str] | None,
+            _parent_unwind_label: str | None,
+        ) -> str: ...
+
+        def _active_zero_cost_call_unwind_label(self) -> str | None: ...
+        def _zero_cost_function_cleanup_unwind_label(self) -> str | None: ...
 
         def _emit_class_fields_cleanup_for_addr(
             self,
