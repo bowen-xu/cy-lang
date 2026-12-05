@@ -5494,3 +5494,10 @@ def main() -> int64:
 ### 2026-12-05 动态 owned result 的析构异常
 
 新增独立回归：函数先创建 `Guard`，再通过 `t: type[Speaker] = Dog` 与 `vref[Speaker](t())` 持有动态对象；`Dog.__del__` 抛出 `ValueError`。外层 catch 能捕获，但 `Guard.__del__` 未执行，实际为 10 而预期为 11。该测试和字段清理测试目前分别失败，不能视为完成。MIR 当前对 owned-result destroy 发射普通指令，缺少外围 cleanup 的异常边；runtime drop callback 失败时的释放也需同批解决。待补正常与异常路径、字段析构和跨模块验证。
+
+
+### 2026-12-05 自定义复制方法的聚合析构回归
+
+新增独立最小程序：`Child` 的 `__assign__` 复制堆对象，`__del__` 释放对象，`Parent` 按值持有 `Child` 并进入 list。`0cb146dba` 隔离版本返回 42，本轮递归析构版本以信号 6 中止。原因是 class 字段类型仅显示 `ref`，已有临时边界误认为浅拷贝后递归析构安全，未考虑用户复制方法定义的资源语义。临时边界现检查自身和继承链的 `__assign__`；缺失声明时仍保守处理。修复后最小程序经 LLJIT 和原生执行，复制和字段清理尚须完整实现，当前边界只是避免新增崩溃。
+
+相关 class 赋值与嵌套清理测试共 36 项、19 个子测试通过；callable ABI gate 与异常清理回归共 22 项、6 个子测试通过。Ruff、BasedPyright 检查通过。

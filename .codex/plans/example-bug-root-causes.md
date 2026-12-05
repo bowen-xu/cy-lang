@@ -230,3 +230,8 @@ list、dict value 与 tuple/array/variant 中的 class 已递归清理字段，�
 ## 2026-12-05 动态 owned result 析构异常
 
 独立 LLJIT 回归确认，动态构造的 owned vref 在其具体对象 `__del__` 抛出 `ValueError` 后，调用方可以捕获异常，但构造在它之前的局部 guard 未析构：实际返回 10，预期 11。MIR 的 `TYPE_OBJECT_OWNED_RESULT_DESTROY` 当前是普通指令，未连接外围 cleanup 的 unwind；runtime 在 drop callback 返回前也尚未释放存储。修复应将所有者状态撤销、析构后的存储释放、外围资源逆序 cleanup 和异常传播作为一个完整生命周期处理，并覆盖动态对象字段析构；不应只修改 drop helper 的目标函数。
+
+
+## 2026-12-05 自定义 class 复制的析构边界
+
+`__assign__` 可以管理引用指向的资源，不能因为字段本身是借用引用就假设 class 的浅拷贝安全。实际复现中嵌套 class 用 `__assign__` 复制堆对象、用 `__del__` 释放；旧版本返回 42，新增聚合字段析构后信号 6 中止。临时边界现在递归检查 class 和其继承链中的自定义复制方法，在聚合 class 复制语义闭合前保留原析构行为；这避免引入重复释放，并不解决该场景的字段资源泄漏或实际复制语义。

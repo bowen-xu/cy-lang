@@ -17,6 +17,61 @@ from tests.integration.ref_model_helpers import compile_source
 class ClassContainerFieldCleanupIntegrationTests(unittest.TestCase):
     """容器元素的析构必须覆盖对象本身及其字段。"""
 
+    def test_nested_custom_copy_does_not_double_free(self) -> None:
+        source = """
+            class Box:
+                def __init__(self):
+                    pass
+            class Child:
+                p: ref[Box]
+                def __init__(self):
+                    self.p = new Box()
+                def __assign__(self, other: cref[Child]):
+                    self.p = new Box()
+                def __del__(self):
+                    del self.p
+            class Parent:
+                child: Child
+                def __init__(self):
+                    self.child = Child()
+            def exercise():
+                values: list[Parent] = [Parent()]
+            def main() -> int64:
+                exercise()
+                return 42
+        """
+        _, ir = compile_source(source)
+        result = run_linked_main_result_isolated(ir, module_name="nested_custom_copy")
+        self.assertFalse(result.stderr, result.stderr)
+        self.assertEqual(result.returncode, 42)
+        if not check_in_process_linker_capabilities().available:
+            self.skipTest("需要进程内链接器构建原生可执行文件")
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            source_path = directory / "main.cy"
+            source_path.write_text(textwrap.dedent(source).lstrip(), encoding="utf-8")
+            executable = directory / "program"
+            build = subprocess.run(
+                [
+                    sys.executable,
+                    "-m",
+                    "cyc.main",
+                    "build",
+                    str(source_path),
+                    "-o",
+                    str(executable),
+                ],
+                cwd=Path(__file__).resolve().parents[2],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(build.returncode, 0, build.stderr)
+            result = subprocess.run(
+                [str(executable)], capture_output=True, text=True, check=False
+            )
+            self.assertEqual(result.returncode, 42, result.stderr)
+
     def test_list_element_cleans_nested_class_without_own_destructor(self) -> None:
         _, ir = compile_source(
             """

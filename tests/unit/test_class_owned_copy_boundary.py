@@ -13,6 +13,7 @@ from cyc.hir.nodes import (
     HirArrayType,
     HirClass,
     HirDictType,
+    HirFunction,
     HirFuncType,
     HirListType,
     HirPrimitiveType,
@@ -31,14 +32,19 @@ class _ClassLayoutProbe:
 
     def __init__(self) -> None:
         self._hir_class_map: dict[str, HirClass] = {
-            name: HirClass(name=name) for name in ("Plain", "Owned", "Nested", "Cycle")
+            name: HirClass(name=name)
+            for name in ("Plain", "Owned", "Nested", "Cycle", "Custom", "Derived")
         }
+        self._hir_class_map["Custom"].members.append(HirFunction(name="__assign__"))
+        self._hir_class_map["Derived"].base_type = HirUnresolvedType(name="Custom")
         integer = HirPrimitiveType(kind=PrimitiveKind.INT64)
         self.fields: dict[str, list[HirType | None]] = {
             "Plain": [integer],
             "Owned": [HirListType(inner=integer)],
             "Nested": [HirUnresolvedType(name="Owned")],
             "Cycle": [HirUnresolvedType(name="Cycle")],
+            "Custom": [HirRefType(inner=integer)],
+            "Derived": [integer],
         }
 
     def _ordered_class_field_types(self, cls: HirClass) -> list[HirType | None]:
@@ -68,6 +74,8 @@ class ClassOwnedCopyBoundaryTests(unittest.TestCase):
             HirVariantType(members=[plain, owned]),
             HirUnresolvedType(name="Missing"),
             HirUnresolvedType(name="Cycle"),
+            HirUnresolvedType(name="Custom"),
+            HirUnresolvedType(name="Derived"),
             None,
         ):
             with self.subTest(typ=typ):

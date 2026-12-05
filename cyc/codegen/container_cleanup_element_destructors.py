@@ -11,6 +11,7 @@ from cyc.codegen.container_runtime_contracts import (
     ContainerIRValueLike,
     ir_value_type,
 )
+from cyc.hir.class_layout import direct_nominal_base_names
 from cyc.hir.nodes import (
     HirArrayType,
     HirConstType,
@@ -72,6 +73,23 @@ def _class_field_requires_owned_copy(
         return True
     visiting.add(typ.name)
     try:
+        # 用户复制钩子可能管理引用指向的资源，不能仅凭字段类型判断浅拷贝安全。
+        if any(
+            isinstance(member, HirFunction)
+            and member.symbol_identity.source_name == "__assign__"
+            for member in (
+                *declaration.members,
+                *declaration.method_definitions.values(),
+            )
+        ):
+            return True
+        if any(
+            _class_field_requires_owned_copy(
+                host, HirUnresolvedType(name=base), visiting
+            )
+            for base in direct_nominal_base_names(declaration)
+        ):
+            return True
         return any(
             _class_field_requires_owned_copy(host, field, visiting)
             for field in host._ordered_class_field_types(declaration)
@@ -327,9 +345,8 @@ class ContainerCleanupElementDestructorsMixin:
             return own_destructor
         field_names = self._ordered_class_field_names(declaration)
         field_types = self._ordered_class_field_types(declaration)
-        if any(
-            _class_field_requires_owned_copy(self, field, {class_name})
-            for field in field_types
+        if _class_field_requires_owned_copy(
+            self, HirUnresolvedType(name=class_name), set()
         ):
             # class owned 字段的 value-copy 仍不完整；提前清理浅拷贝会重复释放。
             return own_destructor

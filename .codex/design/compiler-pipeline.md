@@ -456,3 +456,5 @@ def main() -> int64:
 容器值及 tuple、array、variant 成员的 class 若字段不需要递归 owned-value 复制，其 cleanup 使用共享递归 wrapper：先调用对象自身析构，再按逆序清理字段；某项抛异常时继续清理后续字段并传播原异常。析构 wrapper 按 class 缓存函数壳以允许递归类型引用。含容器、callable 等需要递归复制的 class 字段暂不启用该 wrapper，保持既有析构行为以避免浅拷贝重复释放；其完整复制与清理仍未实现。dict key 和 set 元素的 runtime 回调尚未纳入该契约，不能据此视为异常安全。
 
 显式删除 class 或 array 的引用时，若析构可能抛异常，MIR 显式连接外围 unwind，codegen 在释放堆存储后恢复原异常；数组元素继续完成剩余 cleanup。对于局部或 module/global 名称，析构回调执行时仍能观察原引用，销毁后无论正常或异常都清空其存储槽；其他别名不被自动清空。
+
+class 的自定义 `__assign__` 可能管理引用指向的资源，聚合 class 的浅拷贝不能据此视为可安全递归析构；在递归值复制完成前，字段清理边界还须检查具体 class 及其继承链中的复制方法，缺少声明时保守处理。这不替代完整的复制和析构语义。
