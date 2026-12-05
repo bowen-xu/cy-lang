@@ -4,10 +4,10 @@
 
 ## 当前基线
 
-- 当前验证集：`examples/algorithms/`、`examples/data_structures/` 与 `examples/patterns/` 共 118 个示例。
-- 最近一次全量运行：65 个通过，53 个暴露编译器或运行时边界问题。
+- 当前验证集：`examples/algorithms/`、`examples/data_structures/` 与 `examples/patterns/` 共 119 个示例。
+- 最近一次全量运行：66 个通过，53 个暴露编译器或运行时边界问题。
 - 运行命令：`conda run -n cylang python -m cyc.main run <file.cy>`。
-- 当前 65 个通过示例均已验证原生 `build` 和可执行文件退出码；大于 255 的返回值按进程退出码低 8 位比较。
+- 当前 66 个通过示例均已验证原生 `build` 和可执行文件退出码；大于 255 的返回值按进程退出码低 8 位比较。
 
 状态含义：
 
@@ -25,7 +25,7 @@
 | --- | --- | --- | --- |
 | BUG-ALG-001 | `examples/algorithms/gcd.cy` | 变量作除数的 `%` 在 LLJIT 执行时触发 Python 进程段错误 | 保留最小复现，检查 MIR/LLVM 的变量除法路径和零除数保护 |
 | BUG-ALG-002 | `examples/algorithms/binary_search.cy` | 列表参数、`len`、循环和动态下标组合误报 `Undefined generic class: xs` | 对比简单列表参数和同类控制流，修复语义分析诊断/类型解析 |
-| BUG-ALG-003 | `examples/algorithms/insertion_sort.cy` | 列表下标写入触发编译器 abort | 检查 lvalue、容器写入、cleanup 和异常边界 |
+| BUG-ALG-003 | 下方缩减的插入排序片段 | 原始 `insertion_sort.cy` 报 `Undefined generic class: xs`；缩减的循环下标写入程序运行时 abort | 检查 lvalue、容器写入、cleanup 和异常边界，并分别保留两种诊断 |
 | BUG-ALG-004 | `examples/algorithms/graph_bfs.cy` | `queue` 列表配合 `append`、`len` 和循环误报 `Undefined generic class: queue` | 与 BUG-ALG-002 合并分析，确认不是变量名专属问题 |
 | BUG-ALG-005 | `examples/algorithms/quick_sort.cy` | 列表交换的 LLVM codegen 报 `Unknown variable during LLVM codegen: %temporary_addr` | 检查临时变量地址的 MIR/LLVM 映射和分支生命周期 |
 | BUG-ALG-006 | `examples/algorithms/union_find.cy` | class 内部列表状态触发 `unsupported zero-cost exception boundary` | 检查 class method 的容器访问 effect 和 zero-cost EH contract |
@@ -48,6 +48,23 @@
 | BUG-DS-006 | `examples/data_structures/container_lifecycle.cy` | 含列表字段的 class 析构函数被拒绝为 `method_owner_storage_boundary` | 检查 destructor owner storage 的 zero-cost EH、copy 和 cleanup 契约 |
 
 后续修复后应重新运行原示例，并补充负面测试，证明修复没有把异常、ownership 或容器 cleanup 推回旧 fallback。
+
+BUG-ALG-003 的缩减复现（`python -m cyc.main run <file>` 以 abort 退出）：
+
+```cy
+def sort(xs: list[int64]):
+    index = 1
+    current = xs[index]
+    position = index - 1
+    while position >= 0 and xs[position] > current:
+        xs[position + 1] = xs[position]
+        position = position - 1
+
+def main() -> int64:
+    values: list[int64] = [2, 1]
+    sort(values)
+    return values[0] * 10 + values[1]
+```
 
 `insertion_sort.cy` 和 `quick_sort.cy` 当前还以值参数接收待排序列表；依照 Cy 值语义，后续要验证调用方原地排序时应使用显式引用。现阶段保留原文件作为编译器失败复现，不将它们计为可用排序示例。
 
@@ -169,6 +186,7 @@ BUG-ALG-010 的独立最小复现：`text = "a"; index = 1; if index < len(text)
 
 ### 创建型
 
+- `可作为参考`：Singleton 已有 `singleton.cy`，共享实例并显式释放，返回 42。
 - `被 bug 阻塞`：Factory Method 已有 `factory_method.cy`，等待 BUG-PAT-005。
 - `被 bug 阻塞`：Abstract Factory 已有 `abstract_factory.cy`，复现 BUG-PAT-005。
 - `被 bug 阻塞`：Prototype 已有 `prototype.cy`，等待 BUG-PAT-004；仍需验证深浅拷贝边界。

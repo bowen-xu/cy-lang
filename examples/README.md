@@ -18,7 +18,7 @@
 | --- | --- | --- |
 | `algorithms/gcd.cy` | 欧几里得算法 | 发现编译器段错误，保留为 bug 复现 |
 | `algorithms/binary_search.cy` | 有序列表二分查找 | 发现列表参数/循环组合诊断错误，保留为 bug 复现 |
-| `algorithms/insertion_sort.cy` | 原地插入排序 | 发现列表下标写入触发编译器 abort，保留为 bug 复现 |
+| `algorithms/insertion_sort.cy` | 原地插入排序 | 列表名称解析失败；缩减的下标写入例子触发 abort |
 | `algorithms/sieve.cy` | 埃拉托斯特尼筛法 | 通过，返回 10 |
 | `algorithms/knapsack.cy` | 一维 0/1 背包动态规划 | 通过，返回 7 |
 | `algorithms/factorial_recursive.cy` | 递归阶乘 | 通过，返回 720 |
@@ -144,6 +144,7 @@
 | `patterns/caching_proxy.cy` | 缓存 Proxy | 通过，返回 1 |
 | `patterns/object_pool_lifecycle.cy` | 对象池借还与资源析构 | 可空引用返回被误判，保留为 bug 复现 |
 | `patterns/command_replay.cy` | Command 撤销与重放 | 被导入的引用字段解引用问题阻塞 |
+| `patterns/singleton.cy` | 显式生命周期的 Singleton | 通过，返回 42 |
 
 失败示例仍然保留在验证集里，因为它们代表用户会自然编写的程序形态。它们不通过改写 Cy 源码来规避，而是在编译器 review 记录中维护最小复现和诊断。
 

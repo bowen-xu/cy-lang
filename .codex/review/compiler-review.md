@@ -5197,3 +5197,9 @@ feature-import 与 ownership 门禁均通过；完整 unit 为 `4,607 passed / 2
 新增缓存 Proxy、对象池借还/资源析构、Command 撤销与重放。`caching_proxy.cy` 返回 1，验证相同请求只调用底层服务一次；`command_replay.cy` 被原 Command 的引用字段误解析（BUG-PAT-003）阻塞。
 
 `object_pool_lifecycle.cy` 的 `-> ref[Resource]` 分支返回对象或 `None` 时误报 `Cannot mix bare return and value return in an inferred-return function`。独立 `maybe(flag: bool) -> ref[Resource]` 最小例子具有相同诊断，记录 BUG-PAT-006。路线图新增逐结构生命周期证据表，明确已通过与被阻塞的复制、返回、删除和异常 cleanup 路径；未修改编译器。
+
+### 2026-12-05 GoF Singleton 与插入排序诊断复核
+
+新增 `singleton.cy`，以全局可空 `ref[Service]` 懒创建共享实例并显式释放；LLJIT 与原生构建均返回 42。
+
+复核发现此前对 `insertion_sort.cy` 的直接诊断描述不精确：原文件当前报 `Undefined generic class: xs`；单独缩减的循环下标写入片段才以 abort 退出。缩减复现和两种观察已写入路线图 BUG-ALG-003，此条更正此前将 abort 直接归于原文件的表述。未修改编译器。
