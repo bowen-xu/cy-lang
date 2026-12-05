@@ -61,7 +61,7 @@ if TYPE_CHECKING:
 
         def _mark_unsigned(self, value: object, hir_type: HirType | None) -> None: ...
 
-        def _class_pointer_adjustment_byte_offset(
+        def _class_pointer_adjustment_field_index(
             self,
             actual_name: str | None,
             target_name: str | None,
@@ -509,7 +509,7 @@ class VrefCodegenMixin(  # pyright: ignore[reportImplicitAbstractClass]
         result = self._coerce_value_to_type(obj_ptr, self._ptr_to(self._int8))
         for actual_name in sorted(self._hir_class_map):
             if (
-                self._class_pointer_adjustment_byte_offset(
+                self._class_pointer_adjustment_field_index(
                     actual_name,
                     target_name,
                 )

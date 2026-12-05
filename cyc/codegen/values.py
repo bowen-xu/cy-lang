@@ -249,23 +249,37 @@ class LLVMValueCodegenMixin(_ValueCodegenHostBase):
         actual_name: str | None,
         target_name: str | None,
     ) -> ContainerIRValueLike:
-        byte_offset = self._class_pointer_adjustment_byte_offset(
+        field_index = self._class_pointer_adjustment_field_index(
             actual_name,
             target_name,
         )
-        if byte_offset == 0:
+        if field_index == 0:
             return cast(ContainerIRValueLike, pointer)
-        i8_ptr = self._coerce_value_to_type(pointer, self._ptr_to(self._int8))
+        if actual_name is None:
+            raise TypeError("class pointer adjustment requires actual class")
+        actual_type = self._class_types.get(actual_name)
+        if actual_type is None:
+            raise TypeError(f"missing class layout for {actual_name}")
+        actual_ptr = self._coerce_value_to_type(pointer, self._ptr_to(actual_type))
+        actual_class = self._hir_class_map[actual_name]
+        field_count = len(ordered_class_field_types(actual_class, self._hir_class_map))
+        indices = (
+            [self._const_i32(0), self._const_i32(field_index)]
+            if field_index < field_count
+            else [self._const_i32(1)]
+        )
         return self._gep(
-            i8_ptr, [self._const_i64(byte_offset)], name=f"{target_name}_base_ptr"
+            actual_ptr,
+            indices,
+            name=f"{target_name}_base_ptr",
         )
 
-    def _class_pointer_adjustment_byte_offset(
+    def _class_pointer_adjustment_field_index(
         self: ValueCodegenHost,
         actual_name: str | None,
         target_name: str | None,
     ) -> int:
-        """返回显式 base-view byte offset；零表示无需调整。"""
+        """返回 base-view 首字段索引；零表示无需调整。"""
 
         if not actual_name or not target_name or actual_name == target_name:
             return 0
@@ -277,24 +291,7 @@ class LLVMValueCodegenMixin(_ValueCodegenHostBase):
         )
         if not field_offset:
             return 0
-        return self._class_field_byte_offset(actual_name, field_offset)
-
-    def _class_field_byte_offset(
-        self: ValueCodegenHost, class_name: str, field_offset: int
-    ) -> int:
-        cls = self._hir_class_map.get(class_name)
-        if cls is None or field_offset <= 0:
-            return 0
-        field_types = ordered_class_field_types(cls, self._hir_class_map)
-        byte_offset = 0
-        for field_name, field_type in list(field_types.items())[:field_offset]:
-            llvm_field_type = self._llvm_class_field_type(
-                cls,
-                field_name,
-                field_type,
-            )
-            byte_offset += self._abi_sizeof(llvm_field_type)
-        return byte_offset
+        return field_offset
 
     def _trap_if_null(self: ValueCodegenHost, value: object, label: str) -> None:
         if self._builder is None or self._block_is_terminated():

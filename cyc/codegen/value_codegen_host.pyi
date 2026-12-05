@@ -20,6 +20,8 @@ class ValueCodegenHost(Protocol):
     @property
     def _hir_class_map(self) -> dict[str, HirClass]: ...
     @property
+    def _class_types(self) -> dict[str, object]: ...
+    @property
     def _unsigned_values(self) -> set[str]: ...
     _int64: object
     _int32: object
@@ -122,15 +124,10 @@ class ValueCodegenHost(Protocol):
         *,
         target_unsigned: bool = False,
     ) -> ContainerIRValueLike: ...
-    def _class_pointer_adjustment_byte_offset(
+    def _class_pointer_adjustment_field_index(
         self,
         actual_name: str | None,
         target_name: str | None,
-    ) -> int: ...
-    def _class_field_byte_offset(
-        self,
-        class_name: str,
-        field_offset: int,
     ) -> int: ...
     def _protocol_runtime_key(
         self,

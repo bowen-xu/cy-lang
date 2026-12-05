@@ -1327,7 +1327,7 @@ class CallableStorageAbiTests(unittest.TestCase):
 
         self.assertIn("array(tuple(callable(clean)))", seen_array_abis)
 
-    def test_codegen_class_field_byte_offset_consumes_recursive_storage_metadata(self):
+    def test_codegen_class_layout_consumes_recursive_storage_metadata(self):
         tuple_child = HirTupleType(elements=[CALLABLE_INT])
         variant_child = HirVariantType(members=[tuple_child, INT64])
         base_field_type = HirTupleType(elements=[variant_child])
@@ -1361,7 +1361,7 @@ class CallableStorageAbiTests(unittest.TestCase):
             }
         )
 
-        codegen._class_field_byte_offset("Child", 1)
+        codegen._declare_class_type(child_cls)
 
         self.assertIn("variant(tuple(callable(clean)), none)", seen_variant_abis)
 

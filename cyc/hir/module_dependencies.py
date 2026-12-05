@@ -128,6 +128,7 @@ def _dependency_roots(
             roots.extend(decl.body)
             roots.extend(_referenced_global_initializers(decl.body, modules_by_name))
         elif isinstance(decl, HirClass):
+            roots.extend(_class_layout_refs(decl, modules_by_name))
             for member in decl.members:
                 if isinstance(member, HirFunction):
                     roots.extend(
@@ -143,6 +144,21 @@ def _dependency_roots(
                 _referenced_global_initializers([decl.initializer], modules_by_name)
             )
     return roots
+
+
+def _class_layout_refs(
+    declaration: HirClass,
+    modules_by_name: dict[str, HirModule],
+) -> list[HirNameRef]:
+    """保留 class 布局依赖的基类和字段类型。"""
+    refs: list[HirNameRef] = []
+    for base in declaration.base_types:
+        refs.extend(_type_class_refs(base, declaration, modules_by_name))
+    if not declaration.base_types:
+        refs.extend(_type_class_refs(declaration.base_type, declaration, modules_by_name))
+    for field_type in declaration.field_types.values():
+        refs.extend(_type_class_refs(field_type, declaration, modules_by_name))
+    return refs
 
 
 def _function_signature_class_refs(
