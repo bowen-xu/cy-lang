@@ -39,6 +39,8 @@ class ExceptionUnwindCallableDispatchMixin:
         state = ExceptionUnwindAnalysisState.for_query(visiting)
         if id(target) in state:
             return set()
+        if target.is_ellipsis_body:
+            return None
         bindings = self._call_target_clean_callable_static_arg_targets(
             call,
             target,
@@ -48,10 +50,8 @@ class ExceptionUnwindCallableDispatchMixin:
         state.add(id(target))
         try:
             with state.bind_clean_static_targets(bindings):
-                return self._body_unwind_exception_names_in_zero_cost_context(
-                    target.body,
-                    target,
-                    state,
+                return self._function_body_and_parameter_unwind_exception_names(
+                    target, state
                 )
         finally:
             state.remove(id(target))

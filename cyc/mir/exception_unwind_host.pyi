@@ -301,6 +301,11 @@ class ExceptionUnwindHost(ExceptionAnalysisHost, Protocol):
         *,
         current_func: HirFunction | None = None,
     ) -> set[str] | None: ...
+    def _function_body_and_parameter_unwind_exception_names(
+        self,
+        func: HirFunction,
+        visiting: ExceptionUnwindAnalysisState | set[int],
+    ) -> set[str] | None: ...
     def _metadata_targets_unwind_exception_names(
         self,
         targets: list[HirFunction],

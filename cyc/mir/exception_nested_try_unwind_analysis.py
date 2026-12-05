@@ -141,14 +141,37 @@ class ExceptionNestedTryUnwindAnalysisMixin:
         if id(func) in visiting:
             # 递归边本身不新增异常；函数体其余路径继续累积 thrown types。
             return set()
+        if func.is_ellipsis_body:
+            return None
         if self._function_is_unsupported_exception_abi_boundary(func):
             return None
         visiting.add(id(func))
         try:
-            return self._body_unwind_exception_names_in_zero_cost_context(
-                func.body,
-                func,
-                visiting,
+            return self._function_body_and_parameter_unwind_exception_names(
+                func, visiting
             )
         finally:
             visiting.remove(id(func))
+
+    def _function_body_and_parameter_unwind_exception_names(
+        self: ExceptionUnwindHost,
+        func: HirFunction,
+        visiting: ExceptionUnwindAnalysisState | set[int],
+    ) -> set[str] | None:
+        """组合函数体与进入函数体前的已解析参数复制效果。"""
+        names = self._body_unwind_exception_names_in_zero_cost_context(
+            func.body, func, visiting
+        )
+        if names is None:
+            return None
+        # 值参数复制发生在函数体之前，函数体内的 catch 不能吞掉其异常。
+        for param in func.params:
+            if param.class_assign_function is None:
+                continue
+            targets = self._metadata_targets_unwind_exception_names(
+                [param.class_assign_function], visiting, current_func=func
+            )
+            if targets is None:
+                return None
+            names.update(targets)
+        return names
