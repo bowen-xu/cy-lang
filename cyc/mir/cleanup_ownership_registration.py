@@ -69,16 +69,14 @@ class CleanupOwnershipRegistrationLoweringMixin:
             return allocation
 
         current_function = required_current_function(self._current_func)  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment 通过窄 host contract 调用共享 lowering 能力
-        candidate_names = {f"%{name}_addr", f"%{name}"}
-        return next(
-            (
-                local
-                for local in current_function.locals
-                if local.name in candidate_names
-                and self._cleanup_alloc_matches_type(local, expected_type)  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment 通过窄 host contract 调用共享 lowering 能力
-            ),
-            allocation,
-        )
+        # 入口参数 SSA 值排在 locals 中的物化槽之前；cleanup 必须优先读取当前槽。
+        for candidate_name in (f"%{name}_addr", f"%{name}"):
+            for local in current_function.locals:
+                if local.name == candidate_name and self._cleanup_alloc_matches_type(  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+                    local, expected_type
+                ):
+                    return local
+        return allocation
 
     def _cleanup_alloc_matches_type(
         self: CleanupLoweringContext,

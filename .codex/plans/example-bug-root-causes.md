@@ -172,3 +172,8 @@ variant 活动值为 tuple 或 array 时已复用递归聚合析构；容器内�
 ## 2026-12-05 局部 tuple/array 异常 cleanup
 
 已实现局部 tuple 和 array 的初始化 guard、析构 unwind 及整体覆盖暂存；新目标在旧值析构期间及异常捕获后保持有效。相关 MIR、集成、原生和外部生命周期 gate 已验证。局部 variant 需要同样的状态和覆盖语义；容器单个元素写入/删除及 dict key/set runtime 异常仍待处理。
+
+
+## 2026-12-05 收窄绑定 cleanup
+
+已修复 match 收窄后 cleanup 优先误选旧参数 SSA 的重复释放，改为优先查找物化 owner 槽；LLJIT 和原生回归通过。
