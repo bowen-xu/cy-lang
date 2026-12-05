@@ -197,3 +197,8 @@ list、dict value 与 tuple/array/variant 中的 class 已递归清理字段，�
 ## 2026-12-05 显式删除异常路径
 
 `del` 已在可抛析构处连接 MIR unwind，并在 class/array 析构后、传播异常前释放堆存储；数组剩余元素和外围作用域继续清理。原名称在析构期间保持原引用，完成后在异常与正常路径清空。跨函数、循环、原生及 LLJIT 回归已覆盖；哈希容器 runtime 异常仍待处理。
+
+
+## 2026-12-05 type-object owned result 的字段析构
+
+已复现动态构造 owned vref 所有者只调用具体 class 自身析构、遗漏嵌套字段。需核对 runtime drop callback 抛异常时的存储释放和 MIR 传播，再复用递归 class cleanup；最小复现见 compiler-review 中对应记录。

@@ -5439,3 +5439,36 @@ LLJIT 覆盖 list/dict/tuple/array/variant、外层有无析构、析构失败�
 `del` 原为普通 MIR 指令，析构抛异常既绕过外围 catch 和局部 cleanup，也跳过堆存储释放；对象删除还只调用自身析构，遗漏可清理字段。针对可能抛异常的析构建立显式 MIR 正常及 unwind 边，后端堆删除 wrapper 先执行完整 class 或 array 析构，再释放存储并恢复异常；array 复用聚合逆序 cleanup 继续析构其余元素。名称绑定在析构期间保持可观察，销毁后在正常与异常路径均被清空，其他别名仍遵守原引用语义。
 
 局部与跨函数 catch、调用栈 cleanup、对象嵌套字段、数组、循环和析构期间引用可见性均经 LLJIT 与原生验证，并检查析构异常边能够到达堆释放。相关堆、借用和 class 集成 59 项、8 个子测试通过；set 元素和 dict key 的 runtime 析构异常仍独立待修。
+
+
+### 2026-12-05 type-object owned result 字段清理待修
+
+复现动态类型构造 `vref[Speaker](t())`：具体 class 未定义 `__del__`、但持有带析构的嵌套 class 字段时，退出作用域只返回 1，预期 11（对象方法结果正确，字段析构未发生）。原因是 type-object owned-result drop helper 只查询具体 class 自身的析构函数，没有递归字段 cleanup。最小复现如下，当前返回 1，预期 11。
+
+```python
+destroyed: int64 = 0
+class Speaker:
+    @interface
+    def speak(self) -> int64: ...
+class Child:
+    def __init__(self):
+        pass
+    def __del__(self):
+        global destroyed
+        destroyed = destroyed + 1
+class Dog:
+    child: Child
+    def __init__(self):
+        self.child = Child()
+    def speak(self) -> int64:
+        return 42
+def exercise() -> int64:
+    t: type[Speaker] = Dog
+    item = vref[Speaker](t())
+    return item.speak()
+def main() -> int64:
+    value = exercise()
+    return destroyed * 10 + (value == 42)
+```
+
+不能仅替换 drop helper 的调用目标：字段析构可能抛异常，还须核对 owned-result runtime 在回调异常后的头部与存储释放，以及 MIR/调用方如何传播异常。这一边界需与 runtime 一起闭合后才能安全启用。
