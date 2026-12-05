@@ -451,6 +451,10 @@ def _emit_list_set_slice(
     step = host._coerce_index_to_i64(
         host._get_operand(MirOperand(kind="var", value=meta.get("step")))
     )
+    # 右侧可能与目标共享元素，必须先保留其值再销毁被替换元素。
+    replacement, replacement_clone = _prepare_list_set_slice_replacement(
+        host, elem_type, meta
+    )
     _emit_list_set_slice_replaced_dtors(
         host, list_ptr, start, stop, step, elem_type, meta
     )
@@ -464,9 +468,6 @@ def _emit_list_set_slice(
         ),
         host._slice_flag_i64(meta.get("has_stop"), "list_slice_set_arg_has_stop"),
     ]
-    replacement, replacement_clone = _prepare_list_set_slice_replacement(
-        host, elem_type, meta
-    )
     i8_ptr = host._ptr_to(host._int8)
     if replacement.type != i8_ptr:
         replacement = host._bitcast(replacement, i8_ptr, name="list_slice_repl")

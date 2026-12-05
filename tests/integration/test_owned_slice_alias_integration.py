@@ -1,0 +1,38 @@
+"""验证切片覆盖前保存可能与目标共享的 owned 元素。"""
+
+from __future__ import annotations
+
+import unittest
+
+from tests.integration.lljit_execution_helpers import run_linked_main_result_isolated
+from tests.integration.ref_model_helpers import compile_source
+
+
+class OwnedSliceAliasIntegrationTests(unittest.TestCase):
+    """嵌套容器切片的右侧可与目标共享元素。"""
+
+    def test_self_assignment_retains_nested_elements_before_cleanup(self) -> None:
+        _, ir = compile_source(
+            """
+            def main() -> int64:
+                values: list[list[int64]] = [[40, 2], [7]]
+                values[:] = values
+                return values[0][0] + values[0][1]
+            """
+        )
+        result = run_linked_main_result_isolated(ir, module_name="nested_slice_self")
+        self.assertFalse(result.stderr, result.stderr)
+        self.assertEqual(result.returncode, 42)
+
+    def test_extended_self_assignment_retains_before_destroying_replaced_values(self) -> None:
+        _, ir = compile_source(
+            """
+            def main() -> int64:
+                values: list[list[int64]] = [[40], [2]]
+                values[::-1] = values
+                return values[1][0] + values[0][0]
+            """
+        )
+        result = run_linked_main_result_isolated(ir, module_name="nested_slice_reverse")
+        self.assertFalse(result.stderr, result.stderr)
+        self.assertEqual(result.returncode, 42)
