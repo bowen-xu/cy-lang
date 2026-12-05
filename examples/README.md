@@ -68,6 +68,12 @@
 | `algorithms/dfs_iterative.cy` | 显式栈 DFS | 列表名称解析失败，保留为 bug 复现 |
 | `algorithms/codepoint_palindrome.cy` | Unicode 码点回文 | 通过，返回 1 |
 | `algorithms/segment_intersection_edges.cy` | 共线与端点相交边界 | 通过，返回 1 |
+| `algorithms/quick_sort_ref.cy` | 引用语义快速排序及空/重复值 | 临时变量的 LLVM codegen 失败，保留为 bug 复现 |
+| `algorithms/dijkstra_priority_queue.cy` | 优先队列 Dijkstra | 队列 class 触发 EH 边界拒绝 |
+| `algorithms/topological_cycle.cy` | 拓扑排序环检测 | 被导入的队列名称诊断阻塞 |
+| `algorithms/edit_distance_string.cy` | 字节串编辑距离 | LLVM IR dominance 错误，保留为 bug 复现 |
+| `algorithms/huffman_tree.cy` | Huffman 编码树与码字输出 | 列表名称解析失败，保留为 bug 复现 |
+| `algorithms/sudoku9.cy` | 9×9 Sudoku 求解和完整解验证 | 通过，返回 1 |
 
 ### 数据结构
 

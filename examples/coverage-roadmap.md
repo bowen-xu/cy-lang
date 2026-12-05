@@ -4,10 +4,10 @@
 
 ## 当前基线
 
-- 当前验证集：`examples/algorithms/`、`examples/data_structures/` 与 `examples/patterns/` 共 109 个示例。
-- 最近一次全量运行：63 个通过，46 个暴露编译器或运行时边界问题。
+- 当前验证集：`examples/algorithms/`、`examples/data_structures/` 与 `examples/patterns/` 共 115 个示例。
+- 最近一次全量运行：64 个通过，51 个暴露编译器或运行时边界问题。
 - 运行命令：`conda run -n cylang python -m cyc.main run <file.cy>`。
-- 当前 63 个通过示例均已验证原生 `build` 和可执行文件退出码；大于 255 的返回值按进程退出码低 8 位比较。
+- 当前 64 个通过示例均已验证原生 `build` 和可执行文件退出码；大于 255 的返回值按进程退出码低 8 位比较。
 
 状态含义：
 
@@ -75,7 +75,7 @@ BUG-ALG-010 的独立最小复现：`text = "a"; index = 1; if index < len(text)
 | --- | --- | --- |
 | 被 bug 阻塞 | 二分查找 | 已有 `binary_search.cy`，等待 BUG-ALG-002 |
 | 被 bug 阻塞 | 插入排序 | 已有 `insertion_sort.cy`，等待 BUG-ALG-003 |
-| 被 bug 阻塞 | 快速排序 | 已有 `quick_sort.cy`，等待 BUG-ALG-005；仍需覆盖重复值和空列表 |
+| 被 bug 阻塞 | 快速排序 | `quick_sort.cy` 和引用版本 `quick_sort_ref.cy` 均复现 BUG-ALG-005；后者包含重复值和空列表 |
 | 可作为参考 | 归并排序 | `merge_sort.cy` 返回 12345；`merge_sort_edges.cy` 和 `merge_stability.cy` 覆盖空输入、重复值和稳定归并 |
 | 可作为参考 | 堆排序 | `heap_sort.cy` 使用 `ref` 原地排序，返回 12345 |
 | 可作为参考 | 计数排序 | `counting_sort.cy` 返回 11234；`counting_sort_edges.cy` 覆盖空输入和 0/最大值 |
@@ -89,9 +89,9 @@ BUG-ALG-010 的独立最小复现：`text = "a"; index = 1; if index < len(text)
 | 状态 | 示例 | 备注 |
 | --- | --- | --- |
 | 可作为参考 | DFS | `dfs.cy` 递归版返回 4；`dfs_iterative.cy` 显式栈版复现 BUG-ALG-004 的列表名称诊断 |
-| 可作为参考 | Dijkstra | `dijkstra.cy` 邻接矩阵版返回 4；仍可补优先队列版 |
+| 可作为参考 | Dijkstra | `dijkstra.cy` 邻接矩阵版返回 4；优先队列版 `dijkstra_priority_queue.cy` 复现 BUG-DS-001 |
 | 被 bug 阻塞 | Bellman-Ford | 已有 `bellman_ford.cy`，复现 BUG-ALG-007 的 LLVM dominance 错误 |
-| 被 bug 阻塞 | 拓扑排序 | 已有 `topological_sort.cy`，等待 BUG-ALG-004；仍需环检测 |
+| 被 bug 阻塞 | 拓扑排序 | `topological_sort.cy` 和环检测 `topological_cycle.cy` 均等待 BUG-ALG-004 |
 | 可作为参考 | Prim 最小生成树 | `prim.cy` 邻接矩阵版返回 4 |
 | 可作为参考 | Kruskal 最小生成树 | `kruskal.cy` 使用预排序边，返回 4 |
 | 被 bug 阻塞 | 强连通分量 | 已有 `strong_components.cy`，复现 BUG-ALG-004 的列表名称诊断 |
@@ -104,18 +104,18 @@ BUG-ALG-010 的独立最小复现：`text = "a"; index = 1; if index < len(text)
 | 状态 | 示例 | 备注 |
 | --- | --- | --- |
 | 被 bug 阻塞 | LCS 最长公共子序列 | 已有 `lcs.cy`，等待 BUG-ALG-007 |
-| 被 bug 阻塞 | 编辑距离 | 已有 `edit_distance.cy`，等待 BUG-ALG-008；仍需字符串/字节输入 |
+| 被 bug 阻塞 | 编辑距离 | 整数序列 `edit_distance.cy` 和字节串 `edit_distance_string.cy` 均等待 BUG-ALG-008 |
 | 可作为参考 | LIS 最长递增子序列 | 已有 `lis.cy`，返回 4 |
 | 可作为参考 | 矩阵链乘 | `matrix_chain.cy` 返回 18000 |
 | 可作为参考 | 钢条切割 | 已有 `rod_cutting.cy`，返回 22 |
 | 可作为参考 | 0/1 背包 | 已有 `knapsack.cy` |
 | 可作为参考 | 硬币兑换 | 已有 `coin_change.cy` |
 | 可作为参考 | 活动选择/区间调度 | 已有 `activity_selection.cy`，输入按结束时间排序 |
-| 被 bug 阻塞 | Huffman 编码 | 已有 `huffman_cost.cy`，等待 BUG-ALG-010；仍需编码树与码字输出 |
+| 被 bug 阻塞 | Huffman 编码 | `huffman_cost.cy` 等待 BUG-ALG-010；编码树与码字输出 `huffman_tree.cy` 报 `Undefined generic class: nodes`，属 BUG-ALG-004 同类诊断 |
 | 可作为参考 | N 皇后 | 已有 `n_queens.cy`，4x4 实例返回 1 |
 | 可作为参考 | 子集和 | 已有 `subset_sum.cy`，返回 1 |
 | 可作为参考 | 排列生成 | `permutations.cy` 生成 6 个排列，编码和为 1332 |
-| 可作为参考 | Sudoku 求解 | `sudoku.cy` 求解并验证 4×4 行、列与宫格，返回 1；仍可扩展 9×9 |
+| 可作为参考 | Sudoku 求解 | `sudoku.cy` 和 `sudoku9.cy` 分别求解并验证 4×4、9×9 行、列与宫格，均返回 1 |
 
 ### P2：字符串、几何和数据处理
 

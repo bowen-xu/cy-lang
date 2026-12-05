@@ -5185,3 +5185,9 @@ feature-import 与 ownership 门禁均通过；完整 unit 为 `4,607 passed / 2
 `linked_list_lifecycle.cy` 复现链式引用字段的 native IR load 限制（BUG-DS-004）；`container_lifecycle.cy` 的析构函数被 zero-cost EH 拒绝为 `method_owner_storage_boundary`，记录 BUG-DS-006。失败程序保留原始写法，没有修改编译器。
 
 本批验证后，`tools/verify_example_results.py` 的 LLJIT 与 `--build` 模式均检查 63 个通过样例，0 个不符，46 个已知问题样例跳过。
+
+### 2026-12-05 示例覆盖路线图第十五批算法变体
+
+新增引用语义快速排序（空输入与重复值）、优先队列 Dijkstra、拓扑环检测、字节串编辑距离、Huffman 编码树与码字输出、9×9 Sudoku。`sudoku9.cy` 求解后验证所有行、列和宫格，返回 1。
+
+`quick_sort_ref.cy` 仍报 `Unknown variable during LLVM codegen: %temporary_addr`（BUG-ALG-005）；`dijkstra_priority_queue.cy` 被 zero-cost EH 边界拒绝（BUG-DS-001）；`topological_cycle.cy` 被导入的 `queue` 名称诊断阻塞，`huffman_tree.cy` 报 `Undefined generic class: nodes`（BUG-ALG-004 同类诊断，是否同根待确认）；`edit_distance_string.cy` 复现 LLVM dominance 错误（BUG-ALG-008）。原有失败例子保留，未修改编译器。
