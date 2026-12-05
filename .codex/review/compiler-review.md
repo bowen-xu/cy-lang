@@ -5549,3 +5549,5 @@ def main() -> int64:
 ### 2026-12-05 owned-result 单元夹具补齐
 
 当前生产代码快照的全量 unit 在 `test_mir_owned_result.py` 发现一个由本轮 MIR invoke 改动暴露的夹具失败：该隔离 cleanup host 未实现 `_uses_zero_cost_exceptions`。夹具现明确返回 false，继续验证无异常后继时的普通销毁指令；真实 zero-cost 异常边仍由局部/跨函数 catch 与多个动态 owner 的集成测试验证。该单元文件及相关集成共 6 项通过；全量快照其余结果仍待结束，快照中此项失败不能算作通过。
+
+`436a736bf` 隔离快照全量 unit 最终结果为 4621 通过、2164 个子测试通过、1 失败；唯一失败为上述已修复的 owned-result 隔离夹具，复测通过。当前 `14747bd32` 快照全量 unit 已重新启动，结果未出。后续仅有 review 文档和独立集成回归增加，不改变生产代码。
