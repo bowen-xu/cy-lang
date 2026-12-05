@@ -5797,3 +5797,7 @@ HIR 已解析 `generic_type_object_type`，但 TypeFlow adapter 先把同名调�
 `**kw: int64` 的显式 str 实参与动态 `dict[str, str]` 均经 off/audit/enforce 的语义检查拒绝、apply 的预分析拒绝；显式 int64 和动态 `dict[str, int64]` 在候选的四种 gate 均经完整 LLJIT 返回 42。对应类型检查分别由 `_kwargs_replacements` 和动态来源 `_check_assignable` 完成，与 `*args` 的现行特殊化不同。
 
 验证：完整 lljit/cylang 隔离快照 TypeFlow 核心、adapter、bridge、gate 与 fixture 宽回归 2369 项、587 个子测试通过；新增定向 33 项及 Ruff/BasedPyright 通过。显式关键字和动态字典分别验证匹配与不匹配元素类型，四种 gate 均与参数约束一致。
+
+### 2026-12-06 分支变量生命周期的用户决定
+
+用户确认：在分支中新建的用户变量属于函数作用域，分支后可以使用，并在所属函数结束时析构；此前期待这些变量在分支块结束时析构的测试应按这一契约核对。读取前仍需满足 definite assignment；仅在某些路径成功构造的值必须记录实际初始化状态，不能在未构造、已销毁或构造失败时调用完整析构。该决定不直接规定编译器求值临时值的生命周期。动态 owner、交错构造顺序、异常和 finally 路径仍在隔离原型中，尚未实现，不把用户决定误记为现有编译器行为。
