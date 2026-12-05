@@ -6,19 +6,24 @@ from typing import cast
 
 from cyc.codegen.callable_storage_meta import array_element_callable_storage_abi
 from cyc.codegen.container_cleanup_contracts import OwnedArrayDestructorMetadata
-from cyc.codegen.container_runtime_contracts import ContainerIRValueLike
+from cyc.codegen.container_cleanup_host import ContainerCleanupHost
+from cyc.codegen.container_runtime_contracts import (
+    ContainerIRFunctionLike,
+    ContainerIRValueLike,
+)
 from cyc.codegen.object_codegen_host import ObjectLifecycleCodegenHost
 from cyc.codegen.value_codegen_contracts import (
     ir_value_type,
     optional_pointer_pointee,
 )
 from cyc.codegen.variant_codegen_contracts import VariantInstructionMetadata
-from cyc.hir.nodes import HirArrayType, HirLiteral, HirType
+from cyc.hir.nodes import HirArrayType, HirLiteral, HirType, HirUnresolvedType
 from cyc.mir.callable_storage_abi import (
     CallableStorageAbi,
     clean_callable_storage_abi_for_type,
 )
-from cyc.mir.ir import MirInstr, MirOperand, MirVar
+from cyc.mir.eh import MirHeapDeleteInvokeTerminator
+from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 __all__: list[str] = ["ObjectLifecycleCodegenMixin"]
 
@@ -212,6 +217,11 @@ class ObjectLifecycleCodegenMixin:
     def _emit_delete_object(self: ObjectLifecycleCodegenHost, instr: MirInstr) -> None:
         obj = self._get_operand(instr.lhs)
         meta = _instruction_metadata(instr)
+        if meta.get("may_unwind"):
+            wrapper = self._heap_delete_wrapper(instr)
+            args = self._heap_delete_arguments(instr, obj)
+            _ = self._call(wrapper, args)
+            return
         class_name = meta.get("class_name")
         if not isinstance(class_name, str):
             raise TypeError("delete object metadata requires a class name")
@@ -221,14 +231,21 @@ class ObjectLifecycleCodegenMixin:
 
         obj = self._coerce_value_to_type(obj, self._ptr_to(struct_type))
         self._trap_if_null(obj, "null_del")
-        dtor = self._class_destructor_function(class_name)
+        cleanup = cast(ContainerCleanupHost, cast(object, self))
+        dtor = cleanup._class_dtor_for_type(HirUnresolvedType(name=class_name))
         if dtor is not None:
-            _ = self._call(dtor, [obj])
+            arg = self._coerce_value_to_type(obj, self._function_arg_types(dtor)[0])
+            _ = self._call(dtor, [arg])
         self._emit_dealloc(obj, "del_ptr")
 
     def _emit_delete_array(self: ObjectLifecycleCodegenHost, instr: MirInstr) -> None:
         array_ptr = self._get_operand(instr.lhs)
         meta = _instruction_metadata(instr)
+        if meta.get("may_unwind"):
+            wrapper = self._heap_delete_wrapper(instr)
+            args = self._heap_delete_arguments(instr, array_ptr)
+            _ = self._call(wrapper, args)
+            return
         array_type = _required_array_type(meta)
         llvm_array_type = self._llvm_array_storage_type(
             array_type, _owned_array_metadata(meta)
@@ -237,6 +254,111 @@ class ObjectLifecycleCodegenMixin:
         self._trap_if_null(array_ptr, "null_del_array")
         self._emit_array_element_dtors(array_ptr, array_type, meta)
         self._emit_dealloc(array_ptr, "del_array_ptr")
+
+    def _heap_delete_wrapper(
+        self: ObjectLifecycleCodegenHost, instr: MirInstr
+    ) -> ContainerIRValueLike:
+        """先析构再释放堆存储，析构异常时仍释放存储并继续传播。"""
+        metadata = _instruction_metadata(instr)
+        cleanup = cast(ContainerCleanupHost, cast(object, self))
+        if instr.opcode == Opcode.DELETE_OBJECT:
+            class_name = metadata.get("class_name")
+            if not isinstance(class_name, str):
+                raise TypeError("delete object metadata requires a class name")
+            value_type: HirType = HirUnresolvedType(name=class_name)
+            dtor = cleanup._class_dtor_for_type(value_type)
+        elif instr.opcode == Opcode.DELETE_ARRAY:
+            value_type = _required_array_type(metadata)
+            dtor = cleanup._cleanup_fn_for_type(
+                value_type,
+                callable_storage_abi=_owned_array_metadata(metadata).get(
+                    "callable_storage_abi"
+                ),
+            )
+        else:
+            raise TypeError("heap deletion requires a class or array opcode")
+        index = 0
+        name = "__cy_heap_delete_0"
+        while name in self._func_cache or f"{name}_clear" in self._func_cache:
+            index += 1
+            name = f"__cy_heap_delete_{index}"
+        pointer_type = self._ptr_to(self._int8)
+        clear_slot = metadata.get("clear_slot")
+        if clear_slot is not None and not isinstance(clear_slot, MirVar):
+            raise TypeError("heap deletion slot must be an MIR variable")
+        argument_types = [pointer_type] * (2 if clear_slot is not None else 1)
+        wrapper = cleanup._create_function(name, self._void, argument_types)
+        self._set_linkage(wrapper, "internal")
+        self._func_cache[name] = wrapper
+        saved = self._builder
+        try:
+            self._set_codegen_builder(
+                self._ir_builder_at(self._append_basic_block(wrapper, "entry"))
+            )
+            pointer = self._function_args(wrapper)[0]
+            self._trap_if_null(pointer, "null_del")
+            actions: list[tuple[ContainerIRFunctionLike, ContainerIRValueLike]] = []
+            if dtor is not None:
+                arg = self._coerce_value_to_type(
+                    pointer, self._function_arg_types(dtor)[0]
+                )
+                actions.append((dtor, arg))
+            dealloc = cleanup._get_global("cy_dealloc")
+            actions.append((dealloc, pointer))
+            if clear_slot is not None:
+                clear = cleanup._create_function(
+                    f"{name}_clear", self._void, [pointer_type]
+                )
+                self._set_linkage(clear, "internal")
+                self._func_cache[clear.name] = clear
+                wrapper_builder = self._builder
+                try:
+                    self._set_codegen_builder(
+                        self._ir_builder_at(self._append_basic_block(clear, "entry"))
+                    )
+                    slot = self._bitcast(
+                        self._function_args(clear)[0],
+                        self._ptr_to(pointer_type),
+                        name="deleted_ref_slot",
+                    )
+                    _ = self._store(self._null(pointer_type), slot)
+                    _ = self._ret_void()
+                finally:
+                    self._set_codegen_builder(wrapper_builder)
+                actions.append((clear, self._function_args(wrapper)[1]))
+            cleanup._emit_ordered_aggregate_dtors(wrapper, actions)
+            _ = self._ret_void()
+        finally:
+            self._set_codegen_builder(saved)
+        return wrapper
+
+    def _heap_delete_arguments(
+        self: ObjectLifecycleCodegenHost, instr: MirInstr, pointer: object
+    ) -> list[ContainerIRValueLike]:
+        """将待删除地址及可选的原引用槽传入 cleanup wrapper。"""
+        pointer_type = self._ptr_to(self._int8)
+        arguments = [self._coerce_value_to_type(pointer, pointer_type)]
+        slot = _instruction_metadata(instr).get("clear_slot")
+        if slot is not None:
+            if not isinstance(slot, MirVar):
+                raise TypeError("heap deletion slot must be an MIR variable")
+            address = self._get_operand(MirOperand(kind="var", value=slot))
+            arguments.append(self._coerce_value_to_type(address, pointer_type))
+        return arguments
+
+    def _emit_heap_delete_invoke(
+        self: ObjectLifecycleCodegenHost, terminator: MirHeapDeleteInvokeTerminator
+    ) -> None:
+        """将堆删除 wrapper 连接到 MIR 的正常和异常后继。"""
+        wrapper = self._heap_delete_wrapper(terminator.instruction)
+        pointer = self._get_operand(terminator.instruction.lhs)
+        args = self._heap_delete_arguments(terminator.instruction, pointer)
+        _ = self._invoke(
+            wrapper,
+            args,
+            self._block_cache[terminator.normal_label],
+            self._block_cache[terminator.unwind_label],
+        )
 
     def _emit_array_ctor_cleanup(
         self: ObjectLifecycleCodegenHost, instr: MirInstr
@@ -320,7 +442,9 @@ class ObjectLifecycleCodegenMixin:
         array_ptr: object,
         hir_type: HirArrayType,
         constructed_count: int,
-        metadata: OwnedArrayDestructorMetadata | VariantInstructionMetadata | None = None,
+        metadata: OwnedArrayDestructorMetadata
+        | VariantInstructionMetadata
+        | None = None,
     ) -> None:
         if not self._array_element_needs_cleanup(hir_type):
             return
@@ -345,7 +469,9 @@ class ObjectLifecycleCodegenMixin:
     ) -> bool:
         return self._variant_member_type_needs_cleanup(array_type.inner)
 
-    def _array_static_size(self: ObjectLifecycleCodegenHost, hir_type: HirArrayType) -> int:
+    def _array_static_size(
+        self: ObjectLifecycleCodegenHost, hir_type: HirArrayType
+    ) -> int:
         size = hir_type.size
         if isinstance(size, HirLiteral):
             size = size.value

@@ -27,6 +27,7 @@ from cyc.mir.eh import (
     MirCaughtExceptionField,
     MirCaughtExceptionFieldInstr,
     MirEndCatchInstr,
+    MirHeapDeleteInvokeTerminator,
     MirLandingPad,
     MirResumeTerminator,
     MirThrowTerminator,
@@ -61,7 +62,9 @@ if TYPE_CHECKING:
         _var_map: dict[str, MirVar]
 
         @override
-        def _lower_expr(self, expression: HirExpression) -> ExpressionLoweringResult: ...
+        def _lower_expr(
+            self, expression: HirExpression
+        ) -> ExpressionLoweringResult: ...
 
         @overload
         def _canonical_type(self, typ: None) -> None: ...
@@ -89,7 +92,11 @@ if TYPE_CHECKING:
             self, ctor: HirFunction | None, expr: HirNewExpr
         ) -> list[MirVar]: ...
 
+        def _set_current_block(self, block: MirBasicBlock) -> None: ...
         def _active_zero_cost_unwind_label(self) -> str | None: ...
+        def _active_zero_cost_call_unwind_label(self) -> str | None: ...
+        def _zero_cost_function_cleanup_unwind_label(self) -> str | None: ...
+        def _owned_cleanup_may_unwind(self, typ: HirType) -> bool: ...
 
         @override
         def _uses_zero_cost_exceptions(self) -> bool: ...
@@ -103,7 +110,11 @@ if TYPE_CHECKING:
         ) -> ExceptionObjectSlots: ...
 
         def _emit_delete(
-            self, target_var: MirVar, inner_type: HirType | None
+            self,
+            target_var: MirVar,
+            inner_type: HirType | None,
+            *,
+            clear_slot: MirVar | None = None,
         ) -> None: ...
 
         def _clear_deleted_name_slot(
@@ -202,6 +213,7 @@ class LifetimeLoweringMixin(LifetimeArrayAllocationMixin):
         )
 
     if TYPE_CHECKING:
+
         @property
         def _current_block(self) -> MirBasicBlock: ...
         @_current_block.setter
@@ -213,18 +225,31 @@ class LifetimeLoweringMixin(LifetimeArrayAllocationMixin):
         if not isinstance(target_type, HirRefType):
             raise TypeError("del target must be ref[T]")
 
-        self._emit_delete(  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
-            target_var,
-            self._canonical_type(target_type.inner),  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
+        inner_type = self._canonical_type(target_type.inner)  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
+        may_unwind = self._owned_cleanup_may_unwind(inner_type)  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
+        clear_slot = (
+            self._var_map.get(stmt.target.name)  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
+            if may_unwind and isinstance(stmt.target, HirNameRef)
+            else None
         )
-        if isinstance(stmt.target, HirNameRef):
+        self._emit_delete(  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
+            target_var, inner_type, clear_slot=clear_slot
+        )
+        if isinstance(stmt.target, HirNameRef) and clear_slot is None:
             self._clear_deleted_name_slot(  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
                 stmt.target.name, target_type
             )
 
     def _emit_delete(
-        self: LifetimeLoweringHost, target_var: MirVar, inner_type: HirType | None
+        self: LifetimeLoweringHost,
+        target_var: MirVar,
+        inner_type: HirType | None,
+        *,
+        clear_slot: MirVar | None = None,
     ) -> None:
+        if inner_type is None:
+            raise TypeError("del requires a resolved target type")
+        may_unwind = self._owned_cleanup_may_unwind(inner_type)  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
         if isinstance(inner_type, HirArrayType):
             elem_class_name = self._class_name_from_type(inner_type.inner)  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
             callable_storage_abi = (
@@ -233,34 +258,52 @@ class LifetimeLoweringMixin(LifetimeArrayAllocationMixin):
                     inner_type
                 )
             )
-            self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
-                MirInstr(
-                    opcode=Opcode.DELETE_ARRAY,
-                    lhs=MirOperand(kind="var", value=target_var),
-                    rhs=MirOperand(
-                        kind="const",
-                        value={
-                            "array_type": inner_type,
-                            "callable_storage_abi": callable_storage_abi,
-                            "elem_class_name": elem_class_name,
-                        },
-                    ),
+            instruction = MirInstr(
+                opcode=Opcode.DELETE_ARRAY,
+                lhs=MirOperand(kind="var", value=target_var),
+                rhs=MirOperand(
+                    kind="const",
+                    value={
+                        "array_type": inner_type,
+                        "callable_storage_abi": callable_storage_abi,
+                        "elem_class_name": elem_class_name,
+                        "may_unwind": may_unwind,
+                        "clear_slot": clear_slot,
+                    },
+                ),
+            )
+        else:
+            class_name = self._class_name_from_type(inner_type)  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
+            if class_name is None:
+                raise TypeError(
+                    "del currently supports only ref[class] and ref[array[T, N]]"
                 )
-            )
-            return
-
-        class_name = self._class_name_from_type(inner_type)  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
-        if class_name is None:
-            raise TypeError(
-                "del currently supports only ref[class] and ref[array[T, N]]"
-            )
-        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
-            MirInstr(
+            instruction = MirInstr(
                 opcode=Opcode.DELETE_OBJECT,
                 lhs=MirOperand(kind="var", value=target_var),
-                rhs=MirOperand(kind="const", value={"class_name": class_name}),
+                rhs=MirOperand(
+                    kind="const",
+                    value={
+                        "class_name": class_name,
+                        "may_unwind": may_unwind,
+                        "clear_slot": clear_slot,
+                    },
+                ),
             )
-        )
+        if may_unwind:
+            unwind = self._active_zero_cost_call_unwind_label()  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
+            if unwind is None:
+                unwind = self._zero_cost_function_cleanup_unwind_label()  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
+            if unwind is not None:
+                normal = self._current_func.new_block("heap_delete_normal")  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
+                self._current_block.terminator = MirHeapDeleteInvokeTerminator(  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
+                    instruction=instruction,
+                    normal_label=normal.label,
+                    unwind_label=unwind,
+                )
+                self._set_current_block(normal)  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
+                return
+        self._current_block.instructions.append(instruction)  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
 
     def _clear_deleted_name_slot(
         self: LifetimeLoweringHost, name: str, target_type: HirRefType
@@ -312,10 +355,7 @@ class LifetimeLoweringMixin(LifetimeArrayAllocationMixin):
         ctor = meta.get("elem_ctor")
         class_name = meta.get("elem_class_name")
         array_type = meta.get("array_type")
-        if (
-            ctor is None
-            or class_name is None
-        ):
+        if ctor is None or class_name is None:
             return
         count = self._array_static_size_value(array_type)  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
         for index in range(count):
@@ -634,12 +674,19 @@ class LifetimeLoweringKernel:
 
     @staticmethod
     def emit_delete(
-        host: LifetimeLoweringHost, target_var: MirVar, inner_type: HirType | None
+        host: LifetimeLoweringHost,
+        target_var: MirVar,
+        inner_type: HirType | None,
+        *,
+        clear_slot: MirVar | None = None,
     ) -> None:
         """发射 delete MIR。"""
 
         LifetimeLoweringMixin._emit_delete(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportPrivateUsage]  # kernel facade 调用内部实现
-            cast(LifetimeLoweringMixin, cast(object, host)), target_var, inner_type
+            cast(LifetimeLoweringMixin, cast(object, host)),
+            target_var,
+            inner_type,
+            clear_slot=clear_slot,
         )
 
     @staticmethod

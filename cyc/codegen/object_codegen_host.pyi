@@ -1,5 +1,6 @@
 """声明 object/array lifecycle fragments 消费的静态宿主能力。"""
 
+from collections.abc import Iterable
 from typing import Protocol, override
 
 from cyc.codegen.container_cleanup_contracts import OwnedArrayDestructorMetadata
@@ -8,7 +9,8 @@ from cyc.codegen.container_runtime_host import ContainerRuntimeHost
 from cyc.codegen.variant_codegen_contracts import VariantInstructionMetadata
 from cyc.hir.nodes import HirArrayType, HirType
 from cyc.mir.callable_storage_abi import CallableStorageAbi
-from cyc.mir.ir import MirOperand, MirVar
+from cyc.mir.eh import MirHeapDeleteInvokeTerminator
+from cyc.mir.ir import MirInstr, MirOperand, MirVar
 
 __all__: list[str] = ["ObjectLifecycleCodegenHost"]
 
@@ -22,6 +24,12 @@ class ObjectLifecycleCodegenHost(ContainerRuntimeHost, Protocol):
     @property
     @override
     def _func_cache(self) -> dict[str, object]: ...
+    @property
+    def _block_cache(self) -> dict[str, object]: ...
+    def _invoke(
+        self, function: object, args: Iterable[object], normal_block: object,
+        unwind_block: object, *, name: str = "",
+    ) -> ContainerIRValueLike: ...
 
     def _emit_new_object(self, instr: object) -> None: ...
     def _emit_new_array(self, instr: object) -> None: ...
@@ -29,6 +37,9 @@ class ObjectLifecycleCodegenHost(ContainerRuntimeHost, Protocol):
     def _emit_array_ctor_cleanup(self, instr: object) -> None: ...
     def _emit_delete_object(self, instr: object) -> None: ...
     def _emit_delete_array(self, instr: object) -> None: ...
+    def _heap_delete_wrapper(self, instr: MirInstr) -> ContainerIRValueLike: ...
+    def _heap_delete_arguments(self, instr: MirInstr, pointer: object) -> list[ContainerIRValueLike]: ...
+    def _emit_heap_delete_invoke(self, terminator: MirHeapDeleteInvokeTerminator) -> None: ...
 
     def _bind_mir_var(
         self, variable: MirVar, value: object

@@ -46,6 +46,7 @@ __all__: list[str] = [
     "MirContainerFreeInvokeTerminator",
     "MirEHRegion",
     "MirEndCatchInstr",
+    "MirHeapDeleteInvokeTerminator",
     "MirInvokeTerminator",
     "MirIteratorNextEHLayout",
     "MirLandingPad",
@@ -146,6 +147,15 @@ class MirInvokeTerminator(MirTerminator):
     unwind_label: str
     dest: MirVar | None = None
     return_type: HirType | None = None
+
+
+@dataclass(frozen=True)
+class MirHeapDeleteInvokeTerminator(MirTerminator):
+    """A heap deletion with explicit normal and exception control-flow edges."""
+
+    instruction: MirInstr
+    normal_label: str
+    unwind_label: str
 
 
 @dataclass(frozen=True)

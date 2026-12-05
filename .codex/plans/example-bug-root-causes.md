@@ -192,3 +192,8 @@ variant 活动值为 tuple 或 array 时已复用递归聚合析构；容器内�
 ## 2026-12-05 聚合内 class 的字段清理
 
 list、dict value 与 tuple/array/variant 中的 class 已递归清理字段，并在失败后继续清理剩余字段；LLJIT、原生和相关 gate 已验证。set/dict key 的回调、显式 `del` 的异常传播和存储释放仍待独立修复；不能仅替换其析构目标，否则抛异常时会暴露未完成的 runtime cleanup。
+
+
+## 2026-12-05 显式删除异常路径
+
+`del` 已在可抛析构处连接 MIR unwind，并在 class/array 析构后、传播异常前释放堆存储；数组剩余元素和外围作用域继续清理。原名称在析构期间保持原引用，完成后在异常与正常路径清空。跨函数、循环、原生及 LLJIT 回归已覆盖；哈希容器 runtime 异常仍待处理。

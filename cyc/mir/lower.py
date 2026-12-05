@@ -700,11 +700,15 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
             array_callable_storage_abi,
         )
 
-    def _emit_delete(self, target_var: MirVar, inner_type: HirType | None) -> None:
+    def _emit_delete(
+        self, target_var: MirVar, inner_type: HirType | None,
+        *, clear_slot: MirVar | None = None,
+    ) -> None:
         """通过 lifetime kernel 发射 delete。"""
 
         LifetimeLoweringKernel.emit_delete(
-            cast(LifetimeLoweringHost, cast(object, self)), target_var, inner_type
+            cast(LifetimeLoweringHost, cast(object, self)), target_var, inner_type,
+            clear_slot=clear_slot,
         )
 
     def _clear_deleted_name_slot(
