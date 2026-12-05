@@ -5765,3 +5765,7 @@ HIR 已解析 `generic_type_object_type`，但 TypeFlow adapter 先把同名调�
 ### 2026-12-06 撤回未闭合的 TypeFlow 类型对象优先级
 
 `ca3a7bf13` 虽让 audit 采用泛型类型 metadata，但当调用方同名 T 是 `type[Box]` 时，MIR 仍可能按错误的 `resolved_def` 构造 Box；audit 因而从拒绝变为接受错误执行。现撤回该 adapter 修改及其新增通过测试，保留本记录与隔离反例，避免把错误程序标为通过。复测该反例 audit 再次拒绝；off 模式仍会执行错误，apply 仍失败，三者均待根因修复。主树 TypeFlow adapter 与 bridge 回归 207 项通过。修复须同时约束泛型绑定、重新推断时 metadata 的失效、MIR zero-call 与类型对象值，不得仅调换 adapter 判断顺序。
+
+### 2026-12-06 当前编译器代码的完整单元验证
+
+完整 lljit 子模块及 cylang 环境下，`b5144fa7c` 固定快照的 `tests/unit` 通过 4657 项、2188 个子测试，1 条既有 collection warning。撤回 `ca3a7bf13` 后，已核对当前 HEAD 相对该快照在 `cyc/`、`typeflow/`、`tests/` 和 `tools/` 无差异；本结果覆盖当前已提交代码，不覆盖隔离原型或尚未跟踪的失败探针。同一固定快照 99 个已核对示例在 LLJIT/native 均通过，另有 21 个未核对预期值；166 个示例源的异常 ABI 审计仍有 18 个编译错误。
