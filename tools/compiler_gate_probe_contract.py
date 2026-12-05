@@ -134,7 +134,7 @@ def llvm_reachable_cleanup_ir(module_ir: str, function_ir: str) -> str:
         调用方及可达内部 cleanup 函数的 IR 文本；无关函数不会加入。
     """
     pattern: re.Pattern[str] = re.compile(
-        r'(?:call|invoke)\s+void\s+@"?(__cy_(?:container_owner_dtor|list_dtor|dict_dtor|tuple_dtor|array_dtor|callable_clean_dtor)[A-Za-z0-9_]+)"?\s*\('
+        r'(?:call|invoke)\s+void\s+@"?(__cy_(?:container_owner_dtor|list_dtor|dict_dtor|set_dtor|tuple_dtor|array_dtor|callable_clean_dtor)[A-Za-z0-9_]+)"?\s*\('
     )
     parts = [function_ir]
     seen: set[str] = set()

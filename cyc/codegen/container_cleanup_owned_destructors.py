@@ -5,15 +5,19 @@ from __future__ import annotations
 from typing import cast
 
 from cyc.codegen.call_codegen_contracts import reject_legacy_callable_value_generation
+from cyc.codegen.callable_storage_meta import array_element_callable_storage_abi
 from cyc.codegen.container_cleanup_contracts import OwnedArrayDestructorMetadata
 from cyc.codegen.container_cleanup_host import ContainerCleanupHost
 from cyc.codegen.container_runtime_contracts import (
     ContainerIRFunctionLike,
+    ContainerIRValueLike,
     ir_value_type,
 )
+from cyc.codegen.variant_codegen_contracts import tuple_child_cleanup_metadata
 from cyc.hir.nodes import HirArrayType, HirFuncType, HirListType, HirTupleType, HirType
 from cyc.hir.type_identity import storage_abi_type_key
 from cyc.mir.callable_storage_abi import CallableStorageAbi
+from cyc.mir.eh import DEFAULT_EH_PERSONALITY
 from cyc.vref_abi import abi_identity_hash
 
 __all__: list[str] = ["ContainerCleanupOwnedDestructorsMixin"]
@@ -117,15 +121,40 @@ class ContainerCleanupOwnedDestructorsMixin:
             ),
             name="tuple_ptr",
         )
-        self._emit_tuple_destroy_for_ptr(
-            tuple_ptr,
-            hir_type,
-            callable_storage_abi=callable_storage_abi,
-            tuple_elem_callable_abis=tuple_elem_callable_abis,
-            tuple_elem_list_elem_callable_abis=tuple_elem_list_elem_callable_abis,
-            tuple_elem_tuple_elem_callable_abis=tuple_elem_tuple_elem_callable_abis,
-            tuple_elem_dict_value_callable_abis=tuple_elem_dict_value_callable_abis,
-        )
+        actions: list[tuple[ContainerIRFunctionLike, ContainerIRValueLike]] = []
+        for index in range(len(hir_type.elements) - 1, -1, -1):
+            element_type = hir_type.elements[index]
+            metadata = tuple_child_cleanup_metadata(
+                index,
+                callable_storage_abi=callable_storage_abi,
+                elem_callable_abis=tuple_elem_callable_abis,
+                elem_list_elem_callable_abis=tuple_elem_list_elem_callable_abis,
+                elem_tuple_elem_callable_abis=tuple_elem_tuple_elem_callable_abis,
+                elem_dict_value_callable_abis=tuple_elem_dict_value_callable_abis,
+            )
+            dtor = self._cleanup_fn_for_type(
+                element_type,
+                callable_storage_abi=metadata.get("callable_storage_abi"),
+                callable_abi=(
+                    metadata.get("list_elem_callable_abi")
+                    if isinstance(element_type, HirListType)
+                    else metadata.get("callable_abi")
+                ),
+                tuple_elem_callable_abis=metadata.get("tuple_elem_callable_abis"),
+                dict_value_callable_abi=metadata.get("dict_value_callable_abi"),
+            )
+            if dtor is None:
+                continue
+            element_ptr = self._gep(
+                tuple_ptr,
+                [self._const_i32(0), self._const_i32(index)],
+                name="tuple_destroy_elem_ptr",
+            )
+            arg = self._coerce_value_to_type(
+                element_ptr, self._function_arg_types(dtor)[0]
+            )
+            actions.append((dtor, arg))
+        self._emit_ordered_aggregate_dtors(wrapper, actions)
         if not self._block_is_terminated():
             _ = self._ret_void()
         self._set_codegen_builder(saved_builder)
@@ -167,16 +196,66 @@ class ContainerCleanupOwnedDestructorsMixin:
             self._ptr_to(self._llvm_array_storage_type(hir_type, metadata)),
             name="array_ptr",
         )
-        self._emit_array_element_dtors_prefix(
-            array_ptr,
-            hir_type,
-            self._array_static_size(hir_type),
-            metadata,
+        element_abi = array_element_callable_storage_abi(hir_type, callable_storage_abi)
+        dtor = self._cleanup_fn_for_type(
+            hir_type.inner, callable_storage_abi=element_abi
         )
+        if dtor is not None:
+            actions: list[tuple[ContainerIRFunctionLike, ContainerIRValueLike]] = []
+            for index in range(self._array_static_size(hir_type) - 1, -1, -1):
+                element_ptr = self._gep(
+                    array_ptr,
+                    [self._const_i32(0), self._const_i32(index)],
+                    name="del_array_elem",
+                )
+                arg = self._coerce_value_to_type(
+                    element_ptr, self._function_arg_types(dtor)[0]
+                )
+                actions.append((dtor, arg))
+            self._emit_ordered_aggregate_dtors(wrapper, actions)
         if not self._block_is_terminated():
             _ = self._ret_void()
         self._set_codegen_builder(saved_builder)
         return wrapper
+
+    def _emit_ordered_aggregate_dtors(
+        self: ContainerCleanupHost,
+        wrapper: ContainerIRFunctionLike,
+        actions: list[tuple[ContainerIRFunctionLike, ContainerIRValueLike]],
+    ) -> None:
+        """发生异常后从下一成员继续清理，再传播原异常。"""
+        if not actions:
+            return
+        self._register_extra_personality_function(wrapper.name, DEFAULT_EH_PERSONALITY)
+        exception_slot = self._alloca(
+            self._eh_landingpad_type(), name="aggregate_exception"
+        )
+        cleanup_blocks = [
+            self._append_basic_block(wrapper, f"aggregate_unwind_{index}")
+            for index in range(1, len(actions) + 1)
+        ]
+        for index, (dtor, arg) in enumerate(actions):
+            normal = self._append_basic_block(wrapper, f"aggregate_next_{index}")
+            landing = self._append_basic_block(wrapper, f"aggregate_landing_{index}")
+            _ = self._invoke(dtor, [arg], normal, landing)
+            self._position_at_end(landing)
+            exception = self._landingpad(
+                self._eh_landingpad_type(),
+                name=f"aggregate_exception_{index}",
+                cleanup=True,
+            )
+            _ = self._store(exception, exception_slot)
+            _ = self._branch(cleanup_blocks[index])
+            self._position_at_end(normal)
+        normal_done = self._current_block()
+        for index, (dtor, arg) in enumerate(actions[1:]):
+            self._position_at_end(cleanup_blocks[index])
+            _ = self._call(dtor, [arg])
+            _ = self._branch(cleanup_blocks[index + 1])
+        self._position_at_end(cleanup_blocks[-1])
+        exception = self._load(exception_slot, name="aggregate_saved_exception")
+        _ = self._resume(exception)
+        self._position_at_end(normal_done)
 
     def _emit_dict_value_dtor_if_present(
         self: ContainerCleanupHost,

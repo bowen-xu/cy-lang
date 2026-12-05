@@ -84,7 +84,7 @@ def _with_reachable_cleanup(ir: str, function_ir: str) -> str:
     """包含目标函数实际调用的内部 owned cleanup，以核对递归生命周期。"""
 
     pattern = re.compile(
-        r'(?:call|invoke)\s+void\s+@"(__cy_(?:container_owner_dtor|list_dtor|dict_dtor|tuple_dtor|array_dtor|callable_clean_dtor)[^"]*)"'
+        r'(?:call|invoke)\s+void\s+@"(__cy_(?:container_owner_dtor|list_dtor|dict_dtor|set_dtor|tuple_dtor|array_dtor|callable_clean_dtor)[^"]*)"'
     )
     pieces = [function_ir]
     visited: set[str] = set()
@@ -21387,7 +21387,7 @@ class CodegenEHTests(unittest.TestCase):
         self.assertNotIn('call void @"__cy_tuple_dtor_', dyn_ir)
         tuple_dtor_match = re.search(r'define internal void @"(__cy_tuple_dtor_[^"]+)"', ir)
         self.assertIsNotNone(tuple_dtor_match)
-        tuple_dtor_ir = ir_function(ir, tuple_dtor_match.group(1))
+        tuple_dtor_ir = _with_reachable_cleanup(ir, ir_function(ir, tuple_dtor_match.group(1)))
         self.assertIn('call void @"cy_set_free"', tuple_dtor_ir)
         self.assertNotIn('cy_set_elem_ref', tuple_dtor_ir)
         self.assertIn('invoke void @"cy_rethrow"', dyn_ir)

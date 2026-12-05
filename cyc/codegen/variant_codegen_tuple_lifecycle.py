@@ -14,15 +14,10 @@ from cyc.codegen.variant_codegen_contracts import (
 )
 from cyc.codegen.variant_codegen_host import VariantCodegenHost
 from cyc.hir.nodes import (
-    HirDictType,
     HirFuncType,
-    HirListType,
-    HirSetType,
     HirTupleType,
     HirType,
-    HirUnresolvedType,
 )
-from cyc.hir.type_normalization import is_variant_family_type
 from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.ir import MirInstr
 
@@ -162,18 +157,4 @@ class VariantCodegenTupleLifecycleMixin:
     ) -> bool:
         """判断 tuple 成员是否拥有需要销毁的递归资源。"""
 
-        if isinstance(member_type, (HirFuncType, HirListType, HirDictType, HirSetType)):
-            return True
-        if (
-            isinstance(member_type, HirUnresolvedType)
-            and member_type.name in self._class_types
-        ):
-            return True
-        if is_variant_family_type(member_type):
-            return self._variant_member_type_needs_cleanup(member_type)
-        if isinstance(member_type, HirTupleType):
-            return any(
-                self._tuple_member_needs_owned_cleanup(element)
-                for element in member_type.elements
-            )
-        return False
+        return self._variant_member_type_needs_cleanup(member_type)

@@ -73,6 +73,10 @@ define internal void @__cy_container_owner_dtor_a(ptr %slot) {
 }
 define internal void @__cy_list_dtor_b(ptr %slot) {
   call void @cy_list_free(ptr %slot)
+  invoke void @__cy_set_dtor_c(ptr %slot) to label %done unwind label %error
+}
+define internal void @__cy_set_dtor_c(ptr %slot) {
+  call void @cy_set_free(ptr %slot)
 }
 define internal void @unrelated() {
   call void @wrong_cleanup()
@@ -87,6 +91,7 @@ define internal void @unrelated() {
             ],
         )
         self.assertIn("call void @cy_list_free", result)
+        self.assertIn("call void @cy_set_free", result)
         self.assertNotIn("wrong_cleanup", result)
 
     def test_quoted_wrapper_and_missing_definition(self) -> None:

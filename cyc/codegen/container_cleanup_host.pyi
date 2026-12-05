@@ -50,6 +50,11 @@ class ContainerCleanupHost(Protocol):
     _int8: object
     _void: object
 
+    def _current_block(self) -> object: ...
+    def _emit_ordered_aggregate_dtors(
+        self, wrapper: ContainerIRFunctionLike,
+        actions: list[tuple[ContainerIRFunctionLike, ContainerIRValueLike]],
+    ) -> None: ...
     def _container_free_slot_wrapper(
         self, metadata: ContainerCleanupMetadata
     ) -> ContainerIRFunctionLike: ...

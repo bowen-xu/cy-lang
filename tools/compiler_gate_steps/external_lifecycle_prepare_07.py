@@ -12,6 +12,11 @@ from tools.compiler_gate_external_origin import (
 )
 from tools.compiler_gate_probe_contract import compiler_gate_probe_errors
 from tools.compiler_gate_probe_contract import llvm_function_ir as _llvm_function_ir
+from tools.compiler_gate_probe_contract import llvm_ir_has_call as _llvm_ir_has_call
+from tools.compiler_gate_probe_contract import llvm_ir_has_invoke as _llvm_ir_has_invoke
+from tools.compiler_gate_probe_contract import (
+    llvm_reachable_cleanup_ir as _llvm_reachable_cleanup_ir,
+)
 from tools.compiler_gate_steps.external_lifecycle_prepare_07_checks import (
     initial_external_lifecycle_prepare_07_checks,
 )
@@ -289,7 +294,11 @@ def run(state: _ExternalLifecyclePrepareState) -> object:
         target["does_not_define_external_destructor"] = 'define void @"dep__Box____del__"' not in ir
         target["consume_uses_tuple_dtor"] = "__cy_tuple_dtor_" in consume_ir
         target["consume_frees_outer_list"] = 'call void @"cy_list_free"' in consume_ir
-        target["module_ir_calls_external_destructor"] = 'call void @"dep__Box____del__"' in ir
+        cleanup_ir = _llvm_reachable_cleanup_ir(ir, consume_ir)
+        target["module_ir_calls_external_destructor"] = (
+            _llvm_ir_has_call(cleanup_ir, "void", "dep__Box____del__")
+            or _llvm_ir_has_invoke(cleanup_ir, "void", "dep__Box____del__")
+        )
         target["caller_has_no_call_exception_cleanup"] = "call_exception_cleanup" not in main_ir
 
     state.fill_list_tuple_parameter_ir_checks = fill_list_tuple_parameter_ir_checks
@@ -308,7 +317,11 @@ def run(state: _ExternalLifecyclePrepareState) -> object:
         target["does_not_define_external_destructor"] = 'define void @"dep__Box____del__"' not in ir
         target["scope_uses_tuple_dtor"] = "__cy_tuple_dtor_" in scope_ir
         target["scope_frees_outer_list"] = 'call void @"cy_list_free"' in scope_ir
-        target["module_ir_calls_external_destructor"] = 'call void @"dep__Box____del__"' in ir
+        cleanup_ir = _llvm_reachable_cleanup_ir(ir, scope_ir)
+        target["module_ir_calls_external_destructor"] = (
+            _llvm_ir_has_call(cleanup_ir, "void", "dep__Box____del__")
+            or _llvm_ir_has_invoke(cleanup_ir, "void", "dep__Box____del__")
+        )
 
     state.fill_list_tuple_ir_checks = fill_list_tuple_ir_checks
 
