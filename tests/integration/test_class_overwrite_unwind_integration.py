@@ -11,6 +11,28 @@ from tests.integration.ref_model_helpers import compile_source
 class ClassOverwriteUnwindIntegrationTests(unittest.TestCase):
     """已析构的旧值不能在异常传播后重复清理。"""
 
+    def test_element_constructor_keeps_self_reference_at_target_address(self) -> None:
+        _, ir = compile_source("""
+            class Item:
+                own: ref[Item]
+                value: int64
+                def __init__(self, value: int64):
+                    self.value = value
+                    self.own = ref(self)
+                def get(self) -> int64:
+                    return self.own().value
+            def main() -> int64:
+                values: list[Item] = [Item(1)]
+                values[0] = Item(42)
+                values[0].value = 99
+                return values[0].get()
+        """)
+        result = run_linked_main_result_isolated(
+            ir, module_name="class_element_self_address"
+        )
+        self.assertFalse(result.stderr, result.stderr)
+        self.assertEqual(result.returncode, 99)
+
     def test_throwing_field_destructor_in_overwrite_cleans_siblings(self) -> None:
         _, ir = compile_source(
             """
