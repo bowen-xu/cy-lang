@@ -440,3 +440,5 @@ def main() -> int64:
 - 改 print 行为：优先看 `builtins/print.cy` 和 `monomorphize.py`。
 - 改 operator lowering：看 `MirLowerer._lower_expr()` 和 `_primitive_binop_target()`。
 - 改 LLVM ABI/type mapping：看 `LLVMCodeGen._llvm_type_name()`、`_llvm_type()`、support `basic_types.hpp`。
+
+函数退出时的 cleanup 发射属于当前控制流路径，不得清空其他分支仍需使用的词法 cleanup 栈；已发射范围记录在后继基本块，以防离开作用域时重复清理。入口函数在局部清理后执行模块 finalizer 时，其正常和异常路径均不得再次清理这些局部值。

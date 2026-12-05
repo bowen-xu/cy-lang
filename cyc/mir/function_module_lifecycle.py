@@ -168,7 +168,14 @@ class FunctionModuleLifecycleMixin:
         self._emit_pending_destructors()
         current_func = cast(MirFunction | None, self._current_func)
         if current_func is not None and current_func.is_entrypoint:
-            self._emit_module_lifecycle_call(MODULE_FINI_FUNCTION_NAME)
+            # 局部值已在此路径清理；module fini 的 unwind 不能再次清理它们。
+            pending = self._cleanup_vars[:]
+            self._cleanup_vars.clear()
+            try:
+                self._emit_module_lifecycle_call(MODULE_FINI_FUNCTION_NAME)
+            finally:
+                self._cleanup_vars[:] = pending
+            self._current_block.cleanup_emitted_start = 0
 
     def _needs_module_lifecycle_functions(self: FunctionLoweringHost) -> bool:
         return bool((self)._module_global_decls)

@@ -46,7 +46,7 @@ class CleanupScopeLoweringOrchestrator:
     host: CleanupLoweringContext
 
     def emit_pending_destructors(self) -> None:
-        """发射并清空当前函数剩余的 ownership cleanup。"""
+        """为当前退出路径发射函数剩余的 ownership cleanup。"""
 
         CleanupScopeStackLoweringMixin._emit_pending_destructors(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportPrivateUsage]  # 兼容 cleanup mixin 的窄 host contract
             self.host
@@ -118,7 +118,9 @@ class CleanupScopeStackLoweringMixin:
         self._emit_cleanup_range(  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
             0, len(self._cleanup_vars)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
         )
-        self._cleanup_vars.clear()  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
+        # 退出只终结当前路径；保留词法栈以便其他分支生成自己的清理。
+        current_block = self._current_block  # pyright: ignore[reportPrivateUsage]  # cleanup 可能切换 block
+        current_block.cleanup_emitted_start = 0
 
     def _enter_scope(self: CleanupLoweringContext) -> None:
         self._scope_stack.append(  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract

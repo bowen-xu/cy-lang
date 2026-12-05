@@ -97,7 +97,8 @@ class MirOwnedResultTests(unittest.TestCase):
         lowerer._register_owned_type_object_result("owned", owned_type)
         lowerer._emit_pending_destructors()
 
-        self.assertEqual(len(lowerer._cleanup_vars), 0)
+        self.assertEqual(len(lowerer._cleanup_vars), 1)
+        self.assertEqual(lowerer._current_block.cleanup_emitted_start, 0)
         self.assertEqual(
             [instr.opcode for instr in lowerer._current_block.instructions],
             [Opcode.TYPE_OBJECT_OWNED_RESULT_DESTROY],
