@@ -655,11 +655,7 @@ class AssignmentOrchestrationMixin:
             ),
         )
         self._set_current_block(cleanup_block)  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
-        self._emit_class_fields_cleanup_for_addr(  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
-            self_var,
-            context["class_name"],
-            [field_name],
-        )
+        # 析构开始后旧字段即不再拥有；异常 cleanup 不得再次析构该槽。
         self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
             MirInstr(
                 opcode=Opcode.STORE,
@@ -667,7 +663,13 @@ class AssignmentOrchestrationMixin:
                 rhs=MirOperand(kind="var", value=flag),
             )
         )
-        cleanup_block.terminator = MirInstr(
+        self._emit_class_fields_cleanup_for_addr(  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
+            self_var,
+            context["class_name"],
+            [field_name],
+        )
+        # cleanup 可能通过 invoke 切换到正常后继块，不能覆盖原块的 unwind 边。
+        self._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
             opcode=Opcode.BR,
             lhs=MirOperand(kind="const", value=next_block.label),
         )
