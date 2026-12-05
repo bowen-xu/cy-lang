@@ -1241,8 +1241,6 @@ class ControlFlowLoweringMixin(MatchLoweringMixin):
         body_block = mf.new_block("while_body")
         merge_block = mf.new_block("while_merge")
 
-        self._loop_stack.append(self._loop_info(merge_block.label, cond_block.label))
-
         self._current_block.terminator = MirInstr(
             opcode=Opcode.BR,
             lhs=MirOperand(kind="const", value=cond_block.label),
@@ -1257,6 +1255,8 @@ class ControlFlowLoweringMixin(MatchLoweringMixin):
             rhs=MirOperand(kind="const", value=(body_block.label, merge_block.label)),
         )
 
+        # 条件中的临时值属于外围词法作用域，循环体跳转不能提前清理它们。
+        self._loop_stack.append(self._loop_info(merge_block.label, cond_block.label))
         self._current_block = body_block
         self._enter_scope()
         for s in stmt.body:
@@ -1280,9 +1280,6 @@ class ControlFlowLoweringMixin(MatchLoweringMixin):
         body_block = mf.new_block("while_body")
         merge_block = mf.new_block("while_merge")
 
-        loop_info = self._loop_info(merge_block.label, cond_block.label)
-        self._loop_stack.append(loop_info)
-
         self._current_block.terminator = MirInstr(
             opcode=Opcode.BR,
             lhs=MirOperand(kind="const", value=cond_block.label),
@@ -1296,6 +1293,8 @@ class ControlFlowLoweringMixin(MatchLoweringMixin):
                 lhs=MirOperand(kind="const", value=body_block.label),
             )
 
+        loop_info = self._loop_info(merge_block.label, cond_block.label)
+        self._loop_stack.append(loop_info)
         self._current_block = body_block
         self._enter_scope()
         for s in stmt.body:

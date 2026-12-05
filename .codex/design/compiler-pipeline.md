@@ -442,3 +442,5 @@ def main() -> int64:
 - 改 LLVM ABI/type mapping：看 `LLVMCodeGen._llvm_type_name()`、`_llvm_type()`、support `basic_types.hpp`。
 
 函数退出时的 cleanup 发射属于当前控制流路径，不得清空其他分支仍需使用的词法 cleanup 栈；已发射范围记录在后继基本块，以防离开作用域时重复清理。入口函数在局部清理后执行模块 finalizer 时，其正常和异常路径均不得再次清理这些局部值。
+
+`while` 条件求值产生的 scoped temporary 属于外围词法作用域；循环体的 break/continue 清理边界应在条件 lowering 后记录，既不能提前销毁条件临时值，也不能跳过循环体自己的局部资源。
