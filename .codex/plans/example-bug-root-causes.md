@@ -133,3 +133,7 @@
 普通 list、dict、set、tuple、array、variant 和 callable 的自赋值，以及嵌套 list 元素或 ref 目标与来源别名时，旧值被销毁后才复制右值，可能 abort 或读到已失效的闭包。隔离探针以独立 owned 暂存槽先获得右值，再清理目标并转移所有权，已通过多类型与嵌套别名最小例子；须统一所有赋值入口、递归复制、运行时状态及抛异常时的暂存清理后才能合入。切片路径已将右值 retained copy 提前，但嵌套元素的析构异常仍未进入外围 catch，异常路径也必须清理已准备的副本。
 
 已实现普通 owned 容器、tuple、array、variant 和 callable 的赋值暂存，覆盖局部变量以及字段、下标、引用存储；循环、来源别名与右侧异常均有回归。class value 的递归复制、自赋值及容器析构抛异常时的临时 owner 回滚仍需完成，不应移除其 zero-cost EH 保护。
+
+## 2026-12-05 容器元素引用与 class 字段 cleanup
+
+容器保存的 ref/vref 是借用，不能通过解包类型名调用目标 class 析构；该错误已修复并覆盖 list、dict、vref 及显式 delete。另一根因是容器/tuple/array 内 class 元素只调用用户 `__del__`，不会递归清理 class 字段；隔离的 wrapper 探针通过多个最小例子，但仍需统一 callable 字段 ABI、跨模块 class 生命周期、析构抛异常与部分字段清理后再启用 owned 字段。

@@ -11,7 +11,15 @@ from cyc.codegen.container_runtime_contracts import (
     ContainerIRValueLike,
     ir_value_type,
 )
-from cyc.hir.nodes import HirDictType, HirListType, HirType
+from cyc.hir.nodes import (
+    HirCrefType,
+    HirDictType,
+    HirListType,
+    HirRefType,
+    HirType,
+    HirUrefType,
+    HirVrefType,
+)
 from cyc.mir.callable_storage_abi import CallableStorageAbi
 
 __all__: list[str] = ["ContainerCleanupElementDestructorsMixin"]
@@ -196,6 +204,9 @@ class ContainerCleanupElementDestructorsMixin:
     ) -> ContainerIRFunctionLike | None:
         """返回当前或外部 module class value 的 destructor。"""
 
+        # 引用和 vref 只借用目标；类型名称解包不能转化为析构所有权。
+        if isinstance(hir_type, (HirRefType, HirCrefType, HirUrefType, HirVrefType)):
+            return None
         class_name = self._type_name(hir_type)
         if class_name is None:
             return None

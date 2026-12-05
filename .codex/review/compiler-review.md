@@ -5347,3 +5347,9 @@ Rabin–Karp、RLE、Huffman cost、凸包、Huffman tree 的 LLJIT/原生返回
 普通 list、dict、set、含资源 tuple/array/variant 和带环境 callable 的重新赋值，在旧目标 cleanup 后才复制来源；自赋值、`ref` 别名及嵌套元素因此访问已释放资源。MIR 在局部名称、字段/下标或引用覆盖前先通过已有 retain/move 规则把右值放入入口分配的临时 owner 槽；该槽在目标 cleanup 期间登记到 MIR 异常清理栈，写入成功后转移给目标；容器内部析构异常尚未完整接入该异常路径。字典元素写入已有 retain-before-destroy 路径，不重复包装。新增多类型自赋值、别名、循环、非别名复制和右侧抛异常回归；11 组 JIT/原生最小例子及 967 项集成测试、44 个子测试通过。class value 的递归 owned 字段复制仍不包含在该暂存支持中；容器内抛异常析构也仍需完善独立异常 cleanup。
 
 示例索引重新验证：98 个通过案例的 LLJIT 和原生返回值均正确，其余 22 个包括受限/语义待核实案例、两个排序示例和一个观察项，未计为通过。
+
+### 2026-12-05 容器中的借用引用不能析构目标
+
+容器元素 cleanup 的 class destructor 查询调用 `_type_name`，该辅助函数会解包 `ref[T]` 和 `vref[T]`，把借用引用误认成拥有的 class value。显式区分 ref、cref、uref 和 vref 后再查询 class destructor；不改变真实 class value 的析构。`list[ref[Item]]`、`dict[int64, ref[Item]]` 和 `list[vref[Item]]` 的 JIT 与原生回归确认退出容器不触发目标析构，显式 `del` 只析构一次；引用/vref/生命周期集成 274 项、6 个子测试及 cleanup 结构单元 10 项、20 个子测试通过。
+
+另发现容器、tuple 和 array 内的 class value cleanup 只调用 class 自己的 `__del__`，遗漏其 owned 字段；即使 class 没有自身析构，也可能有需清理的字段。隔离探针生成 class 字段递归清理 wrapper 后通过 list、dict、tuple 和 array 的最小复现，但字段异常传播和跨模块 ABI 尚需完成，不能凭此解除 class 容器字段的 EH 保护。
