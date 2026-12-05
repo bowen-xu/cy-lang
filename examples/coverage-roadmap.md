@@ -5,11 +5,11 @@
 ## 当前基线
 
 - 当前验证集：`examples/algorithms/`、`examples/data_structures/` 与 `examples/patterns/` 共 120 个示例。
-- 当前状态：66 个通过，53 个暴露编译器或运行时边界问题，1 个为无规范预期的观察项。
+- 当前状态：69 个通过，50 个暴露编译器或运行时边界问题，1 个为无规范预期的观察项。
 - 运行命令：`conda run -n cylang python -m cyc.main run <file.cy>`。
-- 当前 66 个通过示例均已验证原生 `build` 和可执行文件退出码；大于 255 的返回值按进程退出码低 8 位比较。
+- 当前 69 个通过示例均已验证原生 `build` 和可执行文件退出码；大于 255 的返回值按进程退出码低 8 位比较。
 
-清单中的具体算法、数据结构和模式均已有独立示例或观察程序。53 个失败/超时示例保留为实现问题或受控边界复现；迭代器修改语义和并发模型仍需语言设计，不能把当前观察当成稳定保证。后续复测与编译器修复不属于本轮示例实现。
+清单中的具体算法、数据结构和模式均已有独立示例或观察程序。50 个失败/超时示例保留为实现问题或受控边界复现；迭代器修改语义和并发模型仍需语言设计，不能把当前观察当成稳定保证。编译器修复及复测在独立的根因修复计划中持续记录。
 
 状态含义：
 
@@ -22,11 +22,11 @@
 
 ## P0：记录已有 bug，并在后续修复后重跑
 
-这些问题会影响后续大量算法示例。当前任务只保留原始复现、记录证据并继续独立示例；编译器修复由后续单独任务处理：
+这些问题会影响后续大量算法示例。保留原始复现并记录根因、修复状态和剩余工作：
 
 | 编号 | 复现示例 | 问题 | 处理要求 |
 | --- | --- | --- | --- |
-| BUG-ALG-001 | `examples/algorithms/gcd.cy` | 变量作除数的 `%` 在 LLJIT 执行时触发 Python 进程段错误 | 保留最小复现，检查 MIR/LLVM 的变量除法路径和零除数保护 |
+| BUG-ALG-001 | `examples/algorithms/gcd.cy`、`prime_factors.cy` | 已修复：参数重新赋值后读取旧入口值，可能使除数最终为零 | 参数读取改为消费当前局部存储；LLJIT 和原生程序分别返回 6、2237 |
 | BUG-ALG-002 | `examples/algorithms/binary_search.cy` | 列表参数、`len`、循环和动态下标组合误报 `Undefined generic class: xs` | 对比简单列表参数和同类控制流，修复语义分析诊断/类型解析 |
 | BUG-ALG-003 | 下方缩减的插入排序片段 | 原始 `insertion_sort.cy` 报 `Undefined generic class: xs`；缩减的循环下标写入程序运行时 abort | 检查 lvalue、容器写入、cleanup 和异常边界，并分别保留两种诊断 |
 | BUG-ALG-004 | `examples/algorithms/graph_bfs.cy` | `queue` 列表配合 `append`、`len` 和循环误报 `Undefined generic class: queue` | 与 BUG-ALG-002 合并分析，确认不是变量名专属问题 |
@@ -34,7 +34,7 @@
 | BUG-ALG-006 | `examples/algorithms/union_find.cy` | class 内部列表状态触发 `unsupported zero-cost exception boundary` | 检查 class method 的容器访问 effect 和 zero-cost EH contract |
 | BUG-ALG-007 | `examples/algorithms/lcs.cy` | 嵌套列表 DP 生成不满足 LLVM dominance 的 alloca/load/store | 检查循环 block 中局部变量地址的 placement 和 CFG 支配关系 |
 | BUG-ALG-008 | `examples/algorithms/edit_distance.cy` | 编辑距离的嵌套列表 DP 复现 `Instruction does not dominate all uses` | 与 BUG-ALG-007 合并修复局部地址和循环 CFG 生成 |
-| BUG-ALG-009 | `examples/algorithms/modular_power.cy` | 运行超过 46 秒仍占用 CPU；循环中重新赋值函数参数的简化例子 5 秒内不退出 | 对比等价局部变量循环，检查参数存储和循环回边；模运算仍需单独验证 |
+| BUG-ALG-009 | `examples/algorithms/modular_power.cy` | 已修复：循环读取重新赋值前的参数入口值，导致不退出 | 与 BUG-ALG-001 同根；LLJIT 和原生程序返回 24，参数循环回归测试通过 |
 | BUG-ALG-010 | `examples/algorithms/rabin_karp.cy`、`run_length_encoding.cy`、`huffman_cost.cy`、`convex_hull.cy` | `and`/`or` 的右侧在应短路时仍执行，导致越界 abort | 检查布尔表达式 lowering 的短路 CFG 与有副作用或 trap 的右操作数 |
 | BUG-ALG-011 | `examples/algorithms/radix_sort.cy` | 嵌套下标赋值 `output[counts[digit]]` 报 `not a generic class form or expression subscript` | 检查嵌套 subscript 的语义解析和赋值目标 lowering |
 | BUG-PAT-001 | `examples/patterns/factory.cy` | 互斥分支中不同 class 绑定同名局部变量时错误报告 `Cannot assign Square to Circle` | 修复分支 flow state 的类型合并或明确诊断限制 |
@@ -71,7 +71,7 @@ def main() -> int64:
 
 `insertion_sort.cy` 和 `quick_sort.cy` 当前还以值参数接收待排序列表；依照 Cy 值语义，后续要验证调用方原地排序时应使用显式引用。现阶段保留原文件作为编译器失败复现，不将它们计为可用排序示例。
 
-BUG-ALG-009 的独立最小复现如下；预期 `steps(10)` 返回 4，实际运行 5 秒未结束。同样的循环若把 `value = 10` 放在 `main` 的局部变量中，则返回 4。
+BUG-ALG-009 的独立最小复现如下；修复前 `steps(10)` 运行 5 秒未结束，修复后返回 4。同样的循环若把 `value = 10` 放在 `main` 的局部变量中，修复前也返回 4。
 
 ```cy
 def steps(value: int64) -> int64:
@@ -102,8 +102,8 @@ BUG-ALG-010 的独立最小复现：`text = "a"; index = 1; if index < len(text)
 | 可作为参考 | 计数排序 | `counting_sort.cy` 返回 11234；`counting_sort_edges.cy` 覆盖空输入和 0/最大值 |
 | 被 bug 阻塞 | 基数排序 | 已有 `radix_sort.cy`，等待 BUG-ALG-011 |
 | 可作为参考 | 线性查找 | 已有 `linear_search.cy` |
-| 被 bug 阻塞 | 模快速幂 | 已有 `modular_power.cy`，等待 BUG-ALG-009 |
-| 被 bug 阻塞 | 素因数分解 | 已有 `prime_factors.cy`，复现 BUG-ALG-001 的变量除数段错误 |
+| 可作为参考 | 模快速幂 | `modular_power.cy` 返回 24；BUG-ALG-009 已修复 |
+| 可作为参考 | 素因数分解 | `prime_factors.cy` 返回 2237；BUG-ALG-001 已修复 |
 
 ### P1：图算法
 

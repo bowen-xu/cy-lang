@@ -16,7 +16,7 @@
 
 | 文件 | 内容 | 当前状态 |
 | --- | --- | --- |
-| `algorithms/gcd.cy` | 欧几里得算法 | 发现编译器段错误，保留为 bug 复现 |
+| `algorithms/gcd.cy` | 欧几里得算法 | 通过，返回 6 |
 | `algorithms/binary_search.cy` | 有序列表二分查找 | 发现列表参数/循环组合诊断错误，保留为 bug 复现 |
 | `algorithms/insertion_sort.cy` | 原地插入排序 | 列表名称解析失败；缩减的下标写入例子触发 abort |
 | `algorithms/sieve.cy` | 埃拉托斯特尼筛法 | 通过，返回 10 |
@@ -46,8 +46,8 @@
 | `algorithms/bipartite.cy` | 二分图染色 | 发现队列列表路径诊断错误，保留为 bug 复现 |
 | `algorithms/merge_sort.cy` | 归并排序 | 通过，返回 12345 |
 | `algorithms/counting_sort.cy` | 计数排序 | 通过，返回 11234 |
-| `algorithms/modular_power.cy` | 模快速幂 | 运行超时，保留为 bug 复现 |
-| `algorithms/prime_factors.cy` | 素因数分解 | 变量除数路径触发段错误，保留为 bug 复现 |
+| `algorithms/modular_power.cy` | 模快速幂 | 通过，返回 24 |
+| `algorithms/prime_factors.cy` | 素因数分解 | 通过，返回 2237 |
 | `algorithms/kmp.cy` | KMP 字节串查找 | 通过，返回 10 |
 | `algorithms/rabin_karp.cy` | Rabin–Karp 字节串查找 | 布尔短路失效导致越界 abort，保留为 bug 复现 |
 | `algorithms/byte_palindrome.cy` | 字节回文检测 | 通过，返回 1 |

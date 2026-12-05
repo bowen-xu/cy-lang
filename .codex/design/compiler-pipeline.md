@@ -229,6 +229,9 @@ cyc/grounding/primitive_types.py
 primitive arithmetic / comparison 的 native body 不再由 C++ support header 提供，而是在 LLVM codegen 中通过 `cyc/codegen/inline_builtins.py` 生成 internal `alwaysinline` 函数。
 
 **MIR Lowering**
+
+函数形参若已分配局部存储，名称读取必须从当前绑定的存储加载，而不能直接复用函数入口 SSA 值；对形参的重新赋值应在后续读取中可见。只有名称仍直接绑定入口变量、没有物化存储时才读取入口值。引用、聚合和方法接收者继续遵循各自的存储与 ABI 规则。
+
 - `cyc/mir/ir.py`
 - `cyc/mir/lower.py`
 

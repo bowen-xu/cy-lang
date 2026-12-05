@@ -278,13 +278,13 @@ class ExpressionDispatchAndValueLoweringMixin(_ExpressionDispatchAndValueHost, A
             HirSetType,
             HirTupleType,
         )
-        if isinstance(
-            expr_storage_type, aggregate_value_types
-        ) or is_variant_family_type(expr_storage_type):
-            pass
-        else:
+        if not isinstance(expr_storage_type, aggregate_value_types) and not (
+            is_variant_family_type(expr_storage_type)
+        ):
+            # 参数入口 SSA 值仅在当前绑定仍是入口变量时可用；物化槽后必须读取槽，
+            # 否则赋值、分支合并和循环回边都会继续观察旧参数值。
             for param in self._current_func.params:
-                if param.name == f"%{expr.name}":
+                if param.name == f"%{expr.name}" and (alloc is None or alloc is param):
                     if expr.name in self._by_ref_capture_names:
                         break
                     return param, None
