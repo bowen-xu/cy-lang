@@ -109,6 +109,9 @@ class DeclarationBodyNameResolutionMixin(BodyNameResolutionMixinBase):
 
         for member in cls.members:
             if isinstance(member, HirFunction):
+                # owner 是符号身份，不能由后续阶段按方法名猜测。
+                if member.symbol_identity.owner_name is None:
+                    member.symbol_identity.owner_name = cls.name
                 self._register_function_binding(
                     class_scope,
                     member,

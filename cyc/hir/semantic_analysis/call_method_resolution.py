@@ -124,9 +124,9 @@ class CallMethodResolutionMixin(CallExpressionInferenceMixinBase):
             and method.is_interface_abi
             and method.is_ellipsis_body
         ):
-            owner_name = method.symbol_identity.owner_name or method_owner_type.name
+            # 调用诊断指向用户实际接收者；声明 owner 则用于符号身份。
             raise self._type_error_cls(
-                f"Interface method {owner_name}.{expr.callee.name} is signature-only "
+                f"Interface method {method_owner_type.name}.{expr.callee.name} is signature-only "
                 + "and has no direct implementation"
             )
         binds_receiver = self._method_binds_receiver(method)

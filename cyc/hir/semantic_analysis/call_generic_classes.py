@@ -269,6 +269,9 @@ class CallGenericClassResolutionMixin(CallExpressionInferenceMixinBase):
         )
         for member in cls.members:
             if isinstance(member, HirFunction):
+                # 不同泛型实例使用各自的类名编码方法符号。
+                if member.symbol_identity.owner_name == template.name:
+                    member.symbol_identity.owner_name = cls.name
                 source_name = member.source_name or member.name
                 class_scope.define(source_name, member)
                 _ = class_scope.add_definition(member)
