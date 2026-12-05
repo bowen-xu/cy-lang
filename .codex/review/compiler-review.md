@@ -5515,3 +5515,8 @@ def main() -> int64:
 核对 `class_assign.py`：局部声明、显式赋值和按值参数已有前端选择的 `class_assign_function`，但聚合中递归 class 复制缺少对应 resolved metadata。后续应在语义层确定复制方法及嵌套字段 ABI，MIR 按值边界处理 move、部分构造与异常回滚；不能由 codegen 单凭方法名选择 overload。具体验证矩阵与放开 EH 边界的前提见实现计划。
 
 补充多个动态 owner 的异常回归：后构造对象的析构写入 2 后抛异常，前一个对象仍析构写入 1，最终结果为 21；相关 3 项集成测试通过。
+
+
+### 2026-12-05 当前示例与待修探针复核
+
+在 `b59e50bf6` 上重新执行索引中未核对预期值的 22 个示例：18 个由 zero-cost EH/类值生命周期边界拒绝，`patterns/factory.cy` 仍报 `Cannot assign Square to Circle`；`algorithms/insertion_sort.cy`、`quick_sort.cy` 分别运行返回 52413、51423，仍待核对示例按值传参意图；迭代器观察项返回 203、语义未规定。另行执行 12 个待修探针，其中动态对象析构异常的外围局部 cleanup 已通过，其余 11 个仍失败。`03deb2da3` 提交后的 98 个标记通过示例在 LLJIT 和原生构建均通过；后续 MIR 修改后的动态派发相关三个示例也已复跑通过。全量单元测试在 `6d989bc41` 隔离快照运行，不能作为后续提交的全量通过证明。
