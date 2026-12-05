@@ -25,6 +25,7 @@ from cyc.codegen.container_runtime_contracts import (
     ir_value_type,
     optional_ir_pointer_pointee,
 )
+from cyc.codegen.target_layout import target_storage_size
 
 __all__: list[str] = ["CallCodegenClosureEnvironmentMixin"]
 
@@ -51,10 +52,10 @@ class CallCodegenClosureEnvironmentMixin:
         if not capture_types:
             return self._null(self._ptr_to(self._int8))
         env_type = self._closure_env_type(capture_types)
-        env_size = self._abi_sizeof(env_type)
+        env_size = target_storage_size(self, env_type)
         raw = self._call(
             self._get_global("cy_alloc"),
-            [self._const_i64(env_size), self._const_i64(8)],
+            [env_size, self._const_i64(8)],
             name="closure_env_raw",
         )
         env = self._bitcast(raw, self._ptr_to(env_type), name="closure_env")
