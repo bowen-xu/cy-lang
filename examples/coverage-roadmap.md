@@ -5,11 +5,11 @@
 ## 当前基线
 
 - 当前验证集：`examples/algorithms/`、`examples/data_structures/` 与 `examples/patterns/` 共 120 个示例。
-- 当前状态：91 个通过，27 个暴露编译器或运行时边界问题，1 个示例的值语义与原地排序预期不符，1 个为无规范预期的观察项。
+- 当前状态：93 个通过，25 个暴露编译器或运行时边界问题，1 个示例的值语义与原地排序预期不符，1 个为无规范预期的观察项。
 - 运行命令：`conda run -n cylang python -m cyc.main run <file.cy>`。
-- 当前 91 个通过示例均已验证原生 `build` 和可执行文件退出码；大于 255 的返回值按进程退出码低 8 位比较。
+- 当前 93 个通过示例均已验证原生 `build` 和可执行文件退出码；大于 255 的返回值按进程退出码低 8 位比较。
 
-清单中的具体算法、数据结构和模式均已有独立示例或观察程序。27 个失败/超时示例保留为实现问题或受控边界复现；迭代器修改语义和并发模型仍需语言设计，不能把当前观察当成稳定保证。编译器修复及复测在独立的根因修复计划中持续记录。
+清单中的具体算法、数据结构和模式均已有独立示例或观察程序。25 个失败/超时示例保留为实现问题或受控边界复现；迭代器修改语义和并发模型仍需语言设计，不能把当前观察当成稳定保证。编译器修复及复测在独立的根因修复计划中持续记录。
 
 状态含义：
 
@@ -41,7 +41,7 @@
 | BUG-PAT-002 | `examples/patterns/repository.cy` | class 中动态字典访问被拒绝为 `unsupported zero-cost exception boundary` | 明确 dict lookup 的异常 effect，并接入 zero-cost EH lowering |
 | BUG-PAT-003 | `examples/patterns/command.cy`、`command_replay.cy`、`transaction.cy` | 已修复：引用字段解引用被当成方法，且 class 对象写入曾落在临时副本上 | 结合字段类型解析调用，并保持解引用结果的原始地址；示例分别返回 10、15、100 |
 | BUG-PAT-004 | `examples/patterns/prototype.cy` | 返回包含 `list[int64]` 字段的 class value 被拒绝为 `unsupported_return_type` | 确认 class 返回的 zero-cost EH 支持边界和 copy/cleanup |
-| BUG-PAT-005 | `examples/patterns/factory_method.cy` | 将 class value 字段构造成 `vref[Product]` 生成无效 `insertvalue`，把对象值而不是指针写入 vref 对象槽 | 检查字段 lvalue 地址、vref 构造和 LLVM IR 验证 |
+| BUG-PAT-005 | `examples/patterns/factory_method.cy`、`abstract_factory.cy` | 已修复：class 子对象构造 vref 时使用了加载后的值，而不是可寻址对象地址 | 字段和容器元素借用实际地址；示例分别返回 42、12 |
 | BUG-PAT-006 | `examples/patterns/object_pool_lifecycle.cy` | 已修复：显式可空引用返回的 `None` 被误按无约束推断规则拒绝 | 按显式返回约束验证 `None`；对象池生命周期示例返回 1 |
 | BUG-DS-001 | `examples/data_structures/stack.cy`、`queue.cy`、`circular_queue.cy` | class 的列表状态访问被拒绝为 `unsupported_body_or_dynamic_abi_boundary` | 对照 BUG-ALG-006 检查容器字段方法和调用方的异常 effect |
 | BUG-DS-002 | `examples/data_structures/min_heap.cy` | 原下标 lowering 诊断未再出现，当前被 zero-cost EH 边界拒绝 | 继续核查 class 容器字段 effect 与 cleanup |
@@ -190,8 +190,8 @@ BUG-ALG-010 的独立最小复现：`text = "a"; index = 1; if index < len(text)
 ### 创建型
 
 - `可作为参考`：Singleton 已有 `singleton.cy`，共享实例并显式释放，返回 42。
-- `被 bug 阻塞`：Factory Method 已有 `factory_method.cy`，等待 BUG-PAT-005。
-- `被 bug 阻塞`：Abstract Factory 已有 `abstract_factory.cy`，复现 BUG-PAT-005。
+- `可作为参考`：Factory Method `factory_method.cy` 返回 42；BUG-PAT-005 已修复。
+- `可作为参考`：Abstract Factory `abstract_factory.cy` 返回 12；BUG-PAT-005 已修复。
 - `被 bug 阻塞`：Prototype 已有 `prototype.cy`，等待 BUG-PAT-004；仍需验证深浅拷贝边界。
 - `被 bug 阻塞`：Object Pool 的 `object_pool.cy` 等待 BUG-DS-001；资源析构 `object_pool_lifecycle.cy` 已返回 1，BUG-PAT-006 已修复。
 

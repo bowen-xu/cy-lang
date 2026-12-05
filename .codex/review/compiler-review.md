@@ -5263,3 +5263,7 @@ feature-import 与 ownership 门禁均通过；完整 unit 为 `4,607 passed / 2
 ### 2026-12-05 容器字段边界复核
 
 原 `min_heap.cy` 的下标 lowering 报错未再出现，目前与其他含列表字段 class 一样被 zero-cost EH 边界拒绝，示例索引已更新。分析发现 `_class_field_supports_zero_cost_fast_path` 明确拒绝普通 list/dict/set 字段；隔离探针若仅放宽此判断，栈和队列可运行，但含容器字段的 class 复制及析构程序结果错误，变体甚至段错误，说明不能简单移除边界。后续需先完成字段值复制、赋值、返回、析构和异常 cleanup 的系统契约，再验证允许的类型及调用 effect；不得启用旧 hidden-state fallback。
+
+### 2026-12-05 class 子对象的 vref 地址
+
+原 vref 构造只对名称保留 storage 地址，对字段等 class 子对象先加载值，导致将 aggregate 写入 vref 指针槽的无效 LLVM IR。按已解析 class 类型和统一 lvalue 能力借用字段或容器元素地址，保留普通表达式和 owned constructor 的原有生命周期路径。新增字段和列表元素动态写回回归；Factory Method、Abstract Factory LLJIT/原生分别返回 42、12。

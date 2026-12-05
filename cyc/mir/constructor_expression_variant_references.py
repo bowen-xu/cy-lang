@@ -153,7 +153,16 @@ class ConstructorVariantReferenceMixin(_ConstructorExpressionHostBase, ABC):
                     actual_type = actual_type.inner
                 return self._emit_vref_construct(expr, object_var, actual_type)
 
-        # 3. 其他表达式先正常 lowering，再用表达式的静态实际类型建立 witness。
+        # 3. class 子对象的 vref 必须借用实际地址，不能加载后复制为值。
+        actual_type = target_expr.resolved_type
+        if (
+            self._class_name_from_type(actual_type) is not None
+            and self._is_lowerable_lvalue_expr(target_expr)
+        ):
+            object_var = self._lower_lvalue_addr(target_expr)
+            return self._emit_vref_construct(expr, object_var, actual_type)
+
+        # 4. 其他表达式先正常 lowering，再用静态实际类型建立 witness。
         object_var, _ = self._lower_expr(target_expr)
         return self._emit_vref_construct(
             expr,
