@@ -2,6 +2,8 @@
 
 这些示例面向实际使用，按算法和设计模式拆分为可独立运行的 `.cy` 文件。每个程序都有 `main() -> int64`，可以直接执行：
 
+后续待补充的算法、数据结构和设计模式见 [示例覆盖待实现清单](coverage-roadmap.md)。
+
 ```bash
 ./cy run examples/algorithms/knapsack.cy
 ```
@@ -27,6 +29,12 @@
 | `algorithms/graph_bfs.cy` | 邻接矩阵 BFS | 发现 `queue` 列表路径诊断错误，保留为 bug 复现 |
 | `algorithms/linear_search.cy` | 线性查找 | 通过，返回 2 |
 | `algorithms/count_frequency.cy` | dict 频次统计 | 通过，返回 321 |
+| `algorithms/quick_sort.cy` | 原地快速排序 | 发现 LLVM codegen 的临时变量丢失，保留为 bug 复现 |
+| `algorithms/dfs.cy` | 递归深度优先搜索 | 通过，使用 `ref[list[bool]]` 共享 visited，返回 4 |
+| `algorithms/dijkstra.cy` | 邻接矩阵 Dijkstra | 通过，返回 4 |
+| `algorithms/topological_sort.cy` | Kahn 拓扑排序 | 发现队列列表路径诊断错误，保留为 bug 复现 |
+| `algorithms/union_find.cy` | 并查集 | 发现 class 列表状态触发 zero-cost EH 边界拒绝，保留为 bug 复现 |
+| `algorithms/lcs.cy` | 最长公共子序列 | 发现 LLVM IR dominance 错误，保留为 bug 复现 |
 
 ### 设计模式
 

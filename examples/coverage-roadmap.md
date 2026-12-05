@@ -1,0 +1,164 @@
+# Cy 示例覆盖待实现清单
+
+这份清单记录算法、数据结构、设计模式和工程模式的示例覆盖缺口。它只描述待补充的示例与验证工作，不改变 Cy 的语言语义，也不把示例失败通过改写源码来规避。
+
+## 当前基线
+
+- 当前验证集：`examples/algorithms/` 与 `examples/patterns/` 共 32 个示例。
+- 最近一次全量运行：22 个通过，10 个暴露编译器或运行时边界问题。
+- 运行命令：`conda run -n cylang python -m cyc.main run <file.cy>`。
+- 每个通过示例还应在合适阶段补充 `build` 路径验证；当前清单中的“通过”首先指 JIT 编译、链接和执行通过。
+
+状态含义：
+
+- `待新增`：尚未创建示例。
+- `待验证`：已有示例或草稿，但尚未完成目标验证。
+- `被 bug 阻塞`：示例写法符合当前文档，失败原因已经判断为编译器/运行时问题。
+- `可作为参考`：已有通过示例，但仍可补充边界输入或其他后端验证。
+
+## P0：先处理已有 bug，再扩大容器和控制流覆盖
+
+这些问题会影响后续大量算法示例，优先保留原始复现并修复编译器后重跑：
+
+| 编号 | 复现示例 | 问题 | 处理要求 |
+| --- | --- | --- | --- |
+| BUG-ALG-001 | `examples/algorithms/gcd.cy` | 变量作除数的 `%` 在 LLJIT 执行时触发 Python 进程段错误 | 保留最小复现，检查 MIR/LLVM 的变量除法路径和零除数保护 |
+| BUG-ALG-002 | `examples/algorithms/binary_search.cy` | 列表参数、`len`、循环和动态下标组合误报 `Undefined generic class: xs` | 对比简单列表参数和同类控制流，修复语义分析诊断/类型解析 |
+| BUG-ALG-003 | `examples/algorithms/insertion_sort.cy` | 列表下标写入触发编译器 abort | 检查 lvalue、容器写入、cleanup 和异常边界 |
+| BUG-ALG-004 | `examples/algorithms/graph_bfs.cy` | `queue` 列表配合 `append`、`len` 和循环误报 `Undefined generic class: queue` | 与 BUG-ALG-002 合并分析，确认不是变量名专属问题 |
+| BUG-ALG-005 | `examples/algorithms/quick_sort.cy` | 列表交换的 LLVM codegen 报 `Unknown variable during LLVM codegen: %temporary_addr` | 检查临时变量地址的 MIR/LLVM 映射和分支生命周期 |
+| BUG-ALG-006 | `examples/algorithms/union_find.cy` | class 内部列表状态触发 `unsupported zero-cost exception boundary` | 检查 class method 的容器访问 effect 和 zero-cost EH contract |
+| BUG-ALG-007 | `examples/algorithms/lcs.cy` | 嵌套列表 DP 生成不满足 LLVM dominance 的 alloca/load/store | 检查循环 block 中局部变量地址的 placement 和 CFG 支配关系 |
+| BUG-PAT-001 | `examples/patterns/factory.cy` | 互斥分支中不同 class 绑定同名局部变量时错误报告 `Cannot assign Square to Circle` | 修复分支 flow state 的类型合并或明确诊断限制 |
+| BUG-PAT-002 | `examples/patterns/repository.cy` | class 中动态字典访问被拒绝为 `unsupported zero-cost exception boundary` | 明确 dict lookup 的异常 effect，并接入 zero-cost EH lowering |
+
+修复后必须重新运行原示例，并补充负面测试，证明修复没有把异常、ownership 或容器 cleanup 推回旧 fallback。
+
+## 算法示例
+
+### P1：排序、查找和数值算法
+
+| 状态 | 示例 | 备注 |
+| --- | --- | --- |
+| 被 bug 阻塞 | 二分查找 | 已有 `binary_search.cy`，等待 BUG-ALG-002 |
+| 被 bug 阻塞 | 插入排序 | 已有 `insertion_sort.cy`，等待 BUG-ALG-003 |
+| 待新增 | 快速排序 | 递归分区、原地交换；应覆盖重复值和空列表 |
+| 待新增 | 归并排序 | 递归、临时列表、稳定性 |
+| 待新增 | 堆排序 | 堆下沉和原地排序 |
+| 待新增 | 计数排序 | 非负整数范围和计数数组 |
+| 待新增 | 基数排序 | 多轮稳定分配；若字符串/数组能力不足，记录语言限制 |
+| 可作为参考 | 线性查找 | 已有 `linear_search.cy` |
+| 待新增 | 模快速幂 | 大整数乘法、奇偶位分解 |
+| 待新增 | 素因数分解 | 与已有筛法结合 |
+
+### P1：图算法
+
+| 状态 | 示例 | 备注 |
+| --- | --- | --- |
+| 待新增 | DFS | 递归版和显式栈版 |
+| 待新增 | Dijkstra | 非负权图、优先队列或线性选择实现 |
+| 待新增 | Bellman-Ford | 负权边和负环诊断 |
+| 待新增 | 拓扑排序 | Kahn 算法和环检测 |
+| 待新增 | Prim 最小生成树 | 邻接矩阵版先行 |
+| 待新增 | Kruskal 最小生成树 | 需要并查集 |
+| 待新增 | 强连通分量 | Kosaraju 或 Tarjan |
+| 待新增 | 二分图判定 | BFS/DFS 染色 |
+| 被 bug 阻塞 | BFS | 已有 `graph_bfs.cy`，等待 BUG-ALG-004 |
+| 被 bug 阻塞 | Kahn 拓扑排序 | 已有 `topological_sort.cy`，同样等待 BUG-ALG-004 |
+| 可作为参考 | DFS | 已有 `dfs.cy`；递归共享状态必须使用 `ref[list[bool]]` |
+| 可作为参考 | Dijkstra | 已有 `dijkstra.cy` |
+| 可作为参考 | 全源最短路 | 已有 `floyd_warshall.cy` |
+
+### P1：动态规划、贪心与回溯
+
+| 状态 | 示例 | 备注 |
+| --- | --- | --- |
+| 待新增 | LCS 最长公共子序列 | 二维 DP 和结果长度 |
+| 待新增 | 编辑距离 | 字符串/字节访问能力验证 |
+| 待新增 | LIS 最长递增子序列 | O(n²) 版本先行 |
+| 待新增 | 矩阵链乘 | 区间 DP |
+| 待新增 | 钢条切割 | 一维 DP |
+| 可作为参考 | 0/1 背包 | 已有 `knapsack.cy` |
+| 可作为参考 | 硬币兑换 | 已有 `coin_change.cy` |
+| 待新增 | 活动选择/区间调度 | 排序后贪心 |
+| 待新增 | Huffman 编码 | 需要优先队列或等价选择结构 |
+| 待新增 | N 皇后 | 回溯、集合/位掩码 |
+| 待新增 | 子集和与排列生成 | 递归状态和容器复制 |
+| 待新增 | Sudoku 求解 | 作为大型回溯压力样例，可放到扩展批次 |
+
+### P2：字符串、几何和数据处理
+
+| 状态 | 示例 | 备注 |
+| --- | --- | --- |
+| 待新增 | KMP | 前缀函数和字符串访问 |
+| 待新增 | Rabin-Karp | 哈希与滑动窗口 |
+| 待新增 | Trie | 前缀树、节点 children 容器 |
+| 待新增 | 回文检测 | 字节、码点和 Unicode 边界 |
+| 待新增 | RLE/简单压缩 | 字符串构造和遍历 |
+| 待新增 | 线段相交 | 几何对象与方向判断 |
+| 待新增 | 凸包 | 单调链或 Graham 扫描 |
+
+## 数据结构示例
+
+这些示例既是算法实现，也是对 Cy value semantics、容器 ownership 和 cleanup 的验证：
+
+- `待新增`：栈、队列、双端队列、循环队列。
+- `待新增`：单向链表、双向链表、LRU 缓存。
+- `待新增`：二叉树遍历、BST、AVL 树、堆、优先队列。
+- `待新增`：并查集、Trie、邻接表图、稀疏矩阵。
+- `待新增`：不可变快照、copy-on-write 容器和迭代器失效边界。
+- `被 bug 影响`：动态字典封装 Repository，等待 BUG-PAT-002；独立 dict 频次统计已通过。
+
+每个可变数据结构至少需要验证：创建、复制、更新、删除、返回、异常路径和离开作用域后的 cleanup。
+
+## 设计模式示例
+
+当前已经覆盖 Strategy、Adapter、State、Template Method、Decorator、Visitor、Memento、Builder、Null Object、Repository 雏形、闭包工厂和 `vref` 动态派发。下面是仍待补齐的主流模式：
+
+### 创建型
+
+- `待新增`：真正的 Factory Method（通过基类/接口延迟创建）。
+- `被 bug 阻塞`：Abstract Factory；先等待 `factory.cy` 的分支类型合并问题确认。
+- `待新增`：Prototype（对象复制和深浅拷贝边界）。
+- `待新增`：Object Pool（资源复用、借出和归还）。
+
+### 结构型
+
+- `待新增`：Bridge。
+- `待新增`：Composite（树形对象组合）。
+- `待新增`：Facade。
+- `待新增`：Flyweight。
+- `待新增`：Proxy（访问控制、缓存或延迟创建）。
+- `待新增`：Decorator 的多层组合和异常传播边界；基础版本已有。
+
+### 行为型
+
+- `待新增`：Chain of Responsibility。
+- `待新增`：Command（命令对象、撤销和重放）。
+- `待新增`：Interpreter。
+- `待新增`：Iterator（自定义迭代器协议和失效边界）。
+- `待新增`：Mediator。
+- `待新增`：Observer/事件订阅。
+- `可作为参考`：State、Strategy、Template Method、Visitor、Memento 已有基础版本。
+
+## 工程模式示例
+
+这些不是 GoF 23 个模式的一部分，但更接近真实项目使用：
+
+- `待新增`：MVC 或 Model-View-Presenter 的最小内存实现。
+- `待新增`：依赖注入/构造注入。
+- `待新增`：事件总线和发布订阅。
+- `待新增`：Pipeline/责任链式数据处理。
+- `待新增`：缓存（LRU、TTL、失效策略）。
+- `被 bug 影响`：Repository 的完整 CRUD 和异常路径，等待 BUG-PAT-002。
+- `待新增`：事务式操作与 rollback。
+- `待新增`：生产者/消费者和并发语义；如果当前语言尚无线程/异步模型，应记录为语言能力缺口，而不是伪造示例。
+
+## 每个新增示例的完成标准
+
+1. 示例使用当前用户文档支持的写法，包含明确的 `main() -> int64` 和可复核结果。
+2. 至少通过一次 `conda run -n cylang python -m cyc.main run <file.cy>`。
+3. 适合时再通过 `./cy build <file.cy>` 和构建产物执行。
+4. 失败时保留最小自然写法，记录完整命令、错误输出和判断依据；不通过改写示例绕开编译器问题。
+5. 涉及容器、class、引用、variant、异常或动态派发时，同时检查 copy/destroy/assignment/return/cleanup 路径。
+6. 完成一批后同步更新本清单、[`examples/README.md`](README.md) 和 [`compiler-review.md`](../.codex/review/compiler-review.md)。
