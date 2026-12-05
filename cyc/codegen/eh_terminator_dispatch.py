@@ -38,8 +38,7 @@ class EHTerminatorDispatchMixin:
         if isinstance(terminator, MirAggregateFreeInvokeTerminator):
             host = cast(ContainerCleanupHost, cast(object, self))
             wrapper = host._aggregate_dtor_from_payload(terminator.payload)
-            slot = host._get_operand(MirOperand(kind="var", value=terminator.slot))
-            arg = self._coerce_value_to_type(slot, self._ptr_to(self._int8))
+            arg = host._aggregate_cleanup_address(MirOperand(kind="var", value=terminator.slot))
             _ = self._invoke(
                 wrapper,
                 [arg],

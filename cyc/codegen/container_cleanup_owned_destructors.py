@@ -17,8 +17,13 @@ from cyc.codegen.variant_codegen_contracts import tuple_child_cleanup_metadata
 from cyc.hir.nodes import HirArrayType, HirFuncType, HirListType, HirTupleType, HirType
 from cyc.hir.type_identity import storage_abi_type_key
 from cyc.mir.callable_storage_abi import CallableStorageAbi
-from cyc.mir.cleanup_models import ArrayCleanupPayload, TupleCleanupPayload
+from cyc.mir.cleanup_models import (
+    ArrayCleanupPayload,
+    TupleCleanupPayload,
+    VariantCleanupPayload,
+)
 from cyc.mir.eh import DEFAULT_EH_PERSONALITY
+from cyc.mir.ir import MirOperand
 from cyc.vref_abi import abi_identity_hash
 
 __all__: list[str] = ["ContainerCleanupOwnedDestructorsMixin"]
@@ -27,8 +32,20 @@ __all__: list[str] = ["ContainerCleanupOwnedDestructorsMixin"]
 class ContainerCleanupOwnedDestructorsMixin:
     """生成 callable、tuple、array 与 dict value 的 owned destructor。"""
 
+    def _aggregate_cleanup_address(
+        self: ContainerCleanupHost, operand: MirOperand
+    ) -> ContainerIRValueLike:
+        """将聚合 SSA 值物化为可销毁的槽，已有地址则直接复用。"""
+        value = self._get_operand(operand)
+        if not self._is_pointer_type(ir_value_type(value)):
+            slot = self._alloca(ir_value_type(value), name="aggregate_cleanup_value")
+            _ = self._store(value, slot)
+            value = slot
+        return self._coerce_value_to_type(value, self._ptr_to(self._int8))
+
     def _aggregate_dtor_from_payload(
-        self: ContainerCleanupHost, payload: TupleCleanupPayload | ArrayCleanupPayload
+        self: ContainerCleanupHost,
+        payload: TupleCleanupPayload | ArrayCleanupPayload | VariantCleanupPayload,
     ) -> ContainerIRFunctionLike:
         """按 MIR 聚合类型及 callable ABI 选择复用的析构函数。"""
         if "tuple_type" in payload:
@@ -46,8 +63,14 @@ class ContainerCleanupOwnedDestructorsMixin:
                     "tuple_elem_dict_value_callable_abis"
                 ],
             )
-        return self._array_owned_dtor_for_type(
-            payload["array_type"], callable_storage_abi=payload["callable_storage_abi"]
+        if "array_type" in payload:
+            return self._array_owned_dtor_for_type(
+                payload["array_type"],
+                callable_storage_abi=payload["callable_storage_abi"],
+            )
+        return self._dtor_wrapper_for_variant(
+            payload["variant_type"],
+            member_callable_storage_abis=payload["member_callable_storage_abis"],
         )
 
     def _callable_dtor_for_type(

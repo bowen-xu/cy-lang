@@ -21,10 +21,10 @@ __all__: list[str] = ["CleanupGuardedClassLoweringMixin"]
 class CleanupGuardedClassLoweringMixin:
     """维护 class 初始化 guard，并在 storage 覆盖前执行 cleanup。"""
 
-    def _new_initialized_cleanup_flag(
-        self: CleanupLoweringContext, variable_name: str
+    def _new_cleanup_owner_flag(
+        self: CleanupLoweringContext, variable_name: str, *, initialized: bool = True
     ) -> MirVar:
-        """为已初始化的 owner 创建跨控制流的运行时标记。"""
+        """创建跨控制流的 owner 初始化标记。"""
         function = required_current_function(self._current_func)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
         flag = function.new_var(f"{variable_name}_initialized")
         flag.type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
@@ -49,7 +49,8 @@ class CleanupGuardedClassLoweringMixin:
                 rhs=MirOperand(kind="var", value=flag),
             ),
         )
-        self._store_class_cleanup_initialized_flag(flag, True)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+        if initialized:
+            self._store_class_cleanup_initialized_flag(flag, True)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
         return flag
 
     def _register_initialized_class_cleanup(
@@ -58,7 +59,7 @@ class CleanupGuardedClassLoweringMixin:
         class_name: str,
     ) -> None:
         """为已构造的局部 class 建立跨控制流的初始化状态。"""
-        flag = self._new_initialized_cleanup_flag(variable_name)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+        flag = self._new_cleanup_owner_flag(variable_name)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
         self._cleanup_vars.append(  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
             CleanupEntry("class", variable_name, ClassCleanupMetadata(class_name, flag))
         )

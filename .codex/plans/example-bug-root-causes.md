@@ -177,3 +177,8 @@ variant 活动值为 tuple 或 array 时已复用递归聚合析构；容器内�
 ## 2026-12-05 收窄绑定 cleanup
 
 已修复 match 收窄后 cleanup 优先误选旧参数 SSA 的重复释放，改为优先查找物化 owner 槽；LLJIT 和原生回归通过。
+
+
+## 2026-12-05 局部 variant 异常 cleanup
+
+局部 variant 已接入 aggregate owner guard、异常出口与覆盖暂存；分支预分配在首次写入前保持未初始化，循环和异常分支各有回归。LLJIT、原生、相关集成及外部生命周期 gate 通过。仍待容器单个元素写入/删除、dict key/set runtime、class owned 字段及 scoped temporary 生命周期。

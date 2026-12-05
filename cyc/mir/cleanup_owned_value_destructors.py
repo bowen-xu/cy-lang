@@ -176,7 +176,7 @@ class CleanupOwnedValueDestructorLoweringMixin:
     def _emit_aggregate_destructor_for_addr(
         self: CleanupLoweringContext,
         allocation: MirVar,
-        payload: TupleCleanupPayload | ArrayCleanupPayload,
+        payload: TupleCleanupPayload | ArrayCleanupPayload | VariantCleanupPayload,
     ) -> None:
         """为可抛异常的聚合析构连接外围作用域 cleanup。"""
         current_function = required_current_function(self._current_func)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
@@ -348,6 +348,9 @@ class CleanupOwnedValueDestructorLoweringMixin:
                 for member in variant_type.members
             ),
         )
+        if self._owned_cleanup_may_unwind(variant_type):  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+            self._emit_aggregate_destructor_for_addr(address, payload)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+            return
         required_current_block(self._current_block).instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup ownership host contract
             MirInstr(
                 opcode=Opcode.VARIANT_DESTROY,

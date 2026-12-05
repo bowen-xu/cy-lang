@@ -16,6 +16,7 @@ from cyc.mir.cleanup_models import (
     ArrayCleanupPayload,
     ContainerFreePayload,
     TupleCleanupPayload,
+    VariantCleanupPayload,
 )
 from cyc.mir.ir import (
     MirBasicBlock,
@@ -161,7 +162,7 @@ class MirAggregateFreeInvokeTerminator(MirTerminator):
     """An aggregate cleanup with explicit normal and unwind edges."""
 
     slot: MirVar
-    payload: TupleCleanupPayload | ArrayCleanupPayload
+    payload: TupleCleanupPayload | ArrayCleanupPayload | VariantCleanupPayload
     normal_label: str
     unwind_label: str
 

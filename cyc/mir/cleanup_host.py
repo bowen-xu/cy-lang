@@ -23,6 +23,7 @@ from cyc.mir.cleanup_models import (
     CleanupLoopInfo,
     ContainerFreePayload,
     TupleCleanupPayload,
+    VariantCleanupPayload,
 )
 from cyc.mir.ir import MirBasicBlock, MirFunction, MirOperand, MirVar
 
@@ -74,12 +75,14 @@ if TYPE_CHECKING:
         )
         _external_dependency_value_type_names: set[str] = cast(set[str], object())
 
-        def _new_initialized_cleanup_flag(self, name: str) -> MirVar: ...
+        def _new_cleanup_owner_flag(self, name: str, *, initialized: bool = True) -> MirVar: ...
         def _owned_cleanup_may_unwind(
             self, typ: HirType, visiting: set[str] | None = None
         ) -> bool: ...
         def _emit_aggregate_destructor_for_addr(
-            self, allocation: MirVar, payload: TupleCleanupPayload | ArrayCleanupPayload
+            self,
+            allocation: MirVar,
+            payload: TupleCleanupPayload | ArrayCleanupPayload | VariantCleanupPayload,
         ) -> None: ...
         def _emit_guarded_aggregate_cleanup(
             self, entry: CleanupEntry, metadata: AggregateCleanupMetadata
@@ -306,6 +309,8 @@ if TYPE_CHECKING:
             self,
             _name: str,
             _value_type: HirType,
+            *,
+            initialized: bool = True,
         ) -> None:
             """登记 owned variant。"""
 

@@ -28,6 +28,7 @@ from cyc.mir.cleanup_contract import (
     ArrayCleanupPayload,
     CleanupContainerKind,
     TupleCleanupPayload,
+    VariantCleanupPayload,
 )
 from cyc.mir.ir import MirInstr, MirOperand, MirVar
 
@@ -59,8 +60,10 @@ class ContainerCleanupHost(Protocol):
         self, wrapper: ContainerIRFunctionLike,
         actions: list[tuple[ContainerIRFunctionLike, ContainerIRValueLike]],
     ) -> None: ...
+    def _aggregate_cleanup_address(self, operand: MirOperand) -> ContainerIRValueLike: ...
+    def _is_pointer_type(self, typ: object) -> bool: ...
     def _aggregate_dtor_from_payload(
-        self, payload: TupleCleanupPayload | ArrayCleanupPayload
+        self, payload: TupleCleanupPayload | ArrayCleanupPayload | VariantCleanupPayload
     ) -> ContainerIRFunctionLike: ...
     def _container_free_slot_wrapper(
         self, metadata: ContainerCleanupMetadata

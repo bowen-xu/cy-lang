@@ -84,7 +84,7 @@ def _with_reachable_cleanup(ir: str, function_ir: str) -> str:
     """包含目标函数实际调用的内部 owned cleanup，以核对递归生命周期。"""
 
     pattern = re.compile(
-        r'(?:call|invoke)\s+void\s+@"(__cy_(?:container_owner_dtor|list_dtor|dict_dtor|set_dtor|tuple_dtor|array_dtor|callable_clean_dtor)[^"]*)"'
+        r'(?:call|invoke)\s+void\s+@"(__cy_(?:container_owner_dtor|list_dtor|dict_dtor|set_dtor|tuple_dtor|array_dtor|dtor_variant|callable_clean_dtor)[^"]*)"'
     )
     pieces = [function_ir]
     visited: set[str] = set()

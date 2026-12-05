@@ -48,7 +48,7 @@ class OwnedAssignmentStagingHost(Protocol):
     def _register_owned_array(self, name: str, value_type: HirType | None) -> None: ...
     def _register_owned_tuple(self, name: str, value_type: HirType | None) -> None: ...
     def _register_owned_variant(
-        self, name: str, value_type: HirType | None
+        self, name: str, value_type: HirType | None, *, initialized: bool = True
     ) -> None: ...
     def _register_owned_callable(
         self, name: str, value_type: HirType | None
@@ -83,6 +83,12 @@ def replace_throwing_owned_value(
         kind = "tuple"
     elif isinstance(target_type, HirArrayType) and host._type_needs_cleanup(target_type):  # pyright: ignore[reportPrivateUsage]  # 窄赋值宿主
         kind = "array"
+    elif (
+        target_type is not None
+        and is_variant_family_type(target_type)
+        and host._variant_needs_cleanup(target_type)  # pyright: ignore[reportPrivateUsage]  # 窄赋值宿主
+    ):
+        kind = "variant"
     else:
         return None
     if not host._owned_cleanup_may_unwind(target_type):  # pyright: ignore[reportPrivateUsage]  # 赋值通过窄宿主契约协作

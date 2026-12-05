@@ -1218,7 +1218,7 @@ class ControlFlowLoweringMixin(MatchLoweringMixin):
                 MirInstr(opcode=Opcode.ALLOCA, dest=alloc_var)
             )
             self._var_map[decl.name] = alloc_var
-            self._register_owned_variant(decl.name, decl_type)
+            self._register_owned_variant(decl.name, decl_type, initialized=False)
 
     @override
     def _preallocate_type_object_union_locals(

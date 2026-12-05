@@ -35,6 +35,7 @@ from cyc.mir.cleanup_models import (
     ArrayCleanupPayload,
     ContainerFreePayload,
     TupleCleanupPayload,
+    VariantCleanupPayload,
 )
 from cyc.mir.constructor_cleanup_state import (
     ConstructorCleanupContext as _ConstructorCleanupContext,
@@ -501,7 +502,7 @@ if TYPE_CHECKING:
         ) -> None: ...
         def _owned_cleanup_may_unwind(self, typ: HirType) -> bool: ...
         def _emit_aggregate_destructor_for_addr(
-            self, allocation: MirVar, payload: TupleCleanupPayload | ArrayCleanupPayload
+            self, allocation: MirVar, payload: TupleCleanupPayload | ArrayCleanupPayload | VariantCleanupPayload
         ) -> None: ...
         def _emit_container_destructor_for_addr(
             self, allocation: MirVar, payload: ContainerFreePayload

@@ -31,12 +31,14 @@ __all__: list[str] = ["CleanupOwnershipRegistrationLoweringMixin"]
 
 def _register_guarded_aggregate_cleanup(
     host: FunctionLoweringHost,
-    kind: Literal["tuple", "array"],
+    kind: Literal["tuple", "array", "variant"],
     name: str,
     value_type: HirType,
+    *,
+    initialized: bool = True,
 ) -> None:
     """登记聚合，并在入口初始化其跨异常路径的运行时所有权标记。"""
-    flag = host._new_initialized_cleanup_flag(name)
+    flag = host._new_cleanup_owner_flag(name, initialized=initialized)
     host._cleanup_vars.append(
         CleanupEntry(kind, name, AggregateCleanupMetadata(value_type, flag))
     )
@@ -124,10 +126,19 @@ class CleanupOwnershipRegistrationLoweringMixin:
         self: FunctionLoweringHost,
         name: str,
         value_type: HirType | None,
+        *,
+        initialized: bool = True,
     ) -> None:
         canonical_type = self._canonical_type(value_type)
         if self._variant_needs_cleanup(canonical_type):
-            self._cleanup_vars.append(CleanupEntry("variant", name, canonical_type))
+            if canonical_type is not None and (
+                not initialized or self._owned_cleanup_may_unwind(canonical_type)
+            ):
+                _register_guarded_aggregate_cleanup(
+                    self, "variant", name, canonical_type, initialized=initialized
+                )
+            else:
+                self._cleanup_vars.append(CleanupEntry("variant", name, canonical_type))
 
     def _register_owned_tuple(
         self: FunctionLoweringHost,
