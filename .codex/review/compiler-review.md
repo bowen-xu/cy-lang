@@ -5781,3 +5781,7 @@ HIR 已解析 `generic_type_object_type`，但 TypeFlow adapter 先把同名调�
 完整 lljit/cylang 环境的隔离候选完整 unit 通过 4665 项、2188 个子测试，1 条既有 collection warning；最终补丁和测试快照的 26 个文件逐字节一致，期间仅发生无语义格式整理与测试函数重命名。全新快照的词法绑定端到端 11 项、152 个子测试，scope/container 366 项，TypeFlow 定向 16 项、98 个子测试，bridge/apply 39 项通过；99 个有期望值的示例在 LLJIT 和 native 均通过，另有 21 个未核对。独立审查覆盖同模板不同类型实例、同名 class/method 泛型、局部 alias 和三轮重解析，未发现已测案例新增 audit 错误放行。
 
 缺失类型作用域或 lookup 无结果时仍沿用原有按名回退，尚未证明不存在碰撞；循环导入、跨模块泛型实例及缓存跨源码版本失效、定义域默认表达式的绑定和副作用、动态关键字参数与泛型变参仍需独立修复，不能据此宣称泛型绑定全面完成。
+
+### 2026-12-06 泛型词法绑定修复后的综合 gate
+
+与 `b3e515273` 编译器代码一致的完整 lljit/cylang 隔离快照执行 `tools.compiler_runtime_optimization_gate`：callable storage ABI、析构策略、外部生命周期和 primitive support 通过，Fibonacci Cy/C++ 最佳耗时比为 0.975；整体仍因异常 ABI 扫描 204 个源文件中 18 个编译错误而失败。逐文件与 `b5144fa7c` 的示例审计比较，18 个错误集合完全相同，没有新增或减少。主树 `python -m compileall -q cyc typeflow tools` 通过；综合 gate 结果不代表已有 class owned-field、构造失败状态及动态作用域生命周期问题已解决。
