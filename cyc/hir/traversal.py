@@ -5,17 +5,23 @@ from __future__ import annotations
 from collections.abc import Iterable, Iterator
 
 from cyc.hir.nodes import (
+    HirArrayConsExpr,
     HirAssign,
     HirAttr,
     HirBinOp,
     HirCall,
     HirClass,
+    HirCrefExpr,
     HirCrefLoadExpr,
+    HirDel,
     HirDictLiteral,
     HirExprStmt,
     HirFor,
     HirFunction,
+    HirGenericClassConsExpr,
+    HirHasattr,
     HirIf,
+    HirIsinstance,
     HirKwStarArg,
     HirListLiteral,
     HirMatch,
@@ -23,13 +29,16 @@ from cyc.hir.nodes import (
     HirNewExpr,
     HirNode,
     HirRaise,
+    HirRefExpr,
     HirReturn,
     HirSetLiteral,
+    HirSlice,
     HirStarArg,
     HirSubscript,
     HirTernary,
     HirTry,
     HirTupleLiteral,
+    HirTypeExpr,
     HirUnaryOp,
     HirUnsafeCastExpr,
     HirVarDecl,
@@ -62,6 +71,10 @@ def walk_hir_children(node: HirNode) -> Iterator[HirNode]:
 
 def direct_hir_children(node: HirNode) -> list[HirNode]:
     """返回常见表达式或语句节点的直接 HIR 子节点。"""
+    if isinstance(node, HirArrayConsExpr):
+        return list(node.elements)
+    if isinstance(node, HirGenericClassConsExpr):
+        return [*node.args, *node.kwargs.values(), *node.kw_unpack_args]
     if isinstance(node, HirCall):
         return [node.callee, *node.args, *node.kwargs.values(), *node.kw_unpack_args]
     if isinstance(node, HirNewExpr):
@@ -80,6 +93,8 @@ def direct_hir_children(node: HirNode) -> list[HirNode]:
         return [node.value] if node.value else []
     if isinstance(node, HirExprStmt):
         return [node.expr]
+    if isinstance(node, HirDel):
+        return [node.target]
     if isinstance(node, HirVarDecl):
         return [node.initializer] if node.initializer else []
     if isinstance(node, HirAssign):
@@ -125,8 +140,20 @@ def direct_hir_children(node: HirNode) -> list[HirNode]:
         return [node.obj]
     if isinstance(node, HirSubscript):
         return [node.obj, node.index]
+    if isinstance(node, HirSlice):
+        return [
+            child for child in (node.start, node.stop, node.step) if child is not None
+        ]
+    if isinstance(node, HirIsinstance):
+        return [node.expr]
+    if isinstance(node, HirHasattr):
+        return [node.obj]
+    if isinstance(node, HirTypeExpr):
+        return [node.expr]
     if isinstance(node, HirVariantConsExpr):
         return [node.value]
+    if isinstance(node, (HirRefExpr, HirCrefExpr)):
+        return [node.target]
     if isinstance(node, HirCrefLoadExpr):
         return [node.source]
     if isinstance(node, HirUnsafeCastExpr):
