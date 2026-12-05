@@ -5513,3 +5513,5 @@ def main() -> int64:
 ### 2026-12-05 class 递归复制的阶段边界
 
 核对 `class_assign.py`：局部声明、显式赋值和按值参数已有前端选择的 `class_assign_function`，但聚合中递归 class 复制缺少对应 resolved metadata。后续应在语义层确定复制方法及嵌套字段 ABI，MIR 按值边界处理 move、部分构造与异常回滚；不能由 codegen 单凭方法名选择 overload。具体验证矩阵与放开 EH 边界的前提见实现计划。
+
+补充多个动态 owner 的异常回归：后构造对象的析构写入 2 后抛异常，前一个对象仍析构写入 1，最终结果为 21；相关 3 项集成测试通过。

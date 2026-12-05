@@ -17,6 +17,47 @@ from tests.integration.ref_model_helpers import compile_source
 class OwnedVrefCleanupUnwindIntegrationTests(unittest.TestCase):
     """动态析构失败仍须清理前序 owner 并传播异常。"""
 
+    def test_destructor_exception_cleans_previous_dynamic_owner(self) -> None:
+        _, ir = compile_source("""
+            destroyed: int64 = 0
+            class Speaker:
+                @interface
+                def speak(self) -> int64: ...
+            class First:
+                def __init__(self):
+                    pass
+                def __del__(self):
+                    global destroyed
+                    destroyed = destroyed * 10 + 1
+                def speak(self) -> int64:
+                    return 1
+            class Last:
+                def __init__(self):
+                    pass
+                def __del__(self):
+                    global destroyed
+                    destroyed = destroyed * 10 + 2
+                    raise ValueError("drop")
+                def speak(self) -> int64:
+                    return 2
+            def exercise():
+                first_type: type[Speaker] = First
+                last_type: type[Speaker] = Last
+                first = vref[Speaker](first_type())
+                last = vref[Speaker](last_type())
+            def main() -> int64:
+                try:
+                    exercise()
+                except ValueError:
+                    return destroyed
+                return 0
+        """)
+        result = run_linked_main_result_isolated(
+            ir, module_name="owned_vref_multiple_cleanup"
+        )
+        self.assertFalse(result.stderr, result.stderr)
+        self.assertEqual(result.returncode, 21)
+
     def test_destructor_exception_reaches_enclosing_local_handler(self) -> None:
         _, ir = compile_source("""
             destroyed: int64 = 0
