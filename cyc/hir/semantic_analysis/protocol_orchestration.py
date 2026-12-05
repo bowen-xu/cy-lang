@@ -220,9 +220,9 @@ class ProtocolInferenceHost(Protocol):
         """替换类型中的 generic 参数。"""
         ...
 
-    def protocol_inference_substitute_type_object_exprs(
-        self, node: HirStatement, type_args: dict[str, HirType]
-    ) -> HirStatement:
+    def protocol_inference_substitute_type_object_exprs[
+        NodeT: (HirExpression, HirStatement)
+    ](self, node: NodeT, type_args: dict[str, HirType]) -> NodeT:
         """替换语句中的 type-object 表达式。"""
         ...
 
@@ -436,9 +436,9 @@ class ProtocolInferenceAnalyzer(ProtocolInferenceMixin):
         return self._host.protocol_inference_substitute_type_args(typ, type_args)
 
     @override
-    def _substitute_type_object_exprs(
-        self, node: HirStatement, type_args: dict[str, HirType]
-    ) -> HirStatement:
+    def _substitute_type_object_exprs[NodeT: (HirExpression, HirStatement)](
+        self, node: NodeT, type_args: dict[str, HirType]
+    ) -> NodeT:
         return self._host.protocol_inference_substitute_type_object_exprs(
             node, type_args
         )

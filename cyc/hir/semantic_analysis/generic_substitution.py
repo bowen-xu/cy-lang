@@ -15,6 +15,10 @@ from cyc.hir.expression_nodes import (
     HirCrefLoadExpr,
     HirDictLiteral,
     HirExpression,
+    HirGenericClassConsExpr,
+    HirGenericClassTypeObjectExpr,
+    HirHasattr,
+    HirIsinstance,
     HirKwStarArg,
     HirListLiteral,
     HirNameRef,
@@ -26,6 +30,7 @@ from cyc.hir.expression_nodes import (
     HirSubscript,
     HirTernary,
     HirTupleLiteral,
+    HirTypeExpr,
     HirUnaryOp,
     HirUnsafeCastExpr,
     HirVariantConsExpr,
@@ -238,6 +243,10 @@ class GenericSubstitutionMixin(GenericCallInferenceMixinBase):
             else None
         )
         for param in instance.params:
+            if param.default is not None:
+                param.default = self._substitute_type_object_exprs(
+                    param.default, type_args
+                )
             if param.type_annotation is not None:
                 param.type_annotation = self._substitute_type_args(
                     param.type_annotation, type_args
@@ -329,6 +338,55 @@ class GenericSubstitutionMixin(GenericCallInferenceMixinBase):
         node: _TransformNodeT,
         type_args: dict[str, HirType],
     ) -> _TransformNodeT | None:
+        if isinstance(node, HirGenericClassConsExpr):
+            node.type_args = [
+                self._substitute_type_args(typ, type_args) for typ in node.type_args
+            ]
+            node.args = [
+                self._substitute_type_object_exprs(arg, type_args) for arg in node.args
+            ]
+            node.kwargs = {
+                name: self._substitute_type_object_exprs(arg, type_args)
+                for name, arg in node.kwargs.items()
+            }
+            unpack_args: list[HirKwStarArg] = []
+            for arg in node.kw_unpack_args:
+                rewritten_arg = self._substitute_type_object_exprs(arg, type_args)
+                if not isinstance(rewritten_arg, HirKwStarArg):
+                    raise TypeError(
+                        "generic substitution must preserve ** argument nodes"
+                    )
+                unpack_args.append(rewritten_arg)
+            node.kw_unpack_args = unpack_args
+            if node.resolved_call is not None:
+                node.resolved_call = self._substitute_type_object_exprs(
+                    node.resolved_call, type_args
+                )
+            return node
+        if isinstance(node, HirGenericClassTypeObjectExpr):
+            node.type_args = [
+                self._substitute_type_args(typ, type_args) for typ in node.type_args
+            ]
+            if node.subscript_fallback is not None:
+                fallback = self._substitute_type_object_exprs(
+                    node.subscript_fallback, type_args
+                )
+                if not isinstance(fallback, HirSubscript):
+                    raise TypeError(
+                        "generic substitution must preserve subscript fallback"
+                    )
+                node.subscript_fallback = fallback
+            return node
+        if isinstance(node, HirIsinstance):
+            node.expr = self._substitute_type_object_exprs(node.expr, type_args)
+            node.type = self._substitute_type_args(node.type, type_args)
+            return node
+        if isinstance(node, HirHasattr):
+            node.obj = self._substitute_type_object_exprs(node.obj, type_args)
+            return node
+        if isinstance(node, HirTypeExpr):
+            node.expr = self._substitute_type_object_exprs(node.expr, type_args)
+            return node
         if isinstance(node, HirCall):
             node.callee = self._substitute_type_object_exprs(node.callee, type_args)
             node.args = [
@@ -431,6 +489,8 @@ class GenericSubstitutionMixin(GenericCallInferenceMixinBase):
             return node
         if isinstance(node, HirArrayConsExpr):
             node.element_type = self._substitute_type_args(node.element_type, type_args)
+            if isinstance(node.size, (HirExpression, HirStatement)):
+                node.size = self._substitute_type_object_exprs(node.size, type_args)
             node.elements = [
                 self._substitute_type_object_exprs(element, type_args)
                 for element in node.elements

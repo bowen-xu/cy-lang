@@ -6,7 +6,10 @@ from cyc.hir.nodes import (
     HirCall,
     HirExprStmt,
     HirFunction,
+    HirGenericClassConsExpr,
+    HirGenericClassTypeObjectExpr,
     HirGenericParam,
+    HirKwStarArg,
     HirLiteral,
     HirModule,
     HirNameRef,
@@ -60,6 +63,113 @@ class MonomorphizerInstanceTests(unittest.TestCase):
         self.assertIs(second_call.resolved_func, instances[0])
         self.assertEqual(first_call.callee.name, "identity_int64")
         self.assertEqual(second_call.callee.name, "identity_int64")
+
+    def test_generic_instance_substitutes_defaults_without_mutating_template(
+        self,
+    ) -> None:
+        default = HirCall(callee=HirNameRef("T"), args=[])
+        template = HirFunction(
+            "zero",
+            generic_params=[HirGenericParam("T")],
+            params=[
+                HirParam("seed", type_annotation=HirUnresolvedType("T")),
+                HirParam(
+                    "value", type_annotation=HirUnresolvedType("T"), default=default
+                ),
+            ],
+            return_type=HirUnresolvedType("T"),
+            body=[HirReturn(HirNameRef("value"))],
+            is_template=True,
+        )
+        first = _call(template, HirLiteral(3, "int"))
+        second = _call(template, HirLiteral(4, "int"))
+        caller = HirFunction("main", body=[HirExprStmt(first), HirExprStmt(second)])
+        module = HirModule("generic", declarations=[template, caller])
+
+        _ = Monomorphizer().process(module)
+
+        instance = first.resolved_func
+        self.assertIs(instance, second.resolved_func)
+        self.assertIsInstance(instance, HirFunction)
+        assert isinstance(instance, HirFunction)
+        concrete_default = instance.params[1].default
+        self.assertIsInstance(concrete_default, HirCall)
+        assert isinstance(concrete_default, HirCall)
+        self.assertIsInstance(concrete_default.callee, HirNameRef)
+        assert isinstance(concrete_default.callee, HirNameRef)
+        self.assertEqual(concrete_default.callee.generic_type_object_type, INT64)
+        self.assertIs(template.params[1].default, default)
+        self.assertIsInstance(default.callee, HirNameRef)
+        assert isinstance(default.callee, HirNameRef)
+        self.assertIsNone(default.callee.generic_type_object_type)
+
+    def test_generic_default_traverses_constructed_type_and_unpack(self) -> None:
+        default = HirGenericClassConsExpr(
+            class_name="Box",
+            type_args=[HirUnresolvedType("T")],
+            args=[HirCall(callee=HirNameRef("T"), args=[])],
+            kw_unpack_args=[HirKwStarArg(value=HirNameRef("settings"))],
+        )
+        template = HirFunction(
+            "wrap",
+            generic_params=[HirGenericParam("T")],
+            params=[
+                HirParam("seed", type_annotation=HirUnresolvedType("T")),
+                HirParam("value", default=default),
+            ],
+            is_template=True,
+        )
+        call = _call(template, HirLiteral(3, "int"))
+        module = HirModule(
+            "generic",
+            declarations=[template, HirFunction("main", body=[HirExprStmt(call)])],
+        )
+        _ = Monomorphizer().process(module)
+        instance = call.resolved_func
+        assert isinstance(instance, HirFunction)
+        concrete = instance.params[1].default
+        self.assertIsInstance(concrete, HirGenericClassConsExpr)
+        assert isinstance(concrete, HirGenericClassConsExpr)
+        self.assertEqual(concrete.type_args, [INT64])
+        self.assertIsInstance(concrete.args[0], HirCall)
+        assert isinstance(concrete.args[0], HirCall)
+        self.assertIsInstance(concrete.args[0].callee, HirNameRef)
+        assert isinstance(concrete.args[0].callee, HirNameRef)
+        self.assertEqual(concrete.args[0].callee.generic_type_object_type, INT64)
+        self.assertIsInstance(concrete.kw_unpack_args[0], HirKwStarArg)
+        self.assertIsInstance(default.type_args[0], HirUnresolvedType)
+        self.assertIsInstance(default.args[0], HirCall)
+        assert isinstance(default.args[0], HirCall)
+        self.assertIsInstance(default.args[0].callee, HirNameRef)
+        assert isinstance(default.args[0].callee, HirNameRef)
+        self.assertIsNone(default.args[0].callee.generic_type_object_type)
+
+    def test_generic_default_substitutes_type_object_arguments(self) -> None:
+        default = HirGenericClassTypeObjectExpr(
+            class_name="Box", type_args=[HirUnresolvedType("T")]
+        )
+        template = HirFunction(
+            "type_for",
+            generic_params=[HirGenericParam("T")],
+            params=[
+                HirParam("seed", type_annotation=HirUnresolvedType("T")),
+                HirParam("value", default=default),
+            ],
+            is_template=True,
+        )
+        call = _call(template, HirLiteral(3, "int"))
+        module = HirModule(
+            "generic",
+            declarations=[template, HirFunction("main", body=[HirExprStmt(call)])],
+        )
+        _ = Monomorphizer().process(module)
+        instance = call.resolved_func
+        assert isinstance(instance, HirFunction)
+        concrete = instance.params[1].default
+        self.assertIsInstance(concrete, HirGenericClassTypeObjectExpr)
+        assert isinstance(concrete, HirGenericClassTypeObjectExpr)
+        self.assertEqual(concrete.type_args, [INT64])
+        self.assertIsInstance(default.type_args[0], HirUnresolvedType)
 
     def test_reuses_one_varargs_instance_and_consumes_keywords(self) -> None:
         template = HirFunction(

@@ -206,6 +206,10 @@ class ProtocolClassSpecializationMixin(ProtocolInferenceMixinBase):
                 associated_bindings=associated_bindings,
             )
         for param in instance.params:
+            if type_args and param.default is not None:
+                param.default = self._substitute_type_object_exprs(
+                    param.default, type_args
+                )
             if type_args and param.type_annotation is not None:
                 param.type_annotation = self._substitute_type_args(
                     param.type_annotation, type_args

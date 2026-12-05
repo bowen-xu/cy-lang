@@ -337,6 +337,10 @@ class CallGenericClassResolutionMixin(CallExpressionInferenceMixinBase):
         if isinstance(node, HirFunction):
             node.generic_params = []
             for param in node.params:
+                if param.default is not None:
+                    param.default = self._substitute_type_object_exprs(
+                        param.default, type_args
+                    )
                 if param.type_annotation is not None:
                     param.type_annotation = self._substitute_type_args(
                         param.type_annotation, type_args

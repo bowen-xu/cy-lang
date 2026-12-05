@@ -1279,9 +1279,9 @@ class TypeInferrer(
 
         return self._substitute_type_args(typ, type_args)
 
-    def protocol_inference_substitute_type_object_exprs(
-        self, node: HirStatement, type_args: dict[str, HirType]
-    ) -> HirStatement:
+    def protocol_inference_substitute_type_object_exprs[
+        NodeT: (HirExpression, HirStatement)
+    ](self, node: NodeT, type_args: dict[str, HirType]) -> NodeT:
         """为 protocol inference 替换 type-object 表达式。"""
 
         return self._substitute_type_object_exprs(node, type_args)

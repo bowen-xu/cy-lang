@@ -1,7 +1,8 @@
 """模板函数与静态 varargs 的按需单态化。"""
 
 import copy
-from typing import overload
+from collections.abc import Callable
+from typing import final, overload, override
 
 from cyc.hir.function_specialization import FunctionSpecializationKind
 from cyc.hir.nodes import (
@@ -48,6 +49,7 @@ from cyc.hir.nodes import (
     HirVrefType,
     PrimitiveKind,
 )
+from cyc.hir.semantic_analysis.generic_substitution import GenericSubstitutionMixin
 from cyc.hir.symbol_identity import FunctionCapability, FunctionInstanceKind
 from cyc.hir.traversal import walk_hir
 from cyc.hir.type_identity import semantic_type_spelling
@@ -72,6 +74,28 @@ def _named_declarations(module: HirModule) -> set[str]:
         for declaration in module.declarations
         if isinstance(declaration, named_types)
     }
+
+
+@final
+class _PostInferenceTypeObjectSubstitution(GenericSubstitutionMixin):
+    """复用语义阶段的语法替换规则，不引入另一套表达式遍历。"""
+
+    def __init__(
+        self, substitute_type: Callable[[HirType, dict[str, HirType]], HirType]
+    ) -> None:
+        self._substitute_type = substitute_type
+
+    @override
+    def _substitute_type_args(
+        self, typ: HirType, type_args: dict[str, HirType]
+    ) -> HirType:
+        return self._substitute_type(typ, type_args)
+
+    def substitute[NodeT: (HirExpression, HirStatement)](
+        self, node: NodeT, type_args: dict[str, HirType]
+    ) -> NodeT:
+        """在后置实例中替换语法表达式及其类型。"""
+        return self._substitute_type_object_exprs(node, type_args)
 
 
 class Monomorphizer:
@@ -181,11 +205,17 @@ class Monomorphizer:
             if instance.return_type is not None
             else None
         )
+        substituter = _PostInferenceTypeObjectSubstitution(self._substitute_type_args)
         for param in instance.params:
             if param.type_annotation is not None:
                 param.type_annotation = self._substitute_type_args(
                     param.type_annotation, type_args
                 )
+            if param.default is not None:
+                param.default = substituter.substitute(param.default, type_args)
+        instance.body = [
+            substituter.substitute(stmt, type_args) for stmt in instance.body
+        ]
         self._instances[key] = instance
         return instance
 
