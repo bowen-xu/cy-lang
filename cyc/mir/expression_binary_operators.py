@@ -59,6 +59,9 @@ class ExpressionBinaryAndOperatorCallLoweringMixin(
         if expr.resolved_operator_function is not None:
             return self._lower_operator_call_expr(expr)
 
+        if expr.op in ("and", "or"):
+            return self._lower_short_circuit_expr(expr)
+
         mf = self._current_func
         lv, _ = self._lower_expr(expr.left)
         rv, _ = self._lower_expr(expr.right)
@@ -190,6 +193,76 @@ class ExpressionBinaryAndOperatorCallLoweringMixin(
             )
         )
         return v, expr.resolved_type
+
+    @override
+    def _lower_short_circuit_expr(self, expr: HirBinOp) -> ExpressionLoweringResult:
+        """按左操作数决定右操作数是否参与求值。"""
+
+        function = self._current_func
+        left, _ = self._lower_expr(expr.left)
+        condition = self._ensure_i1(left)
+        result_slot = function.new_var("logical_result_slot")
+        result_slot.type = expr.resolved_type
+        entry = function.entry_block or self._current_block
+        allocation_index = 0
+        while allocation_index < len(entry.instructions):
+            instruction = entry.instructions[allocation_index]
+            if not isinstance(instruction, MirInstr) or instruction.opcode != Opcode.ALLOCA:
+                break
+            allocation_index += 1
+        entry.instructions.insert(
+            allocation_index, MirInstr(opcode=Opcode.ALLOCA, dest=result_slot)
+        )
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.STORE,
+                lhs=MirOperand(kind="var", value=condition),
+                rhs=MirOperand(kind="var", value=result_slot),
+            )
+        )
+        right_block = function.new_block("logical_rhs")
+        merge_block = function.new_block("logical_merge")
+        targets = (
+            (right_block.label, merge_block.label)
+            if expr.op == "and"
+            else (merge_block.label, right_block.label)
+        )
+        self._current_block.terminator = MirInstr(
+            opcode=Opcode.BR_COND,
+            lhs=MirOperand(kind="var", value=condition),
+            rhs=MirOperand(kind="const", value=targets),
+        )
+        self._set_current_block(right_block)
+        cleanup_count = len(self._cleanup_vars)
+        right, _ = self._lower_expr(expr.right)
+        if self._cleanup_range_has_effect(cleanup_count, len(self._cleanup_vars)):
+            raise NotImplementedError(
+                "short-circuit operand with scope-owned temporaries requires "
+                + "conditional lifetime tracking"
+            )
+        right_condition = self._ensure_i1(right)
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.STORE,
+                lhs=MirOperand(kind="var", value=right_condition),
+                rhs=MirOperand(kind="var", value=result_slot),
+            )
+        )
+        self._current_block.terminator = MirInstr(
+            opcode=Opcode.BR,
+            lhs=MirOperand(kind="const", value=merge_block.label),
+        )
+        self._set_current_block(merge_block)
+        result = function.new_var("logical_result")
+        result.type = expr.resolved_type
+        self._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.LOAD,
+                dest=result,
+                lhs=MirOperand(kind="var", value=result_slot),
+            )
+        )
+        return result, expr.resolved_type
 
     def _is_type_object_equality_expr(self, expr: HirBinOp) -> bool:
         if expr.op not in {"==", "!="}:

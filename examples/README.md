@@ -18,7 +18,7 @@
 | --- | --- | --- |
 | `algorithms/gcd.cy` | 欧几里得算法 | 通过，返回 6 |
 | `algorithms/binary_search.cy` | 有序列表二分查找 | 通过，返回 3 |
-| `algorithms/insertion_sort.cy` | 原地插入排序 | 名称解析修复后运行时 abort，保留为 bug 复现 |
+| `algorithms/insertion_sort.cy` | 原地插入排序 | 短路错误已修复；值参数不会修改调用方列表，示例待修正 |
 | `algorithms/sieve.cy` | 埃拉托斯特尼筛法 | 通过，返回 10 |
 | `algorithms/knapsack.cy` | 一维 0/1 背包动态规划 | 通过，返回 7 |
 | `algorithms/factorial_recursive.cy` | 递归阶乘 | 通过，返回 720 |
@@ -49,9 +49,9 @@
 | `algorithms/modular_power.cy` | 模快速幂 | 通过，返回 24 |
 | `algorithms/prime_factors.cy` | 素因数分解 | 通过，返回 2237 |
 | `algorithms/kmp.cy` | KMP 字节串查找 | 通过，返回 10 |
-| `algorithms/rabin_karp.cy` | Rabin–Karp 字节串查找 | 布尔短路失效导致越界 abort，保留为 bug 复现 |
+| `algorithms/rabin_karp.cy` | Rabin–Karp 字节串查找 | 通过，返回 6 |
 | `algorithms/byte_palindrome.cy` | 字节回文检测 | 通过，返回 1 |
-| `algorithms/run_length_encoding.cy` | 字节 RLE | 布尔短路失效导致越界 abort，保留为 bug 复现 |
+| `algorithms/run_length_encoding.cy` | 字节 RLE | 通过，返回 632 |
 | `algorithms/segment_intersection.cy` | 线段相交 | 通过，返回 1 |
 | `algorithms/heap_sort.cy` | 堆排序 | 通过，返回 12345 |
 | `algorithms/radix_sort.cy` | 基数排序 | 通过，返回 1 |
@@ -59,9 +59,9 @@
 | `algorithms/strong_components.cy` | Kosaraju 强连通分量 | 通过，返回 2 |
 | `algorithms/matrix_chain.cy` | 矩阵链乘动态规划 | 通过，返回 18000 |
 | `algorithms/permutations.cy` | 排列生成 | 通过，返回 61332 |
-| `algorithms/huffman_cost.cy` | Huffman 合并成本 | 布尔短路失效导致越界 abort，保留为 bug 复现 |
+| `algorithms/huffman_cost.cy` | Huffman 合并成本 | 通过，返回 224 |
 | `algorithms/sudoku.cy` | 4×4 Sudoku 求解和完整解验证 | 通过，返回 1 |
-| `algorithms/convex_hull.cy` | 单调链凸包 | 布尔短路失效导致越界 abort，保留为 bug 复现 |
+| `algorithms/convex_hull.cy` | 单调链凸包 | 通过，返回 4 |
 | `algorithms/merge_sort_edges.cy` | 归并排序空输入和重复值 | 通过，返回 1 |
 | `algorithms/merge_stability.cy` | 归并稳定性 | 通过，返回 1 |
 | `algorithms/counting_sort_edges.cy` | 计数排序空输入和范围边界 | 通过，返回 1 |
@@ -72,7 +72,7 @@
 | `algorithms/dijkstra_priority_queue.cy` | 优先队列 Dijkstra | 队列 class 触发 EH 边界拒绝 |
 | `algorithms/topological_cycle.cy` | 拓扑排序环检测 | 通过，返回 1 |
 | `algorithms/edit_distance_string.cy` | 字节串编辑距离 | 通过，返回 3 |
-| `algorithms/huffman_tree.cy` | Huffman 编码树与码字输出 | 递归 ABI 分析修复后运行时 abort |
+| `algorithms/huffman_tree.cy` | Huffman 编码树与码字输出 | 通过，返回 224 |
 | `algorithms/sudoku9.cy` | 9×9 Sudoku 求解和完整解验证 | 通过，返回 1 |
 
 ### 数据结构
