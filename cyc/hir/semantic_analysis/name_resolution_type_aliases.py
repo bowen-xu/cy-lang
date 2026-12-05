@@ -4,15 +4,14 @@ from __future__ import annotations
 
 from typing import cast, override
 
+from cyc.hir.generic_subscript_fallback import generic_subscript_fallback_index
 from cyc.hir.nodes import (
     HirClass,
     HirExpression,
     HirGenericClassType,
     HirIf,
-    HirLiteral,
     HirNameRef,
     HirNode,
-    HirScope,
     HirStatement,
     HirSubscript,
     HirType,
@@ -139,21 +138,12 @@ class TypeAliasNameResolutionMixin(StatementNameResolutionMixinBase):
     def _subscript_fallback_index_from_type_arg(
         self, type_arg: HirType
     ) -> HirExpression:
-        if isinstance(type_arg, HirUnresolvedType):
-            resolved = None
-            scope = (
-                cast(HirScope, cast(object, type_arg.scope))
-                if type_arg.scope is not None
-                else self._current_scope
-            )
-            resolved = scope.lookup(type_arg.name)
-            ref = HirNameRef(name=type_arg.name, resolved_def=resolved)
-            ref.scope = cast(
-                "SemanticScopeView[HirNode, HirNode]", cast(object, scope)
-            )
-            return ref
-        if isinstance(type_arg, HirLiteral):
-            return type_arg
+        scope = cast(
+            "SemanticScopeView[HirNode, HirNode]", cast(object, self._current_scope)
+        )
+        index = generic_subscript_fallback_index(type_arg, scope)
+        if index is not None:
+            return index
         raise self._name_error(
             "Name[...] is not a type alias when Name resolves to a value"
         )

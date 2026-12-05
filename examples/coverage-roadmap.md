@@ -5,11 +5,11 @@
 ## 当前基线
 
 - 当前验证集：`examples/algorithms/`、`examples/data_structures/` 与 `examples/patterns/` 共 120 个示例。
-- 当前状态：90 个通过，28 个暴露编译器或运行时边界问题，1 个示例的值语义与原地排序预期不符，1 个为无规范预期的观察项。
+- 当前状态：91 个通过，27 个暴露编译器或运行时边界问题，1 个示例的值语义与原地排序预期不符，1 个为无规范预期的观察项。
 - 运行命令：`conda run -n cylang python -m cyc.main run <file.cy>`。
-- 当前 90 个通过示例均已验证原生 `build` 和可执行文件退出码；大于 255 的返回值按进程退出码低 8 位比较。
+- 当前 91 个通过示例均已验证原生 `build` 和可执行文件退出码；大于 255 的返回值按进程退出码低 8 位比较。
 
-清单中的具体算法、数据结构和模式均已有独立示例或观察程序。28 个失败/超时示例保留为实现问题或受控边界复现；迭代器修改语义和并发模型仍需语言设计，不能把当前观察当成稳定保证。编译器修复及复测在独立的根因修复计划中持续记录。
+清单中的具体算法、数据结构和模式均已有独立示例或观察程序。27 个失败/超时示例保留为实现问题或受控边界复现；迭代器修改语义和并发模型仍需语言设计，不能把当前观察当成稳定保证。编译器修复及复测在独立的根因修复计划中持续记录。
 
 状态含义：
 
@@ -36,7 +36,7 @@
 | BUG-ALG-008 | `examples/algorithms/edit_distance.cy`、`edit_distance_string.cy` | 已修复：与 BUG-ALG-007 共用局部槽支配关系根因 | 原示例分别返回 2、3 |
 | BUG-ALG-009 | `examples/algorithms/modular_power.cy` | 已修复：循环读取重新赋值前的参数入口值，导致不退出 | 与 BUG-ALG-001 同根；LLJIT 和原生程序返回 24，参数循环回归测试通过 |
 | BUG-ALG-010 | `examples/algorithms/rabin_karp.cy`、`run_length_encoding.cy`、`huffman_cost.cy`、`convex_hull.cy` | `and`/`or` 的右侧在应短路时仍执行，导致越界 abort | 检查布尔表达式 lowering 的短路 CFG 与有副作用或 trap 的右操作数 |
-| BUG-ALG-011 | `examples/algorithms/radix_sort.cy` | 嵌套下标赋值 `output[counts[digit]]` 报 `not a generic class form or expression subscript` | 检查嵌套 subscript 的语义解析和赋值目标 lowering |
+| BUG-ALG-011 | `examples/algorithms/radix_sort.cy` | 已修复：泛型类型形式与嵌套下标共用语法，两处消歧均无法恢复嵌套表达式 | 名称解析和类型推断统一按绑定恢复下标；示例返回 1 |
 | BUG-PAT-001 | `examples/patterns/factory.cy` | 互斥分支中不同 class 绑定同名局部变量时错误报告 `Cannot assign Square to Circle` | 修复分支 flow state 的类型合并或明确诊断限制 |
 | BUG-PAT-002 | `examples/patterns/repository.cy` | class 中动态字典访问被拒绝为 `unsupported zero-cost exception boundary` | 明确 dict lookup 的异常 effect，并接入 zero-cost EH lowering |
 | BUG-PAT-003 | `examples/patterns/command.cy`、`command_replay.cy`、`transaction.cy` | 已修复：引用字段解引用被当成方法，且 class 对象写入曾落在临时副本上 | 结合字段类型解析调用，并保持解引用结果的原始地址；示例分别返回 10、15、100 |
@@ -100,7 +100,7 @@ BUG-ALG-010 的独立最小复现：`text = "a"; index = 1; if index < len(text)
 | 可作为参考 | 归并排序 | `merge_sort.cy` 返回 12345；`merge_sort_edges.cy` 和 `merge_stability.cy` 覆盖空输入、重复值和稳定归并 |
 | 可作为参考 | 堆排序 | `heap_sort.cy` 使用 `ref` 原地排序，返回 12345 |
 | 可作为参考 | 计数排序 | `counting_sort.cy` 返回 11234；`counting_sort_edges.cy` 覆盖空输入和 0/最大值 |
-| 被 bug 阻塞 | 基数排序 | 已有 `radix_sort.cy`，等待 BUG-ALG-011 |
+| 可作为参考 | 基数排序 | `radix_sort.cy` 返回 1；BUG-ALG-011 已修复 |
 | 可作为参考 | 线性查找 | 已有 `linear_search.cy` |
 | 可作为参考 | 模快速幂 | `modular_power.cy` 返回 24；BUG-ALG-009 已修复 |
 | 可作为参考 | 素因数分解 | `prime_factors.cy` 返回 2237；BUG-ALG-001 已修复 |

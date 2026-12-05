@@ -54,7 +54,7 @@
 | `algorithms/run_length_encoding.cy` | 字节 RLE | 布尔短路失效导致越界 abort，保留为 bug 复现 |
 | `algorithms/segment_intersection.cy` | 线段相交 | 通过，返回 1 |
 | `algorithms/heap_sort.cy` | 堆排序 | 通过，返回 12345 |
-| `algorithms/radix_sort.cy` | 基数排序 | 嵌套下标解析失败，保留为 bug 复现 |
+| `algorithms/radix_sort.cy` | 基数排序 | 通过，返回 1 |
 | `algorithms/kruskal.cy` | Kruskal 最小生成树 | 通过，返回 4 |
 | `algorithms/strong_components.cy` | Kosaraju 强连通分量 | 通过，返回 2 |
 | `algorithms/matrix_chain.cy` | 矩阵链乘动态规划 | 通过，返回 18000 |

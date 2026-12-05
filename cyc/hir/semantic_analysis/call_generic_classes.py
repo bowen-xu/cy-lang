@@ -5,10 +5,9 @@ from __future__ import annotations
 import copy
 from typing import cast, override
 
+from cyc.hir.generic_subscript_fallback import generic_subscript_fallback_index
 from cyc.hir.nodes import (
     HirAssociatedTypeDecl,
-    HirAssociatedTypeRef,
-    HirAttr,
     HirCall,
     HirClass,
     HirExpression,
@@ -126,31 +125,8 @@ class CallGenericClassResolutionMixin(CallExpressionInferenceMixinBase):
             raise self._type_error_cls(
                 f"{class_name}[...] is not a generic class form or single-index subscript"
             )
-        index = type_args[0]
-        if isinstance(index, HirAssociatedTypeRef):
-            index_scope = index.scope or scope
-            resolved = (
-                index_scope.lookup(index.protocol_name)
-                if index_scope is not None
-                else None
-            )
-            if not isinstance(resolved, HirClass):
-                obj = HirNameRef(name=index.protocol_name, resolved_def=resolved)
-                obj.scope = index_scope
-                attr = HirAttr(obj=obj, name=index.name)
-                attr.scope = index_scope
-                return attr
-        if isinstance(index, HirUnresolvedType):
-            resolved = None
-            index_scope = index.scope or scope
-            if index_scope is not None:
-                resolved = index_scope.lookup(index.name)
-            name_ref = HirNameRef(name=index.name, resolved_def=resolved)
-            name_ref.scope = index_scope
-            return name_ref
-        if isinstance(index, HirExpression):
-            if index.scope is None:
-                index.scope = scope
+        index = generic_subscript_fallback_index(type_args[0], scope)
+        if index is not None:
             return index
         raise self._type_error_cls(
             f"{class_name}[...] is not a generic class form or expression subscript"
