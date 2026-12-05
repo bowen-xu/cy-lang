@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from typing import override
+from typing import cast, override
 
+from cyc.codegen.container_cleanup_host import ContainerCleanupHost
 from cyc.codegen.container_runtime_contracts import ContainerIRValueLike
 from cyc.codegen.variant_codegen_contracts import (
     VariantInstructionMetadata,
@@ -17,6 +18,8 @@ from cyc.hir.nodes import HirType, HirUnresolvedType
 from cyc.mir.callable_storage_abi import CallableStorageAbi
 
 __all__: list[str] = ["VariantCodegenDestructionMixin"]
+
+
 class VariantCodegenDestructionMixin(  # pyright: ignore[reportImplicitAbstractClass]  # 宿主
     VariantCodegenHost,
 ):
@@ -149,7 +152,10 @@ class VariantCodegenDestructionMixin(  # pyright: ignore[reportImplicitAbstractC
     ) -> None:
         """调用 active class member 的析构函数。"""
 
-        destructor = self._class_destructor_function(class_name)
+        cleanup_host = cast(ContainerCleanupHost, cast(object, self))
+        destructor = cleanup_host._class_dtor_for_type(
+            HirUnresolvedType(name=class_name)
+        )
         if destructor is None:
             return
         data_ptr = self._gep(
@@ -162,7 +168,10 @@ class VariantCodegenDestructionMixin(  # pyright: ignore[reportImplicitAbstractC
             self._ptr_to(self._class_types[class_name]),
             name="variant_destroy_obj",
         )
-        _ = self._call(destructor, [class_ptr])
+        arg = self._coerce_value_to_type(
+            class_ptr, self._function_arg_types(destructor)[0]
+        )
+        _ = self._call(destructor, [arg])
 
     @override
     def _emit_variant_owned_member_cleanup(

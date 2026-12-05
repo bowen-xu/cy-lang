@@ -32,6 +32,7 @@ from cyc.mir.cleanup_contract import (
     VariantCleanupPayload,
 )
 from cyc.mir.ir import MirInstr, MirOperand, MirVar
+from cyc.mir.module_abi import ClassCallableFieldStorageMetadata
 
 __all__: list[str] = ["ContainerCleanupHost"]
 
@@ -58,6 +59,11 @@ class ContainerCleanupHost(Protocol):
     _int8: object
     _void: object
 
+    def _ordered_class_field_names(self, cls: HirClass) -> list[str]: ...
+    def _ordered_class_field_types(self, cls: HirClass) -> list[HirType | None]: ...
+    def _class_field_callable_storage_metadata(
+        self, cls: HirClass, field_name: str
+    ) -> ClassCallableFieldStorageMetadata | None: ...
     def _current_block(self) -> object: ...
     def _emit_ordered_aggregate_dtors(
         self, wrapper: ContainerIRFunctionLike,

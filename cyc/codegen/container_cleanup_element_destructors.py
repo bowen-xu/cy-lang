@@ -16,6 +16,7 @@ from cyc.hir.nodes import (
     HirDictType,
     HirFunction,
     HirListType,
+    HirPrimitiveType,
     HirRefType,
     HirType,
     HirUrefType,
@@ -23,6 +24,7 @@ from cyc.hir.nodes import (
 )
 from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.eh import DEFAULT_EH_PERSONALITY
+from cyc.vref_abi import abi_identity_hash
 
 __all__: list[str] = ["ContainerCleanupElementDestructorsMixin"]
 
@@ -264,10 +266,91 @@ class ContainerCleanupElementDestructorsMixin:
         if class_name is None:
             return None
         if class_name in self._external_dependency_value_type_origins:
-            return self._external_dependency_class_destructor_function(
+            own_destructor = self._external_dependency_class_destructor_function(
                 class_name, hir_type
             )
-        return self._class_destructor_function(class_name)
+        else:
+            own_destructor = self._class_destructor_function(class_name)
+        declaration = self._hir_class_map.get(class_name)
+        if declaration is None:
+            return own_destructor
+        field_names = self._ordered_class_field_names(declaration)
+        field_types = self._ordered_class_field_types(declaration)
+        if all(
+            typ is None
+            or isinstance(
+                typ,
+                (HirPrimitiveType, HirRefType, HirCrefType, HirUrefType, HirVrefType),
+            )
+            for typ in field_types
+        ):
+            return own_destructor
+
+        # 先缓存函数壳，使 list[同一 class] 等递归字段引用同一个 wrapper。
+        name = f"__cy_class_dtor_{abi_identity_hash(class_name):016x}"
+        existing = self._func_cache.get(name)
+        if existing is not None:
+            return cast(ContainerIRFunctionLike, existing)
+        class_pointer_type = self._ptr_to(self._llvm_type(hir_type))
+        wrapper = self._create_function(name, self._void, [class_pointer_type])
+        self._set_linkage(wrapper, "internal")
+        self._func_cache[name] = wrapper
+        saved_builder = self._builder
+        try:
+            self._set_codegen_builder(
+                self._ir_builder_at(self._append_basic_block(wrapper, "entry"))
+            )
+            pointer = self._function_args(wrapper)[0]
+            actions: list[tuple[ContainerIRFunctionLike, ContainerIRValueLike]] = []
+            if own_destructor is not None:
+                arg = self._coerce_value_to_type(
+                    pointer, self._function_arg_types(own_destructor)[0]
+                )
+                actions.append((own_destructor, arg))
+            fields = list(zip(field_names, field_types, strict=True))
+            for index in range(len(fields) - 1, -1, -1):
+                field_name, field_type = fields[index]
+                if field_type is None:
+                    continue
+                metadata = self._class_field_callable_storage_metadata(
+                    declaration, field_name
+                )
+                child = self._cleanup_fn_for_type(
+                    field_type,
+                    callable_storage_abi=(
+                        metadata.field_storage_abis.get(field_name)
+                        if metadata is not None
+                        else None
+                    ),
+                    callable_abi=(
+                        "clean"
+                        if metadata is not None
+                        and field_name in metadata.clean_field_names
+                        else None
+                    ),
+                    tuple_elem_callable_abis=(
+                        metadata.tuple_field_abis.get(field_name)
+                        if metadata is not None
+                        else None
+                    ),
+                )
+                if child is None:
+                    continue
+                field_pointer = self._gep(
+                    pointer,
+                    [self._const_i32(0), self._const_i32(index)],
+                    name=f"class_cleanup_field_{index}",
+                )
+                arg = self._coerce_value_to_type(
+                    field_pointer, self._function_arg_types(child)[0]
+                )
+                actions.append((child, arg))
+            self._emit_ordered_aggregate_dtors(wrapper, actions)
+            if not self._block_is_terminated():
+                _ = self._ret_void()
+        finally:
+            self._set_codegen_builder(saved_builder)
+        return wrapper
 
     def _external_dependency_class_destructor_function(
         self: ContainerCleanupHost,

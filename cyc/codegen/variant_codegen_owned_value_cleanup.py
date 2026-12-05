@@ -35,9 +35,7 @@ class VariantCodegenOwnedValueCleanupMixin(  # pyright: ignore[reportImplicitAbs
     """实现 variant/tuple 成员的递归 ownership cleanup。"""
 
     @override
-    def _variant_member_type_needs_cleanup(
-        self, member_type: HirType
-    ) -> bool:
+    def _variant_member_type_needs_cleanup(self, member_type: HirType) -> bool:
         """判断成员类型是否拥有需要销毁的运行时资源。"""
 
         if isinstance(member_type, HirUnresolvedType) and (
@@ -80,26 +78,14 @@ class VariantCodegenOwnedValueCleanupMixin(  # pyright: ignore[reportImplicitAbs
             return
         if isinstance(member_type, HirUnresolvedType) and (
             member_type.name in self._class_types
+            or member_type.name in self._external_dependency_value_type_origins
         ):
-            destructor = self._class_destructor_function(member_type.name)
+            cleanup_host = cast(ContainerCleanupHost, cast(object, self))
+            destructor = cleanup_host._class_dtor_for_type(member_type)
             if destructor is not None:
-                _ = self._call(destructor, [typed_ptr])
-            return
-        if isinstance(member_type, HirUnresolvedType) and (
-            member_type.name in self._external_dependency_value_type_origins
-        ):
-            destructor = self._external_dependency_class_destructor_function(
-                member_type.name,
-                member_type,
-            )
-            if destructor is not None:
-                destructor_arg = typed_ptr
-                expected_type = self._function_arg_types(destructor)[0]
-                if destructor_arg.type != expected_type:
-                    destructor_arg = self._coerce_value_to_type(
-                        destructor_arg,
-                        expected_type,
-                    )
+                destructor_arg = self._coerce_value_to_type(
+                    typed_ptr, self._function_arg_types(destructor)[0]
+                )
                 _ = self._call(destructor, [destructor_arg])
             return
 

@@ -187,3 +187,8 @@ variant 活动值为 tuple 或 array 时已复用递归聚合析构；容器内�
 ## 2026-12-05 外部 class 签名和析构符号
 
 已保留外部函数签名嵌套类型引用的 class，按实际声明选择析构符号，消除无析构 class 的错误链接；无析构聚合原生构建及原有外部异常析构均有回归。class 自有容器字段的复制、完整清理和跨模块 ABI 仍未完成。
+
+
+## 2026-12-05 聚合内 class 的字段清理
+
+list、dict value 与 tuple/array/variant 中的 class 已递归清理字段，并在失败后继续清理剩余字段；LLJIT、原生和相关 gate 已验证。set/dict key 的回调、显式 `del` 的异常传播和存储释放仍待独立修复；不能仅替换其析构目标，否则抛异常时会暴露未完成的 runtime cleanup。
