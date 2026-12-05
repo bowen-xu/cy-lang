@@ -1154,12 +1154,14 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         stmt: HirAssign,
         *,
         is_constructor_field_initializer: bool,
+        target_type_hint: HirType | None = None,
     ) -> bool:
         """通过 assignment collaborator 处理构造函数目标写入。"""
 
         return self._assignment_orchestrator.emit_constructor_assignment_to_target(
             stmt,
             is_constructor_field_initializer=is_constructor_field_initializer,
+            target_type_hint=target_type_hint,
         )
 
     def _assignment_target_addr(self, target: HirExpression) -> MirVar | None:

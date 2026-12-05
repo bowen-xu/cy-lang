@@ -382,8 +382,9 @@ if TYPE_CHECKING:
             _statement: HirAssign,
             *,
             is_constructor_field_initializer: bool,
+            target_type_hint: HirType | None = None,
         ) -> bool:
-            _ = is_constructor_field_initializer
+            _ = is_constructor_field_initializer, target_type_hint
             raise NotImplementedError
 
         def _emit_constructor_self_field_overwrite_cleanup_if_needed(

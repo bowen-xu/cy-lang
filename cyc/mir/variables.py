@@ -319,10 +319,11 @@ class VariableLoweringMixin(FunctionLoweringHost):
             decl.name
         ):
             target = HirNameRef(name=decl.name, resolved_def=decl.redefined_target)
-            target.resolved_type = mir_hir_type(alloc)
             assignment = HirAssign(target=target, value=decl.initializer)
             if self._emit_constructor_assignment_to_target(
-                assignment, is_constructor_field_initializer=False
+                assignment,
+                is_constructor_field_initializer=False,
+                target_type_hint=mir_hir_type(alloc),
             ):
                 self._invalidate_match_narrowing_for_var_redefinition(decl, alloc)
                 return True

@@ -53,6 +53,7 @@ class AssignmentTargetStorageMixin(_AssignmentTargetStorageHostBase, ABC):
         stmt: HirAssign,
         *,
         is_constructor_field_initializer: bool,
+        target_type_hint: HirType | None = None,
     ) -> bool:
         if not isinstance(stmt.value, HirCall):
             return False
@@ -60,7 +61,7 @@ class AssignmentTargetStorageMixin(_AssignmentTargetStorageHostBase, ABC):
         if ctor_class is None:
             return False
 
-        target_hint = stmt.target.resolved_type
+        target_hint = target_type_hint or stmt.target.resolved_type
         if self._class_name_from_type(target_hint) is None and isinstance(
             stmt.target,
             HirAttr,
@@ -95,7 +96,9 @@ class AssignmentTargetStorageMixin(_AssignmentTargetStorageHostBase, ABC):
             else:
                 self._emit_destructor_for_address(
                     target_addr,
-                    self._required_target_type(stmt.target),
+                    target_type
+                    if target_type_hint is not None
+                    else self._required_target_type(stmt.target),
                 )
 
         self._emit_constructor_call(

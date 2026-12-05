@@ -1788,7 +1788,11 @@ class FunctionLoweringHost(Protocol):
     ) -> HirCall | None: ...
     def _constructor_class_for_call(self, call: HirCall) -> HirClass | None: ...
     def _emit_constructor_assignment_to_target(
-        self, stmt: HirAssign, *, is_constructor_field_initializer: bool
+        self,
+        stmt: HirAssign,
+        *,
+        is_constructor_field_initializer: bool,
+        target_type_hint: HirType | None = None,
     ) -> bool: ...
     def _lower_constructor_arg_exprs(
         self, ctor: HirFunction | None, call: HirCall

@@ -181,6 +181,7 @@ class AssignmentLoweringOrchestrator:
         stmt: HirAssign,
         *,
         is_constructor_field_initializer: bool,
+        target_type_hint: HirType | None = None,
     ) -> bool:
         """将构造函数结果直接写入 class/局部目标。"""
 
@@ -188,6 +189,7 @@ class AssignmentLoweringOrchestrator:
             self._target_storage_host,
             stmt,
             is_constructor_field_initializer=is_constructor_field_initializer,
+            target_type_hint=target_type_hint,
         )
 
     def assignment_target_addr(self, target: HirExpression) -> MirVar | None:
