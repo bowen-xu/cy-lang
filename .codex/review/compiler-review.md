@@ -5484,3 +5484,8 @@ def main() -> int64:
 ### 2026-12-05 显式删除全局引用
 
 删除名称时旧路径仅通过局部 `_var_map` 查找原槽；`global` 引用在正常或异常删除后仍指向已释放存储。复用赋值目标的解析规则寻找局部或 module/global 槽，并在正常删除后或异常传播前清空实际槽。无需修改其它别名。新增可抛与不可抛析构的全局引用用例，分别经 LLJIT 与原生执行；堆生命周期与借用测试共 53 项、2 个子测试通过。
+
+
+### 2026-12-05 callable ABI gate 的 cleanup 取证
+
+修正 class 析构回归后，callable gate 不再崩溃，但三个检查仍因聚合 cleanup 改为 MIR 异常终结符、数组析构复用递归 wrapper 及 list 指令拆分 handler 而误报。gate 现同时读取普通数组 cleanup 和异常终结符的 ABI metadata，在数组 wrapper 实际选择元素析构时记录递归 ABI，并用 AST 检查被分派的 list handler 确实调用统一元素布局投影。对取证入口增加正向和负向单测；不修改被检查的编译器语义。

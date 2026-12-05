@@ -258,7 +258,6 @@ def _describe_storage_abi(value: object) -> str | None:
 
 def run(state: _CallableStorageVerifyState) -> object:
     """运行 union、cleanup 和异常 scanner 的组合探针。"""
-    array_cleanup_wrapper_seen_offset = len(state.seen_array_cleanup_abis)
     if state.abis["list_tuple"] is not None:
         # gate probe inspects cleanup capability  # gate 跨对象契约
         _ = state.layout_codegen._cleanup_fn_for_type(  # pyright: ignore[reportPrivateUsage]
@@ -274,6 +273,7 @@ def run(state: _CallableStorageVerifyState) -> object:
         _ = state.layout_codegen._cleanup_fn_for_type(  # pyright: ignore[reportPrivateUsage]
             state.set_tuple_type, callable_storage_abi=state.abis["set_tuple"]
         )
+    array_cleanup_wrapper_seen_offset = len(state.seen_array_cleanup_abis)
     if state.abis["array_tuple"] is not None:
         # gate probe inspects cleanup capability  # gate 跨对象契约
         _ = state.layout_codegen._cleanup_fn_for_type(  # pyright: ignore[reportPrivateUsage]

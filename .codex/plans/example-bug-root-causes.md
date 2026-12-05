@@ -212,3 +212,8 @@ list、dict value 与 tuple/array/variant 中的 class 已递归清理字段，�
 ## 2026-12-05 全局引用删除
 
 已修复 `del` 仅清空局部槽而遗漏 module/global 引用的问题；正常及析构异常退出均按名称绑定定位实际槽并清空，LLJIT 与原生回归通过。
+
+
+## 2026-12-05 callable ABI gate 取证更新
+
+已调整数组 cleanup 的 MIR/LLVM 取证与 list handler 静态检查，覆盖当前显式异常边和递归析构 wrapper；完整 callable gate 已重新运行，字段复制和动态临时值仍未完成。

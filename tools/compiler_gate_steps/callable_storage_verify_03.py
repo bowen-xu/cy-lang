@@ -24,6 +24,7 @@ from cyc.hir.type_nodes import (
     HirVariantType,
 )
 from cyc.mir.callable_storage_abi import CallableStorageAbi
+from cyc.mir.eh import MirAggregateFreeInvokeTerminator
 from cyc.mir.ir import MirFunction, MirInstr, MirOperand, MirVar, Opcode
 from tools.compiler_gate_probe_contract import compiler_gate_probe_errors
 
@@ -129,6 +130,7 @@ class _CodeGen(Protocol):
 
 class _LoweredBlock(Protocol):
     instructions: list[MirInstr]
+    terminator: object | None
 
 
 class _LoweredFunction(Protocol):
@@ -215,7 +217,7 @@ class _CallableStorageVerifyState(Protocol):
     cleanup_func: HirFunction
     lowered: _LoweredModule
     lowered_func: _LoweredFunction
-    array_cleanup_instrs: list[MirInstr]
+    array_cleanup_instrs: list[object]
     array_cleanup_abis: list[CallableStorageAbi | None]
     array_scope_cleanup_lowering_ok: bool
     dispatch_tuple_child: HirTupleType
@@ -272,9 +274,15 @@ class _CallableStorageVerifyState(Protocol):
     TYPE_OBJECT_CONSTRUCTOR_TABLE_ABI_VERSION: int
 
 
-def _cleanup_metadata(instruction: MirInstr) -> dict[str, object] | None:
-    """读取数组 cleanup 指令的已判型 metadata。"""
+def _cleanup_metadata(instruction: object) -> dict[str, object] | None:
+    """读取数组 cleanup 指令或异常终结符的 metadata。"""
 
+    if isinstance(instruction, MirAggregateFreeInvokeTerminator):
+        if "array_type" not in instruction.payload:
+            return None
+        return dict(instruction.payload)
+    if not isinstance(instruction, MirInstr):
+        return None
     if instruction.opcode is not Opcode.ARRAY_CTOR_CLEANUP:
         return None
     operand = instruction.rhs
@@ -332,7 +340,7 @@ def run(state: _CallableStorageVerifyState) -> object:
         state.array_cleanup_instrs = [
             instr
             for block in state.lowered_func.blocks.values()
-            for instr in block.instructions
+            for instr in (*block.instructions, block.terminator)
             if _cleanup_metadata(instr) is not None
         ]
         state.array_cleanup_abis = [

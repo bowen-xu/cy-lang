@@ -221,6 +221,11 @@ class _CodeGen:
         del value, array_type, source_var, kwargs
         raise NotImplementedError
 
+    def _cleanup_fn_for_type(self, hir_type: object, **kwargs: object) -> object:
+        """选择给定类型的递归清理函数。"""
+        del hir_type, kwargs
+        raise NotImplementedError
+
     def _emit_owned_value_cleanup_from_ptr(
         self, typed_ptr: object, member_type: object, **kwargs: object
     ) -> None:
@@ -749,6 +754,14 @@ def run(state: _CallableStorageVerifyState) -> object:
             storage_abi = kwargs.get("callable_storage_abi")
             state.seen_array_retain_abis.append(_describe_storage_abi(storage_abi))
             return super()._retain_array_for_value_boundary(value, array_type, source_var, **kwargs)
+
+        @override
+        def _cleanup_fn_for_type(self, hir_type: object, **kwargs: object) -> object:
+            if isinstance(hir_type, state.HirTupleType):
+                state.seen_array_cleanup_abis.append(
+                    _describe_storage_abi(kwargs.get("callable_storage_abi"))
+                )
+            return super()._cleanup_fn_for_type(hir_type, **kwargs)
 
         @override
         def _emit_owned_value_cleanup_from_ptr(
