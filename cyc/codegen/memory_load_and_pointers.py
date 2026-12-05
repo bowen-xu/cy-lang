@@ -19,6 +19,7 @@ from cyc.codegen.memory_contracts import (
     required_rhs,
 )
 from cyc.codegen.memory_host import MemoryCodegenMixinBase
+from cyc.codegen.target_layout import target_storage_size
 from cyc.hir.nodes import (
     HirArrayType,
     HirCrefType,
@@ -241,10 +242,10 @@ class MemoryCodegenLoadAndPointersMixin(  # pyright: ignore[reportImplicitAbstra
             right_address,
             name=f"{value_name}_byte_diff",
         )
-        element_size = self._abi_sizeof(ir_pointer_pointee(left_type))
+        element_size = target_storage_size(self, ir_pointer_pointee(left_type))
         result = self._sdiv(
             byte_difference,
-            self._const_i64(element_size),
+            element_size,
             name=value_name,
         )
         _ = self._bind_mir_var(destination, result)
@@ -277,7 +278,7 @@ class MemoryCodegenLoadAndPointersMixin(  # pyright: ignore[reportImplicitAbstra
             llvm_element_type = self._int8
         raw_pointer = self._call(
             self._get_global("cy_alloc"),
-            [self._const_i64(self._abi_sizeof(llvm_element_type)), count],
+            [target_storage_size(self, llvm_element_type), count],
             name=f"{destination.name.strip('%')}_raw",
         )
         result = self._bitcast(

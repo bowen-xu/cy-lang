@@ -160,6 +160,29 @@ def test_padded_nested_array_heap_allocation_uses_abi_stride() -> None:
     )
 
 
+def test_raw_allocation_uses_target_element_stride() -> None:
+    _assert_allocation(
+        """
+        class Pair:
+            flag: bool
+            value: int64
+        def main() -> int64:
+            values: ref[Pair] = alloc(Pair, 2)
+            values[0].flag = True
+            values[0].value = 42
+            values[1].value = 21
+            if values[1].value != 21:
+                return 1
+            result = values[0].value
+            dealloc(values)
+            return result
+        """,
+        "padded_raw_allocation",
+        "[2 x { i1, i64 }]",
+        has_field_access=False,
+    )
+
+
 def test_empty_class_heap_allocation_preserves_existing_representation() -> None:
     _assert_allocation(
         """

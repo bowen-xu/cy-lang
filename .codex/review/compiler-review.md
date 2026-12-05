@@ -5629,3 +5629,7 @@ list/array 文档要求覆盖时先析构旧元素；实测旧析构可通过别
 ### 2026-12-06 分离对象 result-layout 析构符号
 
 多个 source dependency 的独立对象中，result-layout 指向的 drop helper 会被内部化；主对象克隆 descriptor 后引用同名外部符号，native 链接报 undefined。依赖对象增加 provider 专属转发符号并保留原内部 helper，物化 descriptor 时从 dependency IR 或 sidecar 解析对应提供者，避免同名实现被别的对象抢占。旧式外部 canonical 符号保持优先；必须克隆且多个新 provider 无法判别时报告歧义。回归覆盖真实多依赖原生与 LLJIT、同名不同实现、仅 dependency IR、旧 sidecar、优化和不可导出 linkage；隔离快照相关集 259 项、18 个子测试通过。本修复不解决不同 sidecar 对相同 i64 类型标识的 signed/unsigned 写法规范化。
+
+### 2026-12-06 指针差值和原始分配的目标跨度
+
+引用差值与 `alloc(T, n)` 原来依赖忽略 padding 的 `_abi_sizeof`；带 `bool` 和 `int64` 的 tuple 相距两个元素时得到 3，带同类字段的 class 原始缓冲也分配不足。提取目标布局跨度生成 helper，与 `new` 共用非 inbounds GEP 和 ptrtoint，再分别用于指针差值除数与原始分配每元素大小。回归覆盖差值为正、负和零，以及记录实际字节数与释放次数的原始分配；O0/O2、LLJIT 和原生均通过。相关集成 72 项、单元 210 项及 15 个子测试通过。容器 stride、variant payload、基类偏移与混合对象 ABI 仍待修复。

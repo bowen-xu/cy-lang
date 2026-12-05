@@ -12,6 +12,7 @@ from cyc.codegen.container_runtime_contracts import (
     ContainerIRValueLike,
 )
 from cyc.codegen.object_codegen_host import ObjectLifecycleCodegenHost
+from cyc.codegen.target_layout import target_storage_size
 from cyc.codegen.value_codegen_contracts import (
     ir_value_type,
     optional_pointer_pointee,
@@ -85,14 +86,6 @@ def _owned_array_metadata(
     return cast(OwnedArrayDestructorMetadata, cast(object, meta))
 
 
-def _allocation_stride(
-    host: ObjectLifecycleCodegenHost, value_type: object
-) -> ContainerIRValueLike:
-    """使用目标 LLVM DataLayout 计算单个对象的完整存储跨度。"""
-    end = host._gep(host._null(host._ptr_to(value_type)), [host._const_i64(1)])
-    return host._ptrtoint(end, host._int64)
-
-
 class ObjectLifecycleCodegenMixin:
     """Codegen helpers for ``new``/``del`` over class objects and fixed arrays."""
 
@@ -110,7 +103,7 @@ class ObjectLifecycleCodegenMixin:
         raw = self._call(
             alloc,
             [
-                _allocation_stride(self, struct_type),
+                target_storage_size(self, struct_type),
                 self._const_i64(1),
             ],
             name="new_raw",
@@ -158,7 +151,7 @@ class ObjectLifecycleCodegenMixin:
         raw = self._call(
             alloc,
             [
-                _allocation_stride(self, llvm_array_type),
+                target_storage_size(self, llvm_array_type),
                 self._const_i64(1),
             ],
             name="new_array_raw",
