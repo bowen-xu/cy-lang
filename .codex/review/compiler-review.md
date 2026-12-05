@@ -5785,3 +5785,15 @@ HIR 已解析 `generic_type_object_type`，但 TypeFlow adapter 先把同名调�
 ### 2026-12-06 泛型词法绑定修复后的综合 gate
 
 与 `b3e515273` 编译器代码一致的完整 lljit/cylang 隔离快照执行 `tools.compiler_runtime_optimization_gate`：callable storage ABI、析构策略、外部生命周期和 primitive support 通过，Fibonacci Cy/C++ 最佳耗时比为 0.975；整体仍因异常 ABI 扫描 204 个源文件中 18 个编译错误而失败。逐文件与 `b5144fa7c` 的示例审计比较，18 个错误集合完全相同，没有新增或减少。主树 `python -m compileall -q cyc typeflow tools` 通过；综合 gate 结果不代表已有 class owned-field、构造失败状态及动态作用域生命周期问题已解决。
+
+### 2026-12-06 关键字收集参数的 TypeFlow 初始值
+
+当前 HEAD `c27d26ff` 的真实程序 `def f(**kw: int64) -> int64: return kw["a"]` 及调用 `f(a=42)`，off/audit/enforce 在完整 LLJIT 返回 42，apply 预分析将 kw 错当 int64 并拒绝索引。HIR 的 `HirParam.is_kwargs` 指明收集参数，注解 T 是字典的元素类型；reporting 的初始参数环境现对该参数构造 `dict[str, T]`，其他参数和无注解路径保持不变。普通引用的 param target 不变；嵌套 dict/list、泛型、type-object 和引用元素的参数初始状态及未知键/未知长度均有单元验证。真实嵌套 dict 的四种 gate 均返回 42。
+
+`*args` 不属于本候选：HIR 根据每个调用的实际 arity 和实参类型生成固定参数实例，当前并不强制实参匹配 `*args: T` 注解；`f(*xs: int64)` 实际可以接受 str，因此在未建立调用点专门化结果前以注解推断 tuple 元素或固定长度不 sound。对应迭代程序 off/audit/enforce 返回 6，apply 在 bootstrap 仍将形参错误视为 int64。另 `**kw: type[Box]` 的类型对象调用 off/audit/enforce 运行成功而 apply 仍因调用表达式被误识别为 deref 失败；初始存储类型修复不解决该独立缺口。初始环境的唯一生产调用方为 `analyze_semantic_hir_function_with_typeflow`，作用范围为独立函数报告和 return bootstrap，不修改 HIR/MIR、ABI 或运行时。
+
+隔离候选定向测试 33 项通过；TypeFlow 主单元、HIR adapter、bridge、gate 和 fixture 共 2369 项及 587 个子测试通过，Ruff 与 BasedPyright 通过。补丁以 `git apply --check` 核对当前 HEAD，仍须评估后按目标分支规则处理。
+
+`**kw: int64` 的显式 str 实参与动态 `dict[str, str]` 均经 off/audit/enforce 的语义检查拒绝、apply 的预分析拒绝；显式 int64 和动态 `dict[str, int64]` 在候选的四种 gate 均经完整 LLJIT 返回 42。对应类型检查分别由 `_kwargs_replacements` 和动态来源 `_check_assignable` 完成，与 `*args` 的现行特殊化不同。
+
+验证：完整 lljit/cylang 隔离快照 TypeFlow 核心、adapter、bridge、gate 与 fixture 宽回归 2369 项、587 个子测试通过；新增定向 33 项及 Ruff/BasedPyright 通过。显式关键字和动态字典分别验证匹配与不匹配元素类型，四种 gate 均与参数约束一致。

@@ -272,25 +272,28 @@ def _semantic_hir_function_initial_env(
                 scope="param",
             )
             continue
+        annotation = (
+            f"dict[str, {function_param.annotation}]"
+            if function_param.is_kwargs
+            else function_param.annotation
+        )
         value = AbstractValue.of_type(
-            function_param.annotation,
+            annotation,
             param_ref_targets=(
                 (function_param.name,)
-                if _semantic_hir_param_annotation_is_ref_boundary(
-                    function_param.annotation
-                )
+                if _semantic_hir_param_annotation_is_ref_boundary(annotation)
                 else ()
             ),
             origin=origin,
         )
-        param_const = _semantic_hir_param_static_array_slots(function_param.annotation)
+        param_const = _semantic_hir_param_static_array_slots(annotation)
         if param_const is not None:
             value = replace(value, const_value=param_const)
         env = env.assign(
             function_param.name,
             value,
-            declared_type=function_param.annotation,
-            storage_type=function_param.annotation,
+            declared_type=annotation,
+            storage_type=annotation,
             scope="param",
         )
     return env
