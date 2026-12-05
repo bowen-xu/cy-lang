@@ -116,7 +116,7 @@
 | `patterns/dynamic_dispatch.cy` | `vref` interface 动态派发 | 通过，返回 33 |
 | `patterns/builder.cy` | Builder 链式构造 | 通过，返回 220 |
 | `patterns/null_object.cy` | Null Object 配合 `vref` | 通过，返回 195 |
-| `patterns/repository.cy` | dict 封装 Repository | 发现动态字典访问触发 zero-cost EH 边界拒绝，保留为 bug 复现 |
+| `patterns/repository.cy` | dict 封装 Repository | 含 dict 字段的 class 触发 zero-cost EH 边界拒绝，保留为 bug 复现 |
 | `patterns/visitor.cy` | Visitor + `vref` 双重派发 | 通过，返回 25 |
 | `patterns/decorator.cy` | 闭包 Decorator | 通过，返回 23 |
 | `patterns/memento.cy` | 状态保存与恢复 | 通过，返回 4 |
