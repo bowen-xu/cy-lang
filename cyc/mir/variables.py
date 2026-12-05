@@ -204,6 +204,10 @@ class VariableLoweringMixin(FunctionLoweringHost):
                 force_legacy_callable_storage=force_legacy_callable_storage,
                 struct_hint=struct_hint,
             )
+        elif struct_hint and not self._is_ref_like_type(decl_type):
+            self._register_initialized_class_cleanup(
+                decl.name, struct_hint, initialized=False
+            )
 
     @override
     def _lower_var_initializer(
@@ -311,6 +315,17 @@ class VariableLoweringMixin(FunctionLoweringHost):
         if self._emit_class_assign_for_decl(decl, alloc):
             self._invalidate_match_narrowing_for_var_redefinition(decl, alloc)
             return True
+        if isinstance(decl.initializer, HirCall) and self._has_registered_cleanup_owner(
+            decl.name
+        ):
+            target = HirNameRef(name=decl.name, resolved_def=decl.redefined_target)
+            target.resolved_type = mir_hir_type(alloc)
+            assignment = HirAssign(target=target, value=decl.initializer)
+            if self._emit_constructor_assignment_to_target(
+                assignment, is_constructor_field_initializer=False
+            ):
+                self._invalidate_match_narrowing_for_var_redefinition(decl, alloc)
+                return True
         alloc_type = self._canonical_type(mir_hir_type(alloc))
         if isinstance(alloc_type, HirFuncType) and alloc.callable_abi != "clean":
             val, _ = self._lower_expr_with_callable_abi_context(
@@ -329,6 +344,18 @@ class VariableLoweringMixin(FunctionLoweringHost):
         staged_type = None if decl.is_variant_union_initial_write else alloc_type
         retired = None
         target_initialized_flag = None
+        prior_class_initialized = None
+        class_initialized_flag = self._guard_class_cleanup_for_name(decl.name)
+        if class_initialized_flag is not None:
+            prior_class_initialized = self._current_func.new_var("class_before_store")
+            prior_class_initialized.type = class_initialized_flag.type
+            self._current_block.instructions.append(
+                MirInstr(
+                    opcode=Opcode.LOAD,
+                    dest=prior_class_initialized,
+                    lhs=MirOperand(kind="var", value=class_initialized_flag),
+                )
+            )
         with staged_owned_assignment(self, val, staged_type) as val:
             if self._has_registered_cleanup_owner(decl.name):
                 retired = replace_throwing_owned_value(self, alloc, val, staged_type)
@@ -346,7 +373,17 @@ class VariableLoweringMixin(FunctionLoweringHost):
                     )
                 )
         self._mark_cleanup_owner_reinitialized(decl.name)
-        self._store_class_cleanup_initialized_flag(target_initialized_flag, True)
+        if target_initialized_flag is not None and prior_class_initialized is not None:
+            # 浅值复制尚无完整所有权契约；不得将未构造目标登记为新 owner。
+            self._current_block.instructions.append(
+                MirInstr(
+                    opcode=Opcode.STORE,
+                    lhs=MirOperand(kind="var", value=prior_class_initialized),
+                    rhs=MirOperand(kind="var", value=target_initialized_flag),
+                )
+            )
+        else:
+            self._store_class_cleanup_initialized_flag(target_initialized_flag, True)
         if retired is not None:
             self._emit_destructor_for_address(retired, staged_type)
         self._invalidate_match_narrowing_for_var_redefinition(decl, alloc)

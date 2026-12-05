@@ -57,9 +57,11 @@ class CleanupGuardedClassLoweringMixin:
         self: CleanupLoweringContext,
         variable_name: str,
         class_name: str,
+        *,
+        initialized: bool = True,
     ) -> None:
-        """为已构造的局部 class 建立跨控制流的初始化状态。"""
-        flag = self._new_cleanup_owner_flag(variable_name)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+        """为局部 class 建立跨控制流的初始化状态。"""
+        flag = self._new_cleanup_owner_flag(variable_name, initialized=initialized)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
         self._cleanup_vars.append(  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
             CleanupEntry("class", variable_name, ClassCleanupMetadata(class_name, flag))
         )
