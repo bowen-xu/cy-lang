@@ -6,6 +6,11 @@ import subprocess
 from pathlib import Path
 from typing import Protocol
 
+from tools.compiler_gate_external_origin import (
+    external_origin_reaches_cleanup,
+    external_origin_runtime_container_only,
+)
+from tools.compiler_gate_probe_contract import compiler_gate_probe_errors
 from tools.compiler_gate_probe_contract import llvm_function_ir as _llvm_function_ir
 from tools.compiler_gate_steps.external_lifecycle_prepare_07_checks import (
     initial_external_lifecycle_prepare_07_checks,
@@ -74,14 +79,9 @@ class _ExternalLifecyclePrepareState(Protocol):
     checks: dict[str, bool]
     errors: list[str]
     dependency_source: str
-    collect_external_origin_source: str
     type_support_source: str
     variant_member_support_source: str
     runtime_container_element_source: str
-    lower_module_source: str
-    generate_source: str
-    class_dtor_source: str
-    external_dtor_source: str
     compile_file: _CompileFile
     write_case: _WriteCase
     run_executable: _RunExecutable
@@ -136,42 +136,21 @@ def run(state: _ExternalLifecyclePrepareState) -> object:
     )
     state.errors = []
     state.checks["external_dependency_value_type_origin_is_runtime_container_only"] = (
-        "in_runtime_container" in state.collect_external_origin_source
-        and "origins.setdefault(typ.name, origin_module)" in state.collect_external_origin_source
-        and (
-            "collect_type(typ.inner, origin_module=origin_module, "
-            + "in_runtime_container=in_runtime_container)"
-            in state.collect_external_origin_source
-        )
-        and (
-            "collect_type(typ.inner, origin_module=origin_module, in_runtime_container=True)"
-            in state.collect_external_origin_source
-        )
-        and (
-            "collect_type(typ.key, origin_module=origin_module, in_runtime_container=True)"
-            in state.collect_external_origin_source
-        )
-        and (
-            "collect_type(typ.value, origin_module=origin_module, in_runtime_container=True)"
-            in state.collect_external_origin_source
-        )
+        external_origin_runtime_container_only()
     )
     state.checks["external_dependency_value_type_fast_path_is_container_element_only"] = (
         "_external_dependency_value_type_names" not in state.type_support_source
         and "_external_dependency_value_type_names" not in state.variant_member_support_source
         and ("_external_dependency_value_type_names" in state.runtime_container_element_source)
     )
-    state.checks["external_dependency_value_type_origin_reaches_codegen_cleanup"] = (
-        (
-            "external_dependency_value_type_origins=tuple(sorted(self._external_depende"
-            + "ncy_value_type_origins.items()))"
+    try:
+        state.checks["external_dependency_value_type_origin_reaches_codegen_cleanup"] = (
+            external_origin_reaches_cleanup(state.root, state.compile_file)
         )
-        in state.lower_module_source
-        and "self._external_dependency_value_type_origins = dict(" in state.generate_source
-        and ("_external_dependency_value_type_origins" in state.class_dtor_source)
-        and ("dep__Box____del__" not in state.external_dtor_source)
-        and ('symbol = f"{origin}__{class_name}____del__"' in state.external_dtor_source)
-    )
+    except compiler_gate_probe_errors() as exc:
+        state.errors.append(
+            f"external origin cleanup probe failed: {type(exc).__name__}: {exc}"
+        )
 
     def write_case(
         case_dir: Path, source: str, *, dependency: str = state.dependency_source

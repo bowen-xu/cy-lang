@@ -33,11 +33,6 @@ def run(state: CompilerGateState) -> object:
         ir_backend_provider=create_test_ir_backend_provider(),
     )
     state.mir_functions_source = read_gate_source(root, "cyc/mir/functions.py")
-    state.codegen_container_cleanup_source = read_gate_source(
-        root, "cyc/codegen/container_cleanup.py"
-    )
-    codegen_llvm_gen_source = (root / "cyc/codegen/llvm_gen.py").read_text(encoding="utf-8")
-    state.codegen_llvm_gen_source = codegen_llvm_gen_source
 
     def method_source(source: str, name: str) -> str:
         """提供工具层的 method_source 操作。"""
@@ -48,9 +43,6 @@ def run(state: CompilerGateState) -> object:
         return source[start:] if end < 0 else source[start:end]
 
     state.method_source = method_source
-    state.collect_external_origin_source = state.method_source(
-        state.mir_functions_source, "_collect_external_dependency_value_type_origins"
-    )
     state.type_support_source = state.method_source(
         state.mir_functions_source, "_type_supports_zero_cost_fast_path"
     )
@@ -61,15 +53,6 @@ def run(state: CompilerGateState) -> object:
     state.variant_member_support_source = state.method_source(
         state.mir_functions_source, "_variant_member_supports_zero_cost_fast_path"
     )
-    state.lower_module_source = state.method_source(state.mir_functions_source, "lower_module")
-    state.class_dtor_source = state.method_source(
-        state.codegen_container_cleanup_source, "_class_dtor_for_type"
-    )
-    state.external_dtor_source = state.method_source(
-        state.codegen_container_cleanup_source,
-        "_external_dependency_class_destructor_function",
-    )
-    state.generate_source = state.method_source(codegen_llvm_gen_source, "generate")
     state.dependency_source = textwrap.dedent(
         "\n        released: int64 = 0\n\n        class Box:\n            value: "
         + "int64\n\n            def __init__(self, value: int64):\n              "
