@@ -1,0 +1,120 @@
+"""验证动态类型 owned result 析构异常时的外围作用域清理。"""
+
+from __future__ import annotations
+
+import subprocess
+import sys
+import tempfile
+import textwrap
+import unittest
+from pathlib import Path
+
+from cyc.build_backend import check_in_process_linker_capabilities
+from tests.integration.lljit_execution_helpers import run_linked_main_result_isolated
+from tests.integration.ref_model_helpers import compile_source
+
+
+class OwnedVrefCleanupUnwindIntegrationTests(unittest.TestCase):
+    """动态析构失败仍须清理前序 owner 并传播异常。"""
+
+    def test_destructor_exception_reaches_enclosing_local_handler(self) -> None:
+        _, ir = compile_source("""
+            destroyed: int64 = 0
+            class Speaker:
+                @interface
+                def speak(self) -> int64: ...
+            class Guard:
+                def __init__(self):
+                    pass
+                def __del__(self):
+                    global destroyed
+                    destroyed = destroyed + 1
+            class Dog:
+                def __init__(self):
+                    pass
+                def __del__(self):
+                    raise ValueError("drop")
+                def speak(self) -> int64:
+                    return 42
+            def main() -> int64:
+                try:
+                    guard = Guard()
+                    t: type[Speaker] = Dog
+                    item = vref[Speaker](t())
+                    result = item.speak()
+                except ValueError:
+                    return 10 + destroyed
+                return 0
+        """)
+        result = run_linked_main_result_isolated(
+            ir, module_name="owned_vref_local_catch"
+        )
+        self.assertFalse(result.stderr, result.stderr)
+        self.assertEqual(result.returncode, 11)
+
+    def test_destructor_exception_unwinds_earlier_locals(self) -> None:
+        source = """
+            destroyed: int64 = 0
+            class Speaker:
+                @interface
+                def speak(self) -> int64: ...
+            class Guard:
+                value: int64
+                def __init__(self, value: int64):
+                    self.value = value
+                def __del__(self):
+                    global destroyed
+                    destroyed = destroyed * 10 + self.value
+            class Dog:
+                def __init__(self):
+                    pass
+                def __del__(self):
+                    raise ValueError("drop")
+                def speak(self) -> int64:
+                    return 42
+            def exercise() -> int64:
+                first = Guard(1)
+                second = Guard(2)
+                t: type[Speaker] = Dog
+                item = vref[Speaker](t())
+                return item.speak()
+            def main() -> int64:
+                try:
+                    exercise()
+                except ValueError:
+                    return 100 + destroyed
+                return 0
+        """
+        _, ir = compile_source(source)
+        result = run_linked_main_result_isolated(ir, module_name="owned_vref_unwind")
+        self.assertFalse(result.stderr, result.stderr)
+        self.assertEqual(result.returncode, 121)
+        if not check_in_process_linker_capabilities().available:
+            self.skipTest("需要进程内链接器构建原生可执行文件")
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            source_path = directory / "main.cy"
+            _ = source_path.write_text(
+                textwrap.dedent(source).lstrip(), encoding="utf-8"
+            )
+            executable = directory / "program"
+            build = subprocess.run(
+                [
+                    sys.executable,
+                    "-m",
+                    "cyc.main",
+                    "build",
+                    str(source_path),
+                    "-o",
+                    str(executable),
+                ],
+                cwd=Path(__file__).resolve().parents[2],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(build.returncode, 0, build.stderr)
+            result = subprocess.run(
+                [str(executable)], capture_output=True, text=True, check=False
+            )
+            self.assertEqual(result.returncode, 121, result.stderr)

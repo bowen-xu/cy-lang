@@ -458,3 +458,5 @@ def main() -> int64:
 显式删除 class 或 array 的引用时，若析构可能抛异常，MIR 显式连接外围 unwind，codegen 在释放堆存储后恢复原异常；数组元素继续完成剩余 cleanup。对于局部或 module/global 名称，析构回调执行时仍能观察原引用，销毁后无论正常或异常都清空其存储槽；其他别名不被自动清空。
 
 class 的自定义 `__assign__` 可能管理引用指向的资源，聚合 class 的浅拷贝不能据此视为可安全递归析构；在递归值复制完成前，字段清理边界还须检查具体 class 及其继承链中的复制方法，缺少声明时保守处理。这不替代完整的复制和析构语义。
+
+动态 type-object owned result 的析构回调可能抛异常；MIR 在正常 cleanup 中必须将销毁连接到剩余作用域 cleanup 与现有 zero-cost unwind。当前 runtime 在回调抛异常后的存储释放及具体对象字段清理仍待闭合。

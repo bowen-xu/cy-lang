@@ -34,8 +34,10 @@ from cyc.mir.cleanup_contract import (
 from cyc.mir.eh import (
     MirAggregateFreeInvokeTerminator,
     MirContainerFreeInvokeTerminator,
+    MirInvokeTerminator,
 )
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
+from cyc.vref_abi import TYPE_OBJECT_OWNED_RESULT_DESTROY_SYMBOL
 
 __all__: list[str] = ["CleanupOwnedValueDestructorLoweringMixin"]
 
@@ -397,13 +399,39 @@ class CleanupOwnedValueDestructorLoweringMixin:
         self: CleanupLoweringContext, variable_name: str
     ) -> None:
         allocation = self._alloc_for_name(variable_name)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup ownership host contract
-        if allocation is not None:
-            required_current_block(self._current_block).instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup ownership host contract
-                MirInstr(
-                    opcode=Opcode.TYPE_OBJECT_OWNED_RESULT_DESTROY,
-                    lhs=MirOperand(kind="var", value=allocation),
-                )
+        if allocation is None:
+            return
+        unwind = None
+        if (
+            self._uses_zero_cost_exceptions()  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+            and not self._emitting_zero_cost_cleanup_landing  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+            and not self._propagating_exception_cleanup  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+        ):
+            unwind = self._class_destructor_cleanup_range_unwind_label()  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+            if unwind is None:
+                unwind = self._active_zero_cost_call_unwind_label()  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+            if unwind is None:
+                unwind = self._zero_cost_function_cleanup_unwind_label()  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+        block = required_current_block(self._current_block)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+        if unwind is not None:
+            function = required_current_function(self._current_func)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+            normal = function.new_block("owned_result_cleanup_normal")
+            block.terminator = MirInvokeTerminator(
+                callee=MirOperand(
+                    kind="const", value=TYPE_OBJECT_OWNED_RESULT_DESTROY_SYMBOL
+                ),
+                args=(allocation,),
+                normal_label=normal.label,
+                unwind_label=unwind,
             )
+            self._set_current_block(normal)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+            return
+        block.instructions.append(
+            MirInstr(
+                opcode=Opcode.TYPE_OBJECT_OWNED_RESULT_DESTROY,
+                lhs=MirOperand(kind="var", value=allocation),
+            )
+        )
 
     def _emit_tuple_destructor(
         self: CleanupLoweringContext,
