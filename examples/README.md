@@ -29,7 +29,7 @@
 | `algorithms/graph_bfs.cy` | 邻接矩阵 BFS | 通过，返回 2 |
 | `algorithms/linear_search.cy` | 线性查找 | 通过，返回 2 |
 | `algorithms/count_frequency.cy` | dict 频次统计 | 通过，返回 321 |
-| `algorithms/quick_sort.cy` | 原地快速排序 | 发现 LLVM codegen 的临时变量丢失，保留为 bug 复现 |
+| `algorithms/quick_sort.cy` | 原地快速排序 | LLVM 错误已修复；值参数不会修改调用方列表，示例待修正 |
 | `algorithms/dfs.cy` | 递归深度优先搜索 | 通过，使用 `ref[list[bool]]` 共享 visited，返回 4 |
 | `algorithms/dijkstra.cy` | 邻接矩阵 Dijkstra | 通过，返回 4 |
 | `algorithms/topological_sort.cy` | Kahn 拓扑排序 | 通过，返回 4 |
@@ -68,7 +68,7 @@
 | `algorithms/dfs_iterative.cy` | 显式栈 DFS | 通过，返回 4 |
 | `algorithms/codepoint_palindrome.cy` | Unicode 码点回文 | 通过，返回 1 |
 | `algorithms/segment_intersection_edges.cy` | 共线与端点相交边界 | 通过，返回 1 |
-| `algorithms/quick_sort_ref.cy` | 引用语义快速排序及空/重复值 | 临时变量的 LLVM codegen 失败，保留为 bug 复现 |
+| `algorithms/quick_sort_ref.cy` | 引用语义快速排序及空/重复值 | 通过，返回 1 |
 | `algorithms/dijkstra_priority_queue.cy` | 优先队列 Dijkstra | 队列 class 触发 EH 边界拒绝 |
 | `algorithms/topological_cycle.cy` | 拓扑排序环检测 | 通过，返回 1 |
 | `algorithms/edit_distance_string.cy` | 字节串编辑距离 | 通过，返回 3 |

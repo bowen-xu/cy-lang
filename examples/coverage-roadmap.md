@@ -5,11 +5,11 @@
 ## 当前基线
 
 - 当前验证集：`examples/algorithms/`、`examples/data_structures/` 与 `examples/patterns/` 共 120 个示例。
-- 当前状态：84 个通过，35 个暴露编译器或运行时边界问题，1 个为无规范预期的观察项。
+- 当前状态：85 个通过，33 个暴露编译器或运行时边界问题，1 个示例的值语义与原地排序预期不符，1 个为无规范预期的观察项。
 - 运行命令：`conda run -n cylang python -m cyc.main run <file.cy>`。
-- 当前 84 个通过示例均已验证原生 `build` 和可执行文件退出码；大于 255 的返回值按进程退出码低 8 位比较。
+- 当前 85 个通过示例均已验证原生 `build` 和可执行文件退出码；大于 255 的返回值按进程退出码低 8 位比较。
 
-清单中的具体算法、数据结构和模式均已有独立示例或观察程序。35 个失败/超时示例保留为实现问题或受控边界复现；迭代器修改语义和并发模型仍需语言设计，不能把当前观察当成稳定保证。编译器修复及复测在独立的根因修复计划中持续记录。
+清单中的具体算法、数据结构和模式均已有独立示例或观察程序。33 个失败/超时示例保留为实现问题或受控边界复现；迭代器修改语义和并发模型仍需语言设计，不能把当前观察当成稳定保证。编译器修复及复测在独立的根因修复计划中持续记录。
 
 状态含义：
 
@@ -30,7 +30,7 @@
 | BUG-ALG-002 | `examples/algorithms/binary_search.cy` | 已修复：循环体丢弃名称解析后的替换语句，将下标表达式误作类型别名 | 在 `while` 和 `match` 块保留解析替换；示例返回 3 |
 | BUG-ALG-003 | `examples/algorithms/insertion_sort.cy` 及下方缩减片段 | 原文件的列表名称诊断已修复，现与缩减片段一样运行时 abort | 检查短路、lvalue、容器写入及异常边界 |
 | BUG-ALG-004 | `examples/algorithms/graph_bfs.cy` 等 | 原列表名称诊断与 BUG-ALG-002 同根并已修复；部分示例暴露后续错误 | BFS、二分图、迭代 DFS、强连通分量和拓扑排序通过；Huffman 树继续排查 |
-| BUG-ALG-005 | `examples/algorithms/quick_sort.cy` | 列表交换的 LLVM codegen 报 `Unknown variable during LLVM codegen: %temporary_addr` | 检查临时变量地址的 MIR/LLVM 映射和分支生命周期 |
+| BUG-ALG-005 | `examples/algorithms/quick_sort.cy`、`quick_sort_ref.cy` | 临时变量地址错误已随局部槽支配关系修复；引用版通过，值参数版不改变调用方 | `quick_sort_ref.cy` 返回 1；`quick_sort.cy` 的值语义与原地排序预期不符，需修正示例 |
 | BUG-ALG-006 | `examples/algorithms/union_find.cy` | class 内部列表状态触发 `unsupported zero-cost exception boundary` | 检查 class method 的容器访问 effect 和 zero-cost EH contract |
 | BUG-ALG-007 | `examples/algorithms/lcs.cy`、`bellman_ford.cy` | 已修复：循环中分配的局部槽被循环后访问，地址不满足支配关系 | 在函数入口分配局部槽，原位置执行初始化与清理；示例分别返回 3、5 |
 | BUG-ALG-008 | `examples/algorithms/edit_distance.cy`、`edit_distance_string.cy` | 已修复：与 BUG-ALG-007 共用局部槽支配关系根因 | 原示例分别返回 2、3 |
@@ -69,7 +69,7 @@ def main() -> int64:
     return values[0] * 10 + values[1]
 ```
 
-`insertion_sort.cy` 和 `quick_sort.cy` 当前还以值参数接收待排序列表；依照 Cy 值语义，后续要验证调用方原地排序时应使用显式引用。现阶段保留原文件作为编译器失败复现，不将它们计为可用排序示例。
+`insertion_sort.cy` 和 `quick_sort.cy` 当前以值参数接收待排序列表；依照 Cy 值语义，调用方原地排序需要显式引用。`insertion_sort.cy` 仍在运行时 abort；`quick_sort.cy` 现可运行并返回原始顺序 51423，属于示例预期与值语义不符，不计为编译器失败。引用版 `quick_sort_ref.cy` 已验证正确。
 
 BUG-ALG-009 的独立最小复现如下；修复前 `steps(10)` 运行 5 秒未结束，修复后返回 4。同样的循环若把 `value = 10` 放在 `main` 的局部变量中，修复前也返回 4。
 
@@ -96,7 +96,7 @@ BUG-ALG-010 的独立最小复现：`text = "a"; index = 1; if index < len(text)
 | --- | --- | --- |
 | 可作为参考 | 二分查找 | `binary_search.cy` 返回 3；BUG-ALG-002 已修复 |
 | 被 bug 阻塞 | 插入排序 | 已有 `insertion_sort.cy`，等待 BUG-ALG-003 |
-| 被 bug 阻塞 | 快速排序 | `quick_sort.cy` 和引用版本 `quick_sort_ref.cy` 均复现 BUG-ALG-005；后者包含重复值和空列表 |
+| 待验证 | 快速排序 | `quick_sort_ref.cy` 返回 1，覆盖重复值和空列表；`quick_sort.cy` 按值传参，需修正其原地排序示例 |
 | 可作为参考 | 归并排序 | `merge_sort.cy` 返回 12345；`merge_sort_edges.cy` 和 `merge_stability.cy` 覆盖空输入、重复值和稳定归并 |
 | 可作为参考 | 堆排序 | `heap_sort.cy` 使用 `ref` 原地排序，返回 12345 |
 | 可作为参考 | 计数排序 | `counting_sort.cy` 返回 11234；`counting_sort_edges.cy` 覆盖空输入和 0/最大值 |
