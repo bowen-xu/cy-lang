@@ -5707,3 +5707,5 @@ class 方法此前到 MIR 才补写 owner；语义阶段跨模块依赖收集可
 `import dep as local` 的模块名属于 CST 的 `dotted_name` 子节点，而直接 NAME token 是可选 alias；旧 builder 将它当作包含模块名和别名的列表，导致 alias 丢失。现在根据 `AS` 读取实际 token，同时兼容普通与 decorated 两种 CST，未带别名的行为不变。回归覆盖普通和点分模块、同一模块的两个别名、循环导入调用、TypeFlow audit 和分离对象构建；隔离快照导入与重载集成 120 项、18 个子测试通过，主树定向 10 项、26 个子测试与 Ruff、BasedPyright 通过。点分模块分离对象链接及更复杂循环的 TypeFlow 错误在无 alias 基线也存在，尚未解决。
 
 为避免重复运行，将 `012e6192e` 的完整单元测试中断；中断前 1261 项和 899 个子测试通过、1 条既有 collection warning。包含该提交及本次 alias 修复的固定快照单元测试仍在运行，不将中断结果称为全量通过。
+
+上段的 120 项隔离集成结果来自仅链接 lljit/src 的快照，不作为完整环境验证。重新使用完整 lljit 子模块链接并将 cylang/bin 前置于 PATH，在 `0f15dad59` 固定快照运行 alias、import identity 和 scope overloader 的单元/集成集合，122 项、26 个子测试通过；主树定向结果不受快照配置影响。
