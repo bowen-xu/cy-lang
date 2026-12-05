@@ -36,3 +36,24 @@ class OwnedSliceAliasIntegrationTests(unittest.TestCase):
         result = run_linked_main_result_isolated(ir, module_name="nested_slice_reverse")
         self.assertFalse(result.stderr, result.stderr)
         self.assertEqual(result.returncode, 42)
+
+    def test_empty_forward_slice_preserves_existing_owned_elements(self) -> None:
+        cases = {
+            "insert": "[[1]]",
+            "empty": "[]",
+        }
+        for name, replacement in cases.items():
+            with self.subTest(name=name):
+                _, ir = compile_source(
+                    f"""
+                    def main() -> int64:
+                        values: list[list[int64]] = [[1], [2], [39]]
+                        values[2:1] = {replacement}
+                        return values[0][0] + values[1][0] + values[len(values) - 1][0]
+                    """
+                )
+                result = run_linked_main_result_isolated(
+                    ir, module_name="nested_empty_slice_" + name
+                )
+                self.assertFalse(result.stderr, result.stderr)
+                self.assertEqual(result.returncode, 42)

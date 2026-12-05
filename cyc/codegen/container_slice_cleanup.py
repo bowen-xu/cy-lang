@@ -225,19 +225,11 @@ class ContainerSliceCleanupCodegenMixin(  # pyright: ignore[reportImplicitAbstra
         _ = self._cbranch(is_step_one, contiguous_block, stepped_block)
 
         self._position_at_end(contiguous_block)
-        start_gt_stop = self._icmp_signed(
-            ">", norm_start, norm_stop, name="list_slice_dtor_start_gt_stop"
-        )
-        contiguous_start = self._select(
-            start_gt_stop, norm_stop, norm_start, name="list_slice_dtor_contig_start"
-        )
-        contiguous_stop = self._select(
-            start_gt_stop, norm_start, norm_stop, name="list_slice_dtor_contig_stop"
-        )
+        # 运行时在 stop < start 时插入而不移除元素；cleanup 必须使用同一空区间。
         self._emit_slice_dtor_index_loop(
             list_ptr,
-            contiguous_start,
-            contiguous_stop,
+            norm_start,
+            norm_stop,
             one,
             get_fn,
             dtor,

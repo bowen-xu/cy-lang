@@ -5359,3 +5359,9 @@ Rabin–Karp、RLE、Huffman cost、凸包、Huffman tree 的 LLJIT/原生返回
 固定提交 `5585fe551` 的完整 `tests/unit` 结果为 4616 项、2151 个子测试通过。后续隔离探针把 class 默认字段复制、赋值暂存与递归析构 wrapper 联合验证：局部复制、返回、嵌套容器、引用自赋值、带 callable 字段和析构计数的最小场景通过；单独引入析构 wrapper 会使 tuple 中含 callable 字段的 class 浅拷贝重复释放，因此主工作树没有合入该不完整实现。
 
 进一步发现 class 含 `list[自身类型]` 时，放宽字段边界会使 zero-cost 资格分析递归；探针加循环检测后，非空递归树复制可运行。容器元素析构抛异常时，wrapper 能清理当前元素字段，但现有 `CONTAINER_FREE` 是普通 MIR 指令，异常会绕过剩余容器元素及外围局部值 cleanup；这仍阻止解除 class owned 字段的 EH 边界。后续必须同时闭合递归 copy、跨模块 callable ABI、元素/容器 cleanup unwind 和 partially initialized 值的回滚。
+
+### 2026-12-05 正向空切片的 owned 元素清理
+
+切片运行时在归一化的 `stop < start` 时将范围视为空并从 `start` 插入；旧 cleanup 将两个端点交换，错误析构未被移除的 owned 元素，随后发生重复释放或访问已释放内存。改为直接按 `[start, stop)` 的有序边界迭代；对已有非空、扩展和反向切片的行为不变。新增嵌套 list 的插入和空替换回归，旧快照两例均 abort，新版本 LLJIT 通过且原生插入返回 42；切片相关集成 15 项和 2 个子测试、Ruff、BasedPyright 通过。
+
+容器异常的后续隔离试验：按运行时槽撤销所有权并通过 MIR invoke 进入外围 cleanup，可以在一个 list 析构异常中继续逆序清理剩余元素及局部对象，并在覆盖赋值中避免重复释放；但切片替换异常仍绕过外围 catch。扩大验证还发现 class wrapper 的 typed pointer ABI 和既有调用位置依赖，不能将该试验视为可合入实现。
