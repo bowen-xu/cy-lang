@@ -42643,16 +42643,16 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke {i64, [8 x i8]} @"fail_variant"', variant_ir)
             self.assertIn('function_cleanup_landing:', variant_ir)
             variant_cleanup_start = variant_ir.index("function_cleanup_landing:")
-            self.assertLess(
-                variant_ir.index('invoke {i64, [8 x i8]} @"fail_variant"'),
-                variant_ir.index('call void @"cy_list_free"', variant_cleanup_start),
+            self.assertIn(
+                'call void @"cy_list_free"',
+                _with_reachable_cleanup(ir, variant_ir[variant_cleanup_start:]),
             )
             self.assertIn('invoke {i8*} @"fail_tuple"', tuple_ir)
             self.assertIn('function_cleanup_landing:', tuple_ir)
             tuple_cleanup_start = tuple_ir.index("function_cleanup_landing:")
-            self.assertLess(
-                tuple_ir.index('invoke {i8*} @"fail_tuple"'),
-                tuple_ir.index('call void @"cy_list_free"', tuple_cleanup_start),
+            self.assertIn(
+                'call void @"cy_list_free"',
+                _with_reachable_cleanup(ir, tuple_ir[tuple_cleanup_start:]),
             )
             for function_ir in (list_ir, dict_ir, variant_ir, tuple_ir):
                 self.assertNotIn("__cy_legacy_exc_state", function_ir)

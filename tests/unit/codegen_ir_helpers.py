@@ -470,3 +470,5 @@ class LLVMCodeGen(_ProductionLLVMCodeGen):
             module_name,
             ir_backend_provider=create_test_ir_backend_provider(),
         )
+        # 直接调用 cleanup helper 的单测没有运行模块声明阶段。
+        self._declare_eh_personalities([])

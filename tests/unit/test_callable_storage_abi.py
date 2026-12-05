@@ -4947,9 +4947,11 @@ class CallableStorageAbiTests(unittest.TestCase):
         seen_cleanup_abis: list[str | None] = []
 
         class RecordingCodeGen(LLVMCodeGen):
-            def _emit_owned_value_cleanup_from_ptr(self, typed_ptr, member_type, **kwargs):
+            def _cleanup_fn_for_type(self, member_type, **kwargs):
                 storage_abi = kwargs.get("callable_storage_abi")
-                seen_cleanup_abis.append(storage_abi.describe() if storage_abi is not None else None)
+                if isinstance(member_type, HirTupleType):
+                    seen_cleanup_abis.append(storage_abi.describe() if storage_abi is not None else None)
+                return super()._cleanup_fn_for_type(member_type, **kwargs)
 
         codegen = RecordingCodeGen("array_recursive_cleanup_wrapper")
         self._declare_cleanup_externs(codegen)
@@ -4957,7 +4959,8 @@ class CallableStorageAbiTests(unittest.TestCase):
         dtor = codegen._cleanup_fn_for_type(array_type, callable_storage_abi=abi)
 
         self.assertIsNotNone(dtor)
-        self.assertEqual(seen_cleanup_abis.count("tuple(callable(clean))"), 2)
+        self.assertIn("tuple(callable(clean))", seen_cleanup_abis)
+        self.assertEqual(str(dtor).count('invoke void @"__cy_tuple_dtor_'), 2)
 
     def test_codegen_cleanup_wrapper_key_prefers_recursive_storage_metadata(self):
         tuple_type = HirTupleType(elements=[CALLABLE_INT])
