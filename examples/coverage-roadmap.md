@@ -7,7 +7,7 @@
 - 当前验证集：`examples/algorithms/`、`examples/data_structures/` 与 `examples/patterns/` 共 105 个示例。
 - 最近一次全量运行：61 个通过，44 个暴露编译器或运行时边界问题。
 - 运行命令：`conda run -n cylang python -m cyc.main run <file.cy>`。
-- 每个通过示例还应在合适阶段补充 `build` 路径验证；当前清单中的“通过”首先指 JIT 编译、链接和执行通过。
+- 当前 61 个通过示例均已验证原生 `build` 和可执行文件退出码；大于 255 的返回值按进程退出码低 8 位比较。
 
 状态含义：
 
@@ -200,4 +200,4 @@ BUG-ALG-010 的独立最小复现：`text = "a"; index = 1; if index < len(text)
 4. 失败时保留最小自然写法，记录完整命令、错误输出和判断依据；不通过改写示例绕开编译器问题。
 5. 涉及容器、class、引用、variant、异常或动态派发时，同时检查 copy/destroy/assignment/return/cleanup 路径。
 6. 完成一批后同步更新本清单、[`examples/README.md`](README.md) 和 [`compiler-review.md`](../.codex/review/compiler-review.md)。
-7. 运行 `conda run -n cylang python tools/verify_example_results.py`，核对索引完整性和已通过示例的预期返回值；已知问题仍单独记录与复现。
+7. 运行 `conda run -n cylang python tools/verify_example_results.py` 核对 LLJIT，添加 `--build` 核对原生构建；已知问题仍单独记录与复现。

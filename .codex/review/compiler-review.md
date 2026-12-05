@@ -5173,3 +5173,7 @@ feature-import 与 ownership 门禁均通过；完整 unit 为 `4,607 passed / 2
 新增归并空输入/重复值、稳定归并、计数排序空输入/范围边界、显式栈 DFS、Unicode 码点回文、线段共线/端点边界、BST 插入删除和 TTL 缓存。`merge_sort_edges.cy`、`merge_stability.cy`、`counting_sort_edges.cy`、`codepoint_palindrome.cy`、`segment_intersection_edges.cy`、`ttl_cache.cy` 均返回 1。线段边界组合约 13 秒完成，因此结果验证工具默认单例超时由 5 秒调整为 20 秒。
 
 `dfs_iterative.cy` 报 `Undefined generic class: stack`，归入 BUG-ALG-004；`bst_mutation.cy` 报 `native Cy IR load currently supports alloca/global pointer values only`，归入 BUG-DS-004。失败程序保留自然写法，未修改编译器。
+
+### 2026-12-05 示例原生构建验证
+
+`tools/verify_example_results.py` 新增 `--build` 模式，逐个构建 README 标记通过的示例，并执行临时目录中的原生可执行文件；预期返回值按进程退出码低 8 位比较。当前 61 个通过示例的 LLJIT 和原生构建均为 0 个不符，44 个已知问题样例跳过。错误预期退出码的负面检查可检测；目标 Ruff、BasedPyright 通过。所有构建产物均在临时目录中清理。

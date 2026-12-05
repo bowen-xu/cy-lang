@@ -1,4 +1,4 @@
-"""核对示例索引与实际 LLJIT 返回值。"""
+"""核对示例索引与 LLJIT 或原生可执行文件的返回值。"""
 
 from __future__ import annotations
 
@@ -6,6 +6,7 @@ import argparse
 import re
 import subprocess
 import sys
+import tempfile
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -98,6 +99,49 @@ def _check_example(example: _Example, timeout: float) -> str | None:
     return None
 
 
+def _check_build(example: _Example, timeout: float) -> str | None:
+    if example.expected is None:
+        return None
+    with tempfile.TemporaryDirectory(prefix="cy-example-build-") as directory:
+        executable = Path(directory) / "program"
+        try:
+            build = subprocess.run(
+                [
+                    sys.executable,
+                    "-m",
+                    "cyc.main",
+                    "build",
+                    str(ROOT / "examples" / example.path),
+                    "-o",
+                    str(executable),
+                ],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+                timeout=timeout,
+                check=False,
+            )
+            if build.returncode != 0:
+                return f"{example.path}: 构建失败 {build.returncode}\n{build.stderr[:1000]}"
+            result = subprocess.run(
+                [str(executable)],
+                cwd=ROOT,
+                capture_output=True,
+                text=True,
+                timeout=timeout,
+                check=False,
+            )
+        except subprocess.TimeoutExpired:
+            return f"{example.path}: 构建或执行超过 {timeout:g} 秒"
+    # 操作系统进程退出码只保留 main 返回值的低 8 位。
+    expected_exit = example.expected % 256
+    if result.returncode != expected_exit:
+        return (
+            f"{example.path}: 预期进程退出码 {expected_exit}，实际 {result.returncode}"
+        )
+    return None
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """验证索引中标记通过的示例，并报告已知问题样例数量。
 
@@ -108,12 +152,21 @@ def main(argv: Sequence[str] | None = None) -> int:
         索引完整且所有通过示例返回预期值时为 0，否则为 1。
     """
 
-    parser = argparse.ArgumentParser(description="核对示例索引与 LLJIT 返回值")
+    parser = argparse.ArgumentParser(description="核对示例索引与实际返回值")
     _ = parser.add_argument(
-        "--timeout", type=float, default=20.0, help="每个示例的秒数上限"
+        "--timeout", type=float, default=None, help="每个阶段的秒数上限"
+    )
+    _ = parser.add_argument(
+        "--build", action="store_true", help="构建并执行原生可执行文件"
     )
     args = parser.parse_args(argv)
-    timeout = cast(float, args.timeout)
+    build_mode = cast(bool, args.build)
+    requested_timeout = cast(float | None, args.timeout)
+    timeout = (
+        requested_timeout
+        if requested_timeout is not None
+        else (60.0 if build_mode else 20.0)
+    )
     if timeout <= 0:
         parser.error("--timeout 必须大于 0")
 
@@ -124,14 +177,18 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(str(error), file=sys.stderr)
         return 1
 
+    checker = _check_build if build_mode else _check_example
     failures = [
-        failure for example in examples if (failure := _check_example(example, timeout))
+        failure for example in examples if (failure := checker(example, timeout))
     ]
     checked = sum(example.expected is not None for example in examples)
     skipped = len(examples) - checked
     for failure in failures:
         print(failure, file=sys.stderr)
-    print(f"示例结果：检查 {checked}，失败 {len(failures)}，已知问题跳过 {skipped}")
+    mode = "原生构建" if build_mode else "LLJIT"
+    print(
+        f"{mode} 示例结果：检查 {checked}，失败 {len(failures)}，已知问题跳过 {skipped}"
+    )
     return 1 if failures else 0
 
 
