@@ -5325,3 +5325,7 @@ class 自身析构方法先于字段执行；原来方法抛异常时直接进�
 ### 2026-12-05 class 局部存储的初始化状态
 
 class 局部值在覆盖清理的析构过程中抛异常时，旧 storage 已结束生命周期，但原 cleanup 登记没有失效状态，catch 之后离开作用域会再次析构。局部值及 class value 参数现在在成功初始化后登记带运行时 guard 的 cleanup；guard 在函数入口建立，在析构开始前置为 false，在重新初始化成功后置为 true。保留替换值构造失败时原对象仍有效的行为；guard 分支改变当前基本块，因此异常传播与循环控制也改为在 cleanup 的实际后继块记录终止和清理状态。新回归覆盖嵌套字段析构失败、替换构造失败和未执行赋值的分支；异常集成 283 项、35 个子测试，生命周期与作用域 296 项，class/cleanup codegen 155 项、4 个子测试通过。两项循环测试改用原有运行结果验证清理顺序，避免依赖析构恰好位于同一 IR 块。
+
+### 2026-12-05 析构异常 gate 控制流检查
+
+全量单元快照中的两项 gate 测试在基线通过、当前版本失败：析构探针依赖 `call_exception_cleanup` 和 `invoke_normal_1` 的固定块名，不能识别显式 raise 或带初始化 guard 的实际 cleanup。探针改用可能抛异常的函数调用形成真实 unwind，从该调用的 unwind 目标沿基本块分支遍历至 rethrow，分别验证 landing、析构 call、禁止析构 invoke 和旧 ABI 标记。新增带 guarded cleanup 和正常路径 invoke 的正负控制；两项 gate 汇总测试及两个控制流探针测试通过，Ruff 与 BasedPyright 通过。固定快照的另外七项 codegen 失败已在引用 ABI 修复后复测通过，callable gate 也已复测通过；完整单元测试仍需在最终状态重跑。

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import textwrap
 from pathlib import Path
 from typing import Protocol
@@ -15,6 +16,42 @@ from tools.compiler_gate_probe_contract import (
 from tools.compiler_gate_probe_contract import llvm_function_ir as _llvm_function_ir
 
 __all__: list[str] = []
+
+def _unwind_cleanup_ir(function_ir: str) -> str:
+    """提取 fail 调用异常路径中、重新抛出之前可达的基本块。"""
+
+    invoke = re.search(
+        r'invoke\s+void\s+@"?fail"?\([^\n]*\)\s*'
+        + r'to\s+label\s+%"?[\w.$-]+"?\s+unwind\s+label\s+%"?([\w.$-]+)"?',
+        function_ir,
+    )
+    if invoke is None:
+        return ""
+    labels = list(
+        re.finditer(
+            r'^"?([\w.$-]+)"?:[ \t]*(?:;[^\n]*)?$', function_ir, re.MULTILINE
+        )
+    )
+    blocks = {
+        match.group(1): function_ir[match.end() : labels[index + 1].start()]
+        if index + 1 < len(labels)
+        else function_ir[match.end() :]
+        for index, match in enumerate(labels)
+    }
+    pending = [invoke.group(1)]
+    visited: set[str] = set()
+    parts: list[str] = []
+    while pending:
+        label = pending.pop()
+        if label in visited or label not in blocks:
+            continue
+        visited.add(label)
+        block = blocks[label]
+        parts.append(block)
+        if re.search(r'\b(?:invoke|call)\s+void\s+@"?cy_rethrow"?\(', block):
+            continue
+        pending.extend(re.findall(r'label\s+%"?([\w.$-]+)"?', block))
+    return "\n".join(parts)
 
 
 class _DestructorPolicyWorkspaceState(Protocol):
@@ -117,13 +154,24 @@ def run(state: _DestructorPolicyWorkspaceState) -> object:
     state.active_unwind_path = state.tmp_path / "active_unwind_destructor.cy"
     _ = state.active_unwind_path.write_text(
         textwrap.dedent(
-            "\n                class Box:\n                    def __del__(self):\n "
-            + '                       raise RuntimeError("bad destructor")\n\n       '
-            + "         def main() -> int64:\n                    try:\n             "
-            + '           b = Box()\n                        raise ValueError("original")\n '
-            + "                   except RuntimeError:\n                        return "
-            + "7\n                    except ValueError:\n                        return "
-            + "9\n                "
+            """
+            class Box:
+                def __del__(self):
+                    raise RuntimeError("bad destructor")
+
+            def fail():
+                raise ValueError("original")
+
+            def main() -> int64:
+                try:
+                    b = Box()
+                    fail()
+                except RuntimeError:
+                    return 7
+                except ValueError:
+                    return 9
+                return 0
+            """
         ).lstrip(),
         encoding="utf-8",
     )
@@ -134,16 +182,10 @@ def run(state: _DestructorPolicyWorkspaceState) -> object:
             compiled={},
         )
         state.main_ir = _llvm_function_ir(state.ir, "main")
-        state.cleanup_ir = ""
-        state.cleanup_start = state.main_ir.find("call_exception_cleanup:")
-        if state.cleanup_start != -1:
-            state.next_block = state.main_ir.find("invoke_normal_1:", state.cleanup_start)
-            state.cleanup_ir = state.main_ir[
-                state.cleanup_start : (
-                    state.next_block if state.next_block != -1 else len(state.main_ir)
-                )
-            ]
-        state.active_unwind_ir_checks["has_cleanup_landing"] = bool(state.cleanup_ir)
+        state.cleanup_ir = _unwind_cleanup_ir(state.main_ir)
+        state.active_unwind_ir_checks["has_cleanup_landing"] = (
+            "landingpad" in state.cleanup_ir and "cleanup" in state.cleanup_ir
+        )
         state.active_unwind_ir_checks["calls_destructor_without_invoke"] = (
             'call void @"Box____del__"' in state.cleanup_ir
             or "call void @Box____del__" in state.cleanup_ir
@@ -155,7 +197,9 @@ def run(state: _DestructorPolicyWorkspaceState) -> object:
         state.active_unwind_ir_checks["has_no_legacy_state"] = (
             "__cy_legacy_exc_state" not in state.main_ir
         )
-        state.active_unwind_ir_checks["has_no_call_exc_flag"] = "call_exc_flag" not in state.main_ir
+        state.active_unwind_ir_checks["has_no_call_exc_flag"] = (
+            "call_exc_flag" not in state.main_ir
+        )
         if not all(state.active_unwind_ir_checks.values()):
             state.errors.append(
                 "active-unwind destructor double-exception policy did not produce expected "
@@ -163,7 +207,8 @@ def run(state: _DestructorPolicyWorkspaceState) -> object:
             )
     except compiler_gate_probe_errors() as exc:
         state.errors.append(
-            "unexpected active-unwind destructor exception: " + f"{type(exc).__name__}: {exc}"
+            "unexpected active-unwind destructor exception: "
+            + f"{type(exc).__name__}: {exc}"
         )
     state.clean_path = state.tmp_path / "clean_destructor.cy"
     _ = state.clean_path.write_text(
