@@ -72,7 +72,7 @@
 | `algorithms/dijkstra_priority_queue.cy` | 优先队列 Dijkstra | 队列 class 触发 EH 边界拒绝 |
 | `algorithms/topological_cycle.cy` | 拓扑排序环检测 | 通过，返回 1 |
 | `algorithms/edit_distance_string.cy` | 字节串编辑距离 | 通过，返回 3 |
-| `algorithms/huffman_tree.cy` | Huffman 编码树与码字输出 | 名称解析修复后出现递归深度错误 |
+| `algorithms/huffman_tree.cy` | Huffman 编码树与码字输出 | 递归 ABI 分析修复后运行时 abort |
 | `algorithms/sudoku9.cy` | 9×9 Sudoku 求解和完整解验证 | 通过，返回 1 |
 
 ### 数据结构

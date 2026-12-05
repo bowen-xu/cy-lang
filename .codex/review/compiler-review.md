@@ -5267,3 +5267,7 @@ feature-import 与 ownership 门禁均通过；完整 unit 为 `4,607 passed / 2
 ### 2026-12-05 class 子对象的 vref 地址
 
 原 vref 构造只对名称保留 storage 地址，对字段等 class 子对象先加载值，导致将 aggregate 写入 vref 指针槽的无效 LLVM IR。按已解析 class 类型和统一 lvalue 能力借用字段或容器元素地址，保留普通表达式和 owned constructor 的原有生命周期路径。新增字段和列表元素动态写回回归；Factory Method、Abstract Factory LLJIT/原生分别返回 42、12。
+
+### 2026-12-05 递归类型的动态异常 ABI 分析
+
+动态异常 ABI 查询沿 class 引用字段递归展开时没有循环检测，`list[ref[Node]]` 等自引用或互引用会触发 Python 递归深度错误。改为记录当前遍历路径上的 class，跳过回边但继续检查其他字段；字典 callable-value 边界的 key 也使用同一遍历上下文，避免遗漏动态字段或递归重入。自引用、互引用、动态 callable 负例和递归字典 key 回归通过；146 项 MIR EH 单元及 36 项动态派发/异常测试通过。Huffman 树现越过编译分析但运行时 abort，仍未计为通过。

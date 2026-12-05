@@ -76,3 +76,9 @@
 - 根因：vref 构造只对名称复用地址，字段和容器元素先按值加载，LLVM 因而将 class aggregate 放入指针槽。
 - 修复：对所有可寻址的 class value 子对象使用统一 lvalue 地址，保留普通表达式和 owned constructor 路径。
 - 验证：字段及列表元素 vref 的动态写入均作用于原对象；Factory Method 和 Abstract Factory 的 LLJIT/原生结果分别为 42、12。
+
+## 已修复：递归 class 动态 ABI 类型分析不终止
+
+- 根因：动态异常 ABI 类型扫描沿引用递归遍历 class 字段，却没有跟踪当前类型路径；自引用及互引用导致无限递归。字典 callable-value 边界的 key 分析也必须复用同一递归上下文。
+- 修复：维护当前遍历路径的 class 集合，只跳过回边并继续检查其他字段；保留 callable/dict 的 clean ABI 判断，不放宽异常 ABI 限制。
+- 验证：自引用、互引用、后续 callable 字段与递归字典 key 回归；146 项 MIR EH 单元测试和 36 项动态派发/异常测试通过。`huffman_tree.cy` 越过递归分析，随后运行时 abort，仍需解决布尔短路。

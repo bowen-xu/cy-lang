@@ -298,77 +298,63 @@ class FunctionDynamicAbiTypeAnalysisMixin:
     def _type_contains_explicit_dynamic_exception_abi(
         self: FunctionLoweringHost, typ: HirType | None
     ) -> bool:
-        typ = self._canonical_type(typ)
-        if typ is None:
-            return False
-        if isinstance(typ, HirFuncType):
-            return True
-        if isinstance(typ, HirUrefType):
-            return False
-        if isinstance(typ, HirTypeObjectType):
-            return False
-        if (
-            self._type_is_top_level_callable_list(typ)
-            or self._type_is_top_level_callable_tuple(typ)
-            or self._type_is_top_level_callable_dict_value(typ)
-        ):
-            return False
-        if isinstance(typ, HirConstType):
-            return self._type_contains_explicit_dynamic_exception_abi(typ.inner)
-        if isinstance(typ, (HirRefType, HirCrefType)):
-            return self._type_contains_explicit_dynamic_exception_abi(typ.inner)
-        if isinstance(typ, HirArrayType):
-            return self._type_contains_explicit_dynamic_exception_abi(typ.inner)
-        if isinstance(typ, HirListType):
-            return self._type_contains_explicit_dynamic_exception_abi(typ.inner)
-        if isinstance(typ, HirDictType):
-            return self._type_contains_explicit_dynamic_exception_abi(
-                typ.key
-            ) or self._type_contains_explicit_dynamic_exception_abi(typ.value)
-        if isinstance(typ, HirSetType):
-            return self._type_contains_explicit_dynamic_exception_abi(typ.inner)
-        if isinstance(typ, HirTupleType):
-            return any(
-                self._type_contains_explicit_dynamic_exception_abi(element)
-                for element in typ.elements
-            )
-        if is_variant_family_type(typ):
-            return any(
-                self._type_contains_explicit_dynamic_exception_abi(member)
-                for member in typ.members
-            )
-        if isinstance(typ, HirUnresolvedType):
-            if self._is_list_iterator_type(typ):
-                return self._type_contains_explicit_dynamic_exception_abi(
-                    self._list_iterator_value_type(typ)
-                )
-            if self._is_set_iterator_type(typ):
-                return self._type_contains_explicit_dynamic_exception_abi(
-                    self._set_iterator_value_type(typ)
-                )
-            if self._is_array_iterator_type(typ):
-                return self._type_contains_explicit_dynamic_exception_abi(
-                    self._array_iterator_value_type(typ)
-                )
-            if self._is_tuple_iterator_type(typ):
-                return self._type_contains_explicit_dynamic_exception_abi(
-                    self._tuple_iterator_value_type(typ)
-                )
-            if self._is_dict_view_iterator_type(typ):
-                return self._type_contains_explicit_dynamic_exception_abi(
-                    self._dict_view_iterator_value_type(typ)
-                )
-        if isinstance(typ, HirUnresolvedType) and typ.name in (self)._classes:
-            fields = (
-                self._classes[typ.name].field_types
-                or self._classes[typ.name].direct_field_types
-                or {}
-            )
-            return any(
-                self._type_contains_explicit_dynamic_exception_abi(field_type)
-                for field_type in fields.values()
-            )
-        return False
+        active_classes: set[str] = set()
+
+        def contains(current: HirType | None) -> bool:
+            current = self._canonical_type(current)
+            if current is None:
+                return False
+            if isinstance(current, HirFuncType):
+                return True
+            if isinstance(current, (HirUrefType, HirTypeObjectType)):
+                return False
+            if self._type_is_top_level_callable_list(
+                current
+            ) or self._type_is_top_level_callable_tuple(current):
+                return False
+            if (
+                isinstance(current, HirDictType)
+                and self._type_has_top_level_callable_storage_kind(current, "dict_value")
+                and not contains(current.key)
+            ):
+                return False
+            if isinstance(
+                current,
+                (HirConstType, HirRefType, HirCrefType, HirArrayType, HirListType, HirSetType),
+            ):
+                return contains(current.inner)
+            if isinstance(current, HirDictType):
+                return contains(current.key) or contains(current.value)
+            if isinstance(current, HirTupleType):
+                return any(contains(element) for element in current.elements)
+            if is_variant_family_type(current):
+                return any(contains(member) for member in current.members)
+            if not isinstance(current, HirUnresolvedType):
+                return False
+            if self._is_list_iterator_type(current):
+                return contains(self._list_iterator_value_type(current))
+            if self._is_set_iterator_type(current):
+                return contains(self._set_iterator_value_type(current))
+            if self._is_array_iterator_type(current):
+                return contains(self._array_iterator_value_type(current))
+            if self._is_tuple_iterator_type(current):
+                return contains(self._tuple_iterator_value_type(current))
+            if self._is_dict_view_iterator_type(current):
+                return contains(self._dict_view_iterator_value_type(current))
+            if current.name in active_classes:
+                return False
+            cls = self._classes.get(current.name)
+            if cls is None:
+                return False
+            # 只跳过当前 DFS 路径中的回边，仍需检查同一 class 的其余字段。
+            active_classes.add(current.name)
+            try:
+                fields = cls.field_types or cls.direct_field_types or {}
+                return any(contains(field_type) for field_type in fields.values())
+            finally:
+                active_classes.remove(current.name)
+
+        return contains(typ)
 
     def _function_contains_try(self: FunctionLoweringHost, func: HirFunction) -> bool:
         return any(

@@ -29,7 +29,7 @@
 | BUG-ALG-001 | `examples/algorithms/gcd.cy`、`prime_factors.cy` | 已修复：参数重新赋值后读取旧入口值，可能使除数最终为零 | 参数读取改为消费当前局部存储；LLJIT 和原生程序分别返回 6、2237 |
 | BUG-ALG-002 | `examples/algorithms/binary_search.cy` | 已修复：循环体丢弃名称解析后的替换语句，将下标表达式误作类型别名 | 在 `while` 和 `match` 块保留解析替换；示例返回 3 |
 | BUG-ALG-003 | `examples/algorithms/insertion_sort.cy` 及下方缩减片段 | 原文件的列表名称诊断已修复，现与缩减片段一样运行时 abort | 检查短路、lvalue、容器写入及异常边界 |
-| BUG-ALG-004 | `examples/algorithms/graph_bfs.cy` 等 | 原列表名称诊断与 BUG-ALG-002 同根并已修复；部分示例暴露后续错误 | BFS、二分图、迭代 DFS、强连通分量和拓扑排序通过；Huffman 树继续排查 |
+| BUG-ALG-004 | `examples/algorithms/graph_bfs.cy` 等 | 原列表名称诊断与 BUG-ALG-002 同根并已修复；部分示例暴露后续错误 | BFS、二分图、迭代 DFS、强连通分量和拓扑排序通过；Huffman 树仍运行时 abort |
 | BUG-ALG-005 | `examples/algorithms/quick_sort.cy`、`quick_sort_ref.cy` | 临时变量地址错误已随局部槽支配关系修复；引用版通过，值参数版不改变调用方 | `quick_sort_ref.cy` 返回 1；`quick_sort.cy` 的值语义与原地排序预期不符，需修正示例 |
 | BUG-ALG-006 | `examples/algorithms/union_find.cy` | class 内部列表状态触发 `unsupported zero-cost exception boundary` | 检查 class method 的容器访问 effect 和 zero-cost EH contract |
 | BUG-ALG-007 | `examples/algorithms/lcs.cy`、`bellman_ford.cy` | 已修复：循环中分配的局部槽被循环后访问，地址不满足支配关系 | 在函数入口分配局部槽，原位置执行初始化与清理；示例分别返回 3、5 |
@@ -132,7 +132,7 @@ BUG-ALG-010 的独立最小复现：`text = "a"; index = 1; if index < len(text)
 | 可作为参考 | 0/1 背包 | 已有 `knapsack.cy` |
 | 可作为参考 | 硬币兑换 | 已有 `coin_change.cy` |
 | 可作为参考 | 活动选择/区间调度 | 已有 `activity_selection.cy`，输入按结束时间排序 |
-| 被 bug 阻塞 | Huffman 编码 | `huffman_cost.cy` 等待 BUG-ALG-010；`huffman_tree.cy` 名称解析修复后出现递归深度错误 |
+| 被 bug 阻塞 | Huffman 编码 | `huffman_cost.cy` 等待 BUG-ALG-010；`huffman_tree.cy` 的递归 ABI 分析已修复，现运行时 abort |
 | 可作为参考 | N 皇后 | 已有 `n_queens.cy`，4x4 实例返回 1 |
 | 可作为参考 | 子集和 | 已有 `subset_sum.cy`，返回 1 |
 | 可作为参考 | 排列生成 | `permutations.cy` 生成 6 个排列，编码和为 1332 |
