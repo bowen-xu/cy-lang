@@ -6015,3 +6015,11 @@ TypeFlow 的字段写入对多个可能对象执行强更新，真实引用可�
 ### 2026-12-06 异常 payload 动态类型与清理
 
 子异常按父类捕获时，现有 cleanup 依据 catch 写出的静态 class 删除 payload，可能调用父析构而漏掉实际子析构。隔离实验使用运行时类型分派后可调用子析构，但也暴露原已存在的清理缺口：析构抛异常可能绕过同函数外层 handler，异常对象成员的递归析构还受 exception 基类无法确认 owned-copy 布局的保守边界约束。局部 class 成员析构顺序对照为 23，精确异常捕获和堆删除对照仅为 2；不能删除保护浅复制的边界后直接释放成员。动态派发、payload 所有权与异常 cleanup 须作为一致的修复验证；草稿未合入。
+
+### 2026-12-06 examples 语法审查
+
+审查覆盖 `examples/` 全部 166 个 `.cy`：根目录 30、`overload_model/` 16、算法 58、数据结构 23、设计模式 39。每个文件均通过生产 lexer 的完整 token 化、以 EOF 为终点的 parser 和 HIR builder；非法字符、不完整表达式和文件尾多余字符的负对照均报错。独立使用 Python tokenization 检查缩进栈和前导 Tab，166 个文件均无异常；该步骤只核对缩进，不以 Python 语法替代 Cy 语法。
+
+解析器本身有一个与上述示例无关的待修缺陷：`CyLexerBase.onNewLine` 遇到退缩进只弹出较深层级，未确认新列数等于剩余栈顶。例如函数体缩进 4 空格后，下一行缩进 2 空格仍可被解析，不匹配的缩进被误接受。本次额外的缩进交叉检查没有在任何示例中发现这一形态；解析成功本身不能证明解析器对所有无效源码都会拒绝。
+
+当前主树以 `tools/audit_exception_abi_residuals.py --cy-glob 'examples/**/*.cy' --keep-going --summary-only` 扫描全部 166 个源码，18 个因现有 zero-cost exception boundary 而在后续编译阶段失败，与语法错误区分；JSON 明细为 `/private/tmp/cy-examples-syntax-abi-audit.json`。本次未重新运行示例的预期结果，不能由语法通过推断算法、所有权或运行结果正确。
