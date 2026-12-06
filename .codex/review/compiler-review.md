@@ -5973,3 +5973,11 @@ pending return 隔离原型在部分 list/tuple/array 路径改善资源计数�
 仓库 LLJIT 固定生产快照的完整 `tests/unit` 为 4699 项、2188 个子测试通过，1 条既有 collection warning；相关定向为 304 项、43 个子测试通过，另有 JIT/native O0/O2 的默认值、泛型及跨模块合并 IR 对照。独立审阅核查固定形参、global、match/except、类名、默认值、跨模块以及已有后缀等名称，未发现新可运行源码回归；嵌套捕获及 nonlocal 例子在基线即被拒绝。99 个有期望值的示例在 JIT 与 native 均通过，21 个未核对；204 源异常 ABI 审计仍为 18 个既有错误，逐文件与基线一致。独立编译依赖对象时的外部符号缺失在基线和候选均存在；合并 IR 的 native 通过不能代表该模式已支持。
 
 原位替换的 owner、部分构造状态、引用传播、容器迁移与 ABI 缺口已归入 `.codex/plans/inplace-replacement-owner.md` 和 UR-007，仍待设计与实现；失败后的未完成对象可读性尚未规定。
+
+### 2026-12-06 调用入口资源与 active unwind 隔离审查
+
+调用方已移交的 callable、tuple 或 variant 参数此前可能直到按参数顺序物化时才登记 cleanup；若更早的 class 值参数复制抛异常，后续传入资源被遗漏。主树真实程序的闭包分配/释放为 2/1，list 资源可为 2/1；隔离原型预先持有这些入口资源后分别为 2/2。普通 list/dict/set 入口仍按借用并复制处理；一律将其改为接管会让外部调用方再次使用并释放自己的 list 时 abort，JIT/native O0/O2 均已复现。
+
+早期入口原型提前登记后改变正常析构顺序，并因槽身份不一致漏清 tuple、variant 和 callable 的重绑定旧值；后续诊断版按原有 owner 身份和正式参数生命周期调整，已在定向程序中恢复既有顺序与资源计数。后续源序显式实参、部分默认值求值及 caller/callee 之间的所有权转移仍需统一状态协议。不同生命周期域在异常时的顺序不能仅按总分配时间猜测。
+
+独立审阅还发现，新增的后续 tuple 清理使 active unwind 中成员析构再次抛异常的路径变得可达：旧异常为 ValueError，析构抛 RuntimeError 后，候选在 JIT/native O0/O2 错误地让外层捕获 RuntimeError；语法设计规定此时应 terminate。普通局部 aggregate 的同类主树程序也有该既存缺口，但新增清理不能因此视为符合契约。递归 cleanup 必须在活动异常模式下于第二异常发生时立即终止，而不能在执行其余析构后才处理；用户 finally 主动替代异常需保持独立语义。候选未合入。
