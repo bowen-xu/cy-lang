@@ -49,16 +49,17 @@ class CyHIRCallResolutionAdapter(  # pyright: ignore[reportImplicitAbstractClass
         args = self._adapt_call_args_for_call(node)
         kwargs = self._adapt_call_kwargs(node.kwargs)
         kwarg_unpacks = self._adapt_kwarg_unpacks(node.kw_unpack_args)
+        if (
+            isinstance(node.callee, cy.HirNameRef)
+            and node.callee.generic_type_object_type is not None
+        ):
+            type_object_name = self._type_object_name_ref_target(node.callee)
+            if type_object_name is None:
+                raise UnsupportedHIRNode(node.callee)
+            return Invoke(TypeLiteral(type_object_name), args, kwargs, kwarg_unpacks)
         if self._is_ref_like_load_call(node):
             return Deref(self.adapt_expr(node.callee))
         if isinstance(node.callee, cy.HirNameRef):
-            if node.callee.generic_type_object_type is not None:
-                type_object_name = self._type_object_name_ref_target(node.callee)
-                if type_object_name is None:
-                    raise UnsupportedHIRNode(node.callee)
-                return Invoke(
-                    TypeLiteral(type_object_name), args, kwargs, kwarg_unpacks
-                )
             class_name = self._class_alias_name(node.callee)
             if class_name is not None:
                 return NewObject(class_name, args, kwargs, kwarg_unpacks)
@@ -209,10 +210,18 @@ class CyHIRCallResolutionAdapter(  # pyright: ignore[reportImplicitAbstractClass
             or node.kw_unpack_args
         ):
             return False
-        return isinstance(
-            optional_attribute(node.callee, "resolved_type"),
-            (cy.HirRefType, cy.HirCrefType, cy.HirVrefType, cy.HirUrefType),
-        )
+        resolved_type = optional_attribute(node.callee, "resolved_type")
+        if resolved_type is not None:
+            return isinstance(
+                resolved_type,
+                (cy.HirRefType, cy.HirCrefType, cy.HirVrefType, cy.HirUrefType),
+            )
+        # bootstrap 早于表达式推断，只使用名称绑定后的显式声明类型。
+        declaration = optional_attribute(node.callee, "resolved_def")
+        if not isinstance(declaration, (cy.HirVarDecl, cy.HirParam)):
+            return False
+        declaration_type = declaration.resolved_type or declaration.type_annotation
+        return isinstance(declaration_type, (cy.HirRefType, cy.HirCrefType))
 
     @override
     def _is_callable_value_name(self: _CyHIRAdapterHost, node: object) -> bool:
