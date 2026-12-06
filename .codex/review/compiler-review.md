@@ -5871,3 +5871,5 @@ HIR 已解析 `generic_type_object_type`，但 TypeFlow adapter 先把同名调�
 复核发现，在仓库及仅链接完整子模块的隔离快照中，`PYTHONPATH=.` 下 `import lljit` 实际加载 cylang 环境的 site-packages，只有明确设置 `PYTHONPATH=.:lljit/src` 才加载仓库子模块的 Python 包；项目子模块 native dylib 已核实导出 `lljit_cy_ir_type_element_count`。因此此前将仅用 `PYTHONPATH=.` 的完整 unit、示例及隔离探针称作“完整 lljit 子模块环境”的记录不准确；这些数字仅证明当时安装版环境的结果，不能证明仓库子模块版本已通过。包括 `b3e515273`、`6f82b8e8e`、`ce7180903` 与 `4b7bb3370` 的验证，均须用明确子模块路径重新确认。
 
 已用 `PYTHONPATH=.:lljit/src` 在最新主树复跑关键定向测试，正在对 `4b7bb3370` 固定快照执行完整 unit；结果未完成时不得将其记为通过。隔离反射 alias、异源同名判断及结构接口缺方法的反例经明确子模块路径复测仍算错；checked vref cast 的 off JIT 仍错误通过，其余 gate 先拒绝、native 仍缺符号。此前使用安装版库的其他隔离实验必须逐项重测，不能自动继承这些结果。
+
+`4b7bb3370` 固定快照以 `PYTHONPATH=.:lljit/src` 明确加载仓库 LLJIT 后，完整 `tests/unit` 通过 4686 项、2188 个子测试，1 条既有 collection warning（1265.80 秒）。最新主树对数组 iterator、泛型会话、`**kwargs` 初始类型的相关单元/集成，以及泛型合流、词法遮蔽和 kwargs 集成，分别通过 23 项/58 子测试和 28 项/140 子测试；`722418a27` 的显式引用调用复验 29 项通过。以上均使用仓库子模块路径；`722418a27` 固定快照的完整 unit 已启动，结束前不得报告为通过。
