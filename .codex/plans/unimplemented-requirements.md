@@ -143,6 +143,18 @@
   普通构造失败、异常 cleanup，并明确与既有 ref、容器和外部 ABI 的兼容策略。
 - 完成证据：计划中的正常/失败/重试与别名、移动、部分构造、跨模块及真实 ABI 验收矩阵。
 
+## UR-008：异常传播中的共享析构与终止
+
+- 状态：`待设计`
+- 设计：[`../design/grammar.md`](../design/grammar.md)、
+  [`../design/compiler-pipeline.md`](../design/compiler-pipeline.md)；计划：
+  [`active-unwind-cleanup.md`](active-unwind-cleanup.md)。
+- 当前证据：传播异常期间析构再次抛异常时，普通对象、聚合和 callable 捕获路径仍可能继续清理
+  或让外层捕获新异常，与语言规定的 terminate 行为不符。
+- 目标边界：贯通正常和活动异常两种 cleanup 模式及递归/动态回调，明确终止能力、旧 ABI
+  兼容和跨模块传播；保留首次析构异常及 finally 语义。
+- 完成证据：计划中的子进程、资源顺序、JIT/native 和跨 ABI 验收矩阵。
+
 ## 已核验完成并从旧计划移除
 
 以下事项曾在 `docs/`、`todos.md` 或 `records*.md` 中作为进行中计划记录，但当前源码和机器检查已证明
