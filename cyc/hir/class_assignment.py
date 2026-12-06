@@ -8,11 +8,23 @@ from cyc.hir.nodes import HirAssign, HirFunction, HirParam, HirVarDecl
 
 __all__: list[str] = [
     "ClassAssignmentOwner",
+    "clear_resolved_class_assignment",
     "resolved_class_assign_function",
 ]
 
 
 ClassAssignmentOwner: TypeAlias = HirAssign | HirParam | HirVarDecl
+
+
+def clear_resolved_class_assignment(owner: ClassAssignmentOwner) -> None:
+    """清理随类型推断产生的 class assignment 调用及实参。
+
+    Args:
+        owner: 即将按新类型重新推断的参数、声明或赋值节点。
+    """
+
+    owner.class_assign_function = None
+    owner.class_assign_arguments = []
 
 
 def resolved_class_assign_function(

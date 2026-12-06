@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from cyc.hir.call_resolution import lookup_method_overloads, resolve_call_overload
+from cyc.hir.class_assignment import clear_resolved_class_assignment
 from cyc.hir.nodes import (
     HirAssign,
     HirCall,
@@ -65,6 +66,7 @@ class ClassAssignInferenceAnalyzer:
     def resolve_initializer(self, decl: HirVarDecl) -> None:
         """为 class value 初始化解析并记录 ``__assign__`` 调用。"""
 
+        clear_resolved_class_assignment(decl)
         if decl.initializer is None:
             return
         if self.is_constructor_initializer(decl.initializer):
@@ -102,6 +104,7 @@ class ClassAssignInferenceAnalyzer:
     def resolve_assignment(self, stmt: HirAssign) -> None:
         """为 class value 赋值解析并记录 ``__assign__`` 调用。"""
 
+        clear_resolved_class_assignment(stmt)
         if (
             isinstance(stmt.target, HirSubscript)
             and stmt.target.resolved_setitem is not None
@@ -150,6 +153,7 @@ class ClassAssignInferenceAnalyzer:
         """为 class value 参数解析 ``cref`` 形式的 ``__assign__``。"""
 
         for param in func.params:
+            clear_resolved_class_assignment(param)
             cls = self.class_for_assign_target(param.type_annotation)
             if cls is None:
                 continue

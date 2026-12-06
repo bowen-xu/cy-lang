@@ -4,6 +4,7 @@ import copy
 from collections.abc import Callable, Mapping
 from typing import final, overload, override
 
+from cyc.hir.class_assignment import clear_resolved_class_assignment
 from cyc.hir.function_specialization import FunctionSpecializationKind
 from cyc.hir.generic_binding import ResolvedGenericBindings, resolved_generic_bindings
 from cyc.hir.nodes import (
@@ -221,6 +222,7 @@ class Monomorphizer:
         instance.body = [
             substituter.substitute(stmt, type_args) for stmt in instance.body
         ]
+        self._clear_class_assignment_resolutions(instance)
         self._instances[key] = instance
         return instance
 
@@ -348,6 +350,7 @@ class Monomorphizer:
         )
         for stmt in instance.body:
             self._clear_inferred(stmt)
+        self._clear_class_assignment_resolutions(instance)
         self._instances[key] = instance
         return instance
 
@@ -536,6 +539,15 @@ class Monomorphizer:
                 .replace("\\", "bs")
             )
         return self._type_key(expr.resolved_type)
+
+    def _clear_class_assignment_resolutions(self, func: HirFunction) -> None:
+        # 后置单态化后会重新推断；实例不得沿用模板的复制 hook 或实参。
+        for current in walk_hir([func]):
+            if isinstance(current, HirFunction):
+                for param in current.params:
+                    clear_resolved_class_assignment(param)
+            elif isinstance(current, (HirAssign, HirVarDecl)):
+                clear_resolved_class_assignment(current)
 
     def _clear_inferred(self, node: HirNode) -> None:
         for current in walk_hir([node]):

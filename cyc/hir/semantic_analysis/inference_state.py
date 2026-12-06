@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
+from cyc.hir.class_assignment import clear_resolved_class_assignment
 from cyc.hir.nodes import (
     HirArrayConsExpr,
     HirAssign,
@@ -25,6 +26,7 @@ from cyc.hir.nodes import (
     HirMatchCase,
     HirNewExpr,
     HirNode,
+    HirParam,
     HirRaise,
     HirReturn,
     HirSetLiteral,
@@ -50,9 +52,7 @@ __all__: list[str] = ["InferenceStateResetMixin"]
 class InferenceStateResetMixin:
     """Clear cached type/call inference fields before reinference."""
 
-    def _clear_inference_state(
-        self, node: HirNode | Sequence[HirNode] | None
-    ) -> None:
+    def _clear_inference_state(self, node: HirNode | Sequence[HirNode] | None) -> None:
         if isinstance(node, Sequence) and not isinstance(node, (str, bytes)):
             for item in node:
                 self._clear_inference_state(item)
@@ -68,6 +68,7 @@ class InferenceStateResetMixin:
             self._clear_inference_state(list(node.kwargs.values()))
             self._clear_inference_state(node.kw_unpack_args)
         elif isinstance(node, HirVarDecl):
+            clear_resolved_class_assignment(node)
             node.resolved_type = None
             if node.initializer:
                 self._clear_inference_state(node.initializer)
@@ -82,6 +83,7 @@ class InferenceStateResetMixin:
         elif isinstance(node, HirExprStmt):
             self._clear_inference_state(node.expr)
         elif isinstance(node, HirAssign):
+            clear_resolved_class_assignment(node)
             self._clear_inference_state(node.target)
             self._clear_inference_state(node.value)
         elif isinstance(node, HirIf):
@@ -115,7 +117,11 @@ class InferenceStateResetMixin:
                 self._clear_inference_state(node.expr)
 
         elif isinstance(node, HirFunction):
+            self._clear_inference_state(node.params)
             self._clear_inference_state(node.body)
+        elif isinstance(node, HirParam):
+            clear_resolved_class_assignment(node)
+            self._clear_inference_state(node.default)
         elif isinstance(node, HirBinOp):
             node.resolved_operator_function = None
             node.operator_arguments.clear()

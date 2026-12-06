@@ -8,6 +8,7 @@ from cyc.hir.call_resolution import (
     lookup_method_overloads,
     resolve_call_overload,
 )
+from cyc.hir.class_assignment import clear_resolved_class_assignment
 from cyc.hir.nodes import (
     HirAssign,
     HirCall,
@@ -39,6 +40,7 @@ class ClassAssignInferenceMixin(_ClassAssignInferenceHostBase):
     """Resolve ``__assign__`` for class value copy initialization."""
 
     def _resolve_class_assign_initializer(self, decl: HirVarDecl) -> None:
+        clear_resolved_class_assignment(decl)
         if decl.initializer is None:
             return
         if self._is_constructor_initializer(decl.initializer):
@@ -73,6 +75,7 @@ class ClassAssignInferenceMixin(_ClassAssignInferenceHostBase):
         decl.class_assign_arguments = fake_call.args
 
     def _resolve_class_assignment(self, stmt: HirAssign) -> None:
+        clear_resolved_class_assignment(stmt)
         if (
             isinstance(stmt.target, HirSubscript)
             and stmt.target.resolved_setitem is not None
@@ -120,6 +123,7 @@ class ClassAssignInferenceMixin(_ClassAssignInferenceHostBase):
     @override
     def _resolve_class_value_param_assign(self, func: HirFunction) -> None:
         for param in func.params:
+            clear_resolved_class_assignment(param)
             cls = self._class_for_assign_target(param.type_annotation)
             if cls is None:
                 continue

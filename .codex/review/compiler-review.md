@@ -5889,3 +5889,9 @@ HIR 已解析 `generic_type_object_type`，但 TypeFlow adapter 先把同名调�
 finally 内 catch 同名后重赋 list 的隔离反例表明，HIR 的 `redefined_target` 已指向外层 list 声明，但 MIR 在 catch-return 的 finally 副本按裸名找到异常记录槽，导致以异常记录布局读取 list 并写入错误槽。独立静态 cleanup 身份修复不足以解决赋值及 TypeFlow 同名状态；声明身份、实际槽与清理必须一致。组合原型对正常复制和原位别名有定向通过结果，但 finally 右值抛异常时会让原本被 TypeFlow 拒绝的程序开始执行并泄漏，因此未合入。
 
 异常区域研究发现，finally 中新增 owner 后调用抛异常、嵌套 catch 的 payload 清理、以及替代异常构造失败涉及不同的 cleanup 水位与已消费状态。分别给 unmatched 或 catch 出口增加函数级 fallback 会遗漏对象或重复释放 payload；有序帧隔离原型仍在验证直接 raise、裸重抛、finally 和 pending return。既有 pending list return 被 finally 覆盖时泄漏仍未解决，不能以局部异常反例通过宣称生命周期闭合。
+
+### 2026-12-06 class 复制 metadata 的重推断失效
+
+class 参数、声明和赋值携带语义阶段解析的复制 hook 与已补全实参。此前重新推断、泛型和变参实例复制后，旧 hook 及实参可能保留；新类型没有匹配方法时解析器直接跳过，旧结果因此可能被 MIR 错误消费。现集中清除该 metadata，在重推断与后置实例复制时清除实例上的旧结果，并在两个解析入口重新绑定前清除旧值；替换实参列表而不原位清空，避免污染共享节点。后置 `Monomorphizer.process` 的编译流程已有随后重新名称绑定和类型推断的契约。定向测试覆盖共享实参列表、嵌套函数、实例与模板隔离，以及真实参数、局部复制和默认实参的重新绑定。
+
+固定快照使用 `PYTHONPATH=.:lljit/src`：完整 `tests/unit` 4697 项、2188 个子测试通过，1 条既有 collection warning；相关泛型/class 宽回归 68 项、164 子测试，定向 9 项、4 子测试通过；两个真实程序经四种 TypeFlow 模式、LLJIT/native、O0/O2 共 32 个配置通过。99 个已有期望的示例在 LLJIT 和 native 均通过，另有 21 个未核对；204 源异常 ABI 审计与主树逐项一致，仍有 18 个既有编译错误。三组未跟踪 class 探针仍为 13 失败、3 通过及 3 个子测试通过。泛型 class 值参数和泛型嵌套函数的真实探针在基线与候选均拒绝，不能从 HIR 层实例隔离结论推断其已支持。复制 hook 异常效果、构造器别名语义和动态 owner 清理尚未解决。
