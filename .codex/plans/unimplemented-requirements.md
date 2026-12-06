@@ -155,6 +155,18 @@
   兼容和跨模块传播；保留首次析构异常及 finally 语义。
 - 完成证据：计划中的子进程、资源顺序、JIT/native 和跨 ABI 验收矩阵。
 
+## UR-009：函数作用域变量与活动 owner 清理
+
+- 状态：`待设计`
+- 设计：[`../design/grammar.md`](../design/grammar.md)、
+  [`../design/compiler-pipeline.md`](../design/compiler-pipeline.md)；计划：
+  [`function-scope-owner-cleanup.md`](function-scope-owner-cleanup.md)。
+- 当前证据：分支用户变量可能提前析构；历史动态事件原型仍遗漏复制、闭包重绑定和异常区域，
+  且会错误延长 try 局部生命周期。
+- 目标边界：按用户确认的 if/match 函数作用域统一声明身份、构造/复制状态、活动事件及区域
+  cleanup，同时保持其它局部与临时值各自生命周期和异常契约。
+- 完成证据：计划中的分支、循环、闭包、短路、finally、异常和资源顺序验收矩阵。
+
 ## 已核验完成并从旧计划移除
 
 以下事项曾在 `docs/`、`todos.md` 或 `records*.md` 中作为进行中计划记录，但当前源码和机器检查已证明
