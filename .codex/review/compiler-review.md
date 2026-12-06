@@ -1,5 +1,23 @@
 # Cy 编译器 Review 与例子工作记录
 
+## 2026-12-07 hash runtime 状态事务
+
+- 本次基线：历史 53 项逐项分类见 `.codex/plans/compiler-example-lifecycle-goal.md`；99 个有预期示例
+  的 LLJIT 和原生基线均通过，18 个 class 生命周期相关示例重新编译均被 EH 边界拒绝。七组既有
+  untracked 生命周期测试合计 24 失败、4 通过、3 子测试通过，保留原文件未修改。
+- 根因：dict/set rehash 在 hash/equality 回调成功前替换原存储；删除时析构回调之前仍将槽标为活跃。
+  新增原生故障注入在 O0/O2 的 hash、equality、remove 两种容器上修改前 12 失败、4 通过。
+- 实现：候选存储由局部 RAII 持有，完整迁移后才提交；失败只释放候选缓冲，旧项继续持有原所有权。
+  删除在用户析构前撤销活跃状态和长度，失败后不会由 free 再完整析构。没有变更 C ABI。
+- 窄回归：16 项故障注入全通过，另有 ASan/UBSan 的 8 组组合通过；相关 cleanup 契约单元共
+  33 通过、30 子测试通过。隔离快照容器集成 143 通过、9 子测试通过。Ruff、BasedPyright
+  和 compileall 通过。用户回调的 Cy 异常边、复制前缀回滚、free 时异常与活动 unwind 仍未完成，
+  runtime 测试不证明 Cy handler 已可捕获；未放宽 class/EH 安全限制。
+- 原位重建已有 LLJIT 库的命令被权限检查拦截；改在全新临时目录构建 native 库并建立隔离源码快照，
+  不覆盖工作区已有产物或改变子模块。最终快照中事务/容器测试 150 通过、7 子测试通过，99 项示例
+  的 LLJIT 与 native 均通过。完整 unit 在 900 秒约 24% 超时，不能视为通过；runtime gate 的性能、
+  inline registry、external lifecycle 通过，但仍因基线 18 个 EH 编译失败而整体失败。
+
 ## 2026-12-06 TypeFlow 显式引用调用 bootstrap
 
 - 基线 `4b7bb3370`。bootstrap 先识别泛型类型对象 metadata；其他调用先使用表达式的已解析

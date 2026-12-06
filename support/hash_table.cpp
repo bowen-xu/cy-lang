@@ -3,6 +3,12 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <memory>
+
+// 候选存储只借用旧项的字节表示；回滚只释放缓冲区，不析构其中的项。
+template <typename T>
+using cy_allocation_t = std::unique_ptr<T, decltype(&free)>;
+
 struct cy_dict_impl_t
 {
     char *keys;
@@ -143,67 +149,82 @@ static int64_t cy_probe_slot(
 
 static void cy_dict_reserve(cy_dict_impl_t *dict, int64_t needed)
 {
-    if (dict->cap != 0 && needed * 3 < dict->cap * 2) {
+    if (dict->cap != 0 && needed * 3 < dict->cap * 2)
+    {
         return;
     }
-    int64_t old_cap = dict->cap;
-    char *old_keys = dict->keys;
-    char *old_values = dict->values;
-    unsigned char *old_states = dict->states;
-
-    dict->cap = cy_next_cap(dict->cap);
-    while (needed * 3 >= dict->cap * 2) {
-        dict->cap = cy_next_cap(dict->cap);
+    // 第一步：候选拥有独立缓冲区，原容器在所有回调成功前保持可观察状态不变。
+    cy_dict_impl_t candidate = *dict;
+    candidate.cap = cy_next_cap(dict->cap);
+    while (needed * 3 >= candidate.cap * 2)
+    {
+        candidate.cap = cy_next_cap(candidate.cap);
     }
-    dict->keys = (char *)calloc((size_t)dict->cap, (size_t)dict->key_size);
-    dict->values = (char *)calloc((size_t)dict->cap, (size_t)dict->value_size);
-    dict->states = (unsigned char *)calloc((size_t)dict->cap, 1);
-    if (!dict->keys || !dict->values || !dict->states) {
+    cy_allocation_t<char> keys((char *)calloc((size_t)candidate.cap, (size_t)dict->key_size), &free);
+    cy_allocation_t<char> values((char *)calloc((size_t)candidate.cap, (size_t)dict->value_size), &free);
+    cy_allocation_t<unsigned char> states((unsigned char *)calloc((size_t)candidate.cap, 1), &free);
+    if (!keys || !values || !states)
+    {
         abort();
     }
-
-    int64_t old_len = dict->len;
-    dict->len = 0;
-    for (int64_t i = 0; i < old_cap; i += 1) {
-        if (old_states && old_states[i] == 1) {
-            cy_dict_set(dict, old_keys + i * dict->key_size, old_values + i * dict->value_size);
+    candidate.keys = keys.get();
+    candidate.values = values.get();
+    candidate.states = states.get();
+    candidate.len = 0;
+    for (int64_t i = 0; i < dict->cap; i += 1)
+    {
+        if (dict->states[i] == 1)
+        {
+            cy_dict_set(&candidate, dict->keys + i * dict->key_size, dict->values + i * dict->value_size);
         }
     }
-    dict->len = old_len;
-    free(old_keys);
-    free(old_values);
-    free(old_states);
+
+    // 第二步：提交后没有可抛回调；旧缓冲区的项所有权已随字节迁移，不再析构。
+    free(dict->keys);
+    free(dict->values);
+    free(dict->states);
+    dict->keys = keys.release();
+    dict->values = values.release();
+    dict->states = states.release();
+    dict->cap = candidate.cap;
 }
 
 static void cy_set_reserve(cy_set_impl_t *set, int64_t needed)
 {
-    if (set->cap != 0 && needed * 3 < set->cap * 2) {
+    if (set->cap != 0 && needed * 3 < set->cap * 2)
+    {
         return;
     }
-    int64_t old_cap = set->cap;
-    char *old_elems = set->elems;
-    unsigned char *old_states = set->states;
-
-    set->cap = cy_next_cap(set->cap);
-    while (needed * 3 >= set->cap * 2) {
-        set->cap = cy_next_cap(set->cap);
+    // 第一步：与 dict 共用候选提交协议，失败时不发布部分迁移结果。
+    cy_set_impl_t candidate = *set;
+    candidate.cap = cy_next_cap(set->cap);
+    while (needed * 3 >= candidate.cap * 2)
+    {
+        candidate.cap = cy_next_cap(candidate.cap);
     }
-    set->elems = (char *)calloc((size_t)set->cap, (size_t)set->elem_size);
-    set->states = (unsigned char *)calloc((size_t)set->cap, 1);
-    if (!set->elems || !set->states) {
+    cy_allocation_t<char> elems((char *)calloc((size_t)candidate.cap, (size_t)set->elem_size), &free);
+    cy_allocation_t<unsigned char> states((unsigned char *)calloc((size_t)candidate.cap, 1), &free);
+    if (!elems || !states)
+    {
         abort();
     }
-
-    int64_t old_len = set->len;
-    set->len = 0;
-    for (int64_t i = 0; i < old_cap; i += 1) {
-        if (old_states && old_states[i] == 1) {
-            cy_set_add(set, old_elems + i * set->elem_size);
+    candidate.elems = elems.get();
+    candidate.states = states.get();
+    candidate.len = 0;
+    for (int64_t i = 0; i < set->cap; i += 1)
+    {
+        if (set->states[i] == 1)
+        {
+            cy_set_add(&candidate, set->elems + i * set->elem_size);
         }
     }
-    set->len = old_len;
-    free(old_elems);
-    free(old_states);
+
+    // 第二步：不调用用户析构，原子地提交重排后的存储所有权。
+    free(set->elems);
+    free(set->states);
+    set->elems = elems.release();
+    set->states = states.release();
+    set->cap = candidate.cap;
 }
 
 extern "C" {
@@ -334,19 +355,24 @@ int64_t cy_dict_contains(void *ptr, const void *key)
 int64_t cy_dict_remove(void *ptr, const void *key)
 {
     cy_dict_impl_t *dict = (cy_dict_impl_t *)ptr;
-    if (!dict || !key) {
+    if (!dict || !key)
+    {
         abort();
     }
     int64_t found = 0;
-    int64_t idx = cy_probe_slot(dict->keys, dict->states, dict->cap, dict->key_size, dict->key_kind, dict->hash_fn, dict->eq_fn, key, &found);
-    if (!found) {
+    int64_t idx = cy_probe_slot(dict->keys, dict->states, dict->cap, dict->key_size, dict->key_kind, dict->hash_fn,
+                                dict->eq_fn, key, &found);
+    if (!found)
+    {
         return 0;
     }
-    if (dict->key_dtor_fn) {
-        dict->key_dtor_fn(dict->keys + idx * dict->key_size);
-    }
+    // 析构可能抛异常；开始前撤销活跃项，后续 free 不再完整析构它。
     dict->states[idx] = 2;
     dict->len -= 1;
+    if (dict->key_dtor_fn)
+    {
+        dict->key_dtor_fn(dict->keys + idx * dict->key_size);
+    }
     return 1;
 }
 
@@ -445,19 +471,24 @@ int64_t cy_set_contains(void *ptr, const void *elem)
 int64_t cy_set_remove(void *ptr, const void *elem)
 {
     cy_set_impl_t *set = (cy_set_impl_t *)ptr;
-    if (!set || !elem) {
+    if (!set || !elem)
+    {
         abort();
     }
     int64_t found = 0;
-    int64_t idx = cy_probe_slot(set->elems, set->states, set->cap, set->elem_size, set->elem_kind, set->hash_fn, set->eq_fn, elem, &found);
-    if (!found) {
+    int64_t idx = cy_probe_slot(set->elems, set->states, set->cap, set->elem_size, set->elem_kind, set->hash_fn,
+                                set->eq_fn, elem, &found);
+    if (!found)
+    {
         return 0;
     }
-    if (set->elem_dtor_fn) {
-        set->elem_dtor_fn(set->elems + idx * set->elem_size);
-    }
+    // 与 dict 相同，状态撤销必须先于可抛析构。
     set->states[idx] = 2;
     set->len -= 1;
+    if (set->elem_dtor_fn)
+    {
+        set->elem_dtor_fn(set->elems + idx * set->elem_size);
+    }
     return 1;
 }
 
