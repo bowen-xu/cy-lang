@@ -1,5 +1,23 @@
 # Cy 编译器 Review 与例子工作记录
 
+## 2026-12-07 同名绑定与动态 cleanup 复核
+
+- 以 `bb090d5cb` 源码及独立构建的 LLJIT runtime 复现 finally 同名遮蔽：catch 内 return 触发
+  finally 副本时，HIR 的重定义目标是外层声明，MIR 却从当前名称映射取得异常记录槽；O0/O2、TypeFlow off
+  的 list 反例在隔离进程中以 abort 退出。右值抛异常的对照在 enforce 模式仍因将 list 赋给
+  `ExceptionRecord` 而拒绝；不能单独放开这一检查，既有实验表明该路径还会泄漏。
+- 清理项、初始化 guard 和 moved 状态也依赖名称或类型回退；修复须使声明身份、真实存储、TypeFlow
+  handler 作用域与 finally 的异常清理保持一致，不能只修改 cleanup 或临时恢复名称映射。
+- 循环条件临时对象每次求值均可能创建新实例，但静态 cleanup 栈只登记构造点。其事件与普通局部值必须
+  共用实际构造顺序，并覆盖异常、finally、作用域水位、活动异常和稳定地址；另建独立清理栈不可行。
+- class 自有 list 字段的独立测试仍被 zero-cost EH 边界拒绝；未改变该保护。完整 unit 已在固定源码与
+  独立运行库快照启动，结果出来之前不得计为通过。
+- dict 下标及 dict/set membership 当前在 codegen 以普通调用执行用户 hash/equality callback；异常效果
+  未包含这些回调。只读查询可作为独立修复切片，但仍须从 HIR 传递已解析目标、连接 MIR 异常后继并清理
+  实际求值产生的临时 owner；不可把通用 invoke 的容器 retain 行为误当作借用查询。隔离 LLJIT O0 中，
+  dict 查找的 hash 抛异常和 set membership 的 equality 抛异常均未进入源码 catch，后端报告执行失败；
+  不抛异常的 dict 对照返回 42。此处尚未修改实现。
+
 ## 2026-12-07 导入函数依赖的 class owner 身份
 
 - `c2a4b51eb` 的跨模块函数去重只使用来源模块和名称，未区分同模块不同 class 的方法；导入方法与顶层
