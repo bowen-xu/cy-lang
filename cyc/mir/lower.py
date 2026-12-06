@@ -2364,7 +2364,7 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
 
     def _emit_class_assign_from_vars(
         self,
-        owner: ClassAssignmentOwner,
+        owner: HirParam,
         target: MirVar,
         sources: list[MirVar],
     ) -> bool:

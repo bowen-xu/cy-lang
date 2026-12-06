@@ -295,17 +295,18 @@ class LvalueLoweringMixin:
             return ref_var
 
         if isinstance(expr, HirNameRef):
+            resolved = expr.resolved_def
+            if isinstance(resolved, HirVarDecl) and resolved.is_global:
+                alloc = self._module_global_for_decl(resolved)
+                if alloc is not None:
+                    return alloc
+                raise NameError(f"Unknown global during MIR lowering: {expr.name}")
             alloc = self._var_map.get(expr.name)
             if alloc:
                 return alloc
             for p in self._current_func.params:
                 if p.name == f"%{expr.name}":
                     return p
-            resolved = expr.resolved_def
-            if isinstance(resolved, HirVarDecl) and resolved.is_global:
-                alloc = self._module_global_for_decl(resolved)
-                if alloc is not None:
-                    return alloc
             raise NameError(f"Unknown lvalue during MIR lowering: {expr.name}")
 
         if isinstance(expr, HirAttr):

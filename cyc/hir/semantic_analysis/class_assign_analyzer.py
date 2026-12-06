@@ -173,7 +173,15 @@ class ClassAssignInferenceAnalyzer:
                 skip_self=True,
             )
             if assign_func is not None:
+                # 复制源已由 MIR 参数槽提供，只保存其后实际缺省的表达式。
+                source = HirNameRef(name=param.name)
+                source.resolved_type = HirCrefType(inner=param_type)
+                call = HirCall(
+                    callee=HirNameRef(name="__assign__"), args=[source], kwargs={}
+                )
+                self.host.complete_assign_call_args(call, assign_func, skip_self=True)
                 param.class_assign_function = assign_func
+                param.class_assign_arguments = call.args[1:]
 
     def is_constructor_initializer(self, expr: HirExpression) -> bool:
         """判断表达式是否为同名 class 构造初始化。"""

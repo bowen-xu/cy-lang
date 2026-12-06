@@ -174,4 +174,15 @@ class ExceptionNestedTryUnwindAnalysisMixin:
             if targets is None:
                 return None
             names.update(targets)
+            # 默认实参在函数体前求值，不能遗漏其异常或误交给函数体 catch。
+            for argument in param.class_assign_arguments:
+                argument_names = self._expr_call_unwind_exception_names(
+                    argument,
+                    visiting,
+                    current_func=func,
+                    allow_clean_callable_calls=True,
+                )
+                if argument_names is None:
+                    return None
+                names.update(argument_names)
         return names

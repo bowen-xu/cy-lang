@@ -9,7 +9,7 @@ from cyc.hir.class_assignment import (
     ClassAssignmentOwner,
     resolved_class_assign_function,
 )
-from cyc.hir.nodes import HirFunction, HirType, HirVarDecl
+from cyc.hir.nodes import HirFunction, HirParam, HirType, HirVarDecl
 from cyc.mir.function_host import FunctionLoweringHost
 from cyc.mir.ir import MirOperand, MirVar
 
@@ -95,7 +95,7 @@ def emit_class_assign(
 
 def emit_class_assign_from_vars(
     host: ClassAssignLoweringHost,
-    owner: ClassAssignmentOwner,
+    owner: HirParam,
     target: MirVar,
     sources: list[MirVar],
 ) -> bool:
@@ -104,7 +104,10 @@ def emit_class_assign_from_vars(
     assign_func = resolved_class_assign_function(owner)
     if assign_func is None:
         return False
-    return emit_class_assign_call(host, assign_func, [target, *sources])
+    args = [target, *sources]
+    for default in owner.class_assign_arguments:
+        args.append(host._lower_expr(default)[0])
+    return emit_class_assign_call(host, assign_func, args)
 
 
 def emit_class_assign_call(
@@ -149,7 +152,7 @@ class ClassAssignLoweringMixin:
 
     def _emit_class_assign_from_vars(
         self: ClassAssignLoweringHost,
-        owner: ClassAssignmentOwner,
+        owner: HirParam,
         target: MirVar,
         sources: list[MirVar],
     ) -> bool:

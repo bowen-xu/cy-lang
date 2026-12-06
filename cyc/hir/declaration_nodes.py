@@ -72,6 +72,7 @@ class HirParam(HirNode):
         repr=False,
         compare=False,
     )
+    # 复制源由参数槽提供；这里只保存 hook 缺省实参。
     class_assign_arguments: list[HirExpression] = field(
         default_factory=list,
         init=False,

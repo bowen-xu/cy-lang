@@ -185,6 +185,9 @@ class GlobalVariableLoweringMixin(_GlobalVariableHostBase):
         for func in self._iter_lowered_functions(hir_module):
             for decl in self._walk_global_refs(func.body):
                 add(decl)
+            for param in func.params:
+                for decl in self._walk_global_refs(param.class_assign_arguments):
+                    add(decl)
 
         while pending:
             decl = pending.pop()
@@ -229,6 +232,9 @@ class GlobalVariableLoweringMixin(_GlobalVariableHostBase):
         for func in self._iter_lowered_functions(hir_module):
             for decl in self._walk_global_refs(func.body):
                 add(decl)
+            for param in func.params:
+                for decl in self._walk_global_refs(param.class_assign_arguments):
+                    add(decl)
         for decl in self._module_global_decls:
             if decl.initializer is None:
                 continue

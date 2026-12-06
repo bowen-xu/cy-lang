@@ -56,6 +56,7 @@ class FunctionSymbolIdentity:
     origin_module: str | None = None
     grounding_module: str | None = None
     emitted_name_override: str | None = None
+    inline_name_prefix: str | None = None
     abi_name_override: str | None = None
     instance_kind: FunctionInstanceKind = FunctionInstanceKind.SOURCE
     capabilities: set[FunctionCapability] = field(default_factory=set)
@@ -125,6 +126,8 @@ def function_abi_symbol_name(
         function,
         fallback_owner_name=fallback_owner_name,
     )
+    if not externalize_imported and function.symbol_identity.inline_name_prefix:
+        return f"{function.symbol_identity.inline_name_prefix}{base_name}"
     if (
         not externalize_imported
         or origin_module is None

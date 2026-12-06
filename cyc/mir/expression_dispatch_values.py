@@ -224,7 +224,11 @@ class ExpressionDispatchAndValueLoweringMixin(_ExpressionDispatchAndValueHost, A
             v.mark_callable_environment_owned(bool(captured_args))
             return v, expr.resolved_type
 
-        alloc = self._var_map.get(expr.name)
+        is_global = isinstance(resolved, HirVarDecl) and resolved.is_global
+        if isinstance(resolved, HirVarDecl) and resolved.is_global:
+            alloc = self._module_global_for_decl(resolved)
+        else:
+            alloc = self._var_map.get(expr.name)
         if (
             alloc is None
             and isinstance(resolved, HirVarDecl)
@@ -280,8 +284,10 @@ class ExpressionDispatchAndValueLoweringMixin(_ExpressionDispatchAndValueHost, A
             HirSetType,
             HirTupleType,
         )
-        if not isinstance(expr_storage_type, aggregate_value_types) and not (
-            is_variant_family_type(expr_storage_type)
+        if (
+            not is_global
+            and not isinstance(expr_storage_type, aggregate_value_types)
+            and not (is_variant_family_type(expr_storage_type))
         ):
             # 参数入口 SSA 值仅在当前绑定仍是入口变量时可用；物化槽后必须读取槽，
             # 否则赋值、分支合并和循环回边都会继续观察旧参数值。
@@ -292,10 +298,7 @@ class ExpressionDispatchAndValueLoweringMixin(_ExpressionDispatchAndValueHost, A
                     return param, None
 
         if alloc is None:
-            if isinstance(resolved, HirVarDecl) and resolved.is_global:
-                alloc = self._module_global_for_decl(resolved)
-            if alloc is None:
-                raise NameError(f"Unknown variable during MIR lowering: {expr.name}")
+            raise NameError(f"Unknown variable during MIR lowering: {expr.name}")
 
         alloc_type = mir_hir_type(alloc)
         if (
@@ -303,7 +306,7 @@ class ExpressionDispatchAndValueLoweringMixin(_ExpressionDispatchAndValueHost, A
             and self._class_name_from_type(expr.resolved_type or alloc_type) is not None
         ):
             return alloc, None
-        if expr.name in self._by_ref_capture_names:
+        if not is_global and expr.name in self._by_ref_capture_names:
             inner_type = (
                 alloc_type.inner
                 if isinstance(alloc_type, HirRefType)

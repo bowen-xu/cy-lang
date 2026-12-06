@@ -62,9 +62,23 @@ def append_resolved_import_dependencies(hir_module: HirModule) -> None:
     existing_class_names = {
         decl.name for decl in hir_module.declarations if isinstance(decl, HirClass)
     }
+    existing_functions = {
+        (decl.provenance.origin_module_name or hir_module.name, decl.name)
+        for decl in hir_module.declarations
+        if isinstance(decl, HirFunction)
+    }
     existing_names = {
         decl.name for decl in hir_module.declarations if isinstance(decl, HirFunction)
     }
+    inline_prefixes = {
+        (decl.provenance.origin_module_name or hir_module.name, decl.name): prefix
+        for decl in hir_module.declarations
+        if isinstance(decl, HirFunction)
+        and (prefix := decl.symbol_identity.inline_name_prefix) is not None
+    }
+    existing_names.update(
+        prefix + name for (_, name), prefix in inline_prefixes.items()
+    )
     while True:
         class_deps: list[HirClass] = []
         for resolved in walk_resolved_classes(
@@ -88,15 +102,27 @@ def append_resolved_import_dependencies(hir_module: HirModule) -> None:
         ):
             if resolved.is_local_function:
                 continue
-            if id(resolved) in existing:
+            origin = resolved.provenance.origin_module_name or hir_module.name
+            key = (origin, resolved.name)
+            if key in inline_prefixes:
+                resolved.symbol_identity.inline_name_prefix = inline_prefixes[key]
+            if id(resolved) in existing or key in existing_functions:
                 continue
             if resolved.name in existing_names:
-                continue
+                prefix = f"{origin}__"
+                suffix = 2
+                while prefix + resolved.name in existing_names:
+                    prefix = f"{origin}__{suffix}__"
+                    suffix += 1
+                inline_prefixes[key] = prefix
+                resolved.symbol_identity.inline_name_prefix = prefix
+                existing_names.add(prefix + resolved.name)
             if not resolved.provenance.imported_dependency:
                 resolved = copy.deepcopy(resolved)
                 resolved.provenance.imported_dependency = True
             deps.append(resolved)
             existing.add(id(resolved))
+            existing_functions.add(key)
             existing_names.add(resolved.name)
 
         if not class_deps and not deps:
@@ -125,6 +151,11 @@ def _dependency_roots(
     for decl in hir_module.declarations:
         if isinstance(decl, HirFunction):
             roots.extend(_function_signature_class_refs(decl, modules_by_name))
+            defaults = [
+                param.default for param in decl.params if param.default is not None
+            ]
+            roots.extend(defaults)
+            roots.extend(_referenced_global_initializers(defaults, modules_by_name))
             roots.extend(decl.body)
             roots.extend(_referenced_global_initializers(decl.body, modules_by_name))
         elif isinstance(decl, HirClass):
@@ -133,6 +164,15 @@ def _dependency_roots(
                 if isinstance(member, HirFunction):
                     roots.extend(
                         _function_signature_class_refs(member, modules_by_name)
+                    )
+                    defaults = [
+                        param.default
+                        for param in member.params
+                        if param.default is not None
+                    ]
+                    roots.extend(defaults)
+                    roots.extend(
+                        _referenced_global_initializers(defaults, modules_by_name)
                     )
                     roots.extend(member.body)
                     roots.extend(
