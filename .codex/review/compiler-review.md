@@ -5903,3 +5903,11 @@ class 参数、声明和赋值携带语义阶段解析的复制 hook 与已补�
 仓库 LLJIT 固定快照完整 `tests/unit` 为 4697 项、2188 个子测试通过，1 条既有 collection warning；全局初始化和 EH 宽回归 201 项、51 个子测试通过，最终定向 11 项、40 个子测试通过。默认参数、隐式运算符、临时实参、构造失败、依赖模块及赋值失败均有 JIT/native O0/O2 行为对照；无 `global` 诊断干扰的析构顺序反例在四种 TypeFlow 模式的 16 种配置通过。99 个已有期望示例在 JIT/native 均通过，另有 21 个未核对；204 源异常 ABI 审计逐项与基线一致，仍有 18 个既有错误。已有三组 class 探针失败集合未变。
 
 此修复只覆盖异常可传播至处理器的初始化路径。依赖模块真实 `llvm.global_ctors` 自动启动时若没有外层 handler，主树与候选均直接终止，独立插桩未观察到 rollback 或 fini；其原因尚未从运行时实现证实。回滚中析构函数再抛异常时，较早的全局对象仍可能漏析构，也属于未解决的异常清理边界。
+
+### 2026-12-06 从引用构造 vref 的目标地址
+
+`vref[Item](item)` 的来源若为 `ref[Item]`，旧 MIR 对名称来源取引用变量自己的地址槽，并只把 witness 实际类型改成 `Item`；函数返回后该栈槽失效，所得 vref 不指向原对象。字段、调用结果和下标等非名称引用来源还可能将 `ref[T]` 本身作为 witness 类型。现对所有静态引用来源先按正常表达式语义求值一次，再以引用值和其内层类型构造 vref；普通 class value 仍借用自身地址，type-object owned result 保留既有专用路径。
+
+含全局初始化修复的固定快照以 `PYTHONPATH=.:lljit/src` 运行完整 `tests/unit`：4697 项、2188 个子测试通过，1 条既有 collection warning。引用来源与全局初始化联合定向 13 项、108 子测试通过；引用来源单测 3 项、68 子测试，vref/引用/owned result 相关集成 511 项、16 子测试，相关单元 67 项、47 子测试通过。参数、函数返回、字段、下标、引用重绑定和类型别名的对象地址与析构行为有 JIT/native O0/O2 对照；多重继承和 owned type-object 路径也经独立验证。99 个已有期望示例在 JIT/native 均通过，另有 21 个未核对；对应候选的 204 源异常 ABI 审计与原基线逐文件一致，仍有 18 个错误。
+
+空 `ref` 转 vref 后在 off 模式调用会按现有规则 trap；audit/enforce/apply 在主树与候选均因既有 TypeFlow `NoneType` 诊断提前拒绝。vref 与 `None` 比较的 LLVM 类型错误、不同来源同名 class 的 type id 碰撞、class owned-field 复制及部分初始化状态仍未解决。

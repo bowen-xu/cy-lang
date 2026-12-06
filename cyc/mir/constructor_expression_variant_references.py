@@ -144,13 +144,17 @@ class ConstructorVariantReferenceMixin(_ConstructorExpressionHostBase, ABC):
         ):
             return self._lower_owned_type_object_vref(expr, target_expr)
 
+        # 引用表达式的值是目标地址，其变量槽本身不是被借用的对象。
+        source_type = self._canonical_type(target_expr.resolved_type)
+        if isinstance(source_type, HirRefType):
+            object_var, _ = self._lower_expr(target_expr)
+            return self._emit_vref_construct(expr, object_var, source_type.inner)
+
         # 2. 名称引用优先复用已有 address slot，避免把 class value 再复制一次。
         if isinstance(target_expr, HirNameRef):
             object_var = self._var_map.get(target_expr.name)
             if object_var:
                 actual_type = target_expr.resolved_type
-                if isinstance(actual_type, HirRefType):
-                    actual_type = actual_type.inner
                 return self._emit_vref_construct(expr, object_var, actual_type)
 
         # 3. class 子对象的 vref 必须借用实际地址，不能加载后复制为值。
