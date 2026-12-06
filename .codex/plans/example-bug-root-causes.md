@@ -284,3 +284,7 @@ runtime destroy 在析构回调后释放 data；回调抛异常时原调用会�
 ## 2026-12-06 目标数据布局与分配边界
 
 字段大小求和不是目标 ABI 的 struct 大小或成员偏移。`new` class 与固定数组已改由目标 LLVM 的 GEP 计算实际跨度；原始分配与指针差值也已使用同一目标跨度；list/dict/set 创建和复制所用的元素 stride 及闭包环境的单项 size 已使用目标布局；基类地址调整已使用目标 LLVM struct 字段 GEP，并补齐导入 class 的布局依赖；variant payload 和 variant 字节 hash/比较仍依赖错误的 `_abi_sizeof`，待统一修复。布局修正会影响跨对象的 variant 等类型表示；旧对象和新对象混链已复现静默错误，必须同时建立可验证的 ABI 兼容机制。现有 Python native IR provider 尚无统一布局查询接口，不得绕过 provider 私自连接 LLVM C API。
+
+## 2026-12-06 已可达的递归 owned 字段浅复制
+
+含 callable、tuple/array 内嵌 list 等 owned 字段的 class 已有部分路径越过 EH 限制，但值复制后两个 owner 共享同一资源而重复释放；JIT/native O0/O2 的正反例见 compiler-review。普通 dict hash 回调抛异常的传播及逐项复制失败回滚也未闭合，不能把现有容器复制视为完整 class 递归复制能力。后续须覆盖局部、赋值、自赋值、值参、返回、嵌套聚合及已解析 hook，并统一正常/异常的部分构造与 cleanup；避免仅修历史示例或通过扩大拒绝掩盖已可达错误。

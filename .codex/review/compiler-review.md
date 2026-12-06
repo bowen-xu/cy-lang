@@ -6035,3 +6035,9 @@ TypeFlow 的字段写入对多个可能对象执行强更新，真实引用可�
 ### 2026-12-06 关键字展开的实际字典身份和求值次数
 
 字典字面量内重复键的普通字典对照会按顺序执行两次值表达式并保留最后一个值，而相同字面量作为 `**` 时被误判为重复实参。隔离实验简单改为覆盖会漏执行第一次值表达式，还会错误放行显式实参与 `**` 或两个 `**` 来源之间的重复，故未合入。运行时来源 `target(**make())` 在目标需要多个键时会多次执行 `make()`；若第二次调用抛异常，主树错误进入 handler，而语义上只应调用一次。`**items` 还可能重放变量的原初始化式：它不仅重复副作用、忽略此前字典写入，也可使字典内保存的引用从原目标错误变为后来重绑定的目标。上述关键反例在四种 TypeFlow gate 的仓库 LLJIT O0 验证，部分同时验证 off 的 LLJIT/native O0/O2；不同矩阵的覆盖不可合并夸大。动态键在同一字典中产生重复时，off/audit/enforce 的实际字典行为正确，但 apply 仍误判重复参数。应按 UR-006 对每个来源仅求值一次、保留求值时的字典和引用身份，再区分单一字典内部覆盖与跨来源参数冲突。
+
+### 2026-12-06 历史示例的 class owned 字段与可达浅复制
+
+`repository.cy` 的拒绝来自 class 自有 dict 字段，独立动态 dict 与 `ref[dict]` 借用对照可运行。已有 callable 特例却允许部分同类 class 值路径：`dict[str, callable]` 字段的单对象读取和 ref 形参对照在仓库 LLJIT/native O0/O2 均返回 42，而局部复制、赋值、自赋值、值形参、局部返回及嵌套 class 复制均异常退出。局部复制在四种 TypeFlow gate 的 LLJIT O0 同样失败；直接 callable、tuple[callable] 和 list[callable] 字段的复制也在 LLJIT O0/O2 失败。IR 显示字段指针被浅复制，两个独立初始化状态随后各自释放同一资源。
+
+`binary_tree_traversal.cy` 可缩减为自有 list 字段的 class 构造被 EH 拒绝，而借用 ref、固定数组、primitive 或独立 list 对照可运行。更隐蔽的是 class 字段为 `tuple[list[int64], int64]` 或 `array[list[int64], 1]` 时可越过现有资格检查：只构造与读取在 LLJIT/native O0/O2 返回 42，加上 class 复制即使不读取副本也在四种配置异常退出。现有容器值 retain 对 class 仍直接返回原值，不能递归处理已解析的复制 hook；dict 复制缺少逐项失败回滚，用户 key 的 hash 抛异常在普通复制和普通下标访问中均绕过外围 handler。须统一 class、递归聚合和容器的 resolved copy/destroy、别名、异常前缀与活动 unwind，不能简单放宽守卫、扩大拒绝或只叠加现有容器复制指令。
