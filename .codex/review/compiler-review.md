@@ -5875,3 +5875,9 @@ HIR 已解析 `generic_type_object_type`，但 TypeFlow adapter 先把同名调�
 `4b7bb3370` 固定快照以 `PYTHONPATH=.:lljit/src` 明确加载仓库 LLJIT 后，完整 `tests/unit` 通过 4686 项、2188 个子测试，1 条既有 collection warning（1265.80 秒）。最新主树对数组 iterator、泛型会话、`**kwargs` 初始类型的相关单元/集成，以及泛型合流、词法遮蔽和 kwargs 集成，分别通过 23 项/58 子测试和 28 项/140 子测试；`722418a27` 的显式引用调用复验 29 项通过。以上均使用仓库子模块路径；`722418a27` 固定快照的完整 unit 已启动，结束前不得报告为通过。
 
 `722418a27` 固定快照明确使用仓库 `lljit/src` 的完整 `tests/unit` 已通过 4690 项、2188 个子测试，1 条既有 collection warning（1272.60 秒）。同一代码的示例核验在 LLJIT 和 native 两种模式各检查 99 个有期望值的程序，均 0 失败，另有 21 个未核对。该结果不包括未跟踪的生命周期失败探针；其中动态 scope、循环及短路临时 8 项仍失败，分支落通测试为 3 项失败、1 项通过，且与隔离身份原型的失败集合一致。
+
+### 2026-12-06 仓库 LLJIT 综合 gate 与待修探针对照
+
+与 `722418a27` 编译器代码一致的固定快照使用 `PATH=/opt/homebrew/Caskroom/miniforge/base/envs/cylang/bin:$PATH PYTHONPATH=.:lljit/src` 运行 `tools.compiler_runtime_optimization_gate`。异常 ABI 审计覆盖 204 个 Cy 源文件，仍有 18 个编译错误；逐文件与 `b5144fa7c` 的示例审计比较，失败集合完全一致。callable storage ABI、析构策略、外部生命周期和 primitive support 检查通过，Fibonacci Cy/C++ 最佳耗时比为 0.973；测试期间有并行测试，性能数字只记录该次运行。综合 gate 因上述异常 ABI 错误退出码为 1，日志与 JSON 分别为 `/private/tmp/cy-722-explicit-gate.log` 和 `/private/tmp/cy-722-explicit-gate.json`。
+
+当前主树的七个未跟踪生命周期探针以仓库 LLJIT 对照：分支生命周期 3 项失败、1 项通过；动态 scope、循环临时与短路临时共 8 项失败；class owned-field、下标构造失败及 exception owned-field 共 13 项失败、3 项和 3 个子测试通过。计数为 pytest 和 subtest 结果，并非独立根因数。class owned-field 包含 zero-cost EH 不支持边界导致的编译拒绝；下标构造失败涉及未完成对象或旧值的重复析构；exception owned-field 既有错误结果也有进程异常退出。这些失败不属于 99 个已核对索引示例的统计范围。
