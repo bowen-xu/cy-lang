@@ -6041,3 +6041,7 @@ TypeFlow 的字段写入对多个可能对象执行强更新，真实引用可�
 `repository.cy` 的拒绝来自 class 自有 dict 字段，独立动态 dict 与 `ref[dict]` 借用对照可运行。已有 callable 特例却允许部分同类 class 值路径：`dict[str, callable]` 字段的单对象读取和 ref 形参对照在仓库 LLJIT/native O0/O2 均返回 42，而局部复制、赋值、自赋值、值形参、局部返回及嵌套 class 复制均异常退出。局部复制在四种 TypeFlow gate 的 LLJIT O0 同样失败；直接 callable、tuple[callable] 和 list[callable] 字段的复制也在 LLJIT O0/O2 失败。IR 显示字段指针被浅复制，两个独立初始化状态随后各自释放同一资源。
 
 `binary_tree_traversal.cy` 可缩减为自有 list 字段的 class 构造被 EH 拒绝，而借用 ref、固定数组、primitive 或独立 list 对照可运行。更隐蔽的是 class 字段为 `tuple[list[int64], int64]` 或 `array[list[int64], 1]` 时可越过现有资格检查：只构造与读取在 LLJIT/native O0/O2 返回 42，加上 class 复制即使不读取副本也在四种配置异常退出。现有容器值 retain 对 class 仍直接返回原值，不能递归处理已解析的复制 hook；dict 复制缺少逐项失败回滚，用户 key 的 hash 抛异常在普通复制和普通下标访问中均绕过外围 handler。须统一 class、递归聚合和容器的 resolved copy/destroy、别名、异常前缀与活动 unwind，不能简单放宽守卫、扩大拒绝或只叠加现有容器复制指令。
+
+### 2026-12-06 插入排序示例状态复核
+
+仓库 LLJIT 下直接运行 `insertion_sort.cy` 返回 52413、`quick_sort.cy` 返回 51423，进程均正常；两个示例将列表按值传参，调用方没有得到原地排序。示例索引已标记这两个程序待修正，但覆盖路线图仍将插入排序记为运行时 abort，现已修正为实际状态。Huffman 树复测正常返回 224，路线图中其运行时 abort 的记录也已更新。本次还在当前 LLJIT 复测工厂返回 50、Huffman cost 返回 224、Rabin-Karp 返回 6、RLE 返回 632、凸包返回 4、插入排序缩减片段返回 21，以及 and/or 越界对照按短路规则返回 42；路线图的工厂、短路和 Huffman 旧状态已同步修正，汇总使用此前完整固定快照的 99 个已验证、18 个 EH 受限、2 个排序语义待修和 1 个观察项。本次没有重跑全量示例，也没有把未排序返回值标为算法通过或更改语言值语义。

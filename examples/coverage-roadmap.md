@@ -5,11 +5,11 @@
 ## 当前基线
 
 - 当前验证集：`examples/algorithms/`、`examples/data_structures/` 与 `examples/patterns/` 共 120 个示例。
-- 当前状态：93 个通过，25 个失败或受限（其中工厂示例的绑定语义待核实），1 个示例的值语义与原地排序预期不符，1 个为无规范预期的观察项。
-- 运行命令：`conda run -n cylang python -m cyc.main run <file.cy>`。
-- 当前 93 个通过示例均已验证原生 `build` 和可执行文件退出码；大于 255 的返回值按进程退出码低 8 位比较。
+- 最近一次固定快照：99 个已有预期的示例通过，18 个示例受 zero-cost EH 边界限制，2 个排序示例的值语义与原地排序预期不符，1 个为无规范预期的观察项。
+- 运行命令：`PYTHONPATH=.:lljit/src conda run -n cylang python -m cyc.main run <file.cy>`。
+- 最近一次固定快照的 99 个已有预期示例均通过 LLJIT 与原生 `build` 验证；大于 255 的返回值按进程退出码低 8 位比较。
 
-清单中的具体算法、数据结构和模式均已有独立示例或观察程序。25 个失败/受限示例保留为问题复现，其中工厂示例的语言语义仍需核实；迭代器修改语义和并发模型仍需语言设计，不能把当前观察当成稳定保证。编译器修复及复测在独立的根因修复计划中持续记录。
+清单中的具体算法、数据结构和模式均已有独立示例或观察程序。18 个受限示例保留为问题复现；迭代器修改语义和并发模型仍需语言设计，不能把当前观察当成稳定保证。编译器修复及复测在独立的根因修复计划中持续记录。
 
 状态含义：
 
@@ -28,17 +28,17 @@
 | --- | --- | --- | --- |
 | BUG-ALG-001 | `examples/algorithms/gcd.cy`、`prime_factors.cy` | 已修复：参数重新赋值后读取旧入口值，可能使除数最终为零 | 参数读取改为消费当前局部存储；LLJIT 和原生程序分别返回 6、2237 |
 | BUG-ALG-002 | `examples/algorithms/binary_search.cy` | 已修复：循环体丢弃名称解析后的替换语句，将下标表达式误作类型别名 | 在 `while` 和 `match` 块保留解析替换；示例返回 3 |
-| BUG-ALG-003 | `examples/algorithms/insertion_sort.cy` 及下方缩减片段 | 原文件的列表名称诊断已修复，现与缩减片段一样运行时 abort | 检查短路、lvalue、容器写入及异常边界 |
-| BUG-ALG-004 | `examples/algorithms/graph_bfs.cy` 等 | 原列表名称诊断与 BUG-ALG-002 同根并已修复；部分示例暴露后续错误 | BFS、二分图、迭代 DFS、强连通分量和拓扑排序通过；Huffman 树仍运行时 abort |
+| BUG-ALG-003 | `examples/algorithms/insertion_sort.cy` 及下方缩减片段 | 名称和短路错误已修复；原文件现在返回原始顺序 52413 | 按值传参不会修改调用方，原地排序示例待修正 |
+| BUG-ALG-004 | `examples/algorithms/graph_bfs.cy` 等 | 原列表名称诊断与 BUG-ALG-002 同根并已修复 | BFS、二分图、迭代 DFS、强连通分量和拓扑排序通过；Huffman 树返回 224 |
 | BUG-ALG-005 | `examples/algorithms/quick_sort.cy`、`quick_sort_ref.cy` | 临时变量地址错误已随局部槽支配关系修复；引用版通过，值参数版不改变调用方 | `quick_sort_ref.cy` 返回 1；`quick_sort.cy` 的值语义与原地排序预期不符，需修正示例 |
 | BUG-ALG-006 | `examples/algorithms/union_find.cy` | class 内部列表状态触发 `unsupported zero-cost exception boundary` | 检查 class method 的容器访问 effect 和 zero-cost EH contract |
 | BUG-ALG-007 | `examples/algorithms/lcs.cy`、`bellman_ford.cy` | 已修复：循环中分配的局部槽被循环后访问，地址不满足支配关系 | 在函数入口分配局部槽，原位置执行初始化与清理；示例分别返回 3、5 |
 | BUG-ALG-008 | `examples/algorithms/edit_distance.cy`、`edit_distance_string.cy` | 已修复：与 BUG-ALG-007 共用局部槽支配关系根因 | 原示例分别返回 2、3 |
 | BUG-ALG-009 | `examples/algorithms/modular_power.cy` | 已修复：循环读取重新赋值前的参数入口值，导致不退出 | 与 BUG-ALG-001 同根；LLJIT 和原生程序返回 24，参数循环回归测试通过 |
-| BUG-ALG-010 | `examples/algorithms/rabin_karp.cy`、`run_length_encoding.cy`、`huffman_cost.cy`、`convex_hull.cy` | `and`/`or` 的右侧在应短路时仍执行，导致越界 abort | 检查布尔表达式 lowering 的短路 CFG 与有副作用或 trap 的右操作数 |
+| BUG-ALG-010 | `examples/algorithms/rabin_karp.cy`、`run_length_encoding.cy`、`huffman_cost.cy`、`convex_hull.cy` | 已修复：`and`/`or` 的右侧曾在应短路时执行，导致越界 abort | 保留短路 CFG 与有副作用或 trap 的右操作数回归；动态临时 owner 清理仍需完善 |
 | BUG-ALG-011 | `examples/algorithms/radix_sort.cy` | 已修复：泛型类型形式与嵌套下标共用语法，两处消歧均无法恢复嵌套表达式 | 名称解析和类型推断统一按绑定恢复下标；示例返回 1 |
-| BUG-PAT-001 | `examples/patterns/factory.cy` | 提前返回的分支与后续代码使用同名局部变量，当前按同一绑定报告 `Cannot assign Square to Circle` | 核对提前返回后的绑定语义和显式 variant 规则，再判断是编译器问题还是示例需调整 |
-| BUG-PAT-002 | `examples/patterns/repository.cy` | class 中动态字典访问被拒绝为 `unsupported zero-cost exception boundary` | 明确 dict lookup 的异常 effect，并接入 zero-cost EH lowering |
+| BUG-PAT-001 | `examples/patterns/factory.cy` | 已修复：提前返回分支与后续同名局部变量的合流错误 | 示例返回 50；分支对象生命周期仍需按函数作用域契约完成 |
+| BUG-PAT-002 | `examples/patterns/repository.cy` | class 自有 dict 字段被拒绝为 `unsupported zero-cost exception boundary` | 统一 owned 字段复制、析构和异常 cleanup；普通动态 dict 访问已有通过对照 |
 | BUG-PAT-003 | `examples/patterns/command.cy`、`command_replay.cy`、`transaction.cy` | 已修复：引用字段解引用被当成方法，且 class 对象写入曾落在临时副本上 | 结合字段类型解析调用，并保持解引用结果的原始地址；示例分别返回 10、15、100 |
 | BUG-PAT-004 | `examples/patterns/prototype.cy` | 返回包含 `list[int64]` 字段的 class value 被拒绝为 `unsupported_return_type` | 确认 class 返回的 zero-cost EH 支持边界和 copy/cleanup |
 | BUG-PAT-005 | `examples/patterns/factory_method.cy`、`abstract_factory.cy` | 已修复：class 子对象构造 vref 时使用了加载后的值，而不是可寻址对象地址 | 字段和容器元素借用实际地址；示例分别返回 42、12 |
@@ -52,7 +52,7 @@
 
 后续修复后应重新运行原示例，并补充负面测试，证明修复没有把异常、ownership 或容器 cleanup 推回旧 fallback。
 
-BUG-ALG-003 的缩减复现（`python -m cyc.main run <file>` 以 abort 退出）：
+BUG-ALG-003 的缩减复现：修复前以 abort 退出，当前正常返回 21（列表参数按值传递）：
 
 ```cy
 def sort(xs: list[int64]):
@@ -69,7 +69,7 @@ def main() -> int64:
     return values[0] * 10 + values[1]
 ```
 
-`insertion_sort.cy` 和 `quick_sort.cy` 当前以值参数接收待排序列表；依照 Cy 值语义，调用方原地排序需要显式引用。`insertion_sort.cy` 仍在运行时 abort；`quick_sort.cy` 现可运行并返回原始顺序 51423，属于示例预期与值语义不符，不计为编译器失败。引用版 `quick_sort_ref.cy` 已验证正确。
+`insertion_sort.cy` 和 `quick_sort.cy` 当前以值参数接收待排序列表；依照 Cy 值语义，调用方原地排序需要显式引用。`insertion_sort.cy` 现可运行并返回原始顺序 52413；`quick_sort.cy` 现可运行并返回原始顺序 51423，属于示例预期与值语义不符，不计为编译器失败。引用版 `quick_sort_ref.cy` 已验证正确。
 
 BUG-ALG-009 的独立最小复现如下；修复前 `steps(10)` 运行 5 秒未结束，修复后返回 4。同样的循环若把 `value = 10` 放在 `main` 的局部变量中，修复前也返回 4。
 
@@ -85,8 +85,8 @@ def main() -> int64:
     return steps(10)
 ```
 
-BUG-ALG-010 的独立最小复现：`text = "a"; index = 1; if index < len(text) and text.byte_at(index) == 97: ...`。左侧为 false，预期跳过右侧；实际以 abort 退出。TypeFlow 现有测试也将 `and` 建模为短路。
-`or` 也可用 `values = [5]; first = -1; if first == -1 or values[first] > 0: ...` 复现：左侧为 true，右侧仍访问越界并 abort。
+BUG-ALG-010 的独立最小复现：`text = "a"; index = 1; if index < len(text) and text.byte_at(index) == 97: ...`。左侧为 false；修复前错误访问右侧并 abort，当前按短路规则跳过右侧。
+`or` 的对应复现为 `values = [5]; first = -1; if first == -1 or values[first] > 0: ...`：左侧为 true，当前跳过右侧；修复前会访问越界并 abort。
 
 ## 算法示例
 
@@ -95,7 +95,7 @@ BUG-ALG-010 的独立最小复现：`text = "a"; index = 1; if index < len(text)
 | 状态 | 示例 | 备注 |
 | --- | --- | --- |
 | 可作为参考 | 二分查找 | `binary_search.cy` 返回 3；BUG-ALG-002 已修复 |
-| 被 bug 阻塞 | 插入排序 | 已有 `insertion_sort.cy`，等待 BUG-ALG-003 |
+| 待验证 | 插入排序 | `insertion_sort.cy` 按值传参，需修正其原地排序示例 |
 | 待验证 | 快速排序 | `quick_sort_ref.cy` 返回 1，覆盖重复值和空列表；`quick_sort.cy` 按值传参，需修正其原地排序示例 |
 | 可作为参考 | 归并排序 | `merge_sort.cy` 返回 12345；`merge_sort_edges.cy` 和 `merge_stability.cy` 覆盖空输入、重复值和稳定归并 |
 | 可作为参考 | 堆排序 | `heap_sort.cy` 使用 `ref` 原地排序，返回 12345 |
@@ -132,7 +132,7 @@ BUG-ALG-010 的独立最小复现：`text = "a"; index = 1; if index < len(text)
 | 可作为参考 | 0/1 背包 | 已有 `knapsack.cy` |
 | 可作为参考 | 硬币兑换 | 已有 `coin_change.cy` |
 | 可作为参考 | 活动选择/区间调度 | 已有 `activity_selection.cy`，输入按结束时间排序 |
-| 被 bug 阻塞 | Huffman 编码 | `huffman_cost.cy` 等待 BUG-ALG-010；`huffman_tree.cy` 的递归 ABI 分析已修复，现运行时 abort |
+| 可作为参考 | Huffman 编码 | `huffman_cost.cy` 与 `huffman_tree.cy` 均返回 224；短路和递归 ABI 分析已修复 |
 | 可作为参考 | N 皇后 | 已有 `n_queens.cy`，4x4 实例返回 1 |
 | 可作为参考 | 子集和 | 已有 `subset_sum.cy`，返回 1 |
 | 可作为参考 | 排列生成 | `permutations.cy` 生成 6 个排列，编码和为 1332 |
@@ -143,12 +143,12 @@ BUG-ALG-010 的独立最小复现：`text = "a"; index = 1; if index < len(text)
 | 状态 | 示例 | 备注 |
 | --- | --- | --- |
 | 可作为参考 | KMP | `kmp.cy` 按 UTF-8 字节查找，返回 10 |
-| 被 bug 阻塞 | Rabin-Karp | 已有 `rabin_karp.cy`，等待 BUG-ALG-010 |
+| 可作为参考 | Rabin-Karp | `rabin_karp.cy` 返回 6，短路问题已修复 |
 | 被 bug 阻塞 | Trie | 已有 `data_structures/trie.cy`，复现 BUG-DS-001 |
 | 可作为参考 | 回文检测 | `byte_palindrome.cy` 覆盖字节；`codepoint_palindrome.cy` 覆盖 UTF-8 码点，均返回 1 |
-| 被 bug 阻塞 | RLE/简单压缩 | 已有 `run_length_encoding.cy`，等待 BUG-ALG-010 |
+| 可作为参考 | RLE/简单压缩 | `run_length_encoding.cy` 返回 632，短路问题已修复 |
 | 可作为参考 | 线段相交 | `segment_intersection.cy` 和 `segment_intersection_edges.cy` 覆盖相交、共线、端点和分离，均返回 1 |
-| 被 bug 阻塞 | 凸包 | 已有 `convex_hull.cy`，复现 BUG-ALG-010 |
+| 可作为参考 | 凸包 | `convex_hull.cy` 返回 4，短路问题已修复 |
 
 ## 数据结构示例
 
