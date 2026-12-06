@@ -6045,3 +6045,9 @@ TypeFlow 的字段写入对多个可能对象执行强更新，真实引用可�
 ### 2026-12-06 插入排序示例状态复核
 
 仓库 LLJIT 下直接运行 `insertion_sort.cy` 返回 52413、`quick_sort.cy` 返回 51423，进程均正常；两个示例将列表按值传参，调用方没有得到原地排序。示例索引已标记这两个程序待修正，但覆盖路线图仍将插入排序记为运行时 abort，现已修正为实际状态。Huffman 树复测正常返回 224，路线图中其运行时 abort 的记录也已更新。本次还在当前 LLJIT 复测工厂返回 50、Huffman cost 返回 224、Rabin-Karp 返回 6、RLE 返回 632、凸包返回 4、插入排序缩减片段返回 21，以及 and/or 越界对照按短路规则返回 42；路线图的工厂、短路和 Huffman 旧状态已同步修正，汇总使用此前完整固定快照的 99 个已验证、18 个 EH 受限、2 个排序语义待修和 1 个观察项。本次没有重跑全量示例，也没有把未排序返回值标为算法通过或更改语言值语义。
+
+### 2026-12-06 哈希容器回调与异常状态
+
+用户 `__hash__` 或 `__eq__` 抛异常时，仓库 LLJIT O0/O2 下 dict 的读取、membership、插入、删除和复制，以及 set 的 membership、add、remove 和复制，均未进入外围 `ValueError` handler；直接调用同一 hash 方法的对照可捕获并返回 42。代表性的 dict/set 操作在 native O0/O2 也复现异常退出，代表性 LLJIT O0 案例在四种 TypeFlow gate 均未捕获。生成的 dict copy IR 在创建副本后以普通 call 写入各项，尚无完整部分 owner 回滚。
+
+另用临时独立 C++ harness 直接编译当前 `support/hash_table.cpp` 做运行时源码对照：扩容期间重算 hash 的第二次回调抛异常后，dict 和 set 原有五项只保留一项；删除期间元素析构抛异常后，后续 free 会再次调用同一析构。这是 runtime 源码的独立观察，不代表 Cy 当前已能捕获这些回调异常。修复须同时建立 zero-cost 异常边、扩容失败后的容器不变量、删除期间的实际析构状态以及复制部分结果的 cleanup；单独给 MIR 操作增加 invoke 不能证明运行时状态安全。本轮未修改 runtime 或 lljit 子模块。

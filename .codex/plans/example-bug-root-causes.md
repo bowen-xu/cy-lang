@@ -288,3 +288,7 @@ runtime destroy 在析构回调后释放 data；回调抛异常时原调用会�
 ## 2026-12-06 已可达的递归 owned 字段浅复制
 
 含 callable、tuple/array 内嵌 list 等 owned 字段的 class 已有部分路径越过 EH 限制，但值复制后两个 owner 共享同一资源而重复释放；JIT/native O0/O2 的正反例见 compiler-review。普通 dict hash 回调抛异常的传播及逐项复制失败回滚也未闭合，不能把现有容器复制视为完整 class 递归复制能力。后续须覆盖局部、赋值、自赋值、值参、返回、嵌套聚合及已解析 hook，并统一正常/异常的部分构造与 cleanup；避免仅修历史示例或通过扩大拒绝掩盖已可达错误。
+
+## 2026-12-06 哈希回调异常与容器状态
+
+dict/set 用户 hash、equality 回调异常目前绕过外围 handler；独立 runtime 源码对照还发现扩容失败丢失旧项及删除析构失败后重复析构。当前 Cy 尚不能捕获这些回调异常，runtime 对照不能误称已验证端到端恢复。完整修复需贯通调用的 zero-cost 异常边、扩容/删除状态和复制部分结果清理，并保留用户已确认的析构开始后不再完整析构契约；不能只增加 invoke。具体验证范围见 compiler-review。
