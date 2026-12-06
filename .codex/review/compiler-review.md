@@ -5881,3 +5881,11 @@ HIR 已解析 `generic_type_object_type`，但 TypeFlow adapter 先把同名调�
 与 `722418a27` 编译器代码一致的固定快照使用 `PATH=/opt/homebrew/Caskroom/miniforge/base/envs/cylang/bin:$PATH PYTHONPATH=.:lljit/src` 运行 `tools.compiler_runtime_optimization_gate`。异常 ABI 审计覆盖 204 个 Cy 源文件，仍有 18 个编译错误；逐文件与 `b5144fa7c` 的示例审计比较，失败集合完全一致。callable storage ABI、析构策略、外部生命周期和 primitive support 检查通过，Fibonacci Cy/C++ 最佳耗时比为 0.973；测试期间有并行测试，性能数字只记录该次运行。综合 gate 因上述异常 ABI 错误退出码为 1，日志与 JSON 分别为 `/private/tmp/cy-722-explicit-gate.log` 和 `/private/tmp/cy-722-explicit-gate.json`。
 
 当前主树的七个未跟踪生命周期探针以仓库 LLJIT 对照：分支生命周期 3 项失败、1 项通过；动态 scope、循环临时与短路临时共 8 项失败；class owned-field、下标构造失败及 exception owned-field 共 13 项失败、3 项和 3 个子测试通过。计数为 pytest 和 subtest 结果，并非独立根因数。class owned-field 包含 zero-cost EH 不支持边界导致的编译拒绝；下标构造失败涉及未完成对象或旧值的重复析构；exception owned-field 既有错误结果也有进程异常退出。这些失败不属于 99 个已核对索引示例的统计范围。
+
+### 2026-12-06 构造、赋值与异常清理的隔离审查
+
+局部 `Alias = Box; box = Alias(42)` 的语义 HIR 可能记录复制 hook，而 MIR 首次声明实际直接调用构造器；含默认表达式的 hook 未执行时，不应把该表达式计入实际调用效果。局部重定义、普通赋值、全局初始化、泛型构造和已解析 setitem 的执行优先级并不相同。单纯扩大前端的构造器识别会产生新错误：模块全局 alias 原先被拒绝，隔离原型放行后在临时地址构造并浅拷贝，构造器保存的 `ref(self)` 随后观察到旧值。该原型未合入。应由语义阶段记录具体的构造、复制、setitem 或普通存储操作及已解析目标，让 lowering 和效果分析消费一致计划，并分别验证最终地址、初始化状态和异常 cleanup；不能仅以语法形状决定所有路径。
+
+finally 内 catch 同名后重赋 list 的隔离反例表明，HIR 的 `redefined_target` 已指向外层 list 声明，但 MIR 在 catch-return 的 finally 副本按裸名找到异常记录槽，导致以异常记录布局读取 list 并写入错误槽。独立静态 cleanup 身份修复不足以解决赋值及 TypeFlow 同名状态；声明身份、实际槽与清理必须一致。组合原型对正常复制和原位别名有定向通过结果，但 finally 右值抛异常时会让原本被 TypeFlow 拒绝的程序开始执行并泄漏，因此未合入。
+
+异常区域研究发现，finally 中新增 owner 后调用抛异常、嵌套 catch 的 payload 清理、以及替代异常构造失败涉及不同的 cleanup 水位与已消费状态。分别给 unmatched 或 catch 出口增加函数级 fallback 会遗漏对象或重复释放 payload；有序帧隔离原型仍在验证直接 raise、裸重抛、finally 和 pending return。既有 pending list return 被 finally 覆盖时泄漏仍未解决，不能以局部异常反例通过宣称生命周期闭合。
