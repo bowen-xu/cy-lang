@@ -34,6 +34,7 @@ from cyc.hir.nodes import (
     HirVrefExpr,
     HirVrefType,
 )
+from cyc.hir.symbol_identity import function_owner_symbol_name
 from cyc.hir.traversal import walk_hir
 
 __all__: list[str] = [
@@ -62,22 +63,30 @@ def append_resolved_import_dependencies(hir_module: HirModule) -> None:
     existing_class_names = {
         decl.name for decl in hir_module.declarations if isinstance(decl, HirClass)
     }
+    existing_declarations: list[HirFunction] = []
+    for decl in hir_module.declarations:
+        if isinstance(decl, HirFunction):
+            existing_declarations.append(decl)
+        elif isinstance(decl, HirClass):
+            existing_declarations.extend(
+                member for member in decl.members if isinstance(member, HirFunction)
+            )
     existing_functions = {
-        (decl.provenance.origin_module_name or hir_module.name, decl.name)
-        for decl in hir_module.declarations
-        if isinstance(decl, HirFunction)
+        _function_dependency_key(decl, hir_module.name)
+        for decl in existing_declarations
     }
     existing_names = {
-        decl.name for decl in hir_module.declarations if isinstance(decl, HirFunction)
+        function_owner_symbol_name(decl) for decl in existing_declarations
     }
     inline_prefixes = {
-        (decl.provenance.origin_module_name or hir_module.name, decl.name): prefix
-        for decl in hir_module.declarations
-        if isinstance(decl, HirFunction)
-        and (prefix := decl.symbol_identity.inline_name_prefix) is not None
+        _function_dependency_key(decl, hir_module.name): prefix
+        for decl in existing_declarations
+        if (prefix := decl.symbol_identity.inline_name_prefix) is not None
     }
     existing_names.update(
-        prefix + name for (_, name), prefix in inline_prefixes.items()
+        prefix + function_owner_symbol_name(decl)
+        for decl in existing_declarations
+        if (prefix := decl.symbol_identity.inline_name_prefix) is not None
     )
     while True:
         class_deps: list[HirClass] = []
@@ -95,6 +104,13 @@ def append_resolved_import_dependencies(hir_module: HirModule) -> None:
             existing.add(id(resolved))
             existing_class_names.add(resolved.name)
         hir_module.declarations.extend(class_deps)
+        for cls in class_deps:
+            for member in cls.members:
+                if isinstance(member, HirFunction):
+                    existing_functions.add(
+                        _function_dependency_key(member, hir_module.name)
+                    )
+                    existing_names.add(function_owner_symbol_name(member))
 
         deps: list[HirFunction] = []
         for resolved in walk_resolved_calls(
@@ -103,31 +119,42 @@ def append_resolved_import_dependencies(hir_module: HirModule) -> None:
             if resolved.is_local_function:
                 continue
             origin = resolved.provenance.origin_module_name or hir_module.name
-            key = (origin, resolved.name)
+            key = _function_dependency_key(resolved, hir_module.name)
+            base_name = function_owner_symbol_name(resolved)
             if key in inline_prefixes:
                 resolved.symbol_identity.inline_name_prefix = inline_prefixes[key]
             if id(resolved) in existing or key in existing_functions:
                 continue
-            if resolved.name in existing_names:
+            if base_name in existing_names:
                 prefix = f"{origin}__"
                 suffix = 2
-                while prefix + resolved.name in existing_names:
+                while prefix + base_name in existing_names:
                     prefix = f"{origin}__{suffix}__"
                     suffix += 1
                 inline_prefixes[key] = prefix
                 resolved.symbol_identity.inline_name_prefix = prefix
-                existing_names.add(prefix + resolved.name)
+                existing_names.add(prefix + base_name)
             if not resolved.provenance.imported_dependency:
                 resolved = copy.deepcopy(resolved)
                 resolved.provenance.imported_dependency = True
             deps.append(resolved)
             existing.add(id(resolved))
             existing_functions.add(key)
-            existing_names.add(resolved.name)
+            existing_names.add(base_name)
 
         if not class_deps and not deps:
             return
         hir_module.declarations.extend(deps)
+
+
+def _function_dependency_key(
+    function: HirFunction, module_name: str | None
+) -> tuple[str | None, str | None, str]:
+    return (
+        function.provenance.origin_module_name or module_name,
+        function.symbol_identity.owner_name,
+        function.name,
+    )
 
 
 def _dependency_modules_by_name(hir_module: HirModule) -> dict[str, HirModule]:

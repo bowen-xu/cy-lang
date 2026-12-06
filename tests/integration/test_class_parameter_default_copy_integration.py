@@ -194,6 +194,41 @@ def main() -> int64:
 
 
 @pytest.mark.parametrize("optimization", (0, 2))
+def test_imported_method_with_same_name_as_top_level_function(
+    optimization: int,
+) -> None:
+    """不同 class 的同名方法及顶层函数保持不同声明身份。"""
+    dependency = """
+class Box:
+    def __init__(self):
+        pass
+    def value(self) -> int64:
+        return 40
+class Other:
+    def __init__(self):
+        pass
+    def value(self) -> int64:
+        return 2
+"""
+    source = """
+from dep import Box, Other
+def value() -> int64:
+    return 99
+def main() -> int64:
+    box = Box()
+    other = Other()
+    return box.value() + other.value()
+"""
+    ir = _compile_source(source, optimization, dependency=dependency)
+    result = run_linked_main_result_isolated(
+        ir,
+        module_name=f"imported_method_identity_{optimization}",
+        opt_level=optimization,
+    )
+    assert result.returncode == 42, result.stderr
+
+
+@pytest.mark.parametrize("optimization", (0, 2))
 def test_imported_generic_default_function_keeps_specialization_identity(
     optimization: int,
 ) -> None:
@@ -326,14 +361,18 @@ class Box:
         self.value = value
     def __assign__(self, other: cref[Box], extra: int64 = {default}):
         self.value = other().value + extra
+    def get(self) -> int64:
+        return self.value
 """
     source = """
 from dep import Box
 bonus: int64 = 99
 def get_bonus() -> int64:
     return 99
+def get() -> int64:
+    return 99
 def consume(bonus: int64, box: Box) -> int64:
-    return box.value
+    return box.get()
 def main() -> int64:
     box = Box(40)
     return consume(99, box)
