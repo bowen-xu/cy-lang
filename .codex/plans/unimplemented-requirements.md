@@ -179,6 +179,17 @@
   并保持独立 TypeFlow IR 的既有契约。
 - 完成证据：计划中的真实源码、抽象事实、异常、循环/递归与 JIT/native 对照矩阵。
 
+## UR-011：保存的迭代器共享状态与所有权
+
+- 状态：`待设计`
+- 设计：[`../design/grammar.md`](../design/grammar.md)；计划：
+  [`shared-iterator-ownership.md`](shared-iterator-ownership.md)。
+- 当前证据：临时来源的保存 iterator 在别名、自赋值、异常和 tuple 中可能重复释放；返回时
+  iterator 栈存储可能失效，临时 iterator 作为实参又可能泄漏来源。
+- 目标边界：统一共享 cursor、借用/拥有来源、复制/转移/销毁和逃逸存储，覆盖参数、返回、
+  聚合、异常及跨模块 ABI，保持已有借用和共享 cursor 行为。
+- 完成证据：计划中的资源计数、别名/逃逸/异常矩阵、JIT/native 与完整相关 gate 对照。
+
 ## 已核验完成并从旧计划移除
 
 以下事项曾在 `docs/`、`todos.md` 或 `records*.md` 中作为进行中计划记录，但当前源码和机器检查已证明

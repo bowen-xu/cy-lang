@@ -6023,3 +6023,7 @@ TypeFlow 的字段写入对多个可能对象执行强更新，真实引用可�
 解析器本身有一个与上述示例无关的待修缺陷：`CyLexerBase.onNewLine` 遇到退缩进只弹出较深层级，未确认新列数等于剩余栈顶。例如函数体缩进 4 空格后，下一行缩进 2 空格仍可被解析，不匹配的缩进被误接受。本次额外的缩进交叉检查没有在任何示例中发现这一形态；解析成功本身不能证明解析器对所有无效源码都会拒绝。
 
 当前主树以 `tools/audit_exception_abi_residuals.py --cy-glob 'examples/**/*.cy' --keep-going --summary-only` 扫描全部 166 个源码，18 个因现有 zero-cost exception boundary 而在后续编译阶段失败，与语法错误区分；JSON 明细为 `/private/tmp/cy-examples-syntax-abi-audit.json`。本次未重新运行示例的预期结果，不能由语法通过推断算法、所有权或运行结果正确。
+
+### 2026-12-06 保存的 iterator 别名与逃逸
+
+`first = iter(make_list()); second = first` 在退出作用域时对同一临时来源重复释放；list、set、dict key/values/items 的复制、自赋值、旧别名再用及异常路径在仓库 LLJIT/native O0/O2 独立进程中均异常退出。借用现有容器的对照正常，且两个别名共享 cursor：一个遍历并 break 后另一个从下一项继续。返回临时来源 iterator 的对照在 O0 偶然返回 42，O2 因 iterator 本体仍指向栈存储而异常退出。LLJIT 中，iterator 复制进入 tuple 也重复释放；直接将 `iter([40,2])` 传给函数时容器创建/释放计数为 1/0，具名 iterator 对照为 1/1。聚合和临时实参尚未完成 native 资源计数对照，不能扩大该结论。`owned` 标志、共享游标及 iterator 栈存储需要贯穿复制、参数、返回、聚合与 cleanup 的统一表示，不能只在赋值处额外 retain。计划和验收矩阵见 `.codex/plans/shared-iterator-ownership.md`。
