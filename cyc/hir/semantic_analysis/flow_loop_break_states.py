@@ -5,6 +5,10 @@ from __future__ import annotations
 from abc import ABC
 from typing import TYPE_CHECKING, override
 
+from cyc.hir.match_coverage import (
+    match_case_guard_value,
+    match_case_is_exhaustive_wildcard,
+)
 from cyc.hir.semantic_analysis.flow_contract import FlowState
 from cyc.hir.statement_nodes import (
     HirBreak,
@@ -138,8 +142,11 @@ class LoopBreakStateInferenceMixin(_FlowInferenceMixinBase, ABC):
         case_breaks: list[FlowState] = []
         fallthrough_states: list[FlowState] = []
         has_wildcard = False
-        for case in stmt.cases:
-            if self._match_case_is_statically_unreachable(stmt, case):
+        for case_index, case in enumerate(stmt.cases):
+            if (
+                self._match_case_is_statically_unreachable(stmt, case)
+                or match_case_guard_value(case) is False
+            ):
                 continue
             self._flow_restore(incoming)
             narrowed_subject = case.narrowed_subject_decl
@@ -158,7 +165,10 @@ class LoopBreakStateInferenceMixin(_FlowInferenceMixinBase, ABC):
                 _ = self._match_narrowing_stack.pop()
             if self._block_can_fallthrough(case.body):
                 fallthrough_states.append(self._flow_snapshot())
-            if case.kind == "wildcard":
+            if match_case_is_exhaustive_wildcard(
+                case,
+                stmt.cases[case_index - 1] if case_index else None,
+            ):
                 has_wildcard = True
                 break
         if not has_wildcard:

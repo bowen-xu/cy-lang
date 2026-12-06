@@ -5981,3 +5981,11 @@ pending return 隔离原型在部分 list/tuple/array 路径改善资源计数�
 早期入口原型提前登记后改变正常析构顺序，并因槽身份不一致漏清 tuple、variant 和 callable 的重绑定旧值；后续诊断版按原有 owner 身份和正式参数生命周期调整，已在定向程序中恢复既有顺序与资源计数。后续源序显式实参、部分默认值求值及 caller/callee 之间的所有权转移仍需统一状态协议。不同生命周期域在异常时的顺序不能仅按总分配时间猜测。
 
 独立审阅还发现，新增的后续 tuple 清理使 active unwind 中成员析构再次抛异常的路径变得可达：旧异常为 ValueError，析构抛 RuntimeError 后，候选在 JIT/native O0/O2 错误地让外层捕获 RuntimeError；语法设计规定此时应 terminate。普通局部 aggregate 的同类主树程序也有该既存缺口，但新增清理不能因此视为符合契约。递归 cleanup 必须在活动异常模式下于第二异常发生时立即终止，而不能在执行其余析构后才处理；用户 finally 主动替代异常需保持独立语义。候选未合入。
+
+### 2026-12-06 match guard 覆盖与异常准入
+
+此前 HIR 把带 guard 的 wildcard 当作无条件覆盖，既可能允许读取未初始化值，也可能忽略后续实际可达的 fallback；MIR 的 bool 穷尽检查同样忽略 guard，可绕过原有多异常 payload 准入限制。现以共享覆盖规则处理名称合流、fallthrough、循环 break 和异常分析：只在正常返回的布尔结果可证明、或相邻无绑定 guard 纯读取同一已解析 bool 声明且互补时判定穷尽。证明只分析 bool 字面量和布尔组合，不执行条件或用户函数。
+
+独立审阅发现通用常量求值会提前触发未命中的除零 guard，并以 Python 整数语义误判 Cy 溢出；另有 `const[bool]` 能通过 ref 修改的既有缺口，不能以声明 initializer 证明当前条件。最终方案不采用这些假设：不支持可靠证明的名称、算术和函数调用 guard 按未知处理，可能保守拒绝实际恒真的合法程序；该限制已写入语言设计。引用只读能力、if 常量分析、class 分支值的函数作用域和 TypeFlow 对部分指针调用的 apply 限制仍未解决。
+
+仓库 LLJIT 固定快照的完整 `tests/unit` 为 4699 项、2188 个子测试通过，1 条既有 collection warning；定向及相邻单元 74 项、149 子测试，相关 match/payload 集成 189 项、13 子测试通过。独立复核覆盖 false guard、后续 fallback、循环、异常准入、短路副作用/抛异常、溢出和未执行除零、可变 const 引用、泛型多实例、跨模块同名声明；部分指针及 payload 程序的 apply 有基线拒绝，不能称该路径已支持。99 个已有期望示例在 JIT/native 均通过，21 个未核对；204 源异常 ABI 审计仍为 18 个既有错误，逐文件与基线一致。

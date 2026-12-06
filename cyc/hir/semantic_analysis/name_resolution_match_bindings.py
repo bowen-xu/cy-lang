@@ -4,6 +4,10 @@ from __future__ import annotations
 
 from typing import override
 
+from cyc.hir.match_coverage import (
+    match_case_guard_value,
+    match_case_is_exhaustive_wildcard,
+)
 from cyc.hir.nodes import (
     HirIf,
     HirMatch,
@@ -175,9 +179,14 @@ class MatchBindingNameResolutionMixin(StatementNameResolutionMixinBase):
             return None
         branch_bodies: list[list[HirStatement]] = []
         has_wildcard = False
-        for case in stmt.cases:
+        for case_index, case in enumerate(stmt.cases):
+            if match_case_guard_value(case) is False:
+                continue
             branch_bodies.append(case.body)
-            if case.kind == "wildcard":
+            if match_case_is_exhaustive_wildcard(
+                case,
+                stmt.cases[case_index - 1] if case_index else None,
+            ):
                 has_wildcard = True
                 break
         if not has_wildcard:

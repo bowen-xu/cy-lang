@@ -5,6 +5,10 @@ from __future__ import annotations
 from abc import ABC
 from typing import TYPE_CHECKING, cast, override
 
+from cyc.hir.match_coverage import (
+    match_case_guard_value,
+    match_case_is_exhaustive_wildcard,
+)
 from cyc.hir.match_narrowing import match_expr_key
 from cyc.hir.match_patterns import (
     tuple_pattern_fixed_element_indexes,
@@ -54,7 +58,7 @@ class MatchFlowInferenceMixin(_MatchFlowInferenceMixinBase, ABC):
         fallthrough_states: list[FlowState] = []
         has_wildcard = False
 
-        for case in stmt.cases:
+        for case_index, case in enumerate(stmt.cases):
             self._flow_restore(incoming)
             self._infer_match_case_pattern(stmt, case)
             narrowed_subject = case.narrowed_subject_decl
@@ -81,9 +85,15 @@ class MatchFlowInferenceMixin(_MatchFlowInferenceMixinBase, ABC):
                 branch_state = self._infer_flow_body(case.body)
             finally:
                 del self._match_narrowing_stack[:narrowing_len]
-            if self._block_can_fallthrough(case.body):
+            if (
+                match_case_guard_value(case) is not False
+                and self._block_can_fallthrough(case.body)
+            ):
                 fallthrough_states.append(branch_state)
-            if case.kind == "wildcard":
+            if match_case_is_exhaustive_wildcard(
+                case,
+                stmt.cases[case_index - 1] if case_index else None,
+            ):
                 has_wildcard = True
                 break
 
@@ -111,12 +121,18 @@ class MatchFlowInferenceMixin(_MatchFlowInferenceMixinBase, ABC):
     @override
     def _match_can_fallthrough(self, stmt: HirMatch) -> bool:
         has_wildcard = False
-        for case in stmt.cases:
-            if self._match_case_is_statically_unreachable(stmt, case):
+        for case_index, case in enumerate(stmt.cases):
+            if (
+                self._match_case_is_statically_unreachable(stmt, case)
+                or match_case_guard_value(case) is False
+            ):
                 continue
             if self._block_can_fallthrough(case.body):
                 return True
-            if case.kind == "wildcard":
+            if match_case_is_exhaustive_wildcard(
+                case,
+                stmt.cases[case_index - 1] if case_index else None,
+            ):
                 has_wildcard = True
                 break
         return not has_wildcard

@@ -5,6 +5,10 @@ from __future__ import annotations
 from abc import ABC
 from typing import TYPE_CHECKING, override
 
+from cyc.hir.match_coverage import (
+    match_case_guard_value,
+    match_case_is_exhaustive_wildcard,
+)
 from cyc.hir.nodes import (
     HirBreak,
     HirContinue,
@@ -134,10 +138,15 @@ class ScopeMarkerNameResolutionMixin(_FlowNameResolutionMixinBase, ABC):
                 continue
             if isinstance(child, HirMatch):
                 has_wildcard = False
-                for case in child.cases:
+                for case_index, case in enumerate(child.cases):
+                    if match_case_guard_value(case) is False:
+                        continue
                     if self._block_has_break_to_current_loop(case.body):
                         return True
-                    if case.kind == "wildcard":
+                    if match_case_is_exhaustive_wildcard(
+                        case,
+                        child.cases[case_index - 1] if case_index else None,
+                    ):
                         has_wildcard = True
                         break
                 if has_wildcard and not self._name_resolution_match_can_fallthrough(

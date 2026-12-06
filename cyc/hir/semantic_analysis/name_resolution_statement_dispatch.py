@@ -4,6 +4,10 @@ from __future__ import annotations
 
 from typing import override
 
+from cyc.hir.match_coverage import (
+    match_case_guard_value,
+    match_case_is_exhaustive_wildcard,
+)
 from cyc.hir.nodes import (
     HirAssign,
     HirBreak,
@@ -272,10 +276,15 @@ class StatementDispatchNameResolutionMixin(StatementNameResolutionMixinBase):
     @override
     def _name_resolution_match_can_fallthrough(self, stmt: HirMatch) -> bool:
         has_wildcard = False
-        for case in stmt.cases:
+        for case_index, case in enumerate(stmt.cases):
+            if match_case_guard_value(case) is False:
+                continue
             if self._name_resolution_block_can_fallthrough(case.body):
                 return True
-            if case.kind == "wildcard":
+            if match_case_is_exhaustive_wildcard(
+                case,
+                stmt.cases[case_index - 1] if case_index else None,
+            ):
                 has_wildcard = True
                 break
         return not has_wildcard

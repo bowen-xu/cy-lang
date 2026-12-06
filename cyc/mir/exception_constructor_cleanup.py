@@ -4,6 +4,10 @@ from __future__ import annotations
 
 from typing import cast
 
+from cyc.hir.match_coverage import (
+    match_case_guard_value,
+    match_guards_are_complementary,
+)
 from cyc.hir.nodes import (
     HirAssign,
     HirAttr,
@@ -241,11 +245,27 @@ class ExceptionConstructorCleanupMixin:
             return False
 
         seen: set[bool] = set()
-        for case in statement.cases:
+        for index, case in enumerate(statement.cases):
             if case.kind != "literal" or not isinstance(case.pattern_expr, HirLiteral):
                 continue
-            if case.pattern_expr.kind == "bool":
-                seen.add(bool(case.pattern_expr.value))
+            if case.pattern_expr.kind != "bool":
+                continue
+            value = bool(case.pattern_expr.value)
+            if match_case_guard_value(case) is True:
+                seen.add(value)
+                continue
+            if index == 0:
+                continue
+            previous = statement.cases[index - 1]
+            previous_pattern = previous.pattern_expr
+            if (
+                previous.kind == "literal"
+                and isinstance(previous_pattern, HirLiteral)
+                and previous_pattern.kind == "bool"
+                and bool(previous_pattern.value) == value
+                and match_guards_are_complementary(previous, case)
+            ):
+                seen.add(value)
         return seen == {False, True}
 
     def _merge_zero_cost_ctor_definite_branch_fields(
