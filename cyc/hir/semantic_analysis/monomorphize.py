@@ -52,6 +52,7 @@ from cyc.hir.nodes import (
     HirVrefType,
     PrimitiveKind,
 )
+from cyc.hir.semantic_analysis.generated_names import GeneratedNameAllocator
 from cyc.hir.semantic_analysis.generic_substitution import GenericSubstitutionMixin
 from cyc.hir.symbol_identity import FunctionCapability, FunctionInstanceKind
 from cyc.hir.traversal import walk_hir
@@ -316,9 +317,10 @@ class Monomorphizer:
 
         instance = copy.deepcopy(func)
         vararg_name = func.params[vararg_index].name
+        allocator = GeneratedNameAllocator(func, kwargs)
         generated_params = [
             HirParam(
-                name=f"_{vararg_name}_{i}",
+                name=allocator.allocate(f"_{vararg_name}_{i}"),
                 type_annotation=arg.resolved_type,
             )
             for i, arg in enumerate(vararg_args)

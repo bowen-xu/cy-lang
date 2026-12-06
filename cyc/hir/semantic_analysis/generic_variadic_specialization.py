@@ -12,6 +12,7 @@ from cyc.hir.expression_nodes import (
     HirNameRef,
 )
 from cyc.hir.function_specialization import FunctionSpecializationKind
+from cyc.hir.semantic_analysis.generated_names import GeneratedNameAllocator
 from cyc.hir.semantic_analysis.generic_call_host import GenericCallInferenceMixinBase
 from cyc.hir.statement_nodes import HirVarDecl
 from cyc.hir.symbol_identity import FunctionCapability, FunctionInstanceKind
@@ -139,13 +140,20 @@ class VariadicSpecializationMixin(GenericCallInferenceMixinBase):
             if existing is not None:
                 return existing
 
+        allocator = GeneratedNameAllocator(func, kwargs)
         generated_params = [
             HirParam(
-                name=f"_{vararg_template.name}_{index}",
+                name=allocator.allocate(f"_{vararg_template.name}_{index}"),
                 type_annotation=copy.deepcopy(arg_type),
             )
             for index, arg_type in enumerate(arg_types)
         ]
+        kw_replacements: dict[str, HirExpression] = {}
+        kw_params: list[HirParam] = []
+        if kwarg_template is not None:
+            kw_replacements, kw_params = self._kwargs_replacements(
+                func, kwarg_template, remaining_kwargs, allocator
+            )
         for param in generated_params:
             decl = HirVarDecl(name=param.name, type_annotation=param.type_annotation)
             decl.resolved_type = param.type_annotation
@@ -174,12 +182,7 @@ class VariadicSpecializationMixin(GenericCallInferenceMixinBase):
         for name in consumed_post_kwargs:
             _ = kwargs.pop(name, None)
         if kwarg_template is not None:
-            kw_replacements, kw_params = self._kwargs_replacements(
-                func, kwarg_template, remaining_kwargs
-            )
-            self._rewrite_call_kwargs_for_generated_params(
-                kwargs, kwarg_template.name, kw_params
-            )
+            self._rewrite_call_kwargs_for_generated_params(kwargs, kw_replacements)
             instance.params.extend(kw_params)
             instance.body = [
                 self._substitute_kwargs_access(
@@ -264,18 +267,20 @@ class VariadicSpecializationMixin(GenericCallInferenceMixinBase):
             FunctionSpecializationKind.KWARGS,
             template=func,
         )
+        allocator = GeneratedNameAllocator(func, kwargs)
         kw_replacements, kw_params = self._kwargs_replacements(
-            func, kwarg_template, catchall_kwargs
+            func, kwarg_template, catchall_kwargs, allocator
         )
-        self._rewrite_call_kwargs_for_generated_params(
-            kwargs, kwarg_template.name, kw_params
+        self._rewrite_call_kwargs_for_generated_params(kwargs, kw_replacements)
+        runtime_param = self._runtime_kwargs_param(
+            kwarg_template, runtime_sources, allocator
         )
-        runtime_param = self._runtime_kwargs_param(kwarg_template, runtime_sources)
         if runtime_param is not None:
             kw_params.append(runtime_param)
             self._rewrite_call_runtime_kwargs_for_generated_param(
                 kwargs, runtime_sources[0], runtime_param
             )
+
         instance.params.extend(kw_params)
         self._clear_inferred_function(instance)
         runtime_replacement = self._runtime_kwargs_replacement(runtime_param)
@@ -306,6 +311,7 @@ class VariadicSpecializationMixin(GenericCallInferenceMixinBase):
         func: HirFunction,
         kwarg_template: HirParam,
         kwargs: dict[str, HirExpression],
+        allocator: GeneratedNameAllocator,
     ) -> tuple[dict[str, HirExpression], list[HirParam]]:
         if kwarg_template.type_annotation is None:
             raise self._type_error_cls(
@@ -320,7 +326,7 @@ class VariadicSpecializationMixin(GenericCallInferenceMixinBase):
                     f"Cannot infer type for **{kwarg_template.name} keyword {name}"
                 )
             self._check_assignable(value_type, value.resolved_type)
-            param_name = f"_{kwarg_template.name}_{name}"
+            param_name = allocator.allocate(f"_{kwarg_template.name}_{name}")
             param = HirParam(name=param_name, type_annotation=copy.deepcopy(value_type))
             decl = HirVarDecl(name=param.name, type_annotation=param.type_annotation)
             decl.resolved_type = param.type_annotation
@@ -336,6 +342,7 @@ class VariadicSpecializationMixin(GenericCallInferenceMixinBase):
         self,
         kwarg_template: HirParam,
         runtime_sources: list[HirExpression],
+        allocator: GeneratedNameAllocator,
     ) -> HirParam | None:
         if not runtime_sources:
             return None
@@ -354,7 +361,8 @@ class VariadicSpecializationMixin(GenericCallInferenceMixinBase):
             value=copy.deepcopy(value_type),
         )
         param = HirParam(
-            name=f"_{kwarg_template.name}_runtime_dict", type_annotation=dict_type
+            name=allocator.allocate(f"_{kwarg_template.name}_runtime_dict"),
+            type_annotation=dict_type,
         )
         decl = HirVarDecl(name=param.name, type_annotation=param.type_annotation)
         decl.resolved_type = param.type_annotation
@@ -376,16 +384,15 @@ class VariadicSpecializationMixin(GenericCallInferenceMixinBase):
     def _rewrite_call_kwargs_for_generated_params(
         self,
         kwargs: dict[str, HirExpression],
-        kwargs_name: str,
-        generated_params: list[HirParam],
+        replacements: dict[str, HirExpression],
     ) -> None:
-        for param in generated_params:
-            prefix = f"_{kwargs_name}_"
-            if not param.name.startswith(prefix):
-                continue
-            original_name = param.name[len(prefix) :]
-            if original_name in kwargs:
-                kwargs[param.name] = kwargs.pop(original_name)
+        entries: list[tuple[str, HirExpression]] = []
+        for original, replacement in replacements.items():
+            if not isinstance(replacement, HirNameRef):
+                raise TypeError("生成的关键字形参必须为名称引用")
+            if original in kwargs:
+                entries.append((replacement.name, kwargs.pop(original)))
+        kwargs.update(entries)
 
     @override
     def _rewrite_call_runtime_kwargs_for_generated_param(

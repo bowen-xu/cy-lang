@@ -5,6 +5,7 @@ from typing import overload
 
 from cyc.hir.declaration_nodes import HirClass, HirFunction, HirParam
 from cyc.hir.expression_nodes import HirExpression, HirNameRef
+from cyc.hir.semantic_analysis.generated_names import GeneratedNameAllocator
 from cyc.hir.semantic_analysis.semantic_inference_host import (
     SemanticInferenceHostBase,
 )
@@ -50,6 +51,7 @@ class GenericCallInferenceMixinBase(SemanticInferenceHostBase):
         func: HirFunction,
         kwarg_template: HirParam,
         kwargs: dict[str, HirExpression],
+        allocator: GeneratedNameAllocator,
     ) -> tuple[dict[str, HirExpression], list[HirParam]]: ...
     def _rebind_varargs_expr(
         self,
@@ -70,8 +72,7 @@ class GenericCallInferenceMixinBase(SemanticInferenceHostBase):
     def _rewrite_call_kwargs_for_generated_params(
         self,
         kwargs: dict[str, HirExpression],
-        kwargs_name: str,
-        generated_params: list[HirParam],
+        replacements: dict[str, HirExpression],
     ) -> None: ...
     def _rewrite_call_runtime_kwargs_for_generated_param(
         self,
@@ -91,6 +92,7 @@ class GenericCallInferenceMixinBase(SemanticInferenceHostBase):
         self,
         kwarg_template: HirParam,
         runtime_sources: list[HirExpression],
+        allocator: GeneratedNameAllocator,
     ) -> HirParam | None: ...
     def _runtime_kwargs_replacement(
         self, param: HirParam | None
