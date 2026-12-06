@@ -173,6 +173,9 @@ class BuiltinCallLoweringMixin:
         )
         if iter_method is None and self._is_tuple_iterator_type(expr.resolved_type):
             return self._lower_tuple_iter_call(expr)
+        # 数组 iterator 需要来源的原地址或临时槽，由专用路径负责唯一求值。
+        if iter_method is None and self._is_array_iterator_type(expr.resolved_type):
+            return self._lower_array_iter_call(expr)
         if iter_method is None and self._is_dict_view_iterator_type(expr.resolved_type):
             owns_source = False
             if isinstance(expr.args[0], HirCall):
@@ -187,8 +190,6 @@ class BuiltinCallLoweringMixin:
             return self._lower_list_iter_call(
                 expr, obj_var, self._iterator_source_is_owned(expr.args[0])
             )
-        if iter_method is None and self._is_array_iterator_type(expr.resolved_type):
-            return self._lower_array_iter_call(expr)
         if iter_method is None and self._is_hash_iterator_type(expr.resolved_type):
             return self._lower_hash_iter_call(
                 expr, obj_var, self._iterator_source_is_owned(expr.args[0])

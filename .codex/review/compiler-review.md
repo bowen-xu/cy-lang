@@ -5838,3 +5838,14 @@ HIR 已解析 `generic_type_object_type`，但 TypeFlow adapter 先把同名调�
 跨模块泛型 class 的同名类型及方法当前会按裸名混淆布局、基类、字段或目标，私有全局读写与默认表达式也可能绑定调用者的同名声明。隔离实验分别验证结构化来源与实例身份、provider 依赖和内部布局映射，但仍存在 vref 错误放行、未知身份、私有依赖导出范围、profile 内部名称泄漏和跨对象 ABI 未闭合；临时护栏可能过度拒绝，均未合入。动态 `**` 的当前实现还会忽略有默认值的调用参数，或多次求值/重算源字典；共享调用准备原型的 apply bootstrap、默认定义域、variant 分派与异常清理尚未闭合，也未合入。
 
 已独立确认的既有资源缺口包括 pending list return 被 finally 覆盖时泄漏、返回捕获环境的 callable 未释放，以及普通数组表达式部分构造失败时嵌套 list 前缀的资源计数不平衡；它们均与现有主树对照，不能当作隔离原型新增回归或当作已修复。
+
+### 2026-12-06：数组 iterator 来源单次求值（隔离验证）
+
+`iter(array_source)` 曾在通用分派中先求值来源，再在数组 iterator 的地址/临时槽路径重复求值；带副作用的函数、下标及引用来源会执行两次，第二次求值还可能额外抛异常。数组与 tuple 的 iterator 都保存原地址或将右值物化到栈槽，故数组应与 tuple 一样在通用值求值前分派，让专用途径选择借用地址或物化且只求值一次；list、hash 及 class 协议仍消费通用路径的结果。回归应覆盖来源副作用、保存后借用别名、异常前缀、循环重入和 callable ABI，比较 LLJIT/native O0/O2。
+
+现存独立限制：返回的 array/tuple 包含 list 等资源时，临时 aggregate 的 owner、复制及 cleanup 尚不完整；直接给物化槽登记 cleanup 无法证明地址没有已有 owner，也无法保证循环与异常路径正确。本调整不声称修复此问题。
+
+基线 `ce71809036` 实测：返回数组、带副作用的嵌套数组下标、引用来源与 callable 数组各执行两次；第二次调用抛异常的对照意外进入 catch。隔离修复采用生产 IR provider 和完整 LLJIT 支持库，11 个样例在 LLJIT/native 各 O0/O2 得到期望结果，三个非 iterable 标量/引用类型仍与基线相同地拒绝。相邻 iterator、容器及异常路径 147 项通过；callable storage ABI gate、Ruff、BasedPyright 和 compileall 通过。定向样例覆盖已保存 iterator 的左值别名、ref/cref、返回临时值、循环、异常及 callable 闭包。完整 unit 在代码哈希一致的冻结快照中串行通过：4686 项、2188 个子测试，退出码为 0，1 个既有收集警告；完整日志见 `/private/tmp/cy-iter-freeze-v4-unit.log`。原始反例在 TypeFlow off/audit/enforce/apply 的 LLJIT O0/O2 也均只调用一次来源。
+
+对含 list 的返回来源做创建/释放动态计数：array 路径基线为 6/0，本修复后为 4/0；tuple 对照均为 2/0。计数包含返回、物化和读取时的复制，不能把本次去除多次求值视作 aggregate 资源清理闭环。
+不遍历 iterator 的最小反例 `/private/tmp/cy-iter-owned-minimal.py` 在 O0/O2 中进一步得到 array 基线 5/0、修复后 3/0，tuple 均 1/0，排除了元素读取复制才导致泄漏的解释。
