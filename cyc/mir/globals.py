@@ -348,11 +348,9 @@ class GlobalVariableLoweringMixin(_GlobalVariableHostBase):
     def _lower_module_global_constructor_arg_exprs(
         self, ctor: HirFunction | None, init: HirCall
     ) -> list[MirVar]:
-        if (
-            self._uses_zero_cost_exceptions()
-            and self._global_init_stack
-            and any(isinstance(node, HirCall) for node in walk_hir(list(init.args)))
-        ):
+        # 实际实参会在 lowering 内补齐默认值；异常区域覆盖整个求值过程，
+        # 使任何已解析的调用、转换及默认表达式都复用同一全局回滚边界。
+        if self._uses_zero_cost_exceptions() and self._global_init_stack:
             with self._module_global_cleanup_eh_region(
                 "module_global_ctor_arg_cleanup"
             ):
@@ -365,11 +363,9 @@ class GlobalVariableLoweringMixin(_GlobalVariableHostBase):
         initializer = decl.initializer
         if initializer is None:
             raise TypeError("module global initializer is required")
-        if (
-            self._uses_zero_cost_exceptions()
-            and self._global_init_stack
-            and any(isinstance(node, HirCall) for node in walk_hir([initializer]))
-        ):
+        # 运算符、下标及隐式转换也可能调用可展开异常的函数；直接覆盖
+        # 实际 lowering，避免仅依赖源码中显式出现的调用表达式。
+        if self._uses_zero_cost_exceptions() and self._global_init_stack:
             with self._module_global_cleanup_eh_region("module_global_init_cleanup"):
                 return self._lower_expr(initializer)
         return self._lower_expr(initializer)

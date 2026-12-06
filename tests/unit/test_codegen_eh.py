@@ -4758,9 +4758,21 @@ class CodegenEHTests(unittest.TestCase):
             self.assertNotIn('__cy_legacy_exc_state', assign_ir)
             self.assertIn('define void @"__cy_module_init"() personality', init_ir)
             self.assertIn('invoke void @"Box____assign__"', init_ir)
-            self.assertIn('call void @"Box____del__"({i64}* @"case__a")', init_ir)
-            self.assertRegex(init_ir, r'call void @"First____del__"\([^)]*@"case__first"\)')
-            self.assertNotIn('call void @"Box____del__"({i64}* @"case__b")', init_ir)
+            assign_unwind = re.search(
+                r'invoke void @"Box____assign__"[^\n]*\n\s*to label %"[^"]+" unwind label %"([^"]+)"',
+                init_ir,
+            )
+            self.assertIsNotNone(assign_unwind)
+            assert assign_unwind is not None
+            landing = re.search(
+                rf'(?m)^{re.escape(assign_unwind.group(1))}:\n((?:  .*\n)*)', init_ir
+            )
+            self.assertIsNotNone(landing)
+            assert landing is not None
+            landing_ir = landing.group(1)
+            self.assertIn('call void @"Box____del__"({i64}* @"case__a")', landing_ir)
+            self.assertRegex(landing_ir, r'call void @"First____del__"\([^)]*@"case__first"\)')
+            self.assertNotIn('call void @"Box____del__"({i64}* @"case__b")', landing_ir)
             self.assertIn("resume {i8*, i32}", init_ir)
             self.assertNotIn('%"legacy_call_exc_state"', init_ir)
             self.assertNotIn('legacy_call_exception:', init_ir)
