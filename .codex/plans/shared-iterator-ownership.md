@@ -11,6 +11,8 @@
 - 保存 iterator 本体当前可指向栈分配的存储，直接从函数返回临时来源的 iterator 在优化后可失效；
   iterator 包含在 tuple 中时亦可重复清理。函数实参直接使用 `iter(temporary)` 时，实测容器创建
   1 次而释放 0 次，具名 iterator 对照为 1/1。
+- 临时来源 list 的元素析构抛异常时，iterator cleanup 无法将异常传入外围 handler；直接持有
+  相同 list 的对照可以捕获。此路径依赖 UR-008 的活动异常模式及实际 owner 释放状态。
 - 上述 list/set/dict 复制及返回反例在仓库 LLJIT/native 的 O0/O2 独立链接进程中复现；tuple 与
   临时参数的资源计数目前只验证 LLJIT。对暂不支持的 iterator 容器存储路径不能声称已可运行。
 
