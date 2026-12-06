@@ -10,6 +10,7 @@ from antlr4 import ParserRuleContext
 
 from cyc.grammar.antlr.CyParser import CyParser
 from cyc.hir.builder_constructor_expressions import ConstructorExpressionBuilderMixin
+from cyc.hir.builder_errors import DuplicateKeywordArgumentError
 from cyc.hir.builder_reference_expressions import ReferenceExpressionBuilderMixin
 from cyc.hir.nodes import (
     HirAssign,
@@ -454,7 +455,12 @@ class ExpressionBuilderMixin(
         for arg in arguments:
             if type(arg).__name__ == "KeywordArgumentContext":
                 keyword_arg = cast(CyParser.KeywordArgumentContext, arg)
-                kwargs[_text(keyword_arg.NAME())] = self._visit_expression(
+                name = _text(keyword_arg.NAME())
+                if name in kwargs:
+                    raise DuplicateKeywordArgumentError(
+                        f"Keyword argument {name} passed multiple times"
+                    )
+                kwargs[name] = self._visit_expression(
                     keyword_arg.expr(), "keyword argument"
                 )
             elif type(arg).__name__ == "KwStarArgumentContext":

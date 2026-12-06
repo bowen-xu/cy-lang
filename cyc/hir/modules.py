@@ -16,6 +16,7 @@ from typing import Protocol
 
 from cyc.grammar.lexer import LexerError, ParseError, parse
 from cyc.hir.builder import HirBuilder
+from cyc.hir.builder_errors import DuplicateKeywordArgumentError
 from cyc.hir.const_eval import ConstEvalError, ConstEvaluator
 from cyc.hir.module_dependencies import (
     append_resolved_import_dependencies,
@@ -412,6 +413,8 @@ def _build_hir(
                 )
             module.source_digest = sha256(source.encode("utf-8")).hexdigest()
             return module, builder
+    except DuplicateKeywordArgumentError as e:
+        raise ModuleLoadError(f"Type error in {filepath}: {e}") from e
     except (
         LexerError,
         ParseError,
