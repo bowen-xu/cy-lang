@@ -131,6 +131,18 @@
 - 完成证据：计划中的有副作用与抛异常顺序矩阵、JIT/native O0/O2、四种 TypeFlow gate、完整单元
   与相关集成测试，以及示例和异常 ABI 基线对照。
 
+## UR-007：原位替换的 owner 与部分构造状态
+
+- 状态：`待设计`
+- 设计：[`../design/grammar.md`](../design/grammar.md)、
+  [`../design/compiler-pipeline.md`](../design/compiler-pipeline.md)；计划：
+  [`inplace-replacement-owner.md`](inplace-replacement-owner.md)。
+- 当前证据：局部 class 已有整体初始化标记，但字段、引用和容器元素没有与实际 owner 关联的
+  持久部分构造状态；异常后可能重复完整析构、释放已清理字段或泄漏未完成资源。
+- 目标边界：按用户确认的原地址替换和失败状态契约统一 owner、成员及引用投影，覆盖容器迁移、
+  普通构造失败、异常 cleanup，并明确与既有 ref、容器和外部 ABI 的兼容策略。
+- 完成证据：计划中的正常/失败/重试与别名、移动、部分构造、跨模块及真实 ABI 验收矩阵。
+
 ## 已核验完成并从旧计划移除
 
 以下事项曾在 `docs/`、`todos.md` 或 `records*.md` 中作为进行中计划记录，但当前源码和机器检查已证明
