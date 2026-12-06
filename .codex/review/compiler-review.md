@@ -5849,3 +5849,9 @@ HIR 已解析 `generic_type_object_type`，但 TypeFlow adapter 先把同名调�
 
 对含 list 的返回来源做创建/释放动态计数：array 路径基线为 6/0，本修复后为 4/0；tuple 对照均为 2/0。计数包含返回、物化和读取时的复制，不能把本次去除多次求值视作 aggregate 资源清理闭环。
 不遍历 iterator 的最小反例 `/private/tmp/cy-iter-owned-minimal.py` 在 O0/O2 中进一步得到 array 基线 5/0、修复后 3/0，tuple 均 1/0，排除了元素读取复制才导致泄漏的解释。
+
+### 2026-12-06 LLJIT 加载路径的验证更正
+
+复核发现，在仓库及仅链接完整子模块的隔离快照中，`PYTHONPATH=.` 下 `import lljit` 实际加载 cylang 环境的 site-packages，只有明确设置 `PYTHONPATH=.:lljit/src` 才加载仓库子模块的 Python 包；项目子模块 native dylib 已核实导出 `lljit_cy_ir_type_element_count`。因此此前将仅用 `PYTHONPATH=.` 的完整 unit、示例及隔离探针称作“完整 lljit 子模块环境”的记录不准确；这些数字仅证明当时安装版环境的结果，不能证明仓库子模块版本已通过。包括 `b3e515273`、`6f82b8e8e`、`ce7180903` 与 `4b7bb3370` 的验证，均须用明确子模块路径重新确认。
+
+已用 `PYTHONPATH=.:lljit/src` 在最新主树复跑关键定向测试，正在对 `4b7bb3370` 固定快照执行完整 unit；结果未完成时不得将其记为通过。隔离反射 alias、异源同名判断及结构接口缺方法的反例经明确子模块路径复测仍算错；checked vref cast 的 off JIT 仍错误通过，其余 gate 先拒绝、native 仍缺符号。此前使用安装版库的其他隔离实验必须逐项重测，不能自动继承这些结果。
