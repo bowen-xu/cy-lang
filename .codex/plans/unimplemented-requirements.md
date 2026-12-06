@@ -167,6 +167,18 @@
   cleanup，同时保持其它局部与临时值各自生命周期和异常契约。
 - 完成证据：计划中的分支、循环、闭包、短路、finally、异常和资源顺序验收矩阵。
 
+## UR-010：TypeFlow 赋值步骤与异常效果
+
+- 状态：`待设计`
+- 设计：[`../design/type-inference.md`](../design/type-inference.md)、
+  [`../design/compiler-pipeline.md`](../design/compiler-pipeline.md)；计划：
+  [`typeflow-assignment-effects.md`](typeflow-assignment-effects.md)。
+- 当前证据：引用目标与右值顺序在不同 resolved 操作上不一致，TypeFlow 在引用重绑定、参数
+  别名及异常前缀中可推断错误常量，单独交换顺序又会误拒合法程序。
+- 目标边界：共享已解析赋值步骤，按正常/异常、类型、别名及实际写入顺序传播有限的效果摘要，
+  并保持独立 TypeFlow IR 的既有契约。
+- 完成证据：计划中的真实源码、抽象事实、异常、循环/递归与 JIT/native 对照矩阵。
+
 ## 已核验完成并从旧计划移除
 
 以下事项曾在 `docs/`、`todos.md` 或 `records*.md` 中作为进行中计划记录，但当前源码和机器检查已证明
