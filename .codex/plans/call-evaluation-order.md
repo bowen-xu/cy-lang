@@ -1,5 +1,20 @@
 # 调用求值顺序与参数绑定实施计划
 
+## 2026-12-08 来源重建与效果实验（未合入）
+
+- `make_target()(*make_args())` 的目标和展开来源分别记录 1、2；基线及直接调用窄原型在
+  JIT O0/O2 均得到 21，预期 12。现有 `_lower_call_unpack_temps` 在目标求值前执行。
+- 有序来源隔离结构在重推断时必须重新绑定源码来源并重建派生投影；直接恢复模板旧来源会撤销
+  kwargs/varargs 特化，造成已通过的嵌套调用失败。局部来源重建及单次递归重写 session 的
+  实验通过了部分对照，但跨语句共享、完整默认值定义域和异常分析尚未闭合。详见
+  `/private/tmp/cy-call-sources.JHdXan/REBUILD-REVIEW-ONLY.md`。
+- TypeFlow 模型对 `**` 来源与后续命名参数的分组分析会遗漏先释放后读取，也会漏掉
+  StopIteration 异常前缀中的写入；未传实参时默认值的全局写入和异常效果也未完整进入状态。
+  候选筛选不得执行未选重载的默认值。详见 `/private/tmp/cy-typeflow-call-order-report.md`。
+- 直接调用窄 MIR 实验改善了普通及静态 kwargs 的所测顺序，相关集成 411 项通过；但方法、
+  目标与展开、重推断、动态绑定、TypeFlow 效果和完整 owner/EH 均未接通，不能作为实现提交。
+  对照记录为 `/private/tmp/cy-call-order-mir-experiment/EXPERIMENT.md`。
+
 ## 2026-12-08 动态关键字来源遗漏
 
 - `ref`、`cref`、零参普通函数和带默认值普通函数对动态 `**make()` 可能完全不求值来源：
