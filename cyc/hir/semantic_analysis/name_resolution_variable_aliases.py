@@ -2,12 +2,11 @@
 
 from __future__ import annotations
 
-from typing import cast, override
+from typing import override
 
 from cyc.hir.nodes import (
     HirExpression,
     HirFunction,
-    HirGenericParam,
     HirNameRef,
     HirType,
     HirVarDecl,
@@ -26,18 +25,29 @@ class VariableAliasNameResolutionMixin(BodyNameResolutionMixinBase):
     def _resolve_var_decl(self, declaration: HirVarDecl) -> None:
         self._resolve_type_exprs(declaration.type_annotation)
         existing = self._current_scope.lookup(declaration.name)
-        if isinstance(existing, HirGenericParam):
-            self._check_implicit_local_write_after_outer_read(declaration.name)
+        resolved_initializer = False
+        if (
+            existing is not None
+            and existing is not declaration
+            and not isinstance(existing, HirVarDecl)
+        ):
+            if self._current_scope.lookup_local(declaration.name) is None:
+                self._check_implicit_local_write_after_outer_read(declaration.name)
+            if declaration.initializer is not None:
+                # 新变量遮蔽旧声明之前，初始化表达式仍能读取原绑定。
+                self._resolve_expr(declaration.initializer)
+                resolved_initializer = True
             self._current_scope.define(declaration.name, declaration)
-        elif existing is not None and existing is not declaration:
+        elif isinstance(existing, HirVarDecl) and existing is not declaration:
             if self._current_scope.lookup_local(declaration.name) is None:
                 self._check_implicit_local_write_after_outer_read(declaration.name)
             declaration.is_redefinition = True
-            declaration.redefined_target = cast(HirVarDecl, existing)
+            declaration.redefined_target = existing
         else:
             self._current_scope.define(declaration.name, declaration)
         if declaration.initializer is not None:
-            self._resolve_expr(declaration.initializer)
+            if not resolved_initializer:
+                self._resolve_expr(declaration.initializer)
             self._record_function_alias_initializer(declaration)
             self._resolve_lambda_alias_initializer(declaration.initializer)
         declaration.static_name_resolution_type = self._static_var_decl_type(
