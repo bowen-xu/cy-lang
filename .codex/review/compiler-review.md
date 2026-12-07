@@ -1,5 +1,13 @@
 # Cy 编译器 Review 与例子工作记录
 
+## 2026-12-08 LLJIT 子模块规范
+
+- 用户确认后，在 LLJIT 目标分支提交 `3d79fc5`，新增适用于其 `src/native/` 的 C++ 规范与
+  C ABI/ctypes 绑定规范。规范沿用 C++23、既有窄 C ABI、错误与资源所有权边界，并要求验证实际加载的
+  runtime；仅去除已确认草案的待批准措辞。
+- `lljit/.codex/cy-lang-lljit-design.md` 是当前设计；旧 `lljit/.codex/design.md` 已声明废弃。
+  本次仅核对规范与草案的差异和 Git 空白检查，未更改原生实现，活动异常清理仍待修复。
+
 ## 2026-12-08 虚引用的空值比较
 
 - `vref` 使用对象地址与虚表地址组成的聚合；与 `None` 比较时原 codegen 直接比较聚合与整数，
