@@ -29,3 +29,35 @@
 - 摘要：全局写后读、先读再写后重读、相同参数不同 global state、字段通过 ref 更新、递归/multiple callers、global dependency 变更后的增量缓存与重算、模块 init 顺序/循环；手写 TypeFlow 旧模型继续通过既有测试。
 
 现阶段没有修改工作区或给出可合入补丁；尤其未经验证不能用 `summary.key.module` 推断所有转发写的来源，不能只调整 `summary_binding_writes`，也不能把缺失身份的跨模块写入简单丢弃。
+
+## 实际源码验收基线（2026-12-08）
+
+跨模块同名全局可用以下两个文件复现：
+
+```python
+# dep.cy
+state: str = "a"
+def set_state():
+    global state
+    state = "b"
+```
+
+```python
+# main.cy
+from dep import set_state
+state: int64 = 7
+def main() -> int64:
+    set_state()
+    return state
+```
+
+在匹配 runtime 的工作树中，`off`/`audit` 的 JIT O0/O2 返回 7，而 `enforce`/`apply`
+误将 main.state 认作 str 并拒绝。依赖经中间模块代理调用的对照同样复现。`from dep import state as first` 与另一个 alias
+及其 ref 则应指向同一个 dep storage；不能靠屏蔽所有跨模块写摘要消除第一个错误。
+
+全局读摘要验收还应先将 `state: variant[int64, str]` 改为 str，再调用读取该 global 的
+函数：当前真实 Cy 程序的 `enforce` 仍以模块初始化时的 int64 为推断结果而错误拒绝，所测
+`off`/`audit`/`apply` 的 JIT O0/O2 返回预期 42。按全局完整常量扩展摘要键的临时尝试在
+递归修改计数器时不断产生新键并触发 `RecursionError`；增量 replay 又可能用初始化状态覆盖
+调用上下文。实现须为递归和 heap/ref 状态证明有限的输入合流或加宽，并验证 cold、seeded、
+incremental 的一致性，不能简单添加递归截断或丢弃写入效果。
