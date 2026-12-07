@@ -1,5 +1,11 @@
 # Active unwind 期间的析构与终止计划
 
+2026-12-08 隔离模式原型：直接 class、递归 tuple/array、class 字段、list 和 dict value 的
+14 个源码在 JIT/native O0/O2 共 56 个身份及顺序配置符合预期；相关聚合／容器／内部捕获测试
+30 项、8 子测试通过。dict key、set 元素和闭包捕获仍进入外围 handler，闭包捕获 list 还会多
+析构一个元素。原型使用测试专用可抢占终止入口，不能合入；未完成版本化回调、旧二进制兼容、
+异常消息所有权、部分构造、并发与跨平台验证。详见 `/private/tmp/cy-unwind-mode-freeze.Pi5xUQ/EXPERIMENT.md`。
+
 2026-12-08 本机 C++ 对照：Darwin arm64、Apple clang 17 的 O0/O2 在二次析构异常时，
 terminate handler 的 `std::current_exception()` 为第二异常；直接在正常 unwind 中调用 terminate
 时则为空。析构内部捕获对照继续执行并保留第一个异常。本机 IR 在调用 terminate helper 前对第二
