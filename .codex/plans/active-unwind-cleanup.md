@@ -1,5 +1,11 @@
 # Active unwind 期间的析构与终止计划
 
+2026-12-08 本机 C++ 对照：Darwin arm64、Apple clang 17 的 O0/O2 在二次析构异常时，
+terminate handler 的 `std::current_exception()` 为第二异常；直接在正常 unwind 中调用 terminate
+时则为空。析构内部捕获对照继续执行并保留第一个异常。本机 IR 在调用 terminate helper 前对第二
+异常执行 `__cxa_begin_catch`。此证据不证明其他平台、Cy 或符号隔离；验收须对真实入口核对事件、
+后续析构是否被禁止及 handler 内异常身份，避免只验证 SIGABRT。
+
 状态：待设计和实现。当前调用入口 owner 的隔离候选仍受本问题阻断。
 
 ## 契约与证据

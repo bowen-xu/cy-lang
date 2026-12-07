@@ -1,5 +1,14 @@
 # Cy 编译器 Review 与例子工作记录
 
+## 2026-12-08 二次异常的 C++ 对照
+
+- 在 Darwin arm64、Apple clang 17 的独立 C++23 O0/O2 对照中，已有异常传播期间析构再次抛异常，
+  terminate handler 的 `std::current_exception()` 是第二个异常，后续对象不会析构；析构内部捕获异常的
+  对照正常继续并传播第一个异常。正常清理的首次析构异常仍清理剩余对象，再由外层捕获。
+- 当前平台生成的二次异常 landingpad 在进入 terminate helper 前先调用 `__cxa_begin_catch`，而正常
+  unwind 中直接调用 terminate 时 handler 的当前异常为空。此证据不验证 Cy、其他平台或符号隔离；
+  下一步的 Cy 真实路径验收须检查第二异常身份，不能仅断言终止事件或信号。
+
 ## 2026-12-08 LLJIT 子模块规范
 
 - 用户确认后，在 LLJIT 目标分支提交 `3d79fc5`，新增适用于其 `src/native/` 的 C++ 规范与
