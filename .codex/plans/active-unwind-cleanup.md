@@ -1,5 +1,18 @@
 # Active unwind 期间的析构与终止计划
 
+## 2026-12-08 finally 对照与动态提供者探针
+
+- 测试版清理模式另覆盖 `finally` 外部局部在异常传播中析构、`finally` 主动覆盖异常、
+  `finally` 内局部正常退出时析构抛异常、以及新异常传播期间该析构再抛异常。JIT/native
+  O0/O2 的 16 个组合均符合各自预期；不能据此推断回调 ABI 已闭合。
+- 本机 Cy 原型经 `dlopen`/`dlsym` 获取独立 Mach-O dylib 的 terminate 入口，在模块定义
+  同名 provider 与 `std::terminate` 时，JIT/native O0/O2 均输出 `125` / SIGABRT，且验证
+  第二异常身份；直接符号调用的对照均输出 `12` / 99。但若输入 IR 自身替换 `dlsym`，
+  四种组合均输出 `12` / 96；独立 native 程序经 `DYLD_INSERT_LIBRARIES` 可替换内部
+  `std::terminate`。因此尚未证明可信绑定，不可合入或视为跨平台方案。
+- 实验硬编码临时路径、没有错误处理、版本协商、provider 生命周期或部署设计；详细范围和
+  可复现脚本见 `/private/tmp/cy-ctor-unwind-mode.UZzalA/CONSTRUCTOR-EXPERIMENT.md`。
+
 ## 2026-12-08 构造字段与 finally 活动异常实验（未合入）
 
 - 构造函数经 `finally` 传播异常时，是否清理已初始化字段不应依赖局部 cleanup 数量；字段清理

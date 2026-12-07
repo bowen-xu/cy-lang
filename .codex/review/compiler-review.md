@@ -1,5 +1,16 @@
 # Cy 编译器 Review 与例子工作记录
 
+## 2026-12-08 动态终止入口及 finally 模式对照
+
+- 隔离模式原型对 finally 覆盖异常、其内局部正常析构、其内新异常期间析构以及 finally 后
+  外围局部析构，分别在 JIT/native O0/O2 共 16 个配置符合事件、异常身份和退出预期。
+- 同一 Cy 双重异常路径通过显式 `dlopen`/`dlsym` 查找预链接的本机 Mach-O provider；测试 IR
+  同时定义同名入口和 `std::terminate` 时仍按期终止，而直接调用符号的对照返回 99。进一步
+  用输入 IR 替换 `dlsym`，四种配置均执行假入口并返回 96；独立 native 的动态注入也可替换
+  `std::terminate`。这些结果只支持继续探索可信 loader/provider 绑定，不能证明隔离完成。
+- 探针未接入生产 provider，硬编码临时动态库且缺少错误、部署、能力协商和生命周期处理；
+  实验与校验范围见 `/private/tmp/cy-ctor-unwind-mode.UZzalA/CONSTRUCTOR-EXPERIMENT.md`。
+
 ## 2026-12-08 finally 清理模式与终止符号对照
 
 - 隔离构造器修正使已有 finally 字段清理回归 6 个子测试通过；但不同时传播活动异常模式时，
