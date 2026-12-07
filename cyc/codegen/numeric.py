@@ -20,6 +20,7 @@ from cyc.hir.nodes import (
     HirRefType,
     HirType,
     HirUnresolvedType,
+    HirVrefType,
     PrimitiveKind,
 )
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
@@ -194,6 +195,23 @@ class NumericCodegenMixin:
             result = self._emit_str_compare(left, right, instr.opcode, name)
             _ = self._bind_mir_var(instr.dest, result)
             return
+
+        left_type = self._mir_operand_hir_type(instr.lhs)
+        right_type = self._mir_operand_hir_type(instr.rhs)
+        # 虚引用的空状态由对象地址决定；None 表达式仍须先完成求值。
+        if instr.opcode in {Opcode.CMP_EQ, Opcode.CMP_NE}:
+            if isinstance(left_type, HirVrefType) and (
+                isinstance(right_type, HirPrimitiveType)
+                and right_type.kind == PrimitiveKind.NONETYPE
+            ):
+                left = self._extract_value(left, 0, name=f"{name}_left_obj")
+                right = self._null(ir_value_type(left))
+            elif isinstance(right_type, HirVrefType) and (
+                isinstance(left_type, HirPrimitiveType)
+                and left_type.kind == PrimitiveKind.NONETYPE
+            ):
+                right = self._extract_value(right, 0, name=f"{name}_right_obj")
+                left = self._null(ir_value_type(right))
 
         if self._is_pointer_type(left.type) or self._is_pointer_type(right.type):
             left, right = self._coerce_pointer_compare_pair(left, right)
