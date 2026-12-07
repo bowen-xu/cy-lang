@@ -110,6 +110,9 @@
   - 当前实现仍把完整 higher-rank constraint solving、与 Cy 全量 overload resolution parity、更丰富的
     region graph/path-sensitive lifetime relation 作为未闭合边界。
   - report-mode gate 只覆盖已选择的 compiler/integration 子集，尚未作为所有生产编译入口的强制语义层。
+  - 跨模块同名全局的写摘要按裸名称覆盖调用方绑定，`enforce`/`apply` 可误拒正确程序；
+    多个导入别名和引用也未稳定指向同一来源 storage。详见
+    [`typeflow-global-binding-identity.md`](typeflow-global-binding-identity.md)。
 - 目标边界：
   - 明确 higher-rank callable/generic 的约束求解范围和终止策略。
   - 与 HIR overload/generic 决议共享稳定 adapter 契约，避免两套规则漂移。

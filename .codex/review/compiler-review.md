@@ -1,5 +1,18 @@
 # Cy 编译器 Review 与例子工作记录
 
+## 2026-12-08 全局摘要身份与特化事务
+
+- 真实 Cy 中，dep 的 `state:str` 经直接或中间模块函数写入后，main 自有 `state:int64=7`
+  在匹配 runtime 的实际工作树 `off`/`audit` O0/O2 均返回 7；`enforce`/`apply` 均把 main
+  的 state 误判为 str 并拒绝。HIR 已保留被解析声明的来源，TypeFlow 摘要却只用裸名。
+  同一 dep 全局的多个导入别名与 ref 在 runtime 指向同一 storage，不能按别名复制成独立变量。
+- 修复还须保留全局声明和存储类型、引用目标与 transitive 摘要身份，并让全局读取依赖参与摘要
+  缓存失效；不能按调用者同名或 `FunctionKey.module` 猜测。纵向计划和验证矩阵见
+  `.codex/plans/typeflow-global-binding-identity.md`，当前尚未实现。
+- kwargs 特化失败可能先修改调用方关键字，或在后续实例推断失败时留下父子实例；动态 `**`
+  在进入特化前也可能已消耗调用来源。同一 HIR 再次推断会得到不同诊断。仅复制字典并延迟局部
+  提交不足以恢复所有状态；临时证据在 `/private/tmp/cy-kwargs-transaction.F5Mzfz/`，未合入。
+
 ## 2026-12-08 调用目标、来源重建与 TypeFlow 效果
 
 - `make_target()(*make_args())` 两个副作用按契约应记录 `12`，基线 JIT O0/O2 记录 `21`：
