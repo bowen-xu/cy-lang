@@ -22,7 +22,8 @@ def _mangle_duplicate_functions(nodes: list[HirNode]) -> None:
     for node in nodes:
         if not isinstance(node, HirFunction):
             continue
-        if _is_generated_function_instance(node):
+        # 导入依赖已由来源模块确定 ABI 名称，不能参与当前模块的重载编号。
+        if _is_generated_function_instance(node) or node.provenance.imported_dependency:
             continue
         set_function_source_name(node, node.source_name or node.name)
         groups.setdefault(node.source_name, []).append(node)
@@ -38,5 +39,6 @@ def prepare_overload_metadata(module: HirModule) -> None:
 
     _mangle_duplicate_functions(module.declarations)
     for decl in module.declarations:
-        if isinstance(decl, HirClass):
+        # 导入类的方法不一定带独立导入标记，按类的归属保护整组成员。
+        if isinstance(decl, HirClass) and not decl.provenance.imported_dependency:
             _mangle_duplicate_functions(decl.members)

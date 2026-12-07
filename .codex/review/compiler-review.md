@@ -1,5 +1,20 @@
 # Cy 编译器 Review 与例子工作记录
 
+## 2026-12-08 导入 overload ABI 归属修复
+
+- 第二次名称解析原先把依赖模块已确定 ABI 的函数纳入当前模块 overload 重新编号，真实 HIR 中
+  `dependency__choose` 会变为 `choose__ov3`；后续重新推断和依赖收集可能再追加同来源声明，
+  最终生成重复符号。现按声明归属跳过导入函数；导入类成员未必有独立导入标记，因此不在导入方
+  重整整组方法。来源模块本地 overload 与生成特化仍按原规则处理。
+- 冻结快照的完整 unit 为 4739 项、2190 子测试通过、1 条既有收集警告；scope/import/generic
+  相关集成 124 项及 20 子测试通过，新增真实 JIT/native O0/O2 对照 4 项通过。
+  实际工作树使用匹配的临时 runtime 复验 117 项通过，新增示例在四 TypeFlow gate、O0/O2 的
+  JIT 均返回 42；Ruff、BasedPyright 和 compileall 通过。
+- 项目 gate 扫描 204 个源文件仍有与基线逐文件相同的 18 项异常 ABI 编译错误；Fibonacci 比值
+  1.002、primitive registry 1798 与 external lifecycle 通过。独立审查的多模块、类、泛型与
+  重导出可执行对照未发现新增回归；不同来源同名 class alias 等在基线已被拒绝，未验证运行语义。
+  此修复不解决调用来源计划、动态 `**`、类型摘要或活动异常清理。
+
 ## 2026-12-08 全局摘要身份与特化事务
 
 - 真实 Cy 中，dep 的 `state:str` 经直接或中间模块函数写入后，main 自有 `state:int64=7`
