@@ -1,5 +1,22 @@
 # Cy 编译器 Review 与例子工作记录
 
+## 2026-12-08 finally 清理模式与终止符号对照
+
+- 隔离构造器修正使已有 finally 字段清理回归 6 个子测试通过；但不同时传播活动异常模式时，
+  析构抛出的第二异常进入外围 handler。合并测试版清理模式后，双字段反例在 JIT/native O0/O2
+  输出 `125` / SIGABRT，第二异常身份正确，下一字段和外围 handler 均未执行。finally 用户
+  主体与其结束后因异常离开作用域的清理必须分别建模。原型仅供实验，尚不能提交。
+- 测试 fixture 下异常及嵌套作用域集成为 282 通过、35 子测试通过、1 失败；该失败为旧的
+  `call` IR 断言与原型 `invoke` 不一致，行为断言未执行。构造回归 1 项、6 子测试通过。
+  快照、范围及未覆盖项：`/private/tmp/cy-ctor-unwind-mode.UZzalA/CONSTRUCTOR-EXPERIMENT.md`。
+- 独立本机对象测试：强制链接隐藏 provider 对象时，同名用户对象发生重复符号错误；缺失
+  provider 对象时，同名动态库仍可满足隐藏声明。即使 provider 入口隐藏，用户对象仍可覆盖
+  其调用的 `std::terminate` 并返回 99。预链接为 Mach-O dylib 的 C++ 窄对照则在相同伪定义下
+  仍使自定义 handler 观察到当前异常；未验证 provider 入口本身、防预加载、Cy 路径和其他平台。
+- interface ABI manifest 当前不编码 callable 生命周期能力，新旧闭包产物的 manifest 相同；
+  object sidecar 及动态加载并非在所有底层入口强制校验。仅修改 manifest 版本不能覆盖已构建
+  旧消费者或外部链接输入，也不应一律拒绝与 callable 无关的模块。
+
 ## 2026-12-08 闭包清理与独立对象 ABI 对照
 
 - 隔离原型在闭包环境内增加活动异常 release 并逐捕获传递清理模式。直接 class 及 list 捕获
