@@ -1,5 +1,24 @@
 # Cy 编译器 Review 与例子工作记录
 
+## 2026-12-08 捕获遍历与 provider 身份交叉验证（原型未合入）
+
+- 捕获扫描原先遗漏 `elif` 条件、`isinstance` 操作数及泛型构造参数；三个反例在基线被错误地
+  报变量未初始化。隔离原型复用共享 `direct_hir_children` 后，这三个例子的 JIT `off`/`apply`
+  返回 42，既有 scope 239 项及相关 capture/ref/overload 152 项、58 子测试通过。
+- 遍历改变也会使循环局部 `ref(value)` 新进入捕获分析。真实程序中它与外层解构声明不同但按值
+  相等，原型错误按引用捕获外层对象，JIT/native O0/O2 从基线正确的 42 变为 102。与所属函数和
+  身份原型合并后该对照恢复 42，但 except 绑定捕获仍跨函数读取旧 MIR 槽，故组合原型未合入。
+  反例与实验分别位于 `/private/tmp/cy_capture_newtraversal_regression.py` 和
+  `/private/tmp/cy-capture-owner-audit.X0gGc9/REVIEW-ONLY.md`。
+- 类型别名 TypeFlow 候选使原先 `audit/enforce/apply` 被拒绝的程序继续执行；当同名局部变量
+  误写外层全局时四种 gate 都返回 82，预期 42。故不能仅以别名候选的既有 128 项通过视为安全。
+  精确对照为 `/private/tmp/cy_alias_outer_value_probe.py`。
+- native IR provider 创建重名 global 时 LLVM 自动更名，但按请求名称登记的缓存覆盖原符号；
+  rename 别名、匿名符号和关闭后的旧 handle 同样需要核对。直接重排缓存的临时原型丢失 opaque
+  pointer metadata；惰性全量扫描原型在大量未命中场景呈二次增长，均不能直接合入。
+- 类型别名构造隔离原型覆盖部分现有直接初始化形式，但空列表的元素类型会在 TypeFlow 中丢失；
+  `HirCall` 的语义子表达式还需与异常效果、捕获和所有权分析统一，不能仅以基础运行通过合入。
+
 ## 2026-12-08 非变量声明遮蔽修复
 
 - 名称解析将先前绑定强制当作 `HirVarDecl`，使局部变量遮蔽函数、class 或类型别名时被误判为
