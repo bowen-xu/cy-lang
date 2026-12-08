@@ -1,6 +1,7 @@
 """ANTLR 生成 lexer 使用的手写缩进与括号状态基类。"""
 
 import re
+from bisect import bisect_right
 from pathlib import Path
 from typing import Protocol, cast
 
@@ -30,8 +31,32 @@ __all__: list[str] = [
 class _TokenInput(Protocol):
     """声明 ANTLR token input 在手写 lexer 适配边界上的最小接口。"""
 
+    size: int
+
     def LA(self, offset: int) -> int:
         """读取相对当前位置的 token。"""
+
+        ...
+
+    def getText(self, start: int, stop: int) -> str:
+        """读取闭区间内的源字符。"""
+
+        ...
+
+
+class _LexerErrorDispatch(Protocol):
+    """声明 ANTLR lexer 错误分发回调的参数契约。"""
+
+    def syntaxError(
+        self,
+        recognizer: object,
+        offendingSymbol: object,
+        line: int,
+        column: int,
+        msg: str,
+        error: object,
+    ) -> None:
+        """向已注册监听器报告词法错误。"""
 
         ...
 
@@ -42,10 +67,13 @@ class _LexerAdapterHost(Protocol):
     tokens: list[Token]
     indents: list[int]
     opened: int
+    _source_line_starts: list[int] | None
     _input: _TokenInput
     _token: Token
     _tokenFactorySourcePair: tuple[TokenSource | None, InputStream | None]
     text: str
+    line: int
+    column: int
     NEWLINE: int
     INDENT: int
     DEDENT: int
@@ -64,6 +92,11 @@ class _LexerAdapterHost(Protocol):
 
     def emitToken(self, token: Token) -> None:
         """将 token 放入 lexer 队列。"""
+
+        ...
+
+    def getErrorListenerDispatch(self) -> _LexerErrorDispatch:
+        """获取 ANTLR 的错误监听器分发器。"""
 
         ...
 
@@ -99,6 +132,7 @@ INDENT = _generated_token("INDENT", 105)
 DEDENT = _generated_token("DEDENT", 106)
 NEW_LINE_PATTERN = re.compile(r"[^\r\n\f]+")
 SPACES_PATTERN = re.compile(r"[\r\n\f]+")
+_SOURCE_NEWLINE_PATTERN = re.compile(r"\r\n|[\r\n\f]")
 
 
 def reset(self: _LexerAdapterHost) -> None:
@@ -107,6 +141,7 @@ def reset(self: _LexerAdapterHost) -> None:
     self.tokens = []
     self.indents = []
     self.opened = 0
+    self._source_line_starts = None  # pyright: ignore[reportPrivateUsage]  # ANTLR 适配器状态
     cast(Lexer, cast(object, super(type(self), self))).reset()
 
 
@@ -126,6 +161,7 @@ def _ensure_lexer_state(self: _LexerAdapterHost) -> None:
         self.tokens = []
         self.indents = []
         self.opened = 0
+        self._source_line_starts = None  # pyright: ignore[reportPrivateUsage]  # ANTLR 适配器状态
 
 
 def nextToken(self: _LexerAdapterHost) -> Token:
@@ -200,6 +236,22 @@ def closeBrace(self: _LexerAdapterHost) -> None:
     self.opened -= 1
 
 
+def _source_position(self: _LexerAdapterHost, end: int) -> tuple[int, int]:
+    """按语法支持的换行符计算位置；索引只在首次报错时建立。"""
+
+    starts = self._source_line_starts  # pyright: ignore[reportPrivateUsage]  # ANTLR 适配器状态
+    if starts is None:
+        token_input = self._input  # pyright: ignore[reportPrivateUsage]  # ANTLR 适配器状态
+        source = token_input.getText(0, token_input.size - 1)
+        starts = [
+            0,
+            *(match.end() for match in _SOURCE_NEWLINE_PATTERN.finditer(source)),
+        ]
+        self._source_line_starts = starts  # pyright: ignore[reportPrivateUsage]  # ANTLR 适配器状态
+    index = bisect_right(starts, end) - 1
+    return index + 1, end - starts[index]
+
+
 def onNewLine(self: _LexerAdapterHost) -> None:
     """处理换行、缩进和 DEDENT token 的生成。"""
 
@@ -212,9 +264,29 @@ def onNewLine(self: _LexerAdapterHost) -> None:
     if self.opened > 0 or (next_next != Token.EOF and next_char in (10, 13, 35)):
         self.skip()
         return
-    self.emitToken(self.commonToken(self.NEWLINE, new_line))
     indent = self.getIndentationCount(spaces)
     previous = 0 if not self.indents else self.indents[-1]
+    # 空行、注释行和文件尾没有后续语句，不形成新的缩进层级。
+    if (
+        indent < previous
+        and indent != 0
+        and indent not in self.indents
+        and next_char not in (Token.EOF, 10, 12, 13, 35)
+    ):
+        line, column = _source_position(self, self.getCharIndex())
+        self.getErrorListenerDispatch().syntaxError(
+            self,
+            None,
+            line,
+            column,
+            "unindent does not match any outer indentation level",
+            None,
+        )
+        # 收集型监听器继续解析时维持上一合法层级，避免产生伪造的 INDENT。
+        self.emitToken(self.commonToken(self.NEWLINE, new_line))
+        self.skip()
+        return
+    self.emitToken(self.commonToken(self.NEWLINE, new_line))
     if indent == previous:
         self.skip()
     elif indent > previous:

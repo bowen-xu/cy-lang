@@ -6444,3 +6444,9 @@ TypeFlow 的字段写入对多个可能对象执行强更新，真实引用可�
 用户 `__hash__` 或 `__eq__` 抛异常时，仓库 LLJIT O0/O2 下 dict 的读取、membership、插入、删除和复制，以及 set 的 membership、add、remove 和复制，均未进入外围 `ValueError` handler；直接调用同一 hash 方法的对照可捕获并返回 42。代表性的 dict/set 操作在 native O0/O2 也复现异常退出，代表性 LLJIT O0 案例在四种 TypeFlow gate 均未捕获。生成的 dict copy IR 在创建副本后以普通 call 写入各项，尚无完整部分 owner 回滚。
 
 另用临时独立 C++ harness 直接编译当前 `support/hash_table.cpp` 做运行时源码对照：扩容期间重算 hash 的第二次回调抛异常后，dict 和 set 原有五项只保留一项；删除期间元素析构抛异常后，后续 free 会再次调用同一析构。这是 runtime 源码的独立观察，不代表 Cy 当前已能捕获这些回调异常。修复须同时建立 zero-cost 异常边、扩容失败后的容器不变量、删除期间的实际析构状态以及复制部分结果的 cleanup；单独给 MIR 操作增加 invoke 不能证明运行时状态安全。本轮未修改 runtime 或 lljit 子模块。
+
+### 2026-12-08 退缩进的词法层级校验
+
+词法器原先弹出所有大于目标列数的缩进层级后，没有验证目标是否等于剩余栈顶，导致例如从 4 空格退到 2 空格时被静默接受。现在在生成 DEDENT 之前，要求有实际代码的退缩进落在已有层级；错误通过现有 ANTLR listener 分发，正常 lex/parse 会产生 ParseError，收集型 listener 保留最近的合法层级继续分析。错误位置按 CR、LF、CRLF、FF 建立惰性行首索引，reset 时清除；空行、注释、括号续行和显式续行保留原行为。独立复核确认首次报错才建立 O(源码长度) 的索引；连续错误的实验规模内未发现超线性退化。
+
+当前工作树的缩进、高亮与 HIR 语法集成测试为 31 项及 9 个子测试通过，Ruff、BasedPyright 和 compileall 通过；冻结候选和干净基线的 166 个示例均完成词法化、EOF 解析和 HIR 构建，token 与解析树逐文件一致；异常 ABI 扫描的 18 个既有错误和完整诊断逐文件不变。独立生成的 320 组缩进对照中基线接受的 304 组 token 均一致。CR/FF 下其他 token 的 ANTLR 行列和部分中间空行仍有既有问题，不能据此声称所有换行行为已修复。
