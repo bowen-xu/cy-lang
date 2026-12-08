@@ -207,6 +207,12 @@ class FunctionParamLoweringOrchestrator:
             param_var.mark_tuple_environment_owned(True)
         elif is_variant_family_type(param_type):
             param_var.mark_cleanup_resource_owned("variant")
+        elif (
+            host._is_list_iterator_type(param_type)
+            or host._is_hash_iterator_type(param_type)
+            or host._is_dict_view_iterator_type(param_type)
+        ):
+            param_var.mark_cleanup_resource_owned("iterator")
         stored_value = param_var
         if force_legacy_callable_storage:
             message = (
@@ -231,6 +237,7 @@ class FunctionParamLoweringOrchestrator:
         host._register_owned_array(param.name, param_declared_type)
         host._register_owned_tuple(param.name, param_declared_type)
         host._register_owned_variant(param.name, param_declared_type)
+        host._register_owned_iterator(param.name, param_declared_type)
 
     def materialize_class_param(
         self,

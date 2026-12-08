@@ -13,6 +13,7 @@ from cyc.hir.nodes import (
     HirTupleType,
     HirType,
     HirUnionType,
+    HirUnresolvedType,
     HirVariantType,
 )
 from cyc.mir.assignment_lowering_contract import (
@@ -22,7 +23,7 @@ from cyc.mir.assignment_lowering_contract import (
     TupleDestroyMetadata,
     callable_storage_abi,
 )
-from cyc.mir.cleanup_contract import ContainerFreePayload
+from cyc.mir.cleanup_contract import CleanupContainerKind, ContainerFreePayload
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 __all__: list[str] = ["AssignmentOverwriteCleanupMixin"]
@@ -83,6 +84,45 @@ class AssignmentOverwriteCleanupMixin:
         if isinstance(canonical_type, HirFuncType):
             self._emit_assignment_callable_destructor(  # pyright: ignore[reportPrivateUsage]  # 窄 assignment cleanup host contract
                 addr, typ, canonical_type
+            )
+            return
+        if isinstance(canonical_type, HirUnresolvedType) and canonical_type.name in {
+            "list.iterator",
+            "dict.iterator",
+            "set.iterator",
+            "dict.values.iterator",
+            "dict.items.iterator",
+        }:
+            kind: CleanupContainerKind = (
+                "list"
+                if canonical_type.name == "list.iterator"
+                else "set"
+                if canonical_type.name == "set.iterator"
+                else "dict"
+            )
+            callable_metadata = self._container_free_callable_metadata(addr, kind)  # pyright: ignore[reportPrivateUsage]  # 窄 assignment cleanup host contract
+            if self._owned_cleanup_may_unwind(canonical_type):  # pyright: ignore[reportPrivateUsage]  # 窄 assignment cleanup host contract
+                self._emit_container_destructor_for_addr(  # pyright: ignore[reportPrivateUsage]  # 窄 assignment cleanup host contract
+                    addr,
+                    ContainerFreePayload(
+                        kind=kind,
+                        container_type=canonical_type,
+                        callable_metadata=callable_metadata,
+                    ),
+                )
+                return
+            self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 assignment cleanup host contract
+                MirInstr(
+                    opcode=Opcode.ITERATOR_FREE,
+                    lhs=MirOperand(kind="var", value=addr),
+                    rhs=MirOperand(
+                        kind="const",
+                        value={
+                            "type": canonical_type,
+                            **callable_metadata,
+                        },
+                    ),
+                )
             )
             return
 

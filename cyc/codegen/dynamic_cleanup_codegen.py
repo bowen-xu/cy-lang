@@ -119,6 +119,20 @@ class DynamicCleanupCodegenMixin:
         if payload.kind == "type_object_owned_result":
             dtor = self._get_global("cy_type_object_owned_result_destroy")
             return dtor, dtor
+        if payload.kind == "iterator" and self._is_heap_iterator_type(payload.hir_type):
+            assert payload.hir_type is not None
+            iter_type = payload.hir_type
+            normal = self._iterator_dtor_for_type(
+                iter_type,
+                callable_storage_abi=payload.callable_storage_abi,
+            )
+            active = self._active_cleanup_variant(
+                lambda: self._iterator_dtor_for_type(
+                    iter_type,
+                    callable_storage_abi=payload.callable_storage_abi,
+                )
+            )
+            return normal, active
         if payload.kind in {"iterator", "dict_view"}:
             normal = self._iterator_or_view_slot_dtor(payload)
             active = self._active_cleanup_variant(

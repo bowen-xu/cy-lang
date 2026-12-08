@@ -55,6 +55,11 @@ class ContainerCleanupDestructorSelectionMixin:
                     callable_storage_abi=callable_storage_abi,
                 ),
             )
+        if self._is_heap_iterator_type(hir_type):
+            return self._iterator_dtor_for_type(
+                hir_type,
+                callable_storage_abi=callable_storage_abi,
+            )
         if isinstance(hir_type, (HirListType, HirDictType, HirSetType)):
             return self._container_dtor_for_type(
                 hir_type,

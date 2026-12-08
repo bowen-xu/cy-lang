@@ -152,6 +152,12 @@ class CallCodegenDirectInvocationMixin:
             value = self._retain_tuple_for_value_boundary(value, hir_type, argument)
         elif hir_type is not None and is_variant_family_type(hir_type):
             value = self._retain_variant_for_value_boundary(value, hir_type, argument)
+        elif hir_type is not None:
+            cleanup_host = cast(ContainerCleanupHost, cast(object, self))
+            if cleanup_host._is_heap_iterator_type(hir_type):
+                value = cleanup_host._retain_iterator_for_value_boundary(
+                    value, hir_type, argument
+                )
         return value
 
     def _mark_return_value_owned(self: CallCodegenHost, destination: MirVar) -> None:
@@ -170,5 +176,7 @@ class CallCodegenDirectInvocationMixin:
             destination.mark_tuple_environment_owned()
         elif hir_type is not None:
             cleanup_host = cast(ContainerCleanupHost, cast(object, self))
-            if cleanup_host._class_needs_owned_copy(hir_type):
+            if cleanup_host._is_heap_iterator_type(hir_type):
+                destination.mark_cleanup_resource_owned("iterator")
+            elif cleanup_host._class_needs_owned_copy(hir_type):
                 destination.mark_cleanup_resource_owned("class")

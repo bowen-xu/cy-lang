@@ -137,6 +137,14 @@ class MemoryCodegenStoreAndRetainMixin:
         """按 source HIR 类型执行 store value boundary 的 retain/move。"""
 
         source_hir_type = cast(HirType | None, source_variable.type)
+        is_borrowed_container_slot = (
+            destination_variable is not None
+            and destination_variable.borrowed_container_slot
+        )
+        is_reference_destination = isinstance(
+            destination_hir_type,
+            (HirRefType, HirCrefType, HirUrefType),
+        )
         if isinstance(source_hir_type, HirFuncType):
             is_clean_callable = self._callable_value_uses_clean_abi(
                 source_variable
@@ -150,7 +158,7 @@ class MemoryCodegenStoreAndRetainMixin:
                 source_hir_type,
                 clean=True,
             )
-        if isinstance(source_hir_type, HirListType):
+        if isinstance(source_hir_type, HirListType) and not is_borrowed_container_slot:
             source_storage = _list_element_storage_abi(
                 _callable_storage_abi(source_variable)
             )
@@ -163,7 +171,7 @@ class MemoryCodegenStoreAndRetainMixin:
                 source_variable,
                 callable_storage_abi=source_storage or destination_storage,
             )
-        if isinstance(source_hir_type, HirDictType):
+        if isinstance(source_hir_type, HirDictType) and not is_borrowed_container_slot:
             source_storage = _dict_value_storage_abi(
                 _callable_storage_abi(source_variable)
             )
@@ -176,7 +184,7 @@ class MemoryCodegenStoreAndRetainMixin:
                 source_variable,
                 callable_storage_abi=source_storage or destination_storage,
             )
-        if isinstance(source_hir_type, HirSetType):
+        if isinstance(source_hir_type, HirSetType) and not is_borrowed_container_slot:
             return self._retain_set_for_value_boundary(
                 source,
                 source_hir_type,
@@ -186,10 +194,6 @@ class MemoryCodegenStoreAndRetainMixin:
                     destination_variable,
                 ),
             )
-        is_reference_destination = isinstance(
-            destination_hir_type,
-            (HirRefType, HirCrefType, HirUrefType),
-        )
         if (
             isinstance(source_hir_type, HirArrayType)
             and not is_reference_destination
@@ -237,14 +241,19 @@ class MemoryCodegenStoreAndRetainMixin:
                     destination_variable,
                 ),
             )
-        if (
-            source_hir_type is not None
-            and not is_reference_destination
-            and not source_variable.is_address_value
-            and not self._store_is_pointer_value(source, destination)
-        ):
+        if source_hir_type is not None and not is_reference_destination:
             cleanup_host = cast(ContainerCleanupHost, cast(object, self))
-            if cleanup_host._class_needs_owned_copy(source_hir_type):
+            if cleanup_host._is_heap_iterator_type(source_hir_type):
+                return cleanup_host._retain_iterator_for_value_boundary(
+                    source,
+                    source_hir_type,
+                    source_variable,
+                )
+            if (
+                not source_variable.is_address_value
+                and not self._store_is_pointer_value(source, destination)
+                and cleanup_host._class_needs_owned_copy(source_hir_type)
+            ):
                 return cleanup_host._retain_class_for_value_boundary(
                     source,
                     source_hir_type,

@@ -137,6 +137,9 @@ class LLVMInstructionDispatchOrchestrator:
         ):
             pass
 
+        elif instr.opcode == Opcode.ITERATOR_COPY:
+            cast(ContainerCleanupHost, cast(object, host))._emit_iterator_copy(instr)
+
         elif instr.opcode == Opcode.ITERATOR_FREE:
             cast(ContainerCleanupHost, cast(object, host))._emit_iterator_free(instr)
 

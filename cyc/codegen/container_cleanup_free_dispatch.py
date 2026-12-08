@@ -32,6 +32,9 @@ class ContainerCleanupFreeDispatchMixin:
     ) -> ContainerIRFunctionLike:
         """取得撤销槽所有权后释放容器的专用清理函数。"""
         hir_type = container_type(metadata)
+        if self._is_heap_iterator_type(hir_type):
+            with self._cleanup_unwind_mode(metadata.get("active_unwind", False)):
+                return self._iterator_dtor_for_type(hir_type, metadata=metadata)
         metadata_key = tuple(
             sorted(
                 (key, repr(value)) for key, value in metadata.items() if key != "type"

@@ -117,6 +117,26 @@ class ContainerCleanupHost(Protocol):
         source_var: MirVar | None = None,
     ) -> ContainerIRValueLike: ...
     def _emit_class_copy(self, instr: MirInstr) -> None: ...
+    def _emit_iterator_copy(self, instr: MirInstr) -> None: ...
+    def _is_heap_iterator_type(self, hir_type: HirType | None) -> bool: ...
+    def _emit_iterator_retain_value(
+        self,
+        iter_ptr: ContainerIRValueLike,
+        hir_type: HirType,
+    ) -> ContainerIRValueLike: ...
+    def _retain_iterator_for_value_boundary(
+        self,
+        iter_ptr: ContainerIRValueLike,
+        hir_type: HirType,
+        source_var: MirVar | None = None,
+    ) -> ContainerIRValueLike: ...
+    def _iterator_dtor_for_type(
+        self,
+        hir_type: HirType,
+        *,
+        metadata: ContainerCleanupMetadata | None = None,
+        callable_storage_abi: CallableStorageAbi | None = None,
+    ) -> ContainerIRFunctionLike: ...
     def _emit_cleanup_stack_init(self, instr: MirInstr) -> None: ...
     def _emit_cleanup_stack_mark(self, instr: MirInstr) -> None: ...
     def _emit_cleanup_stack_push(self, instr: MirInstr) -> None: ...
@@ -216,6 +236,13 @@ class ContainerCleanupHost(Protocol):
     def _icmp_unsigned(
         self,
         operator: str,
+        left: object,
+        right: object,
+        *,
+        name: str = "",
+    ) -> ContainerIRValueLike: ...
+    def _add(
+        self,
         left: object,
         right: object,
         *,

@@ -116,11 +116,11 @@ class LLVMTypeCodegenGeneralTypeMappingMixin:
             and hir_type.name == "list.iterator.storage"
         ):
             return self._struct_type(
-                [self._ptr_to(self._int8), self._int64, self._int64]
+                [self._ptr_to(self._int8), self._int64, self._int64, self._int64]
             )
         if isinstance(hir_type, HirUnresolvedType) and hir_type.name == "list.iterator":
             storage_type = self._struct_type(
-                [self._ptr_to(self._int8), self._int64, self._int64]
+                [self._ptr_to(self._int8), self._int64, self._int64, self._int64]
             )
             return self._ptr_to(storage_type)
         if (
@@ -147,16 +147,16 @@ class LLVMTypeCodegenGeneralTypeMappingMixin:
             "set.iterator.storage",
         }:
             return self._struct_type(
-                [self._ptr_to(self._int8), self._int64, self._int64]
+                [self._ptr_to(self._int8), self._int64, self._int64, self._int64]
             )
         if isinstance(hir_type, HirUnresolvedType) and hir_type.name == "dict.iterator":
             storage_type = self._struct_type(
-                [self._ptr_to(self._int8), self._int64, self._int64]
+                [self._ptr_to(self._int8), self._int64, self._int64, self._int64]
             )
             return self._ptr_to(storage_type)
         if isinstance(hir_type, HirUnresolvedType) and hir_type.name == "set.iterator":
             storage_type = self._struct_type(
-                [self._ptr_to(self._int8), self._int64, self._int64]
+                [self._ptr_to(self._int8), self._int64, self._int64, self._int64]
             )
             return self._ptr_to(storage_type)
         if isinstance(hir_type, HirUnresolvedType) and hir_type.name in {
@@ -164,14 +164,14 @@ class LLVMTypeCodegenGeneralTypeMappingMixin:
             "dict.items.iterator.storage",
         }:
             return self._struct_type(
-                [self._ptr_to(self._int8), self._int64, self._int64]
+                [self._ptr_to(self._int8), self._int64, self._int64, self._int64]
             )
         if isinstance(hir_type, HirUnresolvedType) and hir_type.name in {
             "dict.values.iterator",
             "dict.items.iterator",
         }:
             storage_type = self._struct_type(
-                [self._ptr_to(self._int8), self._int64, self._int64]
+                [self._ptr_to(self._int8), self._int64, self._int64, self._int64]
             )
             return self._ptr_to(storage_type)
         if isinstance(hir_type, HirUnresolvedType) and hir_type.name in {

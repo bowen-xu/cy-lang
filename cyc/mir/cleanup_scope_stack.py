@@ -387,6 +387,8 @@ class CleanupScopeStackLoweringMixin:
             return allocation.cleanup_ownership_was_moved("variant")
         if kind == "class":
             return allocation.cleanup_ownership_was_moved("class")
+        if kind == "iterator":
+            return allocation.cleanup_ownership_was_moved("iterator")
         if kind == "callable":
             return allocation.callable_environment_was_moved
         if kind == "tuple":

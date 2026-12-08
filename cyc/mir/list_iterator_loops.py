@@ -190,6 +190,25 @@ class ListIteratorLoopLoweringMixin:
         target_specs: list[tuple[str, HirType, str]],
     ) -> None:
         mf = self._current_func  # pyright: ignore[reportPrivateUsage]  # list iterator fragment 通过宿主契约调用共享 lowering 能力
+        owns_temp_iter = (
+            iter_var.owns_cleanup_resource("iterator")
+            and not iter_var.cleanup_ownership_was_moved("iterator")
+        )
+        if owns_temp_iter:
+            self._enter_scope()  # pyright: ignore[reportPrivateUsage]  # list iterator fragment 通过宿主契约调用共享 lowering 能力
+            temp_slot = mf.new_var("temp_list_iter_slot")
+            temp_slot.type = iterator_type
+            self._copy_callable_storage_abi(temp_slot, iter_var)  # pyright: ignore[reportPrivateUsage]  # list iterator fragment 通过宿主契约调用共享 lowering 能力
+            entry = mf.entry_block or self._current_block  # pyright: ignore[reportPrivateUsage]  # list iterator fragment 通过宿主契约调用共享 lowering 能力
+            entry.instructions.insert(0, MirInstr(opcode=Opcode.ALLOCA, dest=temp_slot))
+            self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # list iterator fragment 通过宿主契约调用共享 lowering 能力
+                MirInstr(
+                    opcode=Opcode.STORE,
+                    lhs=MirOperand(kind="var", value=iter_var),
+                    rhs=MirOperand(kind="var", value=temp_slot),
+                )
+            )
+            self._register_owned_iterator(temp_slot.name, iterator_type)  # pyright: ignore[reportPrivateUsage]  # list iterator fragment 通过宿主契约调用共享 lowering 能力
         int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
         elem_type = self._list_iterator_value_type(iterator_type)  # pyright: ignore[reportPrivateUsage]  # list iterator fragment 通过宿主契约调用共享 lowering 能力
 
@@ -280,6 +299,8 @@ class ListIteratorLoopLoweringMixin:
         _ = self._loop_stack.pop()  # pyright: ignore[reportPrivateUsage]  # list iterator fragment 通过宿主契约调用共享 lowering 能力
         for target_name, old_binding in reversed(old_bindings):
             self._restore_loop_target(target_name, old_binding)  # pyright: ignore[reportPrivateUsage]  # list iterator fragment 通过宿主契约调用共享 lowering 能力
+        if owns_temp_iter:
+            self._leave_scope()  # pyright: ignore[reportPrivateUsage]  # list iterator fragment 通过宿主契约调用共享 lowering 能力
 
     def _build_list_iterator_condition(
         self: _ListIteratorLoopHost,

@@ -455,6 +455,9 @@ class CleanupOwnershipRegistrationLoweringMixin:
                 canonical_type.name in self._class_fields  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment 通过窄 host contract 调用共享 lowering 能力
                 or canonical_type.name in self._external_dependency_value_type_names  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment 通过窄 host contract 调用共享 lowering 能力
                 or self._is_type_object_owned_result_type(canonical_type)  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment 通过窄 host contract 调用共享 lowering 能力
+                or self._is_list_iterator_type(canonical_type)  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment 通过窄 host contract 调用共享 lowering 能力
+                or self._is_hash_iterator_type(canonical_type)  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment 通过窄 host contract 调用共享 lowering 能力
+                or self._is_dict_view_iterator_type(canonical_type)  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment 通过窄 host contract 调用共享 lowering 能力
             )
         if isinstance(
             canonical_type,

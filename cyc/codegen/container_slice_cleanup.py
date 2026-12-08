@@ -19,10 +19,6 @@ if TYPE_CHECKING:
         _int64: object
         _int8: object
 
-        def _add(
-            self, left: object, right: object, *, name: str = ""
-        ) -> ContainerIRValueLike: ...
-
         def _and_(
             self, left: object, right: object, *, name: str = ""
         ) -> ContainerIRValueLike: ...

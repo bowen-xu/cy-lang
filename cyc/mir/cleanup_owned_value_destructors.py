@@ -16,6 +16,7 @@ from cyc.hir.nodes import (
     HirTupleType,
     HirType,
     HirUnionType,
+    HirUnresolvedType,
     HirUrefType,
     HirVariantType,
     HirVrefType,
@@ -67,6 +68,26 @@ def _normal_cleanup_unwind_label(host: CleanupLoweringContext) -> str | None:
     return unwind
 
 
+def _iterator_underlying_container_type(
+    iterator_type: HirUnresolvedType,
+) -> HirType | None:
+    """返回堆分配保存迭代器底层可能拥有的容器类型。"""
+
+    meta = iterator_type.iterator_metadata
+    if iterator_type.name == "list.iterator" and meta.inner is not None:
+        return HirListType(inner=meta.inner)
+    if iterator_type.name == "set.iterator" and meta.inner is not None:
+        return HirSetType(inner=meta.inner)
+    if (
+        iterator_type.name
+        in {"dict.iterator", "dict.values.iterator", "dict.items.iterator"}
+        and meta.key is not None
+        and meta.value is not None
+    ):
+        return HirDictType(key=meta.key, value=meta.value)
+    return None
+
+
 class CleanupOwnedValueDestructorLoweringMixin:
     """降低容器、callable、iterator、variant、array 与 tuple cleanup。"""
 
@@ -113,6 +134,10 @@ class CleanupOwnedValueDestructorLoweringMixin:
             )
         if isinstance(typ, HirFuncType):
             return True
+        if isinstance(typ, HirUnresolvedType):
+            underlying = _iterator_underlying_container_type(typ)
+            if underlying is not None:
+                return self._owned_cleanup_may_unwind(underlying, visiting)  # pyright: ignore[reportPrivateUsage]  # cleanup 通过窄宿主契约协作
         class_name = self._class_name_from_type(typ)  # pyright: ignore[reportPrivateUsage]  # cleanup 通过窄宿主契约协作
         if class_name is None:
             # 未知的资源拥有类型缺少 effect 摘要，必须保守处理。
@@ -276,12 +301,33 @@ class CleanupOwnedValueDestructorLoweringMixin:
         )
         if allocation is None:
             return
+        callable_metadata = self._iterator_container_free_callable_metadata(  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup ownership host contract
+            allocation,
+            iterator_type,
+        )
+        raw_kind = self._iterator_container_cleanup_kind(iterator_type)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup ownership host contract
+        if (
+            raw_kind in ("list", "dict", "set")
+            and self._owned_cleanup_may_unwind(iterator_type)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+        ):
+            narrowed_kind: CleanupContainerKind = (
+                "list"
+                if raw_kind == "list"
+                else "set"
+                if raw_kind == "set"
+                else "dict"
+            )
+            # 底层容器元素析构可能抛异常时复用 zero-cost container free invoke 边与活动异常终止契约。
+            container_payload = ContainerFreePayload(
+                kind=narrowed_kind,
+                container_type=iterator_type,
+                callable_metadata=callable_metadata,
+            )
+            self._emit_container_destructor_for_addr(allocation, container_payload)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+            return
         payload = IteratorFreePayload(
             value_type=iterator_type,
-            callable_metadata=self._iterator_container_free_callable_metadata(  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup ownership host contract
-                allocation,
-                iterator_type,
-            ),
+            callable_metadata=callable_metadata,
         )
         required_current_block(self._current_block).instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup ownership host contract
             MirInstr(

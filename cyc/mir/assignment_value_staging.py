@@ -14,6 +14,7 @@ from cyc.hir.nodes import (
     HirSetType,
     HirTupleType,
     HirType,
+    HirUnresolvedType,
 )
 from cyc.hir.type_normalization import is_variant_family_type
 from cyc.mir.cleanup_contract import CleanupEntry
@@ -68,7 +69,25 @@ class OwnedAssignmentStagingHost(Protocol):
     def _register_owned_callable(
         self, name: str, value_type: HirType | None
     ) -> None: ...
+    def _register_owned_iterator(
+        self, name: str, value_type: HirType | None
+    ) -> None: ...
     def _emit_dynamic_cleanup_deactivate_for_alloc(self, alloc: MirVar) -> None: ...
+
+
+_HEAP_ITERATOR_NAMES: frozenset[str] = frozenset({
+    "list.iterator",
+    "dict.iterator",
+    "set.iterator",
+    "dict.values.iterator",
+    "dict.items.iterator",
+})
+
+
+def _is_heap_iterator_type(typ: HirType | None) -> bool:
+    """判断类型是否为需要共享引用计数管理的堆分配迭代器。"""
+
+    return isinstance(typ, HirUnresolvedType) and typ.name in _HEAP_ITERATOR_NAMES
 
 
 def replace_throwing_owned_value(
@@ -107,6 +126,8 @@ def replace_throwing_owned_value(
         and host._variant_needs_cleanup(target_type)  # pyright: ignore[reportPrivateUsage]  # 窄赋值宿主
     ):
         kind = "variant"
+    elif _is_heap_iterator_type(target_type):
+        kind = "iterator"
     else:
         class_name = host._class_name_from_type(target_type)  # pyright: ignore[reportPrivateUsage]  # 窄赋值宿主
         if class_name is None or not host._class_fields_have_cleanup_effect(class_name):  # pyright: ignore[reportPrivateUsage]  # 窄赋值宿主
@@ -171,8 +192,10 @@ def staged_owned_assignment(
         class_name is not None
         and host._class_fields_have_cleanup_effect(class_name)  # pyright: ignore[reportPrivateUsage]  # 窄赋值宿主契约
     )
+    is_heap_iterator = _is_heap_iterator_type(value_type)
     supported = (
         is_owned_class
+        or is_heap_iterator
         or isinstance(
             value_type,
             (HirListType, HirDictType, HirSetType, HirTupleType, HirArrayType, HirFuncType),
@@ -232,6 +255,10 @@ def staged_owned_assignment(
         host._register_initialized_class_cleanup(  # pyright: ignore[reportPrivateUsage]  # 窄赋值宿主契约
             slot.name, class_name
         )
+    elif is_heap_iterator:
+        host._register_owned_iterator(  # pyright: ignore[reportPrivateUsage]  # 窄赋值宿主契约
+            slot.name, value_type
+        )
     else:
         host._register_owned_container(  # pyright: ignore[reportPrivateUsage]  # 窄赋值宿主契约
             slot.name, value_type
@@ -256,6 +283,8 @@ def staged_owned_assignment(
     host._copy_callable_storage_abi(staged, slot)  # pyright: ignore[reportPrivateUsage]  # 窄赋值宿主契约
     if is_owned_class:
         staged.mark_cleanup_resource_owned("class")
+    elif is_heap_iterator:
+        staged.mark_cleanup_resource_owned("iterator")
     elif isinstance(value_type, HirFuncType):
         staged.mark_callable_environment_owned()
     elif isinstance(value_type, HirTupleType):

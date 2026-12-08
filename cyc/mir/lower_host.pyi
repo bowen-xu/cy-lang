@@ -142,6 +142,12 @@ class LoweringHost(Protocol):
     def _class_fields_have_cleanup_effect(
         self, class_name: str, visiting: set[str] | None = None
     ) -> bool: ...
+    def _register_owned_iterator(
+        self, name: str, value_type: HirType | None
+    ) -> None: ...
+    def _emit_destructor_for_address(
+        self, addr: MirVar, typ: HirType | None
+    ) -> None: ...
     def _copy_callable_storage_abi(
         self,
         _target: MirVar,

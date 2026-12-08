@@ -209,17 +209,23 @@ class BuiltinCallLoweringMixin:
     ) -> tuple[MirVar, HirType | None]:
         iterator_var = self._current_func.new_var("list_iter")
         iterator_type = cast(HirType, expr.resolved_type)
-        iterator_var.type = self._list_iterator_storage_type(iterator_type)
+        storage_type = self._list_iterator_storage_type(iterator_type)
+        iterator_var.type = storage_type
         self._copy_callable_storage_abi(iterator_var, obj_var)
+        # 堆分配引用计数控制块，使保存的 iterator 在复制、逃逸返回与异常清理中共享游标且安全释放。
         self._current_block.instructions.append(
             MirInstr(
-                opcode=Opcode.ALLOCA,
+                opcode=Opcode.HEAP_ALLOC_TEMP,
                 dest=iterator_var,
+                rhs=MirOperand(kind="const", value=storage_type),
             )
         )
 
         list_slot = self._list_iterator_list_slot(iterator_var, iterator_type)
         self._copy_callable_storage_abi(list_slot, obj_var)
+        if not owns_source:
+            # 借用已有容器时直接存放容器句柄，不复制也不延长其生命周期。
+            list_slot.borrowed_container_slot = True
         self._current_block.instructions.append(
             MirInstr(
                 opcode=Opcode.STORE,
@@ -243,6 +249,8 @@ class BuiltinCallLoweringMixin:
             self._list_iterator_owned_slot(iterator_var, iterator_type),
             owns_source,
         )
+        _store_iterator_initial_refcount(self, iterator_var)
+        iterator_var.mark_cleanup_resource_owned("iterator")
         return iterator_var, expr.resolved_type
 
     def _lower_tuple_iter_call(
@@ -448,12 +456,14 @@ class BuiltinCallLoweringMixin:
     ) -> tuple[MirVar, HirType | None]:
         iterator_var = self._current_func.new_var("hash_iter")
         iterator_type = cast(HirUnresolvedType, expr.resolved_type)
-        iterator_var.type = self._hash_iterator_storage_type(iterator_type)
+        storage_type = self._hash_iterator_storage_type(iterator_type)
+        iterator_var.type = storage_type
         self._copy_callable_storage_abi(iterator_var, obj_var)
         self._current_block.instructions.append(
             MirInstr(
-                opcode=Opcode.ALLOCA,
+                opcode=Opcode.HEAP_ALLOC_TEMP,
                 dest=iterator_var,
+                rhs=MirOperand(kind="const", value=storage_type),
             )
         )
 
@@ -462,6 +472,8 @@ class BuiltinCallLoweringMixin:
             iterator_var, iterator_type, spec
         )
         self._copy_callable_storage_abi(collection_slot, obj_var)
+        if not owns_source:
+            collection_slot.borrowed_container_slot = True
         self._current_block.instructions.append(
             MirInstr(
                 opcode=Opcode.STORE,
@@ -485,6 +497,8 @@ class BuiltinCallLoweringMixin:
             self._hash_iterator_owned_slot(iterator_var, spec),
             owns_source,
         )
+        _store_iterator_initial_refcount(self, iterator_var)
+        iterator_var.mark_cleanup_resource_owned("iterator")
         return iterator_var, expr.resolved_type
 
     def _hash_iterator_storage_type(
@@ -511,17 +525,21 @@ class BuiltinCallLoweringMixin:
     ) -> tuple[MirVar, HirType | None]:
         iterator_var = self._current_func.new_var("dict_view_iter")
         iterator_type = cast(HirType, expr.resolved_type)
-        iterator_var.type = self._dict_view_iterator_storage_type(iterator_type)
+        storage_type = self._dict_view_iterator_storage_type(iterator_type)
+        iterator_var.type = storage_type
         self._copy_callable_storage_abi(iterator_var, obj_var)
         self._current_block.instructions.append(
             MirInstr(
-                opcode=Opcode.ALLOCA,
+                opcode=Opcode.HEAP_ALLOC_TEMP,
                 dest=iterator_var,
+                rhs=MirOperand(kind="const", value=storage_type),
             )
         )
 
         dict_slot = self._dict_view_iterator_dict_slot(iterator_var)
         self._copy_callable_storage_abi(dict_slot, obj_var)
+        if not owns_source:
+            dict_slot.borrowed_container_slot = True
         self._current_block.instructions.append(
             MirInstr(
                 opcode=Opcode.STORE,
@@ -545,6 +563,8 @@ class BuiltinCallLoweringMixin:
             self._dict_view_iterator_owned_slot(iterator_var),
             owns_source,
         )
+        _store_iterator_initial_refcount(self, iterator_var)
+        iterator_var.mark_cleanup_resource_owned("iterator")
         return iterator_var, expr.resolved_type
 
     def _iterator_source_is_owned(
@@ -575,3 +595,37 @@ class BuiltinCallLoweringMixin:
                 rhs=MirOperand(kind="var", value=owned_slot),
             )
         )
+
+
+def _store_iterator_initial_refcount(
+    host: FunctionLoweringHost,
+    iterator_var: MirVar,
+) -> None:
+    """将新建堆分配 iterator 控制块的引用计数初始化为 1。"""
+
+    int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
+    rc_slot = host._current_func.new_var("iter_rc_slot")
+    rc_slot.type = int64_type
+    one = host._current_func.new_var("iter_rc_one")
+    one.type = int64_type
+    host._current_block.instructions.extend(
+        (
+            MirInstr(
+                opcode=Opcode.GEP,
+                dest=rc_slot,
+                lhs=MirOperand(kind="var", value=iterator_var),
+                rhs=MirOperand(kind="const", value=3),
+            ),
+            MirInstr(
+                opcode=Opcode.ADD,
+                dest=one,
+                lhs=MirOperand(kind="const", value=1, type=int64_type),
+                rhs=MirOperand(kind="const", value=0, type=int64_type),
+            ),
+            MirInstr(
+                opcode=Opcode.STORE,
+                lhs=MirOperand(kind="var", value=one),
+                rhs=MirOperand(kind="var", value=rc_slot),
+            ),
+        )
+    )

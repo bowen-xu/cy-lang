@@ -225,6 +225,26 @@ class DictViewIteratorLoweringMixin:
         target_specs: list[tuple[str, HirType, str]],
     ) -> None:
         int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
+        mf = self._current_func  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view iterator host contract
+        owns_temp_iter = (
+            iter_var.owns_cleanup_resource("iterator")
+            and not iter_var.cleanup_ownership_was_moved("iterator")
+        )
+        if owns_temp_iter:
+            self._enter_scope()  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view iterator host contract
+            temp_slot = mf.new_var("temp_dict_view_iter_slot")
+            temp_slot.type = iterator_type
+            self._copy_callable_storage_abi(temp_slot, iter_var)  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view iterator host contract
+            entry = mf.entry_block or self._current_block  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view iterator host contract
+            entry.instructions.insert(0, MirInstr(opcode=Opcode.ALLOCA, dest=temp_slot))
+            self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view iterator host contract
+                MirInstr(
+                    opcode=Opcode.STORE,
+                    lhs=MirOperand(kind="var", value=iter_var),
+                    rhs=MirOperand(kind="var", value=temp_slot),
+                )
+            )
+            self._register_owned_iterator(temp_slot.name, iterator_type)  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view iterator host contract
         metadata = self._iterator_type_metadata(iterator_type)  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view iterator host contract
         key_type = metadata.key
         value_type = metadata.value
@@ -274,6 +294,8 @@ class DictViewIteratorLoweringMixin:
         _ = self._loop_stack.pop()  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view iterator host contract
         for target_name, old_binding in reversed(old_bindings):
             self._restore_loop_target(target_name, old_binding)  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view iterator host contract
+        if owns_temp_iter:
+            self._leave_scope()  # pyright: ignore[reportPrivateUsage]  # 窄 dict-view iterator host contract
 
     def _prepare_dict_view_iterator_targets(
         self: _DictViewIteratorHost,

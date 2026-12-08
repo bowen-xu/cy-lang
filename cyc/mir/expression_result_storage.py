@@ -76,6 +76,13 @@ class ExpressionResultStorageMixin:
         if self._tuple_needs_cleanup(result_type):
             result.mark_tuple_environment_owned(True)
             return
+        if (
+            self._is_list_iterator_type(result_type)
+            or self._is_hash_iterator_type(result_type)
+            or self._is_dict_view_iterator_type(result_type)
+        ):
+            result.mark_cleanup_resource_owned("iterator")
+            return
         if self._class_name_from_type(result_type) is not None:
             result.mark_cleanup_resource_owned("class")
 

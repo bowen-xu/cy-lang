@@ -17,6 +17,7 @@ from cyc.hir.nodes import (
     HirTupleLiteral,
     HirTupleType,
     HirType,
+    HirUnresolvedType,
     HirVrefType,
 )
 from cyc.hir.type_normalization import is_variant_family_type
@@ -129,6 +130,23 @@ class ReturnDispatchLoweringOrchestrator:
             return host._prepare_tuple_return_value(value, mir_function)
         if is_variant_family_type(return_type):
             return host._prepare_variant_return_value(value, mir_function)
+        if (
+            isinstance(return_type, HirUnresolvedType)
+            and return_type.name
+            in {
+                "list.iterator",
+                "dict.iterator",
+                "set.iterator",
+                "dict.values.iterator",
+                "dict.items.iterator",
+            }
+        ):
+            if value.owns_cleanup_resource("iterator") and not value.cleanup_ownership_was_moved(
+                "iterator"
+            ):
+                value.mark_cleanup_ownership_moved("iterator")
+                return value
+            return self._retain_iterator_return_value(value, return_type, mir_function)
         return_class_name = host._class_name_from_type(return_type)
         if (
             return_class_name is not None
@@ -186,6 +204,28 @@ class ReturnDispatchLoweringOrchestrator:
             )
         )
         return loaded_value
+
+    def _retain_iterator_return_value(
+        self,
+        value: MirVar,
+        return_type: HirType,
+        mir_function: MirFunction,
+    ) -> MirVar:
+        """在函数退出清理前递增堆分配 iterator 的共享引用计数。"""
+
+        retained = mir_function.new_var("iter_ret")
+        retained.type = return_type
+        self.host._copy_callable_storage_abi_preserving_existing(retained, value)
+        retained.mark_cleanup_resource_owned("iterator")
+        self.host._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.ITERATOR_COPY,
+                dest=retained,
+                lhs=MirOperand(kind="var", value=value),
+                rhs=MirOperand(kind="const", value=return_type),
+            )
+        )
+        return retained
 
     def _copy_class_return_value(
         self,

@@ -302,6 +302,10 @@ class ListContainerValueRetainMixin:
                 ),
             )
         cleanup_host = cast(ContainerCleanupHost, cast(object, self))
+        if cleanup_host._is_heap_iterator_type(hir_type):
+            return cleanup_host._retain_iterator_for_value_boundary(
+                value, hir_type, source_var
+            )
         if cleanup_host._class_needs_owned_copy(hir_type):
             return cleanup_host._retain_class_for_value_boundary(
                 value, hir_type, source_var
@@ -369,4 +373,6 @@ class ListContainerValueRetainMixin:
         ):
             return True
         cleanup_host = cast(ContainerCleanupHost, cast(object, self))
+        if cleanup_host._is_heap_iterator_type(hir_type):
+            return True
         return cleanup_host._class_needs_owned_copy(hir_type)

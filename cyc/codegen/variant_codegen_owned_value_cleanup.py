@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import cast, override
 
 from cyc.codegen.container_cleanup_host import ContainerCleanupHost
+from cyc.codegen.container_cleanup_iterator_views import is_heap_iterator_type
 from cyc.codegen.container_runtime_contracts import ContainerIRValueLike
 from cyc.codegen.variant_codegen_contracts import (
     VariantCleanupMetadata,
@@ -42,6 +43,8 @@ class VariantCodegenOwnedValueCleanupMixin(  # pyright: ignore[reportImplicitAbs
             member_type.name in self._class_types
             or member_type.name in self._external_dependency_value_type_origins
         ):
+            return True
+        if is_heap_iterator_type(member_type):
             return True
         if isinstance(member_type, (HirListType, HirDictType, HirSetType, HirFuncType)):
             return True
@@ -87,6 +90,18 @@ class VariantCodegenOwnedValueCleanupMixin(  # pyright: ignore[reportImplicitAbs
                     typed_ptr, self._function_arg_types(destructor)[0]
                 )
                 cleanup_host._call_cleanup(destructor, [destructor_arg])
+            return
+
+        if is_heap_iterator_type(member_type) and not callable_only:
+            cleanup_host = cast(ContainerCleanupHost, cast(object, self))
+            destructor = cleanup_host._iterator_dtor_for_type(
+                member_type,
+                callable_storage_abi=callable_storage_abi,
+            )
+            destructor_arg = self._coerce_value_to_type(
+                typed_ptr, self._function_arg_types(destructor)[0]
+            )
+            cleanup_host._call_cleanup(destructor, [destructor_arg])
             return
 
         if isinstance(member_type, (HirTupleType, HirArrayType)) and not callable_only:

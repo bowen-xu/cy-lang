@@ -6,6 +6,7 @@ from typing import cast
 
 from cyc.codegen.container_cleanup_contracts import (
     ContainerCleanupIteratorType,
+    ContainerCleanupMetadata,
     iterator_type_layout,
     mir_var_from_operand,
     optional_container_cleanup_metadata,
@@ -13,6 +14,7 @@ from cyc.codegen.container_cleanup_contracts import (
 )
 from cyc.codegen.container_cleanup_host import ContainerCleanupHost
 from cyc.codegen.container_runtime_contracts import (
+    ContainerIRFunctionLike,
     ContainerIRValueLike,
     ir_value_type,
     optional_ir_pointer_pointee,
@@ -24,10 +26,54 @@ from cyc.hir.nodes import (
     HirType,
     HirUnresolvedType,
 )
+from cyc.hir.type_identity import storage_abi_type_key
+from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.cleanup_contract import CleanupContainerKind
 from cyc.mir.ir import MirInstr, MirVar
+from cyc.vref_abi import abi_identity_hash
 
-__all__: list[str] = ["ContainerCleanupIteratorViewsMixin"]
+__all__: list[str] = [
+    "HEAP_ITERATOR_STORAGE_NAMES",
+    "HEAP_ITERATOR_TYPE_NAMES",
+    "ContainerCleanupIteratorViewsMixin",
+    "is_heap_iterator_type",
+]
+
+HEAP_ITERATOR_TYPE_NAMES: frozenset[str] = frozenset({
+    "list.iterator",
+    "dict.iterator",
+    "set.iterator",
+    "dict.values.iterator",
+    "dict.items.iterator",
+})
+HEAP_ITERATOR_STORAGE_NAMES: frozenset[str] = frozenset(
+    f"{name}.storage" for name in HEAP_ITERATOR_TYPE_NAMES
+)
+
+
+def is_heap_iterator_type(hir_type: HirType | None) -> bool:
+    """判断类型是否为堆分配、带引用计数的保存迭代器。"""
+
+    return isinstance(hir_type, HirUnresolvedType) and (
+        hir_type.name in HEAP_ITERATOR_TYPE_NAMES
+        or hir_type.name in HEAP_ITERATOR_STORAGE_NAMES
+    )
+
+
+def _normalize_heap_iterator_type(hir_type: HirType) -> HirUnresolvedType:
+    """将 ``*.iterator.storage`` 规范化为对应的 ``*.iterator`` 类型。"""
+
+    if not isinstance(hir_type, HirUnresolvedType):
+        raise TypeError(f"Expected heap iterator type, got: {hir_type}")
+    if hir_type.name in HEAP_ITERATOR_TYPE_NAMES:
+        return hir_type
+    if hir_type.name in HEAP_ITERATOR_STORAGE_NAMES:
+        normalized = HirUnresolvedType(name=hir_type.name.removesuffix(".storage"))
+        normalized.iterator_metadata.inner = hir_type.iterator_metadata.inner
+        normalized.iterator_metadata.key = hir_type.iterator_metadata.key
+        normalized.iterator_metadata.value = hir_type.iterator_metadata.value
+        return normalized
+    raise TypeError(f"Unsupported heap iterator type: {hir_type}")
 
 
 class ContainerCleanupIteratorViewsMixin:
@@ -74,8 +120,187 @@ class ContainerCleanupIteratorViewsMixin:
         _ = self._branch(done)
         self._position_at_end(done)
 
+    def _is_heap_iterator_type(
+        self: ContainerCleanupHost, hir_type: HirType | None
+    ) -> bool:
+        """判断给定 HIR 类型是否为堆分配引用计数迭代器。"""
+
+        return is_heap_iterator_type(hir_type)
+
+    def _emit_iterator_retain_value(
+        self: ContainerCleanupHost,
+        iter_ptr: ContainerIRValueLike,
+        hir_type: HirType,
+    ) -> ContainerIRValueLike:
+        """对非空堆分配 iterator 控制块递增引用计数并返回原句柄（共享游标）。"""
+
+        normalized = _normalize_heap_iterator_type(hir_type)
+        iterator_layout = iterator_type_layout(normalized)
+        storage_llvm = self._llvm_type(self._iterator_storage_type(iterator_layout))
+        ptr_type = self._ptr_to(storage_llvm)
+        typed_iter = self._bitcast(iter_ptr, ptr_type, name="iter_retain_typed")
+        is_non_null = self._icmp_unsigned(
+            "!=", typed_iter, self._null(ptr_type), name="iter_retain_nonnull"
+        )
+        current_func = self._current_function()
+        retain_block = self._append_basic_block(current_func, "iter_retain")
+        done_block = self._append_basic_block(current_func, "iter_retain_done")
+        _ = self._cbranch(is_non_null, retain_block, done_block)
+        self._position_at_end(retain_block)
+        rc_slot = self._iterator_slot(typed_iter, 3, "iter_rc")
+        rc = self._load(rc_slot, name="iter_rc")
+        next_rc = self._add(rc, self._const_i64(1), name="iter_rc_inc")
+        _ = self._store(next_rc, rc_slot)
+        _ = self._branch(done_block)
+        self._position_at_end(done_block)
+        return iter_ptr
+
+    def _retain_iterator_for_value_boundary(
+        self: ContainerCleanupHost,
+        iter_ptr: ContainerIRValueLike,
+        hir_type: HirType,
+        source_var: MirVar | None = None,
+    ) -> ContainerIRValueLike:
+        """在值边界移动自有 iterator 所有权或递增共享引用计数。"""
+
+        if (
+            source_var is not None
+            and source_var.owns_cleanup_resource("iterator")
+            and not source_var.cleanup_ownership_was_moved("iterator")
+        ):
+            source_var.mark_cleanup_ownership_moved("iterator")
+            return iter_ptr
+        return self._emit_iterator_retain_value(iter_ptr, hir_type)
+
+    def _emit_iterator_copy(
+        self: ContainerCleanupHost, instr: MirInstr
+    ) -> None:
+        """降低 ``ITERATOR_COPY``：递增引用计数并将结果标记为已拥有所有权。"""
+
+        if instr.dest is None or instr.lhs is None:
+            raise TypeError("ITERATOR_COPY requires destination and source operands")
+        hir_type = (
+            instr.rhs.value
+            if instr.rhs is not None and isinstance(instr.rhs.value, HirType)
+            else cast(HirType | None, instr.dest.type)
+        )
+        if hir_type is None:
+            raise TypeError("ITERATOR_COPY requires resolved iterator type")
+        value = self._get_operand(instr.lhs)
+        retained = self._emit_iterator_retain_value(value, hir_type)
+        _ = self._bind_mir_var(instr.dest, retained)
+        instr.dest.mark_cleanup_resource_owned("iterator")
+
+    def _iterator_dtor_for_type(
+        self: ContainerCleanupHost,
+        hir_type: HirType,
+        *,
+        metadata: ContainerCleanupMetadata | None = None,
+        callable_storage_abi: CallableStorageAbi | None = None,
+    ) -> ContainerIRFunctionLike:
+        """返回带引用计数释放与容器析构的 ``void(i8*)`` iterator 析构包装器。"""
+
+        normalized = _normalize_heap_iterator_type(hir_type)
+        iterator_layout = iterator_type_layout(normalized)
+        kind, owned_container_type = self._iterator_container_cleanup_meta(
+            iterator_layout
+        )
+        effective_meta: ContainerCleanupMetadata = (
+            metadata.copy() if metadata is not None else ContainerCleanupMetadata()
+        )
+        if (
+            callable_storage_abi is not None
+            and "callable_storage_abi" not in effective_meta
+        ):
+            effective_meta["callable_storage_abi"] = callable_storage_abi
+        meta_key = tuple(
+            sorted(
+                (k, repr(v))
+                for k, v in effective_meta.items()
+                if k not in {"type", "kind", "active_unwind"}
+            )
+        )
+        identity = (
+            f"{normalized.name}:{storage_abi_type_key(owned_container_type).stable_text()}:"
+            f"{meta_key!r}"
+        )
+        name = (
+            f"__cy_iterator_dtor_{abi_identity_hash(identity):016x}"
+            + self._cleanup_variant_suffix()
+        )
+        existing = self._func_cache.get(name)
+        if existing is not None:
+            return cast(ContainerIRFunctionLike, existing)
+
+        i8_ptr = self._ptr_to(self._int8)
+        wrapper = self._create_function(name, self._void, [i8_ptr])
+        self._set_linkage(wrapper, "internal")
+        self._func_cache[name] = wrapper
+        saved_builder = self._builder
+        try:
+            entry = self._append_basic_block(wrapper, "entry")
+            self._set_codegen_builder(self._ir_builder_at(entry))
+            raw_slot = self._function_args(wrapper)[0]
+            raw_slot.name = "iter_slot_raw"
+            storage_llvm = self._llvm_type(self._iterator_storage_type(iterator_layout))
+            ptr_type = self._ptr_to(storage_llvm)
+            slot = self._bitcast(raw_slot, self._ptr_to(ptr_type), name="iter_slot")
+            raw_iter = self._load(slot, name="iter_ptr")
+            typed_iter = self._bitcast(raw_iter, ptr_type, name="iter_typed")
+            is_live = self._icmp_unsigned(
+                "!=", typed_iter, self._null(ptr_type), name="iter_is_live"
+            )
+            release_block = self._append_basic_block(wrapper, "iter_release")
+            destroy_block = self._append_basic_block(wrapper, "iter_destroy")
+            free_container_block = self._append_basic_block(
+                wrapper, "iterator_free"
+            )
+            done_block = self._append_basic_block(wrapper, "iter_done")
+            _ = self._cbranch(is_live, release_block, done_block)
+
+            self._position_at_end(release_block)
+            # 先清空槽位再递减引用计数，确保异常路径不重复释放同一槽。
+            _ = self._store(self._null(ptr_type), slot)
+            rc_slot = self._iterator_slot(typed_iter, 3, "iter_rc")
+            rc = self._load(rc_slot, name="iter_rc")
+            next_rc = self._sub(rc, self._const_i64(1), name="iter_rc_dec")
+            _ = self._store(next_rc, rc_slot)
+            is_last = self._icmp_unsigned(
+                "==", next_rc, self._const_i64(0), name="iter_is_last"
+            )
+            _ = self._cbranch(is_last, destroy_block, done_block)
+
+            self._position_at_end(destroy_block)
+            container = self._load_iterator_container(typed_iter)
+            owned = self._load_iterator_i64_slot(typed_iter, 2, "iter_owned")
+            # 先释放控制块本身，避免底层容器析构抛异常时泄漏控制块。
+            dealloc = self._get_global("cy_dealloc")
+            _ = self._call(
+                dealloc,
+                [self._bitcast(typed_iter, i8_ptr, name="iter_ctrl_raw")],
+            )
+            is_owned = self._icmp_unsigned(
+                "!=", owned, self._const_i64(0), name="iter_is_owned"
+            )
+            _ = self._cbranch(is_owned, free_container_block, done_block)
+
+            self._position_at_end(free_container_block)
+            self._emit_container_free_value(
+                container,
+                kind,
+                owned_container_type,
+                **self._container_free_kwargs_from_meta(effective_meta),
+            )
+            _ = self._branch(done_block)
+
+            self._position_at_end(done_block)
+            _ = self._ret_void()
+        finally:
+            self._set_codegen_builder(saved_builder)
+        return wrapper
+
     def _emit_iterator_free(self: ContainerCleanupHost, instr: MirInstr) -> None:
-        """按 ownership slot 释放 iterator 持有的 runtime container。"""
+        """按引用计数释放 iterator 控制块，并在最后一个 owner 退出时释放拥有的容器。"""
 
         metadata = optional_container_cleanup_metadata(
             instr.rhs.value if instr.rhs is not None else None
@@ -83,41 +308,20 @@ class ContainerCleanupIteratorViewsMixin:
         iterator_type = metadata.get("type")
         if iterator_type is None:
             return
-        iterator_layout = iterator_type_layout(iterator_type)
-        iter_ptr = self._get_operand(required_cleanup_operand(instr.lhs))
+        iter_operand = self._get_operand(required_cleanup_operand(instr.lhs))
         lhs_var = mir_var_from_operand(instr.lhs)
-        if self._iterator_cleanup_operand_is_storage_slot(lhs_var, iter_ptr):
-            iter_ptr = self._load(iter_ptr, name="iterator_cleanup_value")
-        typed_iter = self._bitcast(
-            iter_ptr,
-            self._ptr_to(self._llvm_type(self._iterator_storage_type(iterator_layout))),
-            name="iterator_cleanup",
-        )
-        owned = self._load_iterator_i64_slot(typed_iter, 2, "iterator_owned")
-        is_owned = self._icmp_unsigned(
-            "!=",
-            owned,
-            self._const_i64(0),
-            name="iterator_is_owned",
-        )
-        current_func = self._current_function()
-        free_block = self._append_basic_block(current_func, "iterator_free")
-        done = self._append_basic_block(current_func, "iterator_free_done")
-        _ = self._cbranch(is_owned, free_block, done)
-
-        self._position_at_end(free_block)
-        container = self._load_iterator_container(typed_iter)
-        kind, owned_container_type = self._iterator_container_cleanup_meta(
-            iterator_layout
-        )
-        self._emit_container_free_value(
-            container,
-            kind,
-            owned_container_type,
-            **self._container_free_kwargs_from_meta(metadata),
-        )
-        _ = self._branch(done)
-        self._position_at_end(done)
+        if self._iterator_cleanup_operand_is_storage_slot(lhs_var, iter_operand):
+            slot_arg = self._coerce_value_to_type(
+                iter_operand, self._ptr_to(self._int8)
+            )
+        else:
+            tmp_slot = self._alloca(
+                ir_value_type(iter_operand), name="iter_free_tmp_slot"
+            )
+            _ = self._store(iter_operand, tmp_slot)
+            slot_arg = self._coerce_value_to_type(tmp_slot, self._ptr_to(self._int8))
+        dtor = self._iterator_dtor_for_type(iterator_type, metadata=metadata)
+        _ = self._call(dtor, [slot_arg])
 
     def _iterator_cleanup_operand_is_storage_slot(
         self: ContainerCleanupHost,

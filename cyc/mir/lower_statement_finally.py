@@ -25,6 +25,7 @@ from cyc.hir.nodes import (
     HirVarDecl,
     HirWhile,
 )
+from cyc.mir.ir import MirInstr, MirOperand, Opcode
 from cyc.mir.lower_contract import FinallyBody, FinallyFrame
 from cyc.mir.lower_host import LoweringHost
 
@@ -53,7 +54,30 @@ class StatementFinallyLoweringOrchestrator:
         elif isinstance(stmt, HirReturn):
             host._lower_return(stmt)
         elif isinstance(stmt, HirExprStmt):
-            _ = host._lower_expr(stmt.expr)
+            expr_val, expr_type = host._lower_expr(stmt.expr)
+            if (
+                expr_val.owns_cleanup_resource("iterator")
+                and not expr_val.cleanup_ownership_was_moved("iterator")
+                and expr_type is not None
+                and host._current_block.terminator is None
+            ):
+                mf = host._current_func
+                assert mf is not None
+                temp_slot = mf.new_var("discarded_iter_slot")
+                temp_slot.type = expr_type
+                host._copy_callable_storage_abi(temp_slot, expr_val)
+                entry = mf.entry_block or host._current_block
+                entry.instructions.insert(
+                    0, MirInstr(opcode=Opcode.ALLOCA, dest=temp_slot)
+                )
+                host._current_block.instructions.append(
+                    MirInstr(
+                        opcode=Opcode.STORE,
+                        lhs=MirOperand(kind="var", value=expr_val),
+                        rhs=MirOperand(kind="var", value=temp_slot),
+                    )
+                )
+                host._emit_destructor_for_address(temp_slot, expr_type)
         elif isinstance(stmt, HirAssign):
             host._lower_assign(stmt)
         elif isinstance(stmt, HirIf):

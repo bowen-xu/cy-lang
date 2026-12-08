@@ -291,6 +291,22 @@ class MemoryCodegenTupleCopyMixin:
                 index,
                 name="tuple_copy_value",
             )
+        if cleanup_host._is_heap_iterator_type(element_type):
+            element = self._extract_value(
+                tuple_value,
+                index,
+                name="tuple_copy_iterator",
+            )
+            copied = cleanup_host._emit_iterator_retain_value(
+                element,
+                element_type,
+            )
+            return self._insert_value(
+                tuple_value,
+                copied,
+                index,
+                name="tuple_copy_value",
+            )
         return tuple_value
 
     def _copy_dict_element(

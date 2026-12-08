@@ -307,13 +307,14 @@ class ContainerCleanupElementDestructorsMixin:
     ) -> None:
         """释放 dict/set storage，并按清理模式析构 runtime 持有的 key/元素。"""
 
-        free = self._get_global(f"cy_{kind}_free_ex")
-        args = [
-            self._coerce_value_to_type(container_ptr, self._ptr_to(self._int8)),
-            self._const_i64(1 if active else 0),
-        ]
+        raw_ptr = self._coerce_value_to_type(container_ptr, self._ptr_to(self._int8))
+        if not active:
+            free = self._get_global(f"cy_{kind}_free")
+            _ = self._call(free, [raw_ptr])
+            return
+        free_ex = self._get_global(f"cy_{kind}_free_ex")
         # 活动模式下 runtime 捕获 key/元素析构异常并直接终止，不会再向外传播。
-        _ = self._call(free, args)
+        _ = self._call(free_ex, [raw_ptr, self._const_i64(1)])
 
     def _class_dtor_for_type(
         self: ContainerCleanupHost,
