@@ -145,6 +145,7 @@ class ReturnDispatchLoweringOrchestrator:
                 "iterator"
             ):
                 value.mark_cleanup_ownership_moved("iterator")
+                host._emit_dynamic_cleanup_deactivate_for_alloc(value)
                 return value
             return self._retain_iterator_return_value(value, return_type, mir_function)
         return_class_name = host._class_name_from_type(return_type)

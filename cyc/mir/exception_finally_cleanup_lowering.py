@@ -132,8 +132,10 @@ class ExceptionFinallyCleanupLoweringMixin:
                     if len(current_cleanup_vars) > len(outgoing_cleanup_vars)
                     else outgoing_cleanup_vars
                 )
-                self._dynamic_region_marks.pop(region.landing_label, None)
-                self._leave_scope()
+                try:
+                    self._leave_scope()
+                finally:
+                    self._dynamic_region_marks.pop(region.landing_label, None)
                 popped = self._finally_stack.pop()
                 if popped is not frame:
                     raise RuntimeError(
@@ -259,8 +261,10 @@ class ExceptionFinallyCleanupLoweringMixin:
                     if len(current_cleanup_vars) > len(outgoing_cleanup_vars)
                     else outgoing_cleanup_vars
                 )
-                self._dynamic_region_marks.pop(region.landing_label, None)
-                self._leave_scope()
+                try:
+                    self._leave_scope()
+                finally:
+                    self._dynamic_region_marks.pop(region.landing_label, None)
 
         if self._current_block.terminator is None:
             self._emit_finally_body(stmt.finally_body)

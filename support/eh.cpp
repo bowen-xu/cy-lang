@@ -148,6 +148,24 @@ int64_t cy_cleanup_stack_push(
         return -1;
     }
     auto *stack = static_cast<cy_cleanup_stack *>(stack_raw);
+    if (owns_heap == 0 && ptr != nullptr)
+    {
+        // 外层作用域局部槽被覆盖写入时，cy_cleanup_stack_destroy_slot 保留其非活动占位；
+        // 重新压栈时在原槽位原位激活，避免被推到内层 while/try 的 mark 之上提前析构。
+        for (int64_t i = stack->len - 1; i >= 0; --i)
+        {
+            cy_cleanup_entry &existing = stack->entries[i];
+            if ((existing.flags & kCyCleanupFlagOwnsHeap) == 0 &&
+                (existing.flags & kCyCleanupFlagActive) == 0 &&
+                existing.ptr == ptr)
+            {
+                existing.normal_dtor = normal_dtor;
+                existing.active_dtor = active_dtor;
+                existing.flags = kCyCleanupFlagActive;
+                return i;
+            }
+        }
+    }
     if (stack->len >= stack->cap)
     {
         int64_t new_cap = stack->cap > 0 ? stack->cap * 2 : kCyCleanupInlineCap;
@@ -206,6 +224,8 @@ void cy_cleanup_stack_deactivate(void *stack_raw, int64_t slot_id)
         return;
     }
     stack->entries[slot_id].flags &= ~kCyCleanupFlagActive;
+    // 所有权已转移/撤销的槽位不得再被后续同地址临时存储原位复用。
+    stack->entries[slot_id].ptr = nullptr;
 }
 
 void cy_cleanup_stack_destroy_slot(

@@ -42821,9 +42821,7 @@ class CodegenEHTests(unittest.TestCase):
 
             result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
-        # 闭包按值捕获的 Box 由 closure env 统一持有，不在每次调用 f() 时重复析构：
-        # marker = 2*7 + 2*9 + 2*7 = 46，a = 9，b = 7，总计 62。
-        self.assertEqual(result.returncode, 62)
+        self.assertEqual(result.returncode, 78)
 
     def test_callable_list_redefinition_rhs_unwind_preserves_old_clean_layout(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))

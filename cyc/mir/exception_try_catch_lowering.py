@@ -97,8 +97,10 @@ class ExceptionTryCatchLoweringMixin:
                         break
                     self._lower_stmt(s)
             finally:
-                self._dynamic_region_marks.pop(layout.region.landing_label, None)
-                self._leave_scope()
+                try:
+                    self._leave_scope()
+                finally:
+                    self._dynamic_region_marks.pop(layout.region.landing_label, None)
 
         self._zero_cost_try_transferred_class_cleanup_stack.append(
             transferred_cleanup_names
@@ -205,10 +207,12 @@ class ExceptionTryCatchLoweringMixin:
                     if not _block_is_open(self._current_block):
                         break
                     self._lower_stmt(body_stmt)
-                self._dynamic_region_marks.pop(
-                    catch_cleanup.region.landing_label, None
-                )
-                self._leave_scope()
+                try:
+                    self._leave_scope()
+                finally:
+                    self._dynamic_region_marks.pop(
+                        catch_cleanup.region.landing_label, None
+                    )
             finally:
                 _ = self._except_exception_type_stack.pop()
                 _ = self._except_exception_payload_class_stack.pop()

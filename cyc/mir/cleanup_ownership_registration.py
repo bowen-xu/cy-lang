@@ -430,6 +430,9 @@ class CleanupOwnershipRegistrationLoweringMixin:
     def _discard_class_cleanup_for_name(
         self: CleanupLoweringContext, variable_name: str
     ) -> None:
+        allocation = self._alloc_for_name(variable_name)  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment 通过窄 host contract 调用共享 lowering 能力
+        if allocation is not None:
+            self._emit_dynamic_cleanup_deactivate_for_alloc(allocation)  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment 通过窄 host contract 调用共享 lowering 能力
         for index in range(len(self._cleanup_vars) - 1, -1, -1):  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment 通过窄 host contract 调用共享 lowering 能力
             entry = self._cleanup_vars[index]  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment 通过窄 host contract 调用共享 lowering 能力
             if entry.kind == "class" and entry.variable_name == variable_name:

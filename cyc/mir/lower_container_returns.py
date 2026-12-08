@@ -33,6 +33,7 @@ class ContainerReturnLoweringOrchestrator:
 
         host = self.host
         if value.consume_callable_environment_ownership():
+            host._emit_dynamic_cleanup_deactivate_for_alloc(value)
             return value
 
         copied_value = mir_function.new_var("callable_ret")
@@ -66,6 +67,7 @@ class ContainerReturnLoweringOrchestrator:
         host = self.host
         if value.owns_cleanup_resource("list"):
             value.mark_cleanup_ownership_moved("list")
+            host._emit_dynamic_cleanup_deactivate_for_alloc(value)
             return value
 
         return_type = required_mir_function_return_type(mir_function)
@@ -113,6 +115,7 @@ class ContainerReturnLoweringOrchestrator:
         host = self.host
         if value.owns_cleanup_resource("dict"):
             value.mark_cleanup_ownership_moved("dict")
+            host._emit_dynamic_cleanup_deactivate_for_alloc(value)
             return value
 
         return_type = required_mir_function_return_type(mir_function)
@@ -160,6 +163,7 @@ class ContainerReturnLoweringOrchestrator:
         host = self.host
         if value.owns_cleanup_resource("set"):
             value.mark_cleanup_ownership_moved("set")
+            host._emit_dynamic_cleanup_deactivate_for_alloc(value)
             return value
 
         return_type = required_mir_function_return_type(mir_function)

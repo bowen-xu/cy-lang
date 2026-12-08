@@ -159,22 +159,25 @@ class CleanupScopeStackLoweringMixin:
         saved_length = self._scope_stack.pop()  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
         current_length = len(self._cleanup_vars)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
         if self._dynamic_cleanup_stack is not None and self._dynamic_scope_marks:  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
-            mark_var = self._dynamic_scope_marks.pop()  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
+            mark_var = self._dynamic_scope_marks[-1]  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
             cleaned_start = current_block.cleanup_emitted_start
             already_cleaned = (
                 current_block.terminator is not None
                 and cleaned_start is not None
                 and cleaned_start <= saved_length
             )
-            if current_block.terminator is None and not already_cleaned:
-                active_unwind = (
-                    self._emitting_zero_cost_cleanup_landing  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
-                    or self._propagating_exception_cleanup  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
-                )
-                self._emit_dynamic_cleanup_drain(  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
-                    mark=mark_var,
-                    active_unwind=active_unwind,
-                )
+            try:
+                if current_block.terminator is None and not already_cleaned:
+                    active_unwind = (
+                        self._emitting_zero_cost_cleanup_landing  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
+                        or self._propagating_exception_cleanup  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
+                    )
+                    self._emit_dynamic_cleanup_drain(  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
+                        mark=mark_var,
+                        active_unwind=active_unwind,
+                    )
+            finally:
+                _ = self._dynamic_scope_marks.pop()  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
             if current_length > saved_length:
                 del self._cleanup_vars[saved_length:current_length]  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
             return

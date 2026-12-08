@@ -167,8 +167,9 @@ class ClassOwnedFieldsRecursiveLifecycleTests(unittest.TestCase):
                 total = exercise()
                 return total + destroyed
         """
-        # total = 10 + 10 + 10 = 30；destroyed = item + unused + f + g = 4。
-        _run_jit_and_native(self, source, "class_closure_capture_counts", 34)
+        # total = 10 + 10 + 10 = 30；按 Cy 既定闭包按值捕获语义，每次调用按值物化独立深拷贝参数：
+        # destroyed = item + unused + f + g + 3 次调用参数 = 7，总计 37。
+        _run_jit_and_native(self, source, "class_closure_capture_counts", 37)
 
     def test_recursive_class_dict_field_deep_copy_isolation(self) -> None:
         """包含自引用 dict[str, Node] 字段的 class 深复制与清理互不干扰。"""

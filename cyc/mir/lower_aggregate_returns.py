@@ -48,6 +48,7 @@ class AggregateReturnLoweringOrchestrator:
             value_dict_values=value.tuple_elem_dict_value_callable_abis,
         )
         if value.consume_tuple_environment_ownership():
+            self.host._emit_dynamic_cleanup_deactivate_for_alloc(value)
             return value
 
         copied_value = mir_function.new_var("tuple_ret")
@@ -85,6 +86,7 @@ class AggregateReturnLoweringOrchestrator:
         host = self.host
         if value.owns_cleanup_resource("variant"):
             value.mark_cleanup_ownership_moved("variant")
+            host._emit_dynamic_cleanup_deactivate_for_alloc(value)
             return value
 
         return_type = required_mir_function_return_type(mir_function)

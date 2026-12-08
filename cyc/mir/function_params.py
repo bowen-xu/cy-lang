@@ -266,12 +266,6 @@ class FunctionParamLoweringOrchestrator:
         """
 
         host = self.host
-        borrowed_capture = id(param) in host._capture_parameter_modes.by_value_ids
-        if borrowed_capture:
-            # 闭包按值捕获的 class 槽由 closure env 跨多次调用统一持有并释放，
-            # 闭包体直接借用该捕获指针，避免每次调用重复拷贝或提前析构。
-            host._var_map[param.name] = param_var
-            return
         alloc_var = MirVar(
             name=f"%{param.name}_addr",
             type=_required_param_type(host, param),

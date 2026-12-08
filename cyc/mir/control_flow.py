@@ -984,6 +984,7 @@ class ControlFlowLoweringMixin(MatchLoweringMixin):
             isolated
             or cleanup_host._dynamic_cleanup_stack is None  # pyright: ignore[reportPrivateUsage]  # 窄动态清理宿主契约
         )
+        branch_cleanup_start = len(cleanup_host._cleanup_vars)  # pyright: ignore[reportPrivateUsage]  # 窄动态清理宿主契约
         if use_branch_scope:
             self._enter_scope()
         for s in body:
@@ -992,6 +993,28 @@ class ControlFlowLoweringMixin(MatchLoweringMixin):
                 break
         if use_branch_scope:
             self._leave_scope()
+        elif self._current_block.terminator is None:
+            # 用户确认：if 分支新建的用户变量属于函数作用域，但编译器临时值（名称以 % 开头）
+            # 不自动提升到函数域，必须在分支退出前按逆序清理并撤销动态槽位。
+            remaining = []
+            temp_entries = []
+            for entry in cleanup_host._cleanup_vars[branch_cleanup_start:]:  # pyright: ignore[reportPrivateUsage]  # 窄动态清理宿主契约
+                if entry.variable_name.startswith("%"):
+                    temp_entries.append(entry)
+                else:
+                    remaining.append(entry)
+            cleanup_host._cleanup_vars[branch_cleanup_start:] = remaining  # pyright: ignore[reportPrivateUsage]  # 窄动态清理宿主契约
+            for entry in reversed(temp_entries):
+                if self._current_block.terminator is not None:
+                    break
+                allocation = cleanup_host._alloc_for_name(entry.variable_name)  # pyright: ignore[reportPrivateUsage]  # 窄动态清理宿主契约
+                if allocation is None:
+                    continue
+                slot_var = cleanup_host._dynamic_slot_vars.get(allocation.name)  # pyright: ignore[reportPrivateUsage]  # 窄动态清理宿主契约
+                if slot_var is not None:
+                    cleanup_host._emit_dynamic_cleanup_destroy_slot(  # pyright: ignore[reportPrivateUsage]  # 窄动态清理宿主契约
+                        slot_var, active_unwind=False
+                    )
         if incoming_bindings is not None:
             self._var_map.clear()
             self._var_map.update(incoming_bindings)

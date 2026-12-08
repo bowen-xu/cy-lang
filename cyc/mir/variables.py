@@ -315,8 +315,9 @@ class VariableLoweringMixin(FunctionLoweringHost):
         if self._emit_class_assign_for_decl(decl, alloc):
             self._invalidate_match_narrowing_for_var_redefinition(decl, alloc)
             return True
-        if isinstance(decl.initializer, HirCall) and self._has_registered_cleanup_owner(
-            decl.name
+        if isinstance(decl.initializer, HirCall) and (
+            self._has_registered_cleanup_owner(decl.name)
+            or self._class_name_from_type(mir_hir_type(alloc)) is not None
         ):
             target = HirNameRef(name=decl.name, resolved_def=decl.redefined_target)
             assignment = HirAssign(target=target, value=decl.initializer)
