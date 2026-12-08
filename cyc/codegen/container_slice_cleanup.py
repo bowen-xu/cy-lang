@@ -29,8 +29,6 @@ if TYPE_CHECKING:
 
         def _const(self, typ: object, value: object) -> ContainerIRValueLike: ...
 
-        def _const_i1(self, value: bool | int) -> ContainerIRValueLike: ...
-
         def _icmp_signed(
             self,
             operator: str,
@@ -382,7 +380,10 @@ class ContainerSliceCleanupCodegenMixin(  # pyright: ignore[reportImplicitAbstra
         current_func = self._current_function()
         cond_block = self._append_basic_block(current_func, f"{name}_cond")
         body_block = self._append_basic_block(current_func, f"{name}_body")
+        run_block = self._append_basic_block(current_func, f"{name}_run")
+        step_block = self._append_basic_block(current_func, f"{name}_step")
         done_block = self._append_basic_block(current_func, f"{name}_done")
+        begin_destroy_fn = self._get_global("cy_list_elem_begin_destroy")
         idx_slot = self._alloca(self._int64, name=f"{name}_idx")
         _ = self._store(start, idx_slot)
         _ = self._branch(cond_block)
@@ -393,6 +394,16 @@ class ContainerSliceCleanupCodegenMixin(  # pyright: ignore[reportImplicitAbstra
         _ = self._cbranch(has_next, body_block, done_block)
 
         self._position_at_end(body_block)
+        # 切片替换析构前先标记槽位退出完整态，避免析构抛异常后外层 cleanup 重复析构。
+        was_init = self._call(
+            begin_destroy_fn, [list_ptr, idx], name=f"{name}_elem_state"
+        )
+        should_destroy = self._icmp_unsigned(
+            "!=", was_init, self._const_i64(0), name=f"{name}_elem_init"
+        )
+        _ = self._cbranch(should_destroy, run_block, step_block)
+
+        self._position_at_end(run_block)
         raw = self._call(get_fn, [list_ptr, idx], name=f"{name}_elem_raw")
         elem_ptr = self._bitcast(raw, self._ptr_to(elem_type), name=f"{name}_elem")
         dtor_arg_type = self._function_arg_types(dtor)[0]
@@ -400,6 +411,9 @@ class ContainerSliceCleanupCodegenMixin(  # pyright: ignore[reportImplicitAbstra
         if dtor_arg.type != dtor_arg_type:
             dtor_arg = self._coerce_value_to_type(dtor_arg, dtor_arg_type)
         _ = self._call(dtor, [dtor_arg])
+        _ = self._branch(step_block)
+
+        self._position_at_end(step_block)
         next_idx = self._add(idx, step, name=f"{name}_next_idx")
         _ = self._store(next_idx, idx_slot)
         _ = self._branch(cond_block)

@@ -143,6 +143,24 @@ def _declare_list_externs(host: ExternDeclCodegenHost) -> None:
             i8_ptr,
         ],
     )
+    _ = declare_runtime_function(
+        host,
+        "cy_list_elem_is_initialized",
+        host._int64,
+        [i8_ptr, host._int64],
+    )
+    _ = declare_runtime_function(
+        host,
+        "cy_list_elem_set_initialized",
+        host._void,
+        [i8_ptr, host._int64, host._int64],
+    )
+    _ = declare_runtime_function(
+        host,
+        "cy_list_elem_begin_destroy",
+        host._int64,
+        [i8_ptr, host._int64],
+    )
 
 
 def _declare_dict_externs(host: ExternDeclCodegenHost) -> None:

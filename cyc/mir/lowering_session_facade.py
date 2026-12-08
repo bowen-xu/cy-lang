@@ -812,6 +812,22 @@ class MirLoweringSessionFacade:
     def _dynamic_temp_region_depth(self, value: int) -> None:
         self._cleanup_state.dynamic_temp_region_depth = value
 
+    @property
+    def _subscript_assigned_names(self) -> frozenset[str]:
+        return self._cleanup_state.subscript_assigned_names
+
+    @_subscript_assigned_names.setter
+    def _subscript_assigned_names(self, value: frozenset[str]) -> None:
+        self._cleanup_state.subscript_assigned_names = value
+
+    @property
+    def _array_elem_guard_state(self) -> dict[str, tuple[MirVar, MirVar]]:
+        return self._cleanup_state.array_elem_guard_state
+
+    @_array_elem_guard_state.setter
+    def _array_elem_guard_state(self, value: dict[str, tuple[MirVar, MirVar]]) -> None:
+        self._cleanup_state.array_elem_guard_state = value
+
     def _set_current_block(self, block: MirBasicBlock) -> None:
         """Switch the active block through the controlled session boundary."""
 
@@ -837,6 +853,8 @@ class MirLoweringSessionFacade:
             dynamic_scope_marks=self._dynamic_scope_marks,
             dynamic_region_marks=self._dynamic_region_marks,
             dynamic_temp_region_depth=self._dynamic_temp_region_depth,
+            subscript_assigned_names=self._subscript_assigned_names,
+            array_elem_guard_state=self._array_elem_guard_state,
         )
 
     def apply_function_execution_state(self, state: FunctionExecutionState) -> None:
@@ -858,6 +876,8 @@ class MirLoweringSessionFacade:
         self._dynamic_scope_marks = state.dynamic_scope_marks
         self._dynamic_region_marks = state.dynamic_region_marks
         self._dynamic_temp_region_depth = state.dynamic_temp_region_depth
+        self._subscript_assigned_names = state.subscript_assigned_names
+        self._array_elem_guard_state = state.array_elem_guard_state
 
     def set_probe_function_state(
         self,

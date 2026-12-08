@@ -150,6 +150,7 @@ class DynamicCleanupLoweringMixin:
         hir_type: HirType | None,
         class_name: str | None = None,
         owns_heap: bool = False,
+        guarded_elements: bool = False,
         slot_var: MirVar | None = None,
     ) -> MirVar | None:
         """将已成功构造的对象压入动态 cleanup stack，并可选写入其槽位 ID 变量。"""
@@ -167,6 +168,7 @@ class DynamicCleanupLoweringMixin:
             hir_type=hir_type,
             class_name=class_name,
             owns_heap=owns_heap,
+            guarded_elements=guarded_elements,
             callable_abi=ptr_var.callable_abi,
             callable_storage_abi=mir_callable_storage_abi(ptr_var),
             tuple_elem_callable_abis=ptr_var.tuple_elem_callable_abis,

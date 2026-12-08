@@ -54,6 +54,7 @@ class ListContainerMetadata(TypedDict, total=False):
     values: list[MirVar]
     value: MirVar
     index: MirVar
+    initialized: bool
     right: MirVar
     start: MirVar
     stop: MirVar

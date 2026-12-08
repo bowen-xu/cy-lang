@@ -6,10 +6,25 @@
 struct cy_list_impl_t
 {
     char *data;
+    uint8_t *elem_states;
     int64_t len;
     int64_t cap;
     int64_t elem_size;
 };
+
+static void cy_list_ensure_elem_states(cy_list_impl_t *list)
+{
+    if (list->elem_states != nullptr) {
+        return;
+    }
+    int64_t alloc_cap = list->cap > 0 ? list->cap : 1;
+    uint8_t *states = (uint8_t *)malloc((size_t)alloc_cap);
+    if (!states) {
+        abort();
+    }
+    memset(states, 1, (size_t)alloc_cap);
+    list->elem_states = states;
+}
 
 static void cy_list_reserve(cy_list_impl_t *list, int64_t needed)
 {
@@ -25,6 +40,14 @@ static void cy_list_reserve(cy_list_impl_t *list, int64_t needed)
         abort();
     }
     list->data = next;
+    if (list->elem_states != nullptr) {
+        uint8_t *next_states = (uint8_t *)realloc(list->elem_states, (size_t)next_cap);
+        if (!next_states) {
+            abort();
+        }
+        memset(next_states + list->cap, 1, (size_t)(next_cap - list->cap));
+        list->elem_states = next_states;
+    }
     list->cap = next_cap;
 }
 
@@ -108,6 +131,7 @@ void *cy_list_create(int64_t elem_size)
         abort();
     }
     list->data = 0;
+    list->elem_states = nullptr;
     list->len = 0;
     list->cap = 0;
     list->elem_size = elem_size;
@@ -120,6 +144,7 @@ void cy_list_free(void *ptr)
     if (!list) {
         return;
     }
+    free(list->elem_states);
     free(list->data);
     free(list);
 }
@@ -135,6 +160,9 @@ void cy_list_append(void *ptr, const void *elem)
     }
     char *dst = list->data + list->len * list->elem_size;
     memcpy(dst, elem, (size_t)list->elem_size);
+    if (list->elem_states != nullptr) {
+        list->elem_states[list->len] = 1;
+    }
     list->len += 1;
 }
 
@@ -169,10 +197,16 @@ void *cy_list_slice(void *ptr, int64_t start, int64_t stop, int64_t step, int64_
     if (step > 0) {
         for (int64_t i = start; i < stop; i += step) {
             cy_list_append(result, list->data + i * list->elem_size);
+            if (list->elem_states != nullptr && list->elem_states[i] == 0) {
+                cy_list_elem_set_initialized(result, result->len - 1, 0);
+            }
         }
     } else {
         for (int64_t i = start; i > stop; i += step) {
             cy_list_append(result, list->data + i * list->elem_size);
+            if (list->elem_states != nullptr && list->elem_states[i] == 0) {
+                cy_list_elem_set_initialized(result, result->len - 1, 0);
+            }
         }
     }
     return result;
@@ -189,26 +223,44 @@ void cy_list_set_slice(void *ptr, int64_t start, int64_t stop, int64_t step, int
     cy_list_normalize_slice(list->len, &start, &stop, step, has_start, has_stop);
 
     char *replacement_copy = 0;
+    uint8_t *replacement_states = nullptr;
     if (replacement->len > 0) {
         replacement_copy = (char *)malloc((size_t)(replacement->len * replacement->elem_size));
         if (!replacement_copy) {
             abort();
         }
         memcpy(replacement_copy, replacement->data, (size_t)(replacement->len * replacement->elem_size));
+        if (replacement->elem_states != nullptr) {
+            replacement_states = (uint8_t *)malloc((size_t)replacement->len);
+            if (!replacement_states) {
+                free(replacement_copy);
+                abort();
+            }
+            memcpy(replacement_states, replacement->elem_states, (size_t)replacement->len);
+        }
     }
 
     if (step != 1) {
         int64_t selected = cy_list_slice_count(start, stop, step);
         if (selected != replacement->len) {
+            free(replacement_states);
             free(replacement_copy);
             abort();
+        }
+        bool track_states = list->elem_states != nullptr || replacement_states != nullptr;
+        if (track_states) {
+            cy_list_ensure_elem_states(list);
         }
         for (int64_t idx = 0, i = start; idx < replacement->len; idx += 1, i += step) {
             memcpy(
                 list->data + i * list->elem_size,
                 replacement_copy + idx * list->elem_size,
                 (size_t)list->elem_size);
+            if (track_states) {
+                list->elem_states[i] = replacement_states != nullptr ? replacement_states[idx] : 1;
+            }
         }
+        free(replacement_states);
         free(replacement_copy);
         return;
     }
@@ -227,8 +279,71 @@ void cy_list_set_slice(void *ptr, int64_t start, int64_t stop, int64_t step, int
     if (replacement->len > 0) {
         memcpy(dst, replacement_copy, (size_t)(replacement->len * list->elem_size));
     }
+    if (list->elem_states != nullptr || replacement_states != nullptr) {
+        cy_list_ensure_elem_states(list);
+        if (tail_count > 0) {
+            memmove(
+                list->elem_states + start + replacement->len,
+                list->elem_states + stop,
+                (size_t)tail_count);
+        }
+        if (replacement->len > 0) {
+            if (replacement_states != nullptr) {
+                memcpy(list->elem_states + start, replacement_states, (size_t)replacement->len);
+            } else {
+                memset(list->elem_states + start, 1, (size_t)replacement->len);
+            }
+        }
+    }
     list->len = new_len;
+    free(replacement_states);
     free(replacement_copy);
+}
+
+int64_t cy_list_elem_is_initialized(void *ptr, int64_t index)
+{
+    cy_list_impl_t *list = (cy_list_impl_t *)ptr;
+    if (!list || index < 0 || index >= list->len) {
+        abort();
+    }
+    if (list->elem_states == nullptr) {
+        return 1;
+    }
+    return list->elem_states[index] != 0 ? 1 : 0;
+}
+
+void cy_list_elem_set_initialized(void *ptr, int64_t index, int64_t initialized)
+{
+    cy_list_impl_t *list = (cy_list_impl_t *)ptr;
+    if (!list || index < 0 || index >= list->len) {
+        abort();
+    }
+    if (initialized != 0) {
+        if (list->elem_states != nullptr) {
+            list->elem_states[index] = 1;
+        }
+        return;
+    }
+    cy_list_ensure_elem_states(list);
+    list->elem_states[index] = 0;
+}
+
+int64_t cy_list_elem_begin_destroy(void *ptr, int64_t index)
+{
+    cy_list_impl_t *list = (cy_list_impl_t *)ptr;
+    if (!list || index < 0 || index >= list->len) {
+        abort();
+    }
+    if (list->elem_states == nullptr) {
+        cy_list_ensure_elem_states(list);
+        list->elem_states[index] = 0;
+        return 1;
+    }
+    if (list->elem_states[index] == 0) {
+        return 0;
+    }
+    list->elem_states[index] = 0;
+    return 1;
 }
 
 }

@@ -23,6 +23,7 @@ from cyc.hir.nodes import (
     HirIsinstance,
     HirListLiteral,
     HirMatch,
+    HirNameRef,
     HirNewExpr,
     HirNode,
     HirPrimitiveType,
@@ -30,6 +31,7 @@ from cyc.hir.nodes import (
     HirRefType,
     HirReturn,
     HirSetLiteral,
+    HirSlice,
     HirStatement,
     HirSubscript,
     HirTry,
@@ -50,6 +52,7 @@ from cyc.mir.ir import MirVar
 __all__: list[str] = [
     "DynamicCleanupPushPayload",
     "function_needs_dynamic_cleanup",
+    "subscript_assigned_local_names",
 ]
 
 
@@ -62,6 +65,7 @@ class DynamicCleanupPushPayload:
     hir_type: HirType | None
     class_name: str | None = None
     owns_heap: bool = False
+    guarded_elements: bool = False
     callable_abi: str | None = None
     callable_storage_abi: CallableStorageAbi | None = None
     tuple_elem_callable_abis: tuple[str | None, ...] | None = None
@@ -286,3 +290,44 @@ def function_needs_dynamic_cleanup(func: HirFunction) -> bool:
     node: HirNode = func
     _ = node
     return _stmts_need_dynamic_cleanup(func.body)
+
+
+def _collect_subscript_assigned_names(
+    stmts: Iterable[HirStatement],
+    names: set[str],
+) -> None:
+    """递归收集语句块中通过下标原地赋值的局部目标变量名。"""
+
+    for stmt in stmts:
+        if (
+            isinstance(stmt, HirAssign)
+            and isinstance(stmt.target, HirSubscript)
+            and isinstance(stmt.target.obj, HirNameRef)
+            and not isinstance(stmt.target.index, HirSlice)
+        ):
+            names.add(stmt.target.obj.name)
+        elif isinstance(stmt, HirIf):
+            _collect_subscript_assigned_names(stmt.then_body, names)
+            for _, elif_body in stmt.elif_clauses:
+                _collect_subscript_assigned_names(elif_body, names)
+            if stmt.else_body:
+                _collect_subscript_assigned_names(stmt.else_body, names)
+        elif isinstance(stmt, HirMatch):
+            for case in stmt.cases:
+                _collect_subscript_assigned_names(case.body, names)
+        elif isinstance(stmt, (HirWhile, HirFor)):
+            _collect_subscript_assigned_names(stmt.body, names)
+        elif isinstance(stmt, HirTry):
+            _collect_subscript_assigned_names(stmt.body, names)
+            for _, _, handler_body in stmt.except_clauses:
+                _collect_subscript_assigned_names(handler_body, names)
+            if stmt.finally_body:
+                _collect_subscript_assigned_names(stmt.finally_body, names)
+
+
+def subscript_assigned_local_names(func: HirFunction) -> frozenset[str]:
+    """返回函数内作为非切片下标赋值对象的局部名称集合。"""
+
+    names: set[str] = set()
+    _collect_subscript_assigned_names(func.body, names)
+    return frozenset(names)

@@ -101,6 +101,7 @@ class ContainerCleanupElementDestructorsMixin:
         active_dtor = self._active_cleanup_variant(element_dtor) or dtor
         len_fn = self._get_global("cy_list_len")
         get_fn = self._get_global("cy_list_get_ref")
+        is_init_fn = self._get_global("cy_list_elem_is_initialized")
         length = self._call(len_fn, [list_ptr], name="list_cleanup_len")
         self._emit_indexed_cleanup_loop(
             length,
@@ -119,6 +120,12 @@ class ContainerCleanupElementDestructorsMixin:
             lambda _active: self._release_list_storage(list_ptr),
             active_dtor=active_dtor,
             may_unwind=may_unwind,
+            check_initialized=lambda index: self._icmp_unsigned(
+                "!=",
+                self._call(is_init_fn, [list_ptr, index], name="list_cleanup_state"),
+                self._const_i64(0),
+                name="list_cleanup_is_init",
+            ),
         )
 
     def _emit_dict_value_dtors(
@@ -195,6 +202,8 @@ class ContainerCleanupElementDestructorsMixin:
         *,
         active_dtor: ContainerIRFunctionLike,
         may_unwind: bool,
+        check_initialized: Callable[[ContainerIRValueLike], ContainerIRValueLike]
+        | None = None,
     ) -> None:
         """生成按逆序索引逐项调用 destructor 的控制流。
 
@@ -221,6 +230,11 @@ class ContainerCleanupElementDestructorsMixin:
         # 析构可能抛异常；先推进索引，使 unwind 不会重复析构当前元素。
         next_idx = self._sub(idx, self._const_i64(1), name=f"{name}_next_idx")
         _ = self._store(next_idx, idx_slot)
+        if check_initialized is not None:
+            run_block = self._append_basic_block(current_func, f"{name}_run")
+            is_init = check_initialized(next_idx)
+            _ = self._cbranch(is_init, run_block, cond_block)
+            self._position_at_end(run_block)
         raw = get_raw_ptr(next_idx)
         elem_ptr = self._bitcast(raw, self._ptr_to(elem_type), name=f"{name}_elem")
         dtor_arg_type = self._function_arg_types(dtor)[0]
@@ -260,6 +274,11 @@ class ContainerCleanupElementDestructorsMixin:
             unwind_idx, self._const_i64(1), name=f"{name}_unwind_next"
         )
         _ = self._store(unwind_next, idx_slot)
+        if check_initialized is not None:
+            unwind_run = self._append_basic_block(current_func, f"{name}_unwind_run")
+            unwind_is_init = check_initialized(unwind_next)
+            _ = self._cbranch(unwind_is_init, unwind_run, unwind_cond)
+            self._position_at_end(unwind_run)
         unwind_raw = get_raw_ptr(unwind_next)
         active_arg_type = self._function_arg_types(active_dtor)[0]
         unwind_arg = self._coerce_value_to_type(unwind_raw, active_arg_type)

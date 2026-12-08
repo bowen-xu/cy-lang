@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from cyc.hir.nodes import HirPrimitiveType, PrimitiveKind
+from cyc.hir.nodes import HirArrayType, HirPrimitiveType, PrimitiveKind
 from cyc.mir.cleanup_contract import (
     AggregateCleanupMetadata,
     ClassCleanupMetadata,
@@ -13,6 +13,7 @@ from cyc.mir.cleanup_contract import (
     required_current_block,
     required_current_function,
 )
+from cyc.mir.cleanup_ownership_registration import init_array_elem_guard_flags
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 __all__: list[str] = ["CleanupGuardedClassLoweringMixin"]
@@ -182,6 +183,19 @@ class CleanupGuardedClassLoweringMixin:
         )
         if allocation is not None:
             allocation.reset_cleanup_ownership_transfers()
+            guard = self._array_elem_guard_state.get(allocation.name)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+            if guard is not None:
+                arr_type = self._canonical_type(mir_hir_type(allocation))  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+                if isinstance(arr_type, HirArrayType):
+                    flags_alloc, desc_alloc = guard
+                    init_array_elem_guard_flags(
+                        self,
+                        allocation,
+                        flags_alloc,
+                        desc_alloc,
+                        arr_type,
+                        self._array_static_size_value(arr_type),  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+                    )
         if self._dynamic_cleanup_stack is not None and allocation is not None:  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
             slot_var = self._dynamic_slot_vars.get(allocation.name)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
             if slot_var is not None:
@@ -206,11 +220,17 @@ class CleanupGuardedClassLoweringMixin:
                             if not isinstance(entry.metadata, str)
                             else mir_hir_type(allocation)
                         )
+                        array_guard = (
+                            self._array_elem_guard_state.get(allocation.name)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+                            if entry.kind == "array"
+                            else None
+                        )
                         self._emit_dynamic_cleanup_push(  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
-                            ptr_var=allocation,
+                            ptr_var=array_guard[1] if array_guard is not None else allocation,
                             kind=entry.kind,
                             hir_type=value_type if not isinstance(value_type, ClassCleanupMetadata) else mir_hir_type(allocation),
                             owns_heap=False,
+                            guarded_elements=array_guard is not None,
                             slot_var=slot_var,
                         )
                     return

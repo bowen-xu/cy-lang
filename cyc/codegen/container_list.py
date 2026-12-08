@@ -46,4 +46,6 @@ class ListContainerCodegenMixin(
         Opcode.LIST_CONCAT,
         Opcode.LIST_SLICE,
         Opcode.LIST_SET_SLICE,
+        Opcode.LIST_ELEM_BEGIN_DESTROY,
+        Opcode.LIST_ELEM_SET_INITIALIZED,
     }

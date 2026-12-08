@@ -52,6 +52,8 @@ class ListContainerInstructionDispatchMixin:
             Opcode.LIST_CONCAT: _emit_list_concat,
             Opcode.LIST_SLICE: _emit_list_slice,
             Opcode.LIST_SET_SLICE: _emit_list_set_slice,
+            Opcode.LIST_ELEM_BEGIN_DESTROY: _emit_list_elem_begin_destroy,
+            Opcode.LIST_ELEM_SET_INITIALIZED: _emit_list_elem_set_initialized,
         }
         handler = handlers.get(instr.opcode)
         return handler(self, instr, meta) if handler is not None else False
@@ -353,6 +355,44 @@ def _emit_list_get_addr(
         dest,
         host._bitcast(raw, elem_ptr_type, name=dest.name.strip("%")),
     )
+    return True
+
+
+def _emit_list_elem_begin_destroy(
+    host: ListContainerHost,
+    instr: MirInstr,
+    meta: ListContainerMetadata,
+) -> bool:
+    """标记 list 元素槽位进入析构态，并返回其此前是否处于完整初始化态。"""
+
+    dest = required_destination(instr)
+    list_ptr = host._get_operand(required_lhs(instr))
+    idx = host._coerce_index_to_i64(
+        host._get_operand(MirOperand(kind="var", value=meta.get("index")))
+    )
+    fn = host._get_global("cy_list_elem_begin_destroy")
+    raw = host._call(fn, [list_ptr, idx], name="list_elem_begin_destroy")
+    flag = host._icmp_unsigned(
+        "!=", raw, host._const_i64(0), name=dest.name.strip("%")
+    )
+    _ = host._bind_mir_var(dest, flag)
+    return True
+
+
+def _emit_list_elem_set_initialized(
+    host: ListContainerHost,
+    instr: MirInstr,
+    meta: ListContainerMetadata,
+) -> bool:
+    """更新 list 元素槽位的完整初始化态标记。"""
+
+    list_ptr = host._get_operand(required_lhs(instr))
+    idx = host._coerce_index_to_i64(
+        host._get_operand(MirOperand(kind="var", value=meta.get("index")))
+    )
+    initialized = 1 if meta.get("initialized", True) else 0
+    fn = host._get_global("cy_list_elem_set_initialized")
+    _ = host._call(fn, [list_ptr, idx, host._const_i64(initialized)])
     return True
 
 

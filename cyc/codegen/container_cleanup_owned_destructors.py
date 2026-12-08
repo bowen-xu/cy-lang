@@ -78,6 +78,7 @@ class ContainerCleanupOwnedDestructorsMixin:
             return self._array_owned_dtor_for_type(
                 payload["array_type"],
                 callable_storage_abi=payload["callable_storage_abi"],
+                guarded_elements=payload.get("guarded_elements", False),
             )
         return self._dtor_wrapper_for_variant(
             payload["variant_type"],
@@ -239,6 +240,7 @@ class ContainerCleanupOwnedDestructorsMixin:
         hir_type: HirArrayType,
         *,
         callable_storage_abi: CallableStorageAbi | None = None,
+        guarded_elements: bool = False,
     ) -> ContainerIRFunctionLike:
         """返回与 fixed-size array storage ABI 匹配的 destructor wrapper。"""
 
@@ -246,9 +248,11 @@ class ContainerCleanupOwnedDestructorsMixin:
             callable_storage_abi.describe() if callable_storage_abi is not None else ""
         )
         suffix = f"_{abi_key}" if abi_key else ""
+        guarded_suffix = "_guarded" if guarded_elements else ""
         identity = storage_abi_type_key(hir_type).stable_text() + suffix
         name = (
             f"__cy_array_dtor_{abi_identity_hash(identity):016x}"
+            + guarded_suffix
             + self._cleanup_variant_suffix()
         )
         existing = self._func_cache.get(name)
@@ -268,19 +272,87 @@ class ContainerCleanupOwnedDestructorsMixin:
             array_type=hir_type,
             callable_storage_abi=callable_storage_abi,
         )
-        array_ptr = self._bitcast(
-            raw,
-            self._ptr_to(self._llvm_array_storage_type(hir_type, metadata)),
-            name="array_ptr",
-        )
+        llvm_array_type = self._llvm_array_storage_type(hir_type, metadata)
+        count = self._array_static_size(hir_type)
         element_abi = array_element_callable_storage_abi(hir_type, callable_storage_abi)
+
         def element_dtor() -> ContainerIRFunctionLike | None:
             return self._cleanup_fn_for_type(
                 hir_type.inner, callable_storage_abi=element_abi
             )
 
         dtor = element_dtor()
-        if dtor is not None:
+        if dtor is not None and guarded_elements:
+            active_dtor = self._active_cleanup_variant(element_dtor) or dtor
+            pair_type = self._struct_type([i8_ptr, i8_ptr])
+            desc_ptr = self._bitcast(
+                raw, self._ptr_to(pair_type), name="array_guard_desc"
+            )
+            raw_array = self._load(
+                self._gep(
+                    desc_ptr,
+                    [self._const_i32(0), self._const_i32(0)],
+                    name="array_guard_arr_slot",
+                ),
+                name="array_guard_arr_raw",
+            )
+            raw_flags = self._load(
+                self._gep(
+                    desc_ptr,
+                    [self._const_i32(0), self._const_i32(1)],
+                    name="array_guard_flags_slot",
+                ),
+                name="array_guard_flags_raw",
+            )
+            array_ptr = self._bitcast(
+                raw_array, self._ptr_to(llvm_array_type), name="array_ptr"
+            )
+            flags_ptr = self._bitcast(
+                raw_flags,
+                self._ptr_to(self._array_type(self._int1, count)),
+                name="array_flags_ptr",
+            )
+
+            def _check_and_clear_flag(
+                index: ContainerIRValueLike,
+            ) -> ContainerIRValueLike:
+                flag_ptr = self._gep(
+                    flags_ptr,
+                    [self._const_i64(0), index],
+                    name="array_elem_flag_ptr",
+                )
+                is_init = self._load(flag_ptr, name="array_elem_is_init")
+                _ = self._store(self._const_i1(False), flag_ptr)
+                return is_init
+
+            self._emit_indexed_cleanup_loop(
+                self._const_i64(count),
+                lambda index: self._bitcast(
+                    self._gep(
+                        array_ptr,
+                        [self._const_i64(0), index],
+                        name="del_array_elem",
+                    ),
+                    i8_ptr,
+                    name="del_array_elem_raw",
+                ),
+                dtor,
+                self._llvm_list_elem_type(
+                    hir_type.inner,
+                    callable_storage_abi=element_abi,
+                ),
+                "array_guarded_cleanup",
+                lambda _active: None,
+                active_dtor=active_dtor,
+                may_unwind=True,
+                check_initialized=_check_and_clear_flag,
+            )
+        elif dtor is not None:
+            array_ptr = self._bitcast(
+                raw,
+                self._ptr_to(llvm_array_type),
+                name="array_ptr",
+            )
             active_dtor = self._active_cleanup_variant(element_dtor) or dtor
             actions: list[
                 tuple[
@@ -289,7 +361,7 @@ class ContainerCleanupOwnedDestructorsMixin:
                     ContainerIRValueLike,
                 ]
             ] = []
-            for index in range(self._array_static_size(hir_type) - 1, -1, -1):
+            for index in range(count - 1, -1, -1):
                 element_ptr = self._gep(
                     array_ptr,
                     [self._const_i32(0), self._const_i32(index)],

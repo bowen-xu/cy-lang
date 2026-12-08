@@ -405,6 +405,12 @@ class CleanupOwnedValueDestructorLoweringMixin:
             ),
             owns_storage=False,
         )
+        guard = self._array_elem_guard_state.get(allocation.name)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+        if guard is not None:
+            _, desc_alloc = guard
+            payload["guarded_elements"] = True
+            self._emit_aggregate_destructor_for_addr(desc_alloc, payload)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+            return
         if self._owned_cleanup_may_unwind(array_type):  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
             self._emit_aggregate_destructor_for_addr(allocation, payload)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
             return

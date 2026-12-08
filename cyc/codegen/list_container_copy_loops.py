@@ -385,7 +385,10 @@ class ListContainerCopyLoopsMixin:
         current_func = self._current_function()
         cond_block = self._append_basic_block(current_func, f"{name}_cond")
         body_block = self._append_basic_block(current_func, f"{name}_body")
+        retain_block = self._append_basic_block(current_func, f"{name}_retain")
+        step_block = self._append_basic_block(current_func, f"{name}_step")
         done_block = self._append_basic_block(current_func, f"{name}_done")
+        is_init_fn = self._get_global("cy_list_elem_is_initialized")
         idx_slot = self._alloca(self._int64, name=f"{name}_idx")
         _ = self._store(self._const_i64(0), idx_slot)
         _ = self._branch(cond_block)
@@ -396,6 +399,15 @@ class ListContainerCopyLoopsMixin:
         _ = self._cbranch(has_next, body_block, done_block)
 
         self._position_at_end(body_block)
+        state_i64 = self._call(
+            is_init_fn, [list_ptr, idx], name=f"{name}_elem_state"
+        )
+        is_init = self._icmp_unsigned(
+            "!=", state_i64, self._const_i64(0), name=f"{name}_elem_init"
+        )
+        _ = self._cbranch(is_init, retain_block, step_block)
+
+        self._position_at_end(retain_block)
         raw = self._call(get_fn, [list_ptr, idx], name=f"{name}_elem_raw")
         elem_ptr = self._bitcast(raw, self._ptr_to(elem_type), name=f"{name}_elem")
         elem = self._load(elem_ptr, name=f"{name}_value")
@@ -423,6 +435,9 @@ class ListContainerCopyLoopsMixin:
             ),
         )
         _ = self._store(retained, elem_ptr)
+        _ = self._branch(step_block)
+
+        self._position_at_end(step_block)
         next_idx = self._add(idx, self._const_i64(1), name=f"{name}_next_idx")
         _ = self._store(next_idx, idx_slot)
         _ = self._branch(cond_block)

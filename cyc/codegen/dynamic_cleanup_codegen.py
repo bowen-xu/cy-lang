@@ -17,7 +17,7 @@ from cyc.eh_abi import (
     EH_CLEANUP_STACK_PUSH_SYMBOL,
     EH_CLEANUP_STACK_WORDS,
 )
-from cyc.hir.nodes import HirType, HirUnresolvedType
+from cyc.hir.nodes import HirArrayType, HirType, HirUnresolvedType
 from cyc.mir.dynamic_cleanup import DynamicCleanupPushPayload
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 from cyc.vref_abi import abi_identity_hash
@@ -130,6 +130,24 @@ class DynamicCleanupCodegenMixin:
             hir_type = HirUnresolvedType(name=payload.class_name)
         if hir_type is None:
             return None, None
+        if (
+            payload.kind == "array"
+            and payload.guarded_elements
+            and isinstance(hir_type, HirArrayType)
+        ):
+            normal = self._array_owned_dtor_for_type(
+                hir_type,
+                callable_storage_abi=payload.callable_storage_abi,
+                guarded_elements=True,
+            )
+            active = self._active_cleanup_variant(
+                lambda: self._array_owned_dtor_for_type(
+                    hir_type,
+                    callable_storage_abi=payload.callable_storage_abi,
+                    guarded_elements=True,
+                )
+            )
+            return normal, active
         normal_dtor = self._cleanup_fn_for_type(
             hir_type,
             callable_abi=payload.callable_abi,

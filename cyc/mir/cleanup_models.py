@@ -168,6 +168,7 @@ class ArrayCleanupPayload(TypedDict):
     constructed_count: int
     owns_storage: bool
     active_unwind: NotRequired[bool]
+    guarded_elements: NotRequired[bool]
 
 
 class TupleCleanupPayload(TypedDict):

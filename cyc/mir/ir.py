@@ -142,6 +142,8 @@ class Opcode(Enum):
     LIST_CONCAT = auto()
     LIST_SLICE = auto()
     LIST_SET_SLICE = auto()
+    LIST_ELEM_BEGIN_DESTROY = auto()
+    LIST_ELEM_SET_INITIALIZED = auto()
     # Built-in dict/set runtime
     DICT_NEW = auto()
     DICT_COPY = auto()

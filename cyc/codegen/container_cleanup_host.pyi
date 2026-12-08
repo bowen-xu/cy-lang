@@ -59,6 +59,7 @@ class ContainerCleanupHost(Protocol):
     def _func_cache(self) -> dict[str, object]: ...
     @_func_cache.setter
     def _func_cache(self, value: dict[str, object]) -> None: ...
+    _int1: object
     _int64: object
     _int8: object
     _void: object
@@ -129,6 +130,8 @@ class ContainerCleanupHost(Protocol):
         self, payload: DynamicCleanupPushPayload
     ) -> tuple[ContainerIRFunctionLike | None, ContainerIRFunctionLike | None]: ...
     def _array_type(self, elem_type: object, count: int) -> object: ...
+    def _struct_type(self, elements: Iterable[object]) -> object: ...
+    def _const_i1(self, value: bool | int) -> ContainerIRValueLike: ...
     def _fn_type(
         self, return_type: object, arg_types: Sequence[object]
     ) -> object: ...
@@ -508,6 +511,8 @@ class ContainerCleanupHost(Protocol):
         *,
         active_dtor: ContainerIRFunctionLike,
         may_unwind: bool,
+        check_initialized: Callable[[ContainerIRValueLike], ContainerIRValueLike]
+        | None = None,
     ) -> None: ...
     def _class_dtor_for_type(
         self,
@@ -597,6 +602,7 @@ class ContainerCleanupHost(Protocol):
         hir_type: HirArrayType,
         *,
         callable_storage_abi: CallableStorageAbi | None = None,
+        guarded_elements: bool = False,
     ) -> ContainerIRFunctionLike: ...
     def _emit_dict_value_dtor_if_present(
         self,

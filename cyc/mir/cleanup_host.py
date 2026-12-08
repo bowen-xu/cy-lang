@@ -646,6 +646,14 @@ if TYPE_CHECKING:
             raise NotImplementedError
 
         @property
+        def _subscript_assigned_names(self) -> frozenset[str]:
+            raise NotImplementedError
+
+        @property
+        def _array_elem_guard_state(self) -> dict[str, tuple[MirVar, MirVar]]:
+            raise NotImplementedError
+
+        @property
         def _loop_stack(self) -> list[CleanupLoopInfo]:
             raise NotImplementedError
 
@@ -672,6 +680,7 @@ if TYPE_CHECKING:
             hir_type: HirType | None,
             class_name: str | None = None,
             owns_heap: bool = False,
+            guarded_elements: bool = False,
             slot_var: MirVar | None = None,
         ) -> MirVar | None:
             raise NotImplementedError

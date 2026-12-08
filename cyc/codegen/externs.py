@@ -134,6 +134,21 @@ class ExternDeclCodegenMixin:
                 i8_ptr,
             ],
         )
+        _ = self._declare_runtime_function(
+            "cy_list_elem_is_initialized",
+            self._int64,
+            [i8_ptr, self._int64],
+        )
+        _ = self._declare_runtime_function(
+            "cy_list_elem_set_initialized",
+            self._void,
+            [i8_ptr, self._int64, self._int64],
+        )
+        _ = self._declare_runtime_function(
+            "cy_list_elem_begin_destroy",
+            self._int64,
+            [i8_ptr, self._int64],
+        )
 
     def _declare_dict_externs(self: ExternDeclCodegenHost) -> None:
         i8_ptr = self._ptr_to(self._int8)

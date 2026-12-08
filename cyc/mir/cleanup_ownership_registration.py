@@ -9,10 +9,14 @@ from cyc.hir.nodes import (
     HirDictType,
     HirFuncType,
     HirListType,
+    HirLiteral,
+    HirPrimitiveType,
+    HirRefType,
     HirSetType,
     HirTupleType,
     HirType,
     HirUnresolvedType,
+    PrimitiveKind,
 )
 from cyc.hir.type_identity import semantic_types_equal
 from cyc.hir.type_normalization import is_variant_family_type
@@ -21,12 +25,141 @@ from cyc.mir.cleanup_contract import (
     CleanupEntry,
     CleanupLoweringContext,
     mir_hir_type,
+    required_current_block,
     required_current_function,
 )
 from cyc.mir.function_host import FunctionLoweringHost
-from cyc.mir.ir import MirFunction, MirVar
+from cyc.mir.ir import MirFunction, MirInstr, MirOperand, MirVar, Opcode
 
-__all__: list[str] = ["CleanupOwnershipRegistrationLoweringMixin"]
+__all__: list[str] = [
+    "CleanupOwnershipRegistrationLoweringMixin",
+    "init_array_elem_guard_flags",
+]
+
+
+def init_array_elem_guard_flags(
+    host: CleanupLoweringContext,
+    allocation: MirVar,
+    flags_alloc: MirVar,
+    desc_alloc: MirVar,
+    array_type: HirArrayType,
+    count: int,
+) -> None:
+    """将固定长度数组的逐元素初始化位图与清理描述符重置为全部已初始化。"""
+
+    function = required_current_function(host._current_func)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+    block = required_current_block(host._current_block)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+    bool_type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
+    flags_type = HirArrayType(
+        inner=bool_type, size=HirLiteral(value=count, kind="int")
+    )
+    arr_slot = function.new_var("arr_guard_ptr_slot")
+    arr_slot.type = HirRefType(inner=array_type)
+    flags_slot = function.new_var("arr_guard_flags_slot")
+    flags_slot.type = HirRefType(inner=flags_type)
+    block.instructions.extend(
+        (
+            MirInstr(
+                opcode=Opcode.GEP,
+                dest=arr_slot,
+                lhs=MirOperand(kind="var", value=desc_alloc),
+                rhs=MirOperand(kind="const", value=0),
+            ),
+            MirInstr(
+                opcode=Opcode.STORE,
+                lhs=MirOperand(kind="var", value=allocation),
+                rhs=MirOperand(kind="var", value=arr_slot),
+            ),
+            MirInstr(
+                opcode=Opcode.GEP,
+                dest=flags_slot,
+                lhs=MirOperand(kind="var", value=desc_alloc),
+                rhs=MirOperand(kind="const", value=1),
+            ),
+            MirInstr(
+                opcode=Opcode.STORE,
+                lhs=MirOperand(kind="var", value=flags_alloc),
+                rhs=MirOperand(kind="var", value=flags_slot),
+            ),
+        )
+    )
+    for idx in range(count):
+        elem_flag = function.new_var(f"arr_elem_flag_{idx}")
+        elem_flag.type = bool_type
+        block.instructions.extend(
+            (
+                MirInstr(
+                    opcode=Opcode.GEP,
+                    dest=elem_flag,
+                    lhs=MirOperand(kind="var", value=flags_alloc),
+                    rhs=MirOperand(kind="const", value=idx),
+                ),
+                MirInstr(
+                    opcode=Opcode.STORE,
+                    lhs=MirOperand(kind="const", value=True, type=bool_type),
+                    rhs=MirOperand(kind="var", value=elem_flag),
+                ),
+            )
+        )
+
+
+def _ensure_array_elem_guard_state(
+    host: FunctionLoweringHost,
+    name: str,
+    array_type: HirArrayType,
+) -> tuple[MirVar, MirVar] | None:
+    """为会经历原地下标替换的局部数组分配或复用逐元素初始化位图与描述符。"""
+
+    allocation = host._alloc_for_name(name)
+    if allocation is None:
+        return None
+    if (
+        name not in host._subscript_assigned_names
+        and allocation.name not in host._array_elem_guard_state
+    ):
+        return None
+    count = host._array_static_size_value(array_type)
+    if count <= 0:
+        return None
+    existing = host._array_elem_guard_state.get(allocation.name)
+    if existing is None:
+        function = required_current_function(host._current_func)
+        entry = function.entry_block or required_current_block(host._current_block)
+        bool_type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
+        flags_type = HirArrayType(
+            inner=bool_type, size=HirLiteral(value=count, kind="int")
+        )
+        desc_type = HirTupleType(
+            elements=[HirRefType(inner=array_type), HirRefType(inner=flags_type)]
+        )
+        flags_alloc = function.new_var(f"{name}_elem_flags")
+        flags_alloc.type = flags_type
+        desc_alloc = function.new_var(f"{name}_guard_desc")
+        desc_alloc.type = desc_type
+        insert_idx = 0
+        while insert_idx < len(entry.instructions):
+            inst = entry.instructions[insert_idx]
+            if not isinstance(inst, MirInstr) or inst.opcode != Opcode.ALLOCA:
+                break
+            insert_idx += 1
+        entry.instructions.insert(
+            insert_idx, MirInstr(opcode=Opcode.ALLOCA, dest=flags_alloc)
+        )
+        entry.instructions.insert(
+            insert_idx + 1, MirInstr(opcode=Opcode.ALLOCA, dest=desc_alloc)
+        )
+        host._array_elem_guard_state[allocation.name] = (flags_alloc, desc_alloc)
+        existing = (flags_alloc, desc_alloc)
+    flags_alloc, desc_alloc = existing
+    init_array_elem_guard_flags(
+        cast(CleanupLoweringContext, cast(object, host)),
+        allocation,
+        flags_alloc,
+        desc_alloc,
+        array_type,
+        count,
+    )
+    return existing
 
 
 def _register_dynamic_owned_entry(
@@ -164,6 +297,26 @@ class CleanupOwnershipRegistrationLoweringMixin:
         if isinstance(canonical_type, HirArrayType) and self._type_needs_cleanup(
             canonical_type
         ):
+            guard = _ensure_array_elem_guard_state(self, name, canonical_type)
+            if guard is not None:
+                _, desc_alloc = guard
+                allocation = self._alloc_for_name(name)
+                if self._dynamic_cleanup_stack is not None and allocation is not None:
+                    slot_var = self._dynamic_slot_var_for_alloc(allocation)
+                    self._emit_dynamic_cleanup_push(
+                        ptr_var=desc_alloc,
+                        kind="array",
+                        hir_type=canonical_type,
+                        owns_heap=False,
+                        guarded_elements=True,
+                        slot_var=slot_var,
+                    )
+                    self._cleanup_vars.append(
+                        CleanupEntry("array", name, canonical_type)
+                    )
+                    return
+                _register_guarded_aggregate_cleanup(self, "array", name, canonical_type)
+                return
             if self._owned_cleanup_may_unwind(canonical_type):
                 _register_guarded_aggregate_cleanup(self, "array", name, canonical_type)
             elif not _register_dynamic_owned_entry(self, "array", name, canonical_type):

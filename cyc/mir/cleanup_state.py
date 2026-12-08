@@ -31,6 +31,10 @@ class MirCleanupLoweringState:
     dynamic_scope_marks: list[MirVar] = field(default_factory=list)
     dynamic_region_marks: dict[str, MirVar] = field(default_factory=dict)
     dynamic_temp_region_depth: int = 0
+    subscript_assigned_names: frozenset[str] = field(default_factory=frozenset)
+    array_elem_guard_state: dict[str, tuple[MirVar, MirVar]] = field(
+        default_factory=dict
+    )
 
     @classmethod
     def create(cls) -> MirCleanupLoweringState:

@@ -7,7 +7,14 @@ from cyc.codegen.container_runtime_contracts import (
     ContainerIRValueLike,
 )
 from cyc.codegen.list_container_host import ListContainerHost
-from cyc.hir.nodes import HirType
+from cyc.hir.nodes import (
+    HirCrefType,
+    HirPrimitiveType,
+    HirRefType,
+    HirType,
+    HirUrefType,
+    HirVrefType,
+)
 from cyc.mir.callable_storage_abi import CallableStorageAbi
 
 __all__: list[str] = ["ListContainerCloneLoopMixin"]
@@ -52,6 +59,10 @@ class ListContainerCloneLoopMixin:
         cond_block = self._append_basic_block(current_func, f"{name}_cond")
         body_block = self._append_basic_block(current_func, f"{name}_body")
         done_block = self._append_basic_block(current_func, f"{name}_done")
+        track_state = not isinstance(
+            elem_hir_type,
+            (HirPrimitiveType, HirRefType, HirCrefType, HirUrefType, HirVrefType),
+        )
         idx_slot = self._alloca(self._int64, name=f"{name}_idx")
         _ = self._store(self._const_i64(0), idx_slot)
         _ = self._branch(cond_block)
@@ -63,6 +74,21 @@ class ListContainerCloneLoopMixin:
 
         self._position_at_end(body_block)
         raw = self._call(get_fn, [source, idx], name=f"{name}_elem_raw")
+        uninit_block: object | None = None
+        step_block: object | None = None
+        if track_state:
+            init_block = self._append_basic_block(current_func, f"{name}_init")
+            uninit_block = self._append_basic_block(current_func, f"{name}_uninit")
+            step_block = self._append_basic_block(current_func, f"{name}_step")
+            is_init_fn = self._get_global("cy_list_elem_is_initialized")
+            state_i64 = self._call(
+                is_init_fn, [source, idx], name=f"{name}_elem_state"
+            )
+            is_init = self._icmp_unsigned(
+                "!=", state_i64, self._const_i64(0), name=f"{name}_elem_init"
+            )
+            _ = self._cbranch(is_init, init_block, uninit_block)
+            self._position_at_end(init_block)
         elem_ptr = self._bitcast(raw, self._ptr_to(elem_type), name=f"{name}_elem")
         elem = self._load(elem_ptr, name=f"{name}_value")
         retained = self._retain_value_for_container_boundary(
@@ -89,6 +115,18 @@ class ListContainerCloneLoopMixin:
             ),
         )
         self._emit_list_append(clone, retained, elem_type)
+        if track_state and uninit_block is not None and step_block is not None:
+            _ = self._branch(step_block)
+            self._position_at_end(uninit_block)
+            # 未完成槽位仅搬运原始字节并保持未初始化状态，避免 retain 或析构无效成员。
+            len_fn = self._get_global("cy_list_len")
+            append_fn = self._get_global("cy_list_append")
+            set_init_fn = self._get_global("cy_list_elem_set_initialized")
+            clone_idx = self._call(len_fn, [clone], name=f"{name}_uninit_idx")
+            _ = self._call(append_fn, [clone, raw])
+            _ = self._call(set_init_fn, [clone, clone_idx, self._const_i64(0)])
+            _ = self._branch(step_block)
+            self._position_at_end(step_block)
         next_idx = self._add(idx, self._const_i64(1), name=f"{name}_next_idx")
         _ = self._store(next_idx, idx_slot)
         _ = self._branch(cond_block)

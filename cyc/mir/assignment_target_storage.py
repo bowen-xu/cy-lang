@@ -32,7 +32,7 @@ from cyc.mir.assignment_value_staging import (
     replace_throwing_owned_value,
     staged_owned_assignment,
 )
-from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
+from cyc.mir.ir import MirBasicBlock, MirInstr, MirOperand, MirVar, Opcode
 
 if TYPE_CHECKING:
     _AssignmentTargetStorageHostBase = AssignmentLoweringHost
@@ -42,6 +42,412 @@ else:
         pass
 
 __all__: list[str] = ["AssignmentTargetStorageMixin"]
+
+
+def _list_elem_origin(
+    block: MirBasicBlock,
+    addr: MirVar,
+) -> tuple[MirVar, MirVar] | None:
+    """从最近生成的 LIST_GET_ADDR 指令提取所属 list 与索引变量。"""
+
+    for instr in reversed(block.instructions):
+        if not isinstance(instr, MirInstr):
+            continue
+        if instr.dest is not addr or instr.opcode != Opcode.LIST_GET_ADDR:
+            continue
+        if instr.lhs is None or not isinstance(instr.lhs.value, MirVar):
+            return None
+        if instr.rhs is None or not isinstance(instr.rhs.value, dict):
+            return None
+        index_var = cast(dict[str, object], instr.rhs.value).get("index")
+        if not isinstance(index_var, MirVar):
+            return None
+        return instr.lhs.value, index_var
+    return None
+
+
+def _emit_list_elem_begin_destroy(
+    host: AssignmentLoweringHost,
+    list_var: MirVar,
+    index_var: MirVar,
+) -> MirVar:
+    """将 list 元素槽位原子标记为退出完整态，返回此前是否已初始化。"""
+
+    was_init = host._current_func.new_var("list_elem_was_init")
+    was_init.type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
+    host._current_block.instructions.append(
+        MirInstr(
+            opcode=Opcode.LIST_ELEM_BEGIN_DESTROY,
+            dest=was_init,
+            lhs=MirOperand(kind="var", value=list_var),
+            rhs=MirOperand(kind="const", value={"index": index_var}),
+        )
+    )
+    return was_init
+
+
+def _emit_list_elem_set_initialized(
+    host: AssignmentLoweringHost,
+    list_var: MirVar,
+    index_var: MirVar,
+    initialized: bool,
+) -> None:
+    """在当前块未终结时更新 list 元素槽位的初始化状态。"""
+
+    if host._current_block.terminator is not None:
+        return
+    host._current_block.instructions.append(
+        MirInstr(
+            opcode=Opcode.LIST_ELEM_SET_INITIALIZED,
+            lhs=MirOperand(kind="var", value=list_var),
+            rhs=MirOperand(
+                kind="const",
+                value={"index": index_var, "initialized": initialized},
+            ),
+        )
+    )
+
+
+def _emit_list_elem_guarded_destroy(
+    host: AssignmentLoweringHost,
+    list_var: MirVar,
+    index_var: MirVar,
+    elem_addr: MirVar,
+    elem_type: HirType,
+) -> None:
+    """仅当 list 元素槽位处于完整态时先标记失效再调用旧析构器。"""
+
+    was_init = _emit_list_elem_begin_destroy(host, list_var, index_var)
+    destroy_block = host._current_func.new_block("list_elem_destroy_old")
+    next_block = host._current_func.new_block("list_elem_after_destroy")
+    host._current_block.terminator = MirInstr(
+        opcode=Opcode.BR_COND,
+        lhs=MirOperand(kind="var", value=was_init),
+        rhs=MirOperand(
+            kind="const",
+            value=(destroy_block.label, next_block.label),
+        ),
+    )
+    host._set_current_block(destroy_block)
+    host._emit_destructor_for_address(elem_addr, elem_type)
+    if host._current_block.terminator is None:
+        host._current_block.terminator = MirInstr(
+            opcode=Opcode.BR,
+            lhs=MirOperand(kind="const", value=next_block.label),
+        )
+    host._set_current_block(next_block)
+
+
+def _store_to_list_elem_addr(
+    host: AssignmentLoweringHost,
+    list_var: MirVar,
+    index_var: MirVar,
+    addr: MirVar,
+    val: MirVar,
+    target_type: HirType,
+) -> None:
+    """带 list 槽位初始化状态保护的元素覆盖写入。"""
+
+    staging_host = cast(OwnedAssignmentStagingHost, cast(object, host))
+    retired: MirVar | None = None
+    was_init: MirVar | None = None
+    with staged_owned_assignment(staging_host, val, target_type) as staged:
+        was_init = _emit_list_elem_begin_destroy(host, list_var, index_var)
+        destroy_block = host._current_func.new_block("list_store_destroy_old")
+        uninit_block = host._current_func.new_block("list_store_uninit")
+        after_store_block = host._current_func.new_block("list_store_done")
+        host._current_block.terminator = MirInstr(
+            opcode=Opcode.BR_COND,
+            lhs=MirOperand(kind="var", value=was_init),
+            rhs=MirOperand(
+                kind="const",
+                value=(destroy_block.label, uninit_block.label),
+            ),
+        )
+        host._set_current_block(destroy_block)
+        retired = replace_throwing_owned_value(
+            staging_host, addr, staged, target_type
+        )
+        if retired is not None:
+            _emit_list_elem_set_initialized(host, list_var, index_var, True)
+            if host._current_block.terminator is None:
+                host._current_block.terminator = MirInstr(
+                    opcode=Opcode.BR,
+                    lhs=MirOperand(kind="const", value=after_store_block.label),
+                )
+            host._set_current_block(uninit_block)
+            host._current_block.instructions.append(
+                MirInstr(
+                    opcode=Opcode.STORE,
+                    lhs=MirOperand(kind="var", value=staged),
+                    rhs=MirOperand(kind="var", value=addr),
+                )
+            )
+            _emit_list_elem_set_initialized(host, list_var, index_var, True)
+            if host._current_block.terminator is None:
+                host._current_block.terminator = MirInstr(
+                    opcode=Opcode.BR,
+                    lhs=MirOperand(kind="const", value=after_store_block.label),
+                )
+            host._set_current_block(after_store_block)
+        else:
+            host._emit_destructor_for_address(addr, target_type)
+            if host._current_block.terminator is None:
+                host._current_block.terminator = MirInstr(
+                    opcode=Opcode.BR,
+                    lhs=MirOperand(kind="const", value=uninit_block.label),
+                )
+            host._set_current_block(uninit_block)
+            host._current_block.instructions.append(
+                MirInstr(
+                    opcode=Opcode.STORE,
+                    lhs=MirOperand(kind="var", value=staged),
+                    rhs=MirOperand(kind="var", value=addr),
+                )
+            )
+            _emit_list_elem_set_initialized(host, list_var, index_var, True)
+            if host._current_block.terminator is None:
+                host._current_block.terminator = MirInstr(
+                    opcode=Opcode.BR,
+                    lhs=MirOperand(kind="const", value=after_store_block.label),
+                )
+            host._set_current_block(after_store_block)
+
+    if retired is not None and was_init is not None:
+        destroy_retired = host._current_func.new_block("list_store_destroy_retired")
+        final_block = host._current_func.new_block("list_store_final")
+        host._current_block.terminator = MirInstr(
+            opcode=Opcode.BR_COND,
+            lhs=MirOperand(kind="var", value=was_init),
+            rhs=MirOperand(
+                kind="const",
+                value=(destroy_retired.label, final_block.label),
+            ),
+        )
+        host._set_current_block(destroy_retired)
+        host._emit_destructor_for_address(retired, target_type)
+        if host._current_block.terminator is None:
+            host._current_block.terminator = MirInstr(
+                opcode=Opcode.BR,
+                lhs=MirOperand(kind="const", value=final_block.label),
+            )
+        host._set_current_block(final_block)
+
+
+def _array_elem_origin(
+    block: MirBasicBlock,
+    addr: MirVar,
+) -> tuple[MirVar, MirOperand] | None:
+    """从最近生成的 GEP 指令提取所属固定数组与下标操作数。"""
+
+    for instr in reversed(block.instructions):
+        if not isinstance(instr, MirInstr):
+            continue
+        if instr.dest is not addr or instr.opcode != Opcode.GEP:
+            continue
+        if instr.lhs is None or not isinstance(instr.lhs.value, MirVar):
+            return None
+        if instr.rhs is None:
+            return None
+        return instr.lhs.value, instr.rhs
+    return None
+
+
+def _emit_array_elem_flag_ptr(
+    host: AssignmentLoweringHost,
+    flags_alloc: MirVar,
+    index_operand: MirOperand,
+) -> MirVar:
+    """生成固定数组元素初始化标记的地址。"""
+
+    flag_ptr = host._current_func.new_var("arr_elem_flag_ptr")
+    flag_ptr.type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
+    host._current_block.instructions.append(
+        MirInstr(
+            opcode=Opcode.GEP,
+            dest=flag_ptr,
+            lhs=MirOperand(kind="var", value=flags_alloc),
+            rhs=index_operand,
+        )
+    )
+    return flag_ptr
+
+
+def _emit_array_elem_guarded_destroy(
+    host: AssignmentLoweringHost,
+    flag_ptr: MirVar,
+    elem_addr: MirVar,
+    elem_type: HirType,
+) -> None:
+    """仅当数组元素处于完整态时先清除标记再调用旧析构器。"""
+
+    bool_type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
+    was_init = host._current_func.new_var("arr_elem_was_init")
+    was_init.type = bool_type
+    host._current_block.instructions.append(
+        MirInstr(
+            opcode=Opcode.LOAD,
+            dest=was_init,
+            lhs=MirOperand(kind="var", value=flag_ptr),
+        )
+    )
+    destroy_block = host._current_func.new_block("arr_elem_destroy_old")
+    next_block = host._current_func.new_block("arr_elem_after_destroy")
+    host._current_block.terminator = MirInstr(
+        opcode=Opcode.BR_COND,
+        lhs=MirOperand(kind="var", value=was_init),
+        rhs=MirOperand(
+            kind="const",
+            value=(destroy_block.label, next_block.label),
+        ),
+    )
+    host._set_current_block(destroy_block)
+    host._current_block.instructions.append(
+        MirInstr(
+            opcode=Opcode.STORE,
+            lhs=MirOperand(kind="const", value=False, type=bool_type),
+            rhs=MirOperand(kind="var", value=flag_ptr),
+        )
+    )
+    host._emit_destructor_for_address(elem_addr, elem_type)
+    if host._current_block.terminator is None:
+        host._current_block.terminator = MirInstr(
+            opcode=Opcode.BR,
+            lhs=MirOperand(kind="const", value=next_block.label),
+        )
+    host._set_current_block(next_block)
+
+
+def _emit_array_elem_set_initialized(
+    host: AssignmentLoweringHost,
+    flag_ptr: MirVar,
+    initialized: bool,
+) -> None:
+    """在当前块未终结时更新数组元素的初始化标记。"""
+
+    if host._current_block.terminator is not None:
+        return
+    bool_type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
+    host._current_block.instructions.append(
+        MirInstr(
+            opcode=Opcode.STORE,
+            lhs=MirOperand(kind="const", value=initialized, type=bool_type),
+            rhs=MirOperand(kind="var", value=flag_ptr),
+        )
+    )
+
+
+def _store_to_guarded_array_elem_addr(
+    host: AssignmentLoweringHost,
+    flags_alloc: MirVar,
+    index_operand: MirOperand,
+    addr: MirVar,
+    val: MirVar,
+    target_type: HirType,
+) -> None:
+    """带逐元素初始化标记保护的局部数组元素覆盖写入。"""
+
+    bool_type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
+    staging_host = cast(OwnedAssignmentStagingHost, cast(object, host))
+    retired: MirVar | None = None
+    was_init: MirVar | None = None
+    flag_ptr = _emit_array_elem_flag_ptr(host, flags_alloc, index_operand)
+    with staged_owned_assignment(staging_host, val, target_type) as staged:
+        was_init = host._current_func.new_var("arr_store_was_init")
+        was_init.type = bool_type
+        host._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.LOAD,
+                dest=was_init,
+                lhs=MirOperand(kind="var", value=flag_ptr),
+            )
+        )
+        destroy_block = host._current_func.new_block("arr_store_destroy_old")
+        uninit_block = host._current_func.new_block("arr_store_uninit")
+        after_store_block = host._current_func.new_block("arr_store_done")
+        host._current_block.terminator = MirInstr(
+            opcode=Opcode.BR_COND,
+            lhs=MirOperand(kind="var", value=was_init),
+            rhs=MirOperand(
+                kind="const",
+                value=(destroy_block.label, uninit_block.label),
+            ),
+        )
+        host._set_current_block(destroy_block)
+        host._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.STORE,
+                lhs=MirOperand(kind="const", value=False, type=bool_type),
+                rhs=MirOperand(kind="var", value=flag_ptr),
+            )
+        )
+        retired = replace_throwing_owned_value(
+            staging_host, addr, staged, target_type
+        )
+        if retired is not None:
+            _emit_array_elem_set_initialized(host, flag_ptr, True)
+            if host._current_block.terminator is None:
+                host._current_block.terminator = MirInstr(
+                    opcode=Opcode.BR,
+                    lhs=MirOperand(kind="const", value=after_store_block.label),
+                )
+            host._set_current_block(uninit_block)
+            host._current_block.instructions.append(
+                MirInstr(
+                    opcode=Opcode.STORE,
+                    lhs=MirOperand(kind="var", value=staged),
+                    rhs=MirOperand(kind="var", value=addr),
+                )
+            )
+            _emit_array_elem_set_initialized(host, flag_ptr, True)
+            if host._current_block.terminator is None:
+                host._current_block.terminator = MirInstr(
+                    opcode=Opcode.BR,
+                    lhs=MirOperand(kind="const", value=after_store_block.label),
+                )
+            host._set_current_block(after_store_block)
+        else:
+            host._emit_destructor_for_address(addr, target_type)
+            if host._current_block.terminator is None:
+                host._current_block.terminator = MirInstr(
+                    opcode=Opcode.BR,
+                    lhs=MirOperand(kind="const", value=uninit_block.label),
+                )
+            host._set_current_block(uninit_block)
+            host._current_block.instructions.append(
+                MirInstr(
+                    opcode=Opcode.STORE,
+                    lhs=MirOperand(kind="var", value=staged),
+                    rhs=MirOperand(kind="var", value=addr),
+                )
+            )
+            _emit_array_elem_set_initialized(host, flag_ptr, True)
+            if host._current_block.terminator is None:
+                host._current_block.terminator = MirInstr(
+                    opcode=Opcode.BR,
+                    lhs=MirOperand(kind="const", value=after_store_block.label),
+                )
+            host._set_current_block(after_store_block)
+
+    if retired is not None and was_init is not None:
+        destroy_retired = host._current_func.new_block("arr_store_destroy_retired")
+        final_block = host._current_func.new_block("arr_store_final")
+        host._current_block.terminator = MirInstr(
+            opcode=Opcode.BR_COND,
+            lhs=MirOperand(kind="var", value=was_init),
+            rhs=MirOperand(
+                kind="const",
+                value=(destroy_retired.label, final_block.label),
+            ),
+        )
+        host._set_current_block(destroy_retired)
+        host._emit_destructor_for_address(retired, target_type)
+        if host._current_block.terminator is None:
+            host._current_block.terminator = MirInstr(
+                opcode=Opcode.BR,
+                lhs=MirOperand(kind="const", value=final_block.label),
+            )
+        host._set_current_block(final_block)
 
 
 class AssignmentTargetStorageMixin(_AssignmentTargetStorageHostBase, ABC):
@@ -76,11 +482,29 @@ class AssignmentTargetStorageMixin(_AssignmentTargetStorageHostBase, ABC):
         target_addr = self._assignment_target_addr(stmt.target)
         if target_addr is None:
             return False
+        list_elem_origin = (
+            _list_elem_origin(self._current_block, target_addr)
+            if isinstance(stmt.target, HirSubscript)
+            and self._class_has_cleanup_effect(ctor_class.name)
+            else None
+        )
+        array_elem_guard: tuple[MirVar, MirOperand] | None = None
+        if (
+            list_elem_origin is None
+            and isinstance(stmt.target, HirSubscript)
+            and self._class_has_cleanup_effect(ctor_class.name)
+        ):
+            arr_origin = _array_elem_origin(self._current_block, target_addr)
+            if arr_origin is not None:
+                guard_pair = self._array_elem_guard_state.get(arr_origin[0].name)
+                if guard_pair is not None:
+                    array_elem_guard = (guard_pair[0], arr_origin[1])
 
         ctor = self._resolved_constructor_for_call(stmt.value)
         ctor_args = self._lower_constructor_arg_exprs(ctor, stmt.value)
         target_initialized_flag: MirVar | None = None
         dynamic_slot_var: MirVar | None = None
+        array_elem_flag_ptr: MirVar | None = None
         if is_constructor_field_initializer or self._is_constructor_self_field_assign(
             stmt
         ):
@@ -94,6 +518,28 @@ class AssignmentTargetStorageMixin(_AssignmentTargetStorageHostBase, ABC):
                 dynamic_slot_var = self._dynamic_slot_var_for_alloc(target_addr)
                 self._emit_dynamic_cleanup_destroy_slot(
                     dynamic_slot_var, active_unwind=False
+                )
+            elif list_elem_origin is not None:
+                _emit_list_elem_guarded_destroy(
+                    self,
+                    list_elem_origin[0],
+                    list_elem_origin[1],
+                    target_addr,
+                    target_type
+                    if target_type_hint is not None
+                    else self._required_target_type(stmt.target),
+                )
+            elif array_elem_guard is not None:
+                array_elem_flag_ptr = _emit_array_elem_flag_ptr(
+                    self, array_elem_guard[0], array_elem_guard[1]
+                )
+                _emit_array_elem_guarded_destroy(
+                    self,
+                    array_elem_flag_ptr,
+                    target_addr,
+                    target_type
+                    if target_type_hint is not None
+                    else self._required_target_type(stmt.target),
                 )
             else:
                 if isinstance(stmt.target, HirNameRef):
@@ -121,6 +567,12 @@ class AssignmentTargetStorageMixin(_AssignmentTargetStorageHostBase, ABC):
             ctor=ctor,
             args=ctor_args,
         )
+        if list_elem_origin is not None:
+            _emit_list_elem_set_initialized(
+                self, list_elem_origin[0], list_elem_origin[1], True
+            )
+        if array_elem_flag_ptr is not None:
+            _emit_array_elem_set_initialized(self, array_elem_flag_ptr, True)
         if dynamic_slot_var is not None and self._current_block.terminator is None:
             self._emit_dynamic_cleanup_push(
                 ptr_var=target_addr,
@@ -233,12 +685,48 @@ class AssignmentTargetStorageMixin(_AssignmentTargetStorageHostBase, ABC):
         addr = self._lower_subscript_addr(target)
         if addr is None:
             raise TypeError("subscript assignment target is not addressable")
-        self._store_to_addr(
-            addr,
-            val,
-            self._required_target_type(target),
-            cleanup_existing=cleanup_existing,
-        )
+        list_elem_origin = _list_elem_origin(self._current_block, addr)
+        array_elem_guard: tuple[MirVar, MirOperand] | None = None
+        if list_elem_origin is None:
+            arr_origin = _array_elem_origin(self._current_block, addr)
+            if arr_origin is not None:
+                guard_pair = self._array_elem_guard_state.get(arr_origin[0].name)
+                if guard_pair is not None:
+                    array_elem_guard = (guard_pair[0], arr_origin[1])
+        target_type = self._required_target_type(target)
+        if (
+            list_elem_origin is not None
+            and cleanup_existing
+            and self._type_needs_cleanup(target_type)
+        ):
+            _store_to_list_elem_addr(
+                self,
+                list_elem_origin[0],
+                list_elem_origin[1],
+                addr,
+                val,
+                target_type,
+            )
+        elif (
+            array_elem_guard is not None
+            and cleanup_existing
+            and self._type_needs_cleanup(target_type)
+        ):
+            _store_to_guarded_array_elem_addr(
+                self,
+                array_elem_guard[0],
+                array_elem_guard[1],
+                addr,
+                val,
+                target_type,
+            )
+        else:
+            self._store_to_addr(
+                addr,
+                val,
+                target_type,
+                cleanup_existing=cleanup_existing,
+            )
         self._invalidate_match_narrowing_for_assignment_target(target, addr)
 
     @override

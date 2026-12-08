@@ -19,7 +19,10 @@ from cyc.hir.nodes import (
 )
 from cyc.hir.symbol_identity import FunctionCapability
 from cyc.mir.constructor_cleanup_state import ConstructorCleanupContext
-from cyc.mir.dynamic_cleanup import function_needs_dynamic_cleanup
+from cyc.mir.dynamic_cleanup import (
+    function_needs_dynamic_cleanup,
+    subscript_assigned_local_names,
+)
 from cyc.mir.eh import (
     DEFAULT_EH_PERSONALITY,
     MirCatchClause,
@@ -228,6 +231,8 @@ class FunctionDeclarationLoweringMixin:
                 dynamic_scope_marks=[],
                 dynamic_region_marks={},
                 dynamic_temp_region_depth=0,
+                subscript_assigned_names=subscript_assigned_local_names(func),
+                array_elem_guard_state={},
             )
         )
 
@@ -341,6 +346,8 @@ class FunctionDeclarationLoweringMixin:
                 dynamic_scope_marks=[],
                 dynamic_region_marks={},
                 dynamic_temp_region_depth=0,
+                subscript_assigned_names=subscript_assigned_local_names(func),
+                array_elem_guard_state={},
             )
         )
         self._append_capture_params(func)
