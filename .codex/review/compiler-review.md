@@ -1,5 +1,17 @@
 # Cy 编译器 Review 与例子工作记录
 
+## 2026-12-08 捕获作用域与动态绑定接入复核
+
+- 捕获判定沿引用 scope 父链到函数 scope 的隔离候选修复两个简单例子；再重扫特化函数后，
+  普通与泛型 callable union 的基线对照也恢复。但真实退出分支会复制当前 symbols 并将 parent
+  接到函数 scope 的 parent：基线返回 42 的程序在候选中因误捕获分支局部而出现 callable
+  thunk ABI 不兼容。复制的符号还可能是 global/nonlocal，不能把 scope 所属函数等同于所有
+  绑定声明的 owner。该候选未合入；证据见 `/private/tmp/cy-capture-scope-chain-report.md`。
+- 动态 `**` 的手写等价绑定程序在四种 TypeFlow gate、JIT/native、O0/O2 共 80 个配置
+  符合预期；它不验证原始调用 lowering。实际 `cy_dict_get_ref` 对缺键直接 abort，必须先
+  在同一快照证明键存在；多来源合并还须检查未知键之间的重复。接入图和限制见
+  `/private/tmp/cy-dynamic-kwargs-integration-map.md`。调用计划及异常 cleanup 未实现。
+
 ## 2026-12-08 展开顺序与捕获身份的独立对照
 
 - `use4(mark(1), *duo(), mark(3))` 按源码应记录 123，冻结基线记录 213；空 tuple
