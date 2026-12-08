@@ -1,5 +1,20 @@
 # TypeFlow 静态字典键身份与运行时一致性
 
+## 2026-12-08 有界写入事实与接口对照
+
+- 未知 key 的同类型并不证明同值；单 marker 汇总若把早期写移到后续删除之后，将把已
+  删除的值重新引入。真实“动态 str 写、删除确定键、动态 bool 写”对照中，旧实现
+  可精确得到 bool，隔离合并原型却变宽；不能合入。完整证据见
+  `/private/tmp/cy-dynamic-write-audit-report.md`。
+- 有界模型应同时保留槽的 must/may 存在、已知写覆盖位置及未知写可能匹配的值，join 与
+  循环加宽不得丢弃动态效果，也不能把删除前事件移到删除后。异常前缀与摘要回放须
+  消费同一因果模型。
+- 公共 `const_value` 的 tuple 兼容需要显式、不会丢失内部 typed identity 的接口边界；
+  tuple 子类试验出现非一致相等与底层访问泄漏，不能依赖它作透明兼容。
+- dict/set 的 hash-key 比较与 `items()` membership 的语言值比较并不总相同。已知
+  +0 键、用运行时计算出的 -0 查询时，key membership 为假但对应 item membership
+  为真；真实程序在 JIT/native O0/O2、四 gate 返回 10。
+
 状态：待设计和实现。不得将按已知碰撞枚举的隔离原型合入。
 
 ## 已复现问题

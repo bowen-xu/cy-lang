@@ -1,5 +1,22 @@
 # Cy 编译器 Review 与例子工作记录
 
+## 2026-12-08 哈希容器纵向实验与效果次序
+
+- typed key 隔离纵切片将真实 variant 字典的 TypeFlow 常量由错误的 52 改为 21；
+  set 字面量/add/remove 也有与运行时一致的定向结果。写入、删除、引用、摘要、动态
+  键、视图和公开 `const_value` 接口尚未统一，两个原型均未合入。
+- 单 marker 合并未知键写入虽使一例保留 str，但在“动态写 str、删除确定键、动态写
+  bool”后错误保留旧 str；原基线该对照为精确 bool。相同类型的未知键只能表达可能
+  相等，不能把不同时点的写移过删除或确定写。详见
+  `/private/tmp/cy-dynamic-write-audit-report.md`。
+- 公共 tuple 视图与内部 typed identity 不能靠 tuple 子类简单兼容：实验中 `==` 与
+  `!=` 对相同视图同时为真，而且裸 Python 等价不能区分 int/bool tag。需统一权威事实、
+  显式投影与缓存语义。`dict.items()` membership 使用值比较，与 hash-key 等价亦有
+  差异；正负零对照在 JIT/native O0/O2、四 gate 得到 10。
+- 参数复制效果审计补充了 `cref[list[ref[int64]]]` 经内部 ref 修改外部值及复制 hook
+  抛异常前修改全局的真实反例；前者 JIT 为 8、TypeFlow 断言 1，后者 JIT 为 3、
+  TypeFlow 断言 99。具体 gate 和后端范围见 `/private/tmp/cy-param-copy-alias-projection-audit.md`。
+
 ## 2026-12-08 TypeFlow 值参数与摘要投影
 
 - 普通 Cy 的 dict/list/class 值参数在函数体内修改副本时，运行时调用者原值保持不变；
