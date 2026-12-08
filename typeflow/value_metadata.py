@@ -15,9 +15,16 @@ __all__: list[str] = [
 ]
 
 
-UNKNOWN_CONST = object()
+class _ConstantSentinel(Enum):
+    """抽象域内部状态标记；复制或反序列化后仍保留身份。"""
 
-DELETED_CONST = object()
+    UNKNOWN = "unknown"
+    DELETED = "deleted"
+
+
+UNKNOWN_CONST = _ConstantSentinel.UNKNOWN
+
+DELETED_CONST = _ConstantSentinel.DELETED
 
 
 class TypeCertainty(str, Enum):
