@@ -358,7 +358,11 @@ class VariableLoweringMixin(FunctionLoweringHost):
                 )
             )
         with staged_owned_assignment(self, val, staged_type) as val:
-            if self._has_registered_cleanup_owner(decl.name):
+            uses_dynamic_slot = (
+                self._dynamic_cleanup_stack is not None
+                and alloc.name in self._dynamic_slot_vars
+            )
+            if self._has_registered_cleanup_owner(decl.name) and not uses_dynamic_slot:
                 retired = replace_throwing_owned_value(self, alloc, val, staged_type)
             if retired is None and not decl.is_variant_union_initial_write:
                 target_initialized_flag = self._emit_registered_cleanup_before_store(

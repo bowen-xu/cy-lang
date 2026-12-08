@@ -23,6 +23,7 @@ from cyc.hir.nodes import (
     HirVariantType,
     HirWhile,
 )
+from cyc.mir.cleanup_contract import CleanupLoweringContext
 from cyc.mir.control_flow_static_conditions import (
     ControlFlowStaticConditionHost,
     predeclared_variant_union_decls,
@@ -978,12 +979,19 @@ class ControlFlowLoweringMixin(MatchLoweringMixin):
         isolated: bool = False,
     ) -> None:
         incoming_bindings = dict(self._var_map) if isolated else None
-        self._enter_scope()
+        cleanup_host = cast(CleanupLoweringContext, cast(object, self))
+        use_branch_scope = (
+            isolated
+            or cleanup_host._dynamic_cleanup_stack is None  # pyright: ignore[reportPrivateUsage]  # 窄动态清理宿主契约
+        )
+        if use_branch_scope:
+            self._enter_scope()
         for s in body:
             self._lower_stmt(s)
             if self._current_block.terminator is not None:
                 break
-        self._leave_scope()
+        if use_branch_scope:
+            self._leave_scope()
         if incoming_bindings is not None:
             self._var_map.clear()
             self._var_map.update(incoming_bindings)
@@ -1261,7 +1269,12 @@ class ControlFlowLoweringMixin(MatchLoweringMixin):
         )
 
         self._current_block = cond_block
-        cond_val, _ = self._lower_expr(stmt.cond)
+        cleanup_host = cast(CleanupLoweringContext, cast(object, self))
+        if cleanup_host._dynamic_cleanup_stack is not None:  # pyright: ignore[reportPrivateUsage]  # 窄动态清理宿主契约
+            with cleanup_host._dynamic_temp_allocation_region():  # pyright: ignore[reportPrivateUsage]  # 窄动态清理宿主契约
+                cond_val, _ = self._lower_expr(stmt.cond)
+        else:
+            cond_val, _ = self._lower_expr(stmt.cond)
         cond_i1 = self._ensure_i1(cond_val)
         self._current_block.terminator = MirInstr(
             opcode=Opcode.BR_COND,
@@ -1300,7 +1313,12 @@ class ControlFlowLoweringMixin(MatchLoweringMixin):
         )
 
         self._current_block = cond_block
-        self._lower_static_condition_effects(stmt.cond)
+        cleanup_host = cast(CleanupLoweringContext, cast(object, self))
+        if cleanup_host._dynamic_cleanup_stack is not None:  # pyright: ignore[reportPrivateUsage]  # 窄动态清理宿主契约
+            with cleanup_host._dynamic_temp_allocation_region():  # pyright: ignore[reportPrivateUsage]  # 窄动态清理宿主契约
+                self._lower_static_condition_effects(stmt.cond)
+        else:
+            self._lower_static_condition_effects(stmt.cond)
         if self._current_block.terminator is None:
             self._current_block.terminator = MirInstr(
                 opcode=Opcode.BR,

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from contextlib import AbstractContextManager
 from typing import TYPE_CHECKING, Protocol, cast, overload
 
 from cyc.hir.exception_effects import ExceptionEffectSummary
@@ -614,6 +615,87 @@ if TYPE_CHECKING:
         ) -> None:
             """仅在 guard 为真时发出 class destructor。"""
 
+            raise NotImplementedError
+
+        @property
+        def _dynamic_cleanup_stack(self) -> MirVar | None:
+            raise NotImplementedError
+
+        @_dynamic_cleanup_stack.setter
+        def _dynamic_cleanup_stack(self, _value: MirVar | None) -> None:
+            raise NotImplementedError
+
+        @property
+        def _dynamic_slot_vars(self) -> dict[str, MirVar]:
+            raise NotImplementedError
+
+        @property
+        def _dynamic_scope_marks(self) -> list[MirVar]:
+            raise NotImplementedError
+
+        @property
+        def _dynamic_region_marks(self) -> dict[str, MirVar]:
+            raise NotImplementedError
+
+        @property
+        def _dynamic_temp_region_depth(self) -> int:
+            raise NotImplementedError
+
+        @_dynamic_temp_region_depth.setter
+        def _dynamic_temp_region_depth(self, _value: int) -> None:
+            raise NotImplementedError
+
+        @property
+        def _loop_stack(self) -> list[CleanupLoopInfo]:
+            raise NotImplementedError
+
+        def _constructor_cleanup_has_initialized_fields(self) -> bool:
+            raise NotImplementedError
+
+        def _init_dynamic_cleanup_stack(self) -> None:
+            raise NotImplementedError
+
+        def _dynamic_temp_allocation_region(self) -> AbstractContextManager[None]:
+            raise NotImplementedError
+
+        def _dynamic_slot_var_for_alloc(self, _alloc: MirVar) -> MirVar:
+            raise NotImplementedError
+
+        def _emit_dynamic_cleanup_mark(self) -> MirVar:
+            raise NotImplementedError
+
+        def _emit_dynamic_cleanup_push(
+            self,
+            *,
+            ptr_var: MirVar,
+            kind: CleanupKind,
+            hir_type: HirType | None,
+            class_name: str | None = None,
+            owns_heap: bool = False,
+            slot_var: MirVar | None = None,
+        ) -> MirVar | None:
+            raise NotImplementedError
+
+        def _emit_dynamic_cleanup_deactivate_for_alloc(self, _alloc: MirVar) -> None:
+            raise NotImplementedError
+
+        def _emit_dynamic_cleanup_destroy_slot(
+            self,
+            _slot_var: MirVar,
+            *,
+            active_unwind: bool = False,
+        ) -> None:
+            raise NotImplementedError
+
+        def _emit_dynamic_cleanup_drain(
+            self,
+            *,
+            mark: MirVar | None,
+            active_unwind: bool,
+        ) -> None:
+            raise NotImplementedError
+
+        def _build_heap_temp_ctor_rollback_landing(self, _temp_ptr: MirVar) -> str:
             raise NotImplementedError
 
 else:

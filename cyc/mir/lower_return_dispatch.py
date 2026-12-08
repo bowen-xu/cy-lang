@@ -152,7 +152,11 @@ class ReturnDispatchLoweringOrchestrator:
         if isinstance(return_type, (HirRefType, HirCrefType, HirVrefType)):
             return None
         return_class_name = host._class_name_from_type(host._canonical_type(return_type))
-        if return_class_name is None or value.type_hint != return_class_name:
+        if (
+            return_class_name is None
+            or value.type_hint != return_class_name
+            or not host._class_fields_have_cleanup_effect(return_class_name)
+        ):
             return None
         if not host._cleanup_vars:
             return None

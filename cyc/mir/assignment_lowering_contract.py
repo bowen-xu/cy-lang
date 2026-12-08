@@ -34,6 +34,7 @@ from cyc.hir.nodes import (
 from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.cleanup_models import (
     ArrayCleanupPayload,
+    CleanupKind,
     ContainerFreePayload,
     TupleCleanupPayload,
     VariantCleanupPayload,
@@ -513,6 +514,26 @@ if TYPE_CHECKING:
             self, addr: MirVar, array_type: HirArrayType
         ) -> None: ...
         def _owned_cleanup_may_unwind(self, typ: HirType) -> bool: ...
+        @property
+        def _dynamic_cleanup_stack(self) -> MirVar | None: ...
+        def _class_has_cleanup_effect(
+            self, class_name: str, visiting: set[str] | None = None
+        ) -> bool: ...
+        def _dynamic_slot_var_for_alloc(self, alloc: MirVar) -> MirVar: ...
+        def _emit_dynamic_cleanup_destroy_slot(
+            self, slot_var: MirVar, *, active_unwind: bool = False
+        ) -> None: ...
+        def _emit_dynamic_cleanup_push(
+            self,
+            *,
+            ptr_var: MirVar,
+            kind: CleanupKind,
+            hir_type: HirType | None,
+            class_name: str | None = None,
+            owns_heap: bool = False,
+            slot_var: MirVar | None = None,
+        ) -> MirVar | None: ...
+        def _emit_dynamic_cleanup_deactivate_for_alloc(self, alloc: MirVar) -> None: ...
         def _emit_aggregate_destructor_for_addr(
             self,
             allocation: MirVar,

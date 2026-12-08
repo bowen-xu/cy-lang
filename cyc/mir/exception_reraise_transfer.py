@@ -342,7 +342,20 @@ class ExceptionReraiseTransferMixin:
         start = self._active_zero_cost_cleanup_start(start)
         previous_propagating = self.set_propagating_exception_cleanup(True)
         try:
-            self._emit_cleanup_range(start, len(self._cleanup_vars))
+            if self._dynamic_cleanup_stack is not None:
+                active_label = self._active_zero_cost_unwind_label()
+                dynamic_mark = (
+                    self._dynamic_region_marks.get(active_label)
+                    if active_label is not None
+                    else None
+                )
+                if dynamic_mark is None and self._dynamic_scope_marks:
+                    dynamic_mark = self._dynamic_scope_marks[-1]
+                self._emit_dynamic_cleanup_drain(
+                    mark=dynamic_mark, active_unwind=True
+                )
+            else:
+                self._emit_cleanup_range(start, len(self._cleanup_vars))
         finally:
             _ = self.set_propagating_exception_cleanup(previous_propagating)
         previous = self._current_block.cleanup_emitted_start

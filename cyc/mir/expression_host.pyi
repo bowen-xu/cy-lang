@@ -1,6 +1,7 @@
 """声明 expression fragments 消费的静态宿主能力。"""
 
 from collections.abc import Mapping, Sequence
+from contextlib import AbstractContextManager
 from typing import Protocol, overload
 
 from cyc.grounding.grounded import GroundedFunction
@@ -31,7 +32,7 @@ from cyc.hir.nodes import (
     HirVariantType,
 )
 from cyc.mir.callable_storage_abi import CallableStorageAbi
-from cyc.mir.cleanup_contract import CleanupEntry
+from cyc.mir.cleanup_contract import CleanupEntry, CleanupKind
 from cyc.mir.exception_abi import ExceptionObjectSlots
 from cyc.mir.expression_contract import ExpressionLoweringResult
 from cyc.mir.expression_helper_contract import CallableStorageMetadata
@@ -348,6 +349,27 @@ class ExpressionLoweringContext(Protocol):
     def _list_value_matches_elem_list_callable_abi(
         self, _value: MirVar, _value_type: HirType | None
     ) -> bool: ...
+    @property
+    def _dynamic_cleanup_stack(self) -> MirVar | None: ...
+    @property
+    def _dynamic_temp_region_depth(self) -> int: ...
+    def _dynamic_temp_allocation_region(self) -> AbstractContextManager[None]: ...
+    def _class_has_cleanup_effect(
+        self, class_name: str, visiting: set[str] | None = None
+    ) -> bool: ...
+    def _dynamic_slot_var_for_alloc(self, alloc: MirVar) -> MirVar: ...
+    def _emit_dynamic_cleanup_push(
+        self,
+        *,
+        ptr_var: MirVar,
+        kind: CleanupKind,
+        hir_type: HirType | None,
+        class_name: str | None = None,
+        owns_heap: bool = False,
+        slot_var: MirVar | None = None,
+    ) -> MirVar | None: ...
+    def _build_heap_temp_ctor_rollback_landing(self, temp_ptr: MirVar) -> str: ...
+    def _uses_zero_cost_exceptions(self) -> bool: ...
     def _apply_class_field_callable_storage_metadata(
         self,
         target: MirVar,

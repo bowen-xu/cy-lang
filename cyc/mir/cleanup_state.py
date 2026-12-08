@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from cyc.mir.cleanup_contract import CleanupEntry, CleanupRangeContext
+from cyc.mir.ir import MirVar
 
 __all__: list[str] = ["MirCleanupLoweringState"]
 
@@ -25,6 +26,11 @@ class MirCleanupLoweringState:
     emitting_zero_cost_landing: bool = False
     propagating_exception_cleanup: bool = False
     field_cleanup_unwind_label: str | None = None
+    dynamic_cleanup_stack: MirVar | None = None
+    dynamic_slot_vars: dict[str, MirVar] = field(default_factory=dict)
+    dynamic_scope_marks: list[MirVar] = field(default_factory=list)
+    dynamic_region_marks: dict[str, MirVar] = field(default_factory=dict)
+    dynamic_temp_region_depth: int = 0
 
     @classmethod
     def create(cls) -> MirCleanupLoweringState:

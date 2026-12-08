@@ -283,12 +283,16 @@ class ExpressionBinaryAndOperatorCallLoweringMixin(
         )
         self._set_current_block(right_block)
         cleanup_count = len(self._cleanup_vars)
-        right, _ = self._lower_expr(expr.right)
-        if self._cleanup_range_has_effect(cleanup_count, len(self._cleanup_vars)):
-            raise NotImplementedError(
-                "short-circuit operand with scope-owned temporaries requires "
-                + "conditional lifetime tracking"
-            )
+        if self._dynamic_cleanup_stack is not None:
+            with self._dynamic_temp_allocation_region():
+                right, _ = self._lower_expr(expr.right)
+        else:
+            right, _ = self._lower_expr(expr.right)
+            if self._cleanup_range_has_effect(cleanup_count, len(self._cleanup_vars)):
+                raise NotImplementedError(
+                    "short-circuit operand with scope-owned temporaries requires "
+                    + "conditional lifetime tracking"
+                )
         right_condition = self._ensure_i1(right)
         self._current_block.instructions.append(
             MirInstr(

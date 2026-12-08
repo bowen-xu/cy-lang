@@ -29,6 +29,45 @@ from cyc.mir.ir import MirFunction, MirVar
 __all__: list[str] = ["CleanupOwnershipRegistrationLoweringMixin"]
 
 
+def _register_dynamic_owned_entry(
+    host: FunctionLoweringHost,
+    kind: Literal[
+        "list",
+        "dict",
+        "set",
+        "array",
+        "variant",
+        "tuple",
+        "callable",
+        "iterator",
+        "dict_view",
+        "type_object_owned_result",
+    ],
+    name: str,
+    value_type: HirType | None,
+    *,
+    initialized: bool = True,
+) -> bool:
+    """若当前函数启用动态 cleanup stack，则将局部槽登记到动态栈。"""
+
+    if host._dynamic_cleanup_stack is None:
+        return False
+    allocation = host._alloc_for_name(name)
+    if allocation is None:
+        return False
+    slot_var = host._dynamic_slot_var_for_alloc(allocation)
+    if initialized:
+        host._emit_dynamic_cleanup_push(
+            ptr_var=allocation,
+            kind=kind,
+            hir_type=value_type,
+            owns_heap=False,
+            slot_var=slot_var,
+        )
+    host._cleanup_vars.append(CleanupEntry(kind, name, value_type))
+    return True
+
+
 def _register_guarded_aggregate_cleanup(
     host: FunctionLoweringHost,
     kind: Literal["tuple", "array", "variant"],
@@ -38,6 +77,10 @@ def _register_guarded_aggregate_cleanup(
     initialized: bool = True,
 ) -> None:
     """登记聚合，并在入口初始化其跨异常路径的运行时所有权标记。"""
+    if _register_dynamic_owned_entry(
+        host, kind, name, value_type, initialized=initialized
+    ):
+        return
     flag = host._new_cleanup_owner_flag(name, initialized=initialized)
     host._cleanup_vars.append(
         CleanupEntry(kind, name, AggregateCleanupMetadata(value_type, flag))
@@ -102,10 +145,14 @@ class CleanupOwnershipRegistrationLoweringMixin:
     ) -> None:
         canonical_type = self._canonical_type(value_type)
         if isinstance(canonical_type, HirListType):
-            self._cleanup_vars.append(CleanupEntry("list", name, canonical_type))
+            if not _register_dynamic_owned_entry(self, "list", name, canonical_type):
+                self._cleanup_vars.append(CleanupEntry("list", name, canonical_type))
         elif isinstance(canonical_type, HirDictType):
-            self._cleanup_vars.append(CleanupEntry("dict", name, canonical_type))
-        elif isinstance(canonical_type, HirSetType):
+            if not _register_dynamic_owned_entry(self, "dict", name, canonical_type):
+                self._cleanup_vars.append(CleanupEntry("dict", name, canonical_type))
+        elif isinstance(canonical_type, HirSetType) and not _register_dynamic_owned_entry(
+            self, "set", name, canonical_type
+        ):
             self._cleanup_vars.append(CleanupEntry("set", name, canonical_type))
 
     def _register_owned_array(
@@ -119,7 +166,7 @@ class CleanupOwnershipRegistrationLoweringMixin:
         ):
             if self._owned_cleanup_may_unwind(canonical_type):
                 _register_guarded_aggregate_cleanup(self, "array", name, canonical_type)
-            else:
+            elif not _register_dynamic_owned_entry(self, "array", name, canonical_type):
                 self._cleanup_vars.append(CleanupEntry("array", name, canonical_type))
 
     def _register_owned_variant(
@@ -137,7 +184,9 @@ class CleanupOwnershipRegistrationLoweringMixin:
                 _register_guarded_aggregate_cleanup(
                     self, "variant", name, canonical_type, initialized=initialized
                 )
-            else:
+            elif not _register_dynamic_owned_entry(
+                self, "variant", name, canonical_type, initialized=initialized
+            ):
                 self._cleanup_vars.append(CleanupEntry("variant", name, canonical_type))
 
     def _register_owned_tuple(
@@ -151,7 +200,7 @@ class CleanupOwnershipRegistrationLoweringMixin:
         ):
             if self._owned_cleanup_may_unwind(canonical_type):
                 _register_guarded_aggregate_cleanup(self, "tuple", name, canonical_type)
-            else:
+            elif not _register_dynamic_owned_entry(self, "tuple", name, canonical_type):
                 self._cleanup_vars.append(CleanupEntry("tuple", name, canonical_type))
 
     def _register_owned_callable(
@@ -160,7 +209,9 @@ class CleanupOwnershipRegistrationLoweringMixin:
         value_type: HirType | None,
     ) -> None:
         canonical_type = self._canonical_type(value_type)
-        if isinstance(canonical_type, HirFuncType):
+        if isinstance(canonical_type, HirFuncType) and not _register_dynamic_owned_entry(
+            self, "callable", name, canonical_type
+        ):
             self._cleanup_vars.append(CleanupEntry("callable", name, canonical_type))
 
     def _register_owned_iterator(
@@ -171,6 +222,11 @@ class CleanupOwnershipRegistrationLoweringMixin:
             self._is_list_iterator_type(canonical_type)  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment 通过窄 host contract 调用共享 lowering 能力
             or self._is_hash_iterator_type(canonical_type)  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment 通过窄 host contract 调用共享 lowering 能力
             or self._is_dict_view_iterator_type(canonical_type)  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment 通过窄 host contract 调用共享 lowering 能力
+        ) and not _register_dynamic_owned_entry(
+            cast(FunctionLoweringHost, cast(object, self)),
+            "iterator",
+            name,
+            canonical_type,
         ):
             self._cleanup_vars.append(CleanupEntry("iterator", name, canonical_type))  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment 通过窄 host contract 调用共享 lowering 能力
 
@@ -178,7 +234,12 @@ class CleanupOwnershipRegistrationLoweringMixin:
         self: CleanupLoweringContext, name: str, value_type: HirType | None
     ) -> None:
         canonical_type = self._canonical_type(value_type)  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment 通过窄 host contract 调用共享 lowering 能力
-        if self._is_dict_view_type(canonical_type):  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment 通过窄 host contract 调用共享 lowering 能力
+        if self._is_dict_view_type(canonical_type) and not _register_dynamic_owned_entry(  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment 通过窄 host contract 调用共享 lowering 能力
+            cast(FunctionLoweringHost, cast(object, self)),
+            "dict_view",
+            name,
+            canonical_type,
+        ):
             self._cleanup_vars.append(CleanupEntry("dict_view", name, canonical_type))  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment 通过窄 host contract 调用共享 lowering 能力
 
     def _register_owned_type_object_result(
@@ -186,7 +247,12 @@ class CleanupOwnershipRegistrationLoweringMixin:
         name: str,
         value_type: HirType | None,
     ) -> None:
-        if self._is_type_object_owned_result_type(value_type):  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment 通过窄 host contract 调用共享 lowering 能力
+        if self._is_type_object_owned_result_type(value_type) and not _register_dynamic_owned_entry(  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment 通过窄 host contract 调用共享 lowering 能力
+            cast(FunctionLoweringHost, cast(object, self)),
+            "type_object_owned_result",
+            name,
+            None,
+        ):
             self._cleanup_vars.append(  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment 通过窄 host contract 调用共享 lowering 能力
                 CleanupEntry("type_object_owned_result", name, None)
             )

@@ -13,11 +13,13 @@ from cyc.mir.cleanup_ownership_registration import (
     CleanupOwnershipRegistrationLoweringMixin,
 )
 from cyc.mir.cleanup_scope_stack import CleanupScopeStackLoweringMixin
+from cyc.mir.dynamic_cleanup_lowering import DynamicCleanupLoweringMixin
 
 __all__: list[str] = ["CleanupLoweringMixin"]
 
 
 class CleanupLoweringMixin(
+    DynamicCleanupLoweringMixin,
     CleanupScopeStackLoweringMixin,
     CleanupClassDestructorLoweringMixin,
     CleanupOwnedValueDestructorLoweringMixin,

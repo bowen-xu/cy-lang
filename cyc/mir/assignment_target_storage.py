@@ -80,26 +80,40 @@ class AssignmentTargetStorageMixin(_AssignmentTargetStorageHostBase, ABC):
         ctor = self._resolved_constructor_for_call(stmt.value)
         ctor_args = self._lower_constructor_arg_exprs(ctor, stmt.value)
         target_initialized_flag: MirVar | None = None
+        dynamic_slot_var: MirVar | None = None
         if is_constructor_field_initializer or self._is_constructor_self_field_assign(
             stmt
         ):
             self._emit_constructor_self_field_overwrite_cleanup_if_needed(stmt)
         else:
-            if isinstance(stmt.target, HirNameRef):
-                target_initialized_flag = self._guard_class_cleanup_for_name(
-                    stmt.target.name
-                )
-            if isinstance(stmt.target, HirNameRef) and target_initialized_flag is not None:
-                self._emit_guarded_class_destructor(
-                    stmt.target.name, ctor_class.name, target_initialized_flag
+            if (
+                isinstance(stmt.target, HirNameRef)
+                and self._dynamic_cleanup_stack is not None
+                and self._class_has_cleanup_effect(ctor_class.name)
+            ):
+                dynamic_slot_var = self._dynamic_slot_var_for_alloc(target_addr)
+                self._emit_dynamic_cleanup_destroy_slot(
+                    dynamic_slot_var, active_unwind=False
                 )
             else:
-                self._emit_destructor_for_address(
-                    target_addr,
-                    target_type
-                    if target_type_hint is not None
-                    else self._required_target_type(stmt.target),
-                )
+                if isinstance(stmt.target, HirNameRef):
+                    target_initialized_flag = self._guard_class_cleanup_for_name(
+                        stmt.target.name
+                    )
+                if (
+                    isinstance(stmt.target, HirNameRef)
+                    and target_initialized_flag is not None
+                ):
+                    self._emit_guarded_class_destructor(
+                        stmt.target.name, ctor_class.name, target_initialized_flag
+                    )
+                else:
+                    self._emit_destructor_for_address(
+                        target_addr,
+                        target_type
+                        if target_type_hint is not None
+                        else self._required_target_type(stmt.target),
+                    )
 
         self._emit_constructor_call(
             class_name=ctor_class.name,
@@ -107,6 +121,15 @@ class AssignmentTargetStorageMixin(_AssignmentTargetStorageHostBase, ABC):
             ctor=ctor,
             args=ctor_args,
         )
+        if dynamic_slot_var is not None and self._current_block.terminator is None:
+            self._emit_dynamic_cleanup_push(
+                ptr_var=target_addr,
+                kind="class",
+                hir_type=target_type,
+                class_name=ctor_class.name,
+                owns_heap=False,
+                slot_var=dynamic_slot_var,
+            )
         self._store_class_cleanup_initialized_flag(target_initialized_flag, True)
         self._mark_constructor_self_field_runtime_initialized(stmt)
         return True

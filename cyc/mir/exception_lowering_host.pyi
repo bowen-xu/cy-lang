@@ -589,12 +589,23 @@ class ExceptionLoweringHost(FunctionLoweringHost, Protocol):
         cleanup_vars: list[CleanupEntry],
         *,
         cleanup_start: int = 0,
+        dynamic_mark: MirVar | None = None,
     ) -> None: ...
     def _emit_zero_cost_finally_override_exception_cleanup(self) -> None: ...
     def _emit_zero_cost_finally_pending_exception_sequence(
         self, landing_pad: MirLandingPad
     ) -> MirCatchLandingSequence: ...
     def _enter_scope(self) -> None: ...
+    @property
+    def _dynamic_scope_marks(self) -> list[MirVar]: ...
+    @property
+    def _dynamic_region_marks(self) -> dict[str, MirVar]: ...
+    def _emit_dynamic_cleanup_drain(
+        self,
+        *,
+        mark: MirVar | None,
+        active_unwind: bool,
+    ) -> None: ...
     def _except_binding_record_view_alias_info(
         self,
         name: str,

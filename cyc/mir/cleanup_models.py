@@ -91,6 +91,7 @@ CleanupLoopInfo = TypedDict(
         "continue": str,
         "cleanup_start": int,
         "break_emitted": bool,
+        "dynamic_mark": NotRequired[MirVar | None],
     },
 )
 

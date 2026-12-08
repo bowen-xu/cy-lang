@@ -135,6 +135,7 @@ class AggregateReturnLoweringOrchestrator:
         # 2. 确认路径仍返回后，再转移直接返回临时 class 的所有权，并清理其余局部值。
         if moved_class_temp is not None:
             moved_class_temp.mark_cleanup_ownership_moved("class")
+            host._emit_dynamic_cleanup_deactivate_for_alloc(moved_class_temp)
         host._emit_active_zero_cost_end_catch()
         host._emit_active_caught_exception_payload_cleanup()
         host._emit_function_exit_cleanups()

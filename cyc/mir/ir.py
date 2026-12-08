@@ -171,6 +171,13 @@ class Opcode(Enum):
     TUPLE_COPY = auto()
     TUPLE_DESTROY = auto()
     CLASS_COPY = auto()
+    # Dynamic runtime cleanup stack & heap-backed temporary storage
+    CLEANUP_STACK_INIT = auto()
+    CLEANUP_STACK_MARK = auto()
+    CLEANUP_STACK_PUSH = auto()
+    CLEANUP_STACK_DEACTIVATE = auto()
+    HEAP_ALLOC_TEMP = auto()
+    HEAP_DEALLOC_TEMP = auto()
     # Dynamic vref dispatch
     VREF_CONSTRUCT = auto()
     VREF_CALL = auto()

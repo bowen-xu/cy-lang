@@ -19,6 +19,7 @@ from cyc.hir.nodes import (
 )
 from cyc.hir.symbol_identity import FunctionCapability
 from cyc.mir.constructor_cleanup_state import ConstructorCleanupContext
+from cyc.mir.dynamic_cleanup import function_needs_dynamic_cleanup
 from cyc.mir.eh import (
     DEFAULT_EH_PERSONALITY,
     MirCatchClause,
@@ -222,6 +223,11 @@ class FunctionDeclarationLoweringMixin:
                 current_hir_function=func,
                 match_narrowing_stack=[],
                 zero_cost_regions=[],
+                dynamic_cleanup_stack=None,
+                dynamic_slot_vars={},
+                dynamic_scope_marks=[],
+                dynamic_region_marks={},
+                dynamic_temp_region_depth=0,
             )
         )
 
@@ -232,6 +238,8 @@ class FunctionDeclarationLoweringMixin:
             user_params = func.params
         pending_params = self._append_user_param_vars(user_params)
         self._setup_function_exception_state(mf)
+        if function_needs_dynamic_cleanup(func):
+            self._init_dynamic_cleanup_stack()
         self._materialize_param_slots(pending_params)
         self._preallocate_implicit_destructure_locals(func)
 
@@ -328,12 +336,19 @@ class FunctionDeclarationLoweringMixin:
                 match_narrowing_stack=[],
                 zero_cost_regions=[],
                 grounding=function_grounding,
+                dynamic_cleanup_stack=None,
+                dynamic_slot_vars={},
+                dynamic_scope_marks=[],
+                dynamic_region_marks={},
+                dynamic_temp_region_depth=0,
             )
         )
         self._append_capture_params(func)
 
         pending_params = self._append_user_param_vars(func.params)
         self._setup_function_exception_state(mf)
+        if function_needs_dynamic_cleanup(func):
+            self._init_dynamic_cleanup_stack()
         self._materialize_param_slots(pending_params)
         self._preallocate_implicit_destructure_locals(func)
 

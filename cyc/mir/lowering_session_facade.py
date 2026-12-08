@@ -772,6 +772,46 @@ class MirLoweringSessionFacade:
     def _scope_stack(self, value: list[int]) -> None:
         self._cleanup_state.scope_stack = value
 
+    @property
+    def _dynamic_cleanup_stack(self) -> MirVar | None:
+        return self._cleanup_state.dynamic_cleanup_stack
+
+    @_dynamic_cleanup_stack.setter
+    def _dynamic_cleanup_stack(self, value: MirVar | None) -> None:
+        self._cleanup_state.dynamic_cleanup_stack = value
+
+    @property
+    def _dynamic_slot_vars(self) -> dict[str, MirVar]:
+        return self._cleanup_state.dynamic_slot_vars
+
+    @_dynamic_slot_vars.setter
+    def _dynamic_slot_vars(self, value: dict[str, MirVar]) -> None:
+        self._cleanup_state.dynamic_slot_vars = value
+
+    @property
+    def _dynamic_scope_marks(self) -> list[MirVar]:
+        return self._cleanup_state.dynamic_scope_marks
+
+    @_dynamic_scope_marks.setter
+    def _dynamic_scope_marks(self, value: list[MirVar]) -> None:
+        self._cleanup_state.dynamic_scope_marks = value
+
+    @property
+    def _dynamic_region_marks(self) -> dict[str, MirVar]:
+        return self._cleanup_state.dynamic_region_marks
+
+    @_dynamic_region_marks.setter
+    def _dynamic_region_marks(self, value: dict[str, MirVar]) -> None:
+        self._cleanup_state.dynamic_region_marks = value
+
+    @property
+    def _dynamic_temp_region_depth(self) -> int:
+        return self._cleanup_state.dynamic_temp_region_depth
+
+    @_dynamic_temp_region_depth.setter
+    def _dynamic_temp_region_depth(self, value: int) -> None:
+        self._cleanup_state.dynamic_temp_region_depth = value
+
     def _set_current_block(self, block: MirBasicBlock) -> None:
         """Switch the active block through the controlled session boundary."""
 
@@ -792,6 +832,11 @@ class MirLoweringSessionFacade:
             match_narrowing_stack=self._match_narrowing_stack,
             zero_cost_regions=self._zero_cost_eh_region_stack,
             grounding=self._grounding,
+            dynamic_cleanup_stack=self._dynamic_cleanup_stack,
+            dynamic_slot_vars=self._dynamic_slot_vars,
+            dynamic_scope_marks=self._dynamic_scope_marks,
+            dynamic_region_marks=self._dynamic_region_marks,
+            dynamic_temp_region_depth=self._dynamic_temp_region_depth,
         )
 
     def apply_function_execution_state(self, state: FunctionExecutionState) -> None:
@@ -808,6 +853,11 @@ class MirLoweringSessionFacade:
         self._match_narrowing_stack = state.match_narrowing_stack
         self._zero_cost_eh_region_stack = state.zero_cost_regions
         self._grounding = state.grounding
+        self._dynamic_cleanup_stack = state.dynamic_cleanup_stack
+        self._dynamic_slot_vars = state.dynamic_slot_vars
+        self._dynamic_scope_marks = state.dynamic_scope_marks
+        self._dynamic_region_marks = state.dynamic_region_marks
+        self._dynamic_temp_region_depth = state.dynamic_temp_region_depth
 
     def set_probe_function_state(
         self,

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from cyc.grounding.grounding_space import GroundingSpace, grounding_for_module
 from cyc.hir.exception_effects import ExceptionEffectSummary
@@ -153,6 +153,11 @@ class FunctionExecutionState:
     match_narrowing_stack: list[dict[str, MirVar | None]]
     zero_cost_regions: list[MirEHRegion]
     grounding: GroundingSpace
+    dynamic_cleanup_stack: MirVar | None = None
+    dynamic_slot_vars: dict[str, MirVar] = field(default_factory=dict)
+    dynamic_scope_marks: list[MirVar] = field(default_factory=list)
+    dynamic_region_marks: dict[str, MirVar] = field(default_factory=dict)
+    dynamic_temp_region_depth: int = 0
 
 
 @dataclass(slots=True)

@@ -28,6 +28,7 @@ from cyc.codegen.container_cleanup_unwind_mode import (
     ContainerCleanupUnwindModeMixin,
 )
 from cyc.codegen.container_slice_cleanup import ContainerSliceCleanupCodegenMixin
+from cyc.codegen.dynamic_cleanup_codegen import DynamicCleanupCodegenMixin
 
 if TYPE_CHECKING:
     class _ContainerCleanupHostBase:
@@ -47,6 +48,7 @@ class ContainerCleanupCodegenMixin(  # pyright: ignore[reportImplicitAbstractCla
     ContainerCleanupContainerDestructorsMixin,
     ContainerCleanupOwnedDestructorsMixin,
     ClassValueCopyCodegenMixin,
+    DynamicCleanupCodegenMixin,
     ContainerCleanupUnwindModeMixin,
     _ContainerCleanupHostBase,
     ContainerSliceCleanupCodegenMixin,

@@ -133,6 +133,48 @@ class CallExpressionLoweringMixin(
         ctor_class = self._constructor_class_for_call(expr)
         if ctor_class is not None:
             class_name = ctor_class.name
+            ctor = self._resolved_constructor_for_call(expr)
+            if (
+                self._dynamic_cleanup_stack is not None
+                and self._dynamic_temp_region_depth > 0
+                and self._class_has_cleanup_effect(class_name)
+                and expr.resolved_type is not None
+            ):
+                # 循环条件或短路右侧的临时对象可能被重复或条件求值：先求值实参，
+                # 再堆分配原始存储并带失败释放回滚地执行构造，仅构造成功后压入动态栈。
+                ctor_args = self._lower_constructor_arg_exprs(ctor, expr)
+                struct_var = self._current_func.new_var(f"{class_name}_heap_ctor")
+                struct_var.type = expr.resolved_type
+                struct_var.type_hint = class_name
+                self._current_block.instructions.append(
+                    MirInstr(
+                        opcode=Opcode.HEAP_ALLOC_TEMP,
+                        dest=struct_var,
+                        rhs=MirOperand(kind="const", value=expr.resolved_type),
+                    )
+                )
+                rollback_label = (
+                    self._build_heap_temp_ctor_rollback_landing(struct_var)
+                    if self._uses_zero_cost_exceptions()
+                    else None
+                )
+                self._emit_constructor_call(
+                    class_name=class_name,
+                    self_var=struct_var,
+                    ctor=ctor,
+                    args=ctor_args,
+                    unwind_label=rollback_label,
+                )
+                if self._current_block.terminator is None:
+                    self._emit_dynamic_cleanup_push(
+                        ptr_var=struct_var,
+                        kind="class",
+                        hir_type=expr.resolved_type,
+                        class_name=class_name,
+                        owns_heap=True,
+                        slot_var=None,
+                    )
+                return struct_var, None
             struct_var = self._current_func.new_var(f"{class_name}_ctor")
             struct_var.type = expr.resolved_type
             struct_var.type_hint = class_name
@@ -142,7 +184,6 @@ class CallExpressionLoweringMixin(
                     dest=struct_var,
                 )
             )
-            ctor = self._resolved_constructor_for_call(expr)
             self._emit_constructor_call(
                 class_name=class_name,
                 self_var=struct_var,
@@ -150,6 +191,19 @@ class CallExpressionLoweringMixin(
                 args=self._lower_constructor_arg_exprs(ctor, expr),
             )
             if self._current_block.terminator is None:
+                if (
+                    self._dynamic_cleanup_stack is not None
+                    and self._class_has_cleanup_effect(class_name)
+                ):
+                    slot_var = self._dynamic_slot_var_for_alloc(struct_var)
+                    self._emit_dynamic_cleanup_push(
+                        ptr_var=struct_var,
+                        kind="class",
+                        hir_type=expr.resolved_type,
+                        class_name=class_name,
+                        owns_heap=False,
+                        slot_var=slot_var,
+                    )
                 self._cleanup_vars.append(
                     CleanupEntry("class", struct_var.name, class_name)
                 )

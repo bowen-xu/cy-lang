@@ -75,6 +75,7 @@ class ExceptionRaiseDispatchMixin:
                 active_unwind_label is None
                 and self._should_use_zero_cost_builtin_cold_throw_helper(stmt)
                 and not self._cleanup_vars
+                and self._dynamic_cleanup_stack is None
                 and not self._constructor_cleanup_has_initialized_fields()
             )
             if can_use_cold_helper:
@@ -193,6 +194,7 @@ class ExceptionRaiseDispatchMixin:
         if (
             not force
             and not self._cleanup_vars
+            and self._dynamic_cleanup_stack is None
             and not self._constructor_cleanup_has_initialized_fields()
         ):
             return None
@@ -208,7 +210,10 @@ class ExceptionRaiseDispatchMixin:
         self.activate_mir_block(cleanup_block)
         previous_cleanup_landing_state = self.set_zero_cost_cleanup_landing(True)
         try:
-            self._emit_cleanup_range(0, len(self._cleanup_vars))
+            if self._dynamic_cleanup_stack is not None:
+                self._emit_dynamic_cleanup_drain(mark=None, active_unwind=True)
+            else:
+                self._emit_cleanup_range(0, len(self._cleanup_vars))
             self._emit_constructor_initialized_fields_cleanup()
         finally:
             _ = self.set_zero_cost_cleanup_landing(previous_cleanup_landing_state)
@@ -221,6 +226,8 @@ class ExceptionRaiseDispatchMixin:
     def _zero_cost_function_needs_cleanup(self: ExceptionLoweringHost) -> bool:
         if not self._uses_zero_cost_exceptions():
             return False
+        if self._dynamic_cleanup_stack is not None:
+            return True
         cleanup_vars = self._cleanup_vars
         has_cleanup = self._cleanup_range_has_effect(0, len(cleanup_vars))
         return has_cleanup or self._constructor_cleanup_has_initialized_fields()
@@ -344,7 +351,17 @@ class ExceptionRaiseDispatchMixin:
         scope_stack = self._scope_stack
         cleanup_vars = self._cleanup_vars
         start = self._active_zero_cost_cleanup_start(scope_stack[-1] if scope_stack else 0)
-        has_cleanup = self._cleanup_range_has_effect(start, len(cleanup_vars))
+        dynamic_mark: MirVar | None = None
+        if self._dynamic_cleanup_stack is not None:
+            region_mark = self._dynamic_region_marks.get(parent_unwind_label)
+            if region_mark is not None:
+                dynamic_mark = region_mark
+            elif self._dynamic_scope_marks:
+                dynamic_mark = self._dynamic_scope_marks[-1]
+        has_cleanup = (
+            self._dynamic_cleanup_stack is not None
+            or self._cleanup_range_has_effect(start, len(cleanup_vars))
+        )
         if not has_cleanup:
             return parent_unwind_label
 
@@ -378,7 +395,12 @@ class ExceptionRaiseDispatchMixin:
         )
         previous_cleanup_landing_state = self.set_zero_cost_cleanup_landing(True)
         try:
-            self._emit_cleanup_range(start, len(cleanup_vars))
+            if self._dynamic_cleanup_stack is not None:
+                self._emit_dynamic_cleanup_drain(
+                    mark=dynamic_mark, active_unwind=True
+                )
+            else:
+                self._emit_cleanup_range(start, len(cleanup_vars))
         finally:
             _ = self.set_zero_cost_cleanup_landing(previous_cleanup_landing_state)
         active_cleanup_block = self._current_block

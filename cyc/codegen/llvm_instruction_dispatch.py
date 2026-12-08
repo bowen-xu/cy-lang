@@ -105,6 +105,26 @@ class LLVMInstructionDispatchOrchestrator:
         elif instr.opcode == Opcode.CLASS_COPY:
             cast(ContainerCleanupHost, cast(object, host))._emit_class_copy(instr)
 
+        elif instr.opcode == Opcode.CLEANUP_STACK_INIT:
+            cast(ContainerCleanupHost, cast(object, host))._emit_cleanup_stack_init(instr)
+
+        elif instr.opcode == Opcode.CLEANUP_STACK_MARK:
+            cast(ContainerCleanupHost, cast(object, host))._emit_cleanup_stack_mark(instr)
+
+        elif instr.opcode == Opcode.CLEANUP_STACK_PUSH:
+            cast(ContainerCleanupHost, cast(object, host))._emit_cleanup_stack_push(instr)
+
+        elif instr.opcode == Opcode.CLEANUP_STACK_DEACTIVATE:
+            cast(ContainerCleanupHost, cast(object, host))._emit_cleanup_stack_deactivate(
+                instr
+            )
+
+        elif instr.opcode == Opcode.HEAP_ALLOC_TEMP:
+            cast(ContainerCleanupHost, cast(object, host))._emit_heap_alloc_temp(instr)
+
+        elif instr.opcode == Opcode.HEAP_DEALLOC_TEMP:
+            cast(ContainerCleanupHost, cast(object, host))._emit_heap_dealloc_temp(instr)
+
         elif instr.opcode == Opcode.DELETE_OBJECT:
             cast(ObjectLifecycleCodegenHost, cast(object, host))._emit_delete_object(instr)
 

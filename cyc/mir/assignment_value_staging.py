@@ -68,6 +68,7 @@ class OwnedAssignmentStagingHost(Protocol):
     def _register_owned_callable(
         self, name: str, value_type: HirType | None
     ) -> None: ...
+    def _emit_dynamic_cleanup_deactivate_for_alloc(self, alloc: MirVar) -> None: ...
 
 
 def replace_throwing_owned_value(
@@ -286,4 +287,6 @@ def staged_owned_assignment(
             raise RuntimeError(
                 "owned assignment staging cleanup stack changed unexpectedly"
             )
+        if host._current_block.terminator is None:  # pyright: ignore[reportPrivateUsage]  # 窄赋值宿主契约
+            host._emit_dynamic_cleanup_deactivate_for_alloc(slot)  # pyright: ignore[reportPrivateUsage]  # 窄赋值宿主契约
         _ = cleanup_vars.pop()

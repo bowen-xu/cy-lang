@@ -11,6 +11,13 @@ from cyc.eh_abi import (
     EH_CAUGHT_EXCEPTION_MESSAGE_PTR_SYMBOL,
     EH_CAUGHT_EXCEPTION_PAYLOAD_SYMBOL,
     EH_CAUGHT_EXCEPTION_TYPE_ID_SYMBOL,
+    EH_CLEANUP_STACK_DEACTIVATE_SYMBOL,
+    EH_CLEANUP_STACK_DESTROY_SLOT_SYMBOL,
+    EH_CLEANUP_STACK_DRAIN_AND_DESTROY_SYMBOL,
+    EH_CLEANUP_STACK_DRAIN_SYMBOL,
+    EH_CLEANUP_STACK_INIT_SYMBOL,
+    EH_CLEANUP_STACK_MARK_SYMBOL,
+    EH_CLEANUP_STACK_PUSH_SYMBOL,
     EH_END_CATCH_SYMBOL,
     EH_ENTER_ACTIVE_UNWIND_SYMBOL,
     EH_IS_ACTIVE_UNWIND_SYMBOL,
@@ -208,6 +215,44 @@ def _declare_eh_externs(host: ExternDeclCodegenHost) -> None:
         host, EH_LEAVE_ACTIVE_UNWIND_SYMBOL, host._void, [host._int64]
     )
     _ = declare_runtime_function(host, EH_IS_ACTIVE_UNWIND_SYMBOL, host._int64)
+    i64_ptr = host._ptr_to(host._int64)
+    dtor_ptr = host._fn_ptr_type(host._void, [i8_ptr])
+    _ = declare_runtime_function(
+        host, EH_CLEANUP_STACK_INIT_SYMBOL, host._void, [i8_ptr]
+    )
+    _ = declare_runtime_function(
+        host, EH_CLEANUP_STACK_MARK_SYMBOL, host._int64, [i8_ptr]
+    )
+    _ = declare_runtime_function(
+        host,
+        EH_CLEANUP_STACK_PUSH_SYMBOL,
+        host._int64,
+        [i8_ptr, i8_ptr, dtor_ptr, dtor_ptr, host._int64],
+    )
+    _ = declare_runtime_function(
+        host,
+        EH_CLEANUP_STACK_DEACTIVATE_SYMBOL,
+        host._void,
+        [i8_ptr, host._int64],
+    )
+    _ = declare_runtime_function(
+        host,
+        EH_CLEANUP_STACK_DESTROY_SLOT_SYMBOL,
+        host._void,
+        [i8_ptr, i64_ptr, host._int64],
+    )
+    _ = declare_runtime_function(
+        host,
+        EH_CLEANUP_STACK_DRAIN_SYMBOL,
+        host._void,
+        [i8_ptr, host._int64, host._int64],
+    )
+    _ = declare_runtime_function(
+        host,
+        EH_CLEANUP_STACK_DRAIN_AND_DESTROY_SYMBOL,
+        host._void,
+        [i8_ptr, host._int64],
+    )
     _ = declare_runtime_function(host, EH_CAUGHT_EXCEPTION_TYPE_ID_SYMBOL, host._int64, [i8_ptr])
     _ = declare_runtime_function(host, EH_CAUGHT_EXCEPTION_MESSAGE_PTR_SYMBOL, i8_ptr, [i8_ptr])
     _ = declare_runtime_function(

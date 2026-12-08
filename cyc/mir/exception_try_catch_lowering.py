@@ -87,12 +87,17 @@ class ExceptionTryCatchLoweringMixin:
 
         def lower_try_body() -> None:
             self._enter_scope()
+            if self._dynamic_cleanup_stack is not None and self._dynamic_scope_marks:
+                self._dynamic_region_marks[layout.region.landing_label] = (
+                    self._dynamic_scope_marks[-1]
+                )
             try:
                 for s in stmt.body:
                     if self._current_block.terminator is not None:
                         break
                     self._lower_stmt(s)
             finally:
+                self._dynamic_region_marks.pop(layout.region.landing_label, None)
                 self._leave_scope()
 
         self._zero_cost_try_transferred_class_cleanup_stack.append(
@@ -189,10 +194,20 @@ class ExceptionTryCatchLoweringMixin:
             self._zero_cost_catch_cleanup_stack.append(catch_cleanup)
             try:
                 self._enter_scope()
+                if (
+                    self._dynamic_cleanup_stack is not None
+                    and self._dynamic_scope_marks
+                ):
+                    self._dynamic_region_marks[catch_cleanup.region.landing_label] = (
+                        self._dynamic_scope_marks[-1]
+                    )
                 for body_stmt in body:
                     if not _block_is_open(self._current_block):
                         break
                     self._lower_stmt(body_stmt)
+                self._dynamic_region_marks.pop(
+                    catch_cleanup.region.landing_label, None
+                )
                 self._leave_scope()
             finally:
                 _ = self._except_exception_type_stack.pop()

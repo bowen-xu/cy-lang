@@ -1,6 +1,7 @@
 #include <exception>
 #include <stdint.h>
 #include <stdlib.h>
+#include <string.h>
 #include <unwind.h>
 
 #include "eh.hpp"
@@ -9,6 +10,49 @@ namespace {
 
 // 仅用于跨越无法扩展签名的间接 void(ptr) 回调边界传递活动异常清理模式。
 thread_local int64_t cy_active_unwind_depth = 0;
+
+constexpr int64_t kCyCleanupInlineCap = 8;
+constexpr int64_t kCyCleanupFlagActive = 1;
+constexpr int64_t kCyCleanupFlagOwnsHeap = 2;
+
+struct cy_cleanup_entry
+{
+    void *ptr;
+    void (*normal_dtor)(void *);
+    void (*active_dtor)(void *);
+    int64_t flags;
+};
+
+struct cy_cleanup_stack
+{
+    cy_cleanup_entry *entries;
+    int64_t len;
+    int64_t cap;
+    cy_cleanup_entry inline_storage[kCyCleanupInlineCap];
+};
+
+static_assert(sizeof(cy_cleanup_stack) == 280, "cy_cleanup_stack LLVM layout mismatch");
+static_assert(alignof(cy_cleanup_stack) == 8, "cy_cleanup_stack alignment mismatch");
+
+struct cy_cleanup_stack_release_guard
+{
+    cy_cleanup_stack *stack;
+
+    ~cy_cleanup_stack_release_guard()
+    {
+        if (!stack)
+        {
+            return;
+        }
+        if (stack->entries && stack->entries != stack->inline_storage)
+        {
+            free(stack->entries);
+        }
+        stack->entries = stack->inline_storage;
+        stack->len = 0;
+        stack->cap = kCyCleanupInlineCap;
+    }
+};
 
 } // namespace
 
@@ -68,6 +112,229 @@ void cy_eh_leave_active_unwind(int64_t previous)
 int64_t cy_eh_is_active_unwind(void)
 {
     return cy_active_unwind_depth > 0 ? 1 : 0;
+}
+
+void cy_cleanup_stack_init(void *stack_raw)
+{
+    if (!stack_raw)
+    {
+        return;
+    }
+    auto *stack = static_cast<cy_cleanup_stack *>(stack_raw);
+    stack->entries = stack->inline_storage;
+    stack->len = 0;
+    stack->cap = kCyCleanupInlineCap;
+}
+
+int64_t cy_cleanup_stack_mark(void *stack_raw)
+{
+    if (!stack_raw)
+    {
+        return 0;
+    }
+    return static_cast<cy_cleanup_stack *>(stack_raw)->len;
+}
+
+int64_t cy_cleanup_stack_push(
+    void *stack_raw,
+    void *ptr,
+    void (*normal_dtor)(void *),
+    void (*active_dtor)(void *),
+    int64_t owns_heap
+)
+{
+    if (!stack_raw)
+    {
+        return -1;
+    }
+    auto *stack = static_cast<cy_cleanup_stack *>(stack_raw);
+    if (stack->len >= stack->cap)
+    {
+        int64_t new_cap = stack->cap > 0 ? stack->cap * 2 : kCyCleanupInlineCap;
+        cy_cleanup_entry *new_entries = nullptr;
+        if (stack->entries == stack->inline_storage)
+        {
+            new_entries = static_cast<cy_cleanup_entry *>(
+                malloc(static_cast<size_t>(new_cap) * sizeof(cy_cleanup_entry))
+            );
+            if (!new_entries)
+            {
+                abort();
+            }
+            memcpy(
+                new_entries,
+                stack->inline_storage,
+                static_cast<size_t>(stack->len) * sizeof(cy_cleanup_entry)
+            );
+        }
+        else
+        {
+            new_entries = static_cast<cy_cleanup_entry *>(
+                realloc(
+                    stack->entries,
+                    static_cast<size_t>(new_cap) * sizeof(cy_cleanup_entry)
+                )
+            );
+            if (!new_entries)
+            {
+                abort();
+            }
+        }
+        stack->entries = new_entries;
+        stack->cap = new_cap;
+    }
+    int64_t slot_id = stack->len;
+    stack->len = slot_id + 1;
+    stack->entries[slot_id] = cy_cleanup_entry{
+        ptr,
+        normal_dtor,
+        active_dtor,
+        kCyCleanupFlagActive | (owns_heap ? kCyCleanupFlagOwnsHeap : 0),
+    };
+    return slot_id;
+}
+
+void cy_cleanup_stack_deactivate(void *stack_raw, int64_t slot_id)
+{
+    if (!stack_raw || slot_id < 0)
+    {
+        return;
+    }
+    auto *stack = static_cast<cy_cleanup_stack *>(stack_raw);
+    if (slot_id >= stack->len)
+    {
+        return;
+    }
+    stack->entries[slot_id].flags &= ~kCyCleanupFlagActive;
+}
+
+void cy_cleanup_stack_destroy_slot(
+    void *stack_raw,
+    int64_t *slot_id_ptr,
+    int64_t active_unwind
+)
+{
+    if (!stack_raw || !slot_id_ptr)
+    {
+        return;
+    }
+    int64_t slot_id = *slot_id_ptr;
+    *slot_id_ptr = -1;
+    if (slot_id < 0)
+    {
+        return;
+    }
+    auto *stack = static_cast<cy_cleanup_stack *>(stack_raw);
+    if (slot_id >= stack->len)
+    {
+        return;
+    }
+    cy_cleanup_entry &entry = stack->entries[slot_id];
+    if ((entry.flags & kCyCleanupFlagActive) == 0)
+    {
+        return;
+    }
+    // 析构开始前先撤销活动标记，防止析构抛异常或重入导致重复析构。
+    entry.flags &= ~kCyCleanupFlagActive;
+    void *ptr = entry.ptr;
+    bool owns_heap = (entry.flags & kCyCleanupFlagOwnsHeap) != 0;
+    void (*dtor)(void *) = active_unwind ? entry.active_dtor : entry.normal_dtor;
+    if (dtor)
+    {
+        try
+        {
+            dtor(ptr);
+        }
+        catch (...)
+        {
+            if (owns_heap && ptr)
+            {
+                free(ptr);
+            }
+            if (active_unwind)
+            {
+                std::terminate();
+            }
+            throw;
+        }
+    }
+    if (owns_heap && ptr)
+    {
+        free(ptr);
+    }
+}
+
+void cy_cleanup_stack_drain(
+    void *stack_raw,
+    int64_t target_mark,
+    int64_t active_unwind
+)
+{
+    if (!stack_raw)
+    {
+        return;
+    }
+    if (target_mark < 0)
+    {
+        target_mark = 0;
+    }
+    auto *stack = static_cast<cy_cleanup_stack *>(stack_raw);
+    std::exception_ptr first_exception;
+    bool unwinding = (active_unwind != 0);
+    while (stack->len > target_mark)
+    {
+        int64_t index = stack->len - 1;
+        stack->len = index;
+        cy_cleanup_entry entry = stack->entries[index];
+        if ((entry.flags & kCyCleanupFlagActive) == 0)
+        {
+            continue;
+        }
+        void *ptr = entry.ptr;
+        bool owns_heap = (entry.flags & kCyCleanupFlagOwnsHeap) != 0;
+        void (*dtor)(void *) = unwinding ? entry.active_dtor : entry.normal_dtor;
+        if (dtor)
+        {
+            try
+            {
+                dtor(ptr);
+            }
+            catch (...)
+            {
+                if (owns_heap && ptr)
+                {
+                    free(ptr);
+                    ptr = nullptr;
+                }
+                if (unwinding)
+                {
+                    std::terminate();
+                }
+                first_exception = std::current_exception();
+                unwinding = true;
+                continue;
+            }
+        }
+        if (owns_heap && ptr)
+        {
+            free(ptr);
+        }
+    }
+    if (first_exception)
+    {
+        std::rethrow_exception(first_exception);
+    }
+}
+
+void cy_cleanup_stack_drain_and_destroy(void *stack_raw, int64_t active_unwind)
+{
+    if (!stack_raw)
+    {
+        return;
+    }
+    auto *stack = static_cast<cy_cleanup_stack *>(stack_raw);
+    cy_cleanup_stack_release_guard guard{stack};
+    cy_cleanup_stack_drain(stack_raw, 0, active_unwind);
 }
 
 void *cy_begin_catch(void *exception_object)
