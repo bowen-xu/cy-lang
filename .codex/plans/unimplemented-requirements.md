@@ -193,6 +193,15 @@
   聚合、异常及跨模块 ABI，保持已有借用和共享 cursor 行为。
 - 完成证据：计划中的资源计数、别名/逃逸/异常矩阵、JIT/native 与完整相关 gate 对照。
 
+## UR-012：TypeFlow 字典键身份与运行时一致性
+
+- 状态：`待设计`
+- 计划：[`typeflow-dict-key-identity.md`](typeflow-dict-key-identity.md)。
+- 当前证据：Python 键相等性将不同 variant tag 或运行时位表示的键合并，使 TypeFlow 对
+  真实 Cy 程序产生错误常量；重复字面量键的公开事实与单次展开也不一致。
+- 完成边界：统一已知键的 storage 类型、tag 与运行时比较身份，迁移字典全生命周期、
+  摘要与增量消费者，保持求值顺序和外部事实投影；按计划的运行时和分析矩阵验证。
+
 ## 已核验完成并从旧计划移除
 
 以下事项曾在 `docs/`、`todos.md` 或 `records*.md` 中作为进行中计划记录，但当前源码和机器检查已证明
