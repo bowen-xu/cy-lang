@@ -17,6 +17,21 @@
   特判虽通过部分测试，不能证明其他键安全，均未合入。证据与范围见
   `/private/tmp/cy-typeflow-dict-key-identity-review.md`。
 
+## 补充的共享身份与顺序边界
+
+- `set[variant[int64,bool]]={1,True}` 的 JIT O0/O2 实际长度为 2，TypeFlow 却断言为 1；
+  dict 与 set、keys/values/items 视图应共享 runtime hash key 身份。哈希表迭代按槽顺序，
+  不是插入顺序；不能由静态 facts 的展示顺序推断迭代结果。
+- `ref(d[1])` 与 `ref(d[True])` 当前在 `lvalue_targets` 的 frozenset 中会被 Python
+  相等性合并；参数 index 写入/删除摘要及 field/index 嵌套路径也以裸 key 存储。身份须
+  覆盖引用/借用、删除、摘要生产与回放及公开声明，不能仅包装字典 entries。
+- 两个相同类型的未知键不代表同一具体键。真实 Cy 中连续 `d[x]='x'; d[y]=True` 后读
+  `d[1]` 应保留 str 的可能性，当前 TypeFlow 丢失它并在 enforce 误拒；apply 有独立的
+  下标适配拒绝。事件次序与 may-alias 须在 join、循环和递归中有界且保守地传播。
+- 额外迁移矩阵及各实证范围见 `/private/tmp/cy-dict-key-responsibility-matrix.md`；
+  float32 舍入、实际 resolved variant tag 及自定义 callback 的证据见
+  `/private/tmp/cy-dict-key-abi-typeflow-report.md`。不可把语言值相等与哈希键等价混为一谈。
+
 ## 实施边界
 
 1. 定义可哈希、不可变的已知键身份：规范化 storage TypeKey、variant 实际 tag 和运行时
@@ -26,7 +41,8 @@
    证明与生成值一致时保存精确位，覆盖正负零、NaN 与舍入。自定义 hash/equality 及其
    副作用不得通过 Python 编译期比较模拟；无法证明时保守表达未知。
 3. 统一字面量、构造、读取、更新、删除、成员关系、动态键 marker 和 kwargs 展开的键
-   事实；保持第一次插入的键顺序和最后一次写入值。每个 key/value 表达式仍按源码顺序
+   事实；内部投影可保留首次出现位置和最后一次写入值，但不得将其当作运行时遍历顺序。
+   每个 key/value 表达式仍按源码顺序
    恰好求值，包括被覆盖条目，异常与所有权路径不能因静态去重而被移除。
 4. 同步迁移摘要常量映射、函数特化及增量缓存签名、复制和 fixture/JSON 投影，保持
    已有公开模型接口；一处改成 typed key 而其余消费者仍按 Python 相等比较不算完成。

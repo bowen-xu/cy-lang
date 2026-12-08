@@ -1,5 +1,17 @@
 # Cy 编译器 Review 与例子工作记录
 
+## 2026-12-08 哈希键身份与引用摘要边界
+
+- `set[variant[int64,bool]]={1,True}` 在 JIT O0/O2 的长度为 2，TypeFlow 误推为 1；
+  普通字典及 set 应共用与实际 storage/tag 一致的 hash key 身份。运行时迭代按哈希槽
+  遍历，不能将静态 facts 内部的展示顺序视为运行时顺序。
+- 模型验证 `ref(d[1])` 与 `ref(d[True])` 的 lvalue target 以及参数 index 写摘要会被
+  裸 Python 键相等合并；真实 Cy 的引用对照 JIT 结果 109，而 TypeFlow 推断 132，该
+  对照同时受字典键事实错误影响，不能将差异单独归因于引用层。
+- 对不同未知键连续写入的真实 Cy 程序，运行时保留 str 可能性，但 TypeFlow 漏掉它，
+  enforce 因此拒绝；apply 另被既有下标适配限制拦住。统一计划已纳入动态事件顺序、
+  may-alias、摘要与引用路径；当前仍无可合入补丁。
+
 ## 2026-12-08 TypeFlow 静态字典键身份复核
 
 - 真实 Cy 的 `dict[variant[int64,bool],int64]` 同时保存 1 和 True 时，运行结果为
