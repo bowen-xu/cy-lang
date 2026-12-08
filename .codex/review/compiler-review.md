@@ -1,5 +1,16 @@
 # Cy 编译器 Review 与例子工作记录
 
+## 2026-12-08 TypeFlow 值参数与摘要投影
+
+- 普通 Cy 的 dict/list/class 值参数在函数体内修改副本时，运行时调用者原值保持不变；
+  TypeFlow 却可能把修改回放到调用者。三个对照分别为运行时 12/12/1、TypeFlow
+  14/82/8；实证范围为干净快照 JIT O0。dict 的双写对照另核验 JIT O2。
+- 不能简单屏蔽所有值参数效果：list/tuple 或 class 副本内的 `ref` 仍可能写外部目标，
+  class 参数的 `__assign__` 可修改全局和引用目标；实例方法 `self` 还需借用原对象，
+  但当前 TypeFlow 适配后的形参与普通 class 形参注解同形。上述对照及范围见
+  `/private/tmp/cy-value-param-abi-findings.md`。摘要参数模式、复制图、别名及 hook
+  效果均未闭合，尚无可合入补丁。
+
 ## 2026-12-08 哈希键身份与引用摘要边界
 
 - `set[variant[int64,bool]]={1,True}` 在 JIT O0/O2 的长度为 2，TypeFlow 误推为 1；
