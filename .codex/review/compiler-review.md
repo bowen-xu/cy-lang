@@ -1,5 +1,21 @@
 # Cy 编译器 Review 与例子工作记录
 
+## 2026-12-08 引用目标与特化 ABI 的隔离复核
+
+- 多目标读取不仅可同时含名字与字段/下标，还可含参数或未知目标；现有 deref 会在读取
+  名字后提前返回，导致真实 Cy 对照 TypeFlow 为 0/11/99，而 JIT 分别为 1/13/97。
+  对两个 `ref` 形参同址与异址调用的组合另得到 TypeFlow 11、JIT 21；条件别名不可只按形参号
+  独立处理。运行范围、原始源码及不同 gate 的既有拒绝见
+  `/private/tmp/cy-read-union-candidate-report.md`。
+- 未知 `cref` 不代表不可被别名写：同一个值以隐式 `cref` 和 `ref` 传入，后者先写 2
+  再读前者时，HEAD 及隔离候选均推断 1，JIT 为 2。引用位置、值来源、临时快照和
+  可达 effects 须分开并在别名写及异常前缀失效；v2/v3 原型未闭合，完整单测均未完成，
+  不得合入。合同与独立审查见 `/private/tmp/cy-ref-location-read-contract.md`。
+- 导入函数特化的 `abi_name_override` 可被不同实例继承为同一个模板符号；调用方物化
+  实例又可能丢失定义模块私有 helper。仅改符号的试验会新放行错误实参顺序，另一试验
+  改变已有 duck 实例导出；两者均不可合入。独立对象与各克隆路径证据见
+  `/private/tmp/cy-callable-identity-provider-v2-review.md`。
+
 ## 2026-12-08 哈希容器纵向实验与效果次序
 
 - typed key 隔离纵切片将真实 variant 字典的 TypeFlow 常量由错误的 52 改为 21；
