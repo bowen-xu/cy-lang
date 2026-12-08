@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import unittest
 
-from cyc.compiler import CompileError
 from tests.integration.lljit_execution_helpers import run_linked_main_result_isolated
 from tests.integration.ref_model_helpers import compile_source
 
@@ -114,26 +113,38 @@ class BooleanShortCircuitIntegrationTests(unittest.TestCase):
     def test_conditional_owned_temporary_is_rejected_until_lifetime_is_tracked(
         self,
     ) -> None:
-        with self.assertRaisesRegex(CompileError, "conditional lifetime tracking"):
-            _ = compile_source(
-                """
-                class Base:
-                    @interface
-                    def value(self) -> int64: ...
+        result = _run(
+            """
+            destroyed: int64 = 0
 
-                class Tracked(Base):
-                    def __del__(self):
-                        pass
-                    def value(self) -> int64:
-                        return 1
+            class Base:
+                @interface
+                def value(self) -> int64: ...
 
-                def inspect(value: vref[Base]) -> bool:
-                    return value.value() == 1
-
-                def evaluate(flag: bool) -> bool:
-                    return flag and inspect(vref[Base](Tracked()))
-
-                def main() -> int64:
+            class Tracked(Base):
+                def __init__(self):
+                    pass
+                def __del__(self):
+                    global destroyed
+                    destroyed = destroyed + 1
+                def value(self) -> int64:
                     return 1
-                """
-            )
+
+            def inspect(value: vref[Base]) -> bool:
+                return value.value() == 1
+
+            def evaluate(flag: bool) -> bool:
+                return flag and inspect(vref[Base](Tracked()))
+
+            def main() -> int64:
+                a = evaluate(False)
+                d0 = destroyed
+                b = evaluate(True)
+                d1 = destroyed
+                if not a and b and d0 == 0 and d1 == 1:
+                    return 42
+                return d0 * 10 + d1
+            """,
+            "conditional_owned_temp_tracked",
+        )
+        self.assertEqual(result, 42)

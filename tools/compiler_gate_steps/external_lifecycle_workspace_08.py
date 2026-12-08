@@ -127,7 +127,19 @@ def run(state: _ExternalLifecycleWorkspaceState) -> object:
         )
         state.dependency_module_global_tuple_set_rollback_ir_checks[
             "init_cleanup_frees_inner_set"
-        ] = _llvm_ir_has_call(_llvm_reachable_cleanup_ir(state.tuple_set_rollback_ir, state.tuple_set_rollback_init_ir), "void", "cy_set_free")
+        ] = _llvm_ir_has_call(
+            _llvm_reachable_cleanup_ir(
+                state.tuple_set_rollback_ir, state.tuple_set_rollback_init_ir
+            ),
+            "void",
+            "cy_set_free",
+        ) or _llvm_ir_has_call(
+            _llvm_reachable_cleanup_ir(
+                state.tuple_set_rollback_ir, state.tuple_set_rollback_init_ir
+            ),
+            "void",
+            "cy_set_free_ex",
+        )
         state.dependency_module_global_tuple_set_rollback_ir_checks["init_resumes_on_unwind"] = (
             "resume {i8*, i32}" in state.tuple_set_rollback_init_ir
         )
@@ -174,7 +186,9 @@ def run(state: _ExternalLifecycleWorkspaceState) -> object:
         ] = _llvm_ir_has_call(_llvm_reachable_cleanup_ir(state.tuple_dict_list_ir, state.tuple_dict_list_fini_ir), "void", "cy_dict_free")
         state.dependency_module_global_tuple_dict_list_lifecycle_ir_checks[
             "module_ir_calls_element_destructor"
-        ] = _llvm_ir_has_call(state.tuple_dict_list_ir, "void", "Box____del__")
+        ] = _llvm_ir_has_call(
+            state.tuple_dict_list_ir, "void", "Box____del__"
+        ) or _llvm_ir_has_invoke(state.tuple_dict_list_ir, "void", "Box____del__")
         state.dependency_module_global_tuple_dict_list_lifecycle_ir_checks[
             "module_ir_frees_inner_list"
         ] = _llvm_ir_has_call(state.tuple_dict_list_ir, "void", "cy_list_free")
@@ -214,13 +228,31 @@ def run(state: _ExternalLifecycleWorkspaceState) -> object:
         ] = "module_global_ctor_cleanup_landing" in state.tuple_dict_list_rollback_init_ir
         state.dependency_module_global_tuple_dict_list_rollback_ir_checks[
             "init_cleanup_frees_outer_dict"
-        ] = _llvm_ir_has_call(_llvm_reachable_cleanup_ir(state.tuple_dict_list_rollback_ir, state.tuple_dict_list_rollback_init_ir), "void", "cy_dict_free")
+        ] = _llvm_ir_has_call(
+            _llvm_reachable_cleanup_ir(
+                state.tuple_dict_list_rollback_ir,
+                state.tuple_dict_list_rollback_init_ir,
+            ),
+            "void",
+            "cy_dict_free",
+        ) or _llvm_ir_has_call(
+            _llvm_reachable_cleanup_ir(
+                state.tuple_dict_list_rollback_ir,
+                state.tuple_dict_list_rollback_init_ir,
+            ),
+            "void",
+            "cy_dict_free_ex",
+        )
         state.dependency_module_global_tuple_dict_list_rollback_ir_checks[
             "init_resumes_on_unwind"
         ] = "resume {i8*, i32}" in state.tuple_dict_list_rollback_init_ir
         state.dependency_module_global_tuple_dict_list_rollback_ir_checks[
             "module_ir_calls_element_destructor"
-        ] = _llvm_ir_has_call(state.tuple_dict_list_rollback_ir, "void", "Box____del__")
+        ] = _llvm_ir_has_call(
+            state.tuple_dict_list_rollback_ir, "void", "Box____del__"
+        ) or _llvm_ir_has_invoke(
+            state.tuple_dict_list_rollback_ir, "void", "Box____del__"
+        )
         state.dependency_module_global_tuple_dict_list_rollback_ir_checks[
             "module_ir_frees_inner_list"
         ] = _llvm_ir_has_call(state.tuple_dict_list_rollback_ir, "void", "cy_list_free")

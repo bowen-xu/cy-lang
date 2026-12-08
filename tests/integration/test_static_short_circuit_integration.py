@@ -10,7 +10,6 @@ import unittest
 from pathlib import Path
 
 from cyc.build_backend import check_in_process_linker_capabilities
-from cyc.compiler import CompileError
 from tests.integration.lljit_execution_helpers import run_linked_main_result_isolated
 from tests.integration.ref_model_helpers import compile_source
 
@@ -251,21 +250,23 @@ class StaticShortCircuitIntegrationTests(unittest.TestCase):
         )
 
     def test_needed_and_dynamic_rhs_still_enforce_lifetime_boundary(self) -> None:
-        for declaration in (
-            "return True and inspect(vref[Base](Tracked()))",
-            "return False or inspect(vref[Base](Tracked()))",
-            "return flag and inspect(vref[Base](Tracked()))",
+        for index, (declaration, expected_constructed) in enumerate(
+            (
+                ("return True and inspect(vref[Base](Tracked()))", 1),
+                ("return False or inspect(vref[Base](Tracked()))", 1),
+                ("return flag and inspect(vref[Base](Tracked()))", 0),
+            )
         ):
-            with (
-                self.subTest(declaration=declaration),
-                self.assertRaisesRegex(CompileError, "conditional lifetime tracking"),
-            ):
-                _ = compile_source(
-                    _PRELUDE
-                    + textwrap.dedent(f"""
+            with self.subTest(declaration=declaration):
+                self._assert_execution(
+                    f"""
                     def evaluate(flag: bool) -> bool:
                         {declaration}
                     def main() -> int64:
-                        return 0
-                """)
+                        ok = evaluate(False)
+                        if constructed == {expected_constructed} and (ok or {expected_constructed} == 0):
+                            return 42
+                        return constructed
+                """,
+                    f"static_short_tracked_{index}",
                 )

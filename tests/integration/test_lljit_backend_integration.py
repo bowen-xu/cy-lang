@@ -1,3 +1,4 @@
+import signal
 import tempfile
 import unittest
 from contextlib import nullcontext
@@ -13,6 +14,7 @@ from cyc.compiler import compile_file
 from cyc.grounding.grounding_space import support_sources
 from cyc.lljit_loader import load_lljit
 from cyc.support_runtime_policy import check_native_runtime_symbol_table
+from tests.integration.lljit_execution_helpers import run_linked_main_result_isolated
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -696,18 +698,17 @@ def main() -> int64:
             )
             ir = compile_file(str(source_path), opt_level=2)
             linked_ir = support.link_support_into_module(ir, opt_level=2)
+            result = run_linked_main_result_isolated(
+                ir,
+                module_name="lljit_destructor_throw_during_active_unwind",
+                opt_level=2,
+            )
 
-            with self.assertRaises(RuntimeError) as raised:
-                support.execute_linked_ir(
-                    linked_ir,
-                    "lljit_destructor_throw_during_active_unwind",
-                    opt_level=2,
-                )
-
-        self.assertIsInstance(raised.exception.__cause__, lljit.UncaughtJITExceptionError)
+        # 活动异常传播期间析构再次抛出异常必须立即终止，而非进入外围异常处理器。
+        self.assertEqual(result.returncode, -signal.SIGABRT, result.stderr)
         self.assertIn("__cy_personality_v0", ir)
         self.assertIn("Box____del__", linked_ir)
-        self.assertIn("cy_throw", linked_ir)
+        self.assertIn("cy_terminate", linked_ir)
 
     def test_lljit_backend_executes_real_cy_eh_matrix(self):
         self._require_lljit_backend(("run_ir", "link_ir_modules", "cy_support_runtime_symbols"))

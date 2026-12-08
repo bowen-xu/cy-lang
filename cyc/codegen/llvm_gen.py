@@ -123,6 +123,7 @@ class LLVMCodeGen(  # pyright: ignore[reportIncompatibleMethodOverride]
     _type_object_owned_result_type: object
     _interface_abi_module_manifest_type: object
     _vref_type: object
+    _native_personality_functions: set[str]
 
     def __init__(
         self,
@@ -138,6 +139,7 @@ class LLVMCodeGen(  # pyright: ignore[reportIncompatibleMethodOverride]
         self._llvm_module = self._create_module(module_name)
         self._set_module_triple(default_triple())
         self._session = CodegenSession.create(module_name)
+        self._native_personality_functions = set()
         if declaration_context is not None:
             self._session.declaration_context = declaration_context
         self._module_orchestrator = CodegenModuleOrchestrator(

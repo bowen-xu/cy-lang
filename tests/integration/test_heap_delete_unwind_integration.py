@@ -29,7 +29,7 @@ class HeapDeleteUnwindTests(unittest.TestCase):
             self.assertIsNotNone(wrapper)
             cleanup_ir = ir_function(ir, wrapper.group(1))
             unwind = cleanup_ir[cleanup_ir.index("aggregate_unwind_1:") :]
-            self.assertRegex(unwind, r'call void @"?cy_dealloc"?\(')
+            self.assertRegex(unwind, r'(?:call|invoke) void @"?cy_dealloc"?\(')
             self.assertIn("resume", unwind)
         result = run_linked_main_result_isolated(ir, module_name=name)
         self.assertFalse(result.stderr, result.stderr)

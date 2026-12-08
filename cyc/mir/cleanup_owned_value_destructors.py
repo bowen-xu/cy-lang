@@ -301,14 +301,14 @@ class CleanupOwnedValueDestructorLoweringMixin:
         )
         if allocation is None:
             return
-        callable_metadata = self._iterator_container_free_callable_metadata(  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup ownership host contract
-            allocation,
-            iterator_type,
-        )
         raw_kind = self._iterator_container_cleanup_kind(iterator_type)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup ownership host contract
         if (
             raw_kind in ("list", "dict", "set")
             and self._owned_cleanup_may_unwind(iterator_type)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+            and (
+                _active_unwind_cleanup(self)
+                or _normal_cleanup_unwind_label(self) is not None
+            )
         ):
             narrowed_kind: CleanupContainerKind = (
                 "list"
@@ -321,13 +321,19 @@ class CleanupOwnedValueDestructorLoweringMixin:
             container_payload = ContainerFreePayload(
                 kind=narrowed_kind,
                 container_type=iterator_type,
-                callable_metadata=callable_metadata,
+                callable_metadata=self._iterator_container_free_callable_metadata(  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup ownership host contract
+                    allocation,
+                    iterator_type,
+                ),
             )
             self._emit_container_destructor_for_addr(allocation, container_payload)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
             return
         payload = IteratorFreePayload(
             value_type=iterator_type,
-            callable_metadata=callable_metadata,
+            callable_metadata=self._iterator_container_free_callable_metadata(  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup ownership host contract
+                allocation,
+                iterator_type,
+            ),
         )
         required_current_block(self._current_block).instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup ownership host contract
             MirInstr(

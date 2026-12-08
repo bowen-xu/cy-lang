@@ -234,7 +234,10 @@ def run(state: _ExternalLifecyclePrepareState) -> object:
         target["does_not_define_external_destructor"] = 'define void @"dep__Box____del__"' not in ir
         target["scope_uses_nested_dict_dtor"] = "__cy_dict_dtor_" in scope_ir
         target["scope_frees_outer_list"] = 'call void @"cy_list_free"' in scope_ir
-        target["module_ir_calls_external_destructor"] = 'call void @"dep__Box____del__"' in ir
+        target["module_ir_calls_external_destructor"] = (
+            'call void @"dep__Box____del__"' in ir
+            or 'invoke void @"dep__Box____del__"' in ir
+        )
         target["module_ir_frees_inner_dict"] = 'call void @"cy_dict_free"' in ir
 
     state.fill_common_ir_checks = fill_common_ir_checks
@@ -252,7 +255,10 @@ def run(state: _ExternalLifecyclePrepareState) -> object:
         )
         target["does_not_define_external_destructor"] = 'define void @"dep__Box____del__"' not in ir
         target["scope_frees_outer_dict"] = 'call void @"cy_dict_free"' in scope_ir
-        target["module_ir_calls_external_destructor"] = 'call void @"dep__Box____del__"' in ir
+        target["module_ir_calls_external_destructor"] = (
+            'call void @"dep__Box____del__"' in ir
+            or 'invoke void @"dep__Box____del__"' in ir
+        )
         target["module_ir_frees_inner_list"] = 'call void @"cy_list_free"' in ir
 
     state.fill_dict_list_ir_checks = fill_dict_list_ir_checks
@@ -272,7 +278,10 @@ def run(state: _ExternalLifecyclePrepareState) -> object:
         )
         target["does_not_define_external_destructor"] = 'define void @"dep__Box____del__"' not in ir
         target["consume_frees_outer_dict"] = 'call void @"cy_dict_free"' in consume_ir
-        target["module_ir_calls_external_destructor"] = 'call void @"dep__Box____del__"' in ir
+        target["module_ir_calls_external_destructor"] = (
+            'call void @"dep__Box____del__"' in ir
+            or 'invoke void @"dep__Box____del__"' in ir
+        )
         target["module_ir_frees_inner_list"] = 'call void @"cy_list_free"' in ir
         target["caller_has_no_call_exception_cleanup"] = "call_exception_cleanup" not in main_ir
 
@@ -338,7 +347,10 @@ def run(state: _ExternalLifecyclePrepareState) -> object:
         )
         target["does_not_define_external_destructor"] = 'define void @"dep__Box____del__"' not in ir
         target["scope_frees_outer_dict"] = 'call void @"cy_dict_free"' in scope_ir
-        target["module_ir_calls_external_destructor"] = 'call void @"dep__Box____del__"' in ir
+        target["module_ir_calls_external_destructor"] = (
+            'call void @"dep__Box____del__"' in ir
+            or 'invoke void @"dep__Box____del__"' in ir
+        )
         target["module_ir_frees_inner_list"] = 'call void @"cy_list_free"' in ir
 
     state.fill_dict_variant_list_ir_checks = fill_dict_variant_list_ir_checks
@@ -358,7 +370,10 @@ def run(state: _ExternalLifecyclePrepareState) -> object:
         )
         target["does_not_define_external_destructor"] = 'define void @"dep__Box____del__"' not in ir
         target["consume_frees_outer_dict"] = 'call void @"cy_dict_free"' in consume_ir
-        target["module_ir_calls_external_destructor"] = 'call void @"dep__Box____del__"' in ir
+        target["module_ir_calls_external_destructor"] = (
+            'call void @"dep__Box____del__"' in ir
+            or 'invoke void @"dep__Box____del__"' in ir
+        )
         target["module_ir_frees_inner_list"] = 'call void @"cy_list_free"' in ir
         target["caller_has_no_call_exception_cleanup"] = "call_exception_cleanup" not in main_ir
 

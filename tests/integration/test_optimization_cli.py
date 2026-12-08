@@ -3191,7 +3191,7 @@ class OptimizationCliTests(unittest.TestCase):
 
         self.assertEqual(run_result.returncode, 82, run_result.stderr)
         scope_ir = ir_function(main_ir, "scope")
-        self.assertIn('call void @"dep__Box____del__"', scope_ir)
+        self.assertRegex(scope_ir, r'(?:call|invoke) void @"dep__Box____del__"')
         self.assertIn('declare {i64} @"dep__make"', main_ir)
         self.assertIn('declare void @"dep__Box____del__"', main_ir)
         self.assertIn('@"dep__released" = external global i64', main_ir)
@@ -3260,7 +3260,7 @@ class OptimizationCliTests(unittest.TestCase):
 
         self.assertEqual(run_result.returncode, 82, run_result.stderr)
         scope_ir = ir_function(main_ir, "scope")
-        self.assertIn('call void @"dep__Box____del__"', scope_ir)
+        self.assertRegex(scope_ir, r'(?:call|invoke) void @"dep__Box____del__"')
         self.assertIn('call void @"cy_list_free"', scope_ir)
         self.assertIn('declare i8* @"dep__make_list"', main_ir)
         self.assertIn('declare void @"dep__Box____del__"', main_ir)
@@ -3329,7 +3329,7 @@ class OptimizationCliTests(unittest.TestCase):
 
         self.assertEqual(run_result.returncode, 82, run_result.stderr)
         scope_ir = ir_function(main_ir, "scope")
-        self.assertIn('call void @"dep__Box____del__"', scope_ir)
+        self.assertRegex(scope_ir, r'(?:call|invoke) void @"dep__Box____del__"')
         self.assertIn('call void @"cy_dict_free"', scope_ir)
         self.assertIn('declare i8* @"dep__make_dict"', main_ir)
         self.assertIn('declare void @"dep__Box____del__"', main_ir)
@@ -3474,7 +3474,7 @@ class OptimizationCliTests(unittest.TestCase):
         scope_ir = ir_function(main_ir, "scope")
         self.assertIn('__cy_dict_dtor_', scope_ir)
         self.assertIn('call void @"cy_list_free"', scope_ir)
-        self.assertIn('call void @"dep__Box____del__"', main_ir)
+        self.assertRegex(main_ir, r'(?:call|invoke) void @"dep__Box____del__"')
         self.assertIn('call void @"cy_dict_free"', main_ir)
         self.assertIn('declare i8* @"dep__make_nested"', main_ir)
         self.assertIn('declare void @"dep__Box____del__"', main_ir)
@@ -3738,7 +3738,7 @@ class OptimizationCliTests(unittest.TestCase):
                 self.assertNotIn('define [1 x i8*] @"dep__make_array"', main_ir)
                 self.assertNotIn('define void @"dep__Box____del__"', main_ir)
                 self.assertIn('call void @"cy_list_free"', scope_ir)
-                self.assertIn('call void @"dep__Box____del__"', main_ir)
+                self.assertRegex(main_ir, r'(?:call|invoke) void @"dep__Box____del__"')
                 if expects_unwind_cleanup:
                     self.assertIn('invoke i64 @"fail"', scope_ir)
                     self.assertIn("function_cleanup_landing", scope_ir)
@@ -3824,7 +3824,7 @@ class OptimizationCliTests(unittest.TestCase):
                 self.assertNotIn('define [1 x i8*] @"dep__make_array"', main_ir)
                 self.assertNotIn('define void @"dep__Box____del__"', main_ir)
                 self.assertIn('call void @"cy_list_free"', consume_ir)
-                self.assertIn('call void @"dep__Box____del__"', main_ir)
+                self.assertRegex(main_ir, r'(?:call|invoke) void @"dep__Box____del__"')
                 if expect_cleanup_landing:
                     self.assertIn('invoke i64 @"fail"', consume_ir)
                     self.assertIn("function_cleanup_landing", consume_ir)
@@ -4069,7 +4069,7 @@ class OptimizationCliTests(unittest.TestCase):
                 if case_name == "set_variant":
                     self.assertIn('call void @"cy_set_free"', main_ir)
                 else:
-                    self.assertIn('call void @"dep__Box____del__"', main_ir)
+                    self.assertRegex(main_ir, r'(?:call|invoke) void @"dep__Box____del__"')
                 self.assertIn('declare void @"dep__Box____del__"', main_ir)
                 self.assertNotIn('define void @"dep__Box____del__"', main_ir)
                 self.assertNotIn("__cy_legacy_exc_state", main_ir)
@@ -4164,7 +4164,7 @@ class OptimizationCliTests(unittest.TestCase):
                 if case_name == "set_variant":
                     self.assertIn('call void @"cy_set_free"', scope_ir)
                 else:
-                    self.assertIn('call void @"dep__Box____del__"', main_ir)
+                    self.assertRegex(main_ir, r'(?:call|invoke) void @"dep__Box____del__"')
                 self.assertIn('declare void @"dep__Box____del__"', main_ir)
                 self.assertNotIn('define void @"dep__Box____del__"', main_ir)
                 self.assertNotIn("__cy_legacy_exc_state", main_ir)
@@ -4268,7 +4268,7 @@ class OptimizationCliTests(unittest.TestCase):
                     elif case_name == "set_variant":
                         self.assertIn('call void @"cy_set_free"', consume_ir)
                     else:
-                        self.assertIn('call void @"dep__Box____del__"', main_ir)
+                        self.assertRegex(main_ir, r'(?:call|invoke) void @"dep__Box____del__"')
                     self.assertIn('declare void @"dep__Box____del__"', main_ir)
                     self.assertIn('declare i64 @"dep__Box____hash__"', main_ir)
                     self.assertIn('declare i1 @"dep__Box____eq__"', main_ir)
@@ -4346,7 +4346,7 @@ class OptimizationCliTests(unittest.TestCase):
         scope_ir = ir_function(main_ir, "scope")
         self.assertIn('invoke i64 @"fail"', scope_ir)
         self.assertIn("function_cleanup_landing", scope_ir)
-        self.assertIn('call void @"dep__Box____del__"', scope_ir)
+        self.assertRegex(scope_ir, r'(?:call|invoke) void @"dep__Box____del__"')
         self.assertIn('declare {i64} @"dep__make"', main_ir)
         self.assertIn('declare void @"dep__Box____del__"', main_ir)
         self.assertNotIn("__cy_legacy_exc_state", main_ir)
@@ -4411,7 +4411,7 @@ class OptimizationCliTests(unittest.TestCase):
 
         self.assertEqual(run_result.returncode, 82, run_result.stderr)
         consume_ir = ir_function(main_ir, "consume__class_item_Box")
-        self.assertIn('call void @"dep__Box____del__"', consume_ir)
+        self.assertRegex(consume_ir, r'(?:call|invoke) void @"dep__Box____del__"')
         self.assertIn('declare {i64} @"dep__make"', main_ir)
         self.assertIn('declare void @"dep__Box____del__"', main_ir)
         self.assertNotIn("__cy_legacy_exc_state", main_ir)

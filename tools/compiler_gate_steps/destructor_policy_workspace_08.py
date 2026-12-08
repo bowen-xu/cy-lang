@@ -186,14 +186,22 @@ def run(state: _DestructorPolicyWorkspaceState) -> object:
         state.active_unwind_ir_checks["has_cleanup_landing"] = (
             "landingpad" in state.cleanup_ir and "cleanup" in state.cleanup_ir
         )
+        terminates_on_active_unwind = (
+            "eh_active_unwind_terminate" in state.cleanup_ir
+            and ('call void @"cy_terminate"' in state.main_ir or "call void @cy_terminate" in state.main_ir)
+        )
         state.active_unwind_ir_checks["calls_destructor_without_invoke"] = (
             'call void @"Box____del__"' in state.cleanup_ir
             or "call void @Box____del__" in state.cleanup_ir
+            or (
+                ('invoke void @"Box____del__"' in state.cleanup_ir or "invoke void @Box____del__" in state.cleanup_ir)
+                and terminates_on_active_unwind
+            )
         )
         state.active_unwind_ir_checks["does_not_invoke_destructor_to_local_handler"] = (
             'invoke void @"Box____del__"' not in state.cleanup_ir
             and "invoke void @Box____del__" not in state.cleanup_ir
-        )
+        ) or terminates_on_active_unwind
         state.active_unwind_ir_checks["has_no_legacy_state"] = (
             "__cy_legacy_exc_state" not in state.main_ir
         )

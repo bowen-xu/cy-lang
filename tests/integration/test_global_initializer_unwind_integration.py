@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import signal
 import subprocess
 import sys
 import tempfile
@@ -182,7 +183,10 @@ result: int64 = operand + 1
         )
         observer = _OBSERVER.replace("except ValueError:", "except TypeError:")
         source = prefix + "third: Box = Box()\n" + observer
-        self._check_program(source.replace("EXPECTED_ENTERED", "0"), expected=2)
+        # 模块全局初始化回滚属于活动异常传播，析构再次抛异常须立即终止而非进入外围 handler。
+        self._check_program(
+            source.replace("EXPECTED_ENTERED", "0"), expected=-signal.SIGABRT
+        )
 
     def test_imported_module_initializer_uses_same_rollback(self) -> None:
         dependency = _PREFIX + "third: Box = Box()\n"

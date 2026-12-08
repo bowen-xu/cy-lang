@@ -100,7 +100,9 @@ def run(state: _ExternalLifecycleWorkspaceState) -> object:
         )
         state.dependency_module_global_dict_list_lifecycle_ir_checks[
             "module_ir_calls_element_destructor"
-        ] = _llvm_ir_has_call(state.dict_list_ir, "void", "Box____del__")
+        ] = _llvm_ir_has_call(state.dict_list_ir, "void", "Box____del__") or _llvm_ir_has_invoke(
+            state.dict_list_ir, "void", "Box____del__"
+        )
         state.dependency_module_global_dict_list_lifecycle_ir_checks[
             "module_ir_frees_inner_list"
         ] = _llvm_ir_has_call(state.dict_list_ir, "void", "cy_list_free")
@@ -143,13 +145,27 @@ def run(state: _ExternalLifecycleWorkspaceState) -> object:
         ] = "__cy_list_dtor_" in _llvm_reachable_cleanup_ir(state.dict_list_rollback_ir, state.dict_list_rollback_init_ir)
         state.dependency_module_global_dict_list_rollback_ir_checks[
             "init_cleanup_frees_global_dict"
-        ] = _llvm_ir_has_call(_llvm_reachable_cleanup_ir(state.dict_list_rollback_ir, state.dict_list_rollback_init_ir), "void", "cy_dict_free")
+        ] = _llvm_ir_has_call(
+            _llvm_reachable_cleanup_ir(
+                state.dict_list_rollback_ir, state.dict_list_rollback_init_ir
+            ),
+            "void",
+            "cy_dict_free",
+        ) or _llvm_ir_has_call(
+            _llvm_reachable_cleanup_ir(
+                state.dict_list_rollback_ir, state.dict_list_rollback_init_ir
+            ),
+            "void",
+            "cy_dict_free_ex",
+        )
         state.dependency_module_global_dict_list_rollback_ir_checks["init_resumes_on_unwind"] = (
             "resume {i8*, i32}" in state.dict_list_rollback_init_ir
         )
         state.dependency_module_global_dict_list_rollback_ir_checks[
             "module_ir_calls_element_destructor"
-        ] = _llvm_ir_has_call(state.dict_list_rollback_ir, "void", "Box____del__")
+        ] = _llvm_ir_has_call(
+            state.dict_list_rollback_ir, "void", "Box____del__"
+        ) or _llvm_ir_has_invoke(state.dict_list_rollback_ir, "void", "Box____del__")
         state.dependency_module_global_dict_list_rollback_ir_checks[
             "module_ir_frees_inner_list"
         ] = _llvm_ir_has_call(state.dict_list_rollback_ir, "void", "cy_list_free")
@@ -193,7 +209,15 @@ def run(state: _ExternalLifecycleWorkspaceState) -> object:
         ] = "variant_destroy_is_member" in _llvm_reachable_cleanup_ir(state.variant_list_ir, state.variant_list_fini_ir)
         state.dependency_module_global_variant_list_lifecycle_ir_checks[
             "fini_calls_element_destructor"
-        ] = _llvm_ir_has_call(_llvm_reachable_cleanup_ir(state.variant_list_ir, state.variant_list_fini_ir), "void", "Box____del__")
+        ] = _llvm_ir_has_call(
+            _llvm_reachable_cleanup_ir(state.variant_list_ir, state.variant_list_fini_ir),
+            "void",
+            "Box____del__",
+        ) or _llvm_ir_has_invoke(
+            _llvm_reachable_cleanup_ir(state.variant_list_ir, state.variant_list_fini_ir),
+            "void",
+            "Box____del__",
+        )
         state.dependency_module_global_variant_list_lifecycle_ir_checks[
             "fini_frees_active_list"
         ] = _llvm_ir_has_call(_llvm_reachable_cleanup_ir(state.variant_list_ir, state.variant_list_fini_ir), "void", "cy_list_free")
@@ -236,7 +260,19 @@ def run(state: _ExternalLifecycleWorkspaceState) -> object:
         ] = "variant_destroy_is_member" in _llvm_reachable_cleanup_ir(state.variant_list_rollback_ir, state.variant_list_rollback_init_ir)
         state.dependency_module_global_variant_list_rollback_ir_checks[
             "init_cleanup_calls_element_destructor"
-        ] = _llvm_ir_has_call(_llvm_reachable_cleanup_ir(state.variant_list_rollback_ir, state.variant_list_rollback_init_ir), "void", "Box____del__")
+        ] = _llvm_ir_has_call(
+            _llvm_reachable_cleanup_ir(
+                state.variant_list_rollback_ir, state.variant_list_rollback_init_ir
+            ),
+            "void",
+            "Box____del__",
+        ) or _llvm_ir_has_invoke(
+            _llvm_reachable_cleanup_ir(
+                state.variant_list_rollback_ir, state.variant_list_rollback_init_ir
+            ),
+            "void",
+            "Box____del__",
+        )
         state.dependency_module_global_variant_list_rollback_ir_checks[
             "init_cleanup_frees_active_list"
         ] = _llvm_ir_has_call(_llvm_reachable_cleanup_ir(state.variant_list_rollback_ir, state.variant_list_rollback_init_ir), "void", "cy_list_free")
@@ -278,7 +314,15 @@ def run(state: _ExternalLifecycleWorkspaceState) -> object:
         )
         state.dependency_module_global_array_list_lifecycle_ir_checks[
             "fini_calls_element_destructor"
-        ] = _llvm_ir_has_call(_llvm_reachable_cleanup_ir(state.array_list_ir, state.array_list_fini_ir), "void", "Box____del__")
+        ] = _llvm_ir_has_call(
+            _llvm_reachable_cleanup_ir(state.array_list_ir, state.array_list_fini_ir),
+            "void",
+            "Box____del__",
+        ) or _llvm_ir_has_invoke(
+            _llvm_reachable_cleanup_ir(state.array_list_ir, state.array_list_fini_ir),
+            "void",
+            "Box____del__",
+        )
         state.dependency_module_global_array_list_lifecycle_ir_checks["fini_frees_inner_list"] = (
             _llvm_ir_has_call(_llvm_reachable_cleanup_ir(state.array_list_ir, state.array_list_fini_ir), "void", "cy_list_free")
         )
@@ -318,7 +362,19 @@ def run(state: _ExternalLifecycleWorkspaceState) -> object:
         )
         state.dependency_module_global_array_list_rollback_ir_checks[
             "init_cleanup_calls_element_destructor"
-        ] = _llvm_ir_has_call(_llvm_reachable_cleanup_ir(state.array_list_rollback_ir, state.array_list_rollback_init_ir), "void", "Box____del__")
+        ] = _llvm_ir_has_call(
+            _llvm_reachable_cleanup_ir(
+                state.array_list_rollback_ir, state.array_list_rollback_init_ir
+            ),
+            "void",
+            "Box____del__",
+        ) or _llvm_ir_has_invoke(
+            _llvm_reachable_cleanup_ir(
+                state.array_list_rollback_ir, state.array_list_rollback_init_ir
+            ),
+            "void",
+            "Box____del__",
+        )
         state.dependency_module_global_array_list_rollback_ir_checks[
             "init_cleanup_frees_inner_list"
         ] = _llvm_ir_has_call(_llvm_reachable_cleanup_ir(state.array_list_rollback_ir, state.array_list_rollback_init_ir), "void", "cy_list_free")
