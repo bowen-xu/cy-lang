@@ -61,6 +61,9 @@ def _materialize_i64_const(
 class DynamicCleanupLoweringMixin:
     """封装函数级 ``cy_cleanup_stack`` 的初始化、压栈、撤销、单槽析构与区域排空。"""
 
+    _dynamic_cleanup_stack: MirVar | None = None
+    _dynamic_temp_region_depth: int = 0
+
     def _init_dynamic_cleanup_stack(self: CleanupLoweringContext) -> None:
         """在函数入口创建并初始化运行期动态 cleanup stack。"""
 
@@ -71,8 +74,7 @@ class DynamicCleanupLoweringMixin:
         block.instructions.append(
             MirInstr(opcode=Opcode.CLEANUP_STACK_INIT, dest=stack_var)
         )
-        host = self
-        host._dynamic_cleanup_stack = stack_var  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+        self._dynamic_cleanup_stack = stack_var  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
 
     @contextmanager
     def _dynamic_temp_allocation_region(
@@ -80,12 +82,11 @@ class DynamicCleanupLoweringMixin:
     ) -> Generator[None]:
         """进入循环条件或短路 RHS 区域，使临时对象按堆存储并按构造顺序登记。"""
 
-        host = self
-        host._dynamic_temp_region_depth += 1  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+        self._dynamic_temp_region_depth += 1  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
         try:
             yield
         finally:
-            host._dynamic_temp_region_depth -= 1  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+            self._dynamic_temp_region_depth -= 1  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
 
     def _dynamic_slot_var_for_alloc(
         self: CleanupLoweringContext,

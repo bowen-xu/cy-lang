@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from typing import cast, override
 
+from cyc.codegen.container_cleanup_contracts import is_heap_iterator_type
 from cyc.codegen.container_cleanup_host import ContainerCleanupHost
-from cyc.codegen.container_cleanup_iterator_views import is_heap_iterator_type
 from cyc.codegen.container_runtime_contracts import ContainerIRValueLike
 from cyc.codegen.variant_codegen_contracts import (
     VariantCleanupMetadata,

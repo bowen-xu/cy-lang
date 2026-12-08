@@ -8,12 +8,12 @@ from cyc.mir.cleanup_contract import (
     ClassCleanupMetadata,
     CleanupEntry,
     CleanupLoweringContext,
+    init_array_elem_guard_flags,
     mir_hir_type,
     required_class_cleanup_metadata,
     required_current_block,
     required_current_function,
 )
-from cyc.mir.cleanup_ownership_registration import init_array_elem_guard_flags
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 __all__: list[str] = ["CleanupGuardedClassLoweringMixin"]
@@ -189,7 +189,8 @@ class CleanupGuardedClassLoweringMixin:
                 if isinstance(arr_type, HirArrayType):
                     flags_alloc, desc_alloc = guard
                     init_array_elem_guard_flags(
-                        self,
+                        required_current_function(self._current_func),  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+                        required_current_block(self._current_block),  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
                         allocation,
                         flags_alloc,
                         desc_alloc,
@@ -225,10 +226,15 @@ class CleanupGuardedClassLoweringMixin:
                             if entry.kind == "array"
                             else None
                         )
+                        push_type = (
+                            mir_hir_type(allocation)
+                            if isinstance(value_type, ClassCleanupMetadata)
+                            else value_type
+                        )
                         self._emit_dynamic_cleanup_push(  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
                             ptr_var=array_guard[1] if array_guard is not None else allocation,
                             kind=entry.kind,
-                            hir_type=value_type if not isinstance(value_type, ClassCleanupMetadata) else mir_hir_type(allocation),
+                            hir_type=push_type,
                             owns_heap=False,
                             guarded_elements=array_guard is not None,
                             slot_var=slot_var,

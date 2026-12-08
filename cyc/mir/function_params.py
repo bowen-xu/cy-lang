@@ -32,6 +32,17 @@ __all__: list[str] = [
 ]
 
 
+_HEAP_ITERATOR_TYPE_NAMES: frozenset[str] = frozenset(
+    {
+        "list.iterator",
+        "dict.iterator",
+        "set.iterator",
+        "dict.values.iterator",
+        "dict.items.iterator",
+    }
+)
+
+
 def _active_function(host: FunctionLoweringHost) -> MirFunction:
     """返回当前 MIR 函数，并拒绝脱离函数上下文的参数 lowering。"""
 
@@ -201,17 +212,17 @@ class FunctionParamLoweringOrchestrator:
             MirInstr(opcode=Opcode.ALLOCA, dest=alloc_var)
         )
         borrowed_capture = id(param) in host._capture_parameter_modes.by_value_ids
+        is_heap_iterator = (
+            isinstance(param_type, HirUnresolvedType)
+            and param_type.name in _HEAP_ITERATOR_TYPE_NAMES
+        )
         if isinstance(param_type, HirFuncType):
             param_var.mark_callable_environment_owned(True)
         elif isinstance(param_type, HirTupleType):
             param_var.mark_tuple_environment_owned(True)
         elif is_variant_family_type(param_type):
             param_var.mark_cleanup_resource_owned("variant")
-        elif (
-            host._is_list_iterator_type(param_type)
-            or host._is_hash_iterator_type(param_type)
-            or host._is_dict_view_iterator_type(param_type)
-        ):
+        elif is_heap_iterator:
             param_var.mark_cleanup_resource_owned("iterator")
         stored_value = param_var
         if force_legacy_callable_storage:
@@ -237,7 +248,8 @@ class FunctionParamLoweringOrchestrator:
         host._register_owned_array(param.name, param_declared_type)
         host._register_owned_tuple(param.name, param_declared_type)
         host._register_owned_variant(param.name, param_declared_type)
-        host._register_owned_iterator(param.name, param_declared_type)
+        if is_heap_iterator:
+            host._register_owned_iterator(param.name, param_declared_type)
 
     def materialize_class_param(
         self,

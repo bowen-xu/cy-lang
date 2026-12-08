@@ -354,13 +354,14 @@ class ClassValueCopyCodegenMixin:
                     _ = self._store(retained, dst_field)
 
                 active_dtor = self._active_cleanup_variant(
-                    lambda field_type=field_type, field_storage_abi=field_storage_abi, field_clean_callable=field_clean_callable, field_tuple_abis=field_tuple_abis: (
-                        self._cleanup_fn_for_type(
-                            field_type,
-                            callable_storage_abi=field_storage_abi,
-                            callable_abi="clean" if field_clean_callable else None,
-                            tuple_elem_callable_abis=field_tuple_abis,
-                        )
+                    lambda ft=field_type,
+                    fsa=field_storage_abi,
+                    fcc=field_clean_callable,
+                    fta=field_tuple_abis: self._cleanup_fn_for_type(
+                        ft,
+                        callable_storage_abi=fsa,
+                        callable_abi="clean" if fcc else None,
+                        tuple_elem_callable_abis=fta,
                     )
                 )
                 if active_dtor is not None:

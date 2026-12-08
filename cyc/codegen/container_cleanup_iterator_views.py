@@ -5,8 +5,11 @@ from __future__ import annotations
 from typing import cast
 
 from cyc.codegen.container_cleanup_contracts import (
+    HEAP_ITERATOR_STORAGE_NAMES,
+    HEAP_ITERATOR_TYPE_NAMES,
     ContainerCleanupIteratorType,
     ContainerCleanupMetadata,
+    is_heap_iterator_type,
     iterator_type_layout,
     mir_var_from_operand,
     optional_container_cleanup_metadata,
@@ -32,32 +35,7 @@ from cyc.mir.cleanup_contract import CleanupContainerKind
 from cyc.mir.ir import MirInstr, MirVar
 from cyc.vref_abi import abi_identity_hash
 
-__all__: list[str] = [
-    "HEAP_ITERATOR_STORAGE_NAMES",
-    "HEAP_ITERATOR_TYPE_NAMES",
-    "ContainerCleanupIteratorViewsMixin",
-    "is_heap_iterator_type",
-]
-
-HEAP_ITERATOR_TYPE_NAMES: frozenset[str] = frozenset({
-    "list.iterator",
-    "dict.iterator",
-    "set.iterator",
-    "dict.values.iterator",
-    "dict.items.iterator",
-})
-HEAP_ITERATOR_STORAGE_NAMES: frozenset[str] = frozenset(
-    f"{name}.storage" for name in HEAP_ITERATOR_TYPE_NAMES
-)
-
-
-def is_heap_iterator_type(hir_type: HirType | None) -> bool:
-    """判断类型是否为堆分配、带引用计数的保存迭代器。"""
-
-    return isinstance(hir_type, HirUnresolvedType) and (
-        hir_type.name in HEAP_ITERATOR_TYPE_NAMES
-        or hir_type.name in HEAP_ITERATOR_STORAGE_NAMES
-    )
+__all__: list[str] = ["ContainerCleanupIteratorViewsMixin"]
 
 
 def _normalize_heap_iterator_type(hir_type: HirType) -> HirUnresolvedType:

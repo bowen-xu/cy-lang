@@ -9,13 +9,17 @@ from typing import Literal, NamedTuple, NotRequired, TypedDict, cast
 from cyc.hir.nodes import (
     HirArrayType,
     HirFuncType,
+    HirLiteral,
+    HirPrimitiveType,
+    HirRefType,
     HirTupleType,
     HirType,
     HirUnionType,
     HirVariantType,
+    PrimitiveKind,
 )
 from cyc.mir.callable_storage_abi import CallableStorageAbi
-from cyc.mir.ir import MirBasicBlock, MirFunction, MirVar
+from cyc.mir.ir import MirBasicBlock, MirFunction, MirInstr, MirOperand, MirVar, Opcode
 
 __all__: list[str] = [
     "AggregateCleanupMetadata",
@@ -31,6 +35,7 @@ __all__: list[str] = [
     "IteratorFreePayload",
     "TupleCleanupPayload",
     "VariantCleanupPayload",
+    "init_array_elem_guard_flags",
     "mir_callable_storage_abi",
     "mir_hir_type",
     "required_class_cleanup_metadata",
@@ -215,3 +220,68 @@ def required_current_block(block: MirBasicBlock | None) -> MirBasicBlock:
     if block is None:
         raise RuntimeError("cleanup lowering requires an active MIR basic block")
     return block
+
+
+def init_array_elem_guard_flags(
+    function: MirFunction,
+    block: MirBasicBlock,
+    allocation: MirVar,
+    flags_alloc: MirVar,
+    desc_alloc: MirVar,
+    array_type: HirArrayType,
+    count: int,
+) -> None:
+    """将固定长度数组的逐元素初始化位图与清理描述符重置为全部已初始化。"""
+
+    bool_type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
+    flags_type = HirArrayType(
+        inner=bool_type, size=HirLiteral(value=count, kind="int")
+    )
+    arr_slot = function.new_var("arr_guard_ptr_slot")
+    arr_slot.type = HirRefType(inner=array_type)
+    flags_slot = function.new_var("arr_guard_flags_slot")
+    flags_slot.type = HirRefType(inner=flags_type)
+    block.instructions.extend(
+        (
+            MirInstr(
+                opcode=Opcode.GEP,
+                dest=arr_slot,
+                lhs=MirOperand(kind="var", value=desc_alloc),
+                rhs=MirOperand(kind="const", value=0),
+            ),
+            MirInstr(
+                opcode=Opcode.STORE,
+                lhs=MirOperand(kind="var", value=allocation),
+                rhs=MirOperand(kind="var", value=arr_slot),
+            ),
+            MirInstr(
+                opcode=Opcode.GEP,
+                dest=flags_slot,
+                lhs=MirOperand(kind="var", value=desc_alloc),
+                rhs=MirOperand(kind="const", value=1),
+            ),
+            MirInstr(
+                opcode=Opcode.STORE,
+                lhs=MirOperand(kind="var", value=flags_alloc),
+                rhs=MirOperand(kind="var", value=flags_slot),
+            ),
+        )
+    )
+    for idx in range(count):
+        elem_flag = function.new_var(f"arr_elem_flag_{idx}")
+        elem_flag.type = bool_type
+        block.instructions.extend(
+            (
+                MirInstr(
+                    opcode=Opcode.GEP,
+                    dest=elem_flag,
+                    lhs=MirOperand(kind="var", value=flags_alloc),
+                    rhs=MirOperand(kind="const", value=idx),
+                ),
+                MirInstr(
+                    opcode=Opcode.STORE,
+                    lhs=MirOperand(kind="const", value=True, type=bool_type),
+                    rhs=MirOperand(kind="var", value=elem_flag),
+                ),
+            )
+        )

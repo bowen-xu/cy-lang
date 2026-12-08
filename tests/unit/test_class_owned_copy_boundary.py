@@ -1,13 +1,11 @@
-"""验证递归 class 字段的复制前置边界。"""
+"""验证递归 class 字段的自定义 ``__assign__`` 复制边界。"""
 
 from __future__ import annotations
 
 import unittest
 from typing import cast
 
-from cyc.codegen.container_cleanup_element_destructors import (
-    _class_field_requires_owned_copy,  # pyright: ignore[reportPrivateUsage]  # 验证 owned-copy 安全边界
-)
+from cyc.codegen.class_value_copy import class_has_unhandled_custom_assign
 from cyc.codegen.container_cleanup_host import ContainerCleanupHost
 from cyc.hir.nodes import (
     HirArrayType,
@@ -31,6 +29,7 @@ class _ClassLayoutProbe:
     """提供 class 声明及其有序字段。"""
 
     def __init__(self) -> None:
+        self._func_cache: dict[str, object] = {}
         self._hir_class_map: dict[str, HirClass] = {
             name: HirClass(name=name)
             for name in ("Plain", "Owned", "Nested", "Cycle", "Custom", "Derived")
@@ -52,21 +51,23 @@ class _ClassLayoutProbe:
 
 
 class ClassOwnedCopyBoundaryTests(unittest.TestCase):
-    """仅在字段复制安全时才能递归启用新析构。"""
+    """验证递归 owned 字段复制仅对无法自动调用的自定义 ``__assign__`` 保持保守跳过。"""
 
-    def test_nested_owned_values_and_unknown_layout_are_conservative(self) -> None:
+    def test_owned_fields_are_supported_while_unhandled_custom_assign_is_conservative(
+        self,
+    ) -> None:
         host = cast(ContainerCleanupHost, cast(object, _ClassLayoutProbe()))
         plain = HirUnresolvedType(name="Plain")
         owned = HirUnresolvedType(name="Owned")
         nested = HirUnresolvedType(name="Nested")
-        self.assertFalse(_class_field_requires_owned_copy(host, plain, set()))
-        self.assertFalse(
-            _class_field_requires_owned_copy(host, HirRefType(inner=owned), set())
-        )
-        for typ in (
+        custom = HirUnresolvedType(name="Custom")
+        derived = HirUnresolvedType(name="Derived")
+        for supported in (
+            plain,
             owned,
             nested,
-            HirDictType(key=plain, value=plain),
+            HirRefType(inner=custom),
+            HirDictType(key=plain, value=owned),
             HirSetType(inner=plain),
             HirFuncType(params=[], return_type=plain),
             HirTupleType(elements=[plain, owned]),
@@ -74,9 +75,19 @@ class ClassOwnedCopyBoundaryTests(unittest.TestCase):
             HirVariantType(members=[plain, owned]),
             HirUnresolvedType(name="Missing"),
             HirUnresolvedType(name="Cycle"),
-            HirUnresolvedType(name="Custom"),
-            HirUnresolvedType(name="Derived"),
             None,
         ):
-            with self.subTest(typ=typ):
-                self.assertTrue(_class_field_requires_owned_copy(host, typ, set()))
+            with self.subTest(supported=supported):
+                self.assertFalse(class_has_unhandled_custom_assign(host, supported, set()))
+        for unhandled in (
+            custom,
+            derived,
+            HirListType(inner=custom),
+            HirDictType(key=plain, value=custom),
+            HirSetType(inner=custom),
+            HirTupleType(elements=[plain, derived]),
+            HirArrayType(inner=custom, size=2),
+            HirVariantType(members=[plain, derived]),
+        ):
+            with self.subTest(unhandled=unhandled):
+                self.assertTrue(class_has_unhandled_custom_assign(host, unhandled, set()))

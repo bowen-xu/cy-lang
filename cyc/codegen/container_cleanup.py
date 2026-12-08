@@ -47,10 +47,10 @@ class ContainerCleanupCodegenMixin(  # pyright: ignore[reportImplicitAbstractCla
     ContainerCleanupDestructorSelectionMixin,
     ContainerCleanupContainerDestructorsMixin,
     ContainerCleanupOwnedDestructorsMixin,
+    _ContainerCleanupHostBase,
     ClassValueCopyCodegenMixin,
     DynamicCleanupCodegenMixin,
     ContainerCleanupUnwindModeMixin,
-    _ContainerCleanupHostBase,
     ContainerSliceCleanupCodegenMixin,
 ):
     """组合 iterator、container free、element cleanup 与 owned destructor。"""

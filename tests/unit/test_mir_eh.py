@@ -407,15 +407,14 @@ class MirEHModelTests(unittest.TestCase):
         ]
         self.assertEqual(cleanup_blocks, [cleanup_label])
         cleanup_block = mf.blocks[cleanup_label]
-        self.assertIsInstance(cleanup_block.terminator, MirResumeTerminator)
-        self.assertTrue(
-            any(
-                instr.opcode == Opcode.CALL
-                and instr.lhs is not None
-                and instr.lhs.value == "Box____del__"
-                for instr in cleanup_block.instructions
-            )
+        self.assertIsInstance(cleanup_block.terminator, MirInvokeTerminator)
+        assert isinstance(cleanup_block.terminator, MirInvokeTerminator)
+        self.assertEqual(cleanup_block.terminator.callee.value, "Box____del__")
+        self.assertEqual(
+            cleanup_block.terminator.unwind_label, "eh_active_unwind_terminate"
         )
+        normal_block = mf.blocks[cleanup_block.terminator.normal_label]
+        self.assertIsInstance(normal_block.terminator, MirResumeTerminator)
 
     def test_may_unwind_destructor_cleanup_landing_cleans_only_remaining_entries(self):
         lowerer = MirLowerer()

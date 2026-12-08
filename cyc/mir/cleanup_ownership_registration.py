@@ -24,83 +24,15 @@ from cyc.mir.cleanup_contract import (
     AggregateCleanupMetadata,
     CleanupEntry,
     CleanupLoweringContext,
+    init_array_elem_guard_flags,
     mir_hir_type,
     required_current_block,
     required_current_function,
 )
 from cyc.mir.function_host import FunctionLoweringHost
-from cyc.mir.ir import MirFunction, MirInstr, MirOperand, MirVar, Opcode
+from cyc.mir.ir import MirFunction, MirInstr, MirVar, Opcode
 
-__all__: list[str] = [
-    "CleanupOwnershipRegistrationLoweringMixin",
-    "init_array_elem_guard_flags",
-]
-
-
-def init_array_elem_guard_flags(
-    host: CleanupLoweringContext,
-    allocation: MirVar,
-    flags_alloc: MirVar,
-    desc_alloc: MirVar,
-    array_type: HirArrayType,
-    count: int,
-) -> None:
-    """将固定长度数组的逐元素初始化位图与清理描述符重置为全部已初始化。"""
-
-    function = required_current_function(host._current_func)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
-    block = required_current_block(host._current_block)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
-    bool_type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
-    flags_type = HirArrayType(
-        inner=bool_type, size=HirLiteral(value=count, kind="int")
-    )
-    arr_slot = function.new_var("arr_guard_ptr_slot")
-    arr_slot.type = HirRefType(inner=array_type)
-    flags_slot = function.new_var("arr_guard_flags_slot")
-    flags_slot.type = HirRefType(inner=flags_type)
-    block.instructions.extend(
-        (
-            MirInstr(
-                opcode=Opcode.GEP,
-                dest=arr_slot,
-                lhs=MirOperand(kind="var", value=desc_alloc),
-                rhs=MirOperand(kind="const", value=0),
-            ),
-            MirInstr(
-                opcode=Opcode.STORE,
-                lhs=MirOperand(kind="var", value=allocation),
-                rhs=MirOperand(kind="var", value=arr_slot),
-            ),
-            MirInstr(
-                opcode=Opcode.GEP,
-                dest=flags_slot,
-                lhs=MirOperand(kind="var", value=desc_alloc),
-                rhs=MirOperand(kind="const", value=1),
-            ),
-            MirInstr(
-                opcode=Opcode.STORE,
-                lhs=MirOperand(kind="var", value=flags_alloc),
-                rhs=MirOperand(kind="var", value=flags_slot),
-            ),
-        )
-    )
-    for idx in range(count):
-        elem_flag = function.new_var(f"arr_elem_flag_{idx}")
-        elem_flag.type = bool_type
-        block.instructions.extend(
-            (
-                MirInstr(
-                    opcode=Opcode.GEP,
-                    dest=elem_flag,
-                    lhs=MirOperand(kind="var", value=flags_alloc),
-                    rhs=MirOperand(kind="const", value=idx),
-                ),
-                MirInstr(
-                    opcode=Opcode.STORE,
-                    lhs=MirOperand(kind="const", value=True, type=bool_type),
-                    rhs=MirOperand(kind="var", value=elem_flag),
-                ),
-            )
-        )
+__all__: list[str] = ["CleanupOwnershipRegistrationLoweringMixin"]
 
 
 def _ensure_array_elem_guard_state(
@@ -152,7 +84,8 @@ def _ensure_array_elem_guard_state(
         existing = (flags_alloc, desc_alloc)
     flags_alloc, desc_alloc = existing
     init_array_elem_guard_flags(
-        cast(CleanupLoweringContext, cast(object, host)),
+        required_current_function(host._current_func),
+        required_current_block(host._current_block),
         allocation,
         flags_alloc,
         desc_alloc,
@@ -222,6 +155,8 @@ def _register_guarded_aggregate_cleanup(
 
 class CleanupOwnershipRegistrationLoweringMixin:
     """登记需要按作用域逆序释放的 owned MIR storage。"""
+
+    _dynamic_cleanup_stack: MirVar | None = None
 
     def _alloc_for_name(self: CleanupLoweringContext, name: str) -> MirVar | None:
         allocation = self._var_map.get(name)  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment 通过窄 host contract 调用共享 lowering 能力

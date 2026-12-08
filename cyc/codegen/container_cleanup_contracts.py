@@ -14,6 +14,8 @@ from cyc.mir.cleanup_contract import CleanupContainerKind
 from cyc.mir.ir import MirOperand, MirVar
 
 __all__: list[str] = [
+    "HEAP_ITERATOR_STORAGE_NAMES",
+    "HEAP_ITERATOR_TYPE_NAMES",
     "ContainerCleanupCallableProjection",
     "ContainerCleanupIteratorType",
     "ContainerCleanupMetadata",
@@ -24,11 +26,32 @@ __all__: list[str] = [
     "container_free_keyword_arguments",
     "container_kind",
     "container_type",
+    "is_heap_iterator_type",
     "iterator_type_layout",
     "mir_var_from_operand",
     "optional_container_cleanup_metadata",
     "required_cleanup_operand",
 ]
+
+HEAP_ITERATOR_TYPE_NAMES: frozenset[str] = frozenset({
+    "list.iterator",
+    "dict.iterator",
+    "set.iterator",
+    "dict.values.iterator",
+    "dict.items.iterator",
+})
+HEAP_ITERATOR_STORAGE_NAMES: frozenset[str] = frozenset(
+    f"{name}.storage" for name in HEAP_ITERATOR_TYPE_NAMES
+)
+
+
+def is_heap_iterator_type(hir_type: HirType | None) -> bool:
+    """判断类型是否为堆分配、带引用计数的保存迭代器。"""
+
+    return isinstance(hir_type, HirUnresolvedType) and (
+        hir_type.name in HEAP_ITERATOR_TYPE_NAMES
+        or hir_type.name in HEAP_ITERATOR_STORAGE_NAMES
+    )
 
 
 _NestedCallableAbis = tuple[tuple[str | None, ...] | None, ...]
