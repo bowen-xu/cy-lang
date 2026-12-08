@@ -1,7 +1,8 @@
 """声明 container cleanup fragments 消费的静态宿主能力。"""
 
 from collections.abc import Callable, Iterable
-from typing import Protocol
+from contextlib import AbstractContextManager
+from typing import Literal, Protocol, TypeVar
 
 from cyc.codegen.container_cleanup_contracts import (
     ContainerCleanupIteratorType,
@@ -36,6 +37,8 @@ from cyc.mir.module_abi import ClassCallableFieldStorageMetadata
 
 __all__: list[str] = ["ContainerCleanupHost"]
 
+_CleanupResult = TypeVar("_CleanupResult")
+
 class ContainerCleanupHost(Protocol):
     """声明 fragments 从 composite codegen 消费的 provider 与 lifecycle capability。"""
 
@@ -58,6 +61,34 @@ class ContainerCleanupHost(Protocol):
     _int64: object
     _int8: object
     _void: object
+    @property
+    def _cleanup_active_unwind(self) -> bool: ...
+    def _replace_cleanup_active_unwind(self, value: bool) -> bool: ...
+    def _release_list_storage(self, list_ptr: object) -> None: ...
+    def _release_hash_storage(
+        self,
+        container_ptr: object,
+        kind: Literal["dict", "set"],
+        *,
+        active: bool,
+    ) -> None: ...
+    def _aggregate_dtor_for_payload_mode(
+        self, payload: TupleCleanupPayload | ArrayCleanupPayload | VariantCleanupPayload
+    ) -> ContainerIRFunctionLike: ...
+    @property
+    def _cleanup_terminate_blocks(self) -> dict[str, object]: ...
+    def _cleanup_unwind_mode(self, active: bool) -> AbstractContextManager[None]: ...
+    def _cleanup_variant_suffix(self) -> str: ...
+    def _active_cleanup_variant(
+        self, factory: Callable[[], _CleanupResult]
+    ) -> _CleanupResult: ...
+    def _cleanup_terminate_block(self) -> object: ...
+    def _call_cleanup(self, function: object, args: Iterable[object]) -> None: ...
+    def _catch_clause(self, value: object) -> object: ...
+    def _extract_value(
+        self, aggregate: object, index: int, *, name: str = ""
+    ) -> ContainerIRValueLike: ...
+    def _unreachable(self) -> object: ...
 
     def _ordered_class_field_names(self, cls: HirClass) -> list[str]: ...
     def _ordered_class_field_types(self, cls: HirClass) -> list[HirType | None]: ...
@@ -67,7 +98,9 @@ class ContainerCleanupHost(Protocol):
     def _current_block(self) -> object: ...
     def _emit_ordered_aggregate_dtors(
         self, wrapper: ContainerIRFunctionLike,
-        actions: list[tuple[ContainerIRFunctionLike, ContainerIRValueLike]],
+        actions: list[
+            tuple[ContainerIRFunctionLike, ContainerIRFunctionLike, ContainerIRValueLike]
+        ],
     ) -> None: ...
     def _aggregate_cleanup_address(self, operand: MirOperand) -> ContainerIRValueLike: ...
     def _is_pointer_type(self, typ: object) -> bool: ...
@@ -425,9 +458,9 @@ class ContainerCleanupHost(Protocol):
         dtor: ContainerIRFunctionLike,
         elem_type: object,
         name: str,
-        container_ptr: object,
-        free_name: str,
+        release_storage: Callable[[bool], None],
         *,
+        active_dtor: ContainerIRFunctionLike,
         may_unwind: bool,
     ) -> None: ...
     def _class_dtor_for_type(

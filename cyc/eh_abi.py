@@ -9,8 +9,12 @@ __all__: list[str] = [
     "EH_CAUGHT_EXCEPTION_PAYLOAD_SYMBOL",
     "EH_CAUGHT_EXCEPTION_TYPE_ID_SYMBOL",
     "EH_END_CATCH_SYMBOL",
+    "EH_ENTER_ACTIVE_UNWIND_SYMBOL",
+    "EH_IS_ACTIVE_UNWIND_SYMBOL",
+    "EH_LEAVE_ACTIVE_UNWIND_SYMBOL",
     "EH_PERSONALITY_SYMBOL",
     "EH_RETHROW_SYMBOL",
+    "EH_TERMINATE_SYMBOL",
     "EH_THROW_SYMBOL",
     "EH_TYPEINFO_PREFIX",
     "eh_typeinfo_symbol",
@@ -21,6 +25,10 @@ EH_THROW_SYMBOL = "cy_throw"
 EH_RETHROW_SYMBOL = "cy_rethrow"
 EH_BEGIN_CATCH_SYMBOL = "cy_begin_catch"
 EH_END_CATCH_SYMBOL = "cy_end_catch"
+EH_TERMINATE_SYMBOL = "cy_terminate"
+EH_ENTER_ACTIVE_UNWIND_SYMBOL = "cy_eh_enter_active_unwind"
+EH_LEAVE_ACTIVE_UNWIND_SYMBOL = "cy_eh_leave_active_unwind"
+EH_IS_ACTIVE_UNWIND_SYMBOL = "cy_eh_is_active_unwind"
 EH_CAUGHT_EXCEPTION_TYPE_ID_SYMBOL = "cy_caught_exception_type_id"
 EH_CAUGHT_EXCEPTION_MESSAGE_PTR_SYMBOL = "cy_caught_exception_message_ptr"
 EH_CAUGHT_EXCEPTION_MESSAGE_LEN_SYMBOL = "cy_caught_exception_message_len"

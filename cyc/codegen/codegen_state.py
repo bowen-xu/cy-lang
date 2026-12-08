@@ -43,5 +43,9 @@ class CodegenModuleState:
         default_factory=dict
     )
     builder: object | None = None
+    # cleanup codegen 当前是否在发射“活动异常清理”变体；只在 wrapper body 与
+    # 续清理路径内短暂置位，决定子析构是否以 terminate 作为 unwind 目标。
+    cleanup_active_unwind: bool = False
+    cleanup_terminate_blocks: dict[str, object] = field(default_factory=dict)
     global_strs: list[ContainerIRValueLike] = field(default_factory=list)
     unsigned_values: set[str] = field(default_factory=set)

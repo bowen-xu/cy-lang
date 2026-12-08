@@ -94,6 +94,29 @@ class CodegenSessionFacade:
         self._module_state.extra_personality_functions = value
 
     @property
+    def _cleanup_active_unwind(self) -> bool:
+        return self._module_state.cleanup_active_unwind
+
+    @_cleanup_active_unwind.setter
+    def _cleanup_active_unwind(self, value: bool) -> None:
+        self._module_state.cleanup_active_unwind = value
+
+    def _replace_cleanup_active_unwind(self, value: bool) -> bool:
+        """替换 cleanup 发射模式并返回旧值，供作用域化切换使用。"""
+
+        previous = self._module_state.cleanup_active_unwind
+        self._module_state.cleanup_active_unwind = value
+        return previous
+
+    @property
+    def _cleanup_terminate_blocks(self) -> dict[str, object]:
+        return self._module_state.cleanup_terminate_blocks
+
+    @_cleanup_terminate_blocks.setter
+    def _cleanup_terminate_blocks(self, value: dict[str, object]) -> None:
+        self._module_state.cleanup_terminate_blocks = value
+
+    @property
     def _class_types(self) -> dict[str, object]:
         return self._module_state.class_types
 

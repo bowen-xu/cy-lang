@@ -40,6 +40,7 @@ class ContainerCleanupMetadata(TypedDict, total=False):
     kind: CleanupContainerKind
     type: HirType
     may_unwind: bool
+    active_unwind: bool
     callable_storage_abi: CallableStorageAbi
     elem_callable_abi: str
     elem_tuple_elem_callable_abis: tuple[str | None, ...]

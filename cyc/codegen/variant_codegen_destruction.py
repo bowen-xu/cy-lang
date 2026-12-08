@@ -171,7 +171,7 @@ class VariantCodegenDestructionMixin(  # pyright: ignore[reportImplicitAbstractC
         arg = self._coerce_value_to_type(
             class_ptr, self._function_arg_types(destructor)[0]
         )
-        _ = self._call(destructor, [arg])
+        cleanup_host._call_cleanup(destructor, [arg])
 
     @override
     def _emit_variant_owned_member_cleanup(

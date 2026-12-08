@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
-from typing import ClassVar
+from typing import ClassVar, cast
 
-from cyc.codegen.container_runtime_contracts import ContainerIRValueLike
+from cyc.codegen.container_cleanup_host import ContainerCleanupHost
+from cyc.codegen.container_runtime_contracts import (
+    ContainerIRFunctionLike,
+    ContainerIRValueLike,
+)
 from cyc.codegen.set_container_contracts import (
     SetContainerMetadata,
     projected_set_container_metadata,
@@ -91,31 +95,43 @@ class SetContainerInstructionDispatchMixin:
         element_type = required_element_type(metadata)
         element_storage_abi = set_element_storage_abi(metadata)
         llvm_element_type = self._llvm_set_elem_type_from_meta(metadata)
-        hash_function, equality_function, destructor_function = (
-            self._hash_lifecycle_callbacks_for_type(
-                element_type,
-                callable_storage_abi=element_storage_abi,
-                callable_abi=metadata.get("elem_callable_abi"),
-                tuple_elem_callable_abis=metadata.get("elem_tuple_elem_callable_abis"),
-                tuple_elem_list_elem_callable_abis=metadata.get(
-                    "elem_tuple_elem_list_elem_callable_abis"
-                ),
-                tuple_elem_tuple_elem_callable_abis=metadata.get(
-                    "elem_tuple_elem_tuple_elem_callable_abis"
-                ),
-                tuple_elem_dict_value_callable_abis=metadata.get(
-                    "elem_tuple_elem_dict_value_callable_abis"
-                ),
+        def lifecycle_callbacks() -> tuple[
+            ContainerIRFunctionLike, ContainerIRFunctionLike, ContainerIRFunctionLike
+        ]:
+            return (
+                self._hash_lifecycle_callbacks_for_type(
+                    element_type,
+                    callable_storage_abi=element_storage_abi,
+                    callable_abi=metadata.get("elem_callable_abi"),
+                    tuple_elem_callable_abis=metadata.get("elem_tuple_elem_callable_abis"),
+                    tuple_elem_list_elem_callable_abis=metadata.get(
+                        "elem_tuple_elem_list_elem_callable_abis"
+                    ),
+                    tuple_elem_tuple_elem_callable_abis=metadata.get(
+                        "elem_tuple_elem_tuple_elem_callable_abis"
+                    ),
+                    tuple_elem_dict_value_callable_abis=metadata.get(
+                        "elem_tuple_elem_dict_value_callable_abis"
+                    ),
+                )
             )
+
+        hash_function, equality_function, destructor_function = (
+            lifecycle_callbacks()
         )
+        # 活动异常清理使用不续清理兄弟成员的析构变体，由 runtime 在 free 时选择。
+        active_destructor_function = cast(
+            ContainerCleanupHost, cast(object, self)
+        )._active_cleanup_variant(lambda: lifecycle_callbacks()[2])
         set_pointer = self._call(
-            self._get_global("cy_set_create"),
+            self._get_global("cy_set_create_ex"),
             [
                 target_storage_size(self, llvm_element_type),
                 self._const_i64(self._hash_key_kind(element_type)),
                 hash_function,
                 equality_function,
                 destructor_function,
+                active_destructor_function,
             ],
             name=destination.name.strip("%"),
         )

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import cast, override
 
+from cyc.codegen.container_cleanup_host import ContainerCleanupHost
 from cyc.codegen.container_runtime_contracts import (
     ContainerIRFunctionLike,
     ContainerIRValueLike,
@@ -47,8 +48,10 @@ class ContainerRuntimeVariantLifecycleMixin(  # pyright: ignore[reportImplicitAb
             member_callable_storage_abis,
         )
         abi_suffix = self._variant_member_abi_suffix(member_callable_storage_abis)
+        cleanup_host = cast(ContainerCleanupHost, cast(object, self))
         wrapper_name = (
             f"__cy_dtor_variant{abi_suffix}_{self._hash_type_key(variant_type)}"
+            + cleanup_host._cleanup_variant_suffix()
         )
         existing = self._func_cache.get(wrapper_name)
         if existing is not None:

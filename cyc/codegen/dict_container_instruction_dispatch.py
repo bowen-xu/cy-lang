@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
-from typing import ClassVar
+from typing import ClassVar, cast
 
-from cyc.codegen.container_runtime_contracts import ContainerIRValueLike
+from cyc.codegen.container_cleanup_host import ContainerCleanupHost
+from cyc.codegen.container_runtime_contracts import (
+    ContainerIRFunctionLike,
+    ContainerIRValueLike,
+)
 from cyc.codegen.dict_container_contracts import (
     DictContainerMetadata,
     dict_value_storage_abi,
@@ -95,11 +99,23 @@ class DictContainerInstructionDispatchMixin:
         value_hir_type = required_value_type(metadata)
         key_type = self._llvm_type(key_hir_type)
         value_type = self._llvm_dict_value_type_from_meta(metadata)
+
+        def lifecycle_callbacks() -> tuple[
+            ContainerIRFunctionLike, ContainerIRFunctionLike, ContainerIRFunctionLike
+        ]:
+            return (
+                self._hash_lifecycle_callbacks_for_type(key_hir_type)
+            )
+
         hash_function, equality_function, destructor_function = (
-            self._hash_lifecycle_callbacks_for_type(key_hir_type)
+            lifecycle_callbacks()
         )
+        # 活动异常清理使用不续清理兄弟成员的析构变体，由 runtime 在 free 时选择。
+        active_destructor_function = cast(
+            ContainerCleanupHost, cast(object, self)
+        )._active_cleanup_variant(lambda: lifecycle_callbacks()[2])
         dict_pointer = self._call(
-            self._get_global("cy_dict_create"),
+            self._get_global("cy_dict_create_ex"),
             [
                 target_storage_size(self, key_type),
                 target_storage_size(self, value_type),
@@ -107,6 +123,7 @@ class DictContainerInstructionDispatchMixin:
                 hash_function,
                 equality_function,
                 destructor_function,
+                active_destructor_function,
             ],
             name=destination.name.strip("%"),
         )

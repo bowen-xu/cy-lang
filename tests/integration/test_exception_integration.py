@@ -1,7 +1,12 @@
-import unittest
 import os
 import re
+import signal
+import subprocess
+import sys
+import tempfile
+import unittest
 from functools import partial
+from pathlib import Path
 
 from cyc.compiler import CompileError
 from cyc.hir.modules import ModuleLoadError
@@ -5577,13 +5582,27 @@ class ExceptionIntegrationTests(unittest.TestCase):
         """)
 
         main_ir = ir_function(ir, "main")
-        self.assertIn('call void @"Box____del__"', main_ir)
-        self.assertNotIn('invoke void @"Box____del__"', main_ir)
+        self.assertIn('invoke void @"Box____del__"', main_ir)
+        self.assertIn('call void @"cy_terminate"', main_ir)
         self.assertNotIn("__cy_legacy_exc_state", main_ir)
         self.assertNotIn("call_exc_flag", main_ir)
-        with self.assertRaises(Exception) as raised:
-            execute_linked_main(ir)
-        self.assertEqual(raised.exception.__class__.__name__, "UncaughtJITExceptionError")
+        with tempfile.TemporaryDirectory() as directory:
+            ir_path = Path(directory) / "active_unwind.ll"
+            _ = ir_path.write_text(ir, encoding="utf-8")
+            runner = (
+                "import sys; from pathlib import Path; "
+                "from tests.integration.lljit_execution_helpers import run_linked_main; "
+                "run_linked_main(Path(sys.argv[1]).read_text(encoding='utf-8'), "
+                "module_name='active_unwind')"
+            )
+            completed = subprocess.run(
+                [sys.executable, "-c", runner, str(ir_path)],
+                capture_output=True,
+                text=True,
+                check=False,
+                timeout=30,
+            )
+        self.assertEqual(completed.returncode, -signal.SIGABRT, completed.stderr)
 
     def test_destructor_can_call_static_no_unwind_helper(self):
         module, ir = compile_source("""

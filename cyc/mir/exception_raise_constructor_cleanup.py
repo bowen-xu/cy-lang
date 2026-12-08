@@ -68,16 +68,16 @@ class ExceptionRaiseConstructorCleanupMixin:
         previous_block = self._current_block
         self.activate_mir_block(cleanup_block)
         if original_unwind_label is None:
-            self._emit_class_fields_cleanup_for_addr(
+            self._emit_payload_ctor_fields_cleanup(
                 obj_ref, class_name, initialized_fields
             )
-            cleanup_block.instructions.append(
+            self._current_block.instructions.append(
                 MirInstr(
                     opcode=Opcode.RAW_DEALLOC,
                     lhs=MirOperand(kind="var", value=obj_ref),
                 )
             )
-            cleanup_block.terminator = MirResumeTerminator(
+            self._current_block.terminator = MirResumeTerminator(
                 landing_pad=landing_pad.result
             )
             self.activate_mir_block(previous_block)
@@ -128,20 +128,20 @@ class ExceptionRaiseConstructorCleanupMixin:
                 ),
             ]
         )
-        self._emit_class_fields_cleanup_for_addr(
+        self._emit_payload_ctor_fields_cleanup(
             obj_ref, class_name, initialized_fields
         )
-        cleanup_block.instructions.extend(
-            [
-                MirInstr(
-                    opcode=Opcode.RAW_DEALLOC,
-                    lhs=MirOperand(kind="var", value=obj_ref),
-                ),
-            ]
+        # 字段析构可能拆分 basic block，后续指令必须追加到当前活动块。
+        active_block = self._current_block
+        active_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.RAW_DEALLOC,
+                lhs=MirOperand(kind="var", value=obj_ref),
+            )
         )
         message = self._current_func.new_var(f"{cleanup_block.label}_message")
         message.type = HirPrimitiveType(kind=PrimitiveKind.STR)
-        cleanup_block.instructions.append(
+        active_block.instructions.append(
             MirBuildStrValueInstr(
                 ptr=message_ptr,
                 length=message_len,
@@ -157,13 +157,29 @@ class ExceptionRaiseConstructorCleanupMixin:
             ),
             f"{cleanup_block.label}_rethrow",
         )
-        cleanup_block.instructions.append(MirEndCatchInstr())
-        cleanup_block.terminator = MirThrowTerminator(
+        self._current_block.instructions.append(MirEndCatchInstr())
+        self._current_block.terminator = MirThrowTerminator(
             exception_object=thrown_object.object,
             unwind_label=original_unwind_label,
         )
         self.activate_mir_block(previous_block)
         return cleanup_block
+
+    def _emit_payload_ctor_fields_cleanup(
+        self: ExceptionLoweringHost,
+        obj_ref: MirVar,
+        class_name: str,
+        initialized_fields: list[str],
+    ) -> None:
+        """在构造失败 landing 中以活动异常模式清理已初始化字段。"""
+
+        previous = self.set_zero_cost_cleanup_landing(True)
+        try:
+            self._emit_class_fields_cleanup_for_addr(
+                obj_ref, class_name, initialized_fields
+            )
+        finally:
+            _ = self.set_zero_cost_cleanup_landing(previous)
 
     def _zero_cost_class_fields_unwind_label(
         self: ExceptionLoweringHost,

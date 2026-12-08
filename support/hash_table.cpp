@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <exception>
 #include <memory>
 
 // 候选存储只借用旧项的字节表示；回滚只释放缓冲区，不析构其中的项。
@@ -22,6 +23,7 @@ struct cy_dict_impl_t
     cy_hash_fn_t hash_fn;
     cy_eq_fn_t eq_fn;
     cy_dtor_fn_t key_dtor_fn;
+    cy_dtor_fn_t key_active_dtor_fn;
 };
 
 struct cy_set_impl_t
@@ -35,6 +37,7 @@ struct cy_set_impl_t
     cy_hash_fn_t hash_fn;
     cy_eq_fn_t eq_fn;
     cy_dtor_fn_t elem_dtor_fn;
+    cy_dtor_fn_t elem_active_dtor_fn;
 };
 
 struct cy_str_key_t
@@ -92,16 +95,60 @@ static int64_t cy_item_eq(const void *left, const void *right, int64_t size, int
     return memcmp(left, right, (size_t)size) == 0;
 }
 
-static void cy_destroy_live_slots(char *items, unsigned char *states, int64_t cap, int64_t item_size, cy_dtor_fn_t dtor_fn)
+static std::exception_ptr cy_destroy_live_slots_ex(
+    char *items,
+    unsigned char *states,
+    int64_t cap,
+    int64_t item_size,
+    cy_dtor_fn_t normal_dtor_fn,
+    cy_dtor_fn_t active_dtor_fn,
+    int64_t active_unwind)
 {
-    if (!dtor_fn) {
-        return;
+    if (!normal_dtor_fn && !active_dtor_fn)
+    {
+        return nullptr;
     }
-    for (int64_t i = 0; i < cap; i += 1) {
-        if (states && states[i] == 1) {
-            dtor_fn(items + i * item_size);
+    cy_dtor_fn_t resolved_active = active_dtor_fn ? active_dtor_fn : normal_dtor_fn;
+    std::exception_ptr first_exception = nullptr;
+    bool unwinding = active_unwind != 0;
+    for (int64_t i = 0; i < cap; i += 1)
+    {
+        if (!states || states[i] != 1)
+        {
+            continue;
+        }
+        // 析构开始前撤销活跃状态，防止重入或异常路径重复销毁。
+        states[i] = 2;
+        cy_dtor_fn_t dtor = unwinding ? resolved_active : normal_dtor_fn;
+        if (!dtor)
+        {
+            continue;
+        }
+        if (unwinding)
+        {
+            try
+            {
+                dtor(items + i * item_size);
+            }
+            catch (...)
+            {
+                std::terminate();
+            }
+        }
+        else
+        {
+            try
+            {
+                dtor(items + i * item_size);
+            }
+            catch (...)
+            {
+                first_exception = std::current_exception();
+                unwinding = true;
+            }
         }
     }
+    return first_exception;
 }
 
 static int64_t cy_next_cap(int64_t cap)
@@ -229,7 +276,14 @@ static void cy_set_reserve(cy_set_impl_t *set, int64_t needed)
 
 extern "C" {
 
-void *cy_dict_create(int64_t key_size, int64_t value_size, int64_t key_kind, cy_hash_fn_t hash_fn, cy_eq_fn_t eq_fn, cy_dtor_fn_t key_dtor_fn)
+void *cy_dict_create_ex(
+    int64_t key_size,
+    int64_t value_size,
+    int64_t key_kind,
+    cy_hash_fn_t hash_fn,
+    cy_eq_fn_t eq_fn,
+    cy_dtor_fn_t key_dtor_fn,
+    cy_dtor_fn_t key_active_dtor_fn)
 {
     if (key_size <= 0 || value_size <= 0) {
         abort();
@@ -249,21 +303,45 @@ void *cy_dict_create(int64_t key_size, int64_t value_size, int64_t key_kind, cy_
     dict->hash_fn = hash_fn;
     dict->eq_fn = eq_fn;
     dict->key_dtor_fn = key_dtor_fn;
+    // 活动异常清理只能调用不再继续清理兄弟项的析构变体；缺省时复用普通析构。
+    dict->key_active_dtor_fn = key_active_dtor_fn ? key_active_dtor_fn : key_dtor_fn;
     cy_dict_reserve(dict, 1);
     return dict;
 }
 
-void cy_dict_free(void *ptr)
+void *cy_dict_create(int64_t key_size, int64_t value_size, int64_t key_kind, cy_hash_fn_t hash_fn, cy_eq_fn_t eq_fn, cy_dtor_fn_t key_dtor_fn)
+{
+    return cy_dict_create_ex(key_size, value_size, key_kind, hash_fn, eq_fn, key_dtor_fn, key_dtor_fn);
+}
+
+void cy_dict_free_ex(void *ptr, int64_t active_unwind)
 {
     cy_dict_impl_t *dict = (cy_dict_impl_t *)ptr;
-    if (!dict) {
+    if (!dict)
+    {
         return;
     }
-    cy_destroy_live_slots(dict->keys, dict->states, dict->cap, dict->key_size, dict->key_dtor_fn);
+    std::exception_ptr first_exception = cy_destroy_live_slots_ex(
+        dict->keys,
+        dict->states,
+        dict->cap,
+        dict->key_size,
+        dict->key_dtor_fn,
+        dict->key_active_dtor_fn,
+        active_unwind);
     free(dict->keys);
     free(dict->values);
     free(dict->states);
     free(dict);
+    if (first_exception)
+    {
+        std::rethrow_exception(first_exception);
+    }
+}
+
+void cy_dict_free(void *ptr)
+{
+    cy_dict_free_ex(ptr, 0);
 }
 
 void cy_dict_set(void *ptr, const void *key, const void *value)
@@ -385,7 +463,13 @@ int64_t cy_dict_len(void *ptr)
     return dict->len;
 }
 
-void *cy_set_create(int64_t elem_size, int64_t elem_kind, cy_hash_fn_t hash_fn, cy_eq_fn_t eq_fn, cy_dtor_fn_t elem_dtor_fn)
+void *cy_set_create_ex(
+    int64_t elem_size,
+    int64_t elem_kind,
+    cy_hash_fn_t hash_fn,
+    cy_eq_fn_t eq_fn,
+    cy_dtor_fn_t elem_dtor_fn,
+    cy_dtor_fn_t elem_active_dtor_fn)
 {
     if (elem_size <= 0) {
         abort();
@@ -403,20 +487,43 @@ void *cy_set_create(int64_t elem_size, int64_t elem_kind, cy_hash_fn_t hash_fn, 
     set->hash_fn = hash_fn;
     set->eq_fn = eq_fn;
     set->elem_dtor_fn = elem_dtor_fn;
+    set->elem_active_dtor_fn = elem_active_dtor_fn ? elem_active_dtor_fn : elem_dtor_fn;
     cy_set_reserve(set, 1);
     return set;
 }
 
-void cy_set_free(void *ptr)
+void *cy_set_create(int64_t elem_size, int64_t elem_kind, cy_hash_fn_t hash_fn, cy_eq_fn_t eq_fn, cy_dtor_fn_t elem_dtor_fn)
+{
+    return cy_set_create_ex(elem_size, elem_kind, hash_fn, eq_fn, elem_dtor_fn, elem_dtor_fn);
+}
+
+void cy_set_free_ex(void *ptr, int64_t active_unwind)
 {
     cy_set_impl_t *set = (cy_set_impl_t *)ptr;
-    if (!set) {
+    if (!set)
+    {
         return;
     }
-    cy_destroy_live_slots(set->elems, set->states, set->cap, set->elem_size, set->elem_dtor_fn);
+    std::exception_ptr first_exception = cy_destroy_live_slots_ex(
+        set->elems,
+        set->states,
+        set->cap,
+        set->elem_size,
+        set->elem_dtor_fn,
+        set->elem_active_dtor_fn,
+        active_unwind);
     free(set->elems);
     free(set->states);
     free(set);
+    if (first_exception)
+    {
+        std::rethrow_exception(first_exception);
+    }
+}
+
+void cy_set_free(void *ptr)
+{
+    cy_set_free_ex(ptr, 0);
 }
 
 void cy_set_add(void *ptr, const void *elem)

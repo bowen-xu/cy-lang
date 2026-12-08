@@ -19,10 +19,12 @@ from cyc.codegen.call_codegen_contracts import (
     resolved_capture_type,
 )
 from cyc.codegen.call_codegen_host import CallCodegenHost
+from cyc.codegen.container_cleanup_host import ContainerCleanupHost
 from cyc.codegen.container_runtime_contracts import (
     ContainerIRFunctionLike,
     ContainerIRValueLike,
 )
+from cyc.eh_abi import EH_IS_ACTIVE_UNWIND_SYMBOL, EH_LEAVE_ACTIVE_UNWIND_SYMBOL
 
 __all__: list[str] = ["CallCodegenClosureCaptureReleaseMixin"]
 
@@ -72,6 +74,41 @@ class CallCodegenClosureCaptureReleaseMixin:
             self._ptr_to(self._closure_env_type(capture_types)),
             name="env_typed",
         )
+        # 读取并立即清除调用方经线程局部标记传入的清理模式，避免 capture 的
+        # 用户析构把同一标记误当作自身调用方的模式。
+        mode_raw = self._call(
+            self._get_global(EH_IS_ACTIVE_UNWIND_SYMBOL), [], name="release_unwind_mode"
+        )
+        _ = self._call(
+            self._get_global(EH_LEAVE_ACTIVE_UNWIND_SYMBOL), [self._const_i64(0)]
+        )
+        is_active = self._icmp_unsigned(
+            "!=", mode_raw, self._const_i64(0), name="release_is_active_unwind"
+        )
+        normal_block = self._append_basic_block(fn, "normal_release")
+        active_block = self._append_basic_block(fn, "active_unwind_release")
+        _ = self._cbranch(is_active, active_block, normal_block)
+        cleanup_host = cast(ContainerCleanupHost, cast(object, self))
+        for block, active in ((normal_block, False), (active_block, True)):
+            self._position_at_end(block)
+            with cleanup_host._cleanup_unwind_mode(active):
+                self._emit_closure_capture_releases(
+                    hir_func, env_typed, releasable_ids, metadata
+                )
+            if not self._block_is_terminated():
+                _ = self._ret_void()
+        self._set_codegen_builder(saved_builder)
+        return fn
+
+    def _emit_closure_capture_releases(
+        self: CallCodegenHost,
+        hir_func: HirFunction,
+        env_typed: ContainerIRValueLike,
+        releasable_ids: set[int],
+        metadata: ClosureCaptureMetadata,
+    ) -> None:
+        """按 capture 声明顺序发射当前清理模式下的 release 代码。"""
+
         zero = self._const_i32(0)
         for idx, captured_decl in enumerate(hir_func.captured_vars):
             if id(captured_decl) not in releasable_ids:
@@ -109,10 +146,6 @@ class CallCodegenClosureCaptureReleaseMixin:
                 tuple_elem_tuple_elem_callable_abis=tuple_tuple_abis,
                 tuple_elem_dict_value_callable_abis=tuple_dict_abis,
             )
-        if not self._block_is_terminated():
-            _ = self._ret_void()
-        self._set_codegen_builder(saved_builder)
-        return fn
 
     def _closure_capture_needs_release(
         self: CallCodegenHost, hir_type: HirType
@@ -244,4 +277,6 @@ class CallCodegenClosureCaptureReleaseMixin:
         ):
             dtor = self._class_destructor_function(hir_type.name)
             if dtor is not None:
-                _ = self._call(dtor, [slot])
+                cast(ContainerCleanupHost, cast(object, self))._call_cleanup(
+                    dtor, [slot]
+                )

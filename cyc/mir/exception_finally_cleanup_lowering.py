@@ -325,13 +325,18 @@ class ExceptionFinallyCleanupLoweringMixin:
         cleanup_start: int = 0,
     ) -> None:
         start = cleanup_start if parent_unwind_label is not None else 0
-        if start >= len(cleanup_vars):
-            return
-        saved_cleanup_vars = self._cleanup_vars
-        self.replace_cleanup_entries(cleanup_vars)
+        # finally body 之后仍在传播 pending 异常；此处的析构二次抛出必须终止。
+        previous_cleanup_landing = self.set_zero_cost_cleanup_landing(True)
         try:
-            self._emit_cleanup_range(start, len(self._cleanup_vars))
+            if start < len(cleanup_vars):
+                saved_cleanup_vars = self._cleanup_vars
+                self.replace_cleanup_entries(cleanup_vars)
+                try:
+                    self._emit_cleanup_range(start, len(self._cleanup_vars))
+                finally:
+                    self.replace_cleanup_entries(saved_cleanup_vars)
+            if parent_unwind_label is None:
+                # 构造函数已初始化字段不属于 cleanup 列表，即使没有局部 owner 也要清理。
+                self._emit_constructor_initialized_fields_cleanup()
         finally:
-            self.replace_cleanup_entries(saved_cleanup_vars)
-        if parent_unwind_label is None:
-            self._emit_constructor_initialized_fields_cleanup()
+            _ = self.set_zero_cost_cleanup_landing(previous_cleanup_landing)

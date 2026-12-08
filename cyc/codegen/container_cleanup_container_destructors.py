@@ -532,7 +532,10 @@ def _emit_container_dtor_wrapper(
     abi_key = "_".join(abi_parts)
     suffix = f"_{abi_key}" if abi_key else ""
     identity = storage_abi_type_key(hir_type).stable_text() + suffix
-    name = f"__cy_{kind}_dtor_{abi_identity_hash(identity):016x}"
+    name = (
+        f"__cy_{kind}_dtor_{abi_identity_hash(identity):016x}"
+        + host._cleanup_variant_suffix()
+    )
     existing = host._func_cache.get(name)
     if existing is not None:
         return cast(ContainerIRFunctionLike, existing)

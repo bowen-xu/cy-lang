@@ -13,7 +13,10 @@ from cyc.codegen.container_runtime_contracts import (
     ContainerIRValueLike,
     ir_value_type,
 )
-from cyc.codegen.variant_codegen_contracts import tuple_child_cleanup_metadata
+from cyc.codegen.variant_codegen_contracts import (
+    VariantInstructionMetadata,
+    tuple_child_cleanup_metadata,
+)
 from cyc.hir.nodes import HirArrayType, HirFuncType, HirListType, HirTupleType, HirType
 from cyc.hir.type_identity import storage_abi_type_key
 from cyc.mir.callable_storage_abi import CallableStorageAbi
@@ -47,7 +50,15 @@ class ContainerCleanupOwnedDestructorsMixin:
         self: ContainerCleanupHost,
         payload: TupleCleanupPayload | ArrayCleanupPayload | VariantCleanupPayload,
     ) -> ContainerIRFunctionLike:
-        """按 MIR 聚合类型及 callable ABI 选择复用的析构函数。"""
+        """按 MIR 聚合类型、callable ABI 与清理模式选择复用的析构函数。"""
+        with self._cleanup_unwind_mode(payload.get("active_unwind", False)):
+            return self._aggregate_dtor_for_payload_mode(payload)
+
+    def _aggregate_dtor_for_payload_mode(
+        self: ContainerCleanupHost,
+        payload: TupleCleanupPayload | ArrayCleanupPayload | VariantCleanupPayload,
+    ) -> ContainerIRFunctionLike:
+        """在已设定的清理模式下返回聚合 payload 的析构 wrapper。"""
         if "tuple_type" in payload:
             return self._tuple_owned_dtor_for_type(
                 payload["tuple_type"],
@@ -84,7 +95,10 @@ class ContainerCleanupOwnedDestructorsMixin:
         if not clean:
             reject_legacy_callable_value_generation("callable destructor wrapper")
         identity = storage_abi_type_key(hir_type).stable_text()
-        name = f"__cy_callable_clean_dtor_{abi_identity_hash(identity):016x}"
+        name = (
+            f"__cy_callable_clean_dtor_{abi_identity_hash(identity):016x}"
+            + self._cleanup_variant_suffix()
+        )
         existing = self._func_cache.get(name)
         if existing is not None:
             return cast(ContainerIRFunctionLike, existing)
@@ -142,7 +156,10 @@ class ContainerCleanupOwnedDestructorsMixin:
         abi_key = "_".join(abi_parts)
         suffix = f"_{abi_key}" if abi_key else ""
         identity = storage_abi_type_key(hir_type).stable_text() + suffix
-        name = f"__cy_tuple_dtor_{abi_identity_hash(identity):016x}"
+        name = (
+            f"__cy_tuple_dtor_{abi_identity_hash(identity):016x}"
+            + self._cleanup_variant_suffix()
+        )
         existing = self._func_cache.get(name)
         if existing is not None:
             return cast(ContainerIRFunctionLike, existing)
@@ -168,7 +185,9 @@ class ContainerCleanupOwnedDestructorsMixin:
             ),
             name="tuple_ptr",
         )
-        actions: list[tuple[ContainerIRFunctionLike, ContainerIRValueLike]] = []
+        actions: list[
+            tuple[ContainerIRFunctionLike, ContainerIRFunctionLike, ContainerIRValueLike]
+        ] = []
         for index in range(len(hir_type.elements) - 1, -1, -1):
             element_type = hir_type.elements[index]
             metadata = tuple_child_cleanup_metadata(
@@ -179,19 +198,27 @@ class ContainerCleanupOwnedDestructorsMixin:
                 elem_tuple_elem_callable_abis=tuple_elem_tuple_elem_callable_abis,
                 elem_dict_value_callable_abis=tuple_elem_dict_value_callable_abis,
             )
-            dtor = self._cleanup_fn_for_type(
-                element_type,
-                callable_storage_abi=metadata.get("callable_storage_abi"),
-                callable_abi=(
-                    metadata.get("list_elem_callable_abi")
-                    if isinstance(element_type, HirListType)
-                    else metadata.get("callable_abi")
-                ),
-                tuple_elem_callable_abis=metadata.get("tuple_elem_callable_abis"),
-                dict_value_callable_abi=metadata.get("dict_value_callable_abi"),
-            )
+
+            def element_dtor(
+                element_type: HirType = element_type,
+                metadata: VariantInstructionMetadata = metadata,
+            ) -> ContainerIRFunctionLike | None:
+                return self._cleanup_fn_for_type(
+                    element_type,
+                    callable_storage_abi=metadata.get("callable_storage_abi"),
+                    callable_abi=(
+                        metadata.get("list_elem_callable_abi")
+                        if isinstance(element_type, HirListType)
+                        else metadata.get("callable_abi")
+                    ),
+                    tuple_elem_callable_abis=metadata.get("tuple_elem_callable_abis"),
+                    dict_value_callable_abi=metadata.get("dict_value_callable_abi"),
+                )
+
+            dtor = element_dtor()
             if dtor is None:
                 continue
+            active_dtor = self._active_cleanup_variant(element_dtor) or dtor
             element_ptr = self._gep(
                 tuple_ptr,
                 [self._const_i32(0), self._const_i32(index)],
@@ -200,7 +227,7 @@ class ContainerCleanupOwnedDestructorsMixin:
             arg = self._coerce_value_to_type(
                 element_ptr, self._function_arg_types(dtor)[0]
             )
-            actions.append((dtor, arg))
+            actions.append((dtor, active_dtor, arg))
         self._emit_ordered_aggregate_dtors(wrapper, actions)
         if not self._block_is_terminated():
             _ = self._ret_void()
@@ -220,7 +247,10 @@ class ContainerCleanupOwnedDestructorsMixin:
         )
         suffix = f"_{abi_key}" if abi_key else ""
         identity = storage_abi_type_key(hir_type).stable_text() + suffix
-        name = f"__cy_array_dtor_{abi_identity_hash(identity):016x}"
+        name = (
+            f"__cy_array_dtor_{abi_identity_hash(identity):016x}"
+            + self._cleanup_variant_suffix()
+        )
         existing = self._func_cache.get(name)
         if existing is not None:
             return cast(ContainerIRFunctionLike, existing)
@@ -244,11 +274,21 @@ class ContainerCleanupOwnedDestructorsMixin:
             name="array_ptr",
         )
         element_abi = array_element_callable_storage_abi(hir_type, callable_storage_abi)
-        dtor = self._cleanup_fn_for_type(
-            hir_type.inner, callable_storage_abi=element_abi
-        )
+        def element_dtor() -> ContainerIRFunctionLike | None:
+            return self._cleanup_fn_for_type(
+                hir_type.inner, callable_storage_abi=element_abi
+            )
+
+        dtor = element_dtor()
         if dtor is not None:
-            actions: list[tuple[ContainerIRFunctionLike, ContainerIRValueLike]] = []
+            active_dtor = self._active_cleanup_variant(element_dtor) or dtor
+            actions: list[
+                tuple[
+                    ContainerIRFunctionLike,
+                    ContainerIRFunctionLike,
+                    ContainerIRValueLike,
+                ]
+            ] = []
             for index in range(self._array_static_size(hir_type) - 1, -1, -1):
                 element_ptr = self._gep(
                     array_ptr,
@@ -258,7 +298,7 @@ class ContainerCleanupOwnedDestructorsMixin:
                 arg = self._coerce_value_to_type(
                     element_ptr, self._function_arg_types(dtor)[0]
                 )
-                actions.append((dtor, arg))
+                actions.append((dtor, active_dtor, arg))
             self._emit_ordered_aggregate_dtors(wrapper, actions)
         if not self._block_is_terminated():
             _ = self._ret_void()
@@ -268,10 +308,21 @@ class ContainerCleanupOwnedDestructorsMixin:
     def _emit_ordered_aggregate_dtors(
         self: ContainerCleanupHost,
         wrapper: ContainerIRFunctionLike,
-        actions: list[tuple[ContainerIRFunctionLike, ContainerIRValueLike]],
+        actions: list[
+            tuple[ContainerIRFunctionLike, ContainerIRFunctionLike, ContainerIRValueLike]
+        ],
     ) -> None:
-        """发生异常后从下一成员继续清理，再传播原异常。"""
+        """按序析构聚合成员，并实现普通/活动异常清理两种语义。
+
+        每个 action 为 ``(普通析构, 活动析构, 参数)``。活动模式下任一成员析构
+        抛出都直接终止；普通模式下某成员析构抛出后，以活动变体继续清理
+        剩余成员，然后传播首个异常。
+        """
         if not actions:
+            return
+        if self._cleanup_active_unwind:
+            for _, active_dtor, arg in actions:
+                self._call_cleanup(active_dtor, [arg])
             return
         self._register_extra_personality_function(wrapper.name, DEFAULT_EH_PERSONALITY)
         exception_slot = self._alloca(
@@ -281,7 +332,7 @@ class ContainerCleanupOwnedDestructorsMixin:
             self._append_basic_block(wrapper, f"aggregate_unwind_{index}")
             for index in range(1, len(actions) + 1)
         ]
-        for index, (dtor, arg) in enumerate(actions):
+        for index, (dtor, _, arg) in enumerate(actions):
             normal = self._append_basic_block(wrapper, f"aggregate_next_{index}")
             landing = self._append_basic_block(wrapper, f"aggregate_landing_{index}")
             _ = self._invoke(dtor, [arg], normal, landing)
@@ -295,10 +346,12 @@ class ContainerCleanupOwnedDestructorsMixin:
             _ = self._branch(cleanup_blocks[index])
             self._position_at_end(normal)
         normal_done = self._current_block()
-        for index, (dtor, arg) in enumerate(actions[1:]):
-            self._position_at_end(cleanup_blocks[index])
-            _ = self._call(dtor, [arg])
-            _ = self._branch(cleanup_blocks[index + 1])
+        # 首个异常已在传播：剩余成员只能以活动变体清理，二次异常立即终止。
+        with self._cleanup_unwind_mode(True):
+            for index, (_, active_dtor, arg) in enumerate(actions[1:]):
+                self._position_at_end(cleanup_blocks[index])
+                self._call_cleanup(active_dtor, [arg])
+                _ = self._branch(cleanup_blocks[index + 1])
         self._position_at_end(cleanup_blocks[-1])
         exception = self._load(exception_slot, name="aggregate_saved_exception")
         _ = self._resume(exception)

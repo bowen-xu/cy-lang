@@ -181,6 +181,12 @@ class AssignmentOverwriteCleanupMixin:
             )
         )
         metadata = CallableFreeMetadata(type=callable_type)
+        if self._uses_zero_cost_exceptions() and (  # pyright: ignore[reportPrivateUsage]  # 窄 assignment cleanup host contract
+            self._emitting_zero_cost_cleanup_landing  # pyright: ignore[reportPrivateUsage]  # 窄 assignment cleanup host contract
+            or self._propagating_exception_cleanup  # pyright: ignore[reportPrivateUsage]  # 窄 assignment cleanup host contract
+        ):
+            # 字段 cleanup 也可能位于异常传播路径；二次异常必须终止。
+            metadata["active_unwind"] = True
         self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 assignment cleanup host contract
             MirInstr(
                 opcode=Opcode.CALLABLE_FREE,

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Literal, NamedTuple, TypedDict, cast
+from typing import Literal, NamedTuple, NotRequired, TypedDict, cast
 
 from cyc.hir.nodes import (
     HirArrayType,
@@ -112,15 +112,20 @@ class ContainerFreePayload:
     kind: CleanupContainerKind
     container_type: HirType
     callable_metadata: Mapping[str, object]
+    active_unwind: bool = False
 
     def as_metadata(self) -> dict[str, object]:
         """生成现有 MIR/Codegen 边界消费的 metadata。"""
 
-        return {
+        metadata: dict[str, object] = {
             "kind": self.kind,
             "type": self.container_type,
             **self.callable_metadata,
         }
+        if self.active_unwind:
+            # 仅活动异常清理携带该键，普通 cleanup wrapper 的身份保持不变。
+            metadata["active_unwind"] = True
+        return metadata
 
 
 @dataclass(frozen=True, slots=True)
@@ -143,6 +148,7 @@ class CallableCleanupPayload(TypedDict):
     """描述 callable cleanup 的静态函数类型。"""
 
     type: HirFuncType
+    active_unwind: NotRequired[bool]
 
 
 class VariantCleanupPayload(TypedDict):
@@ -150,6 +156,7 @@ class VariantCleanupPayload(TypedDict):
 
     variant_type: HirVariantType | HirUnionType
     member_callable_storage_abis: tuple[CallableStorageAbi | None, ...]
+    active_unwind: NotRequired[bool]
 
 
 class ArrayCleanupPayload(TypedDict):
@@ -159,6 +166,7 @@ class ArrayCleanupPayload(TypedDict):
     callable_storage_abi: CallableStorageAbi | None
     constructed_count: int
     owns_storage: bool
+    active_unwind: NotRequired[bool]
 
 
 class TupleCleanupPayload(TypedDict):
@@ -172,6 +180,7 @@ class TupleCleanupPayload(TypedDict):
         tuple[tuple[str | None, ...] | None, ...] | None
     )
     tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None
+    active_unwind: NotRequired[bool]
 
 
 def mir_callable_storage_abi(variable: MirVar) -> CallableStorageAbi | None:

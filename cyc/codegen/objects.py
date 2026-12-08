@@ -298,14 +298,23 @@ class ObjectLifecycleCodegenMixin:
             )
             pointer = self._function_args(wrapper)[0]
             self._trap_if_null(pointer, "null_del")
-            actions: list[tuple[ContainerIRFunctionLike, ContainerIRValueLike]] = []
+            # 每个 action 为 (普通析构, 活动析构, 参数)；dealloc 与 slot 清理没有
+            # 续清理语义，两种模式共用同一函数。对象析构总是首个 action，
+            # 不会出现在续清理路径中。
+            actions: list[
+                tuple[
+                    ContainerIRFunctionLike,
+                    ContainerIRFunctionLike,
+                    ContainerIRValueLike,
+                ]
+            ] = []
             if dtor is not None:
                 arg = self._coerce_value_to_type(
                     pointer, self._function_arg_types(dtor)[0]
                 )
-                actions.append((dtor, arg))
+                actions.append((dtor, dtor, arg))
             dealloc = cleanup._get_global("cy_dealloc")
-            actions.append((dealloc, pointer))
+            actions.append((dealloc, dealloc, pointer))
             if clear_slot is not None:
                 clear = cleanup._create_function(
                     f"{name}_clear", self._void, [pointer_type]
@@ -326,8 +335,10 @@ class ObjectLifecycleCodegenMixin:
                     _ = self._ret_void()
                 finally:
                     self._set_codegen_builder(wrapper_builder)
-                actions.append((clear, self._function_args(wrapper)[1]))
-            cleanup._emit_ordered_aggregate_dtors(wrapper, actions)
+                actions.append((clear, clear, self._function_args(wrapper)[1]))
+            # heap delete wrapper 名称不携带清理模式，body 固定为普通语义。
+            with cleanup._cleanup_unwind_mode(False):
+                cleanup._emit_ordered_aggregate_dtors(wrapper, actions)
             _ = self._ret_void()
         finally:
             self._set_codegen_builder(saved)
@@ -374,12 +385,15 @@ class ObjectLifecycleCodegenMixin:
         constructed_count = meta.get("constructed_count", 0)
         if not isinstance(constructed_count, int):
             raise TypeError("array cleanup metadata requires an integer count")
-        self._emit_array_element_dtors_prefix(
-            array_ptr,
-            array_type,
-            constructed_count,
-            _owned_array_metadata(meta),
-        )
+        cleanup_host = cast(ContainerCleanupHost, cast(object, self))
+        # 构造失败 landing 中元素析构位于异常传播路径，二次抛出必须终止。
+        with cleanup_host._cleanup_unwind_mode(meta.get("active_unwind") is True):
+            self._emit_array_element_dtors_prefix(
+                array_ptr,
+                array_type,
+                constructed_count,
+                _owned_array_metadata(meta),
+            )
         if meta.get("owns_storage", True):
             self._emit_dealloc(array_ptr, "new_array_ctor_failed_ptr")
 

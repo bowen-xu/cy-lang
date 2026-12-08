@@ -182,6 +182,7 @@ class FunctionCodegenHost(Protocol):
         self,
         exception_object: FunctionIRValueLike | None = None,
     ) -> None: ...
+    def _emit_eh_terminate(self, landing_pad_value: FunctionIRValueLike) -> None: ...
     def _branch(
         self,
         block: object,

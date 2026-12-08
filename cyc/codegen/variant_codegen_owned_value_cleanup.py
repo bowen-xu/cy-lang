@@ -86,7 +86,7 @@ class VariantCodegenOwnedValueCleanupMixin(  # pyright: ignore[reportImplicitAbs
                 destructor_arg = self._coerce_value_to_type(
                     typed_ptr, self._function_arg_types(destructor)[0]
                 )
-                _ = self._call(destructor, [destructor_arg])
+                cleanup_host._call_cleanup(destructor, [destructor_arg])
             return
 
         if isinstance(member_type, (HirTupleType, HirArrayType)) and not callable_only:
@@ -100,7 +100,7 @@ class VariantCodegenOwnedValueCleanupMixin(  # pyright: ignore[reportImplicitAbs
                 destructor_arg = self._coerce_value_to_type(
                     typed_ptr, self._function_arg_types(destructor)[0]
                 )
-                _ = self._call(destructor, [destructor_arg])
+                cleanup_host._call_cleanup(destructor, [destructor_arg])
             return
 
         value = self._load(typed_ptr, name="variant_destroy_owned_value")

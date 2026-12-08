@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from cyc.codegen.eh_codegen_contracts import EHIRLandingPadLike, EHIRValueLike
 from cyc.codegen.eh_codegen_host import EHCodegenHost
-from cyc.eh_abi import eh_typeinfo_symbol
+from cyc.eh_abi import EH_TERMINATE_SYMBOL, eh_typeinfo_symbol
 from cyc.mir.eh import MirLandingPad
 from cyc.mir.ir import MirFunction
 
@@ -57,6 +57,17 @@ class EHPersonalityAndLandingPadMixin:
         if landing_pad.result is not None:
             _ = self._bind_mir_var(landing_pad.result, instruction)
         return instruction
+
+    def _emit_eh_terminate(
+        self: EHCodegenHost, landing_pad_value: EHIRValueLike
+    ) -> None:
+        """以 landing pad 捕获的二次异常调用 runtime terminate。"""
+
+        exception_pointer = self._extract_value(
+            landing_pad_value, 0, name="active_unwind_terminate_ptr"
+        )
+        _ = self._call(self._get_global(EH_TERMINATE_SYMBOL), [exception_pointer])
+        _ = self._unreachable()
 
     def _eh_typeinfo_symbol(self: EHCodegenHost, type_name: str) -> str:
         return eh_typeinfo_symbol(type_name)

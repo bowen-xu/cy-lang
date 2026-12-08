@@ -23,6 +23,9 @@ from cyc.codegen.container_cleanup_iterator_views import (
 from cyc.codegen.container_cleanup_owned_destructors import (
     ContainerCleanupOwnedDestructorsMixin,
 )
+from cyc.codegen.container_cleanup_unwind_mode import (
+    ContainerCleanupUnwindModeMixin,
+)
 from cyc.codegen.container_slice_cleanup import ContainerSliceCleanupCodegenMixin
 
 if TYPE_CHECKING:
@@ -42,6 +45,7 @@ class ContainerCleanupCodegenMixin(  # pyright: ignore[reportImplicitAbstractCla
     ContainerCleanupDestructorSelectionMixin,
     ContainerCleanupContainerDestructorsMixin,
     ContainerCleanupOwnedDestructorsMixin,
+    ContainerCleanupUnwindModeMixin,
     _ContainerCleanupHostBase,
     ContainerSliceCleanupCodegenMixin,
 ):

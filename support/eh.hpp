@@ -25,6 +25,10 @@ struct cy_eh_exception_object
 
 __attribute__((noreturn)) void cy_throw(cy_eh_exception_object *object);
 __attribute__((noreturn)) void cy_rethrow(void *object);
+__attribute__((noreturn)) void cy_terminate(void *exception_object);
+int64_t cy_eh_enter_active_unwind(void);
+void cy_eh_leave_active_unwind(int64_t previous);
+int64_t cy_eh_is_active_unwind(void);
 void *cy_begin_catch(void *exception_object);
 void cy_end_catch(void);
 int64_t cy_caught_exception_type_id(void *caught_exception);

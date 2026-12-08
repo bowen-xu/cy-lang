@@ -87,8 +87,17 @@ class ExceptionConstructorCleanupMixin:
                 ),
             )
             self.activate_mir_block(cleanup_block)
+            # 析构开始前撤销初始化标记，避免二次清理同一字段。
+            cleanup_block.instructions.append(
+                MirInstr(
+                    opcode=Opcode.STORE,
+                    lhs=MirOperand(kind="const", value=False, type=flag_value.type),
+                    rhs=MirOperand(kind="var", value=flag),
+                )
+            )
             self._emit_class_fields_cleanup_for_addr(obj_ref, class_name, [field_name])
-            cleanup_block.terminator = MirInstr(
+            # 字段析构可能拆分 basic block，分支必须从当前活动块发出。
+            _active_block(self).terminator = MirInstr(
                 opcode=Opcode.BR,
                 lhs=MirOperand(kind="const", value=next_block.label),
             )

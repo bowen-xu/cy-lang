@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
-from typing import override
+from typing import cast, override
 
-from cyc.codegen.container_runtime_contracts import ContainerIRValueLike
+from cyc.codegen.container_cleanup_host import ContainerCleanupHost
+from cyc.codegen.container_runtime_contracts import (
+    ContainerIRFunctionLike,
+    ContainerIRValueLike,
+)
 from cyc.codegen.set_container_contracts import (
     projected_set_element_metadata,
     set_element_storage_abi,
@@ -187,9 +191,12 @@ class SetContainerRetainAndCopyMixin(  # pyright: ignore[reportImplicitAbstractC
                 elem_tuple_elem_tuple_elem_callable_abis
             ),
         )
-        create = self._get_global("cy_set_create")
-        hash_function, equality_function, destructor_function = (
-            self._hash_lifecycle_callbacks_for_type(
+        create = self._get_global("cy_set_create_ex")
+
+        def lifecycle_callbacks() -> tuple[
+            ContainerIRFunctionLike, ContainerIRFunctionLike, ContainerIRFunctionLike
+        ]:
+            return self._hash_lifecycle_callbacks_for_type(
                 set_type.inner,
                 callable_storage_abi=callable_storage_abi,
                 callable_abi=elem_callable_abi,
@@ -204,7 +211,14 @@ class SetContainerRetainAndCopyMixin(  # pyright: ignore[reportImplicitAbstractC
                     elem_tuple_elem_dict_value_callable_abis
                 ),
             )
+
+        hash_function, equality_function, destructor_function = (
+            lifecycle_callbacks()
         )
+        # 复制出的 set 与源 set 使用同一对普通/活动元素析构。
+        active_destructor_function = cast(
+            ContainerCleanupHost, cast(object, self)
+        )._active_cleanup_variant(lambda: lifecycle_callbacks()[2])
         copied = self._call(
             create,
             [
@@ -213,6 +227,7 @@ class SetContainerRetainAndCopyMixin(  # pyright: ignore[reportImplicitAbstractC
                 hash_function,
                 equality_function,
                 destructor_function,
+                active_destructor_function,
             ],
             name=name,
         )

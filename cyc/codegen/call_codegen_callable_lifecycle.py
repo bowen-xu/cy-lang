@@ -19,12 +19,25 @@ from cyc.codegen.call_codegen_contracts import (
     required_lhs,
 )
 from cyc.codegen.call_codegen_host import CallCodegenHost
+from cyc.codegen.container_cleanup_host import ContainerCleanupHost
 from cyc.codegen.container_runtime_contracts import (
     ContainerIRValueLike,
     ir_value_type,
 )
+from cyc.eh_abi import EH_ENTER_ACTIVE_UNWIND_SYMBOL, EH_LEAVE_ACTIVE_UNWIND_SYMBOL
+from cyc.mir.eh import DEFAULT_EH_PERSONALITY
 
 __all__: list[str] = ["CallCodegenCallableLifecycleMixin"]
+
+
+def _callable_free_active_unwind(instr: MirInstr) -> bool:
+    """读取 CALLABLE_FREE payload 中由 MIR 决定的活动异常清理模式。"""
+
+    payload = instr.rhs.value if instr.rhs is not None else None
+    if not isinstance(payload, dict):
+        return False
+    active = cast(dict[str, object], payload).get("active_unwind", False)
+    return active is True
 
 
 class CallCodegenCallableLifecycleMixin(  # pyright: ignore[reportImplicitAbstractClass]  # 宿主
@@ -143,11 +156,13 @@ class CallCodegenCallableLifecycleMixin(  # pyright: ignore[reportImplicitAbstra
             reject_legacy_callable_value_generation("top-level callable free")
         callable_value = self._get_operand(lhs)
         callable_type = instruction_callable_type(instr)
-        self._emit_callable_free_value(
-            callable_value,
-            callable_type,
-            clean=True,
-        )
+        cleanup_host = cast(ContainerCleanupHost, cast(object, self))
+        with cleanup_host._cleanup_unwind_mode(_callable_free_active_unwind(instr)):
+            self._emit_callable_free_value(
+                callable_value,
+                callable_type,
+                clean=True,
+            )
 
     @override
     def _emit_callable_copy(self, instr: MirInstr) -> None:
@@ -222,7 +237,12 @@ class CallCodegenCallableLifecycleMixin(  # pyright: ignore[reportImplicitAbstra
         env_ptr: ContainerIRValueLike,
         name: str,
     ) -> None:
-        """调用 release callback 并释放 environment storage。"""
+        """调用 release callback 并释放 environment storage。
+
+        release callback 的签名固定为 ``void(ptr)``，无法携带清理模式参数；
+        活动异常清理通过 runtime 线程局部模式标记跨越该间接调用边界，
+        callback 入口读取后立即清除，用户析构内部不会观察到该标记。
+        """
 
         is_null = self._icmp_unsigned(
             "==",
@@ -236,7 +256,17 @@ class CallCodegenCallableLifecycleMixin(  # pyright: ignore[reportImplicitAbstra
         _ = self._cbranch(is_null, done, destroy_block)
 
         self._position_at_end(destroy_block)
-        self._emit_closure_env_release_callback(env_ptr, name)
+        cleanup_host = cast(ContainerCleanupHost, cast(object, self))
+        if cleanup_host._cleanup_active_unwind:
+            previous = self._call(
+                self._get_global(EH_ENTER_ACTIVE_UNWIND_SYMBOL),
+                [],
+                name=f"{name}_previous_unwind_mode",
+            )
+            self._emit_closure_env_release_callback(env_ptr, name)
+            _ = self._call(self._get_global(EH_LEAVE_ACTIVE_UNWIND_SYMBOL), [previous])
+        else:
+            self._emit_closure_env_release_callback(env_ptr, name)
         _ = self._call(self._get_global("cy_dealloc"), [env_ptr])
         _ = self._branch(done)
         self._position_at_end(done)
@@ -277,6 +307,25 @@ class CallCodegenCallableLifecycleMixin(  # pyright: ignore[reportImplicitAbstra
         release_fn = self._bitcast(
             release_raw, self._ptr_to(release_type), name=f"{name}_release_fn"
         )
-        _ = self._call(release_fn, [env_ptr])
+        cleanup_host = cast(ContainerCleanupHost, cast(object, self))
+        if cleanup_host._cleanup_active_unwind:
+            cleanup_host._call_cleanup(release_fn, [env_ptr])
+        else:
+            # capture 析构抛出时 environment 本身仍须释放，再传播原异常。
+            landing = self._append_basic_block(current_func, f"{name}_release_unwind")
+            cleanup_host._register_extra_personality_function(
+                current_func.name, DEFAULT_EH_PERSONALITY
+            )
+            _ = cleanup_host._invoke(release_fn, [env_ptr], done, landing)
+            self._position_at_end(landing)
+            exception = cleanup_host._landingpad(
+                cleanup_host._eh_landingpad_type(),
+                name=f"{name}_release_exception",
+                cleanup=True,
+            )
+            _ = self._call(self._get_global("cy_dealloc"), [env_ptr])
+            _ = cleanup_host._resume(exception)
+            self._position_at_end(done)
+            return
         _ = self._branch(done)
         self._position_at_end(done)

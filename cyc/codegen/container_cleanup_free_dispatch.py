@@ -62,12 +62,14 @@ class ContainerCleanupFreeDispatchMixin:
         self._position_at_end(cleanup_block)
         # 一旦开始析构，外围 unwind 不能再次取得同一容器的所有权。
         _ = self._store(self._null(self._llvm_type(hir_type)), slot)
-        self._emit_container_free_value(
-            ptr,
-            container_kind(metadata),
-            hir_type,
-            **self._container_free_kwargs_from_meta(metadata),
-        )
+        # metadata 中的清理模式已参与 wrapper 身份；body 必须按该模式发射。
+        with self._cleanup_unwind_mode(metadata.get("active_unwind", False)):
+            self._emit_container_free_value(
+                ptr,
+                container_kind(metadata),
+                hir_type,
+                **self._container_free_kwargs_from_meta(metadata),
+            )
         _ = self._branch(done_block)
         self._position_at_end(done_block)
         _ = self._ret_void()
@@ -150,7 +152,6 @@ class ContainerCleanupFreeDispatchMixin:
     ) -> None:
         """先析构 container 拥有的元素，再释放 runtime storage。"""
 
-        fn_name = "cy_set_free"
         if kind == "list":
             elem_storage_abi = container_child_callable_storage_abi(
                 callable_storage_abi,
@@ -180,8 +181,9 @@ class ContainerCleanupFreeDispatchMixin:
                     elem_dict_value_tuple_elem_dict_value_callable_abis
                 ),
             )
-            fn_name = "cy_list_free"
-        elif kind == "dict":
+            self._release_list_storage(ptr)
+            return
+        if kind == "dict":
             value_storage_abi = container_child_callable_storage_abi(
                 callable_storage_abi,
                 "dict",
@@ -198,9 +200,5 @@ class ContainerCleanupFreeDispatchMixin:
                 value_tuple_elem_tuple_elem_callable_abis=value_tuple_elem_tuple_elem_callable_abis,
                 value_tuple_elem_dict_value_callable_abis=value_tuple_elem_dict_value_callable_abis,
             )
-            fn_name = "cy_dict_free"
-        fn = self._get_global(fn_name)
-        _ = self._call(
-            fn,
-            [self._coerce_value_to_type(ptr, self._ptr_to(self._int8))],
-        )
+        # key/元素析构由 runtime 执行；活动模式下 runtime 对二次异常直接终止。
+        self._release_hash_storage(ptr, kind, active=self._cleanup_active_unwind)

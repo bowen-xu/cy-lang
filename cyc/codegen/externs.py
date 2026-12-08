@@ -12,7 +12,11 @@ from cyc.eh_abi import (
     EH_CAUGHT_EXCEPTION_PAYLOAD_SYMBOL,
     EH_CAUGHT_EXCEPTION_TYPE_ID_SYMBOL,
     EH_END_CATCH_SYMBOL,
+    EH_ENTER_ACTIVE_UNWIND_SYMBOL,
+    EH_IS_ACTIVE_UNWIND_SYMBOL,
+    EH_LEAVE_ACTIVE_UNWIND_SYMBOL,
     EH_RETHROW_SYMBOL,
+    EH_TERMINATE_SYMBOL,
     EH_THROW_SYMBOL,
 )
 from cyc.grounding.grounded import is_supported_inline_primitive
@@ -136,6 +140,14 @@ class ExternDeclCodegenMixin:
         )
         _ = self._declare_runtime_function("cy_dict_free", self._void, [i8_ptr])
         _ = self._declare_runtime_function(
+            "cy_dict_create_ex",
+            i8_ptr,
+            [self._int64, self._int64, self._int64, hash_fn, eq_fn, dtor_fn, dtor_fn],
+        )
+        _ = self._declare_runtime_function(
+            "cy_dict_free_ex", self._void, [i8_ptr, self._int64]
+        )
+        _ = self._declare_runtime_function(
             "cy_dict_set", self._void, [i8_ptr, i8_ptr, i8_ptr]
         )
         _ = self._declare_runtime_function("cy_dict_get_ref", i8_ptr, [i8_ptr, i8_ptr])
@@ -160,6 +172,14 @@ class ExternDeclCodegenMixin:
             [self._int64, self._int64, hash_fn, eq_fn, dtor_fn],
         )
         _ = self._declare_runtime_function("cy_set_free", self._void, [i8_ptr])
+        _ = self._declare_runtime_function(
+            "cy_set_create_ex",
+            i8_ptr,
+            [self._int64, self._int64, hash_fn, eq_fn, dtor_fn, dtor_fn],
+        )
+        _ = self._declare_runtime_function(
+            "cy_set_free_ex", self._void, [i8_ptr, self._int64]
+        )
         _ = self._declare_runtime_function("cy_set_add", self._void, [i8_ptr, i8_ptr])
         _ = self._declare_runtime_function("cy_set_elem_ref", i8_ptr, [i8_ptr, self._int64])
         _ = self._declare_runtime_function("cy_set_contains", self._int64, [i8_ptr, i8_ptr])
@@ -172,6 +192,12 @@ class ExternDeclCodegenMixin:
         _ = self._declare_runtime_function(EH_RETHROW_SYMBOL, self._void, [i8_ptr])
         _ = self._declare_runtime_function(EH_BEGIN_CATCH_SYMBOL, i8_ptr, [i8_ptr])
         _ = self._declare_runtime_function(EH_END_CATCH_SYMBOL, self._void)
+        _ = self._declare_runtime_function(EH_TERMINATE_SYMBOL, self._void, [i8_ptr])
+        _ = self._declare_runtime_function(EH_ENTER_ACTIVE_UNWIND_SYMBOL, self._int64)
+        _ = self._declare_runtime_function(
+            EH_LEAVE_ACTIVE_UNWIND_SYMBOL, self._void, [self._int64]
+        )
+        _ = self._declare_runtime_function(EH_IS_ACTIVE_UNWIND_SYMBOL, self._int64)
         _ = self._declare_runtime_function(
             EH_CAUGHT_EXCEPTION_TYPE_ID_SYMBOL, self._int64, [i8_ptr]
         )

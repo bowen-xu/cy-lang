@@ -338,6 +338,19 @@ declare i64 @cy_small_helper(i64)
 
         self.assertEqual(cy_runtime_sources, cmake_sources)
 
+    def test_validate_native_runtime_symbols_rejects_defined_reserved_eh_symbols(self):
+        profiler = types.SimpleNamespace(
+            events=[], event=lambda name, **meta: profiler.events.append((name, meta))
+        )
+        ir = """
+define void @cy_terminate(ptr %exc) {
+entry:
+  ret void
+}
+"""
+        with self.assertRaisesRegex(RuntimeError, "cy_terminate"):
+            policy.validate_native_runtime_symbols(ir, {}, profiler=profiler)
+
 
 if __name__ == "__main__":
     unittest.main()

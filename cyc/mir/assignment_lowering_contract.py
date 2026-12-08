@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import (
     TYPE_CHECKING,
+    NotRequired,
     Protocol,
     TypedDict,
     cast,
@@ -65,6 +66,7 @@ class TupleDestroyMetadata(TypedDict):
         tuple[tuple[str | None, ...] | None, ...] | None
     )
     tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None
+    active_unwind: NotRequired[bool]
 
 
 class ArrayCleanupMetadata(TypedDict):
@@ -74,12 +76,14 @@ class ArrayCleanupMetadata(TypedDict):
     callable_storage_abi: CallableStorageAbi | None
     constructed_count: int
     owns_storage: bool
+    active_unwind: NotRequired[bool]
 
 
 class CallableFreeMetadata(TypedDict):
     """描述 callable value 释放时的静态 HIR 类型。"""
 
     type: HirType
+    active_unwind: NotRequired[bool]
 
 
 @dataclass(frozen=True, slots=True)
@@ -176,6 +180,13 @@ if TYPE_CHECKING:
         def _constructor_cleanup_context_stack(
             self, value: list[_ConstructorCleanupContext]
         ) -> None: ...
+        @property
+        def _emitting_zero_cost_cleanup_landing(self) -> bool: ...
+        @property
+        def _propagating_exception_cleanup(self) -> bool: ...
+        def _uses_zero_cost_exceptions(
+            self, function: HirFunction | None = None
+        ) -> bool: ...
 
         @overload
         def _canonical_type(self, typ: None) -> None: ...

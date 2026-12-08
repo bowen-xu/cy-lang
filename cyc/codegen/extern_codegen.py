@@ -12,7 +12,11 @@ from cyc.eh_abi import (
     EH_CAUGHT_EXCEPTION_PAYLOAD_SYMBOL,
     EH_CAUGHT_EXCEPTION_TYPE_ID_SYMBOL,
     EH_END_CATCH_SYMBOL,
+    EH_ENTER_ACTIVE_UNWIND_SYMBOL,
+    EH_IS_ACTIVE_UNWIND_SYMBOL,
+    EH_LEAVE_ACTIVE_UNWIND_SYMBOL,
     EH_RETHROW_SYMBOL,
+    EH_TERMINATE_SYMBOL,
     EH_THROW_SYMBOL,
 )
 from cyc.grounding.grounded import is_supported_inline_primitive
@@ -146,6 +150,15 @@ def _declare_dict_externs(host: ExternDeclCodegenHost) -> None:
         [host._int64, host._int64, host._int64, hash_fn, eq_fn, dtor_fn],
     )
     _ = declare_runtime_function(host, "cy_dict_free", host._void, [i8_ptr])
+    _ = declare_runtime_function(
+        host,
+        "cy_dict_create_ex",
+        i8_ptr,
+        [host._int64, host._int64, host._int64, hash_fn, eq_fn, dtor_fn, dtor_fn],
+    )
+    _ = declare_runtime_function(
+        host, "cy_dict_free_ex", host._void, [i8_ptr, host._int64]
+    )
     _ = declare_runtime_function(host, "cy_dict_set", host._void, [i8_ptr, i8_ptr, i8_ptr])
     _ = declare_runtime_function(host, "cy_dict_get_ref", i8_ptr, [i8_ptr, i8_ptr])
     _ = declare_runtime_function(host, "cy_dict_key_ref", i8_ptr, [i8_ptr, host._int64])
@@ -167,6 +180,15 @@ def _declare_set_externs(host: ExternDeclCodegenHost) -> None:
         [host._int64, host._int64, hash_fn, eq_fn, dtor_fn],
     )
     _ = declare_runtime_function(host, "cy_set_free", host._void, [i8_ptr])
+    _ = declare_runtime_function(
+        host,
+        "cy_set_create_ex",
+        i8_ptr,
+        [host._int64, host._int64, hash_fn, eq_fn, dtor_fn, dtor_fn],
+    )
+    _ = declare_runtime_function(
+        host, "cy_set_free_ex", host._void, [i8_ptr, host._int64]
+    )
     _ = declare_runtime_function(host, "cy_set_add", host._void, [i8_ptr, i8_ptr])
     _ = declare_runtime_function(host, "cy_set_elem_ref", i8_ptr, [i8_ptr, host._int64])
     _ = declare_runtime_function(host, "cy_set_contains", host._int64, [i8_ptr, i8_ptr])
@@ -180,6 +202,12 @@ def _declare_eh_externs(host: ExternDeclCodegenHost) -> None:
     _ = declare_runtime_function(host, EH_RETHROW_SYMBOL, host._void, [i8_ptr])
     _ = declare_runtime_function(host, EH_BEGIN_CATCH_SYMBOL, i8_ptr, [i8_ptr])
     _ = declare_runtime_function(host, EH_END_CATCH_SYMBOL, host._void)
+    _ = declare_runtime_function(host, EH_TERMINATE_SYMBOL, host._void, [i8_ptr])
+    _ = declare_runtime_function(host, EH_ENTER_ACTIVE_UNWIND_SYMBOL, host._int64)
+    _ = declare_runtime_function(
+        host, EH_LEAVE_ACTIVE_UNWIND_SYMBOL, host._void, [host._int64]
+    )
+    _ = declare_runtime_function(host, EH_IS_ACTIVE_UNWIND_SYMBOL, host._int64)
     _ = declare_runtime_function(host, EH_CAUGHT_EXCEPTION_TYPE_ID_SYMBOL, host._int64, [i8_ptr])
     _ = declare_runtime_function(host, EH_CAUGHT_EXCEPTION_MESSAGE_PTR_SYMBOL, i8_ptr, [i8_ptr])
     _ = declare_runtime_function(

@@ -21,6 +21,17 @@ from functools import cache
 from pathlib import PurePosixPath
 from typing import Protocol
 
+from cyc.eh_abi import (
+    EH_BEGIN_CATCH_SYMBOL,
+    EH_END_CATCH_SYMBOL,
+    EH_ENTER_ACTIVE_UNWIND_SYMBOL,
+    EH_IS_ACTIVE_UNWIND_SYMBOL,
+    EH_LEAVE_ACTIVE_UNWIND_SYMBOL,
+    EH_PERSONALITY_SYMBOL,
+    EH_RETHROW_SYMBOL,
+    EH_TERMINATE_SYMBOL,
+    EH_THROW_SYMBOL,
+)
 from cyc.grounding.grounded import GroundedFunction, is_supported_inline_primitive
 from cyc.grounding.grounding_space import all_grounded_functions
 
@@ -30,8 +41,10 @@ __all__: list[str] = [
     "BITCODE_FRAGMENT_REGISTRY",
     "LLVM_EXTERNAL_GLOBAL_RE",
     "LLVM_FUNCTION_DECLARE_RE",
+    "LLVM_FUNCTION_DEFINE_RE",
     "LLVM_SYMBOL_RE",
     "NATIVE_RUNTIME_EXACT_SYMBOLS",
+    "RESERVED_EH_RUNTIME_SYMBOLS",
     "ZERO_COST_EH_PERSONALITY_SYMBOL",
     "BitcodeFragmentSpec",
     "NativeRuntimeSymbolCheck",
@@ -48,6 +61,7 @@ __all__: list[str] = [
     "declared_bitcode_fragment_symbols",
     "declared_native_runtime_symbols",
     "declared_symbols",
+    "defined_reserved_eh_runtime_symbols",
     "inline_primitive_functions",
     "inline_primitive_symbols",
     "support_runtime_policy_report",
@@ -56,9 +70,21 @@ __all__: list[str] = [
     "validate_native_runtime_symbols",
 ]
 
-ZERO_COST_EH_PERSONALITY_SYMBOL = "__cy_personality_v0"
+ZERO_COST_EH_PERSONALITY_SYMBOL = EH_PERSONALITY_SYMBOL
+RESERVED_EH_RUNTIME_SYMBOLS = frozenset({
+    EH_PERSONALITY_SYMBOL,
+    EH_THROW_SYMBOL,
+    EH_RETHROW_SYMBOL,
+    EH_BEGIN_CATCH_SYMBOL,
+    EH_END_CATCH_SYMBOL,
+    EH_TERMINATE_SYMBOL,
+    EH_ENTER_ACTIVE_UNWIND_SYMBOL,
+    EH_LEAVE_ACTIVE_UNWIND_SYMBOL,
+    EH_IS_ACTIVE_UNWIND_SYMBOL,
+})
 LLVM_SYMBOL_RE = r'(?:"([^"]+)"|([A-Za-z_$._][A-Za-z0-9_$.-]*))'
 LLVM_FUNCTION_DECLARE_RE = re.compile(rf"^\s*declare\b[^\n@]*@{LLVM_SYMBOL_RE}\s*\(", re.MULTILINE)
+LLVM_FUNCTION_DEFINE_RE = re.compile(rf"^\s*define\b[^\n@]*@{LLVM_SYMBOL_RE}\s*\(", re.MULTILINE)
 LLVM_EXTERNAL_GLOBAL_RE = re.compile(rf"^\s*@{LLVM_SYMBOL_RE}\s*=\s*external\b", re.MULTILINE)
 
 NATIVE_RUNTIME_EXACT_SYMBOLS = frozenset({
@@ -213,6 +239,16 @@ def declared_symbols(ir: str) -> frozenset[str]:
     for match in LLVM_EXTERNAL_GLOBAL_RE.finditer(ir):
         symbols.add(_llvm_symbol_name(match))
     return frozenset(symbols)
+
+
+def defined_reserved_eh_runtime_symbols(ir: str) -> tuple[str, ...]:
+    """返回 LLVM IR 非法定义的受保护 EH runtime 符号。"""
+
+    defined = {
+        _llvm_symbol_name(match)
+        for match in LLVM_FUNCTION_DEFINE_RE.finditer(ir)
+    }
+    return tuple(sorted(defined & RESERVED_EH_RUNTIME_SYMBOLS))
 
 
 def classify_symbol(name: str) -> SupportSymbolTier:
@@ -420,6 +456,18 @@ def validate_native_runtime_symbols(
         raise RuntimeError(
             "linked LLVM IR declares Cy runtime symbol(s) that are not exported "
             + f"by lljit_native: {preview}{suffix}"
+        )
+    reserved_defined = defined_reserved_eh_runtime_symbols(ir)
+    if reserved_defined:
+        preview = ", ".join(reserved_defined[:8])
+        suffix = (
+            ""
+            if len(reserved_defined) <= 8
+            else f", ... ({len(reserved_defined)} total)"
+        )
+        raise RuntimeError(
+            "linked LLVM IR must not define reserved EH runtime symbol(s): "
+            + f"{preview}{suffix}"
         )
 
 

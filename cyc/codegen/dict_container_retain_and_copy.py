@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
-from typing import override
+from typing import cast, override
 
-from cyc.codegen.container_runtime_contracts import ContainerIRValueLike
+from cyc.codegen.container_cleanup_host import ContainerCleanupHost
+from cyc.codegen.container_runtime_contracts import (
+    ContainerIRFunctionLike,
+    ContainerIRValueLike,
+)
 from cyc.codegen.dict_container_contracts import (
     dict_value_storage_abi,
     projected_dict_value_metadata,
@@ -123,11 +127,22 @@ class DictContainerRetainAndCopyMixin(  # pyright: ignore[reportImplicitAbstract
                 value_tuple_elem_tuple_elem_callable_abis
             ),
         )
+        def lifecycle_callbacks() -> tuple[
+            ContainerIRFunctionLike, ContainerIRFunctionLike, ContainerIRFunctionLike
+        ]:
+            return (
+                self._hash_lifecycle_callbacks_for_type(dict_type.key)
+            )
+
         hash_function, equality_function, destructor_function = (
-            self._hash_lifecycle_callbacks_for_type(dict_type.key)
+            lifecycle_callbacks()
         )
+        # 活动异常清理使用不续清理兄弟成员的析构变体，由 runtime 在 free 时选择。
+        active_destructor_function = cast(
+            ContainerCleanupHost, cast(object, self)
+        )._active_cleanup_variant(lambda: lifecycle_callbacks()[2])
         copied = self._call(
-            self._get_global("cy_dict_create"),
+            self._get_global("cy_dict_create_ex"),
             [
                 target_storage_size(self, key_type),
                 target_storage_size(self, value_type),
@@ -135,6 +150,7 @@ class DictContainerRetainAndCopyMixin(  # pyright: ignore[reportImplicitAbstract
                 hash_function,
                 equality_function,
                 destructor_function,
+                active_destructor_function,
             ],
             name=name,
         )

@@ -781,6 +781,13 @@ class CallCodegenHost(Protocol):
         metadata: ClosureCaptureMetadata,
     ) -> ContainerIRFunctionLike | None: ...
     def _closure_capture_needs_release(self, hir_type: HirType) -> bool: ...
+    def _emit_closure_capture_releases(
+        self,
+        hir_func: HirFunction,
+        env_typed: ContainerIRValueLike,
+        releasable_ids: set[int],
+        metadata: ClosureCaptureMetadata,
+    ) -> None: ...
     def _emit_closure_capture_release_from_slot(
         self,
         slot: ContainerIRValueLike,

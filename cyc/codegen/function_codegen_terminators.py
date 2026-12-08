@@ -43,6 +43,8 @@ class FunctionCodegenTerminatorsMixin:
             _ = self._unreachable(builder=self._builder)
         elif terminator.opcode == Opcode.CALL_NORETURN:
             self._translate_noreturn_call(terminator)
+        elif terminator.opcode == Opcode.EH_TERMINATE:
+            self._emit_eh_terminate(self._get_operand(required_lhs(terminator)))
         elif terminator.opcode == Opcode.THROW:
             exception_object = (
                 self._get_operand(terminator.lhs)

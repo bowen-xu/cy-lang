@@ -21,9 +21,19 @@ from cyc.mir.cleanup_contract import (
     required_current_block,
     required_current_function,
 )
+from cyc.mir.eh_terminate import ensure_terminate_landing
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 __all__: list[str] = ["CleanupClassDestructorLoweringMixin"]
+
+
+def _active_unwind_cleanup(host: CleanupLoweringContext) -> bool:
+    """报告当前 cleanup 是否发生在已有异常传播的路径上。"""
+
+    return host._uses_zero_cost_exceptions() and (  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup host contract
+        host._emitting_zero_cost_cleanup_landing  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup host contract
+        or host._propagating_exception_cleanup  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup host contract
+    )
 
 
 def _resolved_class_field_types(
@@ -83,6 +93,19 @@ class CleanupClassDestructorLoweringMixin:
         current_function = required_current_function(self._current_func)  # pyright: ignore[reportPrivateUsage]  # 窄 class-cleanup host contract
         current_block = required_current_block(self._current_block)  # pyright: ignore[reportPrivateUsage]  # 窄 class-cleanup host contract
         result = current_function.new_var("dtor")
+        if _active_unwind_cleanup(self) and self._function_exception_effect_summary(  # pyright: ignore[reportPrivateUsage]  # 窄 class-cleanup host contract
+            destructor, set()
+        ).may_unwind:
+            # 活动异常清理中的析构若再次抛出，必须立即终止；不能以普通 call
+            # 把二次异常传给调用方 handler，也不能继续剩余清理。
+            _ = self._emit_call_or_invoke(  # pyright: ignore[reportPrivateUsage]  # 窄 class-cleanup host contract
+                callee=MirOperand(kind="const", value=mangled_destructor),
+                args=[address],
+                dest=result,
+                return_type=None,
+                unwind_label=ensure_terminate_landing(current_function),
+            )
+            return
         if self._class_destructor_may_unwind(destructor):  # pyright: ignore[reportPrivateUsage]  # 窄 class-cleanup host contract
             unwind_label = self._class_destructor_cleanup_range_unwind_label()  # pyright: ignore[reportPrivateUsage]  # 窄 class-cleanup host contract
             if self._class_fields_have_cleanup_effect(class_name):  # pyright: ignore[reportPrivateUsage]  # 窄 class-cleanup host contract

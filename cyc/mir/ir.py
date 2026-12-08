@@ -102,6 +102,8 @@ class Opcode(Enum):
     RET_VOID = auto()
     TRAP = auto()
     THROW = auto()
+    # 活动异常清理期间析构再次抛出：绑定二次异常后调用 std::terminate。
+    EH_TERMINATE = auto()
     # Call
     CALL = auto()
     CALL_NORETURN = auto()
