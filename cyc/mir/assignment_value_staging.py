@@ -46,6 +46,17 @@ class OwnedAssignmentStagingHost(Protocol):
     def _tuple_needs_cleanup(self, value_type: HirType | None) -> bool: ...
     def _variant_needs_cleanup(self, value_type: HirType | None) -> bool: ...
     def _copy_callable_storage_abi(self, target: MirVar, source: MirVar) -> None: ...
+    def _class_name_from_type(self, typ: HirType | None) -> str | None: ...
+    def _class_fields_have_cleanup_effect(
+        self, class_name: str, visiting: set[str] | None = None
+    ) -> bool: ...
+    def _register_initialized_class_cleanup(
+        self,
+        variable_name: str,
+        class_name: str,
+        *,
+        initialized: bool = True,
+    ) -> None: ...
     def _register_owned_container(
         self, name: str, value_type: HirType | None
     ) -> None: ...
@@ -77,6 +88,8 @@ def replace_throwing_owned_value(
         需要清理的旧值槽；无需事务式替换时返回 ``None``。
     """
     target_type = host._canonical_type(target_type)  # pyright: ignore[reportPrivateUsage]  # 赋值通过窄宿主契约协作
+    if target_type is None:
+        return None
     if isinstance(target_type, HirListType):
         kind = "list"
     elif isinstance(target_type, HirDictType):
@@ -94,7 +107,10 @@ def replace_throwing_owned_value(
     ):
         kind = "variant"
     else:
-        return None
+        class_name = host._class_name_from_type(target_type)  # pyright: ignore[reportPrivateUsage]  # 窄赋值宿主
+        if class_name is None or not host._class_fields_have_cleanup_effect(class_name):  # pyright: ignore[reportPrivateUsage]  # 窄赋值宿主
+            return None
+        kind = "class"
     if not host._owned_cleanup_may_unwind(target_type):  # pyright: ignore[reportPrivateUsage]  # 赋值通过窄宿主契约协作
         return None
     function = host._current_func  # pyright: ignore[reportPrivateUsage]  # 赋值通过窄宿主契约协作
@@ -149,10 +165,19 @@ def staged_owned_assignment(
     """
 
     value_type = host._canonical_type(target_type)  # pyright: ignore[reportPrivateUsage]  # 窄赋值宿主契约
-    supported = isinstance(
-        value_type,
-        (HirListType, HirDictType, HirSetType, HirTupleType, HirArrayType, HirFuncType),
-    ) or (value_type is not None and is_variant_family_type(value_type))
+    class_name = host._class_name_from_type(value_type)  # pyright: ignore[reportPrivateUsage]  # 窄赋值宿主契约
+    is_owned_class = (
+        class_name is not None
+        and host._class_fields_have_cleanup_effect(class_name)  # pyright: ignore[reportPrivateUsage]  # 窄赋值宿主契约
+    )
+    supported = (
+        is_owned_class
+        or isinstance(
+            value_type,
+            (HirListType, HirDictType, HirSetType, HirTupleType, HirArrayType, HirFuncType),
+        )
+        or (value_type is not None and is_variant_family_type(value_type))
+    )
     if not supported:
         yield value
         return
@@ -202,28 +227,35 @@ def staged_owned_assignment(
 
     cleanup_vars = host._cleanup_vars  # pyright: ignore[reportPrivateUsage]  # 窄赋值宿主契约
     cleanup_start = len(cleanup_vars)
-    host._register_owned_container(  # pyright: ignore[reportPrivateUsage]  # 窄赋值宿主契约
-        slot.name, value_type
-    )
-    host._register_owned_array(  # pyright: ignore[reportPrivateUsage]  # 窄赋值宿主契约
-        slot.name, value_type
-    )
-    host._register_owned_tuple(  # pyright: ignore[reportPrivateUsage]  # 窄赋值宿主契约
-        slot.name, value_type
-    )
-    host._register_owned_variant(  # pyright: ignore[reportPrivateUsage]  # 窄赋值宿主契约
-        slot.name, value_type
-    )
-    host._register_owned_callable(  # pyright: ignore[reportPrivateUsage]  # 窄赋值宿主契约
-        slot.name, value_type
-    )
+    if is_owned_class and class_name is not None:
+        host._register_initialized_class_cleanup(  # pyright: ignore[reportPrivateUsage]  # 窄赋值宿主契约
+            slot.name, class_name
+        )
+    else:
+        host._register_owned_container(  # pyright: ignore[reportPrivateUsage]  # 窄赋值宿主契约
+            slot.name, value_type
+        )
+        host._register_owned_array(  # pyright: ignore[reportPrivateUsage]  # 窄赋值宿主契约
+            slot.name, value_type
+        )
+        host._register_owned_tuple(  # pyright: ignore[reportPrivateUsage]  # 窄赋值宿主契约
+            slot.name, value_type
+        )
+        host._register_owned_variant(  # pyright: ignore[reportPrivateUsage]  # 窄赋值宿主契约
+            slot.name, value_type
+        )
+        host._register_owned_callable(  # pyright: ignore[reportPrivateUsage]  # 窄赋值宿主契约
+            slot.name, value_type
+        )
     if len(cleanup_vars) != cleanup_start + 1:
         raise RuntimeError("owned assignment staging must register exactly one cleanup")
 
     staged = function.new_var("assignment_value")
     staged.type = value_type
     host._copy_callable_storage_abi(staged, slot)  # pyright: ignore[reportPrivateUsage]  # 窄赋值宿主契约
-    if isinstance(value_type, HirFuncType):
+    if is_owned_class:
+        staged.mark_cleanup_resource_owned("class")
+    elif isinstance(value_type, HirFuncType):
         staged.mark_callable_environment_owned()
     elif isinstance(value_type, HirTupleType):
         staged.mark_tuple_environment_owned()

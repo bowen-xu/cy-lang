@@ -2757,10 +2757,16 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
             mir_function,
         )
 
-    def _emit_return_exit_cleanups(self) -> bool:
+    def _emit_return_exit_cleanups(
+        self,
+        *,
+        moved_class_temp: MirVar | None = None,
+    ) -> bool:
         """发射 return 路径的退出 cleanup。"""
 
-        return self._aggregate_return_orchestrator.emit_return_exit_cleanups()
+        return self._aggregate_return_orchestrator.emit_return_exit_cleanups(
+            moved_class_temp=moved_class_temp
+        )
 
     def _append_method_self_param(self, func: HirFunction, cls_name: str) -> None:
         """登记 method receiver 参数。"""

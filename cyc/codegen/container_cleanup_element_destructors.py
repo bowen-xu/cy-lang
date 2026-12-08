@@ -5,98 +5,31 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Literal, cast
 
+from cyc.codegen.class_value_copy import class_has_unhandled_custom_assign
 from cyc.codegen.container_cleanup_host import ContainerCleanupHost
 from cyc.codegen.container_runtime_contracts import (
     ContainerIRFunctionLike,
     ContainerIRValueLike,
     ir_value_type,
 )
-from cyc.hir.class_layout import direct_nominal_base_names
 from cyc.hir.nodes import (
-    HirArrayType,
-    HirConstType,
     HirCrefType,
     HirDictType,
     HirFunction,
-    HirFuncType,
-    HirIListType,
     HirListType,
     HirPrimitiveType,
     HirRefType,
-    HirSetType,
-    HirTupleType,
     HirType,
     HirUnresolvedType,
     HirUrefType,
     HirVrefType,
 )
-from cyc.hir.type_normalization import is_variant_family_type
 from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.eh import DEFAULT_EH_PERSONALITY
 from cyc.mir.module_abi import ClassCallableFieldStorageMetadata
 from cyc.vref_abi import abi_identity_hash
 
 __all__: list[str] = ["ContainerCleanupElementDestructorsMixin"]
-
-
-def _class_field_requires_owned_copy(
-    host: ContainerCleanupHost, typ: HirType | None, visiting: set[str]
-) -> bool:
-    """判断 class 字段是否需要尚未闭合的递归 owned-value 复制。"""
-    if typ is None:
-        return True
-    if isinstance(
-        typ, (HirPrimitiveType, HirRefType, HirCrefType, HirUrefType, HirVrefType)
-    ):
-        return False
-    if isinstance(
-        typ, (HirListType, HirIListType, HirDictType, HirSetType, HirFuncType)
-    ):
-        return True
-    if isinstance(typ, (HirArrayType, HirConstType)):
-        return _class_field_requires_owned_copy(host, typ.inner, visiting)
-    if isinstance(typ, HirTupleType):
-        return any(
-            _class_field_requires_owned_copy(host, item, visiting)
-            for item in typ.elements
-        )
-    if is_variant_family_type(typ):
-        return any(
-            _class_field_requires_owned_copy(host, item, visiting)
-            for item in typ.members
-        )
-    if not isinstance(typ, HirUnresolvedType):
-        return True
-    declaration = host._hir_class_map.get(typ.name)
-    if declaration is None:
-        return True
-    if typ.name in visiting:
-        return True
-    visiting.add(typ.name)
-    try:
-        # 用户复制钩子可能管理引用指向的资源，不能仅凭字段类型判断浅拷贝安全。
-        if any(
-            isinstance(member, HirFunction)
-            and member.symbol_identity.source_name == "__assign__"
-            for member in (
-                *declaration.members,
-                *declaration.method_definitions.values(),
-            )
-        ):
-            return True
-        if any(
-            _class_field_requires_owned_copy(
-                host, HirUnresolvedType(name=base), visiting
-            )
-            for base in direct_nominal_base_names(declaration)
-        ):
-            return True
-        return any(
-            _class_field_requires_owned_copy(host, field, visiting)
-            for field in host._ordered_class_field_types(declaration)
-        )
-    finally:
-        visiting.remove(typ.name)
 
 
 class ContainerCleanupElementDestructorsMixin:
@@ -386,10 +319,10 @@ class ContainerCleanupElementDestructorsMixin:
             return own_destructor
         field_names = self._ordered_class_field_names(declaration)
         field_types = self._ordered_class_field_types(declaration)
-        if _class_field_requires_owned_copy(
+        if class_has_unhandled_custom_assign(
             self, HirUnresolvedType(name=class_name), set()
         ):
-            # class owned 字段的 value-copy 仍不完整；提前清理浅拷贝会重复释放。
+            # 仅对含多参数等无法自动调用的自定义 __assign__ 保留跳过字段清理的安全边界。
             return own_destructor
         if all(
             typ is None

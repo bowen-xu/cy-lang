@@ -118,16 +118,23 @@ class AggregateReturnLoweringOrchestrator:
         )
         return copied_value
 
-    def emit_return_exit_cleanups(self) -> bool:
+    def emit_return_exit_cleanups(
+        self,
+        *,
+        moved_class_temp: MirVar | None = None,
+    ) -> bool:
         """按 ABI 顺序执行 return 前清理，并报告当前路径是否仍可发出 RET。"""
 
         host = self.host
         # 1. finally 可以用 return/raise 覆盖原 return；覆盖后不得继续当前路径。
+        # 若返回值是直接构造的匿名 class 临时值，此时尚未标记 moved，finally 覆盖路径仍会释放它。
         host._emit_active_finally_bodies()
         if host._current_block.terminator is not None:
             return False
 
-        # 2. 确认路径仍返回后，再结束 catch 并按所有权顺序清理 payload 与局部值。
+        # 2. 确认路径仍返回后，再转移直接返回临时 class 的所有权，并清理其余局部值。
+        if moved_class_temp is not None:
+            moved_class_temp.mark_cleanup_ownership_moved("class")
         host._emit_active_zero_cost_end_catch()
         host._emit_active_caught_exception_payload_cleanup()
         host._emit_function_exit_cleanups()
@@ -157,5 +164,11 @@ class AggregateReturnLoweringMixin:
             mir_function,
         )
 
-    def _emit_return_exit_cleanups(self: LoweringHost) -> bool:
-        return AggregateReturnLoweringOrchestrator(self).emit_return_exit_cleanups()
+    def _emit_return_exit_cleanups(
+        self: LoweringHost,
+        *,
+        moved_class_temp: MirVar | None = None,
+    ) -> bool:
+        return AggregateReturnLoweringOrchestrator(self).emit_return_exit_cleanups(
+            moved_class_temp=moved_class_temp
+        )

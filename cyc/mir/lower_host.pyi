@@ -20,6 +20,7 @@ from cyc.hir.nodes import (
     HirWhile,
 )
 from cyc.mir.callable_storage_abi import CallableStorageAbi
+from cyc.mir.cleanup_models import CleanupEntry
 from cyc.mir.expression_contract import ExpressionLoweringResult
 from cyc.mir.ir import MirBasicBlock, MirFunction, MirVar
 from cyc.mir.lower_contract import FinallyBody, FinallyFrame
@@ -39,6 +40,8 @@ class LoweringHost(Protocol):
     @_for_depth.setter
     def _for_depth(self, value: int) -> None: ...
     _finally_stack: list[FinallyFrame]
+    _cleanup_vars: list[CleanupEntry]
+    _var_map: dict[str, MirVar]
 
     def _lower_stmt(self, _statement: HirStatement) -> None: ...
     def _lower_var_decl(self, decl: HirVarDecl) -> None: ...
@@ -72,7 +75,11 @@ class LoweringHost(Protocol):
     def _emit_active_zero_cost_end_catch(self) -> None: ...
     def _emit_active_caught_exception_payload_cleanup(self) -> None: ...
     def _emit_function_exit_cleanups(self) -> None: ...
-    def _emit_return_exit_cleanups(self) -> bool: ...
+    def _emit_return_exit_cleanups(
+        self,
+        *,
+        moved_class_temp: MirVar | None = None,
+    ) -> bool: ...
     @overload
     def _canonical_type(self, _value_type: None) -> None: ...
     @overload
@@ -130,6 +137,10 @@ class LoweringHost(Protocol):
         _value: MirVar,
         _function: MirFunction,
     ) -> MirVar: ...
+    def _class_name_from_type(self, typ: HirType | None) -> str | None: ...
+    def _class_fields_have_cleanup_effect(
+        self, class_name: str, visiting: set[str] | None = None
+    ) -> bool: ...
     def _copy_callable_storage_abi(
         self,
         _target: MirVar,

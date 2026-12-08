@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import cast
+
 from cyc.codegen.call_codegen_contracts import (
     CallArgument,
     GroundedFunction,
@@ -21,6 +23,7 @@ from cyc.codegen.call_codegen_contracts import (
     required_destination,
 )
 from cyc.codegen.call_codegen_host import CallCodegenHost
+from cyc.codegen.container_cleanup_host import ContainerCleanupHost
 from cyc.codegen.container_runtime_contracts import (
     ContainerIRFunctionLike,
     ContainerIRValueLike,
@@ -165,3 +168,7 @@ class CallCodegenDirectInvocationMixin:
             destination.mark_cleanup_resource_owned("set")
         elif isinstance(hir_type, HirTupleType):
             destination.mark_tuple_environment_owned()
+        elif hir_type is not None:
+            cleanup_host = cast(ContainerCleanupHost, cast(object, self))
+            if cleanup_host._class_needs_owned_copy(hir_type):
+                destination.mark_cleanup_resource_owned("class")

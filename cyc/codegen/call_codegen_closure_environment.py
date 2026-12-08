@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import cast
+
 from cyc.codegen.call_codegen_contracts import (
     CallableStorageAbi,
     ClosureCaptureMetadata,
@@ -20,6 +22,7 @@ from cyc.codegen.call_codegen_contracts import (
     set_element_callable_storage_abi,
 )
 from cyc.codegen.call_codegen_host import CallCodegenHost
+from cyc.codegen.container_cleanup_host import ContainerCleanupHost
 from cyc.codegen.container_runtime_contracts import (
     ContainerIRValueLike,
     ir_value_type,
@@ -152,12 +155,16 @@ class CallCodegenClosureEnvironmentMixin:
         if (
             isinstance(hir_type, HirUnresolvedType)
             and hir_type.name in self._class_types
-            and self._llvm_types_equivalent(
+        ):
+            if self._llvm_types_equivalent(
                 optional_ir_pointer_pointee(ir_value_type(value)),
                 capture_type,
-            )
-        ):
-            return self._load(value, name="closure_capture_class_value")
+            ):
+                value = self._load(value, name="closure_capture_class_value")
+            cleanup_host = cast(ContainerCleanupHost, cast(object, self))
+            if cleanup_host._class_needs_owned_copy(hir_type):
+                return cleanup_host._retain_class_for_value_boundary(value, hir_type)
+            return value
         if isinstance(hir_type, HirListType):
             return self._clone_list_with_retained_values(
                 value,

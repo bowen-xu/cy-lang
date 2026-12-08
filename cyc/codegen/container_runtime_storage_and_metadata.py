@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import re
-from typing import override
+from typing import cast, override
 
+from cyc.codegen.container_cleanup_host import ContainerCleanupHost
 from cyc.codegen.container_runtime_contracts import (
     ContainerIRFunctionLike,
     ContainerIRValueLike,
@@ -302,7 +303,8 @@ class ContainerRuntimeStorageAndMetadataMixin(  # pyright: ignore[reportImplicit
         cls_name = self._hashable_class_name(hir_type)
         if cls_name is None:
             return hash_fn, eq_fn, self._null(dtor_fn_type)
-        dtor = self._class_destructor_function(cls_name)
+        cleanup_host = cast(ContainerCleanupHost, cast(object, self))
+        dtor = cleanup_host._class_dtor_for_type(hir_type)
         if dtor is None:
             return hash_fn, eq_fn, self._null(dtor_fn_type)
         return hash_fn, eq_fn, self._dtor_wrapper_for_class(cls_name, dtor)

@@ -7,6 +7,7 @@ from typing import cast
 
 from cyc.codegen import callable_storage_meta
 from cyc.codegen.call_codegen_contracts import reject_legacy_callable_value_generation
+from cyc.codegen.container_cleanup_host import ContainerCleanupHost
 from cyc.codegen.memory_contracts import (
     IRValueLike,
     ir_pointer_pointee,
@@ -236,6 +237,19 @@ class MemoryCodegenStoreAndRetainMixin:
                     destination_variable,
                 ),
             )
+        if (
+            source_hir_type is not None
+            and not is_reference_destination
+            and not source_variable.is_address_value
+            and not self._store_is_pointer_value(source, destination)
+        ):
+            cleanup_host = cast(ContainerCleanupHost, cast(object, self))
+            if cleanup_host._class_needs_owned_copy(source_hir_type):
+                return cleanup_host._retain_class_for_value_boundary(
+                    source,
+                    source_hir_type,
+                    source_variable,
+                )
         return source
 
     def _retain_tuple_for_value_boundary(

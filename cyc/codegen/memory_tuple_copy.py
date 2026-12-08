@@ -7,6 +7,7 @@ from typing import cast
 
 from cyc.codegen import callable_storage_meta
 from cyc.codegen.call_codegen_contracts import reject_legacy_callable_value_generation
+from cyc.codegen.container_cleanup_host import ContainerCleanupHost
 from cyc.codegen.container_runtime_contracts import ContainerIRValueLike
 from cyc.codegen.memory_contracts import (
     IRValueLike,
@@ -266,6 +267,23 @@ class MemoryCodegenTupleCopyMixin:
                 element_type,
                 callable_storage_abi=tuple_storage_abi,
                 tuple_elem_callable_abis=tuple_elem_callable_abis,
+            )
+            return self._insert_value(
+                tuple_value,
+                copied,
+                index,
+                name="tuple_copy_value",
+            )
+        cleanup_host = cast(ContainerCleanupHost, cast(object, self))
+        if cleanup_host._class_needs_owned_copy(element_type):
+            element = self._extract_value(
+                tuple_value,
+                index,
+                name="tuple_copy_class",
+            )
+            copied = cleanup_host._retain_class_for_value_boundary(
+                element,
+                element_type,
             )
             return self._insert_value(
                 tuple_value,

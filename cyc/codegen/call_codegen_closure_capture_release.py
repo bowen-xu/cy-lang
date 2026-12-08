@@ -167,7 +167,8 @@ class CallCodegenClosureCaptureReleaseMixin:
             isinstance(hir_type, HirUnresolvedType)
             and hir_type.name in self._class_types
         ):
-            return self._class_destructor_function(hir_type.name) is not None
+            cleanup_host = cast(ContainerCleanupHost, cast(object, self))
+            return cleanup_host._class_dtor_for_type(hir_type) is not None
         return False
 
     def _emit_closure_capture_release_from_slot(
@@ -275,8 +276,10 @@ class CallCodegenClosureCaptureReleaseMixin:
             isinstance(hir_type, HirUnresolvedType)
             and hir_type.name in self._class_types
         ):
-            dtor = self._class_destructor_function(hir_type.name)
+            cleanup_host = cast(ContainerCleanupHost, cast(object, self))
+            dtor = cleanup_host._class_dtor_for_type(hir_type)
             if dtor is not None:
-                cast(ContainerCleanupHost, cast(object, self))._call_cleanup(
-                    dtor, [slot]
+                arg = self._coerce_value_to_type(
+                    slot, self._function_arg_types(dtor)[0]
                 )
+                cleanup_host._call_cleanup(dtor, [arg])

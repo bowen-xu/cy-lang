@@ -22,6 +22,7 @@ from cyc.codegen.call_codegen_contracts import (
     tuple_child_capture_metadata,
 )
 from cyc.codegen.call_codegen_host import CallCodegenHost
+from cyc.codegen.container_cleanup_host import ContainerCleanupHost
 from cyc.codegen.container_runtime_contracts import (
     ContainerIRFunctionLike,
     ContainerIRValueLike,
@@ -235,6 +236,9 @@ class CallCodegenClosureCaptureLifecycleMixin:
                     else None,
                 ),
             )
+        cleanup_host = cast(ContainerCleanupHost, cast(object, self))
+        if cleanup_host._class_needs_owned_copy(hir_type):
+            return cleanup_host._retain_class_for_value_boundary(captured, hir_type)
         return captured
 
     def _emit_closure_tuple_capture_copy(

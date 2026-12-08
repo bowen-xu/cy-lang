@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+from typing import cast
+
 from cyc.codegen.call_codegen_contracts import reject_legacy_callable_value_generation
+from cyc.codegen.container_cleanup_host import ContainerCleanupHost
 from cyc.codegen.container_runtime_contracts import (
     ContainerIRValueLike,
     ir_value_type,
@@ -298,6 +301,11 @@ class ListContainerValueRetainMixin:
                     or tuple_elem_dict_value_callable_abis
                 ),
             )
+        cleanup_host = cast(ContainerCleanupHost, cast(object, self))
+        if cleanup_host._class_needs_owned_copy(hir_type):
+            return cleanup_host._retain_class_for_value_boundary(
+                value, hir_type, source_var
+            )
         return value
 
     def _retain_array_for_value_boundary(
@@ -351,7 +359,14 @@ class ListContainerValueRetainMixin:
 
         if isinstance(hir_type, HirTupleType):
             return self._tuple_member_needs_owned_cleanup(hir_type)
-        return isinstance(
+        if isinstance(hir_type, HirArrayType):
+            return self._list_element_needs_value_retain(hir_type.inner)
+        if is_variant_family_type(hir_type):
+            return True
+        if isinstance(
             hir_type,
             (HirFuncType, HirListType, HirDictType, HirSetType),
-        )
+        ):
+            return True
+        cleanup_host = cast(ContainerCleanupHost, cast(object, self))
+        return cleanup_host._class_needs_owned_copy(hir_type)

@@ -63,13 +63,25 @@ class ReturnDispatchLoweringOrchestrator:
             host._current_block.terminator = MirInstr(opcode=Opcode.RET_VOID)
         elif stmt.value:
             value, value_type = host._lower_expr(stmt.value)
-            value = self.prepare_value(
-                source_expr=stmt.value,
+            moved_class_temp = self._direct_return_rvalue_class_temp(
                 value=value,
-                value_type=value_type,
                 mir_function=mir_function,
             )
-            if not host._emit_return_exit_cleanups():
+            if moved_class_temp is not None:
+                value = self._load_direct_return_class_temp(
+                    moved_class_temp,
+                    mir_function,
+                )
+            else:
+                value = self.prepare_value(
+                    source_expr=stmt.value,
+                    value=value,
+                    value_type=value_type,
+                    mir_function=mir_function,
+                )
+            if not host._emit_return_exit_cleanups(
+                moved_class_temp=moved_class_temp
+            ):
                 return
             host._current_block.terminator = MirInstr(
                 opcode=Opcode.RET,
@@ -117,7 +129,80 @@ class ReturnDispatchLoweringOrchestrator:
             return host._prepare_tuple_return_value(value, mir_function)
         if is_variant_family_type(return_type):
             return host._prepare_variant_return_value(value, mir_function)
+        return_class_name = host._class_name_from_type(return_type)
+        if (
+            return_class_name is not None
+            and return_type is not None
+            and not value.owns_cleanup_resource("class")
+            and host._class_fields_have_cleanup_effect(return_class_name)
+        ):
+            return self._copy_class_return_value(value, return_type, mir_function)
         return value
+
+    def _direct_return_rvalue_class_temp(
+        self,
+        *,
+        value: MirVar,
+        mir_function: MirFunction,
+    ) -> MirVar | None:
+        """若返回表达式产生位于栈顶的匿名 class 构造临时槽，返回该槽以便直接转移所有权。"""
+
+        host = self.host
+        return_type = mir_function_return_type(mir_function)
+        if isinstance(return_type, (HirRefType, HirCrefType, HirVrefType)):
+            return None
+        return_class_name = host._class_name_from_type(host._canonical_type(return_type))
+        if return_class_name is None or value.type_hint != return_class_name:
+            return None
+        if not host._cleanup_vars:
+            return None
+        top_entry = host._cleanup_vars[-1]
+        if top_entry.kind != "class" or top_entry.variable_name != value.name:
+            return None
+        if any(bound is value for bound in host._var_map.values()):
+            return None
+        return value
+
+    def _load_direct_return_class_temp(
+        self,
+        value: MirVar,
+        mir_function: MirFunction,
+    ) -> MirVar:
+        """从即将转移所有权的匿名 class 临时槽加载返回值，避免多余拷贝与临时析构。"""
+
+        return_type = mir_function_return_type(mir_function)
+        loaded_value = mir_function.new_var("retval")
+        loaded_value.type = return_type
+        loaded_value.mark_cleanup_resource_owned("class")
+        self.host._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.LOAD,
+                dest=loaded_value,
+                lhs=MirOperand(kind="var", value=value),
+            )
+        )
+        return loaded_value
+
+    def _copy_class_return_value(
+        self,
+        value: MirVar,
+        return_type: HirType,
+        mir_function: MirFunction,
+    ) -> MirVar:
+        """在函数退出清理前深复制包含托管字段的 class 返回值。"""
+
+        copied_value = mir_function.new_var("class_ret")
+        copied_value.type = return_type
+        copied_value.mark_cleanup_resource_owned("class")
+        self.host._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.CLASS_COPY,
+                dest=copied_value,
+                lhs=MirOperand(kind="var", value=value),
+                rhs=MirOperand(kind="const", value=return_type),
+            )
+        )
+        return copied_value
 
     def materialize_direct_value(
         self,
@@ -134,8 +219,9 @@ class ReturnDispatchLoweringOrchestrator:
             (HirRefType, HirCrefType, HirVrefType),
         )
         if value.type_hint and not is_reference_return:
+            return_type = mir_function_return_type(mir_function)
             loaded_value = mir_function.new_var("retval")
-            loaded_value.type = mir_function_return_type(mir_function)
+            loaded_value.type = return_type
             self.host._current_block.instructions.append(
                 MirInstr(
                     opcode=Opcode.LOAD,
@@ -143,6 +229,16 @@ class ReturnDispatchLoweringOrchestrator:
                     lhs=MirOperand(kind="var", value=value),
                 )
             )
+            canonical_return = self.host._canonical_type(return_type)
+            return_class_name = self.host._class_name_from_type(canonical_return)
+            if (
+                return_class_name is not None
+                and canonical_return is not None
+                and self.host._class_fields_have_cleanup_effect(return_class_name)
+            ):
+                return self._copy_class_return_value(
+                    loaded_value, canonical_return, mir_function
+                )
             return loaded_value
 
         if not isinstance(source_expr, HirTupleLiteral):

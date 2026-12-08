@@ -75,6 +75,9 @@ class ExpressionResultStorageMixin:
             return
         if self._tuple_needs_cleanup(result_type):
             result.mark_tuple_environment_owned(True)
+            return
+        if self._class_name_from_type(result_type) is not None:
+            result.mark_cleanup_resource_owned("class")
 
     def _mark_callable_result_storage_abi_from_function(
         self: FunctionLoweringHost,

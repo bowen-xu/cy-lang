@@ -374,8 +374,18 @@ class VariableLoweringMixin(FunctionLoweringHost):
                     )
                 )
         self._mark_cleanup_owner_reinitialized(decl.name)
-        if target_initialized_flag is not None and prior_class_initialized is not None:
-            # 浅值复制尚无完整所有权契约；不得将未构造目标登记为新 owner。
+        redefined_class_name = self._class_name_from_type(alloc_type)
+        has_owned_class_fields = (
+            redefined_class_name is not None
+            and self._class_fields_have_cleanup_effect(redefined_class_name)
+        )
+        if (
+            target_initialized_flag is not None
+            and prior_class_initialized is not None
+            and not has_owned_class_fields
+        ):
+            # POD class 浅值复制不改变原有构造状态；拥有托管字段的 class 已完成深复制，
+            # 必须由目标接管新副本的生命周期。
             self._current_block.instructions.append(
                 MirInstr(
                     opcode=Opcode.STORE,

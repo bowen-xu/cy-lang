@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from typing import cast, override
 
+from cyc.codegen.container_cleanup_host import ContainerCleanupHost
 from cyc.codegen.container_runtime_contracts import (
     ContainerIRFunctionLike,
     ContainerIRValueLike,
@@ -159,7 +160,8 @@ class ContainerRuntimeClassCallbacksMixin(  # pyright: ignore[reportImplicitAbst
     ) -> ContainerIRFunctionLike:
         """返回调用 class destructor 的 runtime callback wrapper。"""
 
-        wrapper_name = f"__cy_dtor_{cls_name}"
+        cleanup_host = cast(ContainerCleanupHost, cast(object, self))
+        wrapper_name = f"__cy_dtor_{cls_name}{cleanup_host._cleanup_variant_suffix()}"
         existing = self._func_cache.get(wrapper_name)
         if existing is not None:
             return cast(ContainerIRFunctionLike, existing)

@@ -19,7 +19,7 @@ from cyc.mir.exception_abi_reason import ExceptionAbiFallbackReason
 from cyc.mir.exception_lowering_mode import ExceptionLoweringMode
 from cyc.mir.module_abi import MirCallableAbiMetadata
 
-CleanupOwnershipKind = Literal["list", "dict", "set", "array", "variant"]
+CleanupOwnershipKind = Literal["list", "dict", "set", "array", "variant", "class"]
 
 # -- shared constants ---------------------------------------------------------
 
@@ -170,6 +170,7 @@ class Opcode(Enum):
     VARIANT_DESTROY = auto()
     TUPLE_COPY = auto()
     TUPLE_DESTROY = auto()
+    CLASS_COPY = auto()
     # Dynamic vref dispatch
     VREF_CONSTRUCT = auto()
     VREF_CALL = auto()
@@ -323,11 +324,13 @@ class MirVar:
     _set_owned: bool = field(default=False, init=False, repr=False, compare=False)
     _array_owned: bool = field(default=False, init=False, repr=False, compare=False)
     _variant_owned: bool = field(default=False, init=False, repr=False, compare=False)
+    _class_owned: bool = field(default=False, init=False, repr=False, compare=False)
     _list_moved: bool = field(default=False, init=False, repr=False, compare=False)
     _dict_moved: bool = field(default=False, init=False, repr=False, compare=False)
     _set_moved: bool = field(default=False, init=False, repr=False, compare=False)
     _array_moved: bool = field(default=False, init=False, repr=False, compare=False)
     _variant_moved: bool = field(default=False, init=False, repr=False, compare=False)
+    _class_moved: bool = field(default=False, init=False, repr=False, compare=False)
 
     @property
     def is_address_value(self) -> bool:
@@ -417,6 +420,8 @@ class MirVar:
             return self._set_moved
         if kind == "array":
             return self._array_moved
+        if kind == "class":
+            return self._class_moved
         return self._variant_moved
 
     def owns_cleanup_resource(self, kind: CleanupOwnershipKind) -> bool:
@@ -430,6 +435,8 @@ class MirVar:
             return self._set_owned
         if kind == "array":
             return self._array_owned
+        if kind == "class":
+            return self._class_owned
         return self._variant_owned
 
     def mark_cleanup_resource_owned(
@@ -447,6 +454,8 @@ class MirVar:
             self._set_owned = owned
         elif kind == "array":
             self._array_owned = owned
+        elif kind == "class":
+            self._class_owned = owned
         else:
             self._variant_owned = owned
 
@@ -465,6 +474,8 @@ class MirVar:
             self._set_moved = moved
         elif kind == "array":
             self._array_moved = moved
+        elif kind == "class":
+            self._class_moved = moved
         else:
             self._variant_moved = moved
 
@@ -477,6 +488,7 @@ class MirVar:
         self._set_moved = False
         self._array_moved = False
         self._variant_moved = False
+        self._class_moved = False
 
 
 @dataclass

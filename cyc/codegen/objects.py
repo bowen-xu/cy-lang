@@ -120,6 +120,13 @@ class ObjectLifecycleCodegenMixin:
             ):
                 source = self._load(source, name="new_obj_copy")
             source = self._coerce_value_to_type(source, struct_type)
+            cleanup = cast(ContainerCleanupHost, cast(object, self))
+            class_hir_type = HirUnresolvedType(name=class_name)
+            if cleanup._class_needs_owned_copy(class_hir_type):
+                source_var = copy_from if isinstance(copy_from, MirVar) else None
+                source = cleanup._retain_class_for_value_boundary(
+                    source, class_hir_type, source_var
+                )
             _ = self._store(source, obj_ptr)
             _ = self._bind_mir_var(destination, obj_ptr)
             return

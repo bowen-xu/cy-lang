@@ -102,6 +102,9 @@ class LLVMInstructionDispatchOrchestrator:
         elif instr.opcode == Opcode.ARRAY_COPY:
             cast(ListContainerHost, cast(object, host))._emit_array_copy(instr)
 
+        elif instr.opcode == Opcode.CLASS_COPY:
+            cast(ContainerCleanupHost, cast(object, host))._emit_class_copy(instr)
+
         elif instr.opcode == Opcode.DELETE_OBJECT:
             cast(ObjectLifecycleCodegenHost, cast(object, host))._emit_delete_object(instr)
 

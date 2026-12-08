@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from cyc.codegen.class_value_copy import ClassValueCopyCodegenMixin
 from cyc.codegen.container_cleanup_container_destructors import (
     ContainerCleanupContainerDestructorsMixin,
 )
@@ -45,6 +46,7 @@ class ContainerCleanupCodegenMixin(  # pyright: ignore[reportImplicitAbstractCla
     ContainerCleanupDestructorSelectionMixin,
     ContainerCleanupContainerDestructorsMixin,
     ContainerCleanupOwnedDestructorsMixin,
+    ClassValueCopyCodegenMixin,
     ContainerCleanupUnwindModeMixin,
     _ContainerCleanupHostBase,
     ContainerSliceCleanupCodegenMixin,

@@ -280,9 +280,18 @@ class FunctionZeroCostEligibilityMixin:
     ) -> bool:
         if self._exception_class_matches_builtin_base(cls.name):
             return True
-        if not self._class_nominal_bases_support_zero_cost_storage(cls):
-            return False
-        return self._class_fields_support_zero_cost_fast_path(cls)
+        support_stack = self._zero_cost_support_stack
+        class_key = id(cls)
+        if class_key in support_stack:
+            # 递归字段（如 list[Node] / dict[str, TrieNode]）已在当前分析栈上验证中。
+            return True
+        support_stack.add(class_key)
+        try:
+            if not self._class_nominal_bases_support_zero_cost_storage(cls):
+                return False
+            return self._class_fields_support_zero_cost_fast_path(cls)
+        finally:
+            support_stack.discard(class_key)
 
     def _class_nominal_bases_support_zero_cost_storage(
         self: FunctionLoweringHost,
@@ -352,8 +361,6 @@ class FunctionZeroCostEligibilityMixin:
             return True
         if self._type_is_clean_vref_storage_container(typ):
             return True
-        if isinstance(typ, (HirListType, HirDictType, HirSetType)):
-            return False
         return not self._type_contains_runtime_callable_storage(
             typ
         ) and self._type_supports_zero_cost_fast_path(typ)
