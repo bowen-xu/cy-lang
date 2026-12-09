@@ -1,5 +1,12 @@
 # 调用求值顺序与参数绑定实施计划
 
+## 2026-12-09 已落地实现与验证
+
+- 已通过提交 `813a8b0bf`、`0332afa3f`、`ea3cd84c2`、`44b730d49` 落地编译器主线实现并快进合并至 `codex/goal-compiler-unwind-lifecycle`。
+- HIR/MIR 保留源码调用项顺序（`HirCallSourceEntry`），覆盖直接调用、方法、构造器（含 `HirNewExpr` kwargs 展开）、`vref`、静态调用、运行时 `**dict` 与默认值定义域；在实参求值点通过 `CallClassSnapshotGuard` 为按值 `class` 实参生成独立快照并在调用前幂等移交 callee 所有权（同时修复 `borrowed_capture` 闭包捕获冗余复制与匿名右值返回提前析构）。
+- 验证：`test_call_evaluation_order_integration.py`（10 passed）、`test_class_argument_snapshot_integration.py`（5 passed / 20 subtests，覆盖 LLJIT 与 native O0/O2）、`test_class_assign_integration.py`、`test_class_parameter_copy_unwind_integration.py`、`test_class_parameter_default_copy_integration.py` 及全量 unit 与 gate 均通过。
+- TypeFlow 侧独立计划按用户决定暂不推进。
+
 ## 2026-12-08 参数来源物化与收集形参
 
 - HIR 源码来源接到 MIR 的隔离原型在部分普通调用中能保留动态字典求值、默认值与错误
@@ -74,8 +81,7 @@
   内容绑定、检查重复及未知键，再只对未绑定形参求默认值。不得将动态来源一律拒绝或静默丢弃，
   也不得只修引用调用。该项尚未实现。
 
-状态：进行中。语言契约见 [`../design/grammar.md`](../design/grammar.md)；用户确认调用时先按源码顺序
-求值全部显式实参及展开来源，再求缺省默认值。本计划不把该目标视作当前实现。
+状态：已完成编译器 HIR/MIR 实现并合并至 `codex/goal-compiler-unwind-lifecycle`（提交 `813a8b0bf`、`0332afa3f`、`ea3cd84c2`、`44b730d49`）；独立 TypeFlow 专项计划按用户决定暂不推进。语言契约见 [`../design/grammar.md`](../design/grammar.md)。
 
 ## 现状和边界
 

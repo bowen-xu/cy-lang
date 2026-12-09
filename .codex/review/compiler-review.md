@@ -329,6 +329,197 @@
 - 示例异常 ABI 审计覆盖 166 个源码，仍有 18 个编译错误；修复后的活动异常回归仍为 8 项失败、
   4 项对照通过，二次析构异常仍未按契约终止。
 
+## 2026-12-07 构造器 finally 字段清理
+
+- 独立复现：构造器成功初始化 `Tracked` 字段后调用抛异常函数，直接调用时字段析构计数为 1；把调用放入 `try/finally` 后计数为 0；在 try 前增加一个需要析构的局部对象后计数为 2。普通 class 与异常 class 在匹配 runtime 的隔离 JIT O0 均一致，native/O2 尚未核验。已加入 `test_constructor_finally_cleans_initialized_field`；隔离验证为 2 个 `finally` 子测试失败，另有 1 项及 4 个对照子测试通过。
+- `_emit_zero_cost_finally_outgoing_function_cleanup` 在局部 cleanup 范围为空时直接返回，跳过已初始化字段。只删除提前返回的内存原型虽恢复无异常析构的计数，但字段析构可能抛异常时产生无效 block label；清理过程中的终结块及活动异常下的二次析构必须一并处理，原型未落地。
+- 进一步沿调用方复核，异常 payload 构造的 landing 也在字段清理后继续向原 cleanup block 写指令和终结边；若字段清理切换当前块，不能假定原块仍可追加。构造字段覆盖路径已有析构前清除 flag、并向当前块接续的做法，可作局部参照；是否触及实际路径及其活动异常语义仍须行为验证。
+- 构造器字段 flag 在赋值或构造成功后置位；覆盖旧字段会在析构前清零，但异常退出清理只读取该 flag。源码路径显示，finally 出口的字段析构若生成 invoke，其函数级异常清理可能再次扫描尚为 true 的字段。因此仅修正当前块的 terminator 可能开放字段重入，尚未通过事件测试确认；不能把这一局部修改当作独立安全修复。
+- 现有 finally 覆盖用户异常的 return/raise 两项对照在工作区因 LLJIT support runtime 源码哈希不一致而在链接前失败；使用已存在的匹配 runtime 隔离快照重跑为 2 项通过。该对照不验证二次析构异常或工作区运行时。
+
+## 2026-12-07 泛型类型别名调用（候选已撤回）
+
+- TypeFlow bootstrap 中，直接泛型类型工厂的 `HirNameRef` 已绑定到 `HirTypeAlias`，链式别名可能绑定到带 `type_alias_target` 的 `HirVarDecl`；适配器原将前者当作普通命名函数调用，导致 `audit`、`enforce` 和 `apply` 报 unknown call target，`off` 可编译。直接将别名目标适配为类型对象的候选使 JIT/native 简单用例 2 项及 16 个子测试通过，但这不是完整修复。
+- 独立审查发现定义域遮蔽反例：模块级 `Alias = Box[Element]` 定义时 `Element = int64`，泛型函数内将同名 `Element` 绑定为 `str` 后调用 `Alias(42)`；候选在 `apply` 中错误解析为 `Box[str]` 并失败，而 `off`、`audit`、`enforce` 可编译。已独立复现并撤回本轮类型别名代码与对应候选测试；之前关于该缺陷已修复的报告不成立。定义域中的 `HirType.scope` 可查询原绑定，但泛型参数和跨模块信息需要进一步处理，不能直接在使用域重新适配。
+- 引用类型别名链在 `apply` 的赋值分析另有错误，本轮不宣称类型别名链已修复。此项调查不解决活动异常或递归 class 所有权，四项二次异常和 18 个 EH 编译错误仍未解除。
+
+## 2026-12-07 TypeFlow 下标调用消歧（验证中）
+
+- `callbacks[key]()` 在 bootstrap 时仍为 `HirGenericClassConsExpr`，名称已绑定值但调用 fallback 尚未建立；原实现误建 `NewObject`，`apply` 报 unknown class，其他三种模式可执行。将其直接转换成调用会把合法 `list[ref[T]]` / `list[cref[T]]` 的零参解引用误判为函数调用，不能只按语法选择。
+- 候选在适配时保留下标、调用参数及零参歧义，并在 TypeFlow 实际推导下标值后区分引用解引用与函数调用；语句路径复用已求值的抽象值，避免重复下标副作用。已解析 fallback 和实际 class 构造保持优先。审查发现将规则扩展到所有普通未推断调用会丢失泛型引用的预期类型上下文，现只沿已绑定为值的纯下标链消歧；经过调用、字段或字面量的其他表达式仍不属于该路径。候选不修改 HIR 或放宽异常 ABI。
+- 在较早隔离快照中，JIT/native O0/O2 的下标 callable、ref/cref、引用类型别名及下标副作用等定向和相邻回归为 22 项及 92 个子测试通过。独立审查发现引用别名 raw 类型未规范化时仍被误判，候选现解析类型成员并保留 ref/lvalue 等 metadata；审查还发现解引用 callable 引用被错误计作调用的 StopIteration 效果，以及把 variant 成员展平后错误接受直接解引用，均已补充修订与单测。普通调用全面改写会造成泛型上下文回归，现沿已绑定值的纯下标链消歧，包含泛型形状根和多层下标；不穿过字面量、字段或调用。审查又发现不能还原的泛型根及带具体类型对象 metadata 的名称根被误判，已修正并补充单测。最终隔离快照的 JIT/native 回归为 30 项、108 个子测试通过，涵盖多层 callable/ref 的 JIT 四 gate O0/O2 与单层原生对照；工作区此前 TypeFlow 单元筛选为 2424 项、589 个子测试通过，有一条既有收集警告。完整单元回归使用更早快照，其他示例和活动异常缺陷仍未修复。
+
+- 独立复核确认：不能还原的泛型根、具体泛型类型对象名称根及 class alias 根均保留既有类型对象优先级；下标链适配不重复修改 HIR。相关单元为 19 项、2 个子测试通过，未发现新的具体回归。该复核不代替动态 owner、异常 ABI 或完整单元测试。
+
+- 较早候选的完整 unit 在隔离快照中为 4730 通过、4 失败、2190 子测试通过，1 条既有收集警告。4 项失败的快照缺少根目录 `generate_basictype_ops.py` 和 `lljit/CMakeLists.txt`；复制该快照到全新目录并仅补入上述原始文件后，四项单独重跑全部通过。随后使用包含两个文件的全新快照重跑完整 unit：4738 项、2190 个子测试通过，1 条既有收集警告；运行后核对快照与工作区的 1144 个编译器、TypeFlow、unit 和 support 源文件一致。
+
+## 2026-12-07 递归复制与事件观察复核
+
+- 只读复核确认，HIR 已解析的 `__assign__` 不构成默认逐字段复制计划；声明、值参数和返回等路径仍有直接存取，容器 retain 也没有 nominal class 递归复制。容器析构现有保护不能在复制、回滚及活动异常语义闭合前移除；异常 class 资格豁免也不证明拥有字段的复制安全。本轮未运行这些既有集成用例。
+- 新增外部化 `trace` 依赖的事件回归：测试替换依赖实现而不是修改已优化 IR，分别断言双重异常的 `125` / SIGABRT、首个析构异常的 `234` / 返回 100、人工 terminate 的 `125` / SIGABRT 和提前 abort 的空输出 / SIGABRT。在匹配 runtime 的隔离快照中，JIT/native、前后端 O0/O2 对照 12 项通过，双重异常的 4 项均输出 `124`、返回 100 并失败。该回归仅覆盖 macOS Itanium ABI 与依赖外部化路径；handler 不验证当前异常身份，不能代替普通单模块或跨平台及符号隔离验收。
+
+## 2026-12-07 异常终止入口与子模块范围
+
+- 用户已允许将 `lljit/` 纳入异常终止能力的修复范围；核查时子模块工作区干净，提交仍为 `d99515832317ccb6cdcde1ede29a4edc8df776b8`。此前“子模块内未发现自己的 C++ 规范”的说法过于宽泛：`lljit/.codex/design.md` 明确规定 native C++23、C ABI、错误与所有权规则；但未发现独立完整的 C++ 风格或绑定规范。根目录 C++ 规范明确排除子模块；尚未修改子模块源码或创建规范。
+- provider 显式登记 runtime 地址，但依赖 IR 可在链接时定义同名符号；现有策略只检查链接后仍为声明的符号，源码哈希也不是 ABI 或符号隔离保证。独立复跑 21 个 macOS archive 探针对照：独立 JITDylib 直接解析进程符号时测试 terminate 可进入自定义 handler，但同模块定义、错误的库依赖顺序和原生 object/dylib 可抢占；真实 runtime archive 在同一 JITDylib 与现有符号表产生重复 typeinfo。`find_symbol` 将部分物化错误当作缺符号，不能独立证明能力。未验证其他平台、预加载动态库及旧新 callback ABI，也未修改生产 provider。
+- 活动异常既可能尚未物理 throw，也可能已经 begin-catch，不能依赖未捕获异常计数。聚合、容器和 callable release 内部可能先执行后续析构，外层统一捕获为时已晚；需要逐项传递清理模式及明确旧新 callback ABI 能力。重新核对隔离快照与工作区的 1100 个编译器、TypeFlow、集成测试及 support 源文件一致后，运行哈希查询定向用例：四种 JIT/native O0/O2 双重异常均返回 100 并失败，四个析构内部捕获对照通过。对同一快照运行全部示例的异常 ABI 审计仍为 166 个文件、18 个编译错误，进程以非零状态退出。
+
+## 2026-12-07 泛型直接构造与原位失败
+
+- 已解析的 `HirGenericClassConsExpr.resolved_call` 可指向具体 class 构造，但 class assignment 的前端识别只检查普通 `HirCall`；继承 `__assign__(cref[Base])` 的泛型派生类直接构造因此被误判为复制，并报来源不可寻址。该语法节点还可能回退为下标调用，不能仅按节点类型判断构造。
+- 实验候选同时接通 HIR 的具体构造身份、MIR 变量重定义及赋值目标分发后，局部泛型构造、复制和失败析构的定向回归 25 项通过；但字段目标失败反例在匹配 runtime 的 JIT O0 独立复现返回 11（旧对象与未完成对象各析构一次），预期 42（只析构旧对象）。只读调查还在引用及容器元素观察到同类问题；非泛型对应路径也有既有缺口。字段、引用和元素的持久初始化状态必须与实际 owner 关联，不能把局部守卫推广为完整修复。
+- 由于候选会让原先被拒绝的泛型路径错误执行，已撤回 HIR/MIR 候选及临时回归；撤回后确认原有前端拒绝恢复，复制、引用和异常效果回归为 184 项及 12 个子测试通过。泛型问题仍未修复，不能靠扩大拒绝或仅匹配示例名称解决。
+
+## 2026-12-07 字符串加载的 native 指针元数据
+
+- native provider 的聚合字段 GEP 保留字段的 LLVM 聚合类型，但未继续携带字段内部指针的 pointee metadata；
+  因此读取 class 的 `str` 字段后，`byte_at`、`byte_slice`、`codepoint_at`、`codepoint_len` 和
+  `grapheme_len` 在实际 provider 的 JIT O0/O2 共 10 项均报 GEP 缺少 pointee。已有字符串测试使用
+  typed-pointer 测试 provider，不能代替真实 provider 验证。
+- 初版在共享 MIR load 边界对所有结构等价聚合重建布局，完整回归出现 1 项新增 TypeError：match 的
+  variant callable 槽有 ABI metadata，加载目标却未继承；对目标重新推导布局会丢失该必要契约。现已收窄到
+  ABI 固定的 `str` 加载，并保留结构等价检查；不能据此声称其他聚合指针 metadata 均已修复。
+- 收窄后，匹配 runtime 的隔离快照中，真实 provider 字符串字段 JIT/native O0/O2、tuple/list/array
+  元素、跨模块字段、原有字符串回归及上述 callable 反例共 32 项通过；provider、callable、vref、引用和
+  聚合异常清理共 297 项、27 子测试通过。Ruff、BasedPyright 与差异空白检查通过。初版的完整 vref 与
+  异常集成有 489 项、39 子测试通过，class 参数复制与动态类型对象有 41 项、48 子测试通过；它们不是
+  收窄后精确源码的验证结果。收窄后的异常 codegen、引用和 tuple 集成回归为 1196 项、52 子测试通过。
+- 匹配 runtime 复测中，哈希查询二次异常的 JIT/native O0/O2 仍有 4 项失败，分支和动态作用域基线为
+  7 失败、1 通过；18 个 EH 例子也没有解除限制。
+
+## 2026-12-07 哈希扩容中的借用别名
+
+- 直接 C ABI 调用中，`cy_dict_set` 的 value 可来自同一容器的 `cy_dict_get_ref`，`cy_set_add` 的 elem
+  可来自 `cy_set_elem_ref`。插入触发扩容时，reserve 先释放旧缓冲区，随后才读取这些实参；独立原生
+  O0/O2 对照中 dict/set 共 4 项失败，ASan 观察到 dict value 的 heap-use-after-free。该反例不证明 Cy
+  生成的写入也保留此别名：现有 codegen 通常先将 retained key/value 物化到临时槽。
+- 单纯延迟释放旧缓冲区能改善普通路径，但 callback 在扩容后抛出的异常可能借用旧缓冲区，析构临时 owner
+  时仍可使异常消息悬空；私有候选的回滚也有类似借用边界。需要在迁移时保留准确的槽与投影身份，并与异常
+  message/payload 所有权、未知外部回调及既有候选回滚契约共同设计。未落地临时方案；实验回归已撤出常规
+  测试，原有 16 项 hash runtime 事务测试仍通过。
+
+## 2026-12-07 owned result 析构与异常消息所有权
+
+- `cy_type_object_owned_result_destroy` 在析构回调抛异常时保留原 header 和 data；生成的异常安全 wrapper
+  再将 type id 清零、释放 data 并传播原异常。直接调用 runtime 时，回调重入可能重复析构，抛异常后也需
+  调用方负责释放；wrapper 的异常边若遇到回调重建同一 header，也会误处理新 owner。这些边界尚未修复。
+- 曾尝试在回调前清空 header，并在 C++ 栈展开时以 RAII 释放原 data；原生事务对照与真实 LLJIT wrapper
+  的常规异常测试通过，但 `cy_throw` 只复制异常 message 的指针和长度。独立 ASan 反例令 message 借用
+  data，旧直接 C ABI 调用方在 catch 中读取后再清理可正常退出，该候选则在 catch 前释放 data 并触发
+  heap-use-after-free。直接调用是否允许这类借用尚无明确 ABI 排除规则，故候选已撤回，不宣称修复完成。
+- 已加入原生 O0/O2 直接调用兼容性回归，以及真实 Cy 动态 type-object result 的 JIT/native O0/O2
+  析构次数与异常传播对照。异常消息和 payload 的生命周期、raw helper 与旧 wrapper 的重入兼容、活动异常
+  模式必须共同解决；现有 wrapper 在外层 catch 前本就释放 data，不能将直接调用反例当成新 Cy 路径回归。
+  撤回后的匹配 runtime 快照中，owned-result 集成测试为 2 项、7 子测试通过；原生兼容测试 2 项通过，
+  ASan/UBSan 对照通过。Ruff、BasedPyright 和 `git diff --check` 通过；未修改 LLJIT 子模块。
+
+## 2026-12-07 值下标的 bootstrap 消歧（验证中）
+
+- TypeFlow `apply` 在 HIR 正式类型推导之前运行；`values[key]` 的泛型外形虽然已绑定到值声明，
+  `subscript_fallback` 却只在后续推导时填充，bootstrap 因而将值下标当作类型对象。简单 dict 下标和
+  `values[keys[index]][0]` 的原基线均只在 `apply` 失败，其他三种模式可运行。
+- 初版候选在 HIR 名称解析阶段物化 fallback，但循环解构声明二次绑定会使已推导的 fallback 被无类型节点
+  替换，造成 9 项动态 tuple/vref 单测失败。现已撤除该 HIR 变更，改在 TypeFlow 适配时读取已绑定声明并
+  临时转换为值下标，不改变 HIR 的后续推导或 fallback；已推导 fallback 继续优先。独立审查发现已解析类型
+  对象但绑定为 class alias 的 HIR 会被误识别为下标，已补 `resolved_type` 优先条件与适配器回归；验证范围见下文。
+  真实泛型工厂 `factory = Box[int64]; factory(42)` 的 `audit/enforce/apply` 在原基线和初版候选均报 unknown call
+  target，现有对照只验证原本支持的 `off`，不把该限制计作修复。
+- `callbacks[key]()` 是另一种带调用的歧义：原基线 `apply` 报 unknown class，其他模式通过；尝试在名称解析
+  阶段直接写入 call fallback 会破坏普通编译，已撤除该尝试，不把此路径宣称修复。哈希查询异常边的活动
+  unwind 四项失败与本批类型消歧无关，仍禁止将其作为安全候选提交。
+- 未匹配 handler 经异常水位退出时，try 内对象已经清理但外围对象未清理；handler 中有局部 Guard 的裸
+  `raise` 还可能被作用域清理覆盖，导致异常被吞。独立基线对照中，无 catch 局部对象时外层 handler 能
+  接住异常但外围 Guard 漏析构；加入 catch 局部对象后反而正常返回。裸 `throw;` 依赖当前 C++ catch，
+  修复须保留 pending transfer、正确配对 catch 生命周期及共享活动异常模式，不能简单恢复 terminator 或
+  重复清理全部 owner。
+- `finally` 对已绑定全局的赋值可能先按名字命中同名异常绑定槽，scalar 反例基线返回 11 而预期 50；
+  `HirVarDecl` 重定义与普通 `HirAssign` 均有先查名称映射的路径。全局目标选择须与 cleanup 真实 owner
+  身份一致，避免仅修槽选择却释放同名局部对象；TypeFlow `apply` 的同名异常绑定另有基线类型错误。
+  独立原型把两条写入入口改为全局优先后，整数反例恢复，但全局 list 覆盖沿已有路径泄漏旧列表，class
+  覆盖未正确析构旧值；带 list 的解构赋值从无效 IR 变为可执行但仍缺少旧 owner 清理。含 list 字段的
+  全局异常 class 反例在遮蔽基线正常返回错误结果 420，而全局槽优先原型在 JIT/native O0/O2 均以
+  SIGABRT 退出，构成新暴露的严重回归。该路径中 cleanup 栈没有全局 owner，因此仍跳过构造覆盖清理；
+  必须先闭合全局覆盖、递归成员所有权及异常 cleanup，不能落地该原型。
+- 异常效果目标收集还遗漏 `HirVarDecl` 的 `class_assign_function`：隔离 JIT O0 反例中复制 hook 抛异常，
+  跨函数调用者的 Guard 漏析构。补目标的内存原型使普通析构对照从 1 恢复至 42，但析构再次抛异常时
+  原型错误地进入外层 handler（23），未按契约终止；不得单独落地。复制 hook 的默认实参也不在普通 HIR
+  子节点遍历中，需要纳入完整异常效果分析。
+- 无显式 `__assign__` 的异常 class 自有 list 字段仍发生浅复制；独立基线复现 local、field、list 和
+  tuple 副本写入反向修改源对象，返回路径可 abort。普通 class 的对应字段路径仍由既有 EH 边界拒绝；
+  默认递归复制、失败回滚和字段析构必须作为同一生命周期契约闭合，不能先移除析构保护。
+- 初版名称解析候选的独立快照中，相关测试 405 项、166 子测试通过；完整 unit 第二分片有 9 项新回归、
+  3310 项和 759 子测试通过。初版的 JIT/native 示例各检查 99 项、失败 0，另有 21 项未核对预期；这些
+  数字不能作为当前适配器候选的全量验收。
+- 收窄至 TypeFlow 适配边界后，独立匹配 runtime 的快照中针对性测试 49 项、41 子测试通过，包含此前
+  动态 tuple/vref 的失败用例及值下标 JIT/native 四 gate 测试；相关泛型绑定和嵌套下标集成另有 8 项、
+  94 子测试通过。补全已有 call fallback 的优先级后，该版本源码在隔离快照的相同范围为 52 项、43 子测试
+  通过；增加 `resolved_type` 优先条件后，最新隔离快照为 54 项、43 子测试通过，覆盖相同端到端范围；
+  JIT/native 示例各检查 99 项通过、21 项无预期。独立插桩检查了泛型绑定和四 gate 的
+  15 项、135 子测试，未观察到值下标在 bootstrap 中已带外层类型但无 fallback；手工构造的该状态仍按
+  既有行为处理，不能据此声称所有 HIR 状态均已覆盖。
+- 补全 call fallback 优先级前，适配器候选的完整 unit 四分片共 4718 项、2190 子测试通过，含初版的
+  9 项失败用例。补类型对象优先条件前的独立基线加适配器快照，完整 unit 四分片共 4720 项、2190 个
+  子测试通过（1 条既有收集警告）；示例 ABI 审计 166 个文件仍有 18 个编译错误，
+  审计以非零状态结束。最新优先条件修订的适配器单测为 181 项、2 子测试通过，端到端针对性回归
+  54 项、43 子测试通过；仅包含最新适配器变更的独立快照完整 unit 四分片共 4721 项、2190 个子测试
+  通过，有一条既有收集警告；该结果不覆盖工作区未提交的哈希查询候选。最新源码的示例 ABI 审计扫描 166 个文件，
+  仍有 18 个编译错误，整体以非零状态结束。最新适配器隔离快照的运行时优化门禁也因 204 个源文件中
+  18 个 ABI 编译错误而失败；inline registry 为 1798 个符号、external lifecycle 检查通过，Fibonacci
+  最佳比值 1.008（与其他研究任务并行，只记录该次结果）。
+- 值下标和泛型构造的运行期名称读取缺少分支预扫描。只读操作数视图的原型修复了分支/顺序读取反例，
+  但独立审查发现重解析时两类新误报：已特化的默认类型对象，以及普通默认实参中的定义域变量被视为
+  调用方读取。现有 HIR 将显式、关键字和补齐的默认实参归一化到同一列表，重推断还可能清除目标与绑定；
+  不能依靠参数位置、对象身份或当前作用域推断来源。`_complete_and_coerce_call_args` 把位置参数、关键字
+  和默认值合并，类型重推断可清除 `resolved_func` 而保留参数列表；泛型改写和 coercion 还可能替换节点。
+  原型已撤回，保留两个基线应通过的编译回归；完整修复需要贯通实参来源、定义域绑定、参数归一化、泛型
+  重写和重推断。撤回后，包含两个新运行时对照的完整
+  作用域集成测试在匹配 runtime 的隔离快照中为 241 项通过；TypeFlow 与名称解析相关单元/集成共 26 项、
+  63 个子测试通过。当前哈希与 TypeFlow 工作区候选的隔离快照中，166 个示例源的异常 ABI 审计仍有
+  18 个编译错误并以非零状态结束；哈希查询回归在另一修订前快照仍为 96 通过、4 项二次异常终止失败。
+  这些结果不代表生命周期目标完成。
+- 嵌套函数捕获 `values[key]` 的接收者或索引在原基线与初版均失败，捕获扫描尚未遍历这一泛型外形节点。
+  临时仅补扫描虽能恢复部分单层闭包，却仍漏掉分支中外层读取后局部赋值的歧义诊断；对照直接读取 `key`
+  的写法会被拒绝。名称解析和捕获发现必须共享已绑定的值表达式语义，不能只补捕获分支或改变捕获所有权。
+- 工作区直接运行最新集成测试时，LLJIT 报运行时源码 hash 不匹配，不能把该次运行计为通过；已使用全新
+  隔离快照及先前独立构建的匹配 runtime 重跑，不覆盖现有库或修改子模块。
+
+## 2026-12-07 哈希只读查询的异常边（进行中）
+
+- dict 下标和 dict/set membership 的运行时容器持有 hash/equality 回调；仅凭查询处的静态类型不能证明
+  实际回调不会抛异常。异常效果暂按未知处理，MIR 为借用容器的查询显式建立正常和 unwind 后继；codegen
+  在正常边完成结果转换，不经会 retain/转移容器的通用调用实参路径。
+- 修改前同层 catch 的 O0 JIT 对照中异常逃逸；修改后进入 handler，并在 handler 前清理内层 Guard、保留
+  外层 Guard。初版回归文件 92 项通过，覆盖 JIT/native O0/O2 的 hash/equality 查询、正常结果、
+  同层捕获、借用容器、跨模块、缺失键和 TypeFlow 模式；随后新增的析构内部捕获对照 4 项通过，二次析构
+  异常回归 4 项均失败，见下文。membership 在 TypeFlow
+  off/audit/enforce/apply 的 O0 JIT 均通过。缺失 dict key 保持原本 abort 行为，JIT/native O0/O2 共 4 项
+  通过。跨模块创建、另一模块借用 dict 的 hash 异常探针在基线 O0 JIT 返回 100（Guard 漏析构），
+  修复后 JIT 与独立原生链接 O0/O2 均返回 42。直接返回 dict 下标的 apply 测试在修改前后均因类型推导拒绝。
+- 控制流复核发现，内层 except 不匹配而异常继续向外传播时，外围 Guard 在修改前后均可能漏析构；普通抛异常
+  调用及嵌套 handler 也有相同缺口。默认 unmatched rethrow 和已有外围 handler 的直接跳转均未按区域水位
+  清理退出的 owner；catch 中裸 raise 同样可跳过外围清理。修复还须保证 catch 生命周期、活动异常与析构
+  再抛异常语义，不能将目前结果视为完整异常清理闭环。
+- 相关异常/容器回归 173 项与 36 个子测试、所有权和析构回归 32 项与 42 个子测试、EH codegen 和运行库
+  策略 878 项与 58 个子测试通过；新增测试和本批编译器文件的 Ruff lint、BasedPyright 与 compileall 通过。新增测试和本批
+  格式化文件的 Ruff format 检查通过；`contains_calls.py` 和 `lvalues.py` 在 HEAD 已不符合全文件格式，
+  既有 `test_cref_integration.py` 有 17 项未使用变量 lint，均未做无关清理。引用测试原先只接受 LLVM
+  `call`，现改为只检查已有运行结果；两项 ABI metadata 测试现同时检查查询 terminator 的嵌入指令，
+  未删除 metadata 断言；该单测文件 202 项、3 个子测试通过，第四单测分片重跑为 518 项、346 个子测试
+  通过（1 条既有收集警告）。相关引用与 ABI 单测 77 项通过。两项示例 ABI 审核仍受既有 18 个
+  EH 拒绝阻塞。示例 JIT/native 各检查 99 项、失败 0，另 21 项未核对预期。修改后完整 unit 在四个隔离
+  快照分片共 4715 项、2188 个子测试通过，1 条既有收集警告；第四分片在更新上述结构测试后重跑通过。
+  修改前隔离快照为 4714 通过、2188 子测试通过、
+  1 项因快照缺少 `lljit/CMakeLists.txt` 失败；该项在真实工作区单独通过，不能把快照全量结果记为通过。
+- O2 优化可能给 `main` 添加 `range` 返回属性，现有测试辅助器的入口重命名正则无法匹配；回归改用实际
+  `main` 入口。该问题在修改前快照同样存在，不将其误报为本次回归。
+- 临时容器接收者仍存在既有 cleanup 缺口；不能用静态槽替代循环中多个动态实例的 owner。mutation、复制
+  回滚、活动异常、前端回调目标解析和同层 finally EH 限制均未由本批修复。查询异常使更多 cleanup 路径可达，
+  需验证活动异常期间析构再抛时是否按契约立即终止。隔离反例中基线 JIT/native O0/O2 返回 31（漏掉两个
+  局部析构），候选均返回 112（析构抛出的 RuntimeError 被外层捕获），而约定要求立即终止且不可执行 handler；
+  是候选使原不可达的违例路径可达，统一异常模式闭合之前候选不能视为完成或提交。基于当前哈希与
+  TypeFlow 源码、匹配 runtime 的全新隔离快照重跑完整哈希查询回归，结果为 96 项通过、4 项二次异常
+  终止失败，与上述限制一致。
+
 ## 2026-12-07 同名绑定与动态 cleanup 复核
 
 - 以 `bb090d5cb` 源码及独立构建的 LLJIT runtime 复现 finally 同名遮蔽：catch 内 return 触发
@@ -337,6 +528,9 @@
   `ExceptionRecord` 而拒绝；不能单独放开这一检查，既有实验表明该路径还会泄漏。
 - 清理项、初始化 guard 和 moved 状态也依赖名称或类型回退；修复须使声明身份、真实存储、TypeFlow
   handler 作用域与 finally 的异常清理保持一致，不能只修改 cleanup 或临时恢复名称映射。
+- 当前工作区候选的匹配 runtime 隔离快照中，用户已有的分支落空与动态作用域测试为 7 失败、1 通过：
+  分支存活对象的析构被提前观察到，循环条件实例的异常回滚和动态逆序清理仍不完整。该结果是既有缺陷复现，
+  不代表哈希查询或 TypeFlow 候选导致了这些失败。
 - 循环条件临时对象每次求值均可能创建新实例，但静态 cleanup 栈只登记构造点。其事件与普通局部值必须
   共用实际构造顺序，并覆盖异常、finally、作用域水位、活动异常和稳定地址；另建独立清理栈不可行。
 - class 自有 list 字段的独立测试仍被 zero-cost EH 边界拒绝；未改变该保护。完整 unit 已在固定源码与
@@ -392,6 +586,88 @@
   不覆盖工作区已有产物或改变子模块。最终快照中事务/容器测试 150 通过、7 子测试通过，99 项示例
   的 LLJIT 与 native 均通过。完整 unit 在 900 秒约 24% 超时，不能视为通过；runtime gate 的性能、
   inline registry、external lifecycle 通过，但仍因基线 18 个 EH 编译失败而整体失败。
+
+## 2026-12-07 全项目代码阅读：第一批主干与边界核对
+
+### 范围与进度
+
+- 状态：`进行中`。目标是完整阅读项目代码；本批只完成主干入口与部分边界文件，不能据此标记全仓已读完。
+- 基线分支为 `codex/goal-compiler-example-bugs`。开始时 Web 有 3 个已跟踪修改、编译器指南相关未跟踪文件，
+  以及 7 个未跟踪的生命周期集成测试；这些文件均为用户工作，本批只读，不暂存、不修改。
+- 主仓 `git ls-files --cached --others --exclude-standard` 去重后为 1,745 个条目，其中 1,744 个普通文件
+  合计 27,718,230 字节，另一个条目为 `lljit` 子模块。该数量包含文档、资源、生成源和配置，不等于手写源码数量。
+  `lljit` 子模块另有 75 个已跟踪条目，基线提交为 `d99515832317ccb6cdcde1ede29a4edc8df776b8`。
+- 阅读顺序沿用本文 R0–R8：入口和一条可执行切片 → 前端与语义 → MIR/所有权/EH → codegen/provider
+  → support/LLJIT → TypeFlow → Web、工具、测试和例子。目录清点、符号检索、测试通过均不计为文件全文阅读。
+- 已完整阅读的导航资料：根 `AGENTS.md`、`README.md`、`architecture.md`、`compiler-pipeline.md`、
+  `code-reading-order.md`、`unimplemented-requirements.md` 与 `examples/README.md`。本长期记录仅阅读了
+  当时的 1–220、324–602 行，未把剩余历史记录算作已读。
+
+### 已完整阅读的代码与配置
+
+下列 62 个代码或配置文件均读取到文件末尾；不以 facade 已读代替其所有实现模块已读：
+
+| 区域 | 文件 |
+|---|---|
+| CLI 与编译编排 | `cy`；`cyc/main.py`；`cyc/compiler.py`；`cyc/support.py` |
+| 语法 | `cyc/grammar/lexer.py`；`cyc/grammar/definition/Cy.g4` |
+| HIR 入口 | `cyc/hir/modules.py`；`cyc/hir/nodes.py`；`cyc/hir/module_nodes.py`；`cyc/hir/builder.py` |
+| HIR 语义编排 | `cyc/hir/semantic_analysis/__init__.py`；`name_resolution.py`；`module_inference.py` |
+| MIR | `cyc/mir/ir.py`；`cyc/mir/function_module_orchestration.py` |
+| LLVM 编排 | `cyc/codegen/llvm_gen.py`；`cyc/codegen/module_orchestration.py`；`cyc/codegen/ir_backend_registry.py` |
+| Grounding | `cyc/grounding/grounded.py`；`cyc/grounding/grounding_space.py`；`generate_basictype_ops.py` |
+| 后端服务 | `cyc/optimization.py`；`cyc/jit_backend.py`；`cyc/lljit_loader.py` |
+| TypeFlow | `typeflow/engine.py`；`typeflow/cy_bridge.py`；`typeflow/reporting.py`；`typeflow/engine_analysis.py`；`typeflow/engine_model.py` |
+| 内建与最小例子 | `builtins/print.cy`；`examples/hello.cy` |
+| Support | `support/basic_types.hpp`；`support/_print.cpp` |
+| LLJIT 子模块，只读 | `lljit/src/lljit/__init__.py`；`lljit/src/lljit/facade.py`；`lljit/src/native/safe_entry_api.cpp`；`lljit/src/native/cy_support_runtime_api.cpp` |
+| Web 启动与路由 | `web/package.json`；`web/vite.config.ts`；`web/src/main.ts`；`web/src/App.vue`；`web/src/router/index.ts` |
+| Web API 与状态 | `web/src/api/learn.ts`；`profiler.ts`；`compilerGuide.ts`；`web/src/stores/learn.ts`；`profiler.ts`；`web/vite/api/plugin.ts`；`runner.ts`；`sourceSnippets.ts` |
+| 工具 | `tools/verify_example_results.py`；`tools/compiler_runtime_optimization_gate.py` |
+| 编排单测 | `tests/unit/test_compiler_report_scope.py`；`test_compiler_ir_backend_provider.py`；`test_optimization_native_backend.py` |
+| 用户已有未跟踪测试，只读 | `tests/integration/test_boolean_short_circuit_temporary_integration.py`；`test_branch_fallthrough_lifetime_integration.py`；`test_class_owned_fields_integration.py`；`test_class_subscript_constructor_unwind_integration.py`；`test_dynamic_scope_cleanup_integration.py`；`test_exception_class_owned_fields_integration.py`；`test_loop_temporary_lifetime_integration.py` |
+
+部分阅读：`cyc/hir/semantic_analysis/type_inference.py` 的 1–350 行；`cyc/mir/lower.py` 的 1–420、
+2571–2818 行。其余部分与不在表中的源码仍待逐文件阅读。ANTLR 生成代码、primitive registry 生成结果、
+Unicode 数据和 `support/support.ll` 也尚未全文阅读；本批只核对语法、registry 的权威来源和当前 runtime 入口。
+未读取 `node_modules`、构建输出或缓存作为项目源码。
+
+### 主干阅读笔记
+
+1. `compile_file()` 的输出边界是优化和 residual check 之后的 LLVM IR；support 链接、执行与构建产物
+   由 CLI 后续调度，不属于该函数。依赖准备入口使用独立编译图，先物化 ABI/export 再执行优化。
+2. `load_semantic_hir()` 负责 CST/HIR、builtin/入口注入、签名预声明、import、名称绑定、可选 TypeFlow
+   bootstrap、类型推导和常量求值。单态化由后置 pass 完成，随后再次名称绑定和类型推导，再附加 import 依赖。
+3. HIR `nodes.py` 是分层节点的兼容 facade；读完该文件不代表已经读完 type/expression/statement/
+   declaration 定义。TypeInferrer、MIR 和 codegen 的 session/orchestrator 也是继续下钻的索引，不能代替
+   feature collaborator、host contract 及其实现。
+4. primitive 操作由 generator/grounding metadata 定义 runtime 与 internal always-inline 两类目标。
+   O0 可以保留 internal call；O1+ 的 checker 检查 call/invoke、非 internal 定义、缺少 alwaysinline 的
+   internal 定义、declaration 和其它符号引用，不能仅以 IR 出现函数名判断失败。
+5. 当前默认 producer 由 `ir_backend_registry.py` 选为 native，`native`、`cpp`、`c++` 共用缓存身份。
+   LLVM codegen 仍显式接收 class/protocol declaration context，以生成 MIR 尚未完整承载的 layout 与 ABI 表。
+6. `support.py` 当前要求 LLJIT 内建 native runtime symbols，并拒绝 `support/support.ll` 和 MCJIT
+   fallback。adapter 还检查 runtime 源码列表与摘要；may-throw entry 通过 native catching wrapper 进入，
+   LLJIT facade 维护 callable owner 与资源释放状态。`architecture.md` 和 `compiler-pipeline.md` 中仍有
+   MCJIT、外部 clang/ld、旧异常 stub 的历史描述，本批不据此判断当前实现。
+7. TypeFlow 的 bridge/reporting 文件也是 facade。已读分析入口通过 CFG 和环境/return/effect/escape
+   结果汇总，再执行 policy 与 lowering validation；`off/audit/enforce/apply` 的编译入口作用不同，不能视为
+   默认 HIR 类型系统的替代品，也不能把完整高阶推断标记为已完成。
+8. Web 为 Vue/Pinia/Monaco 客户端及 Vite 开发期 API。运行入口把多文件写入隔离目录，再启动 `cy run`；
+   Profiler 客户端消费阶段、事件、snapshot 与 artifact。源码指南的新 API 通过完整 commit 和限定行区间
+   读取 Git 内容。本批只读用户未提交实现，尚未核对全部视图与组件。
+9. 已读的 7 个未跟踪测试表达 class owned 字段复制/返回、分支和动态构造顺序、短路与循环临时值、
+   原位替换失败状态等预期。它们本批没有执行，不能把测试存在等同于实现通过，也不从历史日志推断最新结果。
+
+### 验证与剩余阅读
+
+- Conda `cylang`：编排范围、provider cache identity 和原生优化路由的 3 个单测文件合计 `11 passed`。
+- `conda run -n cylang python -m cyc.main run examples/hello.cy`：输出 `Hello, Cy!`，报告 `exit code: 0`。
+- 未执行全量 unit/integration、runtime gate、原生 build、Web typecheck/build 或 LLJIT 子模块测试；未修改
+  编译器、Web、测试实现或子模块状态。窄测试不证明未读专题或整个项目正确。
+- 下一阅读批次先补齐 HIR 分层节点、builder feature、name resolution 与 type inference 协作者、
+  const evaluation/monomorphization 及相关测试；再逐项覆盖 MIR cleanup/EH/容器、provider/native IR、
+  runtime、TypeFlow domain/CFG/solver/adapter 和其余 Web/工具/测试/例子。
 
 ## 2026-12-06 TypeFlow 显式引用调用 bootstrap
 
@@ -6445,6 +6721,22 @@ TypeFlow 的字段写入对多个可能对象执行强更新，真实引用可�
 
 另用临时独立 C++ harness 直接编译当前 `support/hash_table.cpp` 做运行时源码对照：扩容期间重算 hash 的第二次回调抛异常后，dict 和 set 原有五项只保留一项；删除期间元素析构抛异常后，后续 free 会再次调用同一析构。这是 runtime 源码的独立观察，不代表 Cy 当前已能捕获这些回调异常。修复须同时建立 zero-cost 异常边、扩容失败后的容器不变量、删除期间的实际析构状态以及复制部分结果的 cleanup；单独给 MIR 操作增加 invoke 不能证明运行时状态安全。本轮未修改 runtime 或 lljit 子模块。
 
+### 2026-12-07 match 主体的 callable ABI 传播
+
+真实 HIR 到 MIR 对照发现，variant 与 tuple match 主体槽具有递归 callable storage ABI，但普通绑定、tuple 绑定和收窄主体的加载结果丢失该 metadata。右值主体 `match make(value)` 在将函数调用结果写入临时槽时即丢失 ABI，补齐后又暴露 tuple 模式绑定槽的同类缺口。现改为从实际来源槽或值复制 ABI，未改变 owner 或 cleanup；不根据不完整类型推断 clean/legacy ABI。新增真实 HIR→MIR 的 variant、tuple 和右值回归，右值槽修复前回归失败；修复后匹配 runtime 的相关 match、callable、EH 和作用域测试为 606 项及 78 个子测试通过，字符串字段和既有 callable variant EH 窄测试组为 31 项通过。Ruff、BasedPyright 和 diff whitespace 检查通过；宿主 pyi 有原有格式差异，未作无关全文件格式化。
+
+后续真实 HIR→MIR 回归分别证明 variant 的 tuple 模式条件加载和 class 模式 tag 加载也会丢失主体槽的递归 callable ABI；现已在这三处同类型加载传播来源 metadata。两种新增回归在对应修改前失败，修改后相关 match、callable、EH 和作用域测试为 608 项及 78 个子测试通过；Ruff、BasedPyright 和 diff whitespace 检查通过。class 条件文件存在此前已有的 Ruff 格式差异，未为此重排无关代码。
+
+本次不声称已闭合所有 match ABI：tuple pattern 中实际调用 callable 的既有 lowering 缺口与 legacy 执行路径尚未解决。最新模式条件补丁的快照中 JIT/native 示例各检查 99 项、失败 0、21 项未核对，不能代表全部示例通过。hash 查询的四个双重 unwind 失败与 18 项异常 ABI 编译限制仍未解决；当前 provider 缺少经验证的隔离 terminate 入口，不能用普通 abort 或可被拦截的标准符号冒充完整的活动异常语义。
+
+活动异常复核：当前匹配 runtime 快照中 hash 查询二次析构异常的 JIT/native O0/O2 回归仍全部返回外围 RuntimeError handler 的 100；析构内部自行捕获异常的四个对照通过。现有仅检查 SIGABRT 的验收不能排除析构前意外 abort；用 `print` 记录析构事件被前端可能传播异常的调用限制拒绝，直接 `_print` 不在用户源码可见的 grounding 域，尝试已撤回。递归 class 复制仍缺少已解析字段复制、部分 owner 状态及容器复制前缀异常回滚，不能通过放宽现有 EH 限制或孤立添加一次容器复制解决。
+
+### 2026-12-07 继承复制 hook 的基类地址
+
+`Child(Left, Right)` 继承 `Right.__assign__` 时，原 MIR 将完整 Child 地址直接传作 Right 的接收者，覆盖赋值错误写入 Left 的首字段：JIT/native O0/O2 返回 165（完整结果 421），预期 112。值参数物化还丢弃了已解析 hook 来源形参的基类引用转换，错误读取 Left 字段，返回 9 而非 42。现在复制调用依据已解析声明 owner 调整接收者，值参数复制源按已解析的引用形参调整；普通赋值来源继续消费既有 HIR coercion。两者复用 `CLASS_BASE_ADDR`，保持真实布局、对齐及末尾空基类处理，不改变实参求值与异常调用路径。
+
+初版复用普通方法的 struct GEP，独立复核发现末尾空基类引入越界 GEP；引用目标也未识别内层 class，两个反例均先失败后通过。回归覆盖首、非首、多层继承，普通赋值、复制初始化、引用与字段目标、值参数、缺省实参、空基类以及跨模块独立构建；复制 hook 写字段后抛异常并保留外围清理的 JIT/native O0/O2 对照通过。匹配 runtime 的复制、引用与异常效果测试组为 184 项、12 个子测试通过；Ruff、BasedPyright 与 diff whitespace 检查通过。最新源码快照的 JIT/native 示例各检查 99 项、失败 0，另 21 项未核对预期值。泛型派生类探针在 HIR 因 `cref parameter requires an addressable lvalue` 被拒绝，未验证该路径；本修复不解除 18 项 EH 限制，也不完成递归 owned 字段复制和活动异常清理。
+
 ### 2026-12-08 退缩进的词法层级校验
 
 词法器原先弹出所有大于目标列数的缩进层级后，没有验证目标是否等于剩余栈顶，导致例如从 4 空格退到 2 空格时被静默接受。现在在生成 DEDENT 之前，要求有实际代码的退缩进落在已有层级；错误通过现有 ANTLR listener 分发，正常 lex/parse 会产生 ParseError，收集型 listener 保留最近的合法层级继续分析。错误位置按 CR、LF、CRLF、FF 建立惰性行首索引，reset 时清除；空行、注释、括号续行和显式续行保留原行为。独立复核确认首次报错才建立 O(源码长度) 的索引；连续错误的实验规模内未发现超线性退化。
@@ -6514,3 +6806,20 @@ TypeFlow 的字段写入对多个可能对象执行强更新，真实引用可�
 对当前 HEAD 做独立 JIT/native O0/O2 对照：定义模块和调用方有同名全局时默认值读取调用方（9，预期 42）；调用前修改定义模块全局后仍误读调用方。两个来源模块各持有同名默认全局时返回 18 而非 42，多个不同默认值返回 98 而非 42，跨模块泛型默认也返回 9 而非 42。显式传参和同模块先前参数同名对照均为 42；嵌套捕获默认值被既有 definite-assignment 限制拒绝，不计入通过。抽测 enforce/apply 的具体错误见 `/private/tmp/cy-default-scope-independent-head.log`。
 
 这扩大了已知定义域缺陷的运行覆盖，没有产生新修复候选。默认来源、重推断、TypeFlow 与已确认的显式参数顺序仍须统一；隔离原型不符合完整契约，未合入。
+
+### 2026-12-09 编译器生命周期、活动异常清理与调用求值修复合并记录
+
+主仓库 `codex/goal-fix-compiler-bugs`（14 个提交：`d1a63b563`..`44b730d49`）与 `lljit/` 子模块（3 个提交：`bcd3093`、`eb33c24`、`f2ed053`）已完成系统性根因修复、验证并快进合并回 `codex/goal-compiler-unwind-lifecycle`：
+
+- **活动异常清理与运行时支撑**（`d1a63b563`、`d5ca6cddf`、`dcfb4abd2`、`lljit bcd3093`）：区分正常清理与活动异常模式，析构在活动异常传播期间再次抛出时立即通过受控 terminate 入口终止；补齐 native personality 集合初始化与非 unwind 路径 `ITERATOR_FREE`。
+- **递归 `class` 自有字段与统一动态清理栈**（`c80b957a5`、`5ae040956`、`08b01140e`、`cf6528fde`、`lljit eb33c24`）：闭合嵌套自有字段的递归复制/移动返回/清理，以及分支变量、短路临时、循环临时、动态槽重激活与作用域水位清理。
+- **原位替换与保存迭代器所有权**（`c0e0f450c`、`081a978cd`、`9e3bb87bb`、`lljit f2ed053`）：建立 `list`、局部 `array`、局部 `class` 字段与同函数已知归属 `ref` 别名的初始化状态追踪；保存的容器迭代器切换为引用计数堆控制块。
+- **调用求值顺序与按值 `class` 实参求值点快照**（`813a8b0bf`、`0332afa3f`、`ea3cd84c2`、`44b730d49`）：通过 `HirCallSourceEntry` 保持源码求值顺序、展开快照、运行时 `**dict`（含 `HirNewExpr`）与默认值定义域；通过 `CallClassSnapshotGuard` 在实参求值点完成按值 `class` 实参快照并向 callee 幂等移交所有权，同时根治 `borrowed_capture` 闭包冗余复制与匿名右值返回提前析构。
+
+**验证结论**：
+- `tools/audit_exception_abi_residuals.py --cy-glob 'examples/**/*.cy'`：`166` 个示例 `0` 编译错误、`0` 残留（原 18 个编译错误全部清零）。
+- `tools/verify_example_results.py`（LLJIT 与 `--build` native）：均 `99/99` 通过；原 18 个阻塞示例在 LLJIT 逐一实跑 `18/18` 正常执行返回。
+- 8 组基线生命周期与哈希异常清理集成测试：`140 passed, 14 subtests passed`（原基线共 28 项失败）。
+- `lljit/tests`：`242 passed`；全量单元测试（TypeFlow 与非 TypeFlow）及新增/相关 O0/O2 集成测试均通过。
+
+**明确保留的边界**：`examples/algorithms/insertion_sort.cy` 与 `quick_sort.cy` 按用户决定未改；跨函数/外部未知归属 `ref[T]` 原位替换按用户决定维持外部 ABI 不变、保留受控边界；3 份 TypeFlow 独立计划（UR-005 跨模块全局绑定身份、UR-010、UR-012）按用户指示暂不实施。

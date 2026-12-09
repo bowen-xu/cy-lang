@@ -1,6 +1,11 @@
 # 函数作用域变量与活动 owner 清理计划
 
-状态：待设计和实现。用户已确认：在 `if` / `match` 分支中新建的用户变量属于函数作用域，块后可在确定赋值的前提下使用，在所属函数结束时析构。该决定不自动提升 `try` 局部、循环目标、pattern binding 或编译器临时值的生命周期。
+状态：已完成实现并合并至 `codex/goal-compiler-unwind-lifecycle`（提交 `5ae040956`、`08b01140e`、`cf6528fde` 与 `lljit eb33c24`）。用户已确认：在 `if` / `match` 分支中新建的用户变量属于函数作用域，块后可在确定赋值的前提下使用，在所属函数结束时析构。该决定不自动提升 `try` 局部、循环目标、pattern binding 或编译器临时值的生命周期。
+
+## 2026-12-09 完成记录
+
+- 引入统一动态 cleanup 栈（含 LLJIT 运行时符号导出），覆盖分支变量、短路临时值、循环临时值、动态槽重激活、作用域水位标记与所有权转移。
+- 验证：包含 `test_branch_fallthrough_lifetime_integration.py`、`test_boolean_short_circuit_temporary_integration.py`、`test_dynamic_scope_cleanup_integration.py`、`test_loop_temporary_lifetime_integration.py` 在内的 8 组基线集成测试共 `140 passed, 14 subtests passed`；全量 unit 与 `lljit/tests` 通过。
 
 ## 已证实缺口
 

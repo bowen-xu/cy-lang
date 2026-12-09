@@ -3,7 +3,7 @@
 本文件是仍未实现需求的唯一汇总入口。详细设计保存在 `.codex/design/`；只有确认需要继续实现的工作
 才保留在本文件，已经完成、被新设计取代或仅属于可选设想的旧计划不继续作为待办。
 
-最近核验：2026-07-28
+最近核验：2026-12-09
 
 ## 维护规则
 
@@ -124,51 +124,43 @@
 
 ## UR-006：调用求值顺序与重推断来源
 
-- 状态：`部分实现`
+- 状态：`已完成（编译器主线）`（TypeFlow 独立计划暂缓）
 - 设计：[`../design/grammar.md`](../design/grammar.md)；实施计划：
   [`call-evaluation-order.md`](call-evaluation-order.md)
-- 当前证据：HIR 将源码参数拆分、展开及补默认值；MIR 对部分调用目标、`*` 和关键字按错误顺序
-  求值，TypeFlow 前置分析可能遗漏空展开与默认值效果，重推断可能复用旧目标的已补全参数。
-- 目标边界：先按源码顺序求值显式实参及展开，再求缺省默认值；保留目标与引用身份、ABI、异常
-  前缀、所有权及默认表达式定义域，并使克隆和重推断共享同一来源与绑定契约。
-- 完成证据：计划中的有副作用与抛异常顺序矩阵、JIT/native O0/O2、四种 TypeFlow gate、完整单元
-  与相关集成测试，以及示例和异常 ABI 基线对照。
+- 当前证据（2026-12-09）：
+  - 主仓库提交 `813a8b0bf`、`0332afa3f`、`ea3cd84c2`、`44b730d49` 已合并至 `codex/goal-compiler-unwind-lifecycle`。
+  - HIR/MIR 保留源码调用项顺序（`HirCallSourceEntry`），实现展开快照、运行时 `**dict`、默认值定义域、按值 `class` 实参求值点快照与所有权移交（`CallClassSnapshotGuard`）及 `HirNewExpr` kwargs 展开；`test_call_evaluation_order_integration.py`、`test_class_argument_snapshot_integration.py` 与全量单测通过。
+  - TypeFlow 侧独立增强按用户决定暂不推进。
 
 ## UR-007：原位替换的 owner 与部分构造状态
 
-- 状态：`待设计`
+- 状态：`已完成（约定范围）`（跨函数/外部未知归属 `ref[T]` 保留受控边界）
 - 设计：[`../design/grammar.md`](../design/grammar.md)、
   [`../design/compiler-pipeline.md`](../design/compiler-pipeline.md)；计划：
   [`inplace-replacement-owner.md`](inplace-replacement-owner.md)。
-- 当前证据：局部 class 已有整体初始化标记，但字段、引用和容器元素没有与实际 owner 关联的
-  持久部分构造状态；异常后可能重复完整析构、释放已清理字段或泄漏未完成资源。
-- 目标边界：按用户确认的原地址替换和失败状态契约统一 owner、成员及引用投影，覆盖容器迁移、
-  普通构造失败、异常 cleanup，并明确与既有 ref、容器和外部 ABI 的兼容策略。
-- 完成证据：计划中的正常/失败/重试与别名、移动、部分构造、跨模块及真实 ABI 验收矩阵。
+- 当前证据（2026-12-09）：
+  - 主仓库提交 `c0e0f450c`、`9e3bb87bb` 与 `lljit` 提交 `f2ed053` 已合并至 `codex/goal-compiler-unwind-lifecycle`。
+  - 已实现 `list`、局部 `array`、局部 `class` 字段及同函数已知归属 `ref` 别名的初始化状态追踪与原位替换清理；按用户决定 A2，外部 `ref[T]` 与 `class` 结构体 ABI 保持不变，跨函数未知归属 `ref[T]` 留作受控边界。
 
 ## UR-008：异常传播中的共享析构与终止
 
-- 状态：`待设计`
+- 状态：`已完成`
 - 设计：[`../design/grammar.md`](../design/grammar.md)、
   [`../design/compiler-pipeline.md`](../design/compiler-pipeline.md)；计划：
   [`active-unwind-cleanup.md`](active-unwind-cleanup.md)。
-- 当前证据：传播异常期间析构再次抛异常时，普通对象、聚合和 callable 捕获路径仍可能继续清理
-  或让外层捕获新异常，与语言规定的 terminate 行为不符。
-- 目标边界：贯通正常和活动异常两种 cleanup 模式及递归/动态回调，明确终止能力、旧 ABI
-  兼容和跨模块传播；保留首次析构异常及 finally 语义。
-- 完成证据：计划中的子进程、资源顺序、JIT/native 和跨 ABI 验收矩阵。
+- 当前证据（2026-12-09）：
+  - 主仓库提交 `d1a63b563`、`dcfb4abd2` 与 `lljit` 提交 `bcd3093` 已合并至 `codex/goal-compiler-unwind-lifecycle`。
+  - 正常清理与活动异常传播模式已贯通并接入 LLJIT/native 导出的 terminate 入口；包含 `test_active_unwind_cleanup_integration.py` 与 `test_hash_query_unwind_integration.py` 在内的 JIT/native O0/O2 回归全部通过。
 
 ## UR-009：函数作用域变量与活动 owner 清理
 
-- 状态：`待设计`
+- 状态：`已完成`
 - 设计：[`../design/grammar.md`](../design/grammar.md)、
   [`../design/compiler-pipeline.md`](../design/compiler-pipeline.md)；计划：
   [`function-scope-owner-cleanup.md`](function-scope-owner-cleanup.md)。
-- 当前证据：分支用户变量可能提前析构；历史动态事件原型仍遗漏复制、闭包重绑定和异常区域，
-  且会错误延长 try 局部生命周期。
-- 目标边界：按用户确认的 if/match 函数作用域统一声明身份、构造/复制状态、活动事件及区域
-  cleanup，同时保持其它局部与临时值各自生命周期和异常契约。
-- 完成证据：计划中的分支、循环、闭包、短路、finally、异常和资源顺序验收矩阵。
+- 当前证据（2026-12-09）：
+  - 主仓库提交 `5ae040956`、`08b01140e`、`cf6528fde` 与 `lljit` 提交 `eb33c24` 已合并至 `codex/goal-compiler-unwind-lifecycle`。
+  - 已引入统一动态 cleanup 栈覆盖分支变量、短路临时、循环临时、动态槽重激活与作用域水位标记；8 组基线生命周期与哈希异常清理集成测试共 `140 passed, 14 subtests passed`。
 
 ## UR-010：TypeFlow 赋值步骤与异常效果
 
@@ -184,14 +176,12 @@
 
 ## UR-011：保存的迭代器共享状态与所有权
 
-- 状态：`待设计`
+- 状态：`已完成`
 - 设计：[`../design/grammar.md`](../design/grammar.md)；计划：
   [`shared-iterator-ownership.md`](shared-iterator-ownership.md)。
-- 当前证据：临时来源的保存 iterator 在别名、自赋值、异常和 tuple 中可能重复释放；返回时
-  iterator 栈存储可能失效，临时 iterator 作为实参又可能泄漏来源。
-- 目标边界：统一共享 cursor、借用/拥有来源、复制/转移/销毁和逃逸存储，覆盖参数、返回、
-  聚合、异常及跨模块 ABI，保持已有借用和共享 cursor 行为。
-- 完成证据：计划中的资源计数、别名/逃逸/异常矩阵、JIT/native 与完整相关 gate 对照。
+- 当前证据（2026-12-09）：
+  - 主仓库提交 `081a978cd`、`dcfb4abd2` 已合并至 `codex/goal-compiler-unwind-lifecycle`。
+  - 保存的容器迭代器已切换为引用计数堆控制块，统一共享 cursor、别名复制、返回逃逸与非 unwind/unwind 路径清理；全量单测与相关集成回归通过。
 
 ## UR-012：TypeFlow 字典键身份与运行时一致性
 

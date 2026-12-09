@@ -1,6 +1,11 @@
 # Class 原位替换的 owner 状态与异常清理计划
 
-状态：待设计和实现。本文记录已确认的行为与实现约束，不规定尚未决议的 ABI 或失败后读取语义。
+状态：已完成约定范围内的实现并合并至 `codex/goal-compiler-unwind-lifecycle`（提交 `c0e0f450c`、`9e3bb87bb` 与 `lljit f2ed053`）。按用户决定 A2，保持外部 `ref[T]` 与 `class` 结构体 ABI 不变，跨函数/外部未知归属 `ref[T]` 保留在受控边界。
+
+## 2026-12-09 完成记录
+
+- 已完成 `list` 逐元素初始化状态追踪（含 `lljit f2ed053` 符号导出）、局部 `array` 逐元素初始化状态、局部 `class` 字段与同函数已知归属 `ref` 别名原位替换状态同步。
+- 验证：`test_class_subscript_constructor_unwind_integration.py`、`test_local_field_and_ref_inplace_replacement_integration.py`、`test_class_local_redefinition_inplace_integration.py` 及 `test_class_overwrite_unwind_integration.py` 在 LLJIT 与 native O0/O2 下全部通过。
 
 ## 行为和已复现缺口
 

@@ -1,6 +1,11 @@
 # 保存的迭代器共享状态与所有权
 
-状态：待设计。现行迭代器来源和借用规则见 [`../design/grammar.md`](../design/grammar.md)。
+状态：已完成实现并合并至 `codex/goal-compiler-unwind-lifecycle`（提交 `081a978cd`、`dcfb4abd2`）。现行迭代器来源和借用规则见 [`../design/grammar.md`](../design/grammar.md)。
+
+## 2026-12-09 完成记录
+
+- 为保存的容器迭代器采用引用计数堆控制块，统一别名共享 cursor、复制/自赋值/返回逃逸与销毁所有权，并补齐非 unwind 路径的 `ITERATOR_FREE` 释放。
+- 验证：相关迭代器复制/逃逸/异常回归、全量单元测试与示例验证均通过。
 
 ## 已确认问题
 
