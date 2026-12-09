@@ -439,6 +439,152 @@ class ContainerCleanupElementDestructorsMixin:
             self._set_codegen_builder(saved_builder)
         return wrapper
 
+    def _class_guarded_fields_dtor_for_type(
+        self: ContainerCleanupHost,
+        hir_type: HirType,
+    ) -> ContainerIRFunctionLike | None:
+        """返回按逐字段初始化位图清理局部 class 实例的 destructor wrapper。"""
+
+        if isinstance(hir_type, (HirRefType, HirCrefType, HirUrefType, HirVrefType)):
+            return None
+        class_name = self._type_name(hir_type)
+        if class_name is None:
+            return None
+        declaration = self._hir_class_map.get(class_name)
+        if declaration is None:
+            return self._class_dtor_for_type(hir_type)
+        field_names = self._ordered_class_field_names(declaration)
+        field_types = self._ordered_class_field_types(declaration)
+        field_count = len(field_names)
+        if field_count <= 0:
+            return self._class_dtor_for_type(hir_type)
+        if class_name in self._external_dependency_value_type_origins:
+            own_destructor = self._external_dependency_class_destructor_function(
+                class_name, hir_type
+            )
+        else:
+            own_destructor = self._class_destructor_function(class_name)
+        name = (
+            f"__cy_class_dtor_{abi_identity_hash(class_name):016x}_guarded_fields"
+            + self._cleanup_variant_suffix()
+        )
+        existing = self._func_cache.get(name)
+        if existing is not None:
+            return cast(ContainerIRFunctionLike, existing)
+        i8_ptr = self._ptr_to(self._int8)
+        wrapper = self._create_function(name, self._void, [i8_ptr])
+        self._set_linkage(wrapper, "internal")
+        self._func_cache[name] = wrapper
+        saved_builder = self._builder
+        try:
+            self._set_codegen_builder(
+                self._ir_builder_at(self._append_basic_block(wrapper, "entry"))
+            )
+            raw = self._function_args(wrapper)[0]
+            pair_type = self._struct_type([i8_ptr, i8_ptr])
+            desc_ptr = self._bitcast(
+                raw, self._ptr_to(pair_type), name="cls_guard_desc"
+            )
+            raw_obj = self._load(
+                self._gep(
+                    desc_ptr,
+                    [self._const_i32(0), self._const_i32(0)],
+                    name="cls_guard_obj_slot",
+                ),
+                name="cls_guard_obj_raw",
+            )
+            raw_flags = self._load(
+                self._gep(
+                    desc_ptr,
+                    [self._const_i32(0), self._const_i32(1)],
+                    name="cls_guard_flags_slot",
+                ),
+                name="cls_guard_flags_raw",
+            )
+            pointer = self._bitcast(
+                raw_obj, self._ptr_to(self._llvm_type(hir_type)), name="cls_ptr"
+            )
+            flags_ptr = self._bitcast(
+                raw_flags,
+                self._ptr_to(self._array_type(self._int1, field_count)),
+                name="cls_flags_ptr",
+            )
+            actions: list[
+                tuple[
+                    ContainerIRFunctionLike,
+                    ContainerIRFunctionLike,
+                    ContainerIRValueLike,
+                ]
+            ] = []
+            guard_flags: list[ContainerIRValueLike | None] = []
+            if own_destructor is not None:
+                arg = self._coerce_value_to_type(
+                    pointer, self._function_arg_types(own_destructor)[0]
+                )
+                actions.append((own_destructor, own_destructor, arg))
+                guard_flags.append(None)
+            fields = list(zip(field_names, field_types, strict=True))
+            for index in range(len(fields) - 1, -1, -1):
+                field_name, field_type = fields[index]
+                if field_type is None:
+                    continue
+                metadata = self._class_field_callable_storage_metadata(
+                    declaration, field_name
+                )
+
+                def field_dtor(
+                    field_name: str = field_name,
+                    field_type: HirType = field_type,
+                    metadata: ClassCallableFieldStorageMetadata | None = metadata,
+                ) -> ContainerIRFunctionLike | None:
+                    return self._cleanup_fn_for_type(
+                        field_type,
+                        callable_storage_abi=(
+                            metadata.field_storage_abis.get(field_name)
+                            if metadata is not None
+                            else None
+                        ),
+                        callable_abi=(
+                            "clean"
+                            if metadata is not None
+                            and field_name in metadata.clean_field_names
+                            else None
+                        ),
+                        tuple_elem_callable_abis=(
+                            metadata.tuple_field_abis.get(field_name)
+                            if metadata is not None
+                            else None
+                        ),
+                    )
+
+                child = field_dtor()
+                if child is None:
+                    continue
+                active_child = self._active_cleanup_variant(field_dtor) or child
+                field_pointer = self._gep(
+                    pointer,
+                    [self._const_i32(0), self._const_i32(index)],
+                    name=f"cls_guarded_field_{index}",
+                )
+                arg = self._coerce_value_to_type(
+                    field_pointer, self._function_arg_types(child)[0]
+                )
+                flag_ptr = self._gep(
+                    flags_ptr,
+                    [self._const_i64(0), self._const_i64(index)],
+                    name=f"cls_guarded_flag_{index}",
+                )
+                actions.append((child, active_child, arg))
+                guard_flags.append(flag_ptr)
+            self._emit_ordered_aggregate_dtors(
+                wrapper, actions, guard_flags=guard_flags
+            )
+            if not self._block_is_terminated():
+                _ = self._ret_void()
+        finally:
+            self._set_codegen_builder(saved_builder)
+        return wrapper
+
     def _external_dependency_class_destructor_function(
         self: ContainerCleanupHost,
         class_name: str,

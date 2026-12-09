@@ -20,6 +20,8 @@ from cyc.hir.nodes import (
 from cyc.hir.symbol_identity import FunctionCapability
 from cyc.mir.constructor_cleanup_state import ConstructorCleanupContext
 from cyc.mir.dynamic_cleanup import (
+    field_assigned_local_names,
+    function_has_ref_deref_assignment,
     function_needs_dynamic_cleanup,
     subscript_assigned_local_names,
 )
@@ -233,6 +235,11 @@ class FunctionDeclarationLoweringMixin:
                 dynamic_temp_region_depth=0,
                 subscript_assigned_names=subscript_assigned_local_names(func),
                 array_elem_guard_state={},
+                field_assigned_names=field_assigned_local_names(func),
+                has_ref_deref_assignment=function_has_ref_deref_assignment(func),
+                class_field_guard_state={},
+                ref_owner_state={},
+                ref_expr_owners={},
             )
         )
 
@@ -348,6 +355,11 @@ class FunctionDeclarationLoweringMixin:
                 dynamic_temp_region_depth=0,
                 subscript_assigned_names=subscript_assigned_local_names(func),
                 array_elem_guard_state={},
+                field_assigned_names=field_assigned_local_names(func),
+                has_ref_deref_assignment=function_has_ref_deref_assignment(func),
+                class_field_guard_state={},
+                ref_owner_state={},
+                ref_expr_owners={},
             )
         )
         self._append_capture_params(func)

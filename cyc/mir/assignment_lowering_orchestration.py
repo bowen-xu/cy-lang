@@ -41,6 +41,7 @@ from cyc.mir.assignment_value_staging import (
     staged_owned_assignment,
 )
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
+from cyc.mir.ref_owner_tracking import RefOwnerTrackingHost, sync_ref_var_owner
 
 __all__: list[str] = [
     "AssignmentLoweringOrchestrator",
@@ -562,6 +563,12 @@ class AssignmentOrchestrationMixin:
         self._store_class_cleanup_initialized_flag(initialized_flag, True)  # pyright: ignore[reportPrivateUsage]  # 赋值通过窄宿主契约协作
         if retired is not None:
             self._emit_destructor_for_address(retired, target_type)  # pyright: ignore[reportPrivateUsage]  # 赋值通过窄宿主契约协作
+        sync_ref_var_owner(
+            cast(RefOwnerTrackingHost, cast(object, self)),
+            alloc,
+            stmt.value,
+            stored_value,
+        )
         self._invalidate_match_narrowing_for_name_assignment(target, alloc)  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
 
     def _invalidate_match_narrowing_for_name_assignment(

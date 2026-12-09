@@ -162,6 +162,17 @@ class FunctionExecutionState:
     array_elem_guard_state: dict[str, tuple[MirVar, MirVar]] = field(
         default_factory=dict
     )
+    field_assigned_names: frozenset[str] = field(default_factory=frozenset)
+    has_ref_deref_assignment: bool = False
+    class_field_guard_state: dict[str, tuple[MirVar, MirVar, str]] = field(
+        default_factory=dict
+    )
+    ref_owner_state: dict[str, tuple[MirVar, MirVar, MirVar]] = field(
+        default_factory=dict
+    )
+    ref_expr_owners: dict[str, tuple[int, MirVar, MirVar]] = field(
+        default_factory=dict
+    )
 
 
 @dataclass(slots=True)

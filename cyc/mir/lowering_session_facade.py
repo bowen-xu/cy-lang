@@ -828,6 +828,50 @@ class MirLoweringSessionFacade:
     def _array_elem_guard_state(self, value: dict[str, tuple[MirVar, MirVar]]) -> None:
         self._cleanup_state.array_elem_guard_state = value
 
+    @property
+    def _field_assigned_names(self) -> frozenset[str]:
+        return self._cleanup_state.field_assigned_names
+
+    @_field_assigned_names.setter
+    def _field_assigned_names(self, value: frozenset[str]) -> None:
+        self._cleanup_state.field_assigned_names = value
+
+    @property
+    def _has_ref_deref_assignment(self) -> bool:
+        return self._cleanup_state.has_ref_deref_assignment
+
+    @_has_ref_deref_assignment.setter
+    def _has_ref_deref_assignment(self, value: bool) -> None:
+        self._cleanup_state.has_ref_deref_assignment = value
+
+    @property
+    def _class_field_guard_state(self) -> dict[str, tuple[MirVar, MirVar, str]]:
+        return self._cleanup_state.class_field_guard_state
+
+    @_class_field_guard_state.setter
+    def _class_field_guard_state(
+        self, value: dict[str, tuple[MirVar, MirVar, str]]
+    ) -> None:
+        self._cleanup_state.class_field_guard_state = value
+
+    @property
+    def _ref_owner_state(self) -> dict[str, tuple[MirVar, MirVar, MirVar]]:
+        return self._cleanup_state.ref_owner_state
+
+    @_ref_owner_state.setter
+    def _ref_owner_state(
+        self, value: dict[str, tuple[MirVar, MirVar, MirVar]]
+    ) -> None:
+        self._cleanup_state.ref_owner_state = value
+
+    @property
+    def _ref_expr_owners(self) -> dict[str, tuple[int, MirVar, MirVar]]:
+        return self._cleanup_state.ref_expr_owners
+
+    @_ref_expr_owners.setter
+    def _ref_expr_owners(self, value: dict[str, tuple[int, MirVar, MirVar]]) -> None:
+        self._cleanup_state.ref_expr_owners = value
+
     def _set_current_block(self, block: MirBasicBlock) -> None:
         """Switch the active block through the controlled session boundary."""
 
@@ -855,6 +899,11 @@ class MirLoweringSessionFacade:
             dynamic_temp_region_depth=self._dynamic_temp_region_depth,
             subscript_assigned_names=self._subscript_assigned_names,
             array_elem_guard_state=self._array_elem_guard_state,
+            field_assigned_names=self._field_assigned_names,
+            has_ref_deref_assignment=self._has_ref_deref_assignment,
+            class_field_guard_state=self._class_field_guard_state,
+            ref_owner_state=self._ref_owner_state,
+            ref_expr_owners=self._ref_expr_owners,
         )
 
     def apply_function_execution_state(self, state: FunctionExecutionState) -> None:
@@ -878,6 +927,11 @@ class MirLoweringSessionFacade:
         self._dynamic_temp_region_depth = state.dynamic_temp_region_depth
         self._subscript_assigned_names = state.subscript_assigned_names
         self._array_elem_guard_state = state.array_elem_guard_state
+        self._field_assigned_names = state.field_assigned_names
+        self._has_ref_deref_assignment = state.has_ref_deref_assignment
+        self._class_field_guard_state = state.class_field_guard_state
+        self._ref_owner_state = state.ref_owner_state
+        self._ref_expr_owners = state.ref_expr_owners
 
     def set_probe_function_state(
         self,

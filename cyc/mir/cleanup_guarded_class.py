@@ -2,13 +2,22 @@
 
 from __future__ import annotations
 
-from cyc.hir.nodes import HirArrayType, HirPrimitiveType, PrimitiveKind
+from cyc.hir.nodes import (
+    HirArrayType,
+    HirLiteral,
+    HirPrimitiveType,
+    HirRefType,
+    HirTupleType,
+    HirUnresolvedType,
+    PrimitiveKind,
+)
 from cyc.mir.cleanup_contract import (
     AggregateCleanupMetadata,
     ClassCleanupMetadata,
     CleanupEntry,
     CleanupLoweringContext,
     init_array_elem_guard_flags,
+    init_class_field_guard_flags,
     mir_hir_type,
     required_class_cleanup_metadata,
     required_current_block,
@@ -17,6 +26,73 @@ from cyc.mir.cleanup_contract import (
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 __all__: list[str] = ["CleanupGuardedClassLoweringMixin"]
+
+
+def _ensure_class_field_guard_state(
+    host: CleanupLoweringContext,
+    variable_name: str,
+    class_name: str,
+    *,
+    initialized: bool = True,
+) -> tuple[MirVar, MirVar, str] | None:
+    """为会经历原地字段替换的局部 class 分配或复用逐字段初始化位图与描述符。"""
+
+    allocation = host._alloc_for_name(variable_name)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+    if allocation is None:
+        return None
+    if (
+        variable_name not in host._field_assigned_names  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+        and allocation.name not in host._class_field_guard_state  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+    ):
+        return None
+    if not host._class_fields_have_cleanup_effect(class_name):  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+        return None
+    field_indexes = host._class_fields.get(class_name, {})  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+    field_count = len(field_indexes)
+    if field_count <= 0:
+        return None
+    class_type = mir_hir_type(allocation) or HirUnresolvedType(name=class_name)
+    existing = host._class_field_guard_state.get(allocation.name)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+    if existing is None:
+        function = required_current_function(host._current_func)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+        entry = function.entry_block or required_current_block(host._current_block)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+        bool_type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
+        flags_type = HirArrayType(
+            inner=bool_type, size=HirLiteral(value=field_count, kind="int")
+        )
+        desc_type = HirTupleType(
+            elements=[HirRefType(inner=class_type), HirRefType(inner=flags_type)]
+        )
+        flags_alloc = function.new_var(f"{variable_name}_field_flags")
+        flags_alloc.type = flags_type
+        desc_alloc = function.new_var(f"{variable_name}_field_guard_desc")
+        desc_alloc.type = desc_type
+        insert_idx = 0
+        while insert_idx < len(entry.instructions):
+            inst = entry.instructions[insert_idx]
+            if not isinstance(inst, MirInstr) or inst.opcode != Opcode.ALLOCA:
+                break
+            insert_idx += 1
+        entry.instructions.insert(
+            insert_idx, MirInstr(opcode=Opcode.ALLOCA, dest=flags_alloc)
+        )
+        entry.instructions.insert(
+            insert_idx + 1, MirInstr(opcode=Opcode.ALLOCA, dest=desc_alloc)
+        )
+        existing = (flags_alloc, desc_alloc, class_name)
+        host._class_field_guard_state[allocation.name] = existing  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+    if initialized:
+        flags_alloc, desc_alloc, _ = existing
+        init_class_field_guard_flags(
+            required_current_function(host._current_func),  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+            required_current_block(host._current_block),  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+            allocation,
+            flags_alloc,
+            desc_alloc,
+            class_type,
+            field_count,
+        )
+    return existing
 
 
 class CleanupGuardedClassLoweringMixin:
@@ -62,17 +138,21 @@ class CleanupGuardedClassLoweringMixin:
         initialized: bool = True,
     ) -> None:
         """为局部 class 建立跨控制流的初始化状态。"""
+        field_guard = _ensure_class_field_guard_state(
+            self, variable_name, class_name, initialized=initialized
+        )
         if self._dynamic_cleanup_stack is not None:  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
             allocation = self._alloc_for_name(variable_name)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
             if allocation is not None and self._class_has_cleanup_effect(class_name):  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
                 slot_var = self._dynamic_slot_var_for_alloc(allocation)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
                 if initialized:
                     self._emit_dynamic_cleanup_push(  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
-                        ptr_var=allocation,
+                        ptr_var=field_guard[1] if field_guard is not None else allocation,
                         kind="class",
                         hir_type=mir_hir_type(allocation),
                         class_name=class_name,
                         owns_heap=False,
+                        guarded_fields=field_guard is not None,
                         slot_var=slot_var,
                     )
                 self._cleanup_vars.append(  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
@@ -197,6 +277,20 @@ class CleanupGuardedClassLoweringMixin:
                         arr_type,
                         self._array_static_size_value(arr_type),  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
                     )
+            field_guard = self._class_field_guard_state.get(allocation.name)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+            if field_guard is not None:
+                f_flags, f_desc, f_cls = field_guard
+                f_count = len(self._class_fields.get(f_cls, {}))  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+                if f_count > 0:
+                    init_class_field_guard_flags(
+                        required_current_function(self._current_func),  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+                        required_current_block(self._current_block),  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+                        allocation,
+                        f_flags,
+                        f_desc,
+                        mir_hir_type(allocation) or HirUnresolvedType(name=f_cls),
+                        f_count,
+                    )
         if self._dynamic_cleanup_stack is not None and allocation is not None:  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
             slot_var = self._dynamic_slot_vars.get(allocation.name)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
             if slot_var is not None:
@@ -205,12 +299,14 @@ class CleanupGuardedClassLoweringMixin:
                         continue
                     if entry.kind == "class":
                         class_meta = required_class_cleanup_metadata(entry)
+                        f_guard = self._class_field_guard_state.get(allocation.name)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
                         self._emit_dynamic_cleanup_push(  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
-                            ptr_var=allocation,
+                            ptr_var=f_guard[1] if f_guard is not None else allocation,
                             kind="class",
                             hir_type=mir_hir_type(allocation),
                             class_name=class_meta.class_name,
                             owns_heap=False,
+                            guarded_fields=f_guard is not None,
                             slot_var=slot_var,
                         )
                     else:

@@ -31,6 +31,7 @@ from cyc.mir.assignment_value_staging import (
 from cyc.mir.expression_contract import mir_hir_type
 from cyc.mir.function_host import FunctionLoweringHost
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
+from cyc.mir.ref_owner_tracking import RefOwnerTrackingHost, sync_ref_var_owner
 
 __all__: list[str] = [
     "VariableLoweringMixin",
@@ -286,6 +287,12 @@ class VariableLoweringMixin(FunctionLoweringHost):
                 rhs=MirOperand(kind="var", value=alloc_var),
             )
         )
+        sync_ref_var_owner(
+            cast(RefOwnerTrackingHost, cast(object, self)),
+            alloc_var,
+            initializer,
+            val,
+        )
         self._register_owned_container(decl.name, decl_type)
         self._register_owned_array(decl.name, decl_type)
         self._register_owned_variant(decl.name, decl_type)
@@ -402,6 +409,12 @@ class VariableLoweringMixin(FunctionLoweringHost):
             self._store_class_cleanup_initialized_flag(target_initialized_flag, True)
         if retired is not None:
             self._emit_destructor_for_address(retired, staged_type)
+        sync_ref_var_owner(
+            cast(RefOwnerTrackingHost, cast(object, self)),
+            alloc,
+            decl.initializer,
+            val,
+        )
         self._invalidate_match_narrowing_for_var_redefinition(decl, alloc)
         return True
 

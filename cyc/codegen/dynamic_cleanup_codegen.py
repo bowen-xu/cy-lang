@@ -162,6 +162,12 @@ class DynamicCleanupCodegenMixin:
                 )
             )
             return normal, active
+        if payload.kind == "class" and payload.guarded_fields:
+            normal = self._class_guarded_fields_dtor_for_type(hir_type)
+            active = self._active_cleanup_variant(
+                lambda: self._class_guarded_fields_dtor_for_type(hir_type)
+            )
+            return normal, active
         normal_dtor = self._cleanup_fn_for_type(
             hir_type,
             callable_abi=payload.callable_abi,

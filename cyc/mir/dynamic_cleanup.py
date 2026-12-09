@@ -28,6 +28,7 @@ from cyc.hir.nodes import (
     HirNode,
     HirPrimitiveType,
     HirRaise,
+    HirRefExpr,
     HirRefType,
     HirReturn,
     HirSetLiteral,
@@ -51,6 +52,8 @@ from cyc.mir.ir import MirVar
 
 __all__: list[str] = [
     "DynamicCleanupPushPayload",
+    "field_assigned_local_names",
+    "function_has_ref_deref_assignment",
     "function_needs_dynamic_cleanup",
     "subscript_assigned_local_names",
 ]
@@ -66,6 +69,7 @@ class DynamicCleanupPushPayload:
     class_name: str | None = None
     owns_heap: bool = False
     guarded_elements: bool = False
+    guarded_fields: bool = False
     callable_abi: str | None = None
     callable_storage_abi: CallableStorageAbi | None = None
     tuple_elem_callable_abis: tuple[str | None, ...] | None = None
@@ -292,42 +296,293 @@ def function_needs_dynamic_cleanup(func: HirFunction) -> bool:
     return _stmts_need_dynamic_cleanup(func.body)
 
 
-def _collect_subscript_assigned_names(
-    stmts: Iterable[HirStatement],
-    names: set[str],
+def _collect_ref_borrowed_targets_in_expr(
+    expr: HirExpression | None,
+    subscript_ref_names: set[str],
+    field_ref_names: set[str],
 ) -> None:
-    """递归收集语句块中通过下标原地赋值的局部目标变量名。"""
+    """递归扫描表达式中的 ``ref(x.f)`` 与 ``ref(x[i])`` 局部目标根名。"""
 
-    for stmt in stmts:
+    if expr is None:
+        return
+    if isinstance(expr, HirRefExpr):
+        target = expr.target
         if (
-            isinstance(stmt, HirAssign)
-            and isinstance(stmt.target, HirSubscript)
-            and isinstance(stmt.target.obj, HirNameRef)
-            and not isinstance(stmt.target.index, HirSlice)
+            isinstance(target, HirSubscript)
+            and isinstance(target.obj, HirNameRef)
+            and not isinstance(target.index, HirSlice)
         ):
-            names.add(stmt.target.obj.name)
+            subscript_ref_names.add(target.obj.name)
+        elif isinstance(target, HirAttr) and isinstance(target.obj, HirNameRef):
+            field_ref_names.add(target.obj.name)
+        _collect_ref_borrowed_targets_in_expr(
+            target, subscript_ref_names, field_ref_names
+        )
+        return
+    if isinstance(expr, HirBinOp):
+        _collect_ref_borrowed_targets_in_expr(
+            expr.left, subscript_ref_names, field_ref_names
+        )
+        _collect_ref_borrowed_targets_in_expr(
+            expr.right, subscript_ref_names, field_ref_names
+        )
+    elif isinstance(expr, HirUnaryOp):
+        _collect_ref_borrowed_targets_in_expr(
+            expr.operand, subscript_ref_names, field_ref_names
+        )
+    elif isinstance(expr, HirCall):
+        _collect_ref_borrowed_targets_in_expr(
+            expr.callee, subscript_ref_names, field_ref_names
+        )
+        for arg in expr.args:
+            _collect_ref_borrowed_targets_in_expr(
+                arg, subscript_ref_names, field_ref_names
+            )
+        for val in expr.kwargs.values():
+            _collect_ref_borrowed_targets_in_expr(
+                val, subscript_ref_names, field_ref_names
+            )
+        for unpack in expr.kw_unpack_args:
+            _collect_ref_borrowed_targets_in_expr(
+                unpack.value, subscript_ref_names, field_ref_names
+            )
+    elif isinstance(expr, HirAttr):
+        _collect_ref_borrowed_targets_in_expr(
+            expr.obj, subscript_ref_names, field_ref_names
+        )
+    elif isinstance(expr, HirSubscript):
+        _collect_ref_borrowed_targets_in_expr(
+            expr.obj, subscript_ref_names, field_ref_names
+        )
+        _collect_ref_borrowed_targets_in_expr(
+            expr.index, subscript_ref_names, field_ref_names
+        )
+    elif isinstance(
+        expr, (HirListLiteral, HirSetLiteral, HirTupleLiteral, HirArrayConsExpr)
+    ):
+        for item in expr.elements:
+            _collect_ref_borrowed_targets_in_expr(
+                item, subscript_ref_names, field_ref_names
+            )
+    elif isinstance(expr, HirDictLiteral):
+        for key, val in expr.entries:
+            _collect_ref_borrowed_targets_in_expr(
+                key, subscript_ref_names, field_ref_names
+            )
+            _collect_ref_borrowed_targets_in_expr(
+                val, subscript_ref_names, field_ref_names
+            )
+    elif isinstance(expr, HirNewExpr):
+        for arg in expr.args:
+            _collect_ref_borrowed_targets_in_expr(
+                arg, subscript_ref_names, field_ref_names
+            )
+    elif isinstance(expr, HirVrefExpr):
+        _collect_ref_borrowed_targets_in_expr(
+            expr.target, subscript_ref_names, field_ref_names
+        )
+    elif isinstance(expr, HirUnsafeCastExpr):
+        _collect_ref_borrowed_targets_in_expr(
+            expr.value, subscript_ref_names, field_ref_names
+        )
+    elif isinstance(expr, HirIsinstance):
+        _collect_ref_borrowed_targets_in_expr(
+            expr.expr, subscript_ref_names, field_ref_names
+        )
+
+
+def _scan_inplace_targets(
+    stmts: Iterable[HirStatement] | None,
+    subscript_names: set[str],
+    field_names: set[str],
+    subscript_ref_names: set[str],
+    field_ref_names: set[str],
+) -> bool:
+    """递归扫描函数体内原地替换目标及是否存在 ``r() = ...`` 赋值。"""
+
+    if stmts is None:
+        return False
+    has_ref_deref_assign = False
+    for stmt in stmts:
+        if isinstance(stmt, HirFunction):
+            continue
+        if isinstance(stmt, HirVarDecl):
+            _collect_ref_borrowed_targets_in_expr(
+                stmt.initializer, subscript_ref_names, field_ref_names
+            )
+        elif isinstance(stmt, HirAssign):
+            if (
+                isinstance(stmt.target, HirSubscript)
+                and isinstance(stmt.target.obj, HirNameRef)
+                and not isinstance(stmt.target.index, HirSlice)
+            ):
+                subscript_names.add(stmt.target.obj.name)
+            elif isinstance(stmt.target, HirAttr) and isinstance(
+                stmt.target.obj, HirNameRef
+            ):
+                field_names.add(stmt.target.obj.name)
+            elif isinstance(stmt.target, HirCall) and not stmt.target.args:
+                has_ref_deref_assign = True
+            _collect_ref_borrowed_targets_in_expr(
+                stmt.target, subscript_ref_names, field_ref_names
+            )
+            _collect_ref_borrowed_targets_in_expr(
+                stmt.value, subscript_ref_names, field_ref_names
+            )
+        elif isinstance(stmt, HirExprStmt):
+            _collect_ref_borrowed_targets_in_expr(
+                stmt.expr, subscript_ref_names, field_ref_names
+            )
+        elif isinstance(stmt, HirReturn):
+            _collect_ref_borrowed_targets_in_expr(
+                stmt.value, subscript_ref_names, field_ref_names
+            )
+        elif isinstance(stmt, HirRaise):
+            _collect_ref_borrowed_targets_in_expr(
+                stmt.expr, subscript_ref_names, field_ref_names
+            )
+        elif isinstance(stmt, HirDel):
+            _collect_ref_borrowed_targets_in_expr(
+                stmt.target, subscript_ref_names, field_ref_names
+            )
         elif isinstance(stmt, HirIf):
-            _collect_subscript_assigned_names(stmt.then_body, names)
-            for _, elif_body in stmt.elif_clauses:
-                _collect_subscript_assigned_names(elif_body, names)
-            if stmt.else_body:
-                _collect_subscript_assigned_names(stmt.else_body, names)
+            _collect_ref_borrowed_targets_in_expr(
+                stmt.cond, subscript_ref_names, field_ref_names
+            )
+            if _scan_inplace_targets(
+                stmt.then_body,
+                subscript_names,
+                field_names,
+                subscript_ref_names,
+                field_ref_names,
+            ):
+                has_ref_deref_assign = True
+            for cond, elif_body in stmt.elif_clauses:
+                _collect_ref_borrowed_targets_in_expr(
+                    cond, subscript_ref_names, field_ref_names
+                )
+                if _scan_inplace_targets(
+                    elif_body,
+                    subscript_names,
+                    field_names,
+                    subscript_ref_names,
+                    field_ref_names,
+                ):
+                    has_ref_deref_assign = True
+            if _scan_inplace_targets(
+                stmt.else_body,
+                subscript_names,
+                field_names,
+                subscript_ref_names,
+                field_ref_names,
+            ):
+                has_ref_deref_assign = True
         elif isinstance(stmt, HirMatch):
+            _collect_ref_borrowed_targets_in_expr(
+                stmt.subject, subscript_ref_names, field_ref_names
+            )
             for case in stmt.cases:
-                _collect_subscript_assigned_names(case.body, names)
-        elif isinstance(stmt, (HirWhile, HirFor)):
-            _collect_subscript_assigned_names(stmt.body, names)
+                _collect_ref_borrowed_targets_in_expr(
+                    case.guard, subscript_ref_names, field_ref_names
+                )
+                if _scan_inplace_targets(
+                    case.body,
+                    subscript_names,
+                    field_names,
+                    subscript_ref_names,
+                    field_ref_names,
+                ):
+                    has_ref_deref_assign = True
+        elif isinstance(stmt, HirWhile):
+            _collect_ref_borrowed_targets_in_expr(
+                stmt.cond, subscript_ref_names, field_ref_names
+            )
+            if _scan_inplace_targets(
+                stmt.body,
+                subscript_names,
+                field_names,
+                subscript_ref_names,
+                field_ref_names,
+            ):
+                has_ref_deref_assign = True
+        elif isinstance(stmt, HirFor):
+            _collect_ref_borrowed_targets_in_expr(
+                stmt.iterable, subscript_ref_names, field_ref_names
+            )
+            if _scan_inplace_targets(
+                stmt.body,
+                subscript_names,
+                field_names,
+                subscript_ref_names,
+                field_ref_names,
+            ):
+                has_ref_deref_assign = True
         elif isinstance(stmt, HirTry):
-            _collect_subscript_assigned_names(stmt.body, names)
+            if _scan_inplace_targets(
+                stmt.body,
+                subscript_names,
+                field_names,
+                subscript_ref_names,
+                field_ref_names,
+            ):
+                has_ref_deref_assign = True
             for _, _, handler_body in stmt.except_clauses:
-                _collect_subscript_assigned_names(handler_body, names)
-            if stmt.finally_body:
-                _collect_subscript_assigned_names(stmt.finally_body, names)
+                if _scan_inplace_targets(
+                    handler_body,
+                    subscript_names,
+                    field_names,
+                    subscript_ref_names,
+                    field_ref_names,
+                ):
+                    has_ref_deref_assign = True
+            if _scan_inplace_targets(
+                stmt.finally_body,
+                subscript_names,
+                field_names,
+                subscript_ref_names,
+                field_ref_names,
+            ):
+                has_ref_deref_assign = True
+    return has_ref_deref_assign
 
 
 def subscript_assigned_local_names(func: HirFunction) -> frozenset[str]:
-    """返回函数内作为非切片下标赋值对象的局部名称集合。"""
+    """返回函数内作为非切片下标赋值或通过 ``ref(arr[i])`` 原地写入目标的局部名集合。"""
 
-    names: set[str] = set()
-    _collect_subscript_assigned_names(func.body, names)
-    return frozenset(names)
+    subscript_names: set[str] = set()
+    field_names: set[str] = set()
+    subscript_ref_names: set[str] = set()
+    field_ref_names: set[str] = set()
+    if _scan_inplace_targets(
+        func.body,
+        subscript_names,
+        field_names,
+        subscript_ref_names,
+        field_ref_names,
+    ):
+        subscript_names.update(subscript_ref_names)
+    return frozenset(subscript_names)
+
+
+def field_assigned_local_names(func: HirFunction) -> frozenset[str]:
+    """返回函数内作为字段原地赋值或通过 ``ref(obj.f)`` 原地写入目标的局部名集合。"""
+
+    subscript_names: set[str] = set()
+    field_names: set[str] = set()
+    subscript_ref_names: set[str] = set()
+    field_ref_names: set[str] = set()
+    if _scan_inplace_targets(
+        func.body,
+        subscript_names,
+        field_names,
+        subscript_ref_names,
+        field_ref_names,
+    ):
+        field_names.update(field_ref_names)
+    return frozenset(field_names)
+
+
+def function_has_ref_deref_assignment(func: HirFunction) -> bool:
+    """判断函数内是否存在 ``r() = ...`` 形式的解引用写入。"""
+
+    return _scan_inplace_targets(func.body, set(), set(), set(), set())

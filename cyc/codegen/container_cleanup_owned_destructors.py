@@ -383,18 +383,40 @@ class ContainerCleanupOwnedDestructorsMixin:
         actions: list[
             tuple[ContainerIRFunctionLike, ContainerIRFunctionLike, ContainerIRValueLike]
         ],
+        *,
+        guard_flags: list[ContainerIRValueLike | None] | None = None,
     ) -> None:
         """按序析构聚合成员，并实现普通/活动异常清理两种语义。
 
         每个 action 为 ``(普通析构, 活动析构, 参数)``。活动模式下任一成员析构
         抛出都直接终止；普通模式下某成员析构抛出后，以活动变体继续清理
-        剩余成员，然后传播首个异常。
+        剩余成员，然后传播首个异常。提供 ``guard_flags`` 时，每个非空标记
+        都会在析构前原子清零并按其旧值决定是否跳过该成员。
         """
         if not actions:
             return
+        flags: list[ContainerIRValueLike | None] = (
+            guard_flags if guard_flags is not None else [None] * len(actions)
+        )
         if self._cleanup_active_unwind:
-            for _, active_dtor, arg in actions:
+            for index, (_, active_dtor, arg) in enumerate(actions):
+                flag_ptr = flags[index]
+                if flag_ptr is None:
+                    self._call_cleanup(active_dtor, [arg])
+                    continue
+                run_block = self._append_basic_block(
+                    wrapper, f"aggregate_active_run_{index}"
+                )
+                skip_block = self._append_basic_block(
+                    wrapper, f"aggregate_active_skip_{index}"
+                )
+                is_init = self._load(flag_ptr, name=f"aggregate_active_init_{index}")
+                _ = self._store(self._const_i1(False), flag_ptr)
+                _ = self._cbranch(is_init, run_block, skip_block)
+                self._position_at_end(run_block)
                 self._call_cleanup(active_dtor, [arg])
+                _ = self._branch(skip_block)
+                self._position_at_end(skip_block)
             return
         self._register_extra_personality_function(wrapper.name, DEFAULT_EH_PERSONALITY)
         exception_slot = self._alloca(
@@ -407,6 +429,13 @@ class ContainerCleanupOwnedDestructorsMixin:
         for index, (dtor, _, arg) in enumerate(actions):
             normal = self._append_basic_block(wrapper, f"aggregate_next_{index}")
             landing = self._append_basic_block(wrapper, f"aggregate_landing_{index}")
+            flag_ptr = flags[index]
+            if flag_ptr is not None:
+                run_block = self._append_basic_block(wrapper, f"aggregate_run_{index}")
+                is_init = self._load(flag_ptr, name=f"aggregate_init_{index}")
+                _ = self._store(self._const_i1(False), flag_ptr)
+                _ = self._cbranch(is_init, run_block, normal)
+                self._position_at_end(run_block)
             _ = self._invoke(dtor, [arg], normal, landing)
             self._position_at_end(landing)
             exception = self._landingpad(
@@ -422,6 +451,17 @@ class ContainerCleanupOwnedDestructorsMixin:
         with self._cleanup_unwind_mode(True):
             for index, (_, active_dtor, arg) in enumerate(actions[1:]):
                 self._position_at_end(cleanup_blocks[index])
+                flag_ptr = flags[index + 1]
+                if flag_ptr is not None:
+                    unwind_run = self._append_basic_block(
+                        wrapper, f"aggregate_unwind_run_{index}"
+                    )
+                    is_init = self._load(
+                        flag_ptr, name=f"aggregate_unwind_init_{index}"
+                    )
+                    _ = self._store(self._const_i1(False), flag_ptr)
+                    _ = self._cbranch(is_init, unwind_run, cleanup_blocks[index + 1])
+                    self._position_at_end(unwind_run)
                 self._call_cleanup(active_dtor, [arg])
                 _ = self._branch(cleanup_blocks[index + 1])
         self._position_at_end(cleanup_blocks[-1])

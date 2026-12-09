@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from abc import ABC
-from typing import TYPE_CHECKING, override
+from typing import TYPE_CHECKING, cast, override
 
 from cyc.hir.nodes import (
     HirCall,
@@ -20,6 +20,10 @@ from cyc.hir.nodes import (
 )
 from cyc.mir.constructor_expression_host import ConstructorExpressionHost
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
+from cyc.mir.ref_owner_tracking import (
+    RefOwnerTrackingHost,
+    record_ref_expr_owner,
+)
 from cyc.mir.variant_contract import resolved_type_object_constructor_cases
 
 if TYPE_CHECKING:
@@ -78,14 +82,19 @@ class ConstructorVariantReferenceMixin(_ConstructorExpressionHostBase, ABC):
         """构造可写引用，并按期望 base class 调整地址。"""
 
         address = self._lower_lvalue_addr(expr.target)
-        address = self._adjust_reference_base_addr(
+        adjusted = self._adjust_reference_base_addr(
             address,
             expr.target.resolved_type,
             expr.expected_reference_type,
         )
-        return self._ref_like_address_value(
-            address, expr.resolved_type
-        ), expr.resolved_type
+        result = self._ref_like_address_value(adjusted, expr.resolved_type)
+        record_ref_expr_owner(
+            cast(RefOwnerTrackingHost, cast(object, self)),
+            expr,
+            address,
+            result,
+        )
+        return result, expr.resolved_type
 
     @override
     def _lower_cref_constructor(

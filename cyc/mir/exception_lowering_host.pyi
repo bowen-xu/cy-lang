@@ -516,6 +516,8 @@ class ExceptionLoweringHost(FunctionLoweringHost, Protocol):
         _address: MirVar,
         _class_name: str,
         _initialized_fields: list[str] | None = None,
+        *,
+        field_flags_alloc: MirVar | None = None,
     ) -> None: ...
     def _emit_payload_ctor_fields_cleanup(
         self,

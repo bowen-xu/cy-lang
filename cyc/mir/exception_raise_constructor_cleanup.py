@@ -187,6 +187,8 @@ class ExceptionRaiseConstructorCleanupMixin:
         class_name: str,
         fields: list[str] | None,
         parent_unwind_label: str | None,
+        *,
+        field_flags_alloc: MirVar | None = None,
     ) -> str:
         """异常传播前按逆序清理该对象尚存的字段。"""
 
@@ -223,7 +225,9 @@ class ExceptionRaiseConstructorCleanupMixin:
             )
         previous = self.set_zero_cost_cleanup_landing(True)
         try:
-            self._emit_class_fields_cleanup_for_addr(address, class_name, fields)
+            self._emit_class_fields_cleanup_for_addr(
+                address, class_name, fields, field_flags_alloc=field_flags_alloc
+            )
         finally:
             _ = self.set_zero_cost_cleanup_landing(previous)
         if caught_exception is None:
@@ -242,6 +246,8 @@ class ExceptionRaiseConstructorCleanupMixin:
         obj_ref: MirVar,
         class_name: str,
         initialized_fields: list[str] | None = None,
+        *,
+        field_flags_alloc: MirVar | None = None,
     ) -> None:
         cls = self._classes.get(class_name)
         field_types = cls.field_types if cls is not None else {}
@@ -252,11 +258,58 @@ class ExceptionRaiseConstructorCleanupMixin:
             field_names = [
                 field_name for field_name in field_names if field_name in initialized
             ]
+        bool_type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
         for index in range(len(field_names) - 1, -1, -1):
             field_name = field_names[index]
             field_type = field_types.get(field_name)
             if field_type is None:
                 continue
+            has_effect = self._type_cleanup_has_effect(field_type, set())
+            if field_flags_alloc is not None and not has_effect:
+                continue
+            next_field_block = None
+            if field_flags_alloc is not None:
+                flag_ptr = self._current_func.new_var(f"{field_name}_flag_ptr")
+                flag_ptr.type = bool_type
+                was_init = self._current_func.new_var(f"{field_name}_was_init")
+                was_init.type = bool_type
+                self._current_block.instructions.extend(
+                    (
+                        MirInstr(
+                            opcode=Opcode.GEP,
+                            dest=flag_ptr,
+                            lhs=MirOperand(kind="var", value=field_flags_alloc),
+                            rhs=MirOperand(kind="const", value=field_indexes[field_name]),
+                        ),
+                        MirInstr(
+                            opcode=Opcode.LOAD,
+                            dest=was_init,
+                            lhs=MirOperand(kind="var", value=flag_ptr),
+                        ),
+                    )
+                )
+                destroy_field_block = self._current_func.new_block(
+                    f"{field_name}_guarded_destroy"
+                )
+                next_field_block = self._current_func.new_block(
+                    f"{field_name}_guarded_next"
+                )
+                self._current_block.terminator = MirInstr(
+                    opcode=Opcode.BR_COND,
+                    lhs=MirOperand(kind="var", value=was_init),
+                    rhs=MirOperand(
+                        kind="const",
+                        value=(destroy_field_block.label, next_field_block.label),
+                    ),
+                )
+                self.activate_mir_block(destroy_field_block)
+                self._current_block.instructions.append(
+                    MirInstr(
+                        opcode=Opcode.STORE,
+                        lhs=MirOperand(kind="const", value=False, type=bool_type),
+                        rhs=MirOperand(kind="var", value=flag_ptr),
+                    )
+                )
             field_addr = self._current_func.new_var(f"{field_name}_cleanup_addr")
             field_addr.type = field_type
             field_addr.type_hint = self._class_name_from_type(field_type)
@@ -274,7 +327,7 @@ class ExceptionRaiseConstructorCleanupMixin:
             previous_unwind_label = self._field_cleanup_unwind_label
             if (
                 index
-                and self._type_cleanup_has_effect(field_type, set())
+                and has_effect
                 and any(
                     previous_type is not None
                     and self._type_cleanup_has_effect(previous_type, set())
@@ -293,13 +346,24 @@ class ExceptionRaiseConstructorCleanupMixin:
                     parent = self._zero_cost_function_cleanup_unwind_label()
                 self.set_field_cleanup_unwind_label(
                     self._zero_cost_class_fields_unwind_label(
-                        obj_ref, class_name, field_names[:index], parent
+                        obj_ref,
+                        class_name,
+                        field_names[:index],
+                        parent,
+                        field_flags_alloc=field_flags_alloc,
                     )
                 )
             try:
                 self._emit_destructor_for_address(field_addr, field_type)
             finally:
                 self.set_field_cleanup_unwind_label(previous_unwind_label)
+            if next_field_block is not None:
+                if self._current_block.terminator is None:
+                    self._current_block.terminator = MirInstr(
+                        opcode=Opcode.BR,
+                        lhs=MirOperand(kind="const", value=next_field_block.label),
+                    )
+                self.activate_mir_block(next_field_block)
 
     def _constructor_cleanup_context(
         self: ExceptionLoweringHost,

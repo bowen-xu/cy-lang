@@ -70,14 +70,16 @@ class CleanupClassDestructorLoweringMixin:
     ) -> None:
         if class_name is None:
             return
+        field_guard = self._class_field_guard_state.get(address.name)  # pyright: ignore[reportPrivateUsage]  # 窄 class-cleanup host contract
+        field_flags = field_guard[0] if field_guard is not None else None
         destructor = self._class_destructor_function(class_name)  # pyright: ignore[reportPrivateUsage]  # 窄 class-cleanup host contract
         if destructor is not None:
             self._emit_class_destructor_call(  # pyright: ignore[reportPrivateUsage]  # 窄 class-cleanup host contract
-                destructor, address, class_name
+                destructor, address, class_name, field_flags_alloc=field_flags
             )
         if self._class_fields_have_cleanup_effect(class_name):  # pyright: ignore[reportPrivateUsage]  # 窄 class-cleanup host contract
             self._emit_class_fields_cleanup_for_addr(  # pyright: ignore[reportPrivateUsage]  # 窄 class-cleanup host contract
-                address, class_name
+                address, class_name, field_flags_alloc=field_flags
             )
 
     def _emit_class_destructor_call(
@@ -85,6 +87,8 @@ class CleanupClassDestructorLoweringMixin:
         destructor: HirFunction,
         address: MirVar,
         class_name: str,
+        *,
+        field_flags_alloc: MirVar | None = None,
     ) -> None:
         mangled_destructor = self._class_destructor_callee_name(  # pyright: ignore[reportPrivateUsage]  # 窄 class-cleanup host contract
             destructor,
@@ -114,7 +118,11 @@ class CleanupClassDestructorLoweringMixin:
                 if unwind_label is None:
                     unwind_label = self._zero_cost_function_cleanup_unwind_label()  # pyright: ignore[reportPrivateUsage]  # 窄 class-cleanup host contract
                 unwind_label = self._zero_cost_class_fields_unwind_label(  # pyright: ignore[reportPrivateUsage]  # 窄 class-cleanup host contract
-                    address, class_name, None, unwind_label
+                    address,
+                    class_name,
+                    None,
+                    unwind_label,
+                    field_flags_alloc=field_flags_alloc,
                 )
             _ = self._emit_call_or_invoke(  # pyright: ignore[reportPrivateUsage]  # 窄 class-cleanup host contract
                 callee=MirOperand(kind="const", value=mangled_destructor),

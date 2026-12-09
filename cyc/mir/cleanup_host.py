@@ -170,6 +170,8 @@ if TYPE_CHECKING:
             _class_name: str,
             _fields: list[str] | None,
             _parent_unwind_label: str | None,
+            *,
+            field_flags_alloc: MirVar | None = None,
         ) -> str: ...
 
         def _active_zero_cost_call_unwind_label(self) -> str | None: ...
@@ -180,6 +182,8 @@ if TYPE_CHECKING:
             _address: MirVar,
             _class_name: str,
             _initialized_fields: list[str] | None = None,
+            *,
+            field_flags_alloc: MirVar | None = None,
         ) -> None:
             """清理 class value 已初始化字段。"""
 
@@ -189,7 +193,12 @@ if TYPE_CHECKING:
             self, _class_name: str
         ) -> HirFunction | None: ...
         def _emit_class_destructor_call(
-            self, _destructor: HirFunction, _address: MirVar, _class_name: str
+            self,
+            _destructor: HirFunction,
+            _address: MirVar,
+            _class_name: str,
+            *,
+            field_flags_alloc: MirVar | None = None,
         ) -> None: ...
         def _class_fields_have_cleanup_effect(
             self, _class_name: str, _visiting: set[str] | None = None
@@ -654,6 +663,26 @@ if TYPE_CHECKING:
             raise NotImplementedError
 
         @property
+        def _field_assigned_names(self) -> frozenset[str]:
+            raise NotImplementedError
+
+        @property
+        def _has_ref_deref_assignment(self) -> bool:
+            raise NotImplementedError
+
+        @property
+        def _class_field_guard_state(self) -> dict[str, tuple[MirVar, MirVar, str]]:
+            raise NotImplementedError
+
+        @property
+        def _ref_owner_state(self) -> dict[str, tuple[MirVar, MirVar, MirVar]]:
+            raise NotImplementedError
+
+        @property
+        def _ref_expr_owners(self) -> dict[str, tuple[int, MirVar, MirVar]]:
+            raise NotImplementedError
+
+        @property
         def _loop_stack(self) -> list[CleanupLoopInfo]:
             raise NotImplementedError
 
@@ -681,6 +710,7 @@ if TYPE_CHECKING:
             class_name: str | None = None,
             owns_heap: bool = False,
             guarded_elements: bool = False,
+            guarded_fields: bool = False,
             slot_var: MirVar | None = None,
         ) -> MirVar | None:
             raise NotImplementedError

@@ -22,6 +22,10 @@ from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.ir import MirBasicBlock, MirFunction, MirInstr, MirOperand, MirVar, Opcode
 
 __all__: list[str] = [
+    "REF_OWNER_BOOL_FLAG",
+    "REF_OWNER_DYNAMIC_SLOT",
+    "REF_OWNER_LIST_ELEM",
+    "REF_OWNER_UNKNOWN",
     "AggregateCleanupMetadata",
     "ArrayCleanupPayload",
     "CallableCleanupPayload",
@@ -36,6 +40,7 @@ __all__: list[str] = [
     "TupleCleanupPayload",
     "VariantCleanupPayload",
     "init_array_elem_guard_flags",
+    "init_class_field_guard_flags",
     "mir_callable_storage_abi",
     "mir_hir_type",
     "required_class_cleanup_metadata",
@@ -43,6 +48,11 @@ __all__: list[str] = [
     "required_current_function",
 ]
 
+
+REF_OWNER_UNKNOWN: int = 0
+REF_OWNER_BOOL_FLAG: int = 1
+REF_OWNER_DYNAMIC_SLOT: int = 2
+REF_OWNER_LIST_ELEM: int = 3
 
 CleanupContainerKind = Literal["list", "dict", "set"]
 CleanupKind = Literal[
@@ -282,6 +292,71 @@ def init_array_elem_guard_flags(
                     opcode=Opcode.STORE,
                     lhs=MirOperand(kind="const", value=True, type=bool_type),
                     rhs=MirOperand(kind="var", value=elem_flag),
+                ),
+            )
+        )
+
+
+def init_class_field_guard_flags(
+    function: MirFunction,
+    block: MirBasicBlock,
+    allocation: MirVar,
+    flags_alloc: MirVar,
+    desc_alloc: MirVar,
+    class_type: HirType,
+    field_count: int,
+) -> None:
+    """将局部 class 实例的逐字段初始化位图与清理描述符重置为全部已初始化。"""
+
+    bool_type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
+    flags_type = HirArrayType(
+        inner=bool_type, size=HirLiteral(value=field_count, kind="int")
+    )
+    obj_slot = function.new_var("cls_guard_obj_slot")
+    obj_slot.type = HirRefType(inner=class_type)
+    flags_slot = function.new_var("cls_guard_flags_slot")
+    flags_slot.type = HirRefType(inner=flags_type)
+    block.instructions.extend(
+        (
+            MirInstr(
+                opcode=Opcode.GEP,
+                dest=obj_slot,
+                lhs=MirOperand(kind="var", value=desc_alloc),
+                rhs=MirOperand(kind="const", value=0),
+            ),
+            MirInstr(
+                opcode=Opcode.STORE,
+                lhs=MirOperand(kind="var", value=allocation),
+                rhs=MirOperand(kind="var", value=obj_slot),
+            ),
+            MirInstr(
+                opcode=Opcode.GEP,
+                dest=flags_slot,
+                lhs=MirOperand(kind="var", value=desc_alloc),
+                rhs=MirOperand(kind="const", value=1),
+            ),
+            MirInstr(
+                opcode=Opcode.STORE,
+                lhs=MirOperand(kind="var", value=flags_alloc),
+                rhs=MirOperand(kind="var", value=flags_slot),
+            ),
+        )
+    )
+    for idx in range(field_count):
+        field_flag = function.new_var(f"cls_field_flag_{idx}")
+        field_flag.type = bool_type
+        block.instructions.extend(
+            (
+                MirInstr(
+                    opcode=Opcode.GEP,
+                    dest=field_flag,
+                    lhs=MirOperand(kind="var", value=flags_alloc),
+                    rhs=MirOperand(kind="const", value=idx),
+                ),
+                MirInstr(
+                    opcode=Opcode.STORE,
+                    lhs=MirOperand(kind="const", value=True, type=bool_type),
+                    rhs=MirOperand(kind="var", value=field_flag),
                 ),
             )
         )

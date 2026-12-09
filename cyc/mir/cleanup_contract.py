@@ -4,6 +4,10 @@ from __future__ import annotations
 
 from cyc.mir.cleanup_host import CleanupLoweringContext, CleanupRangeContext
 from cyc.mir.cleanup_models import (
+    REF_OWNER_BOOL_FLAG,
+    REF_OWNER_DYNAMIC_SLOT,
+    REF_OWNER_LIST_ELEM,
+    REF_OWNER_UNKNOWN,
     AggregateCleanupMetadata,
     ArrayCleanupPayload,
     CallableCleanupPayload,
@@ -18,6 +22,7 @@ from cyc.mir.cleanup_models import (
     TupleCleanupPayload,
     VariantCleanupPayload,
     init_array_elem_guard_flags,
+    init_class_field_guard_flags,
     mir_callable_storage_abi,
     mir_hir_type,
     required_class_cleanup_metadata,
@@ -26,6 +31,10 @@ from cyc.mir.cleanup_models import (
 )
 
 __all__: list[str] = [
+    "REF_OWNER_BOOL_FLAG",
+    "REF_OWNER_DYNAMIC_SLOT",
+    "REF_OWNER_LIST_ELEM",
+    "REF_OWNER_UNKNOWN",
     "AggregateCleanupMetadata",
     "ArrayCleanupPayload",
     "CallableCleanupPayload",
@@ -42,6 +51,7 @@ __all__: list[str] = [
     "TupleCleanupPayload",
     "VariantCleanupPayload",
     "init_array_elem_guard_flags",
+    "init_class_field_guard_flags",
     "mir_callable_storage_abi",
     "mir_hir_type",
     "required_class_cleanup_metadata",
