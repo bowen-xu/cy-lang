@@ -3,13 +3,17 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 __all__: list[str] = ["TypeObjectStaticCallLoweringMixin"]
 
 from cyc.hir.nodes import HirCall, HirExpression, HirFunction, HirFuncType, HirType
 from cyc.hir.symbol_identity import function_abi_symbol_name
 from cyc.hir.type_identity import semantic_types_equal
+from cyc.mir.call_class_snapshots import (
+    CallClassSnapshotHost,
+    release_call_class_arg_snapshots,
+)
 from cyc.mir.callable_storage_abi import clean_callable_storage_abi_for_type
 from cyc.mir.ir import MirBasicBlock, MirInstr, MirOperand, MirVar, Opcode
 from cyc.mir.variant_contract import (
@@ -288,6 +292,10 @@ class TypeObjectStaticCallLoweringMixin:
                 tuple(self._param_declared_type(param) for param in requirement.params),
                 clean_callable_param_indices,
             )
+        )
+        release_call_class_arg_snapshots(
+            cast(CallClassSnapshotHost, cast(object, self)),
+            lowered_args,
         )
         self._current_block.instructions.append(
             MirInstr(

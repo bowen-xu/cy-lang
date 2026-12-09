@@ -17,6 +17,10 @@ from cyc.mir.attribute_call_contract import (
     mir_hir_type,
 )
 from cyc.mir.attribute_call_host import AttributeCallLoweringContext
+from cyc.mir.call_class_snapshots import (
+    CallClassSnapshotHost,
+    snapshot_by_value_class_arg,
+)
 from cyc.mir.call_ordered_args import (
     OrderedCallLoweringHost,
     lower_ordered_call_arguments,
@@ -61,12 +65,18 @@ class AttributeCallArgumentsAndReceiverLoweringMixin:
                 ),
             )
 
+        non_captured_limit = (
+            max(0, len(params) - len(resolved_func.captured_vars))
+            if resolved_func is not None
+            else len(params)
+        )
         lowered: list[MirVar] = []
         for index, argument in enumerate(args):
             param_index = index + param_offset
+            param_node = params[param_index] if param_index < len(params) else None
             expected_type = (
-                params[param_index].type_annotation
-                if param_index < len(params)
+                param_node.type_annotation or param_node.resolved_type
+                if param_node is not None
                 else argument.resolved_type
             )
             allow_clean = (
@@ -78,6 +88,16 @@ class AttributeCallArgumentsAndReceiverLoweringMixin:
                 argument,
                 expected_type=expected_type,
                 allow_clean_callable=allow_clean,
+            )
+            argument_var = snapshot_by_value_class_arg(
+                cast(CallClassSnapshotHost, cast(object, self)),
+                argument_var,
+                expected_type,
+                param=param_node,
+                is_captured_param=(
+                    param_node is not None and param_index >= non_captured_limit
+                ),
+                is_lvalue_arg=False,
             )
             if load_class_value_args:
                 argument_var = self._load_closed_class_value_arg(
@@ -126,6 +146,8 @@ class AttributeCallArgumentsAndReceiverLoweringMixin:
 
         loaded = self._current_func.new_var("class_arg")
         loaded.type = canonical_type
+        loaded.mark_cleanup_resource_owned("class")
+        loaded.call_class_snapshot_guard = argument_var.call_class_snapshot_guard
         self._current_block.instructions.append(
             MirInstr(
                 opcode=Opcode.LOAD,

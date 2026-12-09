@@ -28,6 +28,11 @@ from cyc.hir.nodes import (
 from cyc.hir.type_normalization import is_variant_family_type
 from cyc.mir.call_attr import AttributeCallLoweringMixin
 from cyc.mir.call_builtins import BuiltinCallLoweringMixin
+from cyc.mir.call_class_snapshots import (
+    CallClassSnapshotHost,
+    release_call_class_arg_snapshots,
+    snapshot_by_value_class_arg,
+)
 from cyc.mir.call_ordered_args import (
     OrderedCallLoweringHost,
     ensure_remaining_call_unpack_temps,
@@ -310,6 +315,7 @@ class CallExpressionLoweringMixin(
         resolved_func: HirFunction | None,
         callee_value: MirVar | None,
         call_expr: HirCall | None = None,
+        callee_param_types: Sequence[HirType] | None = None,
     ) -> tuple[list[MirVar], bool]:
         callee_params = list(resolved_func.params) if resolved_func is not None else []
         allow_clean_callable_arg = self._call_site_uses_clean_value_param_abi(
@@ -321,26 +327,49 @@ class CallExpressionLoweringMixin(
                 call_expr,
                 args,
                 resolved_func=resolved_func,
+                callee_param_types=callee_param_types,
                 param_offset=0,
                 lvalue_argument_ids=lvalue_argument_ids,
                 allow_clean_callable_arg=allow_clean_callable_arg,
             )
         else:
+            non_captured_limit = (
+                max(0, len(callee_params) - len(resolved_func.captured_vars))
+                if resolved_func is not None
+                else len(callee_params)
+            )
             lowered_args = []
             for index, arg in enumerate(args):
                 if id(arg) in lvalue_argument_ids:
                     av = self._lower_lvalue_addr(arg)
                 else:
-                    expected_type = (
-                        callee_params[index].type_annotation
-                        or callee_params[index].resolved_type
-                        if index < len(callee_params)
-                        else arg.resolved_type
+                    param_node = (
+                        callee_params[index] if index < len(callee_params) else None
                     )
+                    if param_node is not None:
+                        expected_type = (
+                            param_node.type_annotation or param_node.resolved_type
+                        )
+                    elif callee_param_types is not None and index < len(
+                        callee_param_types
+                    ):
+                        expected_type = callee_param_types[index]
+                    else:
+                        expected_type = arg.resolved_type
                     av, _ = self._lower_expr_with_callable_abi_context(
                         arg,
                         expected_type=expected_type,
                         allow_clean_callable=allow_clean_callable_arg,
+                    )
+                    av = snapshot_by_value_class_arg(
+                        cast(CallClassSnapshotHost, cast(object, self)),
+                        av,
+                        expected_type,
+                        param=param_node,
+                        is_captured_param=(
+                            param_node is not None and index >= non_captured_limit
+                        ),
+                        is_lvalue_arg=False,
                     )
                 lowered_args.append(av)
         clean_callable_call = False
@@ -390,6 +419,11 @@ class CallExpressionLoweringMixin(
             resolved_func,
             callee_value,
             call_expr=expr,
+            callee_param_types=(
+                callee_func_type.params
+                if isinstance(callee_func_type, HirFuncType)
+                else None
+            ),
         )
         v = self._current_func.new_var("call")
         v.type = expr.resolved_type
@@ -615,6 +649,10 @@ class CallExpressionLoweringMixin(
         unwind_label: str | None = None,
         may_unwind_for_cleanup: bool = False,
     ) -> bool:
+        release_call_class_arg_snapshots(
+            cast(CallClassSnapshotHost, cast(object, self)),
+            args,
+        )
         if unwind_label is None:
             unwind_label = self._active_zero_cost_call_unwind_label()
         if unwind_label is None and may_unwind_for_cleanup:

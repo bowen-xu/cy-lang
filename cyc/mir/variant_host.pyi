@@ -72,6 +72,7 @@ class VariantLoweringHost(Protocol):
         allow_clean_callable_arg: bool | None = None,
         clean_callable_param_indices: set[int] | None = None,
         load_class_value_args: bool = False,
+        call_expr: HirCall | None = None,
     ) -> list[MirVar]: ...
     def _materialize_owned_call_args(
         self,

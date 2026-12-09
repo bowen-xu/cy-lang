@@ -174,7 +174,7 @@ class ReturnDispatchLoweringOrchestrator:
         if (
             return_class_name is None
             or value.type_hint != return_class_name
-            or not host._class_fields_have_cleanup_effect(return_class_name)
+            or not host._class_has_cleanup_effect(return_class_name)
         ):
             return None
         if not host._cleanup_vars:

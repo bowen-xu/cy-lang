@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from abc import ABC
 from collections.abc import Callable
-from typing import TYPE_CHECKING, override
+from typing import TYPE_CHECKING, cast, override
 
 __all__: list[str] = ["ExpressionBinaryAndOperatorCallLoweringMixin"]
 
@@ -20,6 +20,11 @@ from cyc.hir.nodes import (
     HirTypeExpr,
     HirTypeObjectType,
     HirUnaryOp,
+)
+from cyc.mir.call_class_snapshots import (
+    CallClassSnapshotHost,
+    release_call_class_arg_snapshots,
+    snapshot_by_value_class_arg,
 )
 from cyc.mir.callable_storage_abi import (
     CallableStorageAbi,
@@ -392,18 +397,26 @@ class ExpressionBinaryAndOperatorCallLoweringMixin(
             if isinstance(arg, MirVar):
                 lowered_args.append(arg)
             else:
+                param_node = params[index] if index < len(params) else None
                 expected_type = (
-                    params[index].type_annotation
-                    if index < len(params)
+                    param_node.type_annotation or param_node.resolved_type
+                    if param_node is not None
                     else arg.resolved_type
                 )
-                lowered_args.append(
-                    self._lower_expr_with_callable_abi_context(
-                        arg,
-                        expected_type=expected_type,
-                        allow_clean_callable=allow_clean_callable_arg,
-                    )[0]
+                lowered_arg = self._lower_expr_with_callable_abi_context(
+                    arg,
+                    expected_type=expected_type,
+                    allow_clean_callable=allow_clean_callable_arg,
+                )[0]
+                lowered_arg = snapshot_by_value_class_arg(
+                    cast(CallClassSnapshotHost, cast(object, self)),
+                    lowered_arg,
+                    expected_type,
+                    param=param_node,
+                    is_captured_param=False,
+                    is_lvalue_arg=False,
                 )
+                lowered_args.append(lowered_arg)
         operator_args_need_cleanup = False
         if self._current_function_uses_zero_cost_call_cleanup():
             cleanup_vars = self._cleanup_vars
@@ -435,6 +448,10 @@ class ExpressionBinaryAndOperatorCallLoweringMixin(
             resolved_func
         )
         if not operator_args_need_cleanup and not operator_may_unwind:
+            release_call_class_arg_snapshots(
+                cast(CallClassSnapshotHost, cast(object, self)),
+                lowered_args,
+            )
             self._current_block.instructions.append(
                 MirInstr(
                     opcode=Opcode.CALL,

@@ -38,6 +38,7 @@ __all__: list[str] = [
     "COMPILER_INTRINSICS",
     "GROUNDED_FUNCTIONS",
     "PRIMITIVE_METHODS",
+    "CallClassSnapshotGuard",
     "CleanupOwnershipKind",
     "MirBasicBlock",
     "MirFunction",
@@ -197,6 +198,15 @@ class Opcode(Enum):
     PRINT_STR = auto()
 
 
+@dataclass(slots=True)
+class CallClassSnapshotGuard:
+    """记录调用实参求值点创建的按值 class 快照及其待移交 cleanup 守卫。"""
+
+    snap_alloc: MirVar
+    flag_var: MirVar | None
+    released: bool = False
+
+
 @dataclass
 class MirVar:
     """表示 MIR 虚拟寄存器或栈槽，并持有值所有权状态。"""
@@ -347,6 +357,9 @@ class MirVar:
     _iterator_moved: bool = field(default=False, init=False, repr=False, compare=False)
     borrowed_container_slot: bool = field(
         default=False, init=False, repr=False, compare=False
+    )
+    call_class_snapshot_guard: CallClassSnapshotGuard | None = field(
+        default=None, init=False, repr=False, compare=False
     )
 
     @property

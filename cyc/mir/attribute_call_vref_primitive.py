@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import cast
+
 from cyc.hir.nodes import (
     HirCall,
     HirDictType,
@@ -26,6 +28,10 @@ from cyc.mir.attribute_call_contract import (
     resolved_call_function,
 )
 from cyc.mir.attribute_call_host import AttributeCallLoweringContext
+from cyc.mir.call_class_snapshots import (
+    CallClassSnapshotHost,
+    release_call_class_arg_snapshots,
+)
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 __all__: list[str] = ["AttributeCallVrefAndPrimitiveLoweringMixin"]
@@ -112,6 +118,10 @@ class AttributeCallVrefAndPrimitiveLoweringMixin:
         self._mark_ref_inner_clean_callable_storage_abi(result, result_type)
 
         unwind_label = self._clean_vref_call_unwind_label()
+        release_call_class_arg_snapshots(
+            cast(CallClassSnapshotHost, cast(object, self)),
+            lowered_args,
+        )
         if unwind_label is not None:
             self._emit_clean_vref_invoke(
                 obj_var=obj_var,

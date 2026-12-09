@@ -619,8 +619,10 @@ class ClassAssignIntegrationTests(unittest.TestCase):
                 return copied + a.value
         """)
 
+        main_ir = ir_function(ir, "main")
         take_ir = self.irFunctionWithPrefix(ir, "take")
-        self.assertAssignCall(take_ir, '%"x_addr"', '%"x"')
+        self.assertRegex(main_ir, r"\b(?:call|invoke)\s+void\b.*Box____assign__")
+        self.assertNotIn("Box____assign__", take_ir)
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "class_assign_value_parameter"), 32)
 

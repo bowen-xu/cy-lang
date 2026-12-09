@@ -12,6 +12,7 @@ from cyc.hir.nodes import (
     HirFunction,
     HirLiteral,
     HirNameRef,
+    HirNewExpr,
     HirParam,
     HirPrimitiveType,
     HirRaise,
@@ -19,6 +20,12 @@ from cyc.hir.nodes import (
     HirUnresolvedType,
     HirVarDecl,
     PrimitiveKind,
+)
+from cyc.mir.call_class_snapshots import (
+    CallClassSnapshotHost,
+    activate_class_snapshot_guard,
+    initialize_class_snapshot_slot,
+    snapshot_by_value_class_arg,
 )
 from cyc.mir.ir import MirBasicBlock, MirFunction, MirInstr, MirOperand, MirVar, Opcode
 
@@ -132,18 +139,23 @@ def _lower_single_arg(
     *,
     param_index: int,
     params: Sequence[HirParam],
+    callee_param_types: Sequence[HirType] | None,
+    non_captured_param_limit: int,
     lvalue_argument_ids: set[int],
     allow_clean_callable_arg: bool,
     clean_callable_param_indices: set[int] | None,
     post_process: Callable[[MirVar, HirType | None], MirVar] | None,
+    snapshot_class_arg: bool = True,
 ) -> MirVar:
     if id(arg_expr) in lvalue_argument_ids:
         return host._lower_lvalue_addr(arg_expr)
-    expected_type = (
-        params[param_index].type_annotation or params[param_index].resolved_type
-        if 0 <= param_index < len(params)
-        else arg_expr.resolved_type
-    )
+    param_node = params[param_index] if 0 <= param_index < len(params) else None
+    if param_node is not None:
+        expected_type = param_node.type_annotation or param_node.resolved_type
+    elif callee_param_types is not None and 0 <= param_index < len(callee_param_types):
+        expected_type = callee_param_types[param_index]
+    else:
+        expected_type = arg_expr.resolved_type
     allow_clean = (
         param_index in clean_callable_param_indices
         if clean_callable_param_indices is not None
@@ -154,6 +166,18 @@ def _lower_single_arg(
         expected_type=expected_type,
         allow_clean_callable=allow_clean,
     )
+    if snapshot_class_arg:
+        is_captured_param = (
+            param_node is not None and param_index >= non_captured_param_limit
+        )
+        arg_var = snapshot_by_value_class_arg(
+            cast(CallClassSnapshotHost, cast(object, host)),
+            arg_var,
+            expected_type,
+            param=param_node,
+            is_captured_param=is_captured_param,
+            is_lvalue_arg=False,
+        )
     if post_process is not None:
         arg_var = post_process(arg_var, expected_type)
     return arg_var
@@ -164,6 +188,8 @@ def _emit_runtime_kw_param_lookup(
     param: HirParam,
     param_index: int,
     params: Sequence[HirParam],
+    callee_param_types: Sequence[HirType] | None,
+    non_captured_param_limit: int,
     dict_states: list[tuple[str, MirVar, HirDictType, MirVar]],
     compatible_map: dict[str, set[str]],
     *,
@@ -173,12 +199,21 @@ def _emit_runtime_kw_param_lookup(
 ) -> MirVar:
     """在运行时按序查询兼容的 ``**dict`` 快照，缺省时再求默认值或抛 ``TypeError``。"""
 
+    snapshot_host = cast(CallClassSnapshotHost, cast(object, host))
     param_type = (
         host._canonical_type(param.type_annotation or param.resolved_type)
         or _i64_type()
     )
+    class_param_name = (
+        param_type.name
+        if isinstance(param_type, HirUnresolvedType)
+        and param_type.name in snapshot_host._class_fields
+        else None
+    )
     param_slot = host._current_func.new_var(f"kw_param_{param.name}")
     param_slot.type = param_type
+    if class_param_name is not None:
+        param_slot.type_hint = class_param_name
     _insert_entry_alloca(host, param_slot)
     found_slot = host._current_func.new_var(f"kw_found_{param.name}")
     found_slot.type = _bool_type()
@@ -260,8 +295,8 @@ def _emit_runtime_kw_param_lookup(
         next_matched.type = _i64_type()
         val_addr = host._current_func.new_var(f"kw_val_addr_{param.name}")
         val_addr.type = dict_type.value
-        val_loaded = host._current_func.new_var(f"kw_val_{param.name}")
-        val_loaded.type = dict_type.value
+        if class_param_name is not None:
+            val_addr.type_hint = class_param_name
         host._current_block.instructions.extend(
             (
                 MirInstr(
@@ -293,18 +328,34 @@ def _emit_runtime_kw_param_lookup(
                         },
                     ),
                 ),
-                MirInstr(
-                    opcode=Opcode.LOAD,
-                    dest=val_loaded,
-                    lhs=MirOperand(kind="var", value=val_addr),
-                ),
-                MirInstr(
-                    opcode=Opcode.STORE,
-                    lhs=MirOperand(kind="var", value=val_loaded),
-                    rhs=MirOperand(kind="var", value=param_slot),
-                ),
             )
         )
+        if class_param_name is not None and isinstance(param_type, HirUnresolvedType):
+            initialize_class_snapshot_slot(
+                snapshot_host,
+                param_slot,
+                val_addr,
+                param_type,
+                class_param_name,
+                param=param,
+            )
+        else:
+            val_loaded = host._current_func.new_var(f"kw_val_{param.name}")
+            val_loaded.type = dict_type.value
+            host._current_block.instructions.extend(
+                (
+                    MirInstr(
+                        opcode=Opcode.LOAD,
+                        dest=val_loaded,
+                        lhs=MirOperand(kind="var", value=val_addr),
+                    ),
+                    MirInstr(
+                        opcode=Opcode.STORE,
+                        lhs=MirOperand(kind="var", value=val_loaded),
+                        rhs=MirOperand(kind="var", value=param_slot),
+                    ),
+                )
+            )
         _branch_if_open(host, next_dict_block.label)
         host._set_current_block(next_dict_block)
 
@@ -331,19 +382,34 @@ def _emit_runtime_kw_param_lookup(
             param.default,
             param_index=param_index,
             params=params,
+            callee_param_types=callee_param_types,
+            non_captured_param_limit=non_captured_param_limit,
             lvalue_argument_ids=set(),
             allow_clean_callable_arg=allow_clean_callable_arg,
             clean_callable_param_indices=clean_callable_param_indices,
-            post_process=post_process,
+            post_process=None if class_param_name is not None else post_process,
+            snapshot_class_arg=False,
         )
         if host._current_block.terminator is None:
-            host._current_block.instructions.append(
-                MirInstr(
-                    opcode=Opcode.STORE,
-                    lhs=MirOperand(kind="var", value=default_val),
-                    rhs=MirOperand(kind="var", value=param_slot),
+            if class_param_name is not None and isinstance(
+                param_type, HirUnresolvedType
+            ):
+                initialize_class_snapshot_slot(
+                    snapshot_host,
+                    param_slot,
+                    default_val,
+                    param_type,
+                    class_param_name,
+                    param=param,
                 )
-            )
+            else:
+                host._current_block.instructions.append(
+                    MirInstr(
+                        opcode=Opcode.STORE,
+                        lhs=MirOperand(kind="var", value=default_val),
+                        rhs=MirOperand(kind="var", value=param_slot),
+                    )
+                )
         _branch_if_open(host, resolved_block.label)
     else:
         _emit_raise_type_error(
@@ -351,6 +417,15 @@ def _emit_runtime_kw_param_lookup(
         )
 
     host._set_current_block(resolved_block)
+    if class_param_name is not None and isinstance(param_type, HirUnresolvedType):
+        activate_class_snapshot_guard(
+            snapshot_host, param_slot, param_type, class_param_name
+        )
+        return (
+            post_process(param_slot, param_type)
+            if post_process is not None
+            else param_slot
+        )
     result = host._current_func.new_var(f"kw_arg_{param.name}")
     result.type = param_type
     host._current_block.instructions.append(
@@ -410,10 +485,11 @@ def _emit_runtime_kw_unknown_key_checks(
 
 def lower_ordered_call_arguments(
     host: OrderedCallLoweringHost,
-    call_expr: HirCall,
+    call_expr: HirCall | HirNewExpr,
     completed_args: list[HirExpression],
     *,
     resolved_func: HirFunction | None,
+    callee_param_types: Sequence[HirType] | None = None,
     param_offset: int = 0,
     lvalue_argument_ids: set[int] | None = None,
     allow_clean_callable_arg: bool = True,
@@ -424,19 +500,29 @@ def lower_ordered_call_arguments(
 
     lvalue_ids = lvalue_argument_ids if lvalue_argument_ids is not None else set()
     params = list(resolved_func.params) if resolved_func is not None else []
+    non_captured_param_limit = (
+        max(0, len(params) - len(resolved_func.captured_vars))
+        if resolved_func is not None
+        else len(params)
+    )
     callable_params = _callable_params_slice(resolved_func, param_offset)
     param_index_by_name = {
         param.name: param_offset + idx for idx, param in enumerate(callable_params)
     }
 
-    # 无 source_entries（如合成 HIR 调用）且无运行时 **dict 解包时退回完成列表顺序。
-    if not call_expr.source_entries and not call_expr.runtime_kw_unpack_dicts:
+    # 无 source_entries（如合成 HIR 调用或 HirNewExpr）且无运行时 **dict 解包时退回完成列表顺序。
+    if (
+        not isinstance(call_expr, HirCall)
+        or (not call_expr.source_entries and not call_expr.runtime_kw_unpack_dicts)
+    ):
         return [
             _lower_single_arg(
                 host,
                 arg_expr,
                 param_index=param_offset + idx,
                 params=params,
+                callee_param_types=callee_param_types,
+                non_captured_param_limit=non_captured_param_limit,
                 lvalue_argument_ids=lvalue_ids,
                 allow_clean_callable_arg=allow_clean_callable_arg,
                 clean_callable_param_indices=clean_callable_param_indices,
@@ -470,6 +556,8 @@ def lower_ordered_call_arguments(
                     actual_expr,
                     param_index=param_offset + pos_cursor,
                     params=params,
+                    callee_param_types=callee_param_types,
+                    non_captured_param_limit=non_captured_param_limit,
                     lvalue_argument_ids=lvalue_ids,
                     allow_clean_callable_arg=allow_clean_callable_arg,
                     clean_callable_param_indices=clean_callable_param_indices,
@@ -493,6 +581,8 @@ def lower_ordered_call_arguments(
                 actual_expr,
                 param_index=target_param_index,
                 params=params,
+                callee_param_types=callee_param_types,
+                non_captured_param_limit=non_captured_param_limit,
                 lvalue_argument_ids=lvalue_ids,
                 allow_clean_callable_arg=allow_clean_callable_arg,
                 clean_callable_param_indices=clean_callable_param_indices,
@@ -540,6 +630,8 @@ def lower_ordered_call_arguments(
                 arg_expr,
                 param_index=param_offset + idx,
                 params=params,
+                callee_param_types=callee_param_types,
+                non_captured_param_limit=non_captured_param_limit,
                 lvalue_argument_ids=lvalue_ids,
                 allow_clean_callable_arg=allow_clean_callable_arg,
                 clean_callable_param_indices=clean_callable_param_indices,
@@ -564,6 +656,8 @@ def lower_ordered_call_arguments(
                     param,
                     abs_index,
                     params,
+                    callee_param_types,
+                    non_captured_param_limit,
                     dict_states,
                     call_expr.runtime_kw_unpack_compatible_params,
                     allow_clean_callable_arg=allow_clean_callable_arg,
@@ -578,6 +672,8 @@ def lower_ordered_call_arguments(
                     call_expr.args[idx],
                     param_index=abs_index,
                     params=params,
+                    callee_param_types=callee_param_types,
+                    non_captured_param_limit=non_captured_param_limit,
                     lvalue_argument_ids=lvalue_ids,
                     allow_clean_callable_arg=allow_clean_callable_arg,
                     clean_callable_param_indices=clean_callable_param_indices,
@@ -591,6 +687,8 @@ def lower_ordered_call_arguments(
                     call_expr.kwargs[param.name],
                     param_index=abs_index,
                     params=params,
+                    callee_param_types=callee_param_types,
+                    non_captured_param_limit=non_captured_param_limit,
                     lvalue_argument_ids=lvalue_ids,
                     allow_clean_callable_arg=allow_clean_callable_arg,
                     clean_callable_param_indices=clean_callable_param_indices,
@@ -606,6 +704,8 @@ def lower_ordered_call_arguments(
                     call_expr.args[idx],
                     param_index=abs_index,
                     params=params,
+                    callee_param_types=callee_param_types,
+                    non_captured_param_limit=non_captured_param_limit,
                     lvalue_argument_ids=lvalue_ids,
                     allow_clean_callable_arg=allow_clean_callable_arg,
                     clean_callable_param_indices=clean_callable_param_indices,
@@ -619,6 +719,8 @@ def lower_ordered_call_arguments(
                     param.default,
                     param_index=abs_index,
                     params=params,
+                    callee_param_types=callee_param_types,
+                    non_captured_param_limit=non_captured_param_limit,
                     lvalue_argument_ids=lvalue_ids,
                     allow_clean_callable_arg=allow_clean_callable_arg,
                     clean_callable_param_indices=clean_callable_param_indices,
@@ -640,6 +742,8 @@ def lower_ordered_call_arguments(
                     completed_args[tail_idx],
                     param_index=param_offset + tail_idx,
                     params=params,
+                    callee_param_types=callee_param_types,
+                    non_captured_param_limit=non_captured_param_limit,
                     lvalue_argument_ids=lvalue_ids,
                     allow_clean_callable_arg=allow_clean_callable_arg,
                     clean_callable_param_indices=clean_callable_param_indices,

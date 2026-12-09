@@ -18,6 +18,10 @@ from cyc.hir.nodes import (
     HirUrefType,
     PrimitiveKind,
 )
+from cyc.mir.call_class_snapshots import (
+    CallClassSnapshotHost,
+    release_call_class_arg_snapshots,
+)
 from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.eh import (
     DEFAULT_EH_PERSONALITY,
@@ -663,6 +667,10 @@ class LifetimeLoweringMixin(LifetimeArrayAllocationMixin):
             )
             return var, expr.resolved_type
 
+        release_call_class_arg_snapshots(
+            cast(CallClassSnapshotHost, cast(object, self)),
+            lowered_args,
+        )
         self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
             MirInstr(
                 opcode=Opcode.NEW_OBJECT,

@@ -266,6 +266,12 @@ class FunctionParamLoweringOrchestrator:
         """
 
         host = self.host
+        borrowed_capture = id(param) in host._capture_parameter_modes.by_value_ids
+        if borrowed_capture:
+            # 按值捕获的外部 class 已由闭包环境（或外层直接调用方）持有并负责清理，
+            # 被调函数仅借用其槽位指针，避免每次调用重复拷贝或重复析构。
+            host._var_map[param.name] = param_var
+            return
         alloc_var = MirVar(
             name=f"%{param.name}_addr",
             type=_required_param_type(host, param),
@@ -278,14 +284,15 @@ class FunctionParamLoweringOrchestrator:
             MirInstr(opcode=Opcode.ALLOCA, dest=alloc_var)
         )
         host._var_map[param.name] = alloc_var
-        if not host._emit_class_assign_from_vars(param, alloc_var, [param_var]):
-            current_block.instructions.append(
-                MirInstr(
-                    opcode=Opcode.STORE,
-                    lhs=MirOperand(kind="var", value=param_var),
-                    rhs=MirOperand(kind="var", value=alloc_var),
-                )
+        # 普通按值 class 参数已在调用方实参求值点完成快照并移交所有权，直接接管。
+        param_var.mark_cleanup_resource_owned("class")
+        current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.STORE,
+                lhs=MirOperand(kind="var", value=param_var),
+                rhs=MirOperand(kind="var", value=alloc_var),
             )
+        )
         host._register_initialized_class_cleanup(param.name, cls_name)
 
     def class_param_name(self, param: HirParam) -> str | None:

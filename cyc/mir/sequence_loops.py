@@ -16,6 +16,11 @@ from cyc.hir.nodes import (
     HirVrefType,
     PrimitiveKind,
 )
+from cyc.mir.call_class_snapshots import (
+    CallClassSnapshotHost,
+    release_call_class_arg_snapshots,
+    snapshot_by_value_class_arg,
+)
 from cyc.mir.exception_context import CleanVrefInvokeMixin
 from cyc.mir.ir import MirBasicBlock, MirFunction, MirInstr, MirOperand, MirVar, Opcode
 
@@ -421,10 +426,47 @@ class SequenceLoopLoweringMixin(CleanVrefInvokeMixin):
         args: list[MirVar],
         result: MirVar,
     ) -> None:
+        snapshot_host = cast(CallClassSnapshotHost, cast(object, self))
         obj_type = cast(HirType | None, obj_var.type)
         canonical_obj_type = self._canonical_type(obj_type)
+        is_vref_receiver = isinstance(canonical_obj_type, HirVrefType)
+        snapshotted_args: list[MirVar] = []
+        for idx, arg_var in enumerate(args):
+            param_index = idx + 1
+            param_node = (
+                method.params[param_index] if param_index < len(method.params) else None
+            )
+            expected_type = (
+                param_node.type_annotation or param_node.resolved_type
+                if param_node is not None
+                else cast(HirType | None, arg_var.type)
+            )
+            snapped = snapshot_by_value_class_arg(
+                snapshot_host,
+                arg_var,
+                expected_type,
+                param=param_node,
+                is_captured_param=False,
+                is_lvalue_arg=False,
+            )
+            if is_vref_receiver and snapped is not arg_var:
+                loaded = self._current_func.new_var("seq_class_arg")  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment 通过宿主契约调用共享 lowering 能力
+                loaded.type = expected_type
+                loaded.mark_cleanup_resource_owned("class")
+                loaded.call_class_snapshot_guard = snapped.call_class_snapshot_guard
+                self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment 通过宿主契约调用共享 lowering 能力
+                    MirInstr(
+                        opcode=Opcode.LOAD,
+                        dest=loaded,
+                        lhs=MirOperand(kind="var", value=snapped),
+                    )
+                )
+                snapped = loaded
+            snapshotted_args.append(snapped)
+        args = snapshotted_args
         if isinstance(canonical_obj_type, HirVrefType):
             if self._sequence_vref_call_uses_clean_abi(method):  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment 通过宿主契约调用共享 lowering 能力
+                release_call_class_arg_snapshots(snapshot_host, args)
                 if self._emit_clean_vref_method_invoke(obj_var, method, args, result):  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment 通过宿主契约调用共享 lowering 能力
                     return
                 meta = {
