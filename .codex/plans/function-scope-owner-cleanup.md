@@ -1,8 +1,19 @@
 # 函数作用域变量与活动 owner 清理计划
 
-状态：已完成实现并合并至 `codex/goal-compiler-unwind-lifecycle`（提交 `5ae040956`、`08b01140e`、`cf6528fde` 与 `lljit eb33c24`）。用户已确认：在 `if` / `match` 分支中新建的用户变量属于函数作用域，块后可在确定赋值的前提下使用，在所属函数结束时析构。该决定不自动提升 `try` 局部、循环目标、pattern binding 或编译器临时值的生命周期。
+状态：已完成两阶段实现：
+1. 第一阶段（提交 `5ae040956`、`08b01140e`、`cf6528fde` 与 `lljit eb33c24`）：引入统一动态 cleanup 栈并实现 `if` 分支用户变量的函数作用域。
+2. 第二阶段（2026-12-09 统一函数作用域扩展）：经用户确认，将 `try`/`except`/`finally`、`for` 目标与循环体、`while` 循环体以及 `match` case 体统一升级为 Python 3 风格函数作用域：
+   - **A1（`try`/`except`/`finally`）**：无论正常退出还是异常被同函数 `except`/`finally` 接管，用户变量均不提前析构，存活至覆写或函数退出；编译器临时值仍按需清理，异常离开函数（含 `main_uncaught`）时逆序排空全部活跃对象。
+   - **A2（`for`/`while`/`match` 统一边界）**：仅 `except E as e:` 的异常绑定 `e` 与 `match` 模式绑定保持子作用域；其余普通用户变量与 `for` 循环目标均绑定到函数作用域。
+   - **A3（循环确定赋值）**：不做静态循环次数推断，普通 `for`/`while` 仍按可能执行 0 次处理，循环后禁止直接读取仅在循环内首次赋值的变量，允许重新赋值。
 
-## 2026-12-09 完成记录
+## 2026-12-09 第二阶段完成记录
+
+- **HIR 作用域与语义校验**：`HirScope` 增加 `is_lexical_subscope` / `binding_scope()` / `lookup_in_function_scope()`；移除 `for` 独立 `loop_scope`，补齐 `for` 目标重定义已有变量时的 `const`/`cref`/可赋值性检查，并在 `for` 退出后撤销被覆盖目标的析构本地构造/self-ref 特权；`except` 与 `match` 仅将 `as_name` 和模式绑定留在子作用域，并修复无注解合流预声明变量的类型回填。
+- **MIR 动态清理与异常边界**：扩大 `dynamic_cleanup.py` 扫描覆盖 `try`/`except`/`finally`/`for`/`while`/`match`；`_leave_scope()`、循环 `break`/`continue` 与同函数 `try` 异常传播仅清理 `%` 前缀编译器临时值；未匹配异常与 `finally` 外传及 `main_uncaught` 在离开函数时排空全部活跃对象；`return` 执行函数退出清理期间屏蔽已结束的 `catch_cleanup_landing` 和内部 `try` 区域，消除重复 `cy_end_catch` 隐患；`range` 循环分离计数槽与用户目标槽，循环内首次声明与 `for` 目标覆写前主动销毁旧动态槽位；合流预声明局部变量统一在函数入口分配并登记未初始化清理元数据。
+- **测试与文档**：更新受旧块级作用域契约影响的集成测试、`test_codegen_eh.py` 与 `destructor_policy_guard` 探针，新增 `tests/integration/test_function_scope_integration.py` 覆盖 LLJIT/native `-O0`/`-O2`，并同步更新 `.codex/design/grammar.md` 与 `.codex/design/compiler-pipeline.md`。
+
+## 2026-12-09 第一阶段完成记录
 
 - 引入统一动态 cleanup 栈（含 LLJIT 运行时符号导出），覆盖分支变量、短路临时值、循环临时值、动态槽重激活、作用域水位标记与所有权转移。
 - 验证：包含 `test_branch_fallthrough_lifetime_integration.py`、`test_boolean_short_circuit_temporary_integration.py`、`test_dynamic_scope_cleanup_integration.py`、`test_loop_temporary_lifetime_integration.py` 在内的 8 组基线集成测试共 `140 passed, 14 subtests passed`；全量 unit 与 `lljit/tests` 通过。

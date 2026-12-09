@@ -449,9 +449,11 @@ def main() -> int64:
 - 改 operator lowering：看 `MirLowerer._lower_expr()` 和 `_primitive_binop_target()`。
 - 改 LLVM ABI/type mapping：看 `LLVMCodeGen._llvm_type_name()`、`_llvm_type()`、support `basic_types.hpp`。
 
-函数退出时的 cleanup 发射属于当前控制流路径，不得清空其他分支仍需使用的词法 cleanup 栈；已发射范围记录在后继基本块，以防离开作用域时重复清理。入口函数在局部清理后执行模块 finalizer 时，其正常和异常路径均不得再次清理这些局部值。
+函数退出时的 cleanup 发射属于当前控制流路径，不得清空其他分支仍需使用的词法 cleanup 栈；已发射范围记录在后继基本块，以防离开作用域时重复清理。入口函数在局部清理后执行模块 finalizer 时，其正常和异常路径均不得再次清理这些局部值。函数退出清理在所有 active `finally` 与 `end_catch` 完成后执行，期间会屏蔽已结束的 `catch_cleanup_landing` 与函数内 `try` 区域（仅保留 `main_uncaught`），避免退出析构抛异常时重复调用 `cy_end_catch` 或误入本函数处理器。
 
-`while` 条件求值产生的 scoped temporary 属于外围词法作用域；循环体的 break/continue 清理边界应在条件 lowering 后记录，既不能提前销毁条件临时值，也不能跳过循环体自己的局部资源。
+控制流块（`if`/`match`/`for`/`while`/`try`/`except`/`finally`）的用户变量统一归属函数作用域：HIR 通过 `HirScope.is_lexical_subscope` / `binding_scope()` 将仅限局部的 `except ... as e` 与 `match` 模式绑定隔离在子作用域，普通用户变量声明、`for` 循环目标及合流预声明均绑定至函数作用域；MIR 的 `_leave_scope()`、循环 `break`/`continue` 清理与同函数 `try` 异常传播仅清理 `%` 前缀编译器临时值，用户变量则由统一动态 cleanup stack 在重定义、循环覆写与函数退出（含未捕获异常离开函数与 `main_uncaught`）时按真实构造逆序销毁。
+
+`while` 条件求值产生的 scoped temporary 属于外围词法作用域；循环体的 break/continue 清理边界应在条件 lowering 后记录，既不能提前销毁条件临时值，也不能跳过循环体自己的临时资源。`range` 循环将内部递增计数槽与用户目标变量槽分离，保证 0 次迭代不覆写外层同名变量且正常结束时保留最后一个产出值。
 
 直接构造的 class 局部槽应携带构造表达式已解析的实际类型，继承约束不能替代具体对象布局；class 返回值物化后须保留 MIR 函数返回类型，供后续所有权与 ABI 阶段消费。
 
