@@ -372,10 +372,10 @@ def test_hash_query_cleanup_may_catch_destructor_internal_exception(
 
 @pytest.mark.parametrize("optimization", (0, 2))
 @pytest.mark.parametrize("backend", ("jit", "native"))
-def test_hash_query_double_unwind_terminates(
+def test_hash_query_double_unwind_reports_unraisable_and_preserves_outer_exception(
     tmp_path: Path, optimization: int, backend: str
 ) -> None:
-    """活动查询异常期间析构再抛不能进入外围处理器。"""
+    """活动查询异常期间析构再抛按 Python unraisable 报告到 stderr，并继续传播原异常。"""
     source = tmp_path / "main.cy"
     _ = source.write_text(
         textwrap.dedent(
@@ -419,7 +419,11 @@ def test_hash_query_double_unwind_terminates(
         if backend == "jit"
         else _run_native(source, optimization, tmp_path)
     )
-    assert result.returncode == -signal.SIGABRT, result.stderr
+    assert result.returncode == 30, result.stderr
+    assert (
+        result.stderr
+        == "Exception ignored in: Bomb.__del__\nRuntimeError: destructor\n"
+    )
 
 
 _TRACE_IR = """\
@@ -578,15 +582,19 @@ def _run_traced_program(
 )
 @pytest.mark.parametrize("optimization", (0, 2))
 @pytest.mark.parametrize("backend", ("jit", "native"))
-def test_hash_query_double_unwind_terminates_before_remaining_cleanup(
+def test_hash_query_double_unwind_reports_unraisable_and_runs_remaining_cleanup(
     tmp_path: Path, optimization: int, backend: str
 ) -> None:
-    """活动异常中的析构异常必须执行 terminate，而非后续析构或外围 handler。"""
+    """活动异常中的析构异常必须向 stderr 报告 unraisable，继续执行剩余清理并保留原异常。"""
     result = _run_traced_program(
         tmp_path, _TRACE_PROGRAM.replace("FAILURE", "True"), backend, optimization
     )
-    assert result.stdout == "125", (result.returncode, result.stderr)
-    assert result.returncode == -signal.SIGABRT, result.stderr
+    assert result.stdout == "1236", (result.returncode, result.stderr)
+    assert result.returncode == 30, result.stderr
+    assert (
+        result.stderr
+        == "Exception ignored in: Bomb.__del__\nRuntimeError: destructor\n"
+    )
 
 
 @pytest.mark.skipif(
@@ -595,9 +603,14 @@ def test_hash_query_double_unwind_terminates_before_remaining_cleanup(
 @pytest.mark.parametrize("optimization", (0, 2))
 @pytest.mark.parametrize("backend", ("jit", "native"))
 @pytest.mark.parametrize(
-    ("source_text", "expected_output", "expected_returncode"),
+    ("source_text", "expected_output", "expected_returncode", "expected_stderr"),
     (
-        (_TRACE_PROGRAM.replace("FAILURE", "False"), "234", 100),
+        (
+            _TRACE_PROGRAM.replace("FAILURE", "False"),
+            "23",
+            19,
+            "Exception ignored in: Bomb.__del__\nRuntimeError: destructor\n",
+        ),
         (
             (
                 "from trace import mark, terminate\ndef main() -> int64:\n"
@@ -605,6 +618,7 @@ def test_hash_query_double_unwind_terminates_before_remaining_cleanup(
             ),
             "125",
             -signal.SIGABRT,
+            "",
         ),
         (
             (
@@ -613,6 +627,7 @@ def test_hash_query_double_unwind_terminates_before_remaining_cleanup(
             ),
             "",
             -signal.SIGABRT,
+            "",
         ),
     ),
 )
@@ -623,11 +638,13 @@ def test_hash_query_terminate_event_controls(
     source_text: str,
     expected_output: str,
     expected_returncode: int,
+    expected_stderr: str,
 ) -> None:
-    """确认首个析构异常、终止 handler 与提前 abort 可区分。"""
+    """确认正常退出时的 unraisable 析构报告、显式 terminate 与提前 abort 可区分。"""
     result = _run_traced_program(tmp_path, source_text, backend, optimization)
     assert result.stdout == expected_output, result.stderr
     assert result.returncode == expected_returncode, result.stderr
+    assert result.stderr == expected_stderr
 
 
 @pytest.mark.parametrize("optimization", (0, 2))

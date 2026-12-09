@@ -36,11 +36,11 @@ def execute_linked_main_value(ir: str) -> int:
 
 
 def _slice_cleanup_function(ir: str) -> str:
-    """提取 main 实际调用的切片异常清理函数。"""
+    """提取切片替换的清理 IR；无独立异常包装函数时直接检查 main。"""
     main_ir = ir_function(ir, "main")
-    match = re.search(r'invoke void @"(__cy_slice_[^"]+)"', main_ir)
+    match = re.search(r'(?:call|invoke) void @"(__cy_slice_[^"]+)"', main_ir)
     if match is None:
-        raise AssertionError("missing slice cleanup invocation")
+        return main_ir
     return ir_function(ir, match.group(1))
 
 
@@ -4905,7 +4905,8 @@ class RefModelIntegrationTests(unittest.TestCase):
         main_ir = ir_function(ir, "main")
         self.assertNotIn("__cy_legacy_exc_state", main_ir)
         self.assertNotIn("__cy_legacy_callable_clean_adapter_", ir)
-        self.assertIn("__cy_container_owner_dtor_", main_ir)
+        self.assertIn("__cy_dict_dtor_", main_ir)
+        self.assertIn("__cy_callable_clean_dtor_", main_ir)
         self.assertIn("dict_cleanup", ir)
         self.assertIn("callable_free_env", ir)
         linked = link_support_into_module(ir)

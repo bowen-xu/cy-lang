@@ -20,16 +20,19 @@ def _run_lljit_and_native(
     *,
     name: str,
     expected: int,
+    expected_stderr: str = "",
     check_native: bool = False,
 ) -> None:
-    """在 LLJIT（O0/O2）与可选原生可执行文件（O0/O2）下验证返回值。"""
+    """在 LLJIT（O0/O2）与可选原生可执行文件（O0/O2）下验证返回值与 stderr。"""
 
     _, ir = compile_source(source)
     for opt_level in (0, 2):
         result = run_linked_main_result_isolated(
             ir, module_name=f"{name}_o{opt_level}", opt_level=opt_level
         )
-        test.assertFalse(result.stderr, f"LLJIT O{opt_level}: {result.stderr}")
+        test.assertEqual(
+            result.stderr, expected_stderr, f"LLJIT O{opt_level}: {result.stderr}"
+        )
         test.assertEqual(
             result.returncode,
             expected,
@@ -70,7 +73,9 @@ def _run_lljit_and_native(
                 capture_output=True,
                 text=True,
             )
-            test.assertFalse(proc.stderr, f"native O{opt_level} stderr: {proc.stderr}")
+            test.assertEqual(
+                proc.stderr, expected_stderr, f"native O{opt_level} stderr: {proc.stderr}"
+            )
             test.assertEqual(
                 proc.returncode,
                 expected,
@@ -158,22 +163,23 @@ class Holder:
         self.second = Item(2)
 
 def exercise_no_retry():
-    global arm
+    global arm, destroyed_sum
     holder = Holder()
     arm = True
     try:
         holder.second = Item(5)
     except ValueError:
-        pass
+        destroyed_sum = 999
 
 def exercise_with_retry():
-    global arm
+    global arm, destroyed_sum
     holder = Holder()
     arm = True
     try:
         holder.second = Item(5)
     except ValueError:
-        holder.second = Item(7)
+        destroyed_sum = 999
+    holder.second = Item(7)
 
 def main() -> int64:
     global old_dtor_calls, destroyed_sum
@@ -183,9 +189,9 @@ def main() -> int64:
     destroyed_sum = 0
     exercise_with_retry()
     second_phase = old_dtor_calls * 100 + destroyed_sum
-    # first_phase: old_dtor_calls=1, destroyed_sum=2+1=3 -> 103
-    # second_phase: old_dtor_calls=1, destroyed_sum=2+7+1=10 -> 110
-    if first_phase == 103 and second_phase == 110:
+    # first_phase: old_dtor_calls=1, destroyed_sum=2+5+1=8 -> 108
+    # second_phase: old_dtor_calls=1, destroyed_sum=2+5+7+1=15 -> 115
+    if first_phase == 108 and second_phase == 115:
         return 42
     return 1
 """
@@ -194,6 +200,9 @@ def main() -> int64:
             source,
             name="local_field_old_dtor_and_retry",
             expected=42,
+            expected_stderr=(
+                "Exception ignored in: Item.__del__\nValueError: old_field_dtor\n" * 2
+            ),
             check_native=True,
         )
 
@@ -332,7 +341,7 @@ def exercise_dynamic_ctor_fail(take_branch: bool):
             pass
 
 def exercise_old_dtor_throw_and_retry():
-    global fail_ctor, fail_dtor
+    global fail_ctor, fail_dtor, destroyed_sum
     fail_ctor = False
     item = Item(9)
     r: ref[Item] = ref(item)
@@ -340,8 +349,9 @@ def exercise_old_dtor_throw_and_retry():
     try:
         r() = Item(11)
     except ValueError:
-        fail_dtor = False
-        r() = Item(12)
+        destroyed_sum = 999
+    fail_dtor = False
+    r() = Item(12)
 
 def main() -> int64:
     global destroyed_sum
@@ -353,8 +363,8 @@ def main() -> int64:
     destroyed_sum = 0
     exercise_old_dtor_throw_and_retry()
     c = destroyed_sum
-    # a == 5 (40 skipped), b == 6 (40 skipped), c == 9 + 12 = 21, dtor_throws == 1
-    if a == 5 and b == 6 and c == 21 and dtor_throws == 1:
+    # a == 5 (40 skipped), b == 6 (40 skipped), c == 9 + 11 + 12 = 32, dtor_throws == 1
+    if a == 5 and b == 6 and c == 32 and dtor_throws == 1:
         return 77
     return 1
 """
@@ -363,6 +373,9 @@ def main() -> int64:
             source,
             name="ref_local_static_and_dynamic",
             expected=77,
+            expected_stderr=(
+                "Exception ignored in: Item.__del__\nValueError: dtor\n"
+            ),
             check_native=True,
         )
 

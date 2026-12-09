@@ -1,4 +1,4 @@
-"""验证动态类型 owned result 析构异常时的外围作用域清理。"""
+"""验证动态类型 owned result 析构抛异常时按 Python unraisable 语义吞并并完成外围作用域清理。"""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from tests.integration.ref_model_helpers import compile_source
 
 
 class OwnedVrefCleanupUnwindIntegrationTests(unittest.TestCase):
-    """动态析构失败仍须清理前序 owner 并传播异常。"""
+    """动态析构失败向 stderr 报告 unraisable，仍须按 LIFO 清理前序 owner 并保留正常返回值。"""
 
     def test_destructor_exception_cleans_previous_dynamic_owner(self) -> None:
         _, ir = compile_source("""
@@ -49,16 +49,18 @@ class OwnedVrefCleanupUnwindIntegrationTests(unittest.TestCase):
                 try:
                     exercise()
                 except ValueError:
-                    return destroyed
-                return 0
+                    return 99
+                return destroyed
         """)
         result = run_linked_main_result_isolated(
             ir, module_name="owned_vref_multiple_cleanup"
         )
-        self.assertFalse(result.stderr, result.stderr)
+        self.assertEqual(
+            result.stderr, "Exception ignored in: Last.__del__\nValueError: drop\n"
+        )
         self.assertEqual(result.returncode, 21)
 
-    def test_destructor_exception_reaches_enclosing_local_handler(self) -> None:
+    def test_destructor_exception_does_not_enter_enclosing_local_handler(self) -> None:
         _, ir = compile_source("""
             destroyed: int64 = 0
             class Speaker:
@@ -77,20 +79,27 @@ class OwnedVrefCleanupUnwindIntegrationTests(unittest.TestCase):
                     raise ValueError("drop")
                 def speak(self) -> int64:
                     return 42
-            def main() -> int64:
+            def exercise() -> int64:
                 try:
                     guard = Guard()
                     t: type[Speaker] = Dog
                     item = vref[Speaker](t())
                     result = item.speak()
+                    return result
                 except ValueError:
+                    return 99
+            def main() -> int64:
+                value = exercise()
+                if value == 42:
                     return 10 + destroyed
-                return 0
+                return value
         """)
         result = run_linked_main_result_isolated(
             ir, module_name="owned_vref_local_catch"
         )
-        self.assertFalse(result.stderr, result.stderr)
+        self.assertEqual(
+            result.stderr, "Exception ignored in: Dog.__del__\nValueError: drop\n"
+        )
         self.assertEqual(result.returncode, 11)
 
     def test_destructor_exception_unwinds_earlier_locals(self) -> None:
@@ -121,14 +130,17 @@ class OwnedVrefCleanupUnwindIntegrationTests(unittest.TestCase):
                 return item.speak()
             def main() -> int64:
                 try:
-                    exercise()
+                    value = exercise()
+                    if value == 42:
+                        return 100 + destroyed
+                    return value
                 except ValueError:
-                    return 100 + destroyed
-                return 0
+                    return 99
         """
+        expected_stderr = "Exception ignored in: Dog.__del__\nValueError: drop\n"
         _, ir = compile_source(source)
         result = run_linked_main_result_isolated(ir, module_name="owned_vref_unwind")
-        self.assertFalse(result.stderr, result.stderr)
+        self.assertEqual(result.stderr, expected_stderr)
         self.assertEqual(result.returncode, 121)
         if not check_in_process_linker_capabilities().available:
             self.skipTest("需要进程内链接器构建原生可执行文件")
@@ -158,4 +170,5 @@ class OwnedVrefCleanupUnwindIntegrationTests(unittest.TestCase):
             result = subprocess.run(
                 [str(executable)], capture_output=True, text=True, check=False
             )
+            self.assertEqual(result.stderr, expected_stderr)
             self.assertEqual(result.returncode, 121, result.stderr)

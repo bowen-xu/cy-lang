@@ -1,4 +1,4 @@
-"""验证析构抛异常后的当前函数 catch 和剩余 cleanup。"""
+"""验证析构抛异常时按 Python unraisable 语义吞并并向 stderr 报告，且继续完成其余 cleanup。"""
 
 from __future__ import annotations
 
@@ -9,9 +9,9 @@ from tests.integration.ref_model_helpers import compile_source
 
 
 class DestructorLocalCatchIntegrationTests(unittest.TestCase):
-    """退出作用域时析构抛出的异常应交给仍活动的 catch。"""
+    """退出作用域时析构抛出的异常不会传播给外层 catch，也不中断清理或返回值。"""
 
-    def test_destructor_exception_reaches_local_catch_without_repeated_cleanup(
+    def test_destructor_exception_does_not_reach_local_catch_and_runs_once(
         self,
     ) -> None:
         _, ir = compile_source(
@@ -33,17 +33,22 @@ class DestructorLocalCatchIntegrationTests(unittest.TestCase):
                 try:
                     trigger()
                 except ValueError:
-                    return calls
-                return 99
+                    return 99
+                return calls
             """
         )
         result = run_linked_main_result_isolated(
             ir, module_name="destructor_local_catch"
         )
-        self.assertFalse(result.stderr, result.stderr)
+        self.assertEqual(
+            result.stderr,
+            "Exception ignored in: Thrower.__del__\nValueError: expected\n",
+        )
         self.assertEqual(result.returncode, 1)
 
-    def test_exception_from_destructor_in_catch_reaches_outer_catch(self) -> None:
+    def test_exception_from_destructor_in_catch_does_not_reach_outer_catch(
+        self,
+    ) -> None:
         _, ir = compile_source(
             """
             destroyed: int64 = 0
@@ -72,17 +77,20 @@ class DestructorLocalCatchIntegrationTests(unittest.TestCase):
                 try:
                     handle_inner()
                 except RuntimeError:
-                    return destroyed
-                return 99
+                    return 99
+                return destroyed
             """
         )
         result = run_linked_main_result_isolated(
             ir, module_name="destructor_nested_catch"
         )
-        self.assertFalse(result.stderr, result.stderr)
+        self.assertEqual(
+            result.stderr,
+            "Exception ignored in: Thrower.__del__\nRuntimeError: replacement\n",
+        )
         self.assertEqual(result.returncode, 1)
 
-    def test_prior_local_is_cleaned_before_exception_reaches_local_catch(self) -> None:
+    def test_prior_local_is_cleaned_after_unraisable_destructor_exception(self) -> None:
         _, ir = compile_source(
             """
             destroyed: int64 = 0
@@ -108,17 +116,22 @@ class DestructorLocalCatchIntegrationTests(unittest.TestCase):
                 try:
                     trigger()
                 except ValueError:
-                    return destroyed
-                return 99
+                    return 99
+                return destroyed
             """
         )
         result = run_linked_main_result_isolated(
             ir, module_name="destructor_remaining_catch"
         )
-        self.assertFalse(result.stderr, result.stderr)
+        self.assertEqual(
+            result.stderr,
+            "Exception ignored in: Thrower.__del__\nValueError: expected\n",
+        )
         self.assertEqual(result.returncode, 1)
 
-    def test_destructor_in_nested_block_cleans_enclosing_try_locals(self) -> None:
+    def test_destructor_in_nested_block_cleans_enclosing_try_locals_normally(
+        self,
+    ) -> None:
         _, ir = compile_source(
             """
             destroyed: int64 = 0
@@ -143,23 +156,30 @@ class DestructorLocalCatchIntegrationTests(unittest.TestCase):
                         value = Thrower()
                 except ValueError:
                     return 77
-                return 99
+                return 42
 
             def main() -> int64:
                 try:
-                    return run(True)
+                    code = run(True)
+                    if code == 42:
+                        return destroyed
+                    return code
                 except ValueError:
-                    return destroyed
-                return 88
+                    return 88
             """
         )
         result = run_linked_main_result_isolated(
             ir, module_name="destructor_nested_scope"
         )
-        self.assertFalse(result.stderr, result.stderr)
+        self.assertEqual(
+            result.stderr,
+            "Exception ignored in: Thrower.__del__\nValueError: expected\n",
+        )
         self.assertEqual(result.returncode, 1)
 
-    def test_exception_cleanup_stops_at_the_catching_region(self) -> None:
+    def test_unraisable_destructor_preserves_normal_return_and_cleans_all_guards(
+        self,
+    ) -> None:
         _, ir = compile_source(
             """
             destroyed: int64 = 0
@@ -188,10 +208,12 @@ class DestructorLocalCatchIntegrationTests(unittest.TestCase):
             def run(flag: bool) -> int64:
                 outside = Guard()
                 try:
-                    return inner(flag)
+                    code = inner(flag)
+                    if code == 99:
+                        return destroyed
+                    return 77
                 except ValueError:
-                    return destroyed
-                return 88
+                    return 88
 
             def main() -> int64:
                 before_return = run(True)
@@ -201,10 +223,13 @@ class DestructorLocalCatchIntegrationTests(unittest.TestCase):
         result = run_linked_main_result_isolated(
             ir, module_name="destructor_region_boundary"
         )
-        self.assertFalse(result.stderr, result.stderr)
+        self.assertEqual(
+            result.stderr,
+            "Exception ignored in: Thrower.__del__\nValueError: expected\n",
+        )
         self.assertEqual(result.returncode, 23)
 
-    def test_destructor_exception_cancels_return_without_destroying_outer_local(
+    def test_destructor_exception_does_not_cancel_return_and_cleans_outer_local(
         self,
     ) -> None:
         _, ir = compile_source(
@@ -228,25 +253,32 @@ class DestructorLocalCatchIntegrationTests(unittest.TestCase):
                 outside = Guard()
                 try:
                     value = Thrower()
-                    return 99
+                    return 42
                 except ValueError:
                     return 77
 
             def main() -> int64:
                 try:
-                    return run()
+                    code = run()
+                    if code == 42:
+                        return destroyed
+                    return code
                 except ValueError:
-                    return destroyed
-                return 88
+                    return 88
             """
         )
         result = run_linked_main_result_isolated(
             ir, module_name="destructor_cancel_return"
         )
-        self.assertFalse(result.stderr, result.stderr)
+        self.assertEqual(
+            result.stderr,
+            "Exception ignored in: Thrower.__del__\nValueError: expected\n",
+        )
         self.assertEqual(result.returncode, 1)
 
-    def test_return_cleanup_outside_try_does_not_enter_inner_catch(self) -> None:
+    def test_return_cleanup_outside_try_preserves_return_and_reports_unraisable(
+        self,
+    ) -> None:
         _, ir = compile_source(
             """
             calls: int64 = 0
@@ -267,19 +299,22 @@ class DestructorLocalCatchIntegrationTests(unittest.TestCase):
                 outside = Thrower()
                 try:
                     may_throw(flag)
-                    return 99
+                    return 40
                 except ValueError:
                     return 7
 
             def main() -> int64:
                 try:
-                    return run(False)
+                    return run(False) + calls
                 except ValueError:
-                    return 40 + calls
+                    return 99
             """
         )
         result = run_linked_main_result_isolated(
             ir, module_name="destructor_outside_try"
         )
-        self.assertFalse(result.stderr, result.stderr)
+        self.assertEqual(
+            result.stderr,
+            "Exception ignored in: Thrower.__del__\nValueError: expected\n",
+        )
         self.assertEqual(result.returncode, 41)

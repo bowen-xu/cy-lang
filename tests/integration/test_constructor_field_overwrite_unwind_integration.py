@@ -20,10 +20,12 @@ def _write(path: Path, source: str) -> None:
     _ = path.write_text(textwrap.dedent(source).lstrip(), encoding="utf-8")
 
 
-def _assert_local(source: str, name: str, expected: int) -> None:
+def _assert_local(
+    source: str, name: str, expected: int, *, expected_stderr: str = ""
+) -> None:
     _, ir = compile_source(source)
     result = run_linked_main_result_isolated(ir, module_name=name)
-    assert not result.stderr, result.stderr
+    assert result.stderr == expected_stderr, result.stderr
     assert result.returncode == expected
     if not check_in_process_linker_capabilities().available:
         return
@@ -51,6 +53,7 @@ def _assert_local(source: str, name: str, expected: int) -> None:
         run = subprocess.run(
             [str(executable)], capture_output=True, text=True, check=False
         )
+        assert run.stderr == expected_stderr, run.stderr
         assert run.returncode == expected, run.stderr
 
 
@@ -74,15 +77,23 @@ def test_throwing_old_destructor_cleans_other_fields_once() -> None:
                 self.previous = Item(2)
                 self.item = Item(1)
                 self.item = Item(3)
-        def main() -> int64:
+        def work() -> int64:
             try:
                 holder = Holder()
             except ValueError:
-                return trace
-            return 99
+                return 99
+            return 0
+        def main() -> int64:
+            code = work()
+            if code != 0:
+                return code
+            return trace
     """,
         "ctor_field_old_destructor",
-        12,
+        132,
+        expected_stderr=(
+            "Exception ignored in: Item.__del__\nValueError: old field\n"
+        ),
     )
 
 
@@ -146,6 +157,7 @@ def test_constructor_arguments_observe_old_field_before_replacement() -> None:
 
 
 def test_split_object_throwing_old_destructor() -> None:
+    expected_stderr = "Exception ignored in: Item.__del__\nValueError: old field\n"
     with tempfile.TemporaryDirectory() as temporary:
         directory = Path(temporary)
         _write(
@@ -174,15 +186,15 @@ def test_split_object_throwing_old_destructor() -> None:
                 try:
                     holder = Holder()
                 except ValueError:
-                    return 42
-                return 9
+                    return 9
+                return 42
         """,
         )
         ir = compile_file(
             str(entry), search_paths=[str(directory), str(_ROOT)], compiled={}
         )
         result = run_linked_main_result_isolated(ir, module_name="ctor_field_split")
-        assert not result.stderr, result.stderr
+        assert result.stderr == expected_stderr, result.stderr
         assert result.returncode == 42
         if not check_in_process_linker_capabilities().available:
             return
@@ -207,11 +219,15 @@ def test_split_object_throwing_old_destructor() -> None:
         run = subprocess.run(
             [str(executable)], capture_output=True, text=True, check=False
         )
+        assert run.stderr == expected_stderr, run.stderr
         assert run.returncode == 42, run.stderr
 
 
 def test_branch_initialized_field_uses_runtime_flag() -> None:
-    for branch, expected in (("True", 1), ("False", 23)):
+    for branch, expected, expected_stderr in (
+        ("True", 13, "Exception ignored in: Item.__del__\nValueError: old field\n"),
+        ("False", 23, ""),
+    ):
         source = f"""
             trace: int64 = 0
             class Item:
@@ -237,10 +253,15 @@ def test_branch_initialized_field_uses_runtime_flag() -> None:
                 try:
                     work()
                 except ValueError:
-                    return trace
+                    return 99
                 return trace
         """
-        _assert_local(source, f"ctor_field_conditional_{branch}", expected)
+        _assert_local(
+            source,
+            f"ctor_field_conditional_{branch}",
+            expected,
+            expected_stderr=expected_stderr,
+        )
 
 
 def test_nested_destructor_failure_cleans_sibling_field() -> None:
@@ -269,15 +290,25 @@ def test_nested_destructor_failure_cleans_sibling_field() -> None:
                 self.previous = Item(2)
                 self.item = Item(1)
                 self.item = Item(3)
-        def main() -> int64:
+        def work() -> int64:
             try:
                 holder = Holder()
             except ValueError:
-                return trace % 97
-            return 99
+                return 99
+            return 0
+        def main() -> int64:
+            code = work()
+            if code != 0:
+                return code
+            if trace == 143424:
+                return 42
+            return trace % 97
     """,
         "ctor_nested_field_throw",
-        66,
+        42,
+        expected_stderr=(
+            "Exception ignored in: Leaf.__del__\nValueError: old leaf\n"
+        ),
     )
 
 
@@ -367,7 +398,10 @@ def test_caught_old_destructor_failure_can_reinitialize_field() -> None:
             return trace
     """,
         "ctor_catch_reinitialize",
-        13,
+        12,
+        expected_stderr=(
+            "Exception ignored in: Item.__del__\nValueError: old field\n"
+        ),
     )
 
 

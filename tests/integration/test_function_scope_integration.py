@@ -25,6 +25,8 @@ def _run_jit_and_native(
     source: str,
     name: str,
     expected: int,
+    *,
+    expected_stderr: str | None = None,
 ) -> None:
     """在 LLJIT 与原生后端的 ``-O0``/``-O2`` 下统一验证返回码。"""
 
@@ -48,6 +50,8 @@ def _run_jit_and_native(
                     opt_level=opt_level,
                 )
                 test_case.assertEqual(result.returncode, expected, result.stderr)
+                if expected_stderr is not None:
+                    test_case.assertEqual(result.stderr, expected_stderr)
 
         if not check_in_process_linker_capabilities().available:
             return
@@ -83,6 +87,8 @@ def _run_jit_and_native(
                     check=False,
                 )
                 test_case.assertEqual(run.returncode, expected, run.stderr)
+                if expected_stderr is not None:
+                    test_case.assertEqual(run.stderr, expected_stderr)
 
 
 class FunctionScopeIntegrationTests(unittest.TestCase):
@@ -245,7 +251,7 @@ class FunctionScopeIntegrationTests(unittest.TestCase):
     def test_except_return_with_throwing_try_local_destructor_propagates_cleanly(
         self,
     ) -> None:
-        """except 中 return 触发 try 存活对象的析构抛异常时，不重复结束 catch 且正确传播至调用方。"""
+        """except 中 return 触发 try 存活对象的析构抛异常时，按 Python unraisable 报告到 stderr 并保留返回值。"""
 
         source = """
             class ThrowOnDel:
@@ -262,19 +268,28 @@ class FunctionScopeIntegrationTests(unittest.TestCase):
                 except RuntimeError:
                     return 11
                 except ValueError:
-                    return 9
+                    return 42
                 return 0
 
             def main() -> int64:
                 try:
                     return inner()
                 except RuntimeError:
-                    return 42
+                    return 99
                 except ValueError:
                     return 13
                 return 1
         """
-        _run_jit_and_native(self, source, "except_return_throwing_dtor", 42)
+        _run_jit_and_native(
+            self,
+            source,
+            "except_return_throwing_dtor",
+            42,
+            expected_stderr=(
+                "Exception ignored in: ThrowOnDel.__del__\n"
+                "RuntimeError: from_dtor\n"
+            ),
+        )
 
     def test_for_range_target_and_body_vars_live_in_function_scope(self) -> None:
         """for range 的循环目标与循环体用户变量归属函数作用域，0 次迭代不覆写外层变量。"""

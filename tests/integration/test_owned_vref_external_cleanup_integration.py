@@ -85,12 +85,12 @@ def exercise() -> int64:
     return item.speak()
 def main() -> int64:
     try:
-        exercise()
-    except ValueError:
-        if value() == 921:
+        code = exercise()
+        if code == 42 and value() == 921:
             return 42
         return value()
-    return 0
+    except ValueError:
+        return 99
 """
 
 
@@ -99,14 +99,32 @@ class OwnedVrefExternalCleanupTests(unittest.TestCase):
 
     def test_external_class_field_cleanup(self) -> None:
         cases = (
-            ("normal", _DEPENDENCY, _ENTRY, 11),
-            ("throw", _THROW_DEPENDENCY, _THROW_ENTRY, 42),
+            ("normal", _DEPENDENCY, _ENTRY, 11, ""),
+            (
+                "throw",
+                _THROW_DEPENDENCY,
+                _THROW_ENTRY,
+                42,
+                "Exception ignored in: Child.__del__\nValueError: child\n",
+            ),
         )
-        for name, dependency, source, expected in cases:
+        for name, dependency, source, expected, expected_stderr in cases:
             with self.subTest(case=name):
-                self._check_case(dependency, source, expected)
+                self._check_case(
+                    dependency,
+                    source,
+                    expected,
+                    expected_stderr=expected_stderr,
+                )
 
-    def _check_case(self, dependency: str, source: str, expected: int) -> None:
+    def _check_case(
+        self,
+        dependency: str,
+        source: str,
+        expected: int,
+        *,
+        expected_stderr: str = "",
+    ) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp)
             _ = (directory / "dep.cy").write_text(
@@ -118,7 +136,7 @@ class OwnedVrefExternalCleanupTests(unittest.TestCase):
             result = run_linked_main_result_isolated(
                 ir, module_name="external_vref_drop"
             )
-            self.assertFalse(result.stderr, result.stderr)
+            self.assertEqual(result.stderr, expected_stderr)
             self.assertEqual(result.returncode, expected)
             if not check_in_process_linker_capabilities().available:
                 self.skipTest("本环境不支持 native object linker")
@@ -143,4 +161,5 @@ class OwnedVrefExternalCleanupTests(unittest.TestCase):
             native = subprocess.run(
                 [str(executable)], capture_output=True, text=True, check=False
             )
+            self.assertEqual(native.stderr, expected_stderr)
             self.assertEqual(native.returncode, expected, native.stderr)

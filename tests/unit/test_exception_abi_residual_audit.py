@@ -1008,16 +1008,9 @@ class ExceptionAbiResidualAuditTests(unittest.TestCase):
             path.write_text(
                 textwrap.dedent(
                     """
-                    def helper() -> int64:
-                        return helper()
-
-                    class Item:
-                        def __del__(self):
-                            helper()
-
                     def main() -> int64:
-                        item = Item()
-                        return 0
+                        x: int64 = "bad"
+                        return x
                     """
                 ).lstrip(),
                 encoding="utf-8",
@@ -1039,7 +1032,7 @@ class ExceptionAbiResidualAuditTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("Cy source exception ABI summary:", result.stdout)
         self.assertIn("error_files=1", result.stdout)
-        self.assertIn("__del__ cannot call exception-propagating function helper", result.stdout)
+        self.assertIn("Type error", result.stdout)
         self.assertNotIn("Traceback", result.stdout)
         self.assertNotIn("Traceback", result.stderr)
 

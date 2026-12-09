@@ -68,8 +68,8 @@ class ClassOverwriteUnwindIntegrationTests(unittest.TestCase):
                 try:
                     value = Outer()
                 except ValueError:
-                    return destroyed
-                return 99
+                    return 99
+                return destroyed
 
             def main() -> int64:
                 before_scope_exit = exercise()
@@ -79,10 +79,14 @@ class ClassOverwriteUnwindIntegrationTests(unittest.TestCase):
         result = run_linked_main_result_isolated(
             ir, module_name="class_field_overwrite_unwind"
         )
-        self.assertFalse(result.stderr, result.stderr)
-        # In-place redefinition destroys old Outer before replacement runs and skips the
-        # uninitialized slot on scope exit, so both Inner fields are cleaned once (22).
-        self.assertEqual(result.returncode, 22)
+        self.assertEqual(
+            result.stderr,
+            "Exception ignored in: Failing.__del__\nValueError: field\n",
+        )
+        # In-place redefinition destroys old Outer (reporting unraisable and cleaning both
+        # Inner fields -> 2), then constructs replacement Outer which cleans cleanly on
+        # scope exit -> 4 (24).
+        self.assertEqual(result.returncode, 24)
 
     def test_failed_replacement_constructor_preserves_original_until_scope_exit(
         self,

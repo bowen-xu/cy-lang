@@ -11,10 +11,12 @@ from tests.integration.ref_model_helpers import compile_source
 class DynamicScopeCleanupIntegrationTests(unittest.TestCase):
     """动态临时值与普通 owner 应按成功构造顺序的逆序清理。"""
 
-    def _assert_execution(self, source: str, name: str, expected: int) -> None:
+    def _assert_execution(
+        self, source: str, name: str, expected: int, *, expected_stderr: str = ""
+    ) -> None:
         _, ir = compile_source(source)
         result = run_linked_main_result_isolated(ir, module_name=name)
-        self.assertFalse(result.stderr, result.stderr)
+        self.assertEqual(result.stderr, expected_stderr)
         self.assertEqual(result.returncode, expected)
 
     def test_multiple_sites_keep_runtime_reverse_order(self) -> None:
@@ -179,12 +181,16 @@ class DynamicScopeCleanupIntegrationTests(unittest.TestCase):
                 try:
                     run()
                 except ValueError:
-                    if order == 321:
-                        return 1
-                    return order
-                return 0
+                    return 99
+                if order == 321:
+                    return 1
+                return order
             """,
             "test_destructor_failure_cleans_remaining_instances",
             1,
+            expected_stderr=(
+                "Exception ignored in: Tracked.__del__\n"
+                "ValueError: failed destructor\n"
+            ),
         )
 

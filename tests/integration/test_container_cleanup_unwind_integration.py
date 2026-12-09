@@ -1,4 +1,4 @@
-"""Probe container cleanup after an element destructor raises."""
+"""验证容器元素析构抛异常时按 Python unraisable 语义继续清理且保留新赋值目标。"""
 
 from __future__ import annotations
 
@@ -20,6 +20,9 @@ class _IrVerifier(Protocol):
 
 class ContainerCleanupUnwindProbe(unittest.TestCase):
     def test_list_and_dict_cleanup_continue_after_throw(self) -> None:
+        expected_stderr = (
+            "Exception ignored in: Item.__del__\nValueError: failure\n"
+        )
         for kind, declaration in {
             "list": "values: list[Item] = [a, b]",
             "dict": "values: dict[int64, Item] = {1: a, 2: b}",
@@ -49,13 +52,13 @@ class ContainerCleanupUnwindProbe(unittest.TestCase):
                         try:
                             exercise()
                         except ValueError:
-                            return count
-                        return 99
+                            return 99
+                        return count
                 """)
                 result = run_linked_main_result_isolated(
                     ir, module_name=f"cleanup_unwind_{kind}"
                 )
-                self.assertFalse(result.stderr, result.stderr)
+                self.assertEqual(result.stderr, expected_stderr)
                 self.assertEqual(result.returncode, 4)
 
     def test_failed_reassignment_does_not_destroy_previous_container_twice(
@@ -84,9 +87,9 @@ class ContainerCleanupUnwindProbe(unittest.TestCase):
                     armed = True
                     values = replacement
                 except ValueError:
-                    values = replacement
-                    if len(values) != 0:
-                        count = 99
+                    count = 99
+                if len(values) != 0:
+                    count = 98
             def main() -> int64:
                 exercise()
                 return count
@@ -94,7 +97,10 @@ class ContainerCleanupUnwindProbe(unittest.TestCase):
         result = run_linked_main_result_isolated(
             ir, module_name="cleanup_unwind_assignment"
         )
-        self.assertFalse(result.stderr, result.stderr)
+        self.assertEqual(
+            result.stderr,
+            "Exception ignored in: Item.__del__\nValueError: failure\n",
+        )
         self.assertEqual(result.returncode, 2)
 
     def test_failed_reassignment_releases_retained_replacement(self) -> None:
@@ -114,6 +120,7 @@ class ContainerCleanupUnwindProbe(unittest.TestCase):
                         raise ValueError("failure")
             def exercise():
                 global armed
+                global count
                 a = Item()
                 b = Item()
                 values: list[Item] = [a]
@@ -122,7 +129,7 @@ class ContainerCleanupUnwindProbe(unittest.TestCase):
                     armed = True
                     values = replacement
                 except ValueError:
-                    pass
+                    count = 99
             def main() -> int64:
                 exercise()
                 return count
@@ -131,7 +138,10 @@ class ContainerCleanupUnwindProbe(unittest.TestCase):
         result = run_linked_main_result_isolated(
             ir, module_name="cleanup_unwind_staging"
         )
-        self.assertFalse(result.stderr, result.stderr)
+        self.assertEqual(
+            result.stderr,
+            "Exception ignored in: Item.__del__\nValueError: failure\n",
+        )
         self.assertEqual(result.returncode, 5)
 
     def test_external_element_destructor_unwinds_remaining_owners(self) -> None:
@@ -167,8 +177,8 @@ def main() -> int64:
     try:
         exercise()
     except ValueError:
-        return destroyed()
-    return 99
+        return 99
+    return destroyed()
 """
         with tempfile.TemporaryDirectory(prefix="cy-external-cleanup-") as directory:
             root = Path(directory)
@@ -201,10 +211,13 @@ def main() -> int64:
                 timeout=10,
                 check=False,
             )
-            self.assertFalse(result.stderr, result.stderr)
+            self.assertEqual(
+                result.stderr,
+                "Exception ignored in: Item.__del__\nValueError: failure\n",
+            )
             self.assertEqual(result.returncode, 4)
 
-    def test_caught_overwrite_exception_keeps_replacement_accessible(self) -> None:
+    def test_unraisable_overwrite_exception_keeps_replacement_accessible(self) -> None:
         cases = {
             "list": (
                 "values: list[Item] = [a]",
@@ -231,6 +244,9 @@ def main() -> int64:
                 "values[0].n",
             ),
         }
+        expected_stderr = (
+            "Exception ignored in: Item.__del__\nValueError: failure\n"
+        )
         for name, (initial, replacement, assignment, read) in cases.items():
             with self.subTest(name=name):
                 _, ir = compile_source(
@@ -255,14 +271,14 @@ def main() -> int64:
                             armed = True
                             {assignment}
                         except ValueError:
-                            return {read}
-                        return 0
+                            return 99
+                        return {read}
                     """
                 )
                 result = run_linked_main_result_isolated(
                     ir, module_name=f"cleanup_replace_{name}"
                 )
-                self.assertFalse(result.stderr, result.stderr)
+                self.assertEqual(result.stderr, expected_stderr)
                 self.assertEqual(result.returncode, 42)
 
     def test_module_init_rollback_emits_valid_landing_control_flow(self) -> None:

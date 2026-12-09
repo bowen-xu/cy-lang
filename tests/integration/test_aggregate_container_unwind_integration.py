@@ -1,4 +1,4 @@
-"""验证容器内聚合成员析构异常的递归 cleanup。"""
+"""验证容器内聚合成员析构抛异常时的 Python unraisable 报告与递归 cleanup。"""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from tests.integration.ref_model_helpers import compile_source
 
 
 class AggregateContainerUnwindIntegrationTests(unittest.TestCase):
-    """验证 tuple 和 array 的剩余成员及外层对象均按顺序析构。"""
+    """验证 tuple 和 array 的剩余成员及外层对象均按顺序析构且异常不逃逸。"""
 
     def test_tuple_in_list_cleans_remaining_fields(self) -> None:
         _, ir = compile_source("""
@@ -37,15 +37,18 @@ class AggregateContainerUnwindIntegrationTests(unittest.TestCase):
             try:
                 exercise()
             except ValueError:
-                if events == 212121:
-                    return 42
-                return events
-            return 0
+                return 99
+            if events == 212121:
+                return 42
+            return events
         """)
         result = run_linked_main_result_isolated(
             ir, module_name="tuple_in_list_cleanup_unwind"
         )
-        self.assertFalse(result.stderr, result.stderr)
+        self.assertEqual(
+            result.stderr,
+            "Exception ignored in: Item.__del__\nValueError: failure\n",
+        )
         self.assertEqual(result.returncode, 42)
 
     def test_array_in_list_cleans_remaining_elements(self) -> None:
@@ -74,15 +77,18 @@ class AggregateContainerUnwindIntegrationTests(unittest.TestCase):
             try:
                 exercise()
             except ValueError:
-                if events == 212121:
-                    return 42
-                return events
-            return 0
+                return 99
+            if events == 212121:
+                return 42
+            return events
         """)
         result = run_linked_main_result_isolated(
             ir, module_name="array_in_list_cleanup_unwind"
         )
-        self.assertFalse(result.stderr, result.stderr)
+        self.assertEqual(
+            result.stderr,
+            "Exception ignored in: Item.__del__\nValueError: failure\n",
+        )
         self.assertEqual(result.returncode, 42)
 
     def test_tuple_containing_array_in_list_cleans_owned_array(self) -> None:
@@ -112,15 +118,18 @@ class AggregateContainerUnwindIntegrationTests(unittest.TestCase):
             try:
                 exercise()
             except ValueError:
-                if events == 21212121:
-                    return 42
-                return 1
-            return 0
+                return 99
+            if events == 21212121:
+                return 42
+            return 1
         """)
         result = run_linked_main_result_isolated(
             ir, module_name="tuple_array_list_unwind"
         )
-        self.assertFalse(result.stderr, result.stderr)
+        self.assertEqual(
+            result.stderr,
+            "Exception ignored in: Item.__del__\nValueError: failure\n",
+        )
         self.assertEqual(result.returncode, 42)
 
     def test_middle_member_failure_preserves_reverse_cleanup_order(self) -> None:
@@ -151,12 +160,15 @@ class AggregateContainerUnwindIntegrationTests(unittest.TestCase):
                 try:
                     exercise()
                 except ValueError:
-                    if events == 321321321:
-                        return 42
-                    return 1
-                return 0
+                    return 99
+                if events == 321321321:
+                    return 42
+                return 1
             """
         )
         result = run_linked_main_result_isolated(ir, module_name="middle_tuple_unwind")
-        self.assertFalse(result.stderr, result.stderr)
+        self.assertEqual(
+            result.stderr,
+            "Exception ignored in: Item.__del__\nValueError: failure\n",
+        )
         self.assertEqual(result.returncode, 42)

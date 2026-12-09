@@ -46,17 +46,20 @@ def exercise() -> int64:
     return item.speak()
 def main() -> int64:
     try:
-        exercise()
+        code = exercise()
+        if code == 42:
+            return destroyed() * 10 + guards
+        return code
     except ValueError:
-        return destroyed() * 10 + guards
-    return 0
+        return 99
 """
 
 
 class OwnedResultExternalThrowTests(unittest.TestCase):
-    """跨 object 析构异常只执行一次并清理外围 owner。"""
+    """跨 object 析构异常按 Python unraisable 报告到 stderr、只执行一次并清理外围 owner。"""
 
     def test_external_destructor_exception(self) -> None:
+        expected_stderr = "Exception ignored in: Dog.__del__\nValueError: drop\n"
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp)
             _ = (directory / "dep.cy").write_text(_DEP.lstrip(), encoding="utf-8")
@@ -66,7 +69,7 @@ class OwnedResultExternalThrowTests(unittest.TestCase):
             result = run_linked_main_result_isolated(
                 ir, module_name="external_owned_throw"
             )
-            self.assertFalse(result.stderr, result.stderr)
+            self.assertEqual(result.stderr, expected_stderr)
             self.assertEqual(result.returncode, 11)
             if not check_in_process_linker_capabilities().available:
                 self.skipTest("需要 native object linker")
@@ -91,4 +94,5 @@ class OwnedResultExternalThrowTests(unittest.TestCase):
             native = subprocess.run(
                 [str(executable)], capture_output=True, text=True, check=False
             )
+            self.assertEqual(native.stderr, expected_stderr)
             self.assertEqual(native.returncode, 11, native.stderr)

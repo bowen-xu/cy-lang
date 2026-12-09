@@ -5010,8 +5010,8 @@ class CallableStorageAbiTests(unittest.TestCase):
         self.assertIsNotNone(dtor)
         self.assertIn("tuple(callable(clean))", seen_cleanup_abis)
         dtor_ir = str(dtor)
-        self.assertEqual(dtor_ir.count('invoke void @"__cy_tuple_dtor_'), 3)
-        self.assertEqual(dtor_ir.count('_active_unwind"('), 1)
+        self.assertEqual(dtor_ir.count('call void @"__cy_tuple_dtor_'), 2)
+        self.assertNotIn('_active_unwind"(', dtor_ir)
 
     def test_codegen_cleanup_wrapper_key_prefers_recursive_storage_metadata(self):
         tuple_type = HirTupleType(elements=[CALLABLE_INT])
@@ -5737,12 +5737,9 @@ class CallableStorageAbiTests(unittest.TestCase):
         lowerer._register_owned_variant("value", union_type)
 
         self.assertEqual(len(lowerer._cleanup_vars), 1)
-        kind, name, metadata = lowerer._cleanup_vars[0]
+        kind, name, cleanup_type = lowerer._cleanup_vars[0]
         self.assertEqual(kind, "variant")
         self.assertEqual(name, "value")
-        self.assertIsInstance(metadata, AggregateCleanupMetadata)
-        self.assertIn(metadata.initialized_flag, function.locals)
-        cleanup_type = metadata.value_type
         self.assertIsInstance(cleanup_type, HirVariantType)
         self.assertEqual(len(cleanup_type.members), 2)
 

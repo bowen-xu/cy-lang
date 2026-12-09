@@ -1,8 +1,7 @@
-"""验证活动异常清理期间析构再抛的立即终止契约与正常对照。"""
+"""验证活动异常清理与正常清理期间析构抛异常的 Python 风格 unraisable 契约。"""
 
 from __future__ import annotations
 
-import signal
 import subprocess
 import sys
 import textwrap
@@ -280,11 +279,11 @@ def main() -> int64:
 @pytest.mark.parametrize("optimization", (0, 2))
 @pytest.mark.parametrize("backend", ("jit", "native"))
 @pytest.mark.parametrize(
-    ("active", "second_fail", "expected_output", "expected_code"),
+    ("active", "second_fail", "expected_output", "expected_code", "expected_reports"),
     (
-        ("False", "False", "234", 100),
-        ("True", "False", "125", -signal.SIGABRT),
-        ("False", "True", "1235", -signal.SIGABRT),
+        ("False", "False", "23", 19, 1),
+        ("True", "False", "1236", 30, 1),
+        ("False", "True", "123", 19, 2),
     ),
 )
 def test_tuple_active_unwind_and_second_throw_contract(
@@ -295,18 +294,24 @@ def test_tuple_active_unwind_and_second_throw_contract(
     second_fail: str,
     expected_output: str,
     expected_code: int,
+    expected_reports: int,
 ) -> None:
-    """验证 tuple 析构在正常单次异常、活动异常和二次异常下的顺序与终止。"""
+    """验证 tuple 析构在正常单次/二次异常与活动异常下按序清理、报告 unraisable 且不触发 terminate。"""
 
     source = _TUPLE_PROGRAM.replace("ACTIVE", active).replace(
         "SECOND_FAIL", second_fail
     )
     if active == "False" and second_fail == "True":
-        # 触发 probe_handler 安装，使第二个成员的二次抛异常可观察到标记 5。
+        # 安装 terminate 探针，证明连续两个成员析构抛异常都不会触发 std::terminate。
         source = source.replace("    armed = True", "    armed = True\n    mark(1)")
     result = _run_traced(tmp_path, source, backend, optimization)
     assert result.stdout == expected_output, (result.returncode, result.stderr)
     assert result.returncode == expected_code, result.stderr
+    assert (
+        result.stderr
+        == "Exception ignored in: Bomb.__del__\nRuntimeError: tuple\n"
+        * expected_reports
+    )
 
 
 @pytest.mark.skipif(
@@ -315,44 +320,55 @@ def test_tuple_active_unwind_and_second_throw_contract(
 @pytest.mark.parametrize("optimization", (0, 2))
 @pytest.mark.parametrize("backend", ("jit", "native"))
 @pytest.mark.parametrize(
-    ("container_factory", "ordered"),
+    ("container_factory", "ordered", "expected_reports"),
     (
         (
             "def make_items() -> list[Item]:\n    return [Item(3, False), Item(2, True)]",
             True,
+            1,
         ),
         (
             "def make_items() -> dict[int64, Item]:\n    return {1: Item(3, True), 2: Item(2, True)}",
             False,
+            2,
         ),
         (
             "def make_items() -> dict[Item, int64]:\n    return {Item(2, True): 1, Item(3, True): 2}",
             False,
+            2,
         ),
         (
             "def make_items() -> set[Item]:\n    return {Item(2, True), Item(3, True)}",
             False,
+            2,
         ),
     ),
 )
-def test_containers_terminate_immediately_on_active_unwind_destructor_throw(
+def test_containers_report_unraisable_and_preserve_outer_exception(
     tmp_path: Path,
     optimization: int,
     backend: str,
     container_factory: str,
     ordered: bool,
+    expected_reports: int,
 ) -> None:
-    """list、dict value/key 与 set 元素在活动异常中析构再抛必须立即终止，不续清理。"""
+    """list、dict value/key 与 set 元素在活动异常中析构再抛时报告 unraisable、完成全部清理并保留原异常。"""
 
     source = _CONTAINER_PROGRAM.replace("CONTAINER_FACTORY", container_factory)
     result = _run_traced(tmp_path, source, backend, optimization)
     assert "4" not in result.stdout, (result.stdout, result.stderr)
+    assert "5" not in result.stdout, (result.stdout, result.stderr)
     if ordered:
-        assert result.stdout == "125", (result.returncode, result.stderr)
+        assert result.stdout == "1236", (result.returncode, result.stderr)
     else:
-        # 无论哈希桶先销毁哪一项，首项析构再抛后必须立刻终止，另一项不得被析构。
-        assert result.stdout in ("125", "135"), (result.returncode, result.stderr)
-    assert result.returncode == -signal.SIGABRT, result.stderr
+        # 无论哈希桶先销毁哪一项，所有元素都必须完成析构且外层 ValueError 保持完整。
+        assert result.stdout in ("1236", "1326"), (result.returncode, result.stderr)
+    assert result.returncode == 30, result.stderr
+    assert (
+        result.stderr
+        == "Exception ignored in: Item.__del__\nRuntimeError: item\n"
+        * expected_reports
+    )
 
 
 @pytest.mark.skipif(
@@ -360,17 +376,18 @@ def test_containers_terminate_immediately_on_active_unwind_destructor_throw(
 )
 @pytest.mark.parametrize("optimization", (0, 2))
 @pytest.mark.parametrize("backend", ("jit", "native"))
-def test_closure_capture_release_terminates_on_active_unwind(
+def test_closure_capture_release_reports_unraisable_and_preserves_outer_exception(
     tmp_path: Path,
     optimization: int,
     backend: str,
 ) -> None:
-    """活动异常期间 closure 捕获析构再抛必须终止且不得继续释放后续捕获。"""
+    """活动异常期间 closure 捕获析构再抛必须报告 unraisable、继续释放后续捕获并保留原异常。"""
 
     source = _CLOSURE_PROGRAM.replace("ACTIVE", "True")
     result = _run_traced(tmp_path, source, backend, optimization)
-    assert result.stdout == "125", (result.returncode, result.stderr)
-    assert result.returncode == -signal.SIGABRT, result.stderr
+    assert result.stdout == "1236", (result.returncode, result.stderr)
+    assert result.returncode == 30, result.stderr
+    assert result.stderr == "Exception ignored in: Cap.__del__\nRuntimeError: cap\n"
 
 
 @pytest.mark.skipif(
@@ -381,11 +398,11 @@ def test_closure_capture_release_terminates_on_active_unwind(
 @pytest.mark.parametrize(
     ("finally_body", "expected_output", "expected_code"),
     (
-        ("mark(8)", "1825", -signal.SIGABRT),
-        ('mark(8)\n        raise TypeError("override")', "1825", -signal.SIGABRT),
+        ("mark(8)", "18236", 30),
+        ('mark(8)\n        raise TypeError("override")', "18237", 77),
     ),
 )
-def test_finally_outgoing_cleanup_terminates_on_destructor_throw(
+def test_finally_outgoing_cleanup_reports_unraisable_and_preserves_active_exception(
     tmp_path: Path,
     optimization: int,
     backend: str,
@@ -393,12 +410,16 @@ def test_finally_outgoing_cleanup_terminates_on_destructor_throw(
     expected_output: str,
     expected_code: int,
 ) -> None:
-    """finally 结束后的 outgoing cleanup 仍处于活动异常传播，二次析构抛出须终止。"""
+    """finally 结束后的 outgoing cleanup 中析构抛异常时报告 unraisable、继续清理并保留活动异常。"""
 
     source = _FINALLY_PROGRAM.replace("FINALLY_BODY", finally_body)
     result = _run_traced(tmp_path, source, backend, optimization)
     assert result.stdout == expected_output, (result.returncode, result.stderr)
     assert result.returncode == expected_code, result.stderr
+    assert (
+        result.stderr
+        == "Exception ignored in: Bomb.__del__\nRuntimeError: finally_dtor\n"
+    )
 
 
 @pytest.mark.skipif(

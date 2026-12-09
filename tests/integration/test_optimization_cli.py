@@ -3048,7 +3048,11 @@ class OptimizationCliTests(unittest.TestCase):
                 search_paths=[tmpdir, ROOT],
             )
 
-        self.assertNotEqual(run_result.returncode, 0)
+        self.assertEqual(run_result.returncode, 0, run_result.stderr)
+        self.assertEqual(
+            run_result.stderr,
+            "Exception ignored in: Box.__del__\nRuntimeError: module fini ran\n",
+        )
         dep_fini_ir = ir_function(dep_ir, "__cy_module_fini")
         self.assertIn('define void @"__cy_module_fini"()', dep_fini_ir)
         self.assertIn('call void @"Box____del__"', dep_fini_ir)

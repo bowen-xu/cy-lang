@@ -2037,8 +2037,11 @@ class ContainerIntegrationTests(unittest.TestCase):
         """)
 
         main_ir = self.function_ir_from(ir, "main")
-        self.assertIn('list_slice_dtor_contig_cond', main_ir)
-        self.assertLess(main_ir.index('list_slice_dtor'), self.ir_call_index(main_ir, "cy_list_set_slice", "void"))
+        self.assertIn("retired_reverse", main_ir)
+        set_slice_index = self.ir_call_index(main_ir, "cy_list_set_slice", "void")
+        after_set_slice = main_ir[set_slice_index:]
+        self.assertIn("retired_reverse", after_set_slice)
+        self.assert_ir_calls(after_set_slice, "Box____del__", "void")
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "list_class_slice_replace"), 16)
 
@@ -2067,8 +2070,14 @@ class ContainerIntegrationTests(unittest.TestCase):
                 return extended() + reverse()
         """)
 
-        self.assertIn('list_slice_dtor_pos_cond', ir)
-        self.assertIn('list_slice_dtor_neg_cond', ir)
+        extended_ir = self.function_ir_from(ir, "extended")
+        reverse_ir = self.function_ir_from(ir, "reverse")
+        for fn_ir in (extended_ir, reverse_ir):
+            self.assertIn("retired_reverse", fn_ir)
+            set_slice_index = self.ir_call_index(fn_ir, "cy_list_set_slice", "void")
+            after_set_slice = fn_ir[set_slice_index:]
+            self.assertIn("retired_reverse", after_set_slice)
+            self.assert_ir_calls(after_set_slice, "Box____del__", "void")
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "list_class_ext_reverse_slice_replace"), 42)
 

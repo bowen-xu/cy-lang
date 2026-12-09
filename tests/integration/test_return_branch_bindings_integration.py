@@ -19,11 +19,17 @@ class ReturnBranchBindingTests(unittest.TestCase):
     """仅对不能到达后继的声明建立独立绑定。"""
 
     def _assert_execution(
-        self, source: str, name: str, expected: int, *, native: bool = False
+        self,
+        source: str,
+        name: str,
+        expected: int,
+        *,
+        native: bool = False,
+        expected_stderr: str = "",
     ) -> None:
         _, ir = compile_source(source)
         result = run_linked_main_result_isolated(ir, module_name=name)
-        self.assertFalse(result.stderr, result.stderr)
+        self.assertEqual(result.stderr, expected_stderr)
         self.assertEqual(result.returncode, expected)
         if not native or not check_in_process_linker_capabilities().available:
             return
@@ -51,6 +57,7 @@ class ReturnBranchBindingTests(unittest.TestCase):
             run = subprocess.run(
                 [str(executable)], capture_output=True, text=True, check=False
             )
+            self.assertEqual(run.stderr, expected_stderr)
             self.assertEqual(run.returncode, expected, run.stderr)
 
     def test_return_paths_use_independent_types_and_cleanup(self) -> None:
@@ -106,16 +113,22 @@ class ReturnBranchBindingTests(unittest.TestCase):
                 return 2
             def main() -> int64:
                 try:
-                    choose(True)
+                    first = choose(True)
+                    second = choose(False)
                 except ValueError:
-                    pass
-                try:
-                    choose(False)
-                except ValueError:
-                    pass
-                return destroyed
+                    return 99
+                return destroyed * 10 + first + second
         """
-        self._assert_execution(source, "return_binding_unwind", 12, native=True)
+        self._assert_execution(
+            source,
+            "return_binding_unwind",
+            123,
+            native=True,
+            expected_stderr=(
+                "Exception ignored in: A.__del__\nValueError: expected\n"
+                "Exception ignored in: B.__del__\nValueError: expected\n"
+            ),
+        )
 
     def test_nested_and_elif_return_paths(self) -> None:
         self._assert_execution(

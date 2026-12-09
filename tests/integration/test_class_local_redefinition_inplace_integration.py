@@ -113,12 +113,15 @@ def run() -> int64:
     try:
         item = Item()
     except ValueError:
-        if constructed != 1 or destroyed != 1:
-            return 1
-        return 42
-    return 99
+        return 99
+    if constructed != 2 or destroyed != 1:
+        return 1
+    return 42
 def main() -> int64:
-    return run()
+    result = run()
+    if constructed != 2 or destroyed != 2:
+        return 2
+    return result
 """,
     "argument_failure": """\
 constructed: int64 = 0
@@ -276,6 +279,12 @@ class ClassLocalRedefinitionInplaceTests(unittest.TestCase):
                         result = run_linked_main_result_isolated(
                             ir, module_name=f"local_inplace_{name}_{opt_level}"
                         )
+                        expected_stderr = (
+                            "Exception ignored in: Item.__del__\nValueError: old\n" * 2
+                            if name == "old_destructor_failure"
+                            else ""
+                        )
+                        self.assertEqual(result.stderr, expected_stderr)
                         self.assertEqual(result.returncode, 42, result.stderr)
                     if not check_in_process_linker_capabilities().available:
                         continue
@@ -304,4 +313,5 @@ class ClassLocalRedefinitionInplaceTests(unittest.TestCase):
                             text=True,
                             check=False,
                         )
+                        self.assertEqual(result.stderr, expected_stderr)
                         self.assertEqual(result.returncode, 42, result.stderr)

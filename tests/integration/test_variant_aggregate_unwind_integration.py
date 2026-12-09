@@ -1,4 +1,4 @@
-"""验证容器内 variant 的聚合活动成员异常清理。"""
+"""验证容器内 variant 的聚合活动成员析构 unraisable 报告与清理。"""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from tests.integration.ref_model_helpers import compile_source
 
 
 class VariantAggregateUnwindIntegrationTests(unittest.TestCase):
-    """活动成员异常后仍需清理聚合和外层 owner。"""
+    """活动成员析构抛异常后按 Python unraisable 报告，仍需清理聚合和外层 owner。"""
 
     def test_variant_in_list_cleans_active_tuple_members(self) -> None:
         _, ir = compile_source("""
@@ -38,15 +38,18 @@ class VariantAggregateUnwindIntegrationTests(unittest.TestCase):
             try:
                 exercise()
             except ValueError:
-                if events == 21212121:
-                    return 42
-                return 1
-            return 0
+                return 99
+            if events == 21212121:
+                return 42
+            return 1
         """)
         result = run_linked_main_result_isolated(
             ir, module_name="variant_in_list_tuple_unwind"
         )
-        self.assertFalse(result.stderr, result.stderr)
+        self.assertEqual(
+            result.stderr,
+            "Exception ignored in: Item.__del__\nValueError: failure\n",
+        )
         self.assertEqual(result.returncode, 42)
 
     def test_variant_in_list_cleans_active_array_members(self) -> None:
@@ -76,13 +79,16 @@ class VariantAggregateUnwindIntegrationTests(unittest.TestCase):
             try:
                 exercise()
             except ValueError:
-                if events == 21212121:
-                    return 42
-                return 1
-            return 0
+                return 99
+            if events == 21212121:
+                return 42
+            return 1
         """)
         result = run_linked_main_result_isolated(
             ir, module_name="variant_in_list_array_unwind"
         )
-        self.assertFalse(result.stderr, result.stderr)
+        self.assertEqual(
+            result.stderr,
+            "Exception ignored in: Item.__del__\nValueError: failure\n",
+        )
         self.assertEqual(result.returncode, 42)

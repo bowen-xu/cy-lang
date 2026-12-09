@@ -303,8 +303,8 @@ class ClassContainerFieldCleanupIntegrationTests(unittest.TestCase):
                 try:
                     exercise()
                 except ValueError:
-                    return children * 10 + parents
-                return 99
+                    return 99
+                return children * 10 + parents
         """).lstrip()
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp)
@@ -329,6 +329,10 @@ class ClassContainerFieldCleanupIntegrationTests(unittest.TestCase):
             self.assertEqual(build.returncode, 0, build.stderr)
             result = subprocess.run(
                 [str(executable)], capture_output=True, text=True, check=False
+            )
+            self.assertEqual(
+                result.stderr,
+                "Exception ignored in: Parent.__del__\nValueError: parent\n",
             )
             self.assertEqual(result.returncode, 22, result.stderr)
 
@@ -359,12 +363,15 @@ class ClassContainerFieldCleanupIntegrationTests(unittest.TestCase):
                 try:
                     exercise()
                 except ValueError:
-                    return children * 10 + parents
-                return 99
+                    return 99
+                return children * 10 + parents
             """
         )
         result = run_linked_main_result_isolated(ir, module_name="element_dtor_unwind")
-        self.assertFalse(result.stderr, result.stderr)
+        self.assertEqual(
+            result.stderr,
+            "Exception ignored in: Parent.__del__\nValueError: parent\n",
+        )
         self.assertEqual(result.returncode, 22)
 
     def test_nested_field_exception_cleans_previous_sibling(self) -> None:
@@ -400,10 +407,13 @@ class ClassContainerFieldCleanupIntegrationTests(unittest.TestCase):
                 try:
                     exercise()
                 except ValueError:
-                    return children * 10 + failing
-                return 99
+                    return 99
+                return children * 10 + failing
             """
         )
         result = run_linked_main_result_isolated(ir, module_name="element_field_unwind")
-        self.assertFalse(result.stderr, result.stderr)
+        self.assertEqual(
+            result.stderr,
+            "Exception ignored in: Failing.__del__\nValueError: field\n",
+        )
         self.assertEqual(result.returncode, 42)

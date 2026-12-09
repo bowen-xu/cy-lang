@@ -67,11 +67,15 @@ class OwnedVrefClassFieldCleanupTests(unittest.TestCase):
                 return item.speak()
             def main() -> int64:
                 try:
-                    exercise()
+                    value = exercise()
+                    if value == 42:
+                        return destroyed + 10
+                    return value
                 except ValueError:
-                    return destroyed + 10
-                return 0
+                    return 99
         """)
         result = run_linked_main_result_isolated(ir, module_name="owned_vref_drop_throw")
-        self.assertFalse(result.stderr, result.stderr)
+        self.assertEqual(
+            result.stderr, "Exception ignored in: Dog.__del__\nValueError: drop\n"
+        )
         self.assertEqual(result.returncode, 11)

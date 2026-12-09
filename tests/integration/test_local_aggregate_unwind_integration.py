@@ -1,4 +1,4 @@
-"""验证局部 tuple、array 的异常 cleanup 与覆盖所有权。"""
+"""验证局部 tuple、array 的析构 unraisable 报告、剩余清理与覆盖所有权。"""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from tests.integration.ref_model_helpers import compile_source
 
 
 class LocalAggregateUnwindIntegrationTests(unittest.TestCase):
-    """析构异常应继续清理，并保持已提交的新目标有效。"""
+    """析构抛异常时按 Python unraisable 语义继续清理，并保持已提交的新目标有效。"""
 
     def test_tuple_local_cleanup_unwinds_other_locals(self) -> None:
         _, ir = compile_source("""
@@ -36,15 +36,18 @@ class LocalAggregateUnwindIntegrationTests(unittest.TestCase):
             try:
                 exercise()
             except ValueError:
-                if events == 2121:
-                    return 42
-                return events
-            return 0
+                return 99
+            if events == 2121:
+                return 42
+            return events
         """)
         result = run_linked_main_result_isolated(
             ir, module_name="tuple_local_cleanup_unwind"
         )
-        self.assertFalse(result.stderr, result.stderr)
+        self.assertEqual(
+            result.stderr,
+            "Exception ignored in: Item.__del__\nValueError: failure\n",
+        )
         self.assertEqual(result.returncode, 42)
 
     def test_array_local_cleanup_unwinds_other_locals(self) -> None:
@@ -72,15 +75,18 @@ class LocalAggregateUnwindIntegrationTests(unittest.TestCase):
             try:
                 exercise()
             except ValueError:
-                if events == 2121:
-                    return 42
-                return events
-            return 0
+                return 99
+            if events == 2121:
+                return 42
+            return events
         """)
         result = run_linked_main_result_isolated(
             ir, module_name="array_local_cleanup_unwind"
         )
-        self.assertFalse(result.stderr, result.stderr)
+        self.assertEqual(
+            result.stderr,
+            "Exception ignored in: Item.__del__\nValueError: failure\n",
+        )
         self.assertEqual(result.returncode, 42)
 
     def test_tuple_and_array_replacement_keeps_committed_target_after_exception(
@@ -94,6 +100,9 @@ class LocalAggregateUnwindIntegrationTests(unittest.TestCase):
                 "array[Item, 2]([b, b])",
             ),
         }
+        expected_stderr = (
+            "Exception ignored in: Item.__del__\nValueError: failure\n"
+        )
         for name, (typ, old, new) in cases.items():
             with self.subTest(name=name):
                 _, ir = compile_source(f"""
@@ -117,13 +126,13 @@ class LocalAggregateUnwindIntegrationTests(unittest.TestCase):
                         armed = True
                         target = replacement
                     except ValueError:
-                        return target[0].n
-                    return 0
+                        return 99
+                    return target[0].n
                 """)
                 result = run_linked_main_result_isolated(
                     ir, module_name="aggregate_replacement_" + name
                 )
-                self.assertFalse(result.stderr, result.stderr)
+                self.assertEqual(result.stderr, expected_stderr)
                 self.assertEqual(result.returncode, 42)
 
     def test_failed_return_cleanup_does_not_destroy_aggregate_twice(self) -> None:
@@ -148,16 +157,22 @@ class LocalAggregateUnwindIntegrationTests(unittest.TestCase):
         def main() -> int64:
             item = Item()
             try:
-                return inner(item)
+                code = inner(item)
+                if code != 0:
+                    return code
             except ValueError:
-                if destroyed == 2:
-                    return 42
-                return destroyed
+                return 99
+            if destroyed == 2:
+                return 42
+            return destroyed
         """)
         result = run_linked_main_result_isolated(
             ir, module_name="aggregate_return_guard"
         )
-        self.assertFalse(result.stderr, result.stderr)
+        self.assertEqual(
+            result.stderr,
+            "Exception ignored in: Item.__del__\nValueError: failed\n",
+        )
         self.assertEqual(result.returncode, 42)
 
     def test_self_assignment_failure_keeps_aggregate_valid(self) -> None:
@@ -165,6 +180,9 @@ class LocalAggregateUnwindIntegrationTests(unittest.TestCase):
             "tuple": ("tuple[Item, Item]", "(value, value)"),
             "array": ("array[Item, 2]", "array[Item, 2]([value, value])"),
         }
+        expected_stderr = (
+            "Exception ignored in: Item.__del__\nValueError: failed\n"
+        )
         for name, (typ, initial) in cases.items():
             with self.subTest(name=name):
                 _, ir = compile_source(f"""
@@ -186,13 +204,13 @@ class LocalAggregateUnwindIntegrationTests(unittest.TestCase):
                         armed = True
                         target = target
                     except ValueError:
-                        return target[0].n
-                    return 0
+                        return 99
+                    return target[0].n
                 """)
                 result = run_linked_main_result_isolated(
                     ir, module_name="aggregate_self_" + name
                 )
-                self.assertFalse(result.stderr, result.stderr)
+                self.assertEqual(result.stderr, expected_stderr)
                 self.assertEqual(result.returncode, 42)
 
     def test_reference_target_keeps_aggregate_valid_after_replacement_throws(
@@ -206,6 +224,9 @@ class LocalAggregateUnwindIntegrationTests(unittest.TestCase):
                 "array[Item, 2]([b, b])",
             ),
         }
+        expected_stderr = (
+            "Exception ignored in: Item.__del__\nValueError: failed\n"
+        )
         for name, (typ, old, new) in cases.items():
             with self.subTest(name=name):
                 _, ir = compile_source(f"""
@@ -230,13 +251,13 @@ class LocalAggregateUnwindIntegrationTests(unittest.TestCase):
                         armed = True
                         alias() = replacement
                     except ValueError:
-                        return target[0].n
-                    return 0
+                        return 99
+                    return target[0].n
                 """)
                 result = run_linked_main_result_isolated(
                     ir, module_name="aggregate_ref_" + name
                 )
-                self.assertFalse(result.stderr, result.stderr)
+                self.assertEqual(result.stderr, expected_stderr)
                 self.assertEqual(result.returncode, 42)
 
     def test_replacement_failure_destroys_each_owned_copy_once(self) -> None:
@@ -248,6 +269,9 @@ class LocalAggregateUnwindIntegrationTests(unittest.TestCase):
                 "array[Item, 2]([b, b])",
             ),
         }
+        expected_stderr = (
+            "Exception ignored in: Item.__del__\nValueError: failed\n"
+        )
         for name, (typ, old, new) in cases.items():
             with self.subTest(name=name):
                 _, ir = compile_source(f"""
@@ -274,7 +298,7 @@ class LocalAggregateUnwindIntegrationTests(unittest.TestCase):
                         armed = throw
                         target = replacement
                     except ValueError:
-                        return target[0].n
+                        return 99
                     return target[0].n
                 def main() -> int64:
                     global destroyed
@@ -289,5 +313,5 @@ class LocalAggregateUnwindIntegrationTests(unittest.TestCase):
                 result = run_linked_main_result_isolated(
                     ir, module_name="aggregate_owners_" + name
                 )
-                self.assertFalse(result.stderr, result.stderr)
+                self.assertEqual(result.stderr, expected_stderr)
                 self.assertEqual(result.returncode, 42)

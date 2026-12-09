@@ -343,229 +343,42 @@ def clean_destructor_policy_summary():
             "allows_direct_raise": True,
             "allows_direct_user_exception_constructor_raise": True,
             "allows_direct_exception_propagating_call": True,
-            "allows_user_exception_constructor_helper_call": True,
-            "allows_staticmethod_exception_propagating_call": True,
-            "allows_nested_staticmethod_exception_propagating_call": True,
-            "allows_self_method_exception_propagating_call": True,
-            "allows_self_ref_method_exception_propagating_call": True,
-            "allows_branch_local_self_ref_alias_exception_propagating_call": True,
-            "allows_self_cref_method_exception_propagating_call": True,
-            "allows_nested_self_method_exception_propagating_call": True,
-            "allows_nested_self_ref_method_exception_propagating_call": True,
-            "allows_nested_self_cref_method_exception_propagating_call": True,
-            "allows_self_field_method_exception_propagating_call": True,
-            "allows_nested_self_field_method_exception_propagating_call": True,
-            "allows_local_constructor_method_exception_propagating_call": True,
-            "allows_nested_helper_local_constructor_method_exception_propagating_call": True,
-            "allows_nested_helper_local_constructor_field_method_exception_propagating_call": True,
-            "allows_nested_helper_local_constructor_field_alias_exception_propagating_call": True,
-            "allows_local_constructor_field_method_exception_propagating_call": True,
-            "allows_local_constructor_field_alias_exception_propagating_call": True,
-            "allows_local_constructor_alias_exception_propagating_call": True,
-            "allows_nested_helper_local_constructor_alias_exception_propagating_call": True,
+            "allows_self_and_field_method_calls": True,
+            "allows_print_in_destructor": True,
+            "allows_cleanup_owning_constructor": True,
+            "allows_runtime_callable_in_destructor": True,
+            "allows_try_finally_and_manual_del": True,
+            "caller_calls_destructor_without_invoke": True,
+            "active_unwind_calls_destructor_without_terminate": True,
+            "no_active_unwind_duplicate_thunks": True,
             "allows_static_no_unwind_constructor": True,
-            "rejects_self_alias_exception_propagating_call": True,
-            "rejects_control_flow_invalidated_self_ref_alias": True,
-            "for_target_shadowing_invalidates_body_receiver_proofs": True,
-            "allows_outer_receiver_after_scoped_for_target": True,
-            "match_pattern_bindings_invalidate_receiver_proofs": True,
-            "match_pattern_bindings_clear_flow_receiver_proofs": True,
-            "rejects_for_target_shadowed_receiver": True,
-            "rejects_match_pattern_binding_shadowed_receiver": True,
-            "rejects_nested_helper_match_pattern_binding_shadowed_receiver": True,
-            "rejects_hidden_helper_restricted_boundary": True,
-            "rejects_hidden_try_finally_restricted_boundary": True,
-            "rejects_hidden_manual_del_restricted_boundary": True,
-            "rejects_hidden_staticmethod_restricted_boundary": True,
-            "rejects_hidden_nested_staticmethod_restricted_boundary": True,
-            "rejects_hidden_nested_self_method_restricted_boundary": True,
-            "rejects_hidden_self_field_method_restricted_boundary": True,
-            "rejects_cleanup_owning_nested_helper_local_constructor_field_alias": True,
-            "rejects_cleanup_owning_constructor": True,
             "clean_no_unwind_helper": True,
         },
-        "direct_raise_ir": {
-            "has_invoke_destructor": True,
-            "has_clean_destructor_cleanup_signature": True,
+        "unraisable_wrapper_ir": {
+            "has_body_invoke_wrapper": True,
+            "has_report_unraisable_call": True,
+            "caller_calls_destructor_without_invoke": True,
             "has_no_legacy_state": True,
             "has_no_call_exc_flag": True,
         },
-        "direct_user_exception_constructor_raise_ir": {
-            "has_invoke_destructor": True,
-            "has_clean_destructor_cleanup_signature": True,
+        "unrestricted_body_ir": {
+            "compiles_rich_destructor": True,
+            "has_body_invoke_wrapper": True,
             "has_no_legacy_state": True,
             "has_no_call_exc_flag": True,
         },
-        "direct_exception_propagating_call_ir": {
-            "has_invoke_destructor": True,
-            "has_clean_destructor_cleanup_signature": True,
-            "has_no_legacy_state": True,
-            "has_no_call_exc_flag": True,
-        },
-        "user_exception_constructor_helper_call_ir": {
-            "has_invoke_destructor": True,
-            "has_clean_destructor_cleanup_signature": True,
-            "has_no_legacy_state": True,
-            "has_no_call_exc_flag": True,
-        },
-        "staticmethod_exception_propagating_call_ir": {
-            "has_invoke_destructor": True,
-            "has_staticmethod_call": True,
-            "has_clean_destructor_cleanup_signature": True,
-            "has_no_legacy_state": True,
-            "has_no_call_exc_flag": True,
-        },
-        "nested_staticmethod_exception_propagating_call_ir": {
-            "has_invoke_destructor": True,
-            "has_helper_call": True,
-            "has_nested_staticmethod_call": True,
-            "has_clean_destructor_cleanup_signature": True,
-            "has_no_legacy_state": True,
-            "has_no_call_exc_flag": True,
-        },
-        "self_method_exception_propagating_call_ir": {
-            "has_invoke_destructor": True,
-            "has_self_method_call": True,
-            "has_clean_destructor_cleanup_signature": True,
-            "has_no_legacy_state": True,
-            "has_no_call_exc_flag": True,
-        },
-        "self_ref_method_exception_propagating_call_ir": {
-            "has_invoke_destructor": True,
-            "has_self_ref_method_call": True,
-            "has_clean_destructor_cleanup_signature": True,
-            "has_no_legacy_state": True,
-            "has_no_call_exc_flag": True,
-        },
-        "branch_local_self_ref_alias_exception_propagating_call_ir": {
-            "has_invoke_destructor": True,
-            "has_branch_local_self_ref_method_call": True,
-            "has_clean_destructor_cleanup_signature": True,
-            "has_no_legacy_state": True,
-            "has_no_call_exc_flag": True,
-        },
-        "self_cref_method_exception_propagating_call_ir": {
-            "has_invoke_destructor": True,
-            "has_self_cref_method_call": True,
-            "has_clean_destructor_cleanup_signature": True,
-            "has_no_legacy_state": True,
-            "has_no_call_exc_flag": True,
-        },
-        "nested_self_method_exception_propagating_call_ir": {
-            "has_invoke_destructor": True,
-            "has_self_method_call": True,
-            "has_nested_self_method_call": True,
-            "has_clean_destructor_cleanup_signature": True,
-            "has_no_legacy_state": True,
-            "has_no_call_exc_flag": True,
-        },
-        "nested_self_ref_method_exception_propagating_call_ir": {
-            "has_invoke_destructor": True,
-            "has_self_method_call": True,
-            "has_nested_self_ref_method_call": True,
-            "has_clean_destructor_cleanup_signature": True,
-            "has_no_legacy_state": True,
-            "has_no_call_exc_flag": True,
-        },
-        "nested_self_cref_method_exception_propagating_call_ir": {
-            "has_invoke_destructor": True,
-            "has_self_method_call": True,
-            "has_nested_self_cref_method_call": True,
-            "has_clean_destructor_cleanup_signature": True,
-            "has_no_legacy_state": True,
-            "has_no_call_exc_flag": True,
-        },
-        "self_field_method_exception_propagating_call_ir": {
-            "has_invoke_destructor": True,
-            "has_self_field_method_call": True,
-            "has_clean_destructor_cleanup_signature": True,
-            "has_no_legacy_state": True,
-            "has_no_call_exc_flag": True,
-        },
-        "nested_self_field_method_exception_propagating_call_ir": {
-            "has_invoke_destructor": True,
-            "has_self_method_call": True,
-            "has_nested_self_field_method_call": True,
-            "has_clean_destructor_cleanup_signature": True,
-            "has_no_legacy_state": True,
-            "has_no_call_exc_flag": True,
-        },
-        "local_constructor_method_exception_propagating_call_ir": {
-            "has_invoke_destructor": True,
-            "has_local_method_call": True,
-            "has_clean_destructor_cleanup_signature": True,
-            "has_no_legacy_state": True,
-            "has_no_call_exc_flag": True,
-        },
-        "nested_helper_local_constructor_method_exception_propagating_call_ir": {
-            "has_invoke_destructor": True,
-            "has_helper_call": True,
-            "has_local_method_call": True,
-            "has_clean_destructor_cleanup_signature": True,
-            "has_no_legacy_state": True,
-            "has_no_call_exc_flag": True,
-        },
-        "nested_helper_local_constructor_field_method_exception_propagating_call_ir": {
-            "has_invoke_destructor": True,
-            "has_helper_call": True,
-            "has_local_field_method_call": True,
-            "has_clean_destructor_cleanup_signature": True,
-            "has_no_legacy_state": True,
-            "has_no_call_exc_flag": True,
-        },
-        "nested_helper_local_constructor_field_alias_exception_propagating_call_ir": {
-            "has_invoke_destructor": True,
-            "has_helper_call": True,
-            "has_local_field_alias_method_call": True,
-            "has_clean_destructor_cleanup_signature": True,
-            "has_no_legacy_state": True,
-            "has_no_call_exc_flag": True,
-        },
-        "local_constructor_field_method_exception_propagating_call_ir": {
-            "has_invoke_destructor": True,
-            "has_local_field_method_call": True,
-            "has_clean_destructor_cleanup_signature": True,
-            "has_no_legacy_state": True,
-            "has_no_call_exc_flag": True,
-        },
-        "local_constructor_field_alias_exception_propagating_call_ir": {
-            "has_invoke_destructor": True,
-            "has_local_field_alias_method_call": True,
-            "has_clean_destructor_cleanup_signature": True,
-            "has_no_legacy_state": True,
-            "has_no_call_exc_flag": True,
-        },
-        "local_constructor_alias_exception_propagating_call_ir": {
-            "has_invoke_destructor": True,
-            "has_local_alias_method_call": True,
-            "has_clean_destructor_cleanup_signature": True,
-            "has_no_legacy_state": True,
-            "has_no_call_exc_flag": True,
-        },
-        "nested_helper_local_constructor_alias_exception_propagating_call_ir": {
-            "has_invoke_destructor": True,
-            "has_helper_call": True,
-            "has_local_alias_method_call": True,
-            "has_clean_destructor_cleanup_signature": True,
-            "has_no_legacy_state": True,
-            "has_no_call_exc_flag": True,
-        },
-        "static_no_unwind_constructor_ir": {
-            "has_constructor_call": True,
-            "has_clean_destructor_signature": True,
-            "has_no_legacy_state": True,
-            "has_no_call_exc_flag": True,
-        },
-        "active_unwind_double_exception_ir": {
+        "active_unwind_ir": {
             "has_cleanup_landing": True,
             "calls_destructor_without_invoke": True,
-            "does_not_invoke_destructor_to_local_handler": True,
+            "does_not_call_cy_terminate": True,
+            "no_active_unwind_duplicate_thunks": True,
             "has_no_legacy_state": True,
             "has_no_call_exc_flag": True,
         },
         "clean_no_unwind_helper_ir": {
             "has_helper_call": True,
             "has_clean_destructor_signature": True,
+            "has_no_wrapper_or_personality": True,
             "has_no_legacy_state": True,
             "has_no_call_exc_flag": True,
         },
@@ -2337,12 +2150,10 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
         self.assertEqual(
             sorted(destructor_matrix),
             [
-                "direct_and_static_helper_propagation",
-                "local_constructor_receiver_propagation",
-                "no_unwind_helpers",
-                "proof_invalidation",
-                "restricted_boundaries",
-                "self_receiver_propagation",
+                "nothrow_caller_and_active_unwind",
+                "unraisable_wrapper_boundary",
+                "unrestricted_destructor_body",
+                "zero_overhead_clean_destructor",
             ],
         )
         self.assertTrue(
@@ -5287,563 +5098,66 @@ class CompilerRuntimeOptimizationGateTests(unittest.TestCase):
         summary = destructor_policy_guard_summary()
 
         self.assertTrue(summary["passed"], summary.get("errors"))
-        self.assertTrue(summary["checks"]["allows_direct_raise"])
-        self.assertTrue(
-            summary["checks"]["allows_direct_user_exception_constructor_raise"]
-        )
-        self.assertTrue(summary["checks"]["allows_direct_exception_propagating_call"])
-        self.assertTrue(
-            summary["checks"]["allows_user_exception_constructor_helper_call"]
-        )
-        self.assertTrue(
-            summary["checks"]["allows_staticmethod_exception_propagating_call"]
-        )
-        self.assertTrue(
-            summary["checks"]["allows_nested_staticmethod_exception_propagating_call"]
-        )
-        self.assertTrue(
-            summary["checks"]["allows_self_method_exception_propagating_call"]
-        )
-        self.assertTrue(
-            summary["checks"]["allows_self_ref_method_exception_propagating_call"]
-        )
-        self.assertTrue(
-            summary["checks"][
-                "allows_branch_local_self_ref_alias_exception_propagating_call"
-            ]
-        )
-        self.assertTrue(
-            summary["checks"]["allows_self_cref_method_exception_propagating_call"]
-        )
-        self.assertTrue(
-            summary["checks"]["allows_nested_self_method_exception_propagating_call"]
-        )
-        self.assertTrue(
-            summary["checks"][
-                "allows_nested_self_ref_method_exception_propagating_call"
-            ]
-        )
-        self.assertTrue(
-            summary["checks"][
-                "allows_nested_self_cref_method_exception_propagating_call"
-            ]
-        )
-        self.assertTrue(
-            summary["checks"]["allows_self_field_method_exception_propagating_call"]
-        )
-        self.assertTrue(
-            summary["checks"][
-                "allows_nested_self_field_method_exception_propagating_call"
-            ]
-        )
-        self.assertTrue(
-            summary["checks"][
-                "allows_local_constructor_method_exception_propagating_call"
-            ]
-        )
-        self.assertTrue(
-            summary["checks"][
-                "allows_nested_helper_local_constructor_method_exception_propagating_call"
-            ]
-        )
-        self.assertTrue(
-            summary["checks"][
-                "allows_nested_helper_local_constructor_field_method_exception_propagating_call"
-            ]
-        )
-        self.assertTrue(
-            summary["checks"][
-                "allows_nested_helper_local_constructor_field_alias_exception_propagating_call"
-            ]
-        )
-        self.assertTrue(
-            summary["checks"][
-                "allows_local_constructor_field_method_exception_propagating_call"
-            ]
-        )
-        self.assertTrue(
-            summary["checks"][
-                "allows_local_constructor_field_alias_exception_propagating_call"
-            ]
-        )
-        self.assertTrue(
-            summary["checks"][
-                "allows_local_constructor_alias_exception_propagating_call"
-            ]
-        )
-        self.assertTrue(
-            summary["checks"][
-                "allows_nested_helper_local_constructor_alias_exception_propagating_call"
-            ]
-        )
-        self.assertTrue(summary["checks"]["allows_static_no_unwind_constructor"])
-        self.assertTrue(
-            summary["checks"]["rejects_self_alias_exception_propagating_call"]
-        )
-        self.assertTrue(
-            summary["checks"]["rejects_control_flow_invalidated_self_ref_alias"]
-        )
-        self.assertTrue(
-            summary["checks"]["for_target_shadowing_invalidates_body_receiver_proofs"]
-        )
-        self.assertTrue(
-            summary["checks"]["allows_outer_receiver_after_scoped_for_target"]
-        )
-        self.assertTrue(
-            summary["checks"]["match_pattern_bindings_invalidate_receiver_proofs"]
-        )
-        self.assertTrue(
-            summary["checks"]["match_pattern_bindings_clear_flow_receiver_proofs"]
-        )
-        self.assertTrue(summary["checks"]["rejects_for_target_shadowed_receiver"])
-        self.assertTrue(
-            summary["checks"]["rejects_match_pattern_binding_shadowed_receiver"]
-        )
-        self.assertTrue(
-            summary["checks"][
-                "rejects_nested_helper_match_pattern_binding_shadowed_receiver"
-            ]
-        )
-        self.assertTrue(summary["checks"]["rejects_hidden_helper_restricted_boundary"])
-        self.assertTrue(
-            summary["checks"]["rejects_hidden_try_finally_restricted_boundary"]
-        )
-        self.assertTrue(
-            summary["checks"]["rejects_hidden_manual_del_restricted_boundary"]
-        )
-        self.assertTrue(
-            summary["checks"]["rejects_hidden_staticmethod_restricted_boundary"]
-        )
-        self.assertTrue(
-            summary["checks"]["rejects_hidden_nested_staticmethod_restricted_boundary"]
-        )
-        self.assertTrue(
-            summary["checks"]["rejects_hidden_nested_self_method_restricted_boundary"]
-        )
-        self.assertTrue(
-            summary["checks"]["rejects_hidden_self_field_method_restricted_boundary"]
-        )
-        self.assertTrue(
-            summary["checks"][
-                "rejects_cleanup_owning_nested_helper_local_constructor_field_alias"
-            ]
-        )
-        self.assertTrue(summary["checks"]["rejects_cleanup_owning_constructor"])
-        self.assertTrue(summary["checks"]["clean_no_unwind_helper"])
-        self.assertTrue(summary["direct_raise_ir"]["has_invoke_destructor"])
-        self.assertTrue(summary["direct_raise_ir"]["has_no_legacy_state"])
-        self.assertTrue(summary["direct_raise_ir"]["has_no_call_exc_flag"])
-        self.assertTrue(
-            summary["direct_user_exception_constructor_raise_ir"][
-                "has_invoke_destructor"
-            ]
-        )
-        self.assertTrue(
-            summary["direct_user_exception_constructor_raise_ir"]["has_no_legacy_state"]
-        )
-        self.assertTrue(
-            summary["direct_user_exception_constructor_raise_ir"][
-                "has_no_call_exc_flag"
-            ]
-        )
-        self.assertTrue(
-            summary["direct_exception_propagating_call_ir"]["has_invoke_destructor"]
-        )
-        self.assertTrue(
-            summary["direct_exception_propagating_call_ir"]["has_no_legacy_state"]
-        )
-        self.assertTrue(
-            summary["direct_exception_propagating_call_ir"]["has_no_call_exc_flag"]
-        )
-        self.assertTrue(
-            summary["user_exception_constructor_helper_call_ir"][
-                "has_invoke_destructor"
-            ]
-        )
-        self.assertTrue(
-            summary["user_exception_constructor_helper_call_ir"]["has_no_legacy_state"]
-        )
-        self.assertTrue(
-            summary["user_exception_constructor_helper_call_ir"]["has_no_call_exc_flag"]
-        )
-        self.assertTrue(
-            summary["staticmethod_exception_propagating_call_ir"][
-                "has_invoke_destructor"
-            ]
-        )
-        self.assertTrue(
-            summary["staticmethod_exception_propagating_call_ir"][
-                "has_staticmethod_call"
-            ]
-        )
-        self.assertTrue(
-            summary["staticmethod_exception_propagating_call_ir"]["has_no_legacy_state"]
-        )
-        self.assertTrue(
-            summary["staticmethod_exception_propagating_call_ir"][
-                "has_no_call_exc_flag"
-            ]
-        )
-        self.assertTrue(
-            summary["nested_staticmethod_exception_propagating_call_ir"][
-                "has_invoke_destructor"
-            ]
-        )
-        self.assertTrue(
-            summary["nested_staticmethod_exception_propagating_call_ir"][
-                "has_helper_call"
-            ]
-        )
-        self.assertTrue(
-            summary["nested_staticmethod_exception_propagating_call_ir"][
-                "has_nested_staticmethod_call"
-            ]
-        )
-        self.assertTrue(
-            summary["nested_staticmethod_exception_propagating_call_ir"][
-                "has_no_legacy_state"
-            ]
-        )
-        self.assertTrue(
-            summary["nested_staticmethod_exception_propagating_call_ir"][
-                "has_no_call_exc_flag"
-            ]
-        )
-        self.assertTrue(
-            summary["self_method_exception_propagating_call_ir"][
-                "has_invoke_destructor"
-            ]
-        )
-        self.assertTrue(
-            summary["self_method_exception_propagating_call_ir"]["has_self_method_call"]
-        )
-        self.assertTrue(
-            summary["self_method_exception_propagating_call_ir"]["has_no_legacy_state"]
-        )
-        self.assertTrue(
-            summary["self_method_exception_propagating_call_ir"]["has_no_call_exc_flag"]
-        )
-        self.assertTrue(
-            summary["self_ref_method_exception_propagating_call_ir"][
-                "has_invoke_destructor"
-            ]
-        )
-        self.assertTrue(
-            summary["self_ref_method_exception_propagating_call_ir"][
-                "has_self_ref_method_call"
-            ]
-        )
-        self.assertTrue(
-            summary["self_ref_method_exception_propagating_call_ir"][
-                "has_no_legacy_state"
-            ]
-        )
-        self.assertTrue(
-            summary["self_ref_method_exception_propagating_call_ir"][
-                "has_no_call_exc_flag"
-            ]
-        )
-        self.assertTrue(
-            summary["branch_local_self_ref_alias_exception_propagating_call_ir"][
-                "has_invoke_destructor"
-            ]
-        )
-        self.assertTrue(
-            summary["branch_local_self_ref_alias_exception_propagating_call_ir"][
-                "has_branch_local_self_ref_method_call"
-            ]
-        )
-        self.assertTrue(
-            summary["branch_local_self_ref_alias_exception_propagating_call_ir"][
-                "has_no_legacy_state"
-            ]
-        )
-        self.assertTrue(
-            summary["branch_local_self_ref_alias_exception_propagating_call_ir"][
-                "has_no_call_exc_flag"
-            ]
-        )
-        self.assertTrue(
-            summary["nested_self_method_exception_propagating_call_ir"][
-                "has_invoke_destructor"
-            ]
-        )
-        self.assertTrue(
-            summary["nested_self_method_exception_propagating_call_ir"][
-                "has_self_method_call"
-            ]
-        )
-        self.assertTrue(
-            summary["nested_self_method_exception_propagating_call_ir"][
-                "has_nested_self_method_call"
-            ]
-        )
-        self.assertTrue(
-            summary["nested_self_method_exception_propagating_call_ir"][
-                "has_no_legacy_state"
-            ]
-        )
-        self.assertTrue(
-            summary["nested_self_method_exception_propagating_call_ir"][
-                "has_no_call_exc_flag"
-            ]
-        )
-        self.assertTrue(
-            summary["self_field_method_exception_propagating_call_ir"][
-                "has_invoke_destructor"
-            ]
-        )
-        self.assertTrue(
-            summary["self_field_method_exception_propagating_call_ir"][
-                "has_self_field_method_call"
-            ]
-        )
-        self.assertTrue(
-            summary["self_field_method_exception_propagating_call_ir"][
-                "has_no_legacy_state"
-            ]
-        )
-        self.assertTrue(
-            summary["self_field_method_exception_propagating_call_ir"][
-                "has_no_call_exc_flag"
-            ]
-        )
-        self.assertTrue(
-            summary["nested_self_field_method_exception_propagating_call_ir"][
-                "has_invoke_destructor"
-            ]
-        )
-        self.assertTrue(
-            summary["nested_self_field_method_exception_propagating_call_ir"][
-                "has_self_method_call"
-            ]
-        )
-        self.assertTrue(
-            summary["nested_self_field_method_exception_propagating_call_ir"][
-                "has_nested_self_field_method_call"
-            ]
-        )
-        self.assertTrue(
-            summary["nested_self_field_method_exception_propagating_call_ir"][
-                "has_no_legacy_state"
-            ]
-        )
-        self.assertTrue(
-            summary["nested_self_field_method_exception_propagating_call_ir"][
-                "has_no_call_exc_flag"
-            ]
-        )
-        self.assertTrue(
-            summary["local_constructor_method_exception_propagating_call_ir"][
-                "has_invoke_destructor"
-            ]
-        )
-        self.assertTrue(
-            summary["local_constructor_method_exception_propagating_call_ir"][
-                "has_local_method_call"
-            ]
-        )
-        self.assertTrue(
-            summary["local_constructor_method_exception_propagating_call_ir"][
-                "has_no_legacy_state"
-            ]
-        )
-        self.assertTrue(
-            summary["local_constructor_method_exception_propagating_call_ir"][
-                "has_no_call_exc_flag"
-            ]
-        )
-        self.assertTrue(
-            summary[
-                "nested_helper_local_constructor_method_exception_propagating_call_ir"
-            ]["has_invoke_destructor"]
-        )
-        self.assertTrue(
-            summary[
-                "nested_helper_local_constructor_method_exception_propagating_call_ir"
-            ]["has_helper_call"]
-        )
-        self.assertTrue(
-            summary[
-                "nested_helper_local_constructor_method_exception_propagating_call_ir"
-            ]["has_local_method_call"]
-        )
-        self.assertTrue(
-            summary[
-                "nested_helper_local_constructor_method_exception_propagating_call_ir"
-            ]["has_no_legacy_state"]
-        )
-        self.assertTrue(
-            summary[
-                "nested_helper_local_constructor_method_exception_propagating_call_ir"
-            ]["has_no_call_exc_flag"]
-        )
-        self.assertTrue(
-            summary[
-                "nested_helper_local_constructor_field_method_exception_propagating_call_ir"
-            ]["has_invoke_destructor"]
-        )
-        self.assertTrue(
-            summary[
-                "nested_helper_local_constructor_field_method_exception_propagating_call_ir"
-            ]["has_helper_call"]
-        )
-        self.assertTrue(
-            summary[
-                "nested_helper_local_constructor_field_method_exception_propagating_call_ir"
-            ]["has_local_field_method_call"]
-        )
-        self.assertTrue(
-            summary[
-                "nested_helper_local_constructor_field_method_exception_propagating_call_ir"
-            ]["has_no_legacy_state"]
-        )
-        self.assertTrue(
-            summary[
-                "nested_helper_local_constructor_field_method_exception_propagating_call_ir"
-            ]["has_no_call_exc_flag"]
-        )
-        self.assertTrue(
-            summary[
-                "nested_helper_local_constructor_field_alias_exception_propagating_call_ir"
-            ]["has_invoke_destructor"]
-        )
-        self.assertTrue(
-            summary[
-                "nested_helper_local_constructor_field_alias_exception_propagating_call_ir"
-            ]["has_helper_call"]
-        )
-        self.assertTrue(
-            summary[
-                "nested_helper_local_constructor_field_alias_exception_propagating_call_ir"
-            ]["has_local_field_alias_method_call"]
-        )
-        self.assertTrue(
-            summary[
-                "nested_helper_local_constructor_field_alias_exception_propagating_call_ir"
-            ]["has_no_legacy_state"]
-        )
-        self.assertTrue(
-            summary[
-                "nested_helper_local_constructor_field_alias_exception_propagating_call_ir"
-            ]["has_no_call_exc_flag"]
-        )
-        self.assertTrue(
-            summary["local_constructor_field_method_exception_propagating_call_ir"][
-                "has_invoke_destructor"
-            ]
-        )
-        self.assertTrue(
-            summary["local_constructor_field_method_exception_propagating_call_ir"][
-                "has_local_field_method_call"
-            ]
-        )
-        self.assertTrue(
-            summary["local_constructor_field_method_exception_propagating_call_ir"][
-                "has_no_legacy_state"
-            ]
-        )
-        self.assertTrue(
-            summary["local_constructor_field_method_exception_propagating_call_ir"][
-                "has_no_call_exc_flag"
-            ]
-        )
-        self.assertTrue(
-            summary["local_constructor_field_alias_exception_propagating_call_ir"][
-                "has_invoke_destructor"
-            ]
-        )
-        self.assertTrue(
-            summary["local_constructor_field_alias_exception_propagating_call_ir"][
-                "has_local_field_alias_method_call"
-            ]
-        )
-        self.assertTrue(
-            summary["local_constructor_field_alias_exception_propagating_call_ir"][
-                "has_no_legacy_state"
-            ]
-        )
-        self.assertTrue(
-            summary["local_constructor_field_alias_exception_propagating_call_ir"][
-                "has_no_call_exc_flag"
-            ]
-        )
-        self.assertTrue(
-            summary["local_constructor_alias_exception_propagating_call_ir"][
-                "has_invoke_destructor"
-            ]
-        )
-        self.assertTrue(
-            summary["local_constructor_alias_exception_propagating_call_ir"][
-                "has_local_alias_method_call"
-            ]
-        )
-        self.assertTrue(
-            summary["local_constructor_alias_exception_propagating_call_ir"][
-                "has_no_legacy_state"
-            ]
-        )
-        self.assertTrue(
-            summary["local_constructor_alias_exception_propagating_call_ir"][
-                "has_no_call_exc_flag"
-            ]
-        )
-        self.assertTrue(
-            summary[
-                "nested_helper_local_constructor_alias_exception_propagating_call_ir"
-            ]["has_invoke_destructor"]
-        )
-        self.assertTrue(
-            summary[
-                "nested_helper_local_constructor_alias_exception_propagating_call_ir"
-            ]["has_helper_call"]
-        )
-        self.assertTrue(
-            summary[
-                "nested_helper_local_constructor_alias_exception_propagating_call_ir"
-            ]["has_local_alias_method_call"]
-        )
-        self.assertTrue(
-            summary[
-                "nested_helper_local_constructor_alias_exception_propagating_call_ir"
-            ]["has_no_legacy_state"]
-        )
-        self.assertTrue(
-            summary[
-                "nested_helper_local_constructor_alias_exception_propagating_call_ir"
-            ]["has_no_call_exc_flag"]
-        )
-        self.assertTrue(
-            summary["static_no_unwind_constructor_ir"]["has_constructor_call"]
-        )
-        self.assertTrue(
-            summary["static_no_unwind_constructor_ir"]["has_no_legacy_state"]
-        )
-        self.assertTrue(
-            summary["static_no_unwind_constructor_ir"]["has_no_call_exc_flag"]
-        )
-        self.assertTrue(
-            summary["active_unwind_double_exception_ir"]["has_cleanup_landing"]
-        )
-        self.assertTrue(
-            summary["active_unwind_double_exception_ir"][
-                "calls_destructor_without_invoke"
-            ]
-        )
-        self.assertTrue(
-            summary["active_unwind_double_exception_ir"][
-                "does_not_invoke_destructor_to_local_handler"
-            ]
-        )
-        self.assertTrue(
-            summary["active_unwind_double_exception_ir"]["has_no_legacy_state"]
-        )
-        self.assertTrue(
-            summary["active_unwind_double_exception_ir"]["has_no_call_exc_flag"]
-        )
-        self.assertTrue(summary["clean_no_unwind_helper_ir"]["has_helper_call"])
-        self.assertTrue(summary["clean_no_unwind_helper_ir"]["has_no_legacy_state"])
-        self.assertTrue(summary["clean_no_unwind_helper_ir"]["has_no_call_exc_flag"])
+        for field in (
+            "allows_direct_raise",
+            "allows_direct_user_exception_constructor_raise",
+            "allows_direct_exception_propagating_call",
+            "allows_self_and_field_method_calls",
+            "allows_print_in_destructor",
+            "allows_cleanup_owning_constructor",
+            "allows_runtime_callable_in_destructor",
+            "allows_try_finally_and_manual_del",
+            "caller_calls_destructor_without_invoke",
+            "active_unwind_calls_destructor_without_terminate",
+            "no_active_unwind_duplicate_thunks",
+            "allows_static_no_unwind_constructor",
+            "clean_no_unwind_helper",
+        ):
+            self.assertTrue(summary["checks"][field], field)
+        for section, fields in (
+            (
+                "unraisable_wrapper_ir",
+                (
+                    "has_body_invoke_wrapper",
+                    "has_report_unraisable_call",
+                    "caller_calls_destructor_without_invoke",
+                    "has_no_legacy_state",
+                    "has_no_call_exc_flag",
+                ),
+            ),
+            (
+                "unrestricted_body_ir",
+                (
+                    "compiles_rich_destructor",
+                    "has_body_invoke_wrapper",
+                    "has_no_legacy_state",
+                    "has_no_call_exc_flag",
+                ),
+            ),
+            (
+                "active_unwind_ir",
+                (
+                    "has_cleanup_landing",
+                    "calls_destructor_without_invoke",
+                    "does_not_call_cy_terminate",
+                    "no_active_unwind_duplicate_thunks",
+                    "has_no_legacy_state",
+                    "has_no_call_exc_flag",
+                ),
+            ),
+            (
+                "clean_no_unwind_helper_ir",
+                (
+                    "has_helper_call",
+                    "has_clean_destructor_signature",
+                    "has_no_wrapper_or_personality",
+                    "has_no_legacy_state",
+                    "has_no_call_exc_flag",
+                ),
+            ),
+        ):
+            for field in fields:
+                self.assertTrue(summary[section][field], f"{section}.{field}")
 
     def test_combine_gate_summary_rejects_destructor_policy_failures(self):
         for mutate, expected in (

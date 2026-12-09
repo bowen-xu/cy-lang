@@ -181,11 +181,15 @@ result: int64 = operand + 1
             "        order = order * 10 + self.value\n"
             + '        if self.value == 2:\n            raise TypeError("destructor")\n',
         )
-        observer = _OBSERVER.replace("except ValueError:", "except TypeError:")
-        source = prefix + "third: Box = Box()\n" + observer
-        # 模块全局初始化回滚属于活动异常传播，析构再次抛异常须立即终止而非进入外围 handler。
+        source = prefix + "third: Box = Box()\n" + _OBSERVER
+        # 模块全局初始化回滚期间析构抛异常按 Python unraisable 报告到 stderr，
+        # 其余全局仍逆序清理并保留原始 ValueError。
         self._check_program(
-            source.replace("EXPECTED_ENTERED", "0"), expected=-signal.SIGABRT
+            source.replace("EXPECTED_ENTERED", "0"),
+            expected=21,
+            expected_stderr=(
+                "Exception ignored in: Guard.__del__\nTypeError: destructor\n"
+            ),
         )
 
     def test_imported_module_initializer_uses_same_rollback(self) -> None:
@@ -196,7 +200,12 @@ result: int64 = operand + 1
         )
 
     def _check_program(
-        self, source: str, *, expected: int, dependency: str | None = None
+        self,
+        source: str,
+        *,
+        expected: int,
+        dependency: str | None = None,
+        expected_stderr: str | None = None,
     ) -> None:
         source = source.replace("SUCCESS_RESULT", "99")
         with tempfile.TemporaryDirectory() as directory_name:
@@ -264,6 +273,8 @@ result: int64 = operand + 1
                         check=False,
                     )
                     self.assertEqual(result.returncode, expected, result.stderr)
+                    if expected_stderr is not None:
+                        self.assertEqual(result.stderr, expected_stderr)
                 if not check_in_process_linker_capabilities().available:
                     continue
                 with self.subTest(backend="native", level=level):
@@ -303,3 +314,5 @@ result: int64 = operand + 1
                         [str(executable)], capture_output=True, text=True, check=False
                     )
                     self.assertEqual(result.returncode, expected, result.stderr)
+                    if expected_stderr is not None:
+                        self.assertEqual(result.stderr, expected_stderr)

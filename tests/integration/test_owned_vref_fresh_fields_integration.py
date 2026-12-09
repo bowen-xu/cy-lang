@@ -69,15 +69,19 @@ class OwnedVrefClassFieldCleanupTests(unittest.TestCase):
                 return item.speak()
             def main() -> int64:
                 try:
-                    exercise()
+                    value = exercise()
+                    if value == 42:
+                        return destroyed + 10
+                    return value
                 except ValueError:
-                    return destroyed + 10
-                return 0
+                    return 99
         """)
         result = run_linked_main_result_isolated(
             ir, module_name="owned_vref_drop_throw"
         )
-        self.assertFalse(result.stderr, result.stderr)
+        self.assertEqual(
+            result.stderr, "Exception ignored in: Dog.__del__\nValueError: drop\n"
+        )
         self.assertEqual(result.returncode, 11)
 
     def test_throwing_field_cleans_siblings_before_propagation(self) -> None:
@@ -115,18 +119,20 @@ class OwnedVrefClassFieldCleanupTests(unittest.TestCase):
                 return item.speak()
             def main() -> int64:
                 try:
-                    exercise()
-                except ValueError:
-                    if trace == 921:
+                    code = exercise()
+                    if code == 42 and trace == 921:
                         return 42
                     return trace
-                return 0
+                except ValueError:
+                    return 99
             """
         )
         result = run_linked_main_result_isolated(
             ir, module_name="owned_vref_field_throw"
         )
-        self.assertFalse(result.stderr, result.stderr)
+        self.assertEqual(
+            result.stderr, "Exception ignored in: Child.__del__\nValueError: child\n"
+        )
         self.assertEqual(result.returncode, 42)
 
     def test_copied_owned_fields_keep_existing_guard(self) -> None:

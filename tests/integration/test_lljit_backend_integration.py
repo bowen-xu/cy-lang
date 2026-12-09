@@ -704,11 +704,16 @@ def main() -> int64:
                 opt_level=2,
             )
 
-        # 活动异常传播期间析构再次抛出异常必须立即终止，而非进入外围异常处理器。
-        self.assertEqual(result.returncode, -signal.SIGABRT, result.stderr)
+        # 活动异常传播期间析构抛异常按 Python unraisable 报告到 stderr，外围继续捕获原 ValueError。
+        self.assertEqual(result.returncode, 9, result.stderr)
+        self.assertEqual(
+            result.stderr,
+            "Exception ignored in: Box.__del__\nRuntimeError\n",
+        )
         self.assertIn("__cy_personality_v0", ir)
         self.assertIn("Box____del__", linked_ir)
-        self.assertIn("cy_terminate", linked_ir)
+        self.assertIn("__cy_report_unraisable_exception", linked_ir)
+        self.assertNotIn("cy_terminate", ir)
 
     def test_lljit_backend_executes_real_cy_eh_matrix(self):
         self._require_lljit_backend(("run_ir", "link_ir_modules", "cy_support_runtime_symbols"))

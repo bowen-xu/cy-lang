@@ -31,11 +31,73 @@ def execute_linked_main(ir: str) -> int:
     return run_linked_main(ir, module_name="exception_main")
 
 
+def execute_linked_main_with_stderr(ir: str) -> tuple[int, str]:
+    read_fd, write_fd = os.pipe()
+    saved_stderr = os.dup(2)
+    try:
+        os.dup2(write_fd, 2)
+        os.close(write_fd)
+        write_fd = -1
+        value = run_linked_main(ir, module_name="exception_main")
+        os.dup2(saved_stderr, 2)
+        os.close(saved_stderr)
+        saved_stderr = -1
+        with os.fdopen(read_fd, "rb") as reader:
+            captured = reader.read().decode("utf-8", errors="replace")
+            read_fd = -1
+        return value, captured
+    finally:
+        if saved_stderr != -1:
+            os.dup2(saved_stderr, 2)
+            os.close(saved_stderr)
+        for fd in (read_fd, write_fd):
+            if fd >= 0:
+                try:
+                    os.close(fd)
+                except OSError:
+                    pass
+
+
 def execute_linked_main_value(ir: str) -> int:
     return run_linked_main_value(ir, module_name="exception_value")
 
 
 class ExceptionIntegrationTests(unittest.TestCase):
+    def _assert_unraisable_destructor_wrapper(
+        self,
+        ir: str,
+        *,
+        expected_stderr: str,
+        expected_return: int = 1,
+        inner_name: str | None = "inner",
+        class_name: str = "Box",
+        expected_body_call: str | None = None,
+        outer_call: tuple[str, str] | None = None,
+    ) -> None:
+        del_ir = ir_function(ir, f"{class_name}____del__")
+        body_ir = ir_function(ir, f"__cy_dtor_body__{class_name}____del__")
+        self.assertIn(f'invoke void @"__cy_dtor_body__{class_name}____del__"', del_ir)
+        self.assertIn('call void @"__cy_report_unraisable_exception"', del_ir)
+        self.assertNotIn("__cy_legacy_exc_state", del_ir + body_ir)
+        self.assertNotIn("call_exc_flag", del_ir + body_ir)
+        if inner_name is not None:
+            inner_ir = ir_function(ir, inner_name)
+            self.assertNotIn(f'define i64 @"{inner_name}"() personality', inner_ir)
+            self.assertIn(f'call void @"{class_name}____del__"', inner_ir)
+            self.assertNotIn(f'invoke void @"{class_name}____del__"', inner_ir)
+            self.assertNotIn("__cy_legacy_exc_state", inner_ir)
+            self.assertNotIn("call_exc_flag", inner_ir)
+        if expected_body_call is not None:
+            self.assertIn(expected_body_call, body_ir)
+        if outer_call is not None:
+            outer_name, expected_outer_call = outer_call
+            outer_ir = ir_function(ir, outer_name)
+            self.assertIn(expected_outer_call, outer_ir)
+            self.assertNotIn("__cy_legacy_exc_state", outer_ir)
+            self.assertNotIn("call_exc_flag", outer_ir)
+        value, stderr = execute_linked_main_with_stderr(ir)
+        self.assertEqual(value, expected_return)
+        self.assertEqual(stderr, expected_stderr)
     def test_str_equality_compares_content(self):
         module, ir = compile_source("""
             def main() -> int64:
@@ -1085,7 +1147,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
         self.assertIn('unwind label %"main_uncaught_landing"', main_ir)
         self.assertIn("main_uncaught_landing:", main_ir)
         uncaught_block = ir_block(main_ir, "main_uncaught_trap")
-        self.assertIn('call void @"cy_rethrow"', uncaught_block)
+        self.assertIn('invoke void @"cy_rethrow"', uncaught_block)
         self.assertNotIn('call void @"cy_panic_null_ref"()', uncaught_block)
         self.assertNotIn('call void @"cy_throw"(i8* null)', main_ir)
         self.assertIn('unreachable', main_ir)
@@ -1107,7 +1169,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
         self.assertIn('unwind label %"main_uncaught_landing"', main_ir)
         self.assertIn("main_uncaught_landing:", main_ir)
         uncaught_block = ir_block(main_ir, "main_uncaught_trap")
-        self.assertIn('call void @"cy_rethrow"', uncaught_block)
+        self.assertIn('invoke void @"cy_rethrow"', uncaught_block)
         self.assertNotIn('call void @"cy_panic_null_ref"()', uncaught_block)
         self.assertNotIn('call void @"cy_throw"(i8* null)', main_ir)
         self.assertIn('unreachable', main_ir)
@@ -2467,58 +2529,79 @@ class ExceptionIntegrationTests(unittest.TestCase):
         self.assertIn("new_obj_copy", ir)
         self.assertEqual(execute_linked_main_value(ir), 81)
 
-    def test_destructor_rejects_match_pattern_binding_that_shadows_local_constructor_receiver(self):
-        with self.assertRaisesRegex(
-            (CompileError, ModuleLoadError),
-            "__del__ cannot call exception-propagating function",
-        ):
-            compile_source("""
-                class Helper:
-                    def fail(self):
-                        raise RuntimeError
+    def test_destructor_allows_match_pattern_binding_that_shadows_local_constructor_receiver(self):
+        module, ir = compile_source("""
+            armed: bool = True
 
-                class Box:
-                    def fail(self):
-                        raise RuntimeError
+            class Helper:
+                def fail(self):
+                    raise RuntimeError
 
-                    def __del__(self):
-                        h = Helper()
-                        match (self,):
-                            case (Box as h,):
-                                h.fail()
+            class Box:
+                def fail(self):
+                    raise RuntimeError
 
-                def main() -> int64:
-                    b = Box()
-                    return 0
-            """)
+                def __del__(self):
+                    global armed
+                    if not armed:
+                        return
+                    armed = False
+                    h = Helper()
+                    match (self,):
+                        case (Box as h,):
+                            h.fail()
 
-    def test_destructor_rejects_nested_helper_match_pattern_binding_that_shadows_receiver(self):
-        with self.assertRaisesRegex(
-            (CompileError, ModuleLoadError),
-            "__del__ cannot call exception-propagating function",
-        ):
-            compile_source("""
-                class Helper:
-                    def fail(self):
-                        raise RuntimeError
+            def main() -> int64:
+                b = Box()
+                return 0
+        """)
 
-                class Box:
-                    def fail(self):
-                        raise RuntimeError
+        self._assert_unraisable_destructor_wrapper(
+            ir,
+            expected_stderr="Exception ignored in: Box.__del__\nRuntimeError\n",
+            expected_return=0,
+            inner_name=None,
+            expected_body_call='call void @"Box__fail"',
+        )
 
-                    def outer(self):
-                        h = Helper()
-                        match (self,):
-                            case (Box as h,):
-                                h.fail()
+    def test_destructor_allows_nested_helper_match_pattern_binding_that_shadows_receiver(self):
+        module, ir = compile_source("""
+            armed: bool = True
 
-                    def __del__(self):
-                        self.outer()
+            class Helper:
+                def fail(self):
+                    raise RuntimeError
 
-                def main() -> int64:
-                    b = Box()
-                    return 0
-            """)
+            class Box:
+                def fail(self):
+                    raise RuntimeError
+
+                def outer(self):
+                    h = Helper()
+                    match (self,):
+                        case (Box as h,):
+                            h.fail()
+
+                def __del__(self):
+                    global armed
+                    if not armed:
+                        return
+                    armed = False
+                    self.outer()
+
+            def main() -> int64:
+                b = Box()
+                return 0
+        """)
+
+        self._assert_unraisable_destructor_wrapper(
+            ir,
+            expected_stderr="Exception ignored in: Box.__del__\nRuntimeError\n",
+            expected_return=0,
+            inner_name=None,
+            expected_body_call='call void @"Box__outer"',
+            outer_call=("Box__outer", 'call void @"Box__fail"'),
+        )
 
     def test_raise_destructible_exception_cref_heap_copies_without_moving_source(self):
         module, ir = compile_source("""
@@ -3123,7 +3206,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
         uncaught_block = ir_block(main_ir, "main_uncaught_trap")
         done_block = ir_block(main_ir, "payload_cleanup_done")
         self.assertIn('label %"payload_cleanup_MyError"', uncaught_block)
-        self.assertIn('call void @"cy_rethrow"', done_block)
+        self.assertIn('invoke void @"cy_rethrow"', done_block)
         self.assertIn('call void @"MyError____del__"', main_ir)
         self.assertIn('call void @"cy_dealloc"', main_ir)
 
@@ -3306,7 +3389,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
         uncaught_block = ir_block(main_ir, "main_uncaught_trap")
         done_block = ir_block(main_ir, "payload_cleanup_done")
         self.assertIn('label %"payload_cleanup_MyError"', uncaught_block)
-        self.assertIn('call void @"cy_rethrow"', done_block)
+        self.assertIn('invoke void @"cy_rethrow"', done_block)
         self.assertIn('call void @"MyError____del__"', main_ir)
         self.assertIn('call void @"cy_dealloc"', main_ir)
 
@@ -3367,7 +3450,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
         self.assertIn('unwind label %"main_uncaught_landing"', main_ir)
         self.assertIn("main_uncaught_landing:", main_ir)
         uncaught_block = ir_block(main_ir, "main_uncaught_trap")
-        self.assertIn('call void @"cy_rethrow"', uncaught_block)
+        self.assertIn('invoke void @"cy_rethrow"', uncaught_block)
         self.assertNotIn('call void @"cy_panic_null_ref"()', uncaught_block)
 
     def test_try_except_handles_builtin_exception_through_call_chain(self):
@@ -3926,7 +4009,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
                 return 30
         """)
 
-        main_ir = ir[ir.index('define i64 @"main"'):]
+        main_ir = ir_function(ir, "main")
         ctor_ir = ir_function(ir, "MyError____init__")
         cleanup_ir = main_ir[main_ir.index("payload_ctor_cleanup_landing:"):]
         self.assertIn('invoke void @"MyError____init__"', main_ir)
@@ -3977,7 +4060,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
                 return 30
         """)
 
-        main_ir = ir[ir.index('define i64 @"main"'):]
+        main_ir = ir_function(ir, "main")
         ctor_ir = ir_function(ir, "MyError____init__")
         cleanup_ir = main_ir[main_ir.index("payload_ctor_cleanup_landing:"):]
         self.assertIn('invoke void @"MyError____init__"', main_ir)
@@ -4032,7 +4115,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
                 return 30
         """)
 
-        main_ir = ir[ir.index('define i64 @"main"'):]
+        main_ir = ir_function(ir, "main")
         ctor_ir = ir_function(ir, "MyError____init__")
         cleanup_ir = main_ir[main_ir.index("payload_ctor_cleanup_landing:"):]
         self.assertIn('invoke void @"MyError____init__"', main_ir)
@@ -4086,7 +4169,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
                 return 30
         """)
 
-        main_ir = ir[ir.index('define i64 @"main"'):]
+        main_ir = ir_function(ir, "main")
         ctor_ir = ir_function(ir, "MyError____init__")
         cleanup_ir = main_ir[main_ir.index("payload_ctor_cleanup_landing:"):]
         self.assertIn('invoke void @"MyError____init__"', main_ir)
@@ -4141,7 +4224,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
                 return 30
         """)
 
-        main_ir = ir[ir.index('define i64 @"main"'):]
+        main_ir = ir_function(ir, "main")
         ctor_ir = ir_function(ir, "MyError____init__")
         cleanup_ir = main_ir[main_ir.index("payload_ctor_cleanup_landing:"):]
         self.assertIn('invoke void @"MyError____init__"', main_ir)
@@ -4196,7 +4279,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
                 return 30
         """)
 
-        main_ir = ir[ir.index('define i64 @"main"'):]
+        main_ir = ir_function(ir, "main")
         ctor_ir = ir_function(ir, "MyError____init__")
         cleanup_ir = main_ir[main_ir.index("payload_ctor_cleanup_landing:"):]
         self.assertIn('invoke void @"MyError____init__"', main_ir)
@@ -4591,7 +4674,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
                 return 30
         """)
 
-        main_ir = ir[ir.index('define i64 @"main"'):]
+        main_ir = ir_function(ir, "main")
         cleanup_ir = main_ir[main_ir.index("payload_ctor_cleanup_landing:"):]
         self.assertIn('invoke void @"MyError____init__"', main_ir)
         self.assertIn('unwind label %"payload_ctor_cleanup_landing"', main_ir)
@@ -4634,7 +4717,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
                 return 30
         """)
 
-        main_ir = ir[ir.index('define i64 @"main"'):]
+        main_ir = ir_function(ir, "main")
         cleanup_ir = main_ir[main_ir.index("payload_ctor_cleanup_landing:"):]
         self.assertIn('invoke void @"MyError____init__"', main_ir)
         self.assertIn('unwind label %"payload_ctor_cleanup_landing"', main_ir)
@@ -4740,7 +4823,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
         self.assertIn('unwind label %"main_uncaught_landing"', main_ir)
         self.assertIn("main_uncaught_landing:", main_ir)
         uncaught_block = ir_block(main_ir, "main_uncaught_trap")
-        self.assertIn('call void @"cy_rethrow"', uncaught_block)
+        self.assertIn('invoke void @"cy_rethrow"', uncaught_block)
         self.assertNotIn('call void @"cy_panic_null_ref"()', uncaught_block)
         self.assertNotIn("__cy_legacy_exc_state", main_ir)
         self.assertNotIn("call_exc_flag", main_ir)
@@ -4969,7 +5052,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
         main_ir = ir[ir.index('define i64 @"main"'):]
         except_entry_ir = ir_block(main_ir, "zero_try_catch_0_ValueError")
         uncaught_block = ir_block(main_ir, "main_uncaught_trap")
-        self.assertIn('call void @"cy_rethrow"', uncaught_block)
+        self.assertIn('invoke void @"cy_rethrow"', uncaught_block)
         self.assertNotIn('call void @"cy_panic_null_ref"()', uncaught_block)
         self.assertIn("unreachable", main_ir)
         self.assertNotIn('br label %"zero_try_after"', except_entry_ir)
@@ -5023,8 +5106,11 @@ class ExceptionIntegrationTests(unittest.TestCase):
 
         main_ir = ir_function(ir, "main")
         catch_ir = ir_block(main_ir, "zero_try_catch_0_ValueError")
-        self.assertIn('void @"cy_rethrow"', catch_ir)
-        self.assertIn("unreachable", catch_ir)
+        uncaught_block = ir_block(main_ir, "main_uncaught_trap")
+        self.assertIn('call void @"cy_end_catch"()', catch_ir)
+        self.assertIn('invoke void @"cy_throw"', catch_ir)
+        self.assertIn('unwind label %"main_uncaught_landing"', catch_ir)
+        self.assertIn('invoke void @"cy_rethrow"', uncaught_block)
         self.assertNotIn('br label %"zero_try_after"', catch_ir)
 
     def test_bare_raise_inside_except_reraises_original_exception_to_outer_try(self):
@@ -5061,12 +5147,10 @@ class ExceptionIntegrationTests(unittest.TestCase):
                     return 9
         """)
 
-        inner_ir = ir_function(ir, "inner")
-        self.assertIn('define i64 @"inner"() personality', inner_ir)
-        self.assertIn('invoke void @"Box____del__"', inner_ir)
-        self.assertNotIn("__cy_legacy_exc_state", inner_ir)
-        self.assertNotIn("call_exc_flag", inner_ir)
-        self.assertEqual(execute_linked_main(ir), 9)
+        self._assert_unraisable_destructor_wrapper(
+            ir,
+            expected_stderr="Exception ignored in: Box.__del__\nValueError\n",
+        )
 
     def test_destructor_can_propagate_direct_user_exception_constructor_raise(self):
         module, ir = compile_source("""
@@ -5091,12 +5175,10 @@ class ExceptionIntegrationTests(unittest.TestCase):
                     return err.code
         """)
 
-        inner_ir = ir_function(ir, "inner")
-        self.assertIn('define i64 @"inner"() personality', inner_ir)
-        self.assertIn('invoke void @"Box____del__"', inner_ir)
-        self.assertNotIn("__cy_legacy_exc_state", inner_ir)
-        self.assertNotIn("call_exc_flag", inner_ir)
-        self.assertEqual(execute_linked_main(ir), 7)
+        self._assert_unraisable_destructor_wrapper(
+            ir,
+            expected_stderr="Exception ignored in: Box.__del__\nMyError\n",
+        )
 
     def test_destructor_can_propagate_direct_function_exception(self):
         module, ir = compile_source("""
@@ -5118,12 +5200,11 @@ class ExceptionIntegrationTests(unittest.TestCase):
                     return 7
         """)
 
-        inner_ir = ir_function(ir, "inner")
-        self.assertIn('define i64 @"inner"() personality', inner_ir)
-        self.assertIn('invoke void @"Box____del__"', inner_ir)
-        self.assertNotIn("__cy_legacy_exc_state", inner_ir)
-        self.assertNotIn("call_exc_flag", inner_ir)
-        self.assertEqual(execute_linked_main(ir), 7)
+        self._assert_unraisable_destructor_wrapper(
+            ir,
+            expected_stderr="Exception ignored in: Box.__del__\nRuntimeError\n",
+            expected_body_call='call void @"fail"',
+        )
 
     def test_destructor_can_propagate_direct_function_user_exception_constructor(self):
         module, ir = compile_source("""
@@ -5151,12 +5232,11 @@ class ExceptionIntegrationTests(unittest.TestCase):
                     return err.code
         """)
 
-        inner_ir = ir_function(ir, "inner")
-        self.assertIn('define i64 @"inner"() personality', inner_ir)
-        self.assertIn('invoke void @"Box____del__"', inner_ir)
-        self.assertNotIn("__cy_legacy_exc_state", inner_ir)
-        self.assertNotIn("call_exc_flag", inner_ir)
-        self.assertEqual(execute_linked_main(ir), 7)
+        self._assert_unraisable_destructor_wrapper(
+            ir,
+            expected_stderr="Exception ignored in: Box.__del__\nMyError\n",
+            expected_body_call='call void @"fail"',
+        )
 
     def test_destructor_can_propagate_staticmethod_exception(self):
         module, ir = compile_source("""
@@ -5180,14 +5260,11 @@ class ExceptionIntegrationTests(unittest.TestCase):
                     return 7
         """)
 
-        inner_ir = ir_function(ir, "inner")
-        del_ir = ir_function(ir, "Box____del__")
-        self.assertIn('define i64 @"inner"() personality', inner_ir)
-        self.assertIn('invoke void @"Box____del__"', inner_ir)
-        self.assertIn('call void @"Helper__fail"', del_ir)
-        self.assertNotIn("__cy_legacy_exc_state", inner_ir)
-        self.assertNotIn("call_exc_flag", inner_ir)
-        self.assertEqual(execute_linked_main(ir), 7)
+        self._assert_unraisable_destructor_wrapper(
+            ir,
+            expected_stderr="Exception ignored in: Box.__del__\nRuntimeError\n",
+            expected_body_call='call void @"Helper__fail"',
+        )
 
     def test_destructor_can_propagate_nested_staticmethod_exception(self):
         module, ir = compile_source("""
@@ -5214,16 +5291,12 @@ class ExceptionIntegrationTests(unittest.TestCase):
                     return 7
         """)
 
-        inner_ir = ir_function(ir, "inner")
-        del_ir = ir_function(ir, "Box____del__")
-        outer_ir = ir_function(ir, "outer")
-        self.assertIn('define i64 @"inner"() personality', inner_ir)
-        self.assertIn('invoke void @"Box____del__"', inner_ir)
-        self.assertIn('call void @"outer"', del_ir)
-        self.assertIn('call void @"Helper__fail"', outer_ir)
-        self.assertNotIn("__cy_legacy_exc_state", inner_ir + del_ir + outer_ir)
-        self.assertNotIn("call_exc_flag", inner_ir + del_ir + outer_ir)
-        self.assertEqual(execute_linked_main(ir), 7)
+        self._assert_unraisable_destructor_wrapper(
+            ir,
+            expected_stderr="Exception ignored in: Box.__del__\nRuntimeError\n",
+            expected_body_call='call void @"outer"',
+            outer_call=("outer", 'call void @"Helper__fail"'),
+        )
 
     def test_destructor_can_propagate_nested_staticmethod_local_constructor_method_exception(self):
         module, ir = compile_source("""
@@ -5252,16 +5325,12 @@ class ExceptionIntegrationTests(unittest.TestCase):
                     return 7
         """)
 
-        inner_ir = ir_function(ir, "inner")
-        del_ir = ir_function(ir, "Box____del__")
-        outer_ir = ir_function(ir, "Factory__outer")
-        self.assertIn('define i64 @"inner"() personality', inner_ir)
-        self.assertIn('invoke void @"Box____del__"', inner_ir)
-        self.assertIn('call void @"Factory__outer"', del_ir)
-        self.assertIn('call void @"Helper__fail"', outer_ir)
-        self.assertNotIn("__cy_legacy_exc_state", inner_ir + del_ir + outer_ir)
-        self.assertNotIn("call_exc_flag", inner_ir + del_ir + outer_ir)
-        self.assertEqual(execute_linked_main(ir), 7)
+        self._assert_unraisable_destructor_wrapper(
+            ir,
+            expected_stderr="Exception ignored in: Box.__del__\nRuntimeError\n",
+            expected_body_call='call void @"Factory__outer"',
+            outer_call=("Factory__outer", 'call void @"Helper__fail"'),
+        )
 
     def test_destructor_can_propagate_nested_staticmethod_local_constructor_field_method_exception(self):
         module, ir = compile_source("""
@@ -5296,16 +5365,12 @@ class ExceptionIntegrationTests(unittest.TestCase):
                     return 7
         """)
 
-        inner_ir = ir_function(ir, "inner")
-        del_ir = ir_function(ir, "Box____del__")
-        outer_ir = ir_function(ir, "Factory__outer")
-        self.assertIn('define i64 @"inner"() personality', inner_ir)
-        self.assertIn('invoke void @"Box____del__"', inner_ir)
-        self.assertIn('call void @"Factory__outer"', del_ir)
-        self.assertIn('call void @"Leaf__fail"', outer_ir)
-        self.assertNotIn("__cy_legacy_exc_state", inner_ir + del_ir + outer_ir)
-        self.assertNotIn("call_exc_flag", inner_ir + del_ir + outer_ir)
-        self.assertEqual(execute_linked_main(ir), 7)
+        self._assert_unraisable_destructor_wrapper(
+            ir,
+            expected_stderr="Exception ignored in: Box.__del__\nRuntimeError\n",
+            expected_body_call='call void @"Factory__outer"',
+            outer_call=("Factory__outer", 'call void @"Leaf__fail"'),
+        )
 
     def test_destructor_can_propagate_self_method_exception(self):
         module, ir = compile_source("""
@@ -5327,14 +5392,11 @@ class ExceptionIntegrationTests(unittest.TestCase):
                     return 7
         """)
 
-        inner_ir = ir_function(ir, "inner")
-        del_ir = ir_function(ir, "Box____del__")
-        self.assertIn('define i64 @"inner"() personality', inner_ir)
-        self.assertIn('invoke void @"Box____del__"', inner_ir)
-        self.assertIn('call void @"Box__fail"', del_ir)
-        self.assertNotIn("__cy_legacy_exc_state", inner_ir)
-        self.assertNotIn("call_exc_flag", inner_ir)
-        self.assertEqual(execute_linked_main(ir), 7)
+        self._assert_unraisable_destructor_wrapper(
+            ir,
+            expected_stderr="Exception ignored in: Box.__del__\nRuntimeError\n",
+            expected_body_call='call void @"Box__fail"',
+        )
 
     def test_destructor_can_propagate_nested_self_method_exception(self):
         module, ir = compile_source("""
@@ -5359,16 +5421,12 @@ class ExceptionIntegrationTests(unittest.TestCase):
                     return 7
         """)
 
-        inner_ir = ir_function(ir, "inner")
-        del_ir = ir_function(ir, "Box____del__")
-        outer_ir = ir_function(ir, "Box__outer")
-        self.assertIn('define i64 @"inner"() personality', inner_ir)
-        self.assertIn('invoke void @"Box____del__"', inner_ir)
-        self.assertIn('call void @"Box__outer"', del_ir)
-        self.assertIn('call void @"Box__fail"', outer_ir)
-        self.assertNotIn("__cy_legacy_exc_state", inner_ir + del_ir + outer_ir)
-        self.assertNotIn("call_exc_flag", inner_ir + del_ir + outer_ir)
-        self.assertEqual(execute_linked_main(ir), 7)
+        self._assert_unraisable_destructor_wrapper(
+            ir,
+            expected_stderr="Exception ignored in: Box.__del__\nRuntimeError\n",
+            expected_body_call='call void @"Box__outer"',
+            outer_call=("Box__outer", 'call void @"Box__fail"'),
+        )
 
     def test_destructor_can_propagate_nested_self_method_ref_alias_exception(self):
         module, ir = compile_source("""
@@ -5394,16 +5452,12 @@ class ExceptionIntegrationTests(unittest.TestCase):
                     return 7
         """)
 
-        inner_ir = ir_function(ir, "inner")
-        del_ir = ir_function(ir, "Box____del__")
-        outer_ir = ir_function(ir, "Box__outer")
-        self.assertIn('define i64 @"inner"() personality', inner_ir)
-        self.assertIn('invoke void @"Box____del__"', inner_ir)
-        self.assertIn('call void @"Box__outer"', del_ir)
-        self.assertIn('call void @"Box__fail"', outer_ir)
-        self.assertNotIn("__cy_legacy_exc_state", inner_ir + del_ir + outer_ir)
-        self.assertNotIn("call_exc_flag", inner_ir + del_ir + outer_ir)
-        self.assertEqual(execute_linked_main(ir), 7)
+        self._assert_unraisable_destructor_wrapper(
+            ir,
+            expected_stderr="Exception ignored in: Box.__del__\nRuntimeError\n",
+            expected_body_call='call void @"Box__outer"',
+            outer_call=("Box__outer", 'call void @"Box__fail"'),
+        )
 
     def test_destructor_can_propagate_branch_local_self_ref_alias_method_exception(self):
         module, ir = compile_source("""
@@ -5430,38 +5484,48 @@ class ExceptionIntegrationTests(unittest.TestCase):
                     return 7
         """)
 
-        inner_ir = ir_function(ir, "inner")
-        del_ir = ir_function(ir, "Box____del__")
-        outer_ir = ir_function(ir, "Box__outer")
-        self.assertIn('define i64 @"inner"() personality', inner_ir)
-        self.assertIn('invoke void @"Box____del__"', inner_ir)
-        self.assertIn('call void @"Box__outer"', del_ir)
-        self.assertIn('call void @"Box__fail"', outer_ir)
-        self.assertNotIn("__cy_legacy_exc_state", inner_ir + del_ir + outer_ir)
-        self.assertNotIn("call_exc_flag", inner_ir + del_ir + outer_ir)
-        self.assertEqual(execute_linked_main(ir), 7)
+        self._assert_unraisable_destructor_wrapper(
+            ir,
+            expected_stderr="Exception ignored in: Box.__del__\nRuntimeError\n",
+            expected_body_call='call void @"Box__outer"',
+            outer_call=("Box__outer", 'call void @"Box__fail"'),
+        )
 
-    def test_destructor_rejects_self_ref_alias_invalidated_by_branch_assignment(self):
-        with self.assertRaises(ModuleLoadError):
-            compile_source("""
-                class Box:
-                    def fail(self):
-                        raise RuntimeError
+    def test_destructor_allows_self_ref_alias_reassigned_in_branch(self):
+        module, ir = compile_source("""
+            armed: bool = True
 
-                    def outer(self):
-                        alias: ref[Box] = ref(self)
-                        if 1 == 1:
-                            other = self
-                            alias = ref(other)
-                        alias.fail()
+            class Box:
+                def fail(self):
+                    raise RuntimeError
 
-                    def __del__(self):
-                        self.outer()
+                def outer(self):
+                    alias: ref[Box] = ref(self)
+                    if 1 == 1:
+                        other = self
+                        alias = ref(other)
+                    alias.fail()
 
-                def main() -> int64:
-                    b = Box()
-                    return 0
-            """)
+                def __del__(self):
+                    global armed
+                    if not armed:
+                        return
+                    armed = False
+                    self.outer()
+
+            def main() -> int64:
+                b = Box()
+                return 0
+        """)
+
+        self._assert_unraisable_destructor_wrapper(
+            ir,
+            expected_stderr="Exception ignored in: Box.__del__\nRuntimeError\n",
+            expected_return=0,
+            inner_name=None,
+            expected_body_call='call void @"Box__outer"',
+            outer_call=("Box__outer", 'invoke void @"Box__fail"'),
+        )
 
     def test_destructor_rejects_for_target_shadowed_receiver_in_loop_body(self):
         with self.assertRaises(ModuleLoadError):
@@ -5530,13 +5594,11 @@ class ExceptionIntegrationTests(unittest.TestCase):
                     return 7
         """)
 
-        inner_ir = ir_function(ir, "inner")
-        del_ir = ir_function(ir, "Box____del__")
-        self.assertIn('invoke void @"Box____del__"', inner_ir)
-        self.assertIn('invoke void @"Helper__fail"', del_ir)
-        self.assertNotIn("__cy_legacy_exc_state", inner_ir + del_ir)
-        self.assertNotIn("call_exc_flag", inner_ir + del_ir)
-        self.assertEqual(execute_linked_main(ir), 7)
+        self._assert_unraisable_destructor_wrapper(
+            ir,
+            expected_stderr="Exception ignored in: Box.__del__\nRuntimeError\n",
+            expected_body_call='invoke void @"Helper__fail"',
+        )
 
     def test_destructor_can_propagate_nested_self_method_local_constructor_method_exception(self):
         module, ir = compile_source("""
@@ -5563,16 +5625,12 @@ class ExceptionIntegrationTests(unittest.TestCase):
                     return 7
         """)
 
-        inner_ir = ir_function(ir, "inner")
-        del_ir = ir_function(ir, "Box____del__")
-        outer_ir = ir_function(ir, "Box__outer")
-        self.assertIn('define i64 @"inner"() personality', inner_ir)
-        self.assertIn('invoke void @"Box____del__"', inner_ir)
-        self.assertIn('call void @"Box__outer"', del_ir)
-        self.assertIn('call void @"Helper__fail"', outer_ir)
-        self.assertNotIn("__cy_legacy_exc_state", inner_ir + del_ir + outer_ir)
-        self.assertNotIn("call_exc_flag", inner_ir + del_ir + outer_ir)
-        self.assertEqual(execute_linked_main(ir), 7)
+        self._assert_unraisable_destructor_wrapper(
+            ir,
+            expected_stderr="Exception ignored in: Box.__del__\nRuntimeError\n",
+            expected_body_call='call void @"Box__outer"',
+            outer_call=("Box__outer", 'call void @"Helper__fail"'),
+        )
 
     def test_destructor_can_propagate_self_field_method_exception(self):
         module, ir = compile_source("""
@@ -5600,16 +5658,13 @@ class ExceptionIntegrationTests(unittest.TestCase):
                     return 7
         """)
 
-        inner_ir = ir_function(ir, "inner")
-        del_ir = ir_function(ir, "Box____del__")
-        self.assertIn('define i64 @"inner"() personality', inner_ir)
-        self.assertIn('invoke void @"Box____del__"', inner_ir)
-        self.assertIn('call void @"Helper__fail"', del_ir)
-        self.assertNotIn("__cy_legacy_exc_state", inner_ir + del_ir)
-        self.assertNotIn("call_exc_flag", inner_ir + del_ir)
-        self.assertEqual(execute_linked_main(ir), 7)
+        self._assert_unraisable_destructor_wrapper(
+            ir,
+            expected_stderr="Exception ignored in: Box.__del__\nRuntimeError\n",
+            expected_body_call='call void @"Helper__fail"',
+        )
 
-    def test_destructor_throw_during_active_unwind_reports_uncaught_exception(self):
+    def test_destructor_throw_during_active_unwind_reports_unraisable_and_preserves_outer(self):
         module, ir = compile_source("""
             class Box:
                 def __del__(self):
@@ -5630,27 +5685,19 @@ class ExceptionIntegrationTests(unittest.TestCase):
         """)
 
         inner_ir = ir_function(ir, "inner")
-        self.assertIn('invoke void @"Box____del__"', inner_ir)
-        self.assertIn('call void @"cy_terminate"', inner_ir)
+        del_ir = ir_function(ir, "Box____del__")
+        self.assertIn('call void @"Box____del__"', inner_ir)
+        self.assertNotIn('invoke void @"Box____del__"', inner_ir)
+        self.assertNotIn('cy_terminate', inner_ir)
+        self.assertIn('invoke void @"__cy_dtor_body__Box____del__"', del_ir)
+        self.assertIn('call void @"__cy_report_unraisable_exception"', del_ir)
         self.assertNotIn("__cy_legacy_exc_state", inner_ir)
         self.assertNotIn("call_exc_flag", inner_ir)
-        with tempfile.TemporaryDirectory() as directory:
-            ir_path = Path(directory) / "active_unwind.ll"
-            _ = ir_path.write_text(ir, encoding="utf-8")
-            runner = (
-                "import sys; from pathlib import Path; "
-                "from tests.integration.lljit_execution_helpers import run_linked_main; "
-                "run_linked_main(Path(sys.argv[1]).read_text(encoding='utf-8'), "
-                "module_name='active_unwind')"
-            )
-            completed = subprocess.run(
-                [sys.executable, "-c", runner, str(ir_path)],
-                capture_output=True,
-                text=True,
-                check=False,
-                timeout=30,
-            )
-        self.assertEqual(completed.returncode, -signal.SIGABRT, completed.stderr)
+        value, stderr = execute_linked_main_with_stderr(ir)
+        self.assertEqual(value, 9)
+        self.assertEqual(
+            stderr, "Exception ignored in: Box.__del__\nRuntimeError\n"
+        )
 
     def test_destructor_can_call_static_no_unwind_helper(self):
         module, ir = compile_source("""
@@ -5749,20 +5796,26 @@ class ExceptionIntegrationTests(unittest.TestCase):
         self.assertNotIn("call_exc_flag", del_ir)
         self.assertEqual(execute_linked_main(ir), 0)
 
-    def test_destructor_cannot_call_recursive_helper(self):
-        with self.assertRaises(ModuleLoadError):
-            compile_source("""
-                def helper() -> int64:
-                    return helper()
-
-                class Box:
-                    def __del__(self):
-                        helper()
-
-                def main() -> int64:
-                    b = Box()
+    def test_destructor_allows_recursive_helper(self):
+        module, ir = compile_source("""
+            def helper(n: int64) -> int64:
+                if n <= 0:
                     return 0
-            """)
+                return helper(n - 1)
+
+            class Box:
+                def __del__(self):
+                    helper(2)
+
+            def main() -> int64:
+                b = Box()
+                return 0
+        """)
+
+        del_ir = ir_function(ir, "Box____del__")
+        self.assertIn('call i64 @"helper"(i64 2)', del_ir)
+        self.assertNotIn("__cy_dtor_body__Box____del__", ir)
+        self.assertEqual(execute_linked_main(ir), 0)
 
     def test_destructor_can_propagate_local_constructor_method_exception(self):
         module, ir = compile_source("""
@@ -5786,14 +5839,11 @@ class ExceptionIntegrationTests(unittest.TestCase):
                     return 7
         """)
 
-        inner_ir = ir_function(ir, "inner")
-        del_ir = ir_function(ir, "Box____del__")
-        self.assertIn('define i64 @"inner"() personality', inner_ir)
-        self.assertIn('invoke void @"Box____del__"', inner_ir)
-        self.assertIn('call void @"Helper__fail"', del_ir)
-        self.assertNotIn("__cy_legacy_exc_state", inner_ir + del_ir)
-        self.assertNotIn("call_exc_flag", inner_ir + del_ir)
-        self.assertEqual(execute_linked_main(ir), 7)
+        self._assert_unraisable_destructor_wrapper(
+            ir,
+            expected_stderr="Exception ignored in: Box.__del__\nRuntimeError\n",
+            expected_body_call='call void @"Helper__fail"',
+        )
 
     def test_destructor_can_propagate_local_constructor_field_method_exception(self):
         module, ir = compile_source("""
@@ -5823,14 +5873,11 @@ class ExceptionIntegrationTests(unittest.TestCase):
                     return 7
         """)
 
-        inner_ir = ir_function(ir, "inner")
-        del_ir = ir_function(ir, "Box____del__")
-        self.assertIn('define i64 @"inner"() personality', inner_ir)
-        self.assertIn('invoke void @"Box____del__"', inner_ir)
-        self.assertIn('call void @"Leaf__fail"', del_ir)
-        self.assertNotIn("__cy_legacy_exc_state", inner_ir + del_ir)
-        self.assertNotIn("call_exc_flag", inner_ir + del_ir)
-        self.assertEqual(execute_linked_main(ir), 7)
+        self._assert_unraisable_destructor_wrapper(
+            ir,
+            expected_stderr="Exception ignored in: Box.__del__\nRuntimeError\n",
+            expected_body_call='call void @"Leaf__fail"',
+        )
 
     def test_destructor_can_propagate_local_constructor_alias_method_exception(self):
         module, ir = compile_source("""
@@ -5856,14 +5903,11 @@ class ExceptionIntegrationTests(unittest.TestCase):
                     return 7
         """)
 
-        inner_ir = ir_function(ir, "inner")
-        del_ir = ir_function(ir, "Box____del__")
-        self.assertIn('define i64 @"inner"() personality', inner_ir)
-        self.assertIn('invoke void @"Box____del__"', inner_ir)
-        self.assertIn('call void @"Helper__fail"', del_ir)
-        self.assertNotIn("__cy_legacy_exc_state", inner_ir + del_ir)
-        self.assertNotIn("call_exc_flag", inner_ir + del_ir)
-        self.assertEqual(execute_linked_main(ir), 7)
+        self._assert_unraisable_destructor_wrapper(
+            ir,
+            expected_stderr="Exception ignored in: Box.__del__\nRuntimeError\n",
+            expected_body_call='call void @"Helper__fail"',
+        )
 
     def test_destructor_can_propagate_local_constructor_field_method_through_alias(self):
         module, ir = compile_source("""
@@ -5894,14 +5938,11 @@ class ExceptionIntegrationTests(unittest.TestCase):
                     return 7
         """)
 
-        inner_ir = ir_function(ir, "inner")
-        del_ir = ir_function(ir, "Box____del__")
-        self.assertIn('define i64 @"inner"() personality', inner_ir)
-        self.assertIn('invoke void @"Box____del__"', inner_ir)
-        self.assertIn('call void @"Leaf__fail"', del_ir)
-        self.assertNotIn("__cy_legacy_exc_state", inner_ir + del_ir)
-        self.assertNotIn("call_exc_flag", inner_ir + del_ir)
-        self.assertEqual(execute_linked_main(ir), 7)
+        self._assert_unraisable_destructor_wrapper(
+            ir,
+            expected_stderr="Exception ignored in: Box.__del__\nRuntimeError\n",
+            expected_body_call='call void @"Leaf__fail"',
+        )
 
     def test_destructor_can_propagate_nested_helper_local_constructor_field_method_through_alias(self):
         module, ir = compile_source("""
@@ -5935,89 +5976,116 @@ class ExceptionIntegrationTests(unittest.TestCase):
                     return 7
         """)
 
-        inner_ir = ir_function(ir, "inner")
-        del_ir = ir_function(ir, "Box____del__")
-        outer_ir = ir_function(ir, "Box__outer")
-        self.assertIn('define i64 @"inner"() personality', inner_ir)
-        self.assertIn('invoke void @"Box____del__"', inner_ir)
-        self.assertIn('call void @"Box__outer"', del_ir)
-        self.assertIn('call void @"Leaf__fail"', outer_ir)
-        self.assertNotIn("__cy_legacy_exc_state", inner_ir + del_ir + outer_ir)
-        self.assertNotIn("call_exc_flag", inner_ir + del_ir + outer_ir)
-        self.assertEqual(execute_linked_main(ir), 7)
+        self._assert_unraisable_destructor_wrapper(
+            ir,
+            expected_stderr="Exception ignored in: Box.__del__\nRuntimeError\n",
+            expected_body_call='call void @"Box__outer"',
+            outer_call=("Box__outer", 'call void @"Leaf__fail"'),
+        )
 
-    def test_destructor_cannot_call_cleanup_owning_local_constructor_field_method_through_alias(self):
-        with self.assertRaises(ModuleLoadError):
-            compile_source("""
-                class Leaf:
-                    def __del__(self):
-                        pass
+    def test_destructor_allows_cleanup_owning_local_constructor_field_method_through_alias(self):
+        module, ir = compile_source("""
+            destroyed: int64 = 0
 
-                    def fail(self):
-                        raise RuntimeError
+            class Leaf:
+                def __del__(self):
+                    global destroyed
+                    destroyed = destroyed + 1
 
-                class Helper:
-                    leaf: Leaf
+                def fail(self):
+                    raise RuntimeError
 
-                    def __init__(self):
-                        self.leaf = Leaf()
+            class Helper:
+                leaf: Leaf
 
-                class Box:
-                    def __del__(self):
-                        h = Helper()
-                        leaf = h.leaf
-                        leaf.fail()
+                def __init__(self):
+                    self.leaf = Leaf()
 
-                def main() -> int64:
-                    b = Box()
-                    return 0
-            """)
+            class Box:
+                def __del__(self):
+                    h = Helper()
+                    leaf = h.leaf
+                    leaf.fail()
 
-    def test_destructor_cannot_call_cleanup_owning_nested_helper_local_constructor_field_alias(self):
-        with self.assertRaises(ModuleLoadError):
-            compile_source("""
-                class Leaf:
-                    def __del__(self):
-                        pass
+            def main() -> int64:
+                b = Box()
+                return 0
+        """)
 
-                    def fail(self):
-                        raise RuntimeError
+        self._assert_unraisable_destructor_wrapper(
+            ir,
+            expected_stderr="Exception ignored in: Box.__del__\nRuntimeError\n",
+            expected_return=0,
+            inner_name=None,
+            expected_body_call='invoke void @"Leaf__fail"',
+        )
 
-                class Helper:
-                    leaf: Leaf
+    def test_destructor_allows_cleanup_owning_nested_helper_local_constructor_field_alias(self):
+        module, ir = compile_source("""
+            class Leaf:
+                def __del__(self):
+                    pass
 
-                    def __init__(self):
-                        self.leaf = Leaf()
+                def fail(self):
+                    raise RuntimeError
 
-                class Box:
-                    def outer(self):
-                        h = Helper()
-                        leaf = h.leaf
-                        leaf.fail()
+            class Helper:
+                leaf: Leaf
 
-                    def __del__(self):
-                        self.outer()
+                def __init__(self):
+                    self.leaf = Leaf()
 
-                def main() -> int64:
-                    b = Box()
-                    return 0
-            """)
+            class Box:
+                def outer(self):
+                    h = Helper()
+                    leaf = h.leaf
+                    leaf.fail()
 
-    def test_destructor_cannot_call_exception_propagating_method_through_self_alias(self):
-        with self.assertRaises(ModuleLoadError):
-            compile_source("""
-                class Box:
-                    def fail(self):
-                        raise RuntimeError
+                def __del__(self):
+                    self.outer()
 
-                    def __del__(self):
-                        other = self
-                        other.fail()
+            def main() -> int64:
+                b = Box()
+                return 0
+        """)
 
-                def main() -> int64:
-                    b = Box()
-                    return 0
-            """)
+        self._assert_unraisable_destructor_wrapper(
+            ir,
+            expected_stderr="Exception ignored in: Box.__del__\nRuntimeError\n",
+            expected_return=0,
+            inner_name=None,
+            expected_body_call='call void @"Box__outer"',
+            outer_call=("Box__outer", 'invoke void @"Leaf__fail"'),
+        )
+
+    def test_destructor_allows_exception_propagating_method_through_self_alias(self):
+        module, ir = compile_source("""
+            armed: bool = True
+
+            class Box:
+                def fail(self):
+                    raise RuntimeError
+
+                def __del__(self):
+                    global armed
+                    if not armed:
+                        return
+                    armed = False
+                    other = self
+                    other.fail()
+
+            def main() -> int64:
+                b = Box()
+                return 0
+        """)
+
+        self._assert_unraisable_destructor_wrapper(
+            ir,
+            expected_stderr="Exception ignored in: Box.__del__\nRuntimeError\n",
+            expected_return=0,
+            inner_name=None,
+            expected_body_call='invoke void @"Box__fail"',
+        )
 
     def test_destructor_can_propagate_self_ref_alias_method_exception(self):
         module, ir = compile_source("""
@@ -6041,14 +6109,11 @@ class ExceptionIntegrationTests(unittest.TestCase):
                     return 7
         """)
 
-        inner_ir = ir_function(ir, "inner")
-        del_ir = ir_function(ir, "Box____del__")
-        self.assertIn('define i64 @"inner"() personality', inner_ir)
-        self.assertIn('invoke void @"Box____del__"', inner_ir)
-        self.assertIn('call void @"Box__fail"', del_ir)
-        self.assertNotIn("__cy_legacy_exc_state", inner_ir + del_ir)
-        self.assertNotIn("call_exc_flag", inner_ir + del_ir)
-        self.assertEqual(execute_linked_main(ir), 7)
+        self._assert_unraisable_destructor_wrapper(
+            ir,
+            expected_stderr="Exception ignored in: Box.__del__\nRuntimeError\n",
+            expected_body_call='call void @"Box__fail"',
+        )
 
     def test_destructor_can_propagate_self_cref_alias_const_method_exception(self):
         module, ir = compile_source("""
@@ -6073,14 +6138,11 @@ class ExceptionIntegrationTests(unittest.TestCase):
                     return 7
         """)
 
-        inner_ir = ir_function(ir, "inner")
-        del_ir = ir_function(ir, "Box____del__")
-        self.assertIn('define i64 @"inner"() personality', inner_ir)
-        self.assertIn('invoke void @"Box____del__"', inner_ir)
-        self.assertIn('call void @"Box__fail"', del_ir)
-        self.assertNotIn("__cy_legacy_exc_state", inner_ir + del_ir)
-        self.assertNotIn("call_exc_flag", inner_ir + del_ir)
-        self.assertEqual(execute_linked_main(ir), 7)
+        self._assert_unraisable_destructor_wrapper(
+            ir,
+            expected_stderr="Exception ignored in: Box.__del__\nRuntimeError\n",
+            expected_body_call='call void @"Box__fail"',
+        )
 
     def test_destructor_cannot_use_cref_self_alias_for_mutable_throwing_method(self):
         with self.assertRaises(ModuleLoadError):
@@ -6098,147 +6160,193 @@ class ExceptionIntegrationTests(unittest.TestCase):
                     return 0
             """)
 
-    def test_destructor_cannot_call_helper_that_constructs_value(self):
-        with self.assertRaises(ModuleLoadError):
-            compile_source("""
-                class Helper:
-                    def __init__(self):
-                        raise RuntimeError
+    def test_destructor_allows_helper_that_constructs_value(self):
+        module, ir = compile_source("""
+            class Helper:
+                def __init__(self):
+                    raise RuntimeError
 
-                def make_helper():
+            def make_helper():
+                h = Helper()
+
+            class Box:
+                def __del__(self):
+                    make_helper()
+
+            def main() -> int64:
+                b = Box()
+                return 0
+        """)
+
+        self._assert_unraisable_destructor_wrapper(
+            ir,
+            expected_stderr="Exception ignored in: Box.__del__\nRuntimeError\n",
+            expected_return=0,
+            inner_name=None,
+            expected_body_call='call void @"make_helper"',
+        )
+
+    def test_destructor_allows_helper_that_calls_runtime_function_value(self):
+        module, ir = compile_source("""
+            def inc(x: int64) -> int64:
+                return x + 1
+
+            def call_value():
+                f: callable[[int64], int64] = inc
+                f(1)
+
+            class Box:
+                def __del__(self):
+                    call_value()
+
+            def main() -> int64:
+                b = Box()
+                return 0
+        """)
+
+        del_ir = ir_function(ir, "Box____del__")
+        self.assertIn('call void @"call_value"', del_ir)
+        self.assertNotIn("__cy_dtor_body__Box____del__", ir)
+        self.assertNotIn("personality", del_ir)
+        self.assertEqual(execute_linked_main(ir), 0)
+
+    def test_destructor_allows_staticmethod_helper_that_constructs_value(self):
+        module, ir = compile_source("""
+            class Helper:
+                def __init__(self):
+                    raise RuntimeError
+
+            class Factory:
+                @staticmethod
+                def make():
                     h = Helper()
 
-                class Box:
-                    def __del__(self):
-                        make_helper()
+            class Box:
+                def __del__(self):
+                    Factory.make()
 
-                def main() -> int64:
-                    b = Box()
-                    return 0
-            """)
+            def main() -> int64:
+                b = Box()
+                return 0
+        """)
 
-    def test_destructor_cannot_call_helper_that_calls_runtime_function_value(self):
-        with self.assertRaises(ModuleLoadError):
-            compile_source("""
-                def inc(x: int64) -> int64:
-                    return x + 1
+        self._assert_unraisable_destructor_wrapper(
+            ir,
+            expected_stderr="Exception ignored in: Box.__del__\nRuntimeError\n",
+            expected_return=0,
+            inner_name=None,
+            expected_body_call='call void @"Factory__make"',
+        )
 
+    def test_destructor_allows_nested_staticmethod_helper_that_constructs_value(self):
+        module, ir = compile_source("""
+            class Helper:
+                def __init__(self):
+                    raise RuntimeError
+
+            class Factory:
+                @staticmethod
+                def make():
+                    h = Helper()
+
+            def outer():
+                Factory.make()
+
+            class Box:
+                def __del__(self):
+                    outer()
+
+            def main() -> int64:
+                b = Box()
+                return 0
+        """)
+
+        self._assert_unraisable_destructor_wrapper(
+            ir,
+            expected_stderr="Exception ignored in: Box.__del__\nRuntimeError\n",
+            expected_return=0,
+            inner_name=None,
+            expected_body_call='call void @"outer"',
+            outer_call=("outer", 'call void @"Factory__make"'),
+        )
+
+    def test_destructor_allows_staticmethod_helper_that_calls_runtime_function_value(self):
+        module, ir = compile_source("""
+            def inc(x: int64) -> int64:
+                return x + 1
+
+            class Factory:
+                @staticmethod
                 def call_value():
                     f: callable[[int64], int64] = inc
                     f(1)
 
-                class Box:
-                    def __del__(self):
-                        call_value()
+            class Box:
+                def __del__(self):
+                    Factory.call_value()
 
-                def main() -> int64:
-                    b = Box()
-                    return 0
-            """)
+            def main() -> int64:
+                b = Box()
+                return 0
+        """)
 
-    def test_destructor_cannot_call_staticmethod_helper_that_constructs_value(self):
-        with self.assertRaises(ModuleLoadError):
-            compile_source("""
-                class Helper:
-                    def __init__(self):
-                        raise RuntimeError
+        del_ir = ir_function(ir, "Box____del__")
+        self.assertIn('call void @"Factory__call_value"', del_ir)
+        self.assertNotIn("__cy_dtor_body__Box____del__", ir)
+        self.assertNotIn("personality", del_ir)
+        self.assertEqual(execute_linked_main(ir), 0)
 
-                class Factory:
-                    @staticmethod
-                    def make():
-                        h = Helper()
+    def test_destructor_allows_self_method_that_constructs_value(self):
+        module, ir = compile_source("""
+            class Helper:
+                def __init__(self):
+                    raise RuntimeError
 
-                class Box:
-                    def __del__(self):
-                        Factory.make()
+            class Box:
+                def fail(self):
+                    h = Helper()
 
-                def main() -> int64:
-                    b = Box()
-                    return 0
-            """)
+                def __del__(self):
+                    self.fail()
 
-    def test_destructor_cannot_call_nested_staticmethod_helper_that_constructs_value(self):
-        with self.assertRaises(ModuleLoadError):
-            compile_source("""
-                class Helper:
-                    def __init__(self):
-                        raise RuntimeError
+            def main() -> int64:
+                b = Box()
+                return 0
+        """)
 
-                class Factory:
-                    @staticmethod
-                    def make():
-                        h = Helper()
+        self._assert_unraisable_destructor_wrapper(
+            ir,
+            expected_stderr="Exception ignored in: Box.__del__\nRuntimeError\n",
+            expected_return=0,
+            inner_name=None,
+            expected_body_call='call void @"Box__fail"',
+        )
 
-                def outer():
-                    Factory.make()
+    def test_destructor_allows_nested_self_method_that_constructs_value(self):
+        module, ir = compile_source("""
+            class Helper:
+                def __init__(self):
+                    raise RuntimeError
 
-                class Box:
-                    def __del__(self):
-                        outer()
+            class Box:
+                def outer(self):
+                    h = Helper()
 
-                def main() -> int64:
-                    b = Box()
-                    return 0
-            """)
+                def __del__(self):
+                    self.outer()
 
-    def test_destructor_cannot_call_staticmethod_helper_that_calls_runtime_function_value(self):
-        with self.assertRaises(ModuleLoadError):
-            compile_source("""
-                def inc(x: int64) -> int64:
-                    return x + 1
+            def main() -> int64:
+                b = Box()
+                return 0
+        """)
 
-                class Factory:
-                    @staticmethod
-                    def call_value():
-                        f: callable[[int64], int64] = inc
-                        f(1)
-
-                class Box:
-                    def __del__(self):
-                        Factory.call_value()
-
-                def main() -> int64:
-                    b = Box()
-                    return 0
-            """)
-
-    def test_destructor_cannot_call_self_method_that_constructs_value(self):
-        with self.assertRaises(ModuleLoadError):
-            compile_source("""
-                class Helper:
-                    def __init__(self):
-                        raise RuntimeError
-
-                class Box:
-                    def fail(self):
-                        h = Helper()
-
-                    def __del__(self):
-                        self.fail()
-
-                def main() -> int64:
-                    b = Box()
-                    return 0
-            """)
-
-    def test_destructor_cannot_call_nested_self_method_that_constructs_value(self):
-        with self.assertRaises(ModuleLoadError):
-            compile_source("""
-                class Helper:
-                    def __init__(self):
-                        raise RuntimeError
-
-                class Box:
-                    def outer(self):
-                        h = Helper()
-
-                    def __del__(self):
-                        self.outer()
-
-                def main() -> int64:
-                    b = Box()
-                    return 0
-            """)
+        self._assert_unraisable_destructor_wrapper(
+            ir,
+            expected_stderr="Exception ignored in: Box.__del__\nRuntimeError\n",
+            expected_return=0,
+            inner_name=None,
+            expected_body_call='call void @"Box__outer"',
+        )
 
     def test_destructor_can_propagate_nested_helper_local_constructor_alias_method_exception(self):
         module, ir = compile_source("""
@@ -6267,126 +6375,162 @@ class ExceptionIntegrationTests(unittest.TestCase):
                     return 7
         """)
 
-        inner_ir = ir_function(ir, "inner")
+        self._assert_unraisable_destructor_wrapper(
+            ir,
+            expected_stderr="Exception ignored in: Box.__del__\nRuntimeError\n",
+            expected_body_call='call void @"Box__outer"',
+            outer_call=("Box__outer", 'call void @"Helper__fail"'),
+        )
+
+    def test_destructor_allows_self_method_that_calls_runtime_function_value(self):
+        module, ir = compile_source("""
+            def inc(x: int64) -> int64:
+                return x + 1
+
+            class Box:
+                def fail(self):
+                    f: callable[[int64], int64] = inc
+                    f(1)
+
+                def __del__(self):
+                    self.fail()
+
+            def main() -> int64:
+                b = Box()
+                return 0
+        """)
+
         del_ir = ir_function(ir, "Box____del__")
-        outer_ir = ir_function(ir, "Box__outer")
-        self.assertIn('define i64 @"inner"() personality', inner_ir)
-        self.assertIn('invoke void @"Box____del__"', inner_ir)
-        self.assertIn('call void @"Box__outer"', del_ir)
-        self.assertIn('call void @"Helper__fail"', outer_ir)
-        self.assertNotIn("__cy_legacy_exc_state", inner_ir + del_ir + outer_ir)
-        self.assertNotIn("call_exc_flag", inner_ir + del_ir + outer_ir)
-        self.assertEqual(execute_linked_main(ir), 7)
+        self.assertIn('call void @"Box__fail"', del_ir)
+        self.assertNotIn("__cy_dtor_body__Box____del__", ir)
+        self.assertNotIn("personality", del_ir)
+        self.assertEqual(execute_linked_main(ir), 0)
 
-    def test_destructor_cannot_call_self_method_that_calls_runtime_function_value(self):
-        with self.assertRaises(ModuleLoadError):
-            compile_source("""
-                def inc(x: int64) -> int64:
-                    return x + 1
+    def test_destructor_allows_self_field_method_that_constructs_value(self):
+        module, ir = compile_source("""
+            class Hidden:
+                def __init__(self):
+                    raise RuntimeError
 
-                class Box:
-                    def fail(self):
-                        f: callable[[int64], int64] = inc
-                        f(1)
+            class Helper:
+                def fail(self):
+                    h = Hidden()
 
-                    def __del__(self):
-                        self.fail()
+            class Box:
+                helper: Helper
 
-                def main() -> int64:
-                    b = Box()
-                    return 0
-            """)
+                def __init__(self):
+                    self.helper = Helper()
 
-    def test_destructor_cannot_call_self_field_method_that_constructs_value(self):
-        with self.assertRaises(ModuleLoadError):
-            compile_source("""
-                class Hidden:
-                    def __init__(self):
-                        raise RuntimeError
+                def __del__(self):
+                    self.helper.fail()
 
-                class Helper:
-                    def fail(self):
-                        h = Hidden()
+            def main() -> int64:
+                b = Box()
+                return 0
+        """)
 
-                class Box:
-                    helper: Helper
+        self._assert_unraisable_destructor_wrapper(
+            ir,
+            expected_stderr="Exception ignored in: Box.__del__\nRuntimeError\n",
+            expected_return=0,
+            inner_name=None,
+            expected_body_call='call void @"Helper__fail"',
+        )
 
-                    def __init__(self):
-                        self.helper = Helper()
+    def test_destructor_allows_throwing_constructor(self):
+        module, ir = compile_source("""
+            class Helper:
+                def __init__(self):
+                    raise RuntimeError
 
-                    def __del__(self):
-                        self.helper.fail()
+            class Box:
+                def __del__(self):
+                    h = Helper()
 
-                def main() -> int64:
-                    b = Box()
-                    return 0
-            """)
+            def main() -> int64:
+                b = Box()
+                return 0
+        """)
 
-    def test_destructor_cannot_call_throwing_constructor(self):
-        with self.assertRaises(ModuleLoadError):
-            compile_source("""
-                class Helper:
-                    def __init__(self):
-                        raise RuntimeError
+        self._assert_unraisable_destructor_wrapper(
+            ir,
+            expected_stderr="Exception ignored in: Box.__del__\nRuntimeError\n",
+            expected_return=0,
+            inner_name=None,
+            expected_body_call='call void @"Helper____init__"',
+        )
 
-                class Box:
-                    def __del__(self):
-                        h = Helper()
+    def test_destructor_allows_constructing_cleanup_owning_value(self):
+        module, ir = compile_source("""
+            destroyed: int64 = 0
 
-                def main() -> int64:
-                    b = Box()
-                    return 0
-            """)
+            class Helper:
+                def __del__(self):
+                    global destroyed
+                    destroyed = destroyed + 1
 
-    def test_destructor_cannot_construct_cleanup_owning_value(self):
-        with self.assertRaises(ModuleLoadError):
-            compile_source("""
-                class Helper:
-                    def __del__(self):
-                        pass
+            class Box:
+                def __del__(self):
+                    h = Helper()
 
-                class Box:
-                    def __del__(self):
-                        h = Helper()
+            def exercise():
+                b = Box()
 
-                def main() -> int64:
-                    b = Box()
-                    return 0
-            """)
+            def main() -> int64:
+                exercise()
+                return destroyed
+        """)
 
-    def test_destructor_cannot_construct_recursive_class_value(self):
-        with self.assertRaises(ModuleLoadError):
-            compile_source("""
-                class Node:
-                    next: Node
+        del_ir = ir_function(ir, "Box____del__")
+        self.assertIn('call void @"Helper____del__"', del_ir)
+        self.assertNotIn("__cy_dtor_body__Box____del__", ir)
+        self.assertNotIn("personality", del_ir)
+        self.assertEqual(execute_linked_main(ir), 1)
 
-                    def __init__(self):
-                        pass
+    def test_destructor_allows_constructing_recursive_class_value(self):
+        module, ir = compile_source("""
+            class Node:
+                next: ref[Node]
 
-                class Box:
-                    def __del__(self):
-                        n = Node()
+                def __init__(self):
+                    pass
 
-                def main() -> int64:
-                    b = Box()
-                    return 0
-            """)
+            class Box:
+                def __del__(self):
+                    n = Node()
 
-    def test_destructor_cannot_call_runtime_function_value(self):
-        with self.assertRaises(ModuleLoadError):
-            compile_source("""
-                def inc(x: int64) -> int64:
-                    return x + 1
+            def main() -> int64:
+                b = Box()
+                return 0
+        """)
 
-                class Box:
-                    def __del__(self):
-                        f: callable[[int64], int64] = inc
-                        f(1)
+        del_ir = ir_function(ir, "Box____del__")
+        self.assertIn('call void @"Node____init__"', del_ir)
+        self.assertNotIn("__cy_dtor_body__Box____del__", ir)
+        self.assertEqual(execute_linked_main(ir), 0)
 
-                def main() -> int64:
-                    b = Box()
-                    return 0
-            """)
+    def test_destructor_allows_runtime_function_value(self):
+        module, ir = compile_source("""
+            def inc(x: int64) -> int64:
+                return x + 1
+
+            class Box:
+                def __del__(self):
+                    f: callable[[int64], int64] = inc
+                    f(1)
+
+            def main() -> int64:
+                b = Box()
+                return 0
+        """)
+
+        self._assert_unraisable_destructor_wrapper(
+            ir,
+            expected_stderr="",
+            expected_return=0,
+            inner_name=None,
+        )
 
     def test_destructor_cannot_call_exception_propagating_vref_method(self):
         with self.assertRaises(ModuleLoadError):
@@ -6405,22 +6549,28 @@ class ExceptionIntegrationTests(unittest.TestCase):
                     return 0
             """)
 
-    def test_destructor_cannot_call_exception_propagating_protocol_vref_method(self):
-        with self.assertRaises(ModuleLoadError):
-            compile_source("""
-                class Failable(Protocol):
-                    @interface
-                    def fail(self) -> NoneType: ...
+    def test_destructor_allows_exception_propagating_protocol_vref_method(self):
+        module, ir = compile_source("""
+            class Failable(Protocol):
+                @interface
+                def fail(self) -> NoneType: ...
 
-                class Box:
-                    def fail(self):
-                        raise RuntimeError
+            class Box:
+                def fail(self):
+                    raise RuntimeError
 
-                    def __del__(self):
-                        v: vref[Failable] = vref[Failable](self)
-                        v.fail()
+                def __del__(self):
+                    v: vref[Failable] = vref[Failable](self)
+                    v.fail()
 
-                def main() -> int64:
-                    b = Box()
-                    return 0
-            """)
+            def main() -> int64:
+                b = Box()
+                return 0
+        """)
+
+        self._assert_unraisable_destructor_wrapper(
+            ir,
+            expected_stderr="Exception ignored in: Box.__del__\nRuntimeError\n",
+            expected_return=0,
+            inner_name=None,
+        )

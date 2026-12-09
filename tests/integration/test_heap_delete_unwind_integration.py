@@ -1,8 +1,7 @@
-"""验证显式删除的析构异常和堆存储生命周期。"""
+"""验证显式删除的 Python unraisable 析构报告、绑定清空与堆存储生命周期。"""
 
 from __future__ import annotations
 
-import re
 import subprocess
 import sys
 import tempfile
@@ -12,27 +11,23 @@ from pathlib import Path
 
 from cyc.build_backend import check_in_process_linker_capabilities
 from tests.integration.lljit_execution_helpers import run_linked_main_result_isolated
-from tests.integration.ref_model_helpers import compile_source, ir_function
+from tests.integration.ref_model_helpers import compile_source
 
 
 class HeapDeleteUnwindTests(unittest.TestCase):
-    """显式删除应释放已销毁对象并传播异常。"""
+    """显式删除中析构抛异常时按 Python unraisable 报告到 stderr，释放对象并清空绑定。"""
 
     def _assert_execution(
-        self, source: str, name: str, *, expect_unwind_wrapper: bool = True
+        self,
+        source: str,
+        name: str,
+        *,
+        expected_stderr: str = "",
     ) -> None:
         _, ir = compile_source(source)
-        if expect_unwind_wrapper:
-            wrapper = re.search(
-                r'define internal void @"?(__cy_heap_delete_\d+)"?\(', ir
-            )
-            self.assertIsNotNone(wrapper)
-            cleanup_ir = ir_function(ir, wrapper.group(1))
-            unwind = cleanup_ir[cleanup_ir.index("aggregate_unwind_1:") :]
-            self.assertRegex(unwind, r'(?:call|invoke) void @"?cy_dealloc"?\(')
-            self.assertIn("resume", unwind)
+        self.assertIn("cy_dealloc", ir)
         result = run_linked_main_result_isolated(ir, module_name=name)
-        self.assertFalse(result.stderr, result.stderr)
+        self.assertEqual(result.stderr, expected_stderr)
         self.assertEqual(result.returncode, 42)
         if not check_in_process_linker_capabilities().available:
             return
@@ -60,6 +55,7 @@ class HeapDeleteUnwindTests(unittest.TestCase):
             native = subprocess.run(
                 [str(executable)], capture_output=True, text=True, check=False
             )
+            self.assertEqual(native.stderr, expected_stderr)
             self.assertEqual(native.returncode, 42, native.stderr)
 
     def test_nested_field_destructor_unwinds_to_local_catch(self) -> None:
@@ -87,12 +83,18 @@ class HeapDeleteUnwindTests(unittest.TestCase):
                     armed = True
                     del item
                 except ValueError:
-                    if item == None and destroyed == 1:
-                        return 42
-                    return destroyed
-                return 99
+                    return 99
+                if item == None and destroyed == 1:
+                    return 42
+                return destroyed
         """
-        self._assert_execution(source, "delete_field_unwind")
+        self._assert_execution(
+            source,
+            "delete_field_unwind",
+            expected_stderr=(
+                "Exception ignored in: Child.__del__\nValueError: expected\n"
+            ),
+        )
 
     def test_binding_remains_visible_during_destructor_then_is_cleared(self) -> None:
         source = """
@@ -112,12 +114,18 @@ class HeapDeleteUnwindTests(unittest.TestCase):
                 try:
                     del item
                 except ValueError:
-                    if item == None:
-                        return seen + 1
-                    return 0
-                return 99
+                    return 99
+                if item == None:
+                    return seen + 1
+                return 0
         """
-        self._assert_execution(source, "delete_binding_visibility")
+        self._assert_execution(
+            source,
+            "delete_binding_visibility",
+            expected_stderr=(
+                "Exception ignored in: Item.__del__\nValueError: expected\n"
+            ),
+        )
 
     def test_nonthrowing_global_delete_clears_binding(self) -> None:
         source = """
@@ -135,9 +143,7 @@ class HeapDeleteUnwindTests(unittest.TestCase):
                     return 42
                 return 1
         """
-        self._assert_execution(
-            source, "delete_global_nothrow", expect_unwind_wrapper=False
-        )
+        self._assert_execution(source, "delete_global_nothrow")
 
     def test_global_binding_is_cleared_on_normal_and_exceptional_delete(self) -> None:
         source = """
@@ -166,12 +172,18 @@ class HeapDeleteUnwindTests(unittest.TestCase):
                     armed = True
                     del item
                 except ValueError:
-                    if item == None and destroyed == 2:
-                        return 42
-                    return destroyed
-                return 99
+                    return 99
+                if item == None and destroyed == 2:
+                    return 42
+                return destroyed
         """
-        self._assert_execution(source, "delete_global_binding")
+        self._assert_execution(
+            source,
+            "delete_global_binding",
+            expected_stderr=(
+                "Exception ignored in: Item.__del__\nValueError: expected\n"
+            ),
+        )
 
     def test_nonlocal_binding_is_cleared_when_destructor_throws(self) -> None:
         source = """
@@ -189,12 +201,18 @@ class HeapDeleteUnwindTests(unittest.TestCase):
                 try:
                     dispose()
                 except ValueError:
-                    if item == None:
-                        return 42
-                    return 1
-                return 99
+                    return 99
+                if item == None:
+                    return 42
+                return 1
         """
-        self._assert_execution(source, "delete_nonlocal_binding")
+        self._assert_execution(
+            source,
+            "delete_nonlocal_binding",
+            expected_stderr=(
+                "Exception ignored in: Item.__del__\nValueError: expected\n"
+            ),
+        )
 
     def test_delete_exception_reaches_caller(self) -> None:
         source = """
@@ -219,12 +237,18 @@ class HeapDeleteUnwindTests(unittest.TestCase):
                     armed = True
                     dispose(item)
                 except ValueError:
-                    if destroyed == 1:
-                        return 42
-                    return destroyed
-                return 99
+                    return 99
+                if destroyed == 1:
+                    return 42
+                return destroyed
         """
-        self._assert_execution(source, "delete_caller_unwind")
+        self._assert_execution(
+            source,
+            "delete_caller_unwind",
+            expected_stderr=(
+                "Exception ignored in: Item.__del__\nValueError: expected\n"
+            ),
+        )
 
     def test_delete_exception_cleans_callee_scope_before_propagating(self) -> None:
         source = """
@@ -250,12 +274,18 @@ class HeapDeleteUnwindTests(unittest.TestCase):
                 try:
                     dispose(item)
                 except ValueError:
-                    if destroyed == 11:
-                        return 42
-                    return destroyed
-                return 99
+                    return 99
+                if destroyed == 11:
+                    return 42
+                return destroyed
         """
-        self._assert_execution(source, "delete_callee_scope")
+        self._assert_execution(
+            source,
+            "delete_callee_scope",
+            expected_stderr=(
+                "Exception ignored in: Item.__del__\nValueError: expected\n"
+            ),
+        )
 
     def test_loop_reconstructs_reference_after_throwing_deletion(self) -> None:
         source = """
@@ -274,14 +304,21 @@ class HeapDeleteUnwindTests(unittest.TestCase):
                     try:
                         del item
                     except ValueError:
-                        if item != None:
-                            return 0
+                        return 99
+                    if item != None:
+                        return 0
                     index = index + 1
                 if destroyed == 3:
                     return 42
                 return destroyed
         """
-        self._assert_execution(source, "delete_loop_unwind")
+        self._assert_execution(
+            source,
+            "delete_loop_unwind",
+            expected_stderr=(
+                "Exception ignored in: Item.__del__\nValueError: expected\n" * 3
+            ),
+        )
 
     def test_array_element_destructor_unwinds_after_remaining_elements(self) -> None:
         source = """
@@ -304,9 +341,15 @@ class HeapDeleteUnwindTests(unittest.TestCase):
                     armed = True
                     del values
                 except ValueError:
-                    if values == None and destroyed == 3:
-                        return 42
-                    return destroyed
-                return 99
+                    return 99
+                if values == None and destroyed == 3:
+                    return 42
+                return destroyed
         """
-        self._assert_execution(source, "delete_array_unwind")
+        self._assert_execution(
+            source,
+            "delete_array_unwind",
+            expected_stderr=(
+                "Exception ignored in: Item.__del__\nValueError: expected\n"
+            ),
+        )

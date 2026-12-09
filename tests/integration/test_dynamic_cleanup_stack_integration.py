@@ -1,8 +1,7 @@
-"""验证统一动态 cleanup stack 在分支、循环、短路、try/finally 与活动异常终止下的行为。"""
+"""验证统一动态 cleanup stack 在分支、循环、短路、try/finally 与 Python 风格 unraisable 析构下的行为。"""
 
 from __future__ import annotations
 
-import signal
 import subprocess
 import sys
 import tempfile
@@ -24,12 +23,14 @@ def _run_jit_and_native(
     source: str,
     module_name: str,
     expected: int,
+    *,
+    expected_stderr: str = "",
 ) -> None:
-    """在 LLJIT 与原生 O0/O2 下验证返回值。"""
+    """在 LLJIT 与原生 O0/O2 下验证返回值与 stderr。"""
 
     _, ir = compile_source(source)
     jit_result = run_linked_main_result_isolated(ir, module_name=module_name)
-    test_case.assertFalse(jit_result.stderr, jit_result.stderr)
+    test_case.assertEqual(jit_result.stderr, expected_stderr)
     test_case.assertEqual(jit_result.returncode, expected)
     if not check_in_process_linker_capabilities().available:
         return
@@ -62,6 +63,7 @@ def _run_jit_and_native(
                 text=True,
                 check=False,
             )
+            test_case.assertEqual(run.stderr, expected_stderr)
             test_case.assertEqual(run.returncode, expected % 256, run.stderr)
 
 
@@ -238,18 +240,29 @@ class DynamicCleanupStackIntegrationTests(unittest.TestCase):
                 try:
                     run()
                 except ValueError:
-                    if constructed == 20 and destroyed == 20 and last_seen == 1 and monotonic:
-                        return 42
-                    return 1
-                return 2
+                    return 99
+                if constructed == 20 and destroyed == 20 and last_seen == 1 and monotonic:
+                    return 42
+                return 1
         """
-        _run_jit_and_native(self, source, "dynamic_stack_growth_20", 42)
+        _run_jit_and_native(
+            self,
+            source,
+            "dynamic_stack_growth_20",
+            42,
+            expected_stderr=(
+                "Exception ignored in: Item.__del__\nValueError: mid-drain\n"
+            ),
+        )
 
-    def test_second_destructor_throw_during_dynamic_drain_terminates(self) -> None:
-        """动态 cleanup stack 在活动异常或首次析构异常后再次抛异常时必须立即终止。"""
+    def test_multiple_destructor_throws_during_dynamic_drain_report_unraisable(
+        self,
+    ) -> None:
+        """动态 cleanup stack 中多个析构依次抛异常时均向 stderr 报告 unraisable 且完成全部清理。"""
 
         source = """
             constructed: int64 = 0
+            destroyed: int64 = 0
 
             class Base:
                 @interface
@@ -264,6 +277,8 @@ class DynamicCleanupStackIntegrationTests(unittest.TestCase):
                     self.number = constructed
 
                 def __del__(self):
+                    global destroyed
+                    destroyed = destroyed + 1
                     if self.number == 2:
                         raise ValueError("first")
                     if self.number == 1:
@@ -284,42 +299,17 @@ class DynamicCleanupStackIntegrationTests(unittest.TestCase):
                     run()
                 except BaseException:
                     return 99
-                return 0
+                if constructed == 2 and destroyed == 2:
+                    return 42
+                return destroyed
         """
-        _, ir = compile_source(source)
-        jit_result = run_linked_main_result_isolated(
-            ir, module_name="dynamic_drain_second_throw_terminate"
+        _run_jit_and_native(
+            self,
+            source,
+            "dynamic_drain_double_throw_unraisable",
+            42,
+            expected_stderr=(
+                "Exception ignored in: DoubleThrow.__del__\nValueError: first\n"
+                "Exception ignored in: DoubleThrow.__del__\nRuntimeError: second\n"
+            ),
         )
-        self.assertEqual(jit_result.returncode, -signal.SIGABRT)
-        if not check_in_process_linker_capabilities().available:
-            return
-        with tempfile.TemporaryDirectory() as tmp:
-            directory = Path(tmp)
-            source_path = directory / "term.cy"
-            _ = source_path.write_text(textwrap.dedent(source).lstrip(), encoding="utf-8")
-            for opt_flag in ("-O0", "-O2"):
-                executable = directory / f"term_{opt_flag.lstrip('-')}"
-                build = subprocess.run(
-                    [
-                        sys.executable,
-                        "-m",
-                        "cyc.main",
-                        "build",
-                        str(source_path),
-                        opt_flag,
-                        "-o",
-                        str(executable),
-                    ],
-                    cwd=ROOT,
-                    capture_output=True,
-                    text=True,
-                    check=False,
-                )
-                self.assertEqual(build.returncode, 0, build.stderr)
-                run = subprocess.run(
-                    [str(executable)],
-                    capture_output=True,
-                    text=True,
-                    check=False,
-                )
-                self.assertEqual(run.returncode, -signal.SIGABRT)

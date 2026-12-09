@@ -1,4 +1,4 @@
-"""验证容器元素析构异常时外围局部对象仍被清理。"""
+"""验证容器元素析构抛异常时按 Python unraisable 语义报告且外围局部对象仍被清理。"""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from tests.integration.ref_model_helpers import compile_source
 
 
 class ContainerDestructorUnwindIntegrationTests(unittest.TestCase):
-    """容器 cleanup 中抛异常时继续展开外层局部值。"""
+    """容器 cleanup 中元素析构抛异常时向 stderr 报告 unraisable 并继续清理外层局部值。"""
 
     def test_throwing_element_destructor_cleans_remaining_locals(self) -> None:
         source = """
@@ -51,14 +51,17 @@ class ContainerDestructorUnwindIntegrationTests(unittest.TestCase):
                 try:
                     exercise()
                 except ValueError:
-                    return children * 10 + guards
-                return 99
+                    return 99
+                return children * 10 + guards
             """
+        expected_stderr = (
+            "Exception ignored in: Parent.__del__\nValueError: parent\n"
+        )
         _, ir = compile_source(source)
         result = run_linked_main_result_isolated(
             ir, module_name="container_outer_unwind"
         )
-        self.assertFalse(result.stderr, result.stderr)
+        self.assertEqual(result.stderr, expected_stderr)
         self.assertEqual(result.returncode, 21)
         if not check_in_process_linker_capabilities().available:
             return
@@ -86,4 +89,5 @@ class ContainerDestructorUnwindIntegrationTests(unittest.TestCase):
             native = subprocess.run(
                 [str(executable)], capture_output=True, text=True, check=False
             )
+            self.assertEqual(native.stderr, expected_stderr)
             self.assertEqual(native.returncode, 21, native.stderr)

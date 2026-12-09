@@ -20,6 +20,7 @@ def _run_lljit_and_native(
     *,
     name: str,
     expected: int = 42,
+    expected_stderr: str | None = None,
     check_native: bool = True,
 ) -> None:
     """在 LLJIT 与原生后端的 ``-O0``/``-O2`` 下验证返回码。"""
@@ -42,6 +43,8 @@ def _run_lljit_and_native(
                     opt_level=opt_level,
                 )
                 test_case.assertEqual(result.returncode, expected, result.stderr)
+                if expected_stderr is not None:
+                    test_case.assertEqual(result.stderr, expected_stderr)
 
         if not check_native or not check_in_process_linker_capabilities().available:
             return
@@ -71,6 +74,8 @@ def _run_lljit_and_native(
                     check=False,
                 )
                 test_case.assertEqual(run.returncode, expected, run.stderr)
+                if expected_stderr is not None:
+                    test_case.assertEqual(run.stderr, expected_stderr)
 
 
 class ClassArgumentSnapshotIntegrationTests(unittest.TestCase):
@@ -345,15 +350,18 @@ def run_cases() -> int64:
     got = read_box(make_box())
 
     # 2. 原位覆盖 target = BombTarget(src, False)：先求值实参并快照 src，
-    #    随后旧 target.__del__ 抛异常，应清理已完成的 src 快照而不泄漏。
+    #    随后旧 target.__del__ 抛异常并按 Python unraisable 报告到 stderr，
+    #    原位继续构造新对象且不泄漏任何快照。
     src = Box(7)
     caught: int64 = 0
+    replaced_inner: int64 = 0
     try:
         t = BombTarget(src, True)
         t = BombTarget(src, False)
+        replaced_inner = t.inner
     except ValueError:
         caught = 1
-    if got == 21 and caught == 1:
+    if got == 21 and caught == 0 and replaced_inner == 8:
         return 1
     return 0
 
@@ -363,7 +371,15 @@ def main() -> int64:
         return 42
     return 1
 """
-        _run_lljit_and_native(self, source, name="rvalue_assign_and_overwrite_throw")
+        _run_lljit_and_native(
+            self,
+            source,
+            name="rvalue_assign_and_overwrite_throw",
+            expected_stderr=(
+                "Exception ignored in: BombTarget.__del__\n"
+                "ValueError: dtor boom\n"
+            ),
+        )
 
 
 if __name__ == "__main__":

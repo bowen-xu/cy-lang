@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import signal
 import subprocess
 import sys
 import tempfile
@@ -25,12 +24,13 @@ def _run_jit_and_native(
     *,
     module_name: str,
     expected_code: int,
+    expected_stderr: str = "",
 ) -> None:
-    """在 LLJIT 与原生 O0/O2 下验证程序返回值一致。"""
+    """在 LLJIT 与原生 O0/O2 下验证程序返回值与 stderr 一致。"""
 
     _, ir = compile_source(source)
     jit_result = run_linked_main_result_isolated(ir, module_name=module_name)
-    test_case.assertFalse(jit_result.stderr, jit_result.stderr)
+    test_case.assertEqual(jit_result.stderr, expected_stderr)
     test_case.assertEqual(jit_result.returncode, expected_code)
     if not check_in_process_linker_capabilities().available:
         return
@@ -64,6 +64,7 @@ def _run_jit_and_native(
                     text=True,
                     check=False,
                 )
+                test_case.assertEqual(run.stderr, expected_stderr)
                 test_case.assertEqual(run.returncode, expected_code % 256, run.stderr)
 
 
@@ -216,7 +217,7 @@ class InplaceReplacementOwnerStateIntegrationTests(unittest.TestCase):
                         calls_b = calls_b + 1
 
             def exercise() -> None:
-                global fail
+                global fail, calls_a
                 values: list[Item] = [Item(1), Item(2)]
                 values[0].value = 11
                 values[1].value = 12
@@ -224,12 +225,12 @@ class InplaceReplacementOwnerStateIntegrationTests(unittest.TestCase):
                 try:
                     values[0:2] = [Item(3)]
                 except ValueError:
-                    pass
+                    calls_a = 99
                 fail = False
 
             def main() -> int64:
                 exercise()
-                # 切片替换中 values[0] (11) 抛异常后不再重复析构，values[1] (12) 析构一次
+                # 切片替换中 values[0] (11) 抛异常按 unraisable 报告且不再重复析构，values[1] (12) 析构一次
                 if calls_a == 1 and calls_b == 1:
                     return 31
                 return calls_a * 10 + calls_b
@@ -239,9 +240,12 @@ class InplaceReplacementOwnerStateIntegrationTests(unittest.TestCase):
             source,
             module_name="list_slice_throwing_dtor",
             expected_code=31,
+            expected_stderr=(
+                "Exception ignored in: Item.__del__\nValueError: slice_old\n"
+            ),
         )
 
-    def test_list_active_unwind_skips_uninitialized_and_terminates_on_second_throw(
+    def test_list_active_unwind_skips_uninitialized_and_reports_unraisable_second_throw(
         self,
     ) -> None:
         source = """
@@ -256,7 +260,7 @@ class InplaceReplacementOwnerStateIntegrationTests(unittest.TestCase):
                         raise ValueError("ctor")
                 def __del__(self):
                     if fail_dtor and self.value == 1:
-                        raise ValueError("second")
+                        raise RuntimeError("second")
 
             def trigger() -> None:
                 global fail_ctor, fail_dtor
@@ -273,48 +277,21 @@ class InplaceReplacementOwnerStateIntegrationTests(unittest.TestCase):
             def main() -> int64:
                 try:
                     trigger()
+                except RuntimeError:
+                    return 11
                 except ValueError:
                     return 99
                 return 0
         """
-        _, ir = compile_source(source)
-        jit_result = run_linked_main_result_isolated(
-            ir, module_name="list_active_unwind_terminate"
+        _run_jit_and_native(
+            self,
+            source,
+            module_name="list_active_unwind_unraisable",
+            expected_code=99,
+            expected_stderr=(
+                "Exception ignored in: Item.__del__\nRuntimeError: second\n" * 2
+            ),
         )
-        self.assertEqual(jit_result.returncode, -signal.SIGABRT)
-        if not check_in_process_linker_capabilities().available:
-            return
-        with tempfile.TemporaryDirectory() as tmp:
-            directory = Path(tmp)
-            source_path = directory / "list_active_unwind_terminate.cy"
-            _ = source_path.write_text(textwrap.dedent(source).lstrip(), encoding="utf-8")
-            for opt_flag in ("-O0", "-O2"):
-                with self.subTest(backend="native", opt_flag=opt_flag):
-                    executable = directory / f"list_active_unwind_terminate_{opt_flag.lstrip('-')}"
-                    build = subprocess.run(
-                        [
-                            sys.executable,
-                            "-m",
-                            "cyc.main",
-                            "build",
-                            str(source_path),
-                            opt_flag,
-                            "-o",
-                            str(executable),
-                        ],
-                        cwd=ROOT,
-                        capture_output=True,
-                        text=True,
-                        check=False,
-                    )
-                    self.assertEqual(build.returncode, 0, build.stderr)
-                    run = subprocess.run(
-                        [str(executable)],
-                        capture_output=True,
-                        text=True,
-                        check=False,
-                    )
-                    self.assertEqual(run.returncode, -signal.SIGABRT)
 
     def test_array_inplace_ctor_failure_old_dtor_throw_and_retry(self) -> None:
         source = """
@@ -363,7 +340,7 @@ class InplaceReplacementOwnerStateIntegrationTests(unittest.TestCase):
                 try:
                     arr[0] = Item(3)
                 except ValueError:
-                    pass
+                    return 999
                 fail_old = False
                 # 重试构造后不再重复析构 Item(88)
                 arr[0] = Item(14)
@@ -386,6 +363,9 @@ class InplaceReplacementOwnerStateIntegrationTests(unittest.TestCase):
             source,
             module_name="array_inplace_owner_state",
             expected_code=63,
+            expected_stderr=(
+                "Exception ignored in: Item.__del__\nValueError: old\n"
+            ),
         )
 
     def test_array_inplace_with_dynamic_cleanup_stack(self) -> None:

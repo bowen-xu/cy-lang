@@ -88,8 +88,8 @@ def work() -> int64:
     try:
         a = b
     except ValueError:
-        return a[0][0].value
-    return 9
+        return 9
+    return a[0][0].value
 def main() -> int64:
     return work()
     """,
@@ -142,12 +142,15 @@ define i64 @main() {
     )
 
 
-def _assert_backends(instrumented: str, name: str) -> None:
+def _assert_backends(
+    instrumented: str, name: str, *, expected_stderr: str = ""
+) -> None:
     for level in (0, 2):
         result = run_linked_main_result_isolated(
             instrumented, module_name=f"pending_return_{name}_{level}", opt_level=level
         )
         assert result.returncode == 42, result.stderr
+        assert result.stderr == expected_stderr
     if not check_in_process_linker_capabilities().available:
         return
     with tempfile.TemporaryDirectory() as temporary:
@@ -175,6 +178,7 @@ link_exe(sys.argv[2], sys.argv[3])
             [str(executable)], capture_output=True, text=True, check=False
         )
         assert result.returncode == 42, result.stderr
+        assert result.stderr == expected_stderr
 
 
 class ArrayOwnedTransferIntegrationTests(unittest.TestCase):
@@ -184,7 +188,14 @@ class ArrayOwnedTransferIntegrationTests(unittest.TestCase):
         for name, source in _CASES.items():
             with self.subTest(name=name):
                 _, ir = compile_source(source)
-                _assert_backends(_count_list_owners(ir), name)
+                expected_stderr = (
+                    "Exception ignored in: Item.__del__\nValueError: item\n"
+                    if name == "cy-array-staging-throws"
+                    else ""
+                )
+                _assert_backends(
+                    _count_list_owners(ir), name, expected_stderr=expected_stderr
+                )
 
     def test_call_and_return_still_copy_borrowed_array(self) -> None:
         source = """

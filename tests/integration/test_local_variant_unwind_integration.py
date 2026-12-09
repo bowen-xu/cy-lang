@@ -1,4 +1,4 @@
-"""验证局部 variant 的异常 cleanup 和活动成员替换。"""
+"""验证局部 variant 的析构 unraisable 报告、清理和活动成员替换。"""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from tests.integration.ref_model_helpers import compile_source
 
 
 class LocalVariantUnwindIntegrationTests(unittest.TestCase):
-    """验证活动成员所有权以及异常后的有效目标。"""
+    """验证活动成员所有权以及析构 unraisable 异常后的有效目标。"""
 
     def test_variant_tuple_local_cleans_remaining_members(self) -> None:
         _, ir = compile_source("""
@@ -37,15 +37,18 @@ class LocalVariantUnwindIntegrationTests(unittest.TestCase):
             try:
                 exercise()
             except ValueError:
-                if events == 212121:
-                    return 42
-                return events
-            return 0
+                return 99
+            if events == 212121:
+                return 42
+            return events
         """)
         result = run_linked_main_result_isolated(
             ir, module_name="variant_tuple_cleanup_unwind"
         )
-        self.assertFalse(result.stderr, result.stderr)
+        self.assertEqual(
+            result.stderr,
+            "Exception ignored in: Item.__del__\nValueError: failure\n",
+        )
         self.assertEqual(result.returncode, 42)
 
     def test_variant_replacement_commits_new_active_member_before_cleanup(self) -> None:
@@ -69,15 +72,18 @@ class LocalVariantUnwindIntegrationTests(unittest.TestCase):
                 armed = True
                 value = replacement
             except ValueError:
-                if isinstance(value, int64):
-                    return value
-                return 1
-            return 0
+                return 99
+            if isinstance(value, int64):
+                return value
+            return 1
         """)
         result = run_linked_main_result_isolated(
             ir, module_name="variant_replacement_unwind"
         )
-        self.assertFalse(result.stderr, result.stderr)
+        self.assertEqual(
+            result.stderr,
+            "Exception ignored in: Item.__del__\nValueError: failure\n",
+        )
         self.assertEqual(result.returncode, 42)
 
     def test_variant_self_assignment_keeps_active_value_after_cleanup_exception(
@@ -103,13 +109,16 @@ class LocalVariantUnwindIntegrationTests(unittest.TestCase):
                 armed = True
                 value = value
             except ValueError:
-                if isinstance(value, tuple[Item, Item]):
-                    return value[0].n
-                return 1
-            return 0
+                return 99
+            if isinstance(value, tuple[Item, Item]):
+                return value[0].n
+            return 1
         """)
         result = run_linked_main_result_isolated(ir, module_name="variant_self_unwind")
-        self.assertFalse(result.stderr, result.stderr)
+        self.assertEqual(
+            result.stderr,
+            "Exception ignored in: Item.__del__\nValueError: failure\n",
+        )
         self.assertEqual(result.returncode, 42)
 
     def test_variant_reference_replacement_keeps_committed_value(self) -> None:
@@ -134,13 +143,16 @@ class LocalVariantUnwindIntegrationTests(unittest.TestCase):
                 armed = True
                 alias() = replacement
             except ValueError:
-                if isinstance(value, int64):
-                    return value
-                return 1
-            return 0
+                return 99
+            if isinstance(value, int64):
+                return value
+            return 1
         """)
         result = run_linked_main_result_isolated(ir, module_name="variant_ref_unwind")
-        self.assertFalse(result.stderr, result.stderr)
+        self.assertEqual(
+            result.stderr,
+            "Exception ignored in: Item.__del__\nValueError: failure\n",
+        )
         self.assertEqual(result.returncode, 42)
 
     def test_variant_replacement_destroys_each_owned_copy_once(self) -> None:
@@ -170,9 +182,7 @@ class LocalVariantUnwindIntegrationTests(unittest.TestCase):
                 armed = throw
                 value = replacement
             except ValueError:
-                if isinstance(value, tuple[Item, Item]):
-                    return value[0].n
-                return 0
+                return 99
             if isinstance(value, tuple[Item, Item]):
                 return value[0].n
             return 0
@@ -187,7 +197,10 @@ class LocalVariantUnwindIntegrationTests(unittest.TestCase):
             return destroyed
         """)
         result = run_linked_main_result_isolated(ir, module_name="variant_owned_copies")
-        self.assertFalse(result.stderr, result.stderr)
+        self.assertEqual(
+            result.stderr,
+            "Exception ignored in: Item.__del__\nValueError: failed\n",
+        )
         self.assertEqual(result.returncode, 42)
 
     def test_variant_primitive_active_member_does_not_run_destructor(self) -> None:
@@ -310,14 +323,20 @@ class LocalVariantUnwindIntegrationTests(unittest.TestCase):
         def main() -> int64:
             item = Item()
             try:
-                return inner(item)
+                code = inner(item)
+                if code != 0:
+                    return code
             except ValueError:
-                if destroyed == 4:
-                    return 42
-                return destroyed
+                return 99
+            if destroyed == 4:
+                return 42
+            return destroyed
         """)
         result = run_linked_main_result_isolated(ir, module_name="variant_return_guard")
-        self.assertFalse(result.stderr, result.stderr)
+        self.assertEqual(
+            result.stderr,
+            "Exception ignored in: Item.__del__\nValueError: failure\n",
+        )
         self.assertEqual(result.returncode, 42)
 
     def test_predeclared_variant_is_reinitialized_each_loop_iteration(self) -> None:

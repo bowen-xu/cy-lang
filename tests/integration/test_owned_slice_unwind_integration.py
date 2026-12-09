@@ -1,4 +1,4 @@
-"""验证嵌套容器切片覆盖时元素析构异常的传播。"""
+"""验证嵌套容器切片覆盖时元素析构抛异常的 Python unraisable 报告与清理顺序。"""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from tests.integration.ref_model_helpers import compile_source
 
 
 class OwnedSliceUnwindIntegrationTests(unittest.TestCase):
-    """被替换元素的析构异常应进入外围 try。"""
+    """被替换元素的析构异常按 Python unraisable 报告到 stderr，不进入外围 try 且保留目标有效。"""
 
     def test_nested_element_destructor_exception_reaches_handler(self) -> None:
         _, ir = compile_source(
@@ -30,18 +30,22 @@ class OwnedSliceUnwindIntegrationTests(unittest.TestCase):
                 try:
                     values[:] = values
                 except ValueError:
-                    return 42
-                return 0
+                    return 99
+                return 42
             """
         )
         result = run_linked_main_result_isolated(ir, module_name="nested_slice_unwind")
-        self.assertFalse(result.stderr, result.stderr)
+        self.assertEqual(
+            result.stderr,
+            "Exception ignored in: Item.__del__\nValueError: cleanup\n",
+        )
         self.assertEqual(result.returncode, 42)
 
     def test_replaced_elements_are_cleaned_in_order_and_target_stays_valid(
         self,
     ) -> None:
         cases = {"forward": ("[:]", 12, 12), "reverse": ("[::-1]", 21, 21)}
+        expected_stderr = "Exception ignored in: Item.__del__\nValueError: failed\n"
         for name, (target, expected_events, expected_values) in cases.items():
             with self.subTest(name=name):
                 _, ir = compile_source(f"""
@@ -67,15 +71,15 @@ class OwnedSliceUnwindIntegrationTests(unittest.TestCase):
                             armed = True
                             values{target} = values
                         except ValueError:
-                            if events == {expected_events} and values[0].n * 10 + values[1].n == {expected_values}:
-                                return 42
-                            return 1
-                        return 0
+                            return 99
+                        if events == {expected_events} and values[0].n * 10 + values[1].n == {expected_values}:
+                            return 42
+                        return 1
                 """)
                 result = run_linked_main_result_isolated(
                     ir, module_name="owned_slice_exception_" + name
                 )
-                self.assertFalse(result.stderr, result.stderr)
+                self.assertEqual(result.stderr, expected_stderr)
                 self.assertEqual(result.returncode, 42)
 
     def test_saved_slice_value_routes_exception(self) -> None:
@@ -98,13 +102,16 @@ class OwnedSliceUnwindIntegrationTests(unittest.TestCase):
                     armed = True
                     values[selected] = values
                 except ValueError:
-                    return 42
-                return 0
+                    return 99
+                return 42
         """)
         result = run_linked_main_result_isolated(
             ir, module_name="saved_slice_exception"
         )
-        self.assertFalse(result.stderr, result.stderr)
+        self.assertEqual(
+            result.stderr,
+            "Exception ignored in: Item.__del__\nValueError: failure\n",
+        )
         self.assertEqual(result.returncode, 42)
 
     def test_partial_and_extended_slice_replacement_survive_cleanup_exception(
@@ -115,6 +122,7 @@ class OwnedSliceUnwindIntegrationTests(unittest.TestCase):
             "stride": ("[::2]", "[d, b]", 13, 4224),
             "reverse_stride": ("[3:0:-2]", "[a, c]", 42, 1331),
         }
+        expected_stderr = "Exception ignored in: Item.__del__\nValueError: failed\n"
         for name, (
             target,
             replacement,
@@ -148,18 +156,18 @@ class OwnedSliceUnwindIntegrationTests(unittest.TestCase):
                             armed = True
                             values{target} = replacement
                         except ValueError:
-                            observed = 0
-                            for value in values:
-                                observed = observed * 10 + value.n
-                            if events == {expected_events} and observed == {expected_values}:
-                                return 42
-                            return 1
-                        return 0
+                            return 99
+                        observed = 0
+                        for value in values:
+                            observed = observed * 10 + value.n
+                        if events == {expected_events} and observed == {expected_values}:
+                            return 42
+                        return 1
                 """)
                 result = run_linked_main_result_isolated(
                     ir, module_name="slice_partial_" + name
                 )
-                self.assertFalse(result.stderr, result.stderr)
+                self.assertEqual(result.stderr, expected_stderr)
                 self.assertEqual(result.returncode, 42)
 
     def test_caller_catches_slice_exception_after_global_replacement(self) -> None:
@@ -185,11 +193,14 @@ class OwnedSliceUnwindIntegrationTests(unittest.TestCase):
                     armed = True
                     replace()
                 except ValueError:
-                    return len(values) + 42
-                return 0
+                    return 99
+                return len(values) + 42
         """)
         result = run_linked_main_result_isolated(ir, module_name="slice_caller_catch")
-        self.assertFalse(result.stderr, result.stderr)
+        self.assertEqual(
+            result.stderr,
+            "Exception ignored in: Item.__del__\nValueError: failed\n",
+        )
         self.assertEqual(result.returncode, 42)
 
     def test_empty_selection_never_destroys_retained_items(self) -> None:
@@ -245,13 +256,16 @@ class OwnedSliceUnwindIntegrationTests(unittest.TestCase):
                     armed = True
                     replace()
                 except ValueError:
-                    return observed + 42
-                return 0
+                    return 99
+                return observed + 42
         """)
         result = run_linked_main_result_isolated(
             ir, module_name="slice_observe_new_value"
         )
-        self.assertFalse(result.stderr, result.stderr)
+        self.assertEqual(
+            result.stderr,
+            "Exception ignored in: Item.__del__\nValueError: failed\n",
+        )
         self.assertEqual(result.returncode, 42)
 
     def test_multiple_throwing_slice_operations_in_same_function(self) -> None:
@@ -275,11 +289,14 @@ class OwnedSliceUnwindIntegrationTests(unittest.TestCase):
                     armed = True
                     right[:] = []
                 except ValueError:
-                    return len(left) * 10 + len(right) + 42
-                return 0
+                    return 99
+                return len(left) * 10 + len(right) + 42
         """)
         result = run_linked_main_result_isolated(
             ir, module_name="multiple_slice_unwind"
         )
-        self.assertFalse(result.stderr, result.stderr)
+        self.assertEqual(
+            result.stderr,
+            "Exception ignored in: Item.__del__\nValueError: failed\n",
+        )
         self.assertEqual(result.returncode, 42)

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import signal
 import subprocess
 import sys
 import tempfile
@@ -25,12 +24,13 @@ def _run_jit_and_native(
     *,
     module_name: str,
     expected_code: int,
+    expected_stderr: str = "",
 ) -> None:
-    """在 LLJIT 与原生 O0/O2 下验证返回值一致。"""
+    """在 LLJIT 与原生 O0/O2 下验证返回值与 stderr 一致。"""
 
     _, ir = compile_source(source)
     jit_result = run_linked_main_result_isolated(ir, module_name=module_name)
-    test_case.assertFalse(jit_result.stderr, jit_result.stderr)
+    test_case.assertEqual(jit_result.stderr, expected_stderr)
     test_case.assertEqual(jit_result.returncode, expected_code)
     if not check_in_process_linker_capabilities().available:
         return
@@ -64,6 +64,7 @@ def _run_jit_and_native(
                     text=True,
                     check=False,
                 )
+                test_case.assertEqual(run.stderr, expected_stderr)
                 test_case.assertEqual(run.returncode, expected_code % 256, run.stderr)
 
 
@@ -340,7 +341,7 @@ class SharedIteratorOwnershipIntegrationTests(unittest.TestCase):
             expected_code=64,
         )
 
-    def test_temp_iterator_throwing_element_destructor_propagates_to_try_except(
+    def test_temp_iterator_throwing_element_destructor_reports_unraisable_and_cleans_all(
         self,
     ) -> None:
         source = """
@@ -364,29 +365,38 @@ class SharedIteratorOwnershipIntegrationTests(unittest.TestCase):
                 xs[1].value = 20
                 return xs
 
-            def main() -> int64:
+            def exercise() -> None:
                 global should_throw, destroyed
+                it1 = iter(make_bombs())
+                it2 = it1
+                destroyed = 0
+                should_throw = True
+
+            def main() -> int64:
                 caught: int64 = 0
                 try:
-                    it1 = iter(make_bombs())
-                    it2 = it1
-                    destroyed = 0
-                    should_throw = True
+                    exercise()
                 except ValueError:
                     caught = 1
-                # it2 先减计数 2->1 不释放，it1 减计数 1->0 析构 Bomb(20) 再析构 Bomb(10) 抛异常并被捕获
-                if caught == 1 and destroyed == 2:
+                # it2 先减计数 2->1 不释放，it1 减计数 1->0 析构 Bomb(20) 再析构 Bomb(10) 报告 unraisable
+                if caught == 0 and destroyed == 2:
                     return 51
                 return caught * 10 + destroyed
         """
         _run_jit_and_native(
             self,
             source,
-            module_name="shared_iter_cleanup_exception_catch",
+            module_name="shared_iter_cleanup_exception_unraisable",
             expected_code=51,
+            expected_stderr=(
+                "Exception ignored in: Bomb.__del__\n"
+                "ValueError: iter_cleanup_boom\n"
+            ),
         )
 
-    def test_temp_iterator_second_throw_during_active_unwind_terminates(self) -> None:
+    def test_temp_iterator_second_throw_during_active_unwind_reports_unraisable(
+        self,
+    ) -> None:
         source = """
             should_throw: bool = False
 
@@ -396,7 +406,7 @@ class SharedIteratorOwnershipIntegrationTests(unittest.TestCase):
                     self.value = value
                 def __del__(self):
                     if should_throw and self.value == 10:
-                        raise ValueError("second")
+                        raise RuntimeError("second")
 
             def make_bombs() -> list[Bomb]:
                 xs: list[Bomb] = [Bomb(0)]
@@ -412,51 +422,21 @@ class SharedIteratorOwnershipIntegrationTests(unittest.TestCase):
             def main() -> int64:
                 try:
                     trigger()
+                except RuntimeError:
+                    return 11
                 except ValueError:
                     return 99
                 return 0
         """
-        _, ir = compile_source(source)
-        jit_result = run_linked_main_result_isolated(
-            ir, module_name="shared_iter_active_unwind_terminate"
+        _run_jit_and_native(
+            self,
+            source,
+            module_name="shared_iter_active_unwind_unraisable",
+            expected_code=99,
+            expected_stderr=(
+                "Exception ignored in: Bomb.__del__\nRuntimeError: second\n"
+            ),
         )
-        self.assertEqual(jit_result.returncode, -signal.SIGABRT)
-        if not check_in_process_linker_capabilities().available:
-            return
-        with tempfile.TemporaryDirectory() as tmp:
-            directory = Path(tmp)
-            source_path = directory / "shared_iter_active_unwind_terminate.cy"
-            _ = source_path.write_text(textwrap.dedent(source).lstrip(), encoding="utf-8")
-            for opt_flag in ("-O0", "-O2"):
-                with self.subTest(backend="native", opt_flag=opt_flag):
-                    executable = (
-                        directory
-                        / f"shared_iter_active_unwind_terminate_{opt_flag.lstrip('-')}"
-                    )
-                    build = subprocess.run(
-                        [
-                            sys.executable,
-                            "-m",
-                            "cyc.main",
-                            "build",
-                            str(source_path),
-                            opt_flag,
-                            "-o",
-                            str(executable),
-                        ],
-                        cwd=ROOT,
-                        capture_output=True,
-                        text=True,
-                        check=False,
-                    )
-                    self.assertEqual(build.returncode, 0, build.stderr)
-                    run = subprocess.run(
-                        [str(executable)],
-                        capture_output=True,
-                        text=True,
-                        check=False,
-                    )
-                    self.assertEqual(run.returncode, -signal.SIGABRT)
 
 
 if __name__ == "__main__":

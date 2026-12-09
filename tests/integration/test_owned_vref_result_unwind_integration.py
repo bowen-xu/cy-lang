@@ -37,11 +37,12 @@ def exercise() -> int64:
     return item.speak()
 def main() -> int64:
     try:
-        exercise()
-    except ValueError:
-        if destroyed == 1:
+        code = exercise()
+        if code == 42 and destroyed == 1:
             return 42
-    return 0
+        return destroyed
+    except ValueError:
+        return 99
 """
 
 # 通过已生成的销毁 wrapper 检查实际 runtime header：
@@ -167,6 +168,10 @@ class OwnedResultUnwindTests(unittest.TestCase):
                         check=False,
                         timeout=30,
                     )
+                    self.assertEqual(
+                        result.stderr,
+                        "Exception ignored in: Dog.__del__\nValueError: drop\n",
+                    )
                     self.assertEqual(result.returncode, 42, result.stderr)
                 with self.subTest(backend="native", optimization=optimization):
                     if not check_in_process_linker_capabilities().available:
@@ -196,6 +201,10 @@ class OwnedResultUnwindTests(unittest.TestCase):
                         text=True,
                         check=False,
                         timeout=30,
+                    )
+                    self.assertEqual(
+                        result.stderr,
+                        "Exception ignored in: Dog.__del__\nValueError: drop\n",
                     )
                     self.assertEqual(result.returncode, 42, result.stderr)
 

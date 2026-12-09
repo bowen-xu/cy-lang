@@ -11,6 +11,7 @@ from cyc.hir.nodes import (
     PrimitiveKind,
 )
 from cyc.mir.cleanup import CleanupLoweringMixin
+from cyc.mir.cleanup_contract import CleanupEntry
 from cyc.mir.ir import MirFunction, MirVar, Opcode
 from cyc.mir.variants import VariantLoweringMixin
 
@@ -71,6 +72,9 @@ class OwnedResultVariantLowerer(VariantLoweringMixin):
 
     def _canonical_type(self, typ):
         return typ
+
+    def _register_owned_type_object_result(self, name, value_type):
+        self._cleanup_vars.append(CleanupEntry("type_object_owned_result", name, None))
 
     def _enable_type_object_constructor_table_helpers(
         self,

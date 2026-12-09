@@ -136,13 +136,14 @@ class ClassSubscriptConstructorUnwindIntegrationTests(unittest.TestCase):
                             raise ValueError("old")
             def exercise():
                 global fail
+                global calls
                 values: list[Item] = [Item(1)]
                 values[0].value = 99
                 fail = True
                 try:
                     values[0] = Item(2)
                 except ValueError:
-                    pass
+                    calls = 99
             def main() -> int64:
                 exercise()
                 return calls
@@ -150,5 +151,7 @@ class ClassSubscriptConstructorUnwindIntegrationTests(unittest.TestCase):
         result = run_linked_main_result_isolated(
             ir, module_name="class_subscript_old_destructor_throw"
         )
-        self.assertFalse(result.stderr, result.stderr)
+        self.assertEqual(
+            result.stderr, "Exception ignored in: Item.__del__\nValueError: old\n"
+        )
         self.assertEqual(result.returncode, 1)
