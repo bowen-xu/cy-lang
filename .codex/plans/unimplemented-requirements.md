@@ -144,13 +144,12 @@
 
 ## UR-008：异常传播中的共享析构与终止
 
-- 状态：`已完成`
+- 状态：`已演进（由 Python 风格 __del__ 不可抛异常语义取代）`
 - 设计：[`../design/grammar.md`](../design/grammar.md)、
-  [`../design/compiler-pipeline.md`](../design/compiler-pipeline.md)；计划：
+  [`../design/compiler-pipeline.md`](../design/compiler-pipeline.md)；历史归档：
   [`active-unwind-cleanup.md`](active-unwind-cleanup.md)。
 - 当前证据（2026-12-09）：
-  - 主仓库提交 `d1a63b563`、`dcfb4abd2` 与 `lljit` 提交 `bcd3093` 已合并至 `codex/goal-compiler-unwind-lifecycle`。
-  - 正常清理与活动异常传播模式已贯通并接入 LLJIT/native 导出的 terminate 入口；包含 `test_active_unwind_cleanup_integration.py` 与 `test_hash_query_unwind_integration.py` 在内的 JIT/native O0/O2 回归全部通过。
+  - 原 C++ 风格 `active_unwind` `terminate` 方案已演进为 Python 风格 `__del__` 不可抛异常语义：HIR 放开 `__del__` 体限制，MIR 为可能展开的 `__del__` 生成薄包装并在出口向 `stderr` 输出 CPython 风格 unraisable 报告后正常返回，编译器移除双模式 `_active_unwind` thunk 与 `cy_terminate` 发射，且不改动 `support/` 与 `lljit/` 子模块 ABI。
 
 ## UR-009：函数作用域变量与活动 owner 清理
 

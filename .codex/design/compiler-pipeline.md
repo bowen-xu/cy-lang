@@ -449,7 +449,9 @@ def main() -> int64:
 - 改 operator lowering：看 `MirLowerer._lower_expr()` 和 `_primitive_binop_target()`。
 - 改 LLVM ABI/type mapping：看 `LLVMCodeGen._llvm_type_name()`、`_llvm_type()`、support `basic_types.hpp`。
 
-函数退出时的 cleanup 发射属于当前控制流路径，不得清空其他分支仍需使用的词法 cleanup 栈；已发射范围记录在后继基本块，以防离开作用域时重复清理。入口函数在局部清理后执行模块 finalizer 时，其正常和异常路径均不得再次清理这些局部值。函数退出清理在所有 active `finally` 与 `end_catch` 完成后执行，期间会屏蔽已结束的 `catch_cleanup_landing` 与函数内 `try` 区域（仅保留 `main_uncaught`），避免退出析构抛异常时重复调用 `cy_end_catch` 或误入本函数处理器。
+函数退出时的 cleanup 发射属于当前控制流路径，不得清空其他分支仍需使用的词法 cleanup 栈；已发射范围记录在后继基本块，以防离开作用域时重复清理。入口函数在局部清理后执行模块 finalizer 时，其正常和异常路径均不得再次清理这些局部值。函数退出清理在所有 active `finally` 与 `end_catch` 完成后执行，期间会屏蔽已结束的 `catch_cleanup_landing` 与函数内 `try` 区域（仅保留 `main_uncaught`），避免退出析构期间误入本函数处理器。
+
+Python 风格 `__del__` 不可抛异常语义在编译器各阶段闭合：HIR 全面解除 `__del__` 体内的调用、构造、callable 与 `raise` 限制；MIR 异常效应分析将 `__del__` 对外视为 `no_effect()`（`nothrow`），若 `__del__` 函数体静态证明不展开则直接降低为 `ClassName____del__`（零包装、零 personality、零开销），若函数体可能展开则将方法体降低为普通内部方法 `__cy_dtor_body__ClassName____del__` 并为 `ClassName____del__` 生成薄包装（`invoke` 方法体并在 catch-all landingpad 中通过 `MirReportUnraisableInstr` 经标准 libc `write(2, ...)` 输出 CPython 风格 `stderr` 报告、释放用户异常 payload、调用 `cy_end_catch` 后 `ret void`）。所有容器、聚合、closure、class 字段及动态 cleanup stack 均只保留单一非终止析构路径（对既有 `lljit/` runtime ABI 传 `active_unwind=0` 与同一 `dtor`，不再生成 `_active_unwind` 重复 thunk 或 `cy_terminate` 分支）。同时，`MirRethrowTerminator` 在函数出口重抛时经 `invoke @cy_rethrow` + cleanup `cy_end_catch` + `resume`、在同函数内重抛至外层 landingpad 时先读取异常四字段并调用 `cy_end_catch` 再 `invoke @cy_throw`，严格维持 Itanium C++ ABI catch-stack 配对平衡，确保活动异常展开期间析构内部包含未匹配 `try`/`except` 时也不破坏外围异常状态。
 
 控制流块（`if`/`match`/`for`/`while`/`try`/`except`/`finally`）的用户变量统一归属函数作用域：HIR 通过 `HirScope.is_lexical_subscope` / `binding_scope()` 将仅限局部的 `except ... as e` 与 `match` 模式绑定隔离在子作用域，普通用户变量声明、`for` 循环目标及合流预声明均绑定至函数作用域；MIR 的 `_leave_scope()`、循环 `break`/`continue` 清理与同函数 `try` 异常传播仅清理 `%` 前缀编译器临时值，用户变量则由统一动态 cleanup stack 在重定义、循环覆写与函数退出（含未捕获异常离开函数与 `main_uncaught`）时按真实构造逆序销毁。
 
@@ -461,13 +463,13 @@ native provider 加载 `str` 值时，字段 GEP 可能保留 `{ptr, i64}` 的�
 
 `and` / `or` 依据左操作数生成条件分支，右操作数只在需要时求值，结果槽位于函数入口；`&` / `|` 保持两侧求值。对能够安全证明会短路的布尔字面量、静态 `isinstance` 和布尔组合，仍求值左侧以保留副作用和异常，但不 lowering 不可达右侧；涉及数值算术或动态反射时保留动态分支。若运行时可能求值的右侧产生必须延长至外围词法作用域的 owned 临时值，当前 MIR 会明确拒绝：这些临时值可能只在分支中构造，也可能在循环中构造多次，须由运行时所有权登记按实际构造顺序和异常路径清理，不能把单次静态 cleanup 当作完整实现。
 
-对具有递归 owned 资源的容器、tuple、array、variant 和 callable，覆盖已有存储前应先将右值 retain 或 move 到独立临时 owner，避免目标 cleanup 销毁与来源别名的资源；覆盖期间该临时 owner 登记在 MIR 异常 cleanup 栈，成功写入后其所有权转移给目标。对于析构可能抛异常的容器整体赋值，先将旧容器转移到独立槽并安装新值，再清理旧槽；析构期间及异常被捕获后目标可观察到新值。能证明析构不抛异常时保留原有先清理旧值的路径。list 元素和 dict 值 cleanup 遇到析构异常时继续清理剩余元素并释放容器，再传播原异常；清理期间再次抛异常的路径不承诺恢复。对于元素析构可能抛异常的 list 切片替换，先保留替换值并转移被移除元素，再安装新切片并按原顺序清理移除的元素；析构回调及异常捕获后观察到更新后的目标。字典元素写入在 codegen 已先 retain 新值，再销毁被替换值；容器内的 tuple 和 array cleanup 在成员析构抛异常时按逆序清理剩余成员，再传播原异常；tuple 对拥有 array 或外部 class 成员的清理判断复用统一递归资源规则。variant 活动成员为 tuple 或 array 时使用相同的递归聚合析构，以便容器继续处理异常。局部 tuple、array 和 variant 若成员 cleanup 可能抛异常，使用运行时初始化标记防止重复析构，并显式连接外围异常 cleanup；覆盖赋值先转移旧值并安装已暂存的新值，再清理旧值，异常捕获后目标保持有效。分支预分配的 variant 在首次实际写入前保持未初始化，异常及循环路径只清理已构造的值。动态 type-object owned result 的 runtime destroy 调用通过异常安全 wrapper：析构回调抛异常时先将 type id 置零，再复用 runtime 释放 data 并清空 header，最后恢复原异常；未构造和已销毁的 header 仍可重复安全处理。该释放规则不放宽 class owned 字段浅复制保护。单个元素的异常覆盖以及 dict key 与 set 析构尚未完整支持。class value 内 owned 字段的完整递归复制、跨模块生命周期 ABI 和失败回滚仍受现有 zero-cost EH 边界限制。
+对具有递归 owned 资源的容器、tuple、array、variant 和 callable，覆盖已有存储前应先将右值 retain 或 move 到独立临时 owner，避免目标 cleanup 销毁与来源别名的资源；覆盖期间该临时 owner 登记在 MIR 异常 cleanup 栈，成功写入后其所有权转移给目标。由于用户 `__del__` 均在自身边界捕获异常并以 CPython 风格写入 `stderr`，所有析构对外均为 `nothrow`，不再生成析构异常传播边或活动异常终止包装。对于清理可能执行用户析构回调（自定义 `__del__`、未知外部类或可能捕获析构对象的 callable）的容器/聚合整体赋值，先将旧值转移到独立退休槽并提交新值，再清理旧槽；对于同类的 list 切片替换，先保留替换值并转移被移除元素，再提交新切片并按原切片次序清理移除的元素，使析构回调始终观察到已提交的目标。能静态证明清理不含用户析构回调时保留原有原地清理路径。list、dict、set、tuple、array 与 variant 的成员清理均按既定顺序完成所有剩余成员与容器释放。分支预分配的 variant 在首次实际写入前保持未初始化，异常及循环路径只清理已构造的值。动态 type-object owned result 统一接入动态 cleanup 栈（当函数启用动态栈时）并通过 runtime destroy 清理，未构造和已销毁的 header 均可重复安全处理。
 
-哈希容器扩容在独立候选存储中重新计算槽位；所有 hash/equality 回调成功后才提交新缓冲区，失败时只释放候选缓冲区，旧项仍由原容器持有。dict/set 删除在开始元素析构前将槽标记为已删除并减少长度，因此析构抛异常后不会再次作为完整活跃项销毁。此规则不保证回调重入修改同一容器的语义，也不表示哈希回调已连接 Cy 异常边；dict/set 的 free、复制回滚和活动异常中的二次析构仍需统一生命周期契约。
+哈希容器扩容在独立候选存储中重新计算槽位；所有 hash/equality 回调成功后才提交新缓冲区，失败时只释放候选缓冲区，旧项仍由原容器持有。dict/set 删除在开始元素析构前将槽标记为已删除并减少长度，因此即使析构报告 unraisable 异常也不会再次作为完整活跃项销毁。
 
 外部函数签名中的递归聚合类型可能仅间接引用 class；HIR 依赖收集必须保留这些 class 声明及其来源，供布局与生命周期分析使用。codegen 对外部 class 清理只在已解析声明确有 `__del__` 时引用该析构符号；声明缺失时拒绝生成，而不猜测符号或静默跳过析构。
 
-容器值及 tuple、array、variant 成员的 class 若字段不需要递归 owned-value 复制，其 cleanup 使用共享递归 wrapper：先调用对象自身析构，再按逆序清理字段；某项抛异常时继续清理后续字段并传播原异常。析构 wrapper 按 class 缓存函数壳以允许递归类型引用。含容器、callable 等需要递归复制的 class 字段暂不启用该 wrapper，保持既有析构行为以避免浅拷贝重复释放；其完整复制与清理仍未实现。dict key 和 set 元素的 runtime 回调尚未纳入该契约，不能据此视为异常安全。
+容器值及 tuple、array、variant 成员的 class cleanup 使用共享递归 wrapper：先调用对象自身析构（其内部已隔离未捕获异常），再按逆序清理字段；析构 wrapper 按 class 缓存函数壳以允许递归类型引用。
 
 显式删除 class 或 array 的引用时，若析构可能抛异常，MIR 显式连接外围 unwind，codegen 在释放堆存储后恢复原异常；数组元素继续完成剩余 cleanup。对于局部或 module/global 名称，析构回调执行时仍能观察原引用，销毁后无论正常或异常都清空其存储槽；其他别名不被自动清空。
 

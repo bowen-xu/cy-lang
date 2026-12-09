@@ -103,16 +103,14 @@ def _blocker_stage_evidence(
     if blocker_id == "complete_destructor_exception_policy":
         return _matrix_category_passed(
             track_evidence,
-            "direct_and_static_helper_propagation",
-            "self_receiver_propagation",
-            "local_constructor_receiver_propagation",
-            "no_unwind_helpers",
+            "unraisable_wrapper_boundary",
+            "nothrow_caller_and_active_unwind",
+            "zero_overhead_clean_destructor",
         )
     if blocker_id == "destructor_dynamic_and_alias_boundaries":
         return _matrix_category_passed(
             track_evidence,
-            "proof_invalidation",
-            "restricted_boundaries",
+            "unrestricted_destructor_body",
         )
     if blocker_id == "external_lifecycle_no_hidden_state_entries":
         return {

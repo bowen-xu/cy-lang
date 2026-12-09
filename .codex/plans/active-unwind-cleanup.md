@@ -1,5 +1,13 @@
 # Active unwind 期间的析构与终止计划
 
+## 2026-12-09 语义演进（已被 Python 风格 `__del__` 不可抛异常语义取代）
+
+- 经用户确认，Cy 语言将 `__del__` 异常语义由 C++ 风格 `active_unwind` `std::terminate` 演进为 **Python 风格不可抛异常语义**：
+  - HIR 放开 `__del__` 内部全部调用/构造/callable/`raise` 限制；
+  - MIR 在可能抛异常的 `ClassName____del__` 出口包一层 `nothrow` 薄包装（无抛异常的 `__del__` 保持零包装零开销），经 `MirReportUnraisableInstr` 调用标准 libc `write(2, ...)` 向 `stderr` 输出 CPython 风格报告（`Exception ignored in: ClassName.__del__\nExcType[: message]\n`），释放用户异常 payload、平衡 `cy_end_catch` 后正常返回；
+  - 编译器移除 `active_unwind` 双模式 thunk 与 `cy_terminate` 路径，同时修复 `MirRethrowTerminator` 的 Itanium C++ ABI catch-stack 平衡；既有 `support/` 与 `lljit/` 子模块 ABI 保持 100% 兼容不改动。
+- 详细稳定结论已并入 [`.codex/design/grammar.md`](../design/grammar.md) 与 [`.codex/design/compiler-pipeline.md`](../design/compiler-pipeline.md)；以下历史记录仅作归档参考。
+
 ## 2026-12-09 已落地实现与验证
 
 - 已通过主仓库提交 `d1a63b563`、`dcfb4abd2` 与 `lljit/` 提交 `bcd3093` 落地并快进合并至 `codex/goal-compiler-unwind-lifecycle`。

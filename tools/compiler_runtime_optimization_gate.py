@@ -210,21 +210,13 @@ def destructor_policy_guard_summary() -> dict[str, object]:
     """Run the destructor policy guard in reviewable phases."""
 
     state = CompilerGateState()
-    _run_compiler_gate_steps(
-        state, ("destructor_policy_prepare_01", "destructor_policy_prepare_02")
-    )
+    _run_compiler_gate_steps(state, ("destructor_policy_prepare_01",))
     with tempfile.TemporaryDirectory(prefix="cy-destructor-policy-") as tmp:
         state.tmp = tmp
         _run_compiler_gate_steps(
             state,
             (
                 "destructor_policy_workspace_01",
-                "destructor_policy_workspace_02",
-                "destructor_policy_workspace_03",
-                "destructor_policy_workspace_04",
-                "destructor_policy_workspace_05",
-                "destructor_policy_workspace_06",
-                "destructor_policy_workspace_07",
                 "destructor_policy_workspace_08",
             ),
         )
