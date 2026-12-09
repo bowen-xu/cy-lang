@@ -26,9 +26,12 @@ class DestructorLocalCatchIntegrationTests(unittest.TestCase):
                     calls = calls + 1
                     raise ValueError("expected")
 
+            def trigger():
+                value = Thrower()
+
             def main() -> int64:
                 try:
-                    value = Thrower()
+                    trigger()
                 except ValueError:
                     return calls
                 return 99
@@ -58,13 +61,16 @@ class DestructorLocalCatchIntegrationTests(unittest.TestCase):
                 def __del__(self):
                     raise RuntimeError("replacement")
 
+            def handle_inner():
+                try:
+                    raise ValueError("original")
+                except ValueError:
+                    earlier = Guard()
+                    value = Thrower()
+
             def main() -> int64:
                 try:
-                    try:
-                        raise ValueError("original")
-                    except ValueError:
-                        earlier = Guard()
-                        value = Thrower()
+                    handle_inner()
                 except RuntimeError:
                     return destroyed
                 return 99
@@ -94,10 +100,13 @@ class DestructorLocalCatchIntegrationTests(unittest.TestCase):
                 def __del__(self):
                     raise ValueError("expected")
 
+            def trigger():
+                earlier = Guard()
+                value = Thrower()
+
             def main() -> int64:
                 try:
-                    earlier = Guard()
-                    value = Thrower()
+                    trigger()
                 except ValueError:
                     return destroyed
                 return 99
@@ -133,11 +142,15 @@ class DestructorLocalCatchIntegrationTests(unittest.TestCase):
                     if flag:
                         value = Thrower()
                 except ValueError:
-                    return destroyed
+                    return 77
                 return 99
 
             def main() -> int64:
-                return run(True)
+                try:
+                    return run(True)
+                except ValueError:
+                    return destroyed
+                return 88
             """
         )
         result = run_linked_main_result_isolated(
@@ -164,17 +177,21 @@ class DestructorLocalCatchIntegrationTests(unittest.TestCase):
                 def __del__(self):
                     raise ValueError("expected")
 
+            def inner(flag: bool) -> int64:
+                inside = Guard()
+                if flag:
+                    nested = Guard()
+                    if flag:
+                        value = Thrower()
+                return 99
+
             def run(flag: bool) -> int64:
                 outside = Guard()
                 try:
-                    inside = Guard()
-                    if flag:
-                        nested = Guard()
-                        if flag:
-                            value = Thrower()
+                    return inner(flag)
                 except ValueError:
                     return destroyed
-                return 99
+                return 88
 
             def main() -> int64:
                 before_return = run(True)
@@ -213,11 +230,14 @@ class DestructorLocalCatchIntegrationTests(unittest.TestCase):
                     value = Thrower()
                     return 99
                 except ValueError:
-                    return destroyed
+                    return 77
 
             def main() -> int64:
-                before_return = run()
-                return before_return * 10 + destroyed
+                try:
+                    return run()
+                except ValueError:
+                    return destroyed
+                return 88
             """
         )
         result = run_linked_main_result_isolated(

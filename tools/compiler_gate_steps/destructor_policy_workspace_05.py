@@ -285,15 +285,22 @@ def run(state: _DestructorPolicyWorkspaceState) -> object:
     )
     _ = state.for_target_shadowed_receiver_path.write_text(
         textwrap.dedent(
-            "\n                class Helper:\n                    def fail(self):\n "
-            + '                       raise RuntimeError("bad helper")\n\n           '
-            + "     class Box:\n                    def fail(self):\n                "
-            + '        raise RuntimeError("bad for-target shadowed receiver")\n\n    '
-            + "                def __del__(self):\n                        h = Helper()\n "
-            + "                       values: list[Box] = []\n                       "
-            + " for h in values:\n                            h.fail()\n\n           "
-            + "     def main() -> int64:\n                    b = Box()\n            "
-            + "        return 0\n                "
+            """
+            class Helper:
+                def fail(self):
+                    raise RuntimeError("bad helper")
+
+            class Box:
+                def __del__(self):
+                    h = Helper()
+                    values: list[Helper] = []
+                    for h in values:
+                        h.fail()
+
+            def main() -> int64:
+                b = Box()
+                return 0
+            """
         ).lstrip(),
         encoding="utf-8",
     )

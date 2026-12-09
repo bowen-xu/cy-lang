@@ -37,7 +37,9 @@ class LocalStorageDominanceIntegrationTests(unittest.TestCase):
             jit_execute(link_support_into_module(ir), "loop_local_storage"), 44
         )
 
-    def test_loop_local_class_is_constructed_and_destroyed_each_iteration(self) -> None:
+    def test_loop_local_class_overwrites_each_iteration_and_survives_until_return(
+        self,
+    ) -> None:
         _, ir = compile_source(
             """
             destroyed: int64 = 0
@@ -50,7 +52,7 @@ class LocalStorageDominanceIntegrationTests(unittest.TestCase):
                     global destroyed
                     destroyed = destroyed + 1
 
-            def main() -> int64:
+            def run() -> int64:
                 index = 0
                 while index < 3:
                     guard = Guard()
@@ -58,8 +60,13 @@ class LocalStorageDominanceIntegrationTests(unittest.TestCase):
                     if index == 2:
                         continue
                 return destroyed
+
+            def main() -> int64:
+                after_loop = run()
+                return after_loop * 10 + destroyed
             """
         )
+        # 第 2、3 轮覆盖旧值各析构 1 次（循环后 destroyed == 2）；末轮对象在 run 返回时析构（返回后 == 3）。
         self.assertEqual(
-            jit_execute(link_support_into_module(ir), "loop_local_cleanup"), 3
+            jit_execute(link_support_into_module(ir), "loop_local_cleanup"), 23
         )

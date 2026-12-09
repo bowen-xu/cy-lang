@@ -301,14 +301,16 @@ class LocalVariantUnwindIntegrationTests(unittest.TestCase):
                 if armed:
                     armed = False
                     raise ValueError("failure")
-        def main() -> int64:
+        def inner(item: cref[Item]) -> int64:
             global armed
+            pair: tuple[Item, Item] = (item, item)
+            value: variant[tuple[Item, Item], int64] = pair
+            armed = True
+            return 0
+        def main() -> int64:
             item = Item()
             try:
-                pair: tuple[Item, Item] = (item, item)
-                value: variant[tuple[Item, Item], int64] = pair
-                armed = True
-                return 0
+                return inner(item)
             except ValueError:
                 if destroyed == 4:
                     return 42

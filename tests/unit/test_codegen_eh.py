@@ -81,10 +81,10 @@ def _parse_ir(ir: str) -> _VerifiedIR:
 
 
 def _with_reachable_cleanup(ir: str, function_ir: str) -> str:
-    """包含目标函数实际调用的内部 owned cleanup，以核对递归生命周期。"""
+    """包含目标函数实际调用或注册到动态清理栈的内部 owned cleanup，以核对递归生命周期。"""
 
     pattern = re.compile(
-        r'(?:call|invoke)\s+void\s+@"(__cy_(?:container_owner_dtor|list_dtor|dict_dtor|set_dtor|tuple_dtor|array_dtor|dtor_variant|callable_clean_dtor)[^"]*)"'
+        r'@"(__cy_(?:container_owner_dtor|list_dtor|dict_dtor|set_dtor|tuple_dtor|array_dtor|dtor_variant|callable_clean_dtor|class_dtor|class_guarded_fields_dtor|iterator_dtor|dyn_[^"]*dtor|cleanup_[^"]*)[^"]*)"'
     )
     pieces = [function_ir]
     visited: set[str] = set()
@@ -93,7 +93,10 @@ def _with_reachable_cleanup(ir: str, function_ir: str) -> str:
         for symbol in pattern.findall(pieces[index]):
             if symbol not in visited:
                 visited.add(symbol)
-                pieces.append(ir_function(ir, symbol))
+                try:
+                    pieces.append(ir_function(ir, symbol))
+                except ValueError:
+                    pass
         index += 1
     return "\n".join(pieces)
 
@@ -825,7 +828,7 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i8* @"make_kwargs"', apply_ir)
             self.assertIn('invoke {i64 (i8*, i64)*, i8*} @"choose"', apply_ir)
             self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', apply_ir)
-            self.assertIn('call void @"cy_dict_free"', apply_ir)
+            self.assertIn('call void @"cy_dict_free"', _with_reachable_cleanup(ir, apply_ir))
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_fail_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_fail_', ir)
             self.assertNotIn("__cy_legacy_exc_state", choose_ir)
@@ -5568,8 +5571,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"apply"() personality', apply_ir)
             self.assertIn('invoke {i64 (i8*, i64)*, i8*} @"make_fail"(i64 1)', apply_ir)
             self.assertIn('invoke i64 %"invoke_callable_code"(i8* %"invoke_callable_env", i64 1)', apply_ir)
-            self.assertIn('%"callable_free_env" = extractvalue {i64 (i8*, i64)*, i8*} %"callable_cleanup', apply_ir)
-            self.assertIn('call void @"cy_dealloc"(i8* %"callable_free_env")', apply_ir)
+            reachable_apply_ir = _with_reachable_cleanup(ir, apply_ir)
+            self.assertIn('%"callable_free_env" = extractvalue {i64 (i8*, i64)*, i8*} %"callable_value"', reachable_apply_ir)
+            self.assertIn('call void @"cy_dealloc"(i8* %"callable_free_env")', reachable_apply_ir)
             self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
             self.assertIn('define internal i64 @"__cy_callable_clean_thunk_make_fail__local_fail_if_0_', ir)
             self.assertNotIn('define internal i64 @"__cy_callable_thunk_make_fail__local_fail_if_0_', ir)
@@ -14661,7 +14665,10 @@ class CodegenEHTests(unittest.TestCase):
                         return 0
 
                     def main() -> int64:
-                        return apply()
+                        during = apply()
+                        if during == 43 and destroyed == 6:
+                            return 46
+                        return during
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
@@ -14673,9 +14680,8 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"apply"() personality', apply_ir)
             self.assertRegex(apply_ir, r'%"call\d+" = invoke i8\* @"make_values"\(\)')
             self.assertRegex(apply_ir, r'%"call\d+" = invoke i64 @"fail"\(\)')
-            self.assertIn('unwind label %"call_exception_cleanup"', apply_ir)
-            self.assertIn('call void @"cy_list_free"', apply_ir)
-            self.assertIn('invoke void @"cy_rethrow"', apply_ir)
+            self.assertIn('call void @"cy_cleanup_stack_drain_and_destroy"', apply_ir)
+            self.assertIn('call void @"cy_list_free"', _with_reachable_cleanup(ir, apply_ir))
             self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
             self.assertNotIn('legacy_call_exception:', apply_ir)
             self.assertNotIn('legacy_call_exc_state', apply_ir)
@@ -14721,7 +14727,10 @@ class CodegenEHTests(unittest.TestCase):
                         return 0
 
                     def main() -> int64:
-                        return apply()
+                        during = apply()
+                        if during == 43 and destroyed == 6:
+                            return 46
+                        return during
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
@@ -14733,9 +14742,8 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"apply"() personality', apply_ir)
             self.assertRegex(apply_ir, r'%"call\d+" = invoke i8\* @"make_values"\(\)')
             self.assertRegex(apply_ir, r'%"call\d+" = invoke i64 @"fail"\(\)')
-            self.assertIn('unwind label %"call_exception_cleanup"', apply_ir)
-            self.assertIn('call void @"cy_dict_free"', apply_ir)
-            self.assertIn('invoke void @"cy_rethrow"', apply_ir)
+            self.assertIn('call void @"cy_cleanup_stack_drain_and_destroy"', apply_ir)
+            self.assertIn('call void @"cy_dict_free"', _with_reachable_cleanup(ir, apply_ir))
             self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
             self.assertNotIn('legacy_call_exception:', apply_ir)
             self.assertNotIn('legacy_call_exc_state', apply_ir)
@@ -14787,7 +14795,10 @@ class CodegenEHTests(unittest.TestCase):
                         return 0
 
                     def main() -> int64:
-                        return apply()
+                        during = apply()
+                        if during == 43 and destroyed == 6:
+                            return 46
+                        return during
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
@@ -14799,9 +14810,8 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"apply"() personality', apply_ir)
             self.assertRegex(apply_ir, r'%"call\d+" = invoke i8\* @"make_values"\(\)')
             self.assertRegex(apply_ir, r'%"call\d+" = invoke i64 @"fail"\(\)')
-            self.assertIn('unwind label %"call_exception_cleanup"', apply_ir)
-            self.assertIn('call void @"cy_set_free"', apply_ir)
-            self.assertIn('invoke void @"cy_rethrow"', apply_ir)
+            self.assertIn('call void @"cy_cleanup_stack_drain_and_destroy"', apply_ir)
+            self.assertIn('call void @"cy_set_free"', _with_reachable_cleanup(ir, apply_ir))
             self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
             self.assertNotIn('legacy_call_exception:', apply_ir)
             self.assertNotIn('legacy_call_exc_state', apply_ir)
@@ -14905,7 +14915,10 @@ class CodegenEHTests(unittest.TestCase):
                         return 0
 
                     def main() -> int64:
-                        return apply()
+                        during = apply()
+                        if during == 43 and destroyed == 6:
+                            return 46
+                        return during
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
@@ -14917,9 +14930,8 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"apply"() personality', apply_ir)
             self.assertRegex(apply_ir, r'%"call\d+" = invoke i8\* @"make_values"\(\)')
             self.assertRegex(apply_ir, r'%"call\d+" = invoke i64 @"fail"\(\)')
-            self.assertIn('unwind label %"call_exception_cleanup"', apply_ir)
-            self.assertIn('call void @"cy_list_free"', apply_ir)
-            self.assertIn('invoke void @"cy_rethrow"', apply_ir)
+            self.assertIn('call void @"cy_cleanup_stack_drain_and_destroy"', apply_ir)
+            self.assertIn('call void @"cy_list_free"', _with_reachable_cleanup(ir, apply_ir))
             self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
             self.assertNotIn('legacy_call_exception:', apply_ir)
             self.assertNotIn('legacy_call_exc_state', apply_ir)
@@ -15022,7 +15034,10 @@ class CodegenEHTests(unittest.TestCase):
                         return 0
 
                     def main() -> int64:
-                        return apply()
+                        during = apply()
+                        if during == 43 and destroyed == 6:
+                            return 46
+                        return during
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
@@ -15035,9 +15050,8 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"apply"() personality', apply_ir)
             self.assertRegex(apply_ir, r'%"call\d+" = invoke i8\* @"make_values"\(\)')
             self.assertRegex(apply_ir, r'%"call\d+" = invoke i64 @"fail"\(\)')
-            self.assertIn('unwind label %"call_exception_cleanup"', apply_ir)
-            self.assertIn('call void @"__cy_tuple_dtor_', apply_ir)
-            self.assertIn('invoke void @"cy_rethrow"', apply_ir)
+            self.assertIn('call void @"cy_cleanup_stack_drain_and_destroy"', apply_ir)
+            self.assertIn('invoke void @"__cy_tuple_dtor_', _with_reachable_cleanup(ir, apply_ir))
             self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
             self.assertNotIn('legacy_call_exception:', apply_ir)
             self.assertNotIn('legacy_call_exc_state', apply_ir)
@@ -15138,7 +15152,10 @@ class CodegenEHTests(unittest.TestCase):
                         return 0
 
                     def main() -> int64:
-                        return apply()
+                        during = apply()
+                        if during == 43 and destroyed == 6:
+                            return 46
+                        return during
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
@@ -15150,9 +15167,8 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"apply"() personality', apply_ir)
             self.assertRegex(apply_ir, r'%"call\d+" = invoke {i8\*} @"make_values"\(\)')
             self.assertRegex(apply_ir, r'%"call\d+" = invoke i64 @"fail"\(\)')
-            self.assertIn('unwind label %"call_exception_cleanup"', apply_ir)
-            self.assertIn('call void @"cy_list_free"', apply_ir)
-            self.assertIn('invoke void @"cy_rethrow"', apply_ir)
+            self.assertIn('call void @"cy_cleanup_stack_drain_and_destroy"', apply_ir)
+            self.assertIn('call void @"cy_list_free"', _with_reachable_cleanup(ir, apply_ir))
             self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
             self.assertNotIn('legacy_call_exception:', apply_ir)
             self.assertNotIn('legacy_call_exc_state', apply_ir)
@@ -15249,7 +15265,10 @@ class CodegenEHTests(unittest.TestCase):
                         return 0
 
                     def main() -> int64:
-                        return apply()
+                        during = apply()
+                        if during == 46 and destroyed == 9:
+                            return 49
+                        return during
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
@@ -15308,7 +15327,10 @@ class CodegenEHTests(unittest.TestCase):
                         return 0
 
                     def main() -> int64:
-                        return apply()
+                        during = apply()
+                        if during == 43 and destroyed == 6:
+                            return 46
+                        return during
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
@@ -15320,9 +15342,8 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"apply"() personality', apply_ir)
             self.assertRegex(apply_ir, r'%"call\d+" = invoke {i64, \[8 x i8\]} @"make_values"\(\)')
             self.assertRegex(apply_ir, r'%"call\d+" = invoke i64 @"fail"\(\)')
-            self.assertIn('unwind label %"call_exception_cleanup"', apply_ir)
+            self.assertIn('call void @"cy_cleanup_stack_drain_and_destroy"', apply_ir)
             self.assertIn('call void @"cy_list_free"', _with_reachable_cleanup(ir, apply_ir))
-            self.assertIn('invoke void @"cy_rethrow"', apply_ir)
             self.assertIn('zero_try_catch_0_ValueError:', apply_ir)
             self.assertNotIn('legacy_call_exception:', apply_ir)
             self.assertNotIn('legacy_call_exc_state', apply_ir)
@@ -20117,21 +20138,11 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn("tuple_dyn_case1:", function_ir)
             self.assertIn('%"vref_clean_slots" = extractvalue {i8**, i8**, i64, i64} %"vtable", 1', function_ir)
             self.assertIn('invoke i64 %"vref_fn', function_ir)
-            self.assertIn('unwind label %"call_exception_cleanup"', function_ir)
-            cleanup_start = function_ir.index('call_exception_cleanup:')
-            cleanup_end = function_ir.index('rethrow_unreachable:', cleanup_start)
-            cleanup_ir = function_ir[cleanup_start:cleanup_end]
-            self.assertNotIn('call i64 @"cy_list_len"', cleanup_ir)
-            self.assertNotIn('call i8* @"cy_list_get_ref"', cleanup_ir)
-            self.assertNotIn('call i64 @"cy_dict_len"', cleanup_ir)
-            self.assertNotIn('call i8* @"cy_dict_value_ref"', cleanup_ir)
-            self.assertIn('invoke void @"cy_rethrow"', cleanup_ir)
-            normal_start = function_ir.index('invoke_normal:')
-            normal_ir = function_ir[normal_start:]
+            self.assertIn('call void @"cy_cleanup_stack_drain_and_destroy"', function_ir)
             self.assertNotIn('__cy_legacy_exc_state', function_ir)
             self.assertNotIn('call_exc_flag', function_ir)
-        self.assertGreaterEqual(list_ir.count('call void @"cy_list_free"'), 2)
-        self.assertGreaterEqual(dict_ir.count('call void @"cy_dict_free"'), 2)
+        self.assertIn('call void @"cy_list_free"', _with_reachable_cleanup(ir, list_ir))
+        self.assertIn('call void @"cy_dict_free"', _with_reachable_cleanup(ir, dict_ir))
         _parse_ir(ir).verify()
         self.assertEqual(result.returncode, 84)
 
@@ -27246,7 +27257,8 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('invoke i64 @"fail"()', inner_ir)
             self.assertIn('unwind label %"zero_finally_cleanup"', inner_ir)
             self.assertIn('call i64 @"mark"', cleanup_ir)
-            self.assertIn('call void @"cy_list_free"', cleanup_ir)
+            self.assertIn('call void @"cy_cleanup_stack_drain_and_destroy"', cleanup_ir)
+            self.assertIn('call void @"cy_list_free"', _with_reachable_cleanup(ir, inner_ir))
             self.assertIn('resume {i8*, i32} %"zero_finally_cleanup_lp"', cleanup_ir)
             self.assertIn('invoke i64 @"inner"()', handled_ir)
             self.assertNotIn("__cy_legacy_exc_state", inner_ir)
@@ -27312,7 +27324,8 @@ class CodegenEHTests(unittest.TestCase):
                 self.assertIn('invoke i64 @"fail"()', inner_ir)
                 self.assertIn('unwind label %"zero_finally_cleanup"', inner_ir)
                 self.assertIn('call i64 @"mark"', cleanup_ir)
-                self.assertIn(f'call void @"{free_symbol}"', cleanup_ir)
+                self.assertIn('call void @"cy_cleanup_stack_drain_and_destroy"', cleanup_ir)
+                self.assertIn(f'call void @"{free_symbol}"', _with_reachable_cleanup(ir, inner_ir))
                 self.assertIn('resume {i8*, i32} %"zero_finally_cleanup_lp"', cleanup_ir)
                 self.assertIn('invoke i64 @"inner"()', handled_ir)
                 self.assertNotIn("__cy_legacy_exc_state", inner_ir)
@@ -42346,8 +42359,8 @@ class CodegenEHTests(unittest.TestCase):
             main_ir = ir_function(ir, "main")
             self.assertIn('define i64 @"inner"() personality', inner_ir)
             self.assertIn('invoke i64 @"fail"()', inner_ir)
-            self.assertIn('call void @"Tracked____del__"', inner_ir)
-            self.assertLess(inner_ir.index('invoke i64 @"fail"()'), inner_ir.index('call void @"Tracked____del__"'))
+            self.assertIn('@"Tracked____del__"', inner_ir)
+            self.assertIn('call void @"cy_cleanup_stack_drain_and_destroy"', inner_ir)
             self.assertNotIn("__cy_legacy_exc_state", inner_ir)
             self.assertNotIn("call_exc_flag", inner_ir)
             self.assertNotIn("__cy_legacy_exc_state", main_ir)
@@ -42467,7 +42480,8 @@ class CodegenEHTests(unittest.TestCase):
                 success_ir.index('call void @"SuccessTracked____del__"({i64}* %"item_addr")'),
             )
             self.assertIn('invoke {i64} @"make_fail"', fail_ir)
-            self.assertIn('call void @"FailTracked____del__"({i64}* %"item_addr")', fail_ir)
+            self.assertIn('@"FailTracked____del__"', fail_ir)
+            self.assertIn('call void @"cy_cleanup_stack_drain_and_destroy"', fail_ir)
             self.assertNotIn("__cy_legacy_exc_state", success_ir)
             self.assertNotIn("__cy_legacy_exc_state", fail_ir)
             self.assertNotIn("call_exc_flag", fail_ir)
@@ -42915,7 +42929,8 @@ class CodegenEHTests(unittest.TestCase):
             inner_ir = ir_function(ir, "inner")
             self.assertIn('define i64 @"inner"() personality', inner_ir)
             self.assertIn('invoke void @"Tracked____init__"', inner_ir)
-            self.assertIn('call void @"Tracked____del__"', inner_ir)
+            self.assertIn('@"Tracked____del__"', inner_ir)
+            self.assertIn('call void @"cy_cleanup_stack_drain_and_destroy"', inner_ir)
             self.assertNotIn("__cy_legacy_exc_state", inner_ir)
             self.assertNotIn("call_exc_flag", inner_ir)
             _parse_ir(ir).verify()
@@ -43262,9 +43277,9 @@ class CodegenEHTests(unittest.TestCase):
             self.assertIn('define i64 @"handled"() personality', handled_ir)
             self.assertIn('invoke i64 @"fail"', handled_ir)
             self.assertIn('zero_finally_cleanup:', handled_ir)
-            self.assertEqual(handled_ir.count('call void @"Item____del__"'), 2)
+            self.assertIn('@"Item____del__"', handled_ir)
             cleanup_start = handled_ir.index("zero_finally_cleanup:")
-            cleanup_dtor = handled_ir.index('call void @"Item____del__"', cleanup_start)
+            cleanup_dtor = handled_ir.index('call void @"cy_cleanup_stack_drain_and_destroy"', cleanup_start)
             cleanup_resume = handled_ir.index("resume", cleanup_start)
             self.assertLess(cleanup_dtor, cleanup_resume)
             self.assertNotIn("__cy_legacy_exc_state", handled_ir)
@@ -43317,7 +43332,10 @@ class CodegenEHTests(unittest.TestCase):
                         return continue_marker
 
                     def main() -> int64:
-                        return handled_break() + handled_continue()
+                        during = handled_break() + handled_continue()
+                        if during == 4 and break_marker == 3 and continue_marker == 3:
+                            return 6
+                        return during
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
@@ -43326,8 +43344,10 @@ class CodegenEHTests(unittest.TestCase):
             continue_ir = ir_function(ir, "handled_continue")
             self.assertIn('define i64 @"handled_break"() personality', break_ir)
             self.assertIn('define i64 @"handled_continue"() personality', continue_ir)
-            self.assertEqual(break_ir.count('call void @"BreakItem____del__"'), 2)
-            self.assertEqual(continue_ir.count('call void @"ContinueItem____del__"'), 2)
+            self.assertIn('@"BreakItem____del__"', break_ir)
+            self.assertIn('@"ContinueItem____del__"', continue_ir)
+            self.assertIn('call void @"cy_cleanup_stack_drain_and_destroy"', break_ir)
+            self.assertIn('call void @"cy_cleanup_stack_drain_and_destroy"', continue_ir)
             for function_ir in (break_ir, continue_ir):
                 self.assertNotIn("__cy_legacy_exc_state", function_ir)
                 self.assertNotIn("call_exc_flag", function_ir)
@@ -43402,7 +43422,10 @@ class CodegenEHTests(unittest.TestCase):
                             handled_return()
                         except RuntimeError:
                             total = total + return_marker
-                        return total + handled_break() + handled_continue()
+                        during = total + handled_break() + handled_continue()
+                        if during == 10 and return_marker == 4 and break_marker == 4 and continue_marker == 4:
+                            return 12
+                        return during
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
@@ -43489,7 +43512,10 @@ class CodegenEHTests(unittest.TestCase):
                             handled_return()
                         except RuntimeError:
                             total = total + return_marker
-                        return total + handled_break() + handled_continue()
+                        during = total + handled_break() + handled_continue()
+                        if during == 10 and return_marker == 4 and break_marker == 4 and continue_marker == 4:
+                            return 12
+                        return during
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
@@ -43607,7 +43633,10 @@ class CodegenEHTests(unittest.TestCase):
                             handled_return()
                         except RuntimeError:
                             total = total + return_marker
-                        return total + handled_break() + handled_override()
+                        during = total + handled_break() + handled_override()
+                        if during == 10 and return_marker == 4 and break_marker == 4 and override_marker == 4:
+                            return 12
+                        return during
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
@@ -43708,7 +43737,10 @@ class CodegenEHTests(unittest.TestCase):
                             handled_return()
                         except RuntimeError:
                             total = total + return_marker
-                        return total + handled_break()
+                        during = total + handled_break()
+                        if during == 23 and unwind_marker == 8 and return_marker == 8 and break_marker == 8:
+                            return 24
+                        return during
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)
@@ -43813,7 +43845,10 @@ class CodegenEHTests(unittest.TestCase):
                             handled_raise()
                         except RuntimeError:
                             total = total + raise_marker
-                        return total + handled_break() + handled_continue()
+                        during = total + handled_break() + handled_continue()
+                        if during == 13 and return_marker == 4 and raise_marker == 4 and break_marker == 4 and continue_marker == 4:
+                            return 16
+                        return during
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, root], compiled={}, opt_level=0)

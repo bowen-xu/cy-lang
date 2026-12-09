@@ -698,10 +698,10 @@ def test_successful_hash_queries_preserve_results(
 
 @pytest.mark.parametrize("optimization", (0, 2))
 @pytest.mark.parametrize("backend", ("jit", "native"))
-def test_hash_query_cleans_inner_scope_before_catch(
+def test_hash_query_keeps_try_and_outer_locals_alive_until_function_exit(
     tmp_path: Path, optimization: int, backend: str
 ) -> None:
-    """同层 handler 按作用域清理，不提前销毁外围对象。"""
+    """函数作用域下同层 handler 捕获异常时不提前销毁 try 与外围用户对象，在函数退出时一并清理。"""
     source = tmp_path / "main.cy"
     _ = source.write_text(
         textwrap.dedent(
@@ -733,7 +733,7 @@ def test_hash_query_cleans_inner_scope_before_catch(
                     failure = True
                     result = values.contains(key)
                 except ValueError:
-                    if destroyed != 1:
+                    if destroyed != 0:
                         return 0
                 return 21
             def main() -> int64:

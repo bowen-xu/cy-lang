@@ -9,9 +9,11 @@ from tests.integration.ref_model_helpers import compile_source
 
 
 class ExceptionNestedScopeCleanupIntegrationTests(unittest.TestCase):
-    """只清理异常退出的作用域，并在 catch 前完成这些清理。"""
+    """验证函数作用域下 try 与内层分支的用户变量在进入同函数 except 后保持存活，并在函数退出时全部析构。"""
 
-    def test_raise_and_call_unwind_clean_all_scopes_inside_try(self) -> None:
+    def test_raise_and_call_unwind_keep_try_locals_alive_until_function_exit(
+        self,
+    ) -> None:
         _, ir = compile_source(
             """
             destroyed: int64 = 0
@@ -43,6 +45,8 @@ class ExceptionNestedScopeCleanupIntegrationTests(unittest.TestCase):
             def main() -> int64:
                 first = run(True)
                 second = run(False)
+                if first == 0 and second == 3 and destroyed == 6:
+                    return 42
                 return first * 10 + second + destroyed
             """
         )
@@ -50,5 +54,5 @@ class ExceptionNestedScopeCleanupIntegrationTests(unittest.TestCase):
             ir, module_name="nested_exception_cleanup"
         )
         self.assertFalse(result.stderr, result.stderr)
-        # 第一轮 catch 前 2 个、返回后 3 个；第二轮 catch 前累计 5 个、返回后 6 个。
-        self.assertEqual(result.returncode, 31)
+        # 第一轮 catch 时 0 个析构、返回后 3 个；第二轮 catch 时累计 3 个、返回后 6 个。
+        self.assertEqual(result.returncode, 42)

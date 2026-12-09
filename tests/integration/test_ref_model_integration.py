@@ -1661,7 +1661,9 @@ class RefModelIntegrationTests(unittest.TestCase):
         self.assertEqual(jit_execute(linked, "match_literal_variant_union"), 10)
 
     def test_match_value_union_requires_wildcard(self):
-        with self.assertRaisesRegex(ModuleLoadError, "Undefined name: value"):
+        with self.assertRaisesRegex(
+            ModuleLoadError, "Variable used before assignment: value"
+        ):
             compile_source("""
                 def main() -> int64:
                     subject = 1
@@ -3174,7 +3176,8 @@ class RefModelIntegrationTests(unittest.TestCase):
         """)
 
         linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "array_enumerate_shadow"), 300)
+        # 函数作用域下 for/enumerate 目标覆写同函数外层绑定，退出后保留末轮值 1 + 2 = 3。
+        self.assertEqual(jit_execute(linked, "array_enumerate_shadow"), 3)
 
     def test_range_for_continue_runs_step_before_next_condition(self):
         module, ir = compile_source("""
@@ -3200,7 +3203,8 @@ class RefModelIntegrationTests(unittest.TestCase):
         """)
 
         linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "range_shadow"), 100)
+        # 函数作用域下 for 目标覆写同函数外层绑定，退出后保留末轮值 2。
+        self.assertEqual(jit_execute(linked, "range_shadow"), 2)
 
     def test_raise_stop_iteration_breaks_range_for_loop(self):
         module, ir = compile_source("""
@@ -3623,7 +3627,8 @@ class RefModelIntegrationTests(unittest.TestCase):
         """)
 
         linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "list_enumerate_shadow"), 300)
+        # 函数作用域下 for/enumerate 目标覆写同函数外层绑定，退出后保留末轮值 1 + 2 = 3。
+        self.assertEqual(jit_execute(linked, "list_enumerate_shadow"), 3)
 
     def test_enumerate_requires_two_loop_targets(self):
         with self.assertRaises(ModuleLoadError):

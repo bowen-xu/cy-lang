@@ -162,10 +162,14 @@ def run(state: _DestructorPolicyWorkspaceState) -> object:
             def fail():
                 raise ValueError("original")
 
+            def inner() -> int64:
+                b = Box()
+                fail()
+                return 0
+
             def main() -> int64:
                 try:
-                    b = Box()
-                    fail()
+                    return inner()
                 except RuntimeError:
                     return 7
                 except ValueError:
@@ -181,7 +185,7 @@ def run(state: _DestructorPolicyWorkspaceState) -> object:
             search_paths=[state.tmp, str(COMPILER_GATE_ROOT)],
             compiled={},
         )
-        state.main_ir = _llvm_function_ir(state.ir, "main")
+        state.main_ir = _llvm_function_ir(state.ir, "inner")
         state.cleanup_ir = _unwind_cleanup_ir(state.main_ir)
         state.active_unwind_ir_checks["has_cleanup_landing"] = (
             "landingpad" in state.cleanup_ir and "cleanup" in state.cleanup_ir

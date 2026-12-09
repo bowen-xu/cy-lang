@@ -80,13 +80,23 @@ def run(state: _DestructorPolicyWorkspaceState) -> object:
     )
     _ = state.scoped_for_target_outer_receiver_path.write_text(
         textwrap.dedent(
-            "\n                class Helper:\n                    def fail(self):\n    "
-            + '                    raise RuntimeError("bad helper")\n\n                cl'
-            + "ass Box:\n                    def __del__(self):\n                        "
-            + "h = Helper()\n                        values: list[int64] = [1]\n         "
-            + "               for h in values:\n                            pass\n       "
-            + "                 h.fail()\n\n                def main() -> int64:\n       "
-            + "             b = Box()\n                    return 0\n                "
+            """
+            class Helper:
+                def fail(self):
+                    raise RuntimeError("bad helper")
+
+            class Box:
+                def __del__(self):
+                    h = Helper()
+                    values: list[int64] = [1]
+                    for item in values:
+                        pass
+                    h.fail()
+
+            def main() -> int64:
+                b = Box()
+                return 0
+            """
         ).lstrip(),
         encoding="utf-8",
     )

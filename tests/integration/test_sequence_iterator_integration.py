@@ -1024,7 +1024,7 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
         self.assertNotIn('%"iter_exc_state"', ir)
         self.assertEqual(result.returncode, 4)
 
-    def test_iterator_protocol_non_stop_exception_cleans_try_scope_before_handler(self):
+    def test_iterator_protocol_non_stop_exception_keeps_try_local_until_function_exit(self):
         ir, result = compile_source_to_executable_result("""
             destroyed: int64 = 0
 
@@ -1043,7 +1043,7 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
                 def __next__(self) -> int64:
                     raise ValueError("done")
 
-            def main() -> int64:
+            def run() -> int64:
                 values = Iter()
                 try:
                     guard = Tracked()
@@ -1051,14 +1051,18 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
                         pass
                 except ValueError:
                     return destroyed
-                return 0
+                return 99
+
+            def main() -> int64:
+                during_except = run()
+                return during_except * 10 + destroyed
         """)
 
-        main_ir = ir_function(ir, "main")
-        self.assertIn("for_iter_next_eh_unmatched", main_ir)
-        self.assertIn("call_exception_cleanup", main_ir)
-        self.assertIn('call void @"Tracked____del__"', main_ir)
-        self.assertNotIn('%"iter_exc_state"', main_ir)
+        run_ir = ir_function(ir, "run")
+        self.assertIn("for_iter_next_eh_unmatched", run_ir)
+        self.assertIn('@"Tracked____del__"', run_ir)
+        self.assertIn('call void @"cy_cleanup_stack_drain_and_destroy"', run_ir)
+        self.assertNotIn('%"iter_exc_state"', run_ir)
         self.assertEqual(result.returncode, 1)
 
     def test_iterator_protocol_non_stop_exception_cleans_function_scope_before_propagating(self):
@@ -1128,7 +1132,7 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
         self.assertNotIn('define {i64}* @"Iter____iter__"({i64}* %"self", {i64, {i64, {i8*, i64}, i8*}}* %"__cy_legacy_exc_state")', ir)
         self.assertEqual(result.returncode, 3)
 
-    def test_iterator_protocol_iter_exception_cleans_try_scope_before_handler(self):
+    def test_iterator_protocol_iter_exception_keeps_try_local_until_function_exit(self):
         ir, result = compile_source_to_executable_result("""
             destroyed: int64 = 0
 
@@ -1149,7 +1153,7 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
                     raise StopIteration
                     return 0
 
-            def main() -> int64:
+            def run() -> int64:
                 values = Iter()
                 try:
                     guard = Tracked()
@@ -1157,14 +1161,18 @@ class SequenceIteratorIntegrationTests(unittest.TestCase):
                         pass
                 except ValueError:
                     return destroyed
-                return 0
+                return 99
+
+            def main() -> int64:
+                during_except = run()
+                return during_except * 10 + destroyed
         """)
 
-        main_ir = ir_function(ir, "main")
-        self.assertIn('invoke {i64}* @"Iter____iter__"', main_ir)
-        self.assertIn("call_exception_cleanup", main_ir)
-        self.assertIn('call void @"Tracked____del__"', main_ir)
-        self.assertNotIn('%"iter_exc_state"', main_ir)
+        run_ir = ir_function(ir, "run")
+        self.assertIn('invoke {i64}* @"Iter____iter__"', run_ir)
+        self.assertIn('@"Tracked____del__"', run_ir)
+        self.assertIn('call void @"cy_cleanup_stack_drain_and_destroy"', run_ir)
+        self.assertNotIn('%"iter_exc_state"', run_ir)
         self.assertEqual(result.returncode, 1)
 
     def test_iterator_protocol_iter_exception_cleans_function_scope_before_propagating(self):

@@ -469,7 +469,8 @@ class TupleIntegrationTests(unittest.TestCase):
         """)
 
         linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "tuple_for_shadow"), 100)
+        # 函数作用域下 for 目标覆写同函数外层绑定，退出后保留末轮值 2。
+        self.assertEqual(jit_execute(linked, "tuple_for_shadow"), 2)
 
     def test_for_loop_can_enumerate_homogeneous_tuple_values(self):
         module, ir = compile_source("""
@@ -496,7 +497,8 @@ class TupleIntegrationTests(unittest.TestCase):
         """)
 
         linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "tuple_enumerate_shadow"), 300)
+        # 函数作用域下 for/enumerate 目标覆写同函数外层绑定，退出后保留末轮值 1 + 2 = 3。
+        self.assertEqual(jit_execute(linked, "tuple_enumerate_shadow"), 3)
 
     def test_for_loop_can_iterate_heterogeneous_tuple_values_as_variant(self):
         module, ir = compile_source("""

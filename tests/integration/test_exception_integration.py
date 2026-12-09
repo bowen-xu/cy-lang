@@ -3426,37 +3426,41 @@ class ExceptionIntegrationTests(unittest.TestCase):
         self.assertIn('invoke i64 @"middle"', ir_function(ir, "main"))
         self.assertEqual(execute_linked_main_value(ir), 11)
 
-    def test_cross_function_exception_runs_try_body_cleanup_before_except(self):
+    def test_cross_function_exception_keeps_try_body_local_until_function_exit(self):
         module, ir = compile_source("""
+            destroyed: int64 = 0
+
             class Tracked:
                 def __init__(self):
                     pass
 
                 def __del__(self):
-                    pass
+                    global destroyed
+                    destroyed = destroyed + 1
 
             def fail() -> int64:
                 raise ValueError
                 return 1
 
-            def main() -> int64:
+            def run() -> int64:
                 try:
                     value = Tracked()
                     fail()
                 except ValueError:
-                    return 3
+                    return 3 + destroyed * 10
                 return 0
+
+            def main() -> int64:
+                result = run()
+                return result + destroyed * 100
         """)
 
-        main_ir = ir[ir.index('define i64 @"main"'):]
-        self.assertIn("call_exception_cleanup", main_ir)
-        cleanup_start = main_ir.index('call_exception_cleanup', main_ir.index('invoke i64 @"fail"'))
-        cleanup_label_start = main_ir.index(':', cleanup_start) + 1
-        cleanup_end = main_ir.index('invoke_normal', cleanup_label_start)
-        cleanup_ir = main_ir[cleanup_label_start:cleanup_end]
-        self.assertIn('call void @"Tracked____del__"', cleanup_ir)
-        self.assertIn('invoke void @"cy_rethrow"', cleanup_ir)
-        self.assertEqual(execute_linked_main(ir), 3)
+        run_ir = ir_function(ir, "run")
+        self.assertIn('invoke i64 @"fail"', run_ir)
+        self.assertIn('unwind label %"zero_try_landing"', run_ir)
+        self.assertIn('@"Tracked____del__"', run_ir)
+        self.assertIn('call void @"cy_cleanup_stack_drain_and_destroy"', run_ir)
+        self.assertEqual(execute_linked_main(ir), 103)
 
     def test_try_except_handles_builtin_exception_from_method(self):
         module, ir = compile_source("""
@@ -4786,33 +4790,35 @@ class ExceptionIntegrationTests(unittest.TestCase):
         self.assertNotIn("call_exc_flag", main_ir)
         self.assertEqual(execute_linked_main(ir), 11)
 
-    def test_try_body_local_destructor_runs_before_except_dispatch_on_raise(self):
+    def test_try_body_local_destructor_survives_except_dispatch_on_raise_until_return(self):
         module, ir = compile_source("""
+            destroyed: int64 = 0
+
             class Tracked:
                 def __init__(self):
                     pass
 
                 def __del__(self):
-                    pass
+                    global destroyed
+                    destroyed = destroyed + 1
 
-            def main() -> int64:
+            def run() -> int64:
                 try:
                     value = Tracked()
                     raise ValueError
                 except ValueError:
-                    return 1
+                    return 1 + destroyed * 10
                 return 0
+
+            def main() -> int64:
+                result = run()
+                return result + destroyed * 100
         """)
 
-        main_ir = ir[ir.index('define i64 @"main"'):]
-        raise_path_start = main_ir.index('invoke_normal_1:')
-        dtor_index = main_ir.index('call void @"Tracked____del__"', raise_path_start)
-        throw_index = main_ir.index('invoke void @"cy_throw"', raise_path_start)
-        self.assertLess(
-            dtor_index,
-            throw_index,
-        )
-        self.assertEqual(execute_linked_main(ir), 1)
+        run_ir = ir_function(ir, "run")
+        self.assertIn('@"Tracked____del__"', run_ir)
+        self.assertIn('call void @"cy_cleanup_stack_drain_and_destroy"', run_ir)
+        self.assertEqual(execute_linked_main(ir), 101)
 
     def test_try_outer_local_is_not_cleaned_before_except_dispatch(self):
         module, ir = compile_source("""
@@ -4886,51 +4892,69 @@ class ExceptionIntegrationTests(unittest.TestCase):
         self.assertNotIn("call_exc_flag", run_ir)
         self.assertEqual(execute_linked_main(ir), 1)
 
-    def test_except_body_local_destructor_runs_before_after_except(self):
+    def test_except_body_local_destructor_survives_after_except_until_function_exit(self):
         module, ir = compile_source("""
+            destroyed: int64 = 0
+
             class Tracked:
                 def __init__(self):
                     pass
 
                 def __del__(self):
-                    pass
+                    global destroyed
+                    destroyed = destroyed + 1
 
-            def main() -> int64:
+            def run() -> int64:
                 result = 0
                 try:
                     raise ValueError
                 except ValueError:
                     value = Tracked()
                     result = 5
-                return result
+                return result + destroyed * 10
+
+            def main() -> int64:
+                result = run()
+                return result + destroyed * 100
         """)
 
-        main_ir = ir_function(ir, "main")
-        except_ir = main_ir[main_ir.index('zero_try_catch_0_ValueError:'):]
-        self.assertLess(except_ir.index('call void @"Tracked____del__"'), except_ir.index('br label %"zero_try_after"'))
-        self.assertEqual(execute_linked_main(ir), 5)
+        run_ir = ir_function(ir, "run")
+        self.assertIn('@"Tracked____del__"', run_ir)
+        self.assertIn('call void @"cy_cleanup_stack_drain_and_destroy"', run_ir)
+        self.assertEqual(execute_linked_main(ir), 105)
 
     def test_except_body_local_destructor_runs_before_return(self):
         module, ir = compile_source("""
+            destroyed: int64 = 0
+
             class Tracked:
                 def __init__(self):
                     pass
 
                 def __del__(self):
-                    pass
+                    global destroyed
+                    destroyed = destroyed + 1
 
-            def main() -> int64:
+            def run() -> int64:
                 try:
                     raise ValueError
                 except ValueError:
                     value = Tracked()
-                    return 7
+                    return 7 + destroyed * 10
                 return 0
+
+            def main() -> int64:
+                result = run()
+                return result + destroyed * 100
         """)
 
-        main_ir = ir[ir.index('define i64 @"main"'):]
-        self.assertLess(main_ir.index('call void @"Tracked____del__"'), main_ir.index('ret i64 7'))
-        self.assertEqual(execute_linked_main(ir), 7)
+        run_ir = ir_function(ir, "run")
+        self.assertIn('@"Tracked____del__"', run_ir)
+        self.assertLess(
+            run_ir.index('call void @"cy_cleanup_stack_drain_and_destroy"'),
+            run_ir.index('ret i64'),
+        )
+        self.assertEqual(execute_linked_main(ir), 107)
 
     def test_raise_inside_except_without_outer_try_rethrows_to_safe_entry(self):
         module, ir = compile_source("""
@@ -5461,7 +5485,27 @@ class ExceptionIntegrationTests(unittest.TestCase):
                     return 0
             """)
 
-    def test_destructor_keeps_outer_receiver_after_scoped_for_target(self):
+    def test_destructor_rejects_incompatible_function_scoped_for_target_redefinition(self):
+        with self.assertRaises(ModuleLoadError):
+            compile_source("""
+                class Helper:
+                    def fail(self):
+                        raise RuntimeError
+
+                class Box:
+                    def __del__(self):
+                        h = Helper()
+                        values: list[int64] = [1]
+                        for h in values:
+                            pass
+                        h.fail()
+
+                def main() -> int64:
+                    b = Box()
+                    return 0
+            """)
+
+    def test_destructor_keeps_outer_receiver_with_distinct_for_target(self):
         module, ir = compile_source("""
             class Helper:
                 def fail(self):
@@ -5471,7 +5515,7 @@ class ExceptionIntegrationTests(unittest.TestCase):
                 def __del__(self):
                     h = Helper()
                     values: list[int64] = [1]
-                    for h in values:
+                    for item in values:
                         pass
                     h.fail()
 
@@ -5571,21 +5615,25 @@ class ExceptionIntegrationTests(unittest.TestCase):
                 def __del__(self):
                     raise RuntimeError
 
+            def inner() -> int64:
+                b = Box()
+                raise ValueError
+                return 0
+
             def main() -> int64:
                 try:
-                    b = Box()
-                    raise ValueError
+                    return inner()
                 except RuntimeError:
                     return 7
                 except ValueError:
                     return 9
         """)
 
-        main_ir = ir_function(ir, "main")
-        self.assertIn('invoke void @"Box____del__"', main_ir)
-        self.assertIn('call void @"cy_terminate"', main_ir)
-        self.assertNotIn("__cy_legacy_exc_state", main_ir)
-        self.assertNotIn("call_exc_flag", main_ir)
+        inner_ir = ir_function(ir, "inner")
+        self.assertIn('invoke void @"Box____del__"', inner_ir)
+        self.assertIn('call void @"cy_terminate"', inner_ir)
+        self.assertNotIn("__cy_legacy_exc_state", inner_ir)
+        self.assertNotIn("call_exc_flag", inner_ir)
         with tempfile.TemporaryDirectory() as directory:
             ir_path = Path(directory) / "active_unwind.ll"
             _ = ir_path.write_text(ir, encoding="utf-8")

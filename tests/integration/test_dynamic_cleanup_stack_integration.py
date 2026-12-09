@@ -115,8 +115,10 @@ class DynamicCleanupStackIntegrationTests(unittest.TestCase):
         """
         _run_jit_and_native(self, source, "dynamic_branch_copy_and_skip", 42)
 
-    def test_try_local_still_destroys_before_except_in_dynamic_function(self) -> None:
-        """启用动态 cleanup stack 时，try 局部对象仍须在 except 之前析构。"""
+    def test_try_local_survives_into_except_and_destroys_on_return_in_dynamic_function(
+        self,
+    ) -> None:
+        """启用动态 cleanup stack 时，try 局部用户变量进入 except 保持存活，并在函数退出时逆序析构。"""
 
         source = """
             order: int64 = 0
@@ -145,7 +147,7 @@ class DynamicCleanupStackIntegrationTests(unittest.TestCase):
 
             def main() -> int64:
                 during_except = evaluate(True)
-                if during_except == 2 and order == 21:
+                if during_except == 0 and order == 21:
                     return 42
                 return 0
         """
