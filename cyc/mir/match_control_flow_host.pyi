@@ -56,6 +56,7 @@ class MatchControlFlowHost:
     def _lower_lvalue_addr(
         self, expression: HirExpression, *, use_narrowing: bool = True
     ) -> MirVar: ...
+    def _copy_callable_storage_abi(self, target: MirVar, source: MirVar) -> None: ...
     def _mark_clean_callable_storage_abi(
         self,
         result: MirVar,

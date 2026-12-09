@@ -208,6 +208,7 @@ class MatchLoweringMixin(
         subject_type = subject_type or lowered_type
         subject_slot = self._current_func.new_var("match_subject_addr")
         subject_slot.type = subject_type
+        self._copy_callable_storage_abi(subject_slot, subject_val)
         self._current_block.instructions.append(
             MirInstr(opcode=Opcode.ALLOCA, dest=subject_slot)
         )

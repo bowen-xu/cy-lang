@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from copy import copy
 from typing import TYPE_CHECKING, Protocol, cast, override
 
+from cyc.hir.generic_subscript_fallback import generic_subscript_fallback_index
 from cyc.hir.nodes import HirCall, HirNameRef
 
 if TYPE_CHECKING:
@@ -23,6 +25,7 @@ from typeflow.model import (
     Deref,
     Expr,
     FieldAccess,
+    IndexAccess,
     Invoke,
     LocalFunctionExpr,
     MethodCall,
@@ -36,6 +39,30 @@ from typeflow.model import (
 
 class _InnerTypeLike(Protocol):
     inner: object
+
+
+def _is_bound_value_index_chain(node: object) -> bool:
+    if not isinstance(node, cy.HirSubscript):
+        return False
+    while isinstance(node, cy.HirSubscript):
+        node = node.obj
+    if isinstance(node, cy.HirGenericClassTypeObjectExpr):
+        if node.subscript_fallback is not None:
+            return _is_bound_value_index_chain(node.subscript_fallback)
+        if (
+            node.call_metadata.fallback is not None
+            or node.resolved_type is not None
+            or len(node.type_args) != 1
+            or not isinstance(node.resolved_def, (cy.HirVarDecl, cy.HirParam))
+        ):
+            return False
+        type_arg = node.type_args[0]
+        if isinstance(type_arg, cy.HirExpression) and type_arg.scope is None:
+            type_arg = copy(type_arg)
+        return generic_subscript_fallback_index(type_arg, node.scope) is not None
+    return isinstance(node, cy.HirNameRef) and isinstance(
+        node.resolved_def, (cy.HirVarDecl, cy.HirParam)
+    )
 
 
 # 仅静态继承 host contract
@@ -111,6 +138,17 @@ class CyHIRCallResolutionAdapter(  # pyright: ignore[reportImplicitAbstractClass
             return Invoke(self.adapt_expr(node.callee), args, kwargs, kwarg_unpacks)
         if args or kwargs or kwarg_unpacks:
             return Invoke(self.adapt_expr(node.callee), args, kwargs, kwarg_unpacks)
+        if (
+            _is_bound_value_index_chain(node.callee)
+            and optional_attribute(node.callee, "resolved_type") is None
+        ):
+            indexed_value = self.adapt_expr(node.callee)
+            root = indexed_value
+            while isinstance(root, IndexAccess):
+                root = root.receiver
+            if isinstance(root, Name):
+                return Invoke(indexed_value, allow_ref_deref=True)
+            return Deref(indexed_value)
         if not kwargs and not kwarg_unpacks:
             return Deref(self.adapt_expr(node.callee))
         raise UnsupportedHIRNode(node)

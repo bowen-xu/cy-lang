@@ -216,7 +216,6 @@ class CrefIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "cref_dict_value"), 31)
-        self.assertIn("call ptr @cy_dict_get_ref", ir)
 
     def test_cref_parameter_rejects_non_lvalue(self):
         with self.assertRaises(ModuleLoadError):

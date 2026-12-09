@@ -73,6 +73,9 @@ class _StatementTransferHost(Protocol):
     _infer_new_object_with_values: Callable[..., AbstractValue]
     _apply_constructor_effects: Callable[..., TypeEnv]
     _infer_invoke_with_values: Callable[..., AbstractValue]
+    _infer_ambiguous_invoke_deref: Callable[
+        [Invoke, AbstractValue, TypeEnv], AbstractValue | None
+    ]
     _apply_invoke_effects: Callable[..., TypeEnv]
 
     def _transfer_exception_edge(self, edge: Edge, env: TypeEnv) -> TypeEnv: ...
@@ -655,6 +658,9 @@ class StatementTransferAnalysis:
         )
         current = env
         callable_value, current = infer_expr_for_statement(expr.callable_expr, current)
+        dereferenced = self._infer_ambiguous_invoke_deref(expr, callable_value, current)  # pyright: ignore[reportPrivateUsage]  # 窄类型流宿主契约
+        if dereferenced is not None:
+            return dereferenced, current
         positional_expected, keyword_expected = invoke_expected_annotations(
             callable_value,
             expr,

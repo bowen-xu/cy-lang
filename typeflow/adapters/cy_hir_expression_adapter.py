@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+from copy import copy
 from typing import TYPE_CHECKING, override
 
+from cyc.hir.generic_subscript_fallback import generic_subscript_fallback_index
 from cyc.hir.nodes import HirIf
 
 if TYPE_CHECKING:
@@ -37,6 +39,7 @@ from typeflow.model import (
     If,
     IndexAccess,
     IndexAssign,
+    Invoke,
     IsInstance,
     ListLiteral,
     Literal,
@@ -91,6 +94,24 @@ class CyHIRExpressionAdapter(  # pyright: ignore[reportImplicitAbstractClass]
             call_fallback = node.call_metadata.fallback
             if call_fallback is not None:
                 return self.adapt_expr(call_fallback)
+        if isinstance(node, cy.HirGenericClassTypeObjectExpr):
+            target = node.resolved_def
+            if (
+                target is not None
+                and not isinstance(target, cy.HirClass)
+                and node.resolved_type is None
+                and len(node.type_args) == 1
+            ):
+                type_arg = node.type_args[0]
+                if isinstance(type_arg, cy.HirExpression) and type_arg.scope is None:
+                    # 还原器会填充 scope，适配阶段不能修改原始 HIR。
+                    type_arg = copy(type_arg)
+                index = generic_subscript_fallback_index(type_arg, node.scope)
+                if index is not None:
+                    receiver = cy.HirNameRef(node.class_name, resolved_def=target)
+                    return IndexAccess(
+                        self.adapt_expr(receiver), self.adapt_expr(index)
+                    )
         return None
 
     @override
@@ -230,6 +251,28 @@ class CyHIRExpressionAdapter(  # pyright: ignore[reportImplicitAbstractClass]
                 return RefOf(new_object, ref_kind, self.adapt_type(node.target_type))
             return new_object
         if isinstance(node, cy.HirGenericClassConsExpr):
+            target = node.resolved_def
+            if (
+                target is not None
+                and not isinstance(target, cy.HirClass)
+                and node.resolved_type is None
+                and len(node.type_args) == 1
+            ):
+                type_arg = node.type_args[0]
+                if isinstance(type_arg, cy.HirExpression) and type_arg.scope is None:
+                    type_arg = copy(type_arg)
+                index = generic_subscript_fallback_index(type_arg, node.scope)
+                if index is not None:
+                    receiver = cy.HirNameRef(node.class_name, resolved_def=target)
+                    return Invoke(
+                        IndexAccess(self.adapt_expr(receiver), self.adapt_expr(index)),
+                        self._adapt_call_args(node.args),
+                        self._adapt_call_kwargs(node.kwargs),
+                        self._adapt_kwarg_unpacks(node.kw_unpack_args),
+                        allow_ref_deref=not (
+                            node.args or node.kwargs or node.kw_unpack_args
+                        ),
+                    )
             resolved_name = self.adapt_type(
                 optional_attribute(node, "resolved_type", None)
             )

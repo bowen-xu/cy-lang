@@ -30,6 +30,7 @@ class _CallableStopIterationHost(Protocol):
     _stop_iteration_effect_stack: set[int]
     _lambda_defs: dict[str, tuple[FunctionDef, TypeEnv]]
     _infer_expr_for_statement: Callable[..., tuple[AbstractValue, TypeEnv]]
+    _ambiguous_invoke_ref_value: Callable[[Invoke, AbstractValue], AbstractValue | None]
     _infer_call_parts_for_statement: Callable[
         ...,
         tuple[
@@ -568,6 +569,8 @@ class CallableStopIteration:
             callable_value, current = infer_expr_for_statement(
                 expr.callable_expr, current
             )
+            if self._ambiguous_invoke_ref_value(expr, callable_value) is not None:  # pyright: ignore[reportPrivateUsage]  # 窄类型流宿主契约
+                return False
             args, arg_exprs, kwargs, kwarg_exprs, current = (
                 infer_call_parts_for_statement(
                     expr.args,

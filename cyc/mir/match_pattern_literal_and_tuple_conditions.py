@@ -291,6 +291,7 @@ class MatchPatternLiteralAndTupleConditionsMixin:
             return self._const_bool_var(False, "match_tuple_tag")  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
         subject_value = self._current_func.new_var("match_tuple_tag_subject")  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
         subject_value.type = subject_type
+        self._copy_callable_storage_abi(subject_value, subject_slot)  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
         self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
             MirInstr(
                 opcode=Opcode.LOAD,
@@ -327,6 +328,7 @@ class MatchPatternLiteralAndTupleConditionsMixin:
         if isinstance(subject_type, HirVariantType):
             subject_value = self._current_func.new_var("match_tuple_subject")  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
             subject_value.type = subject_type
+            self._copy_callable_storage_abi(subject_value, subject_slot)  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
             self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 match-pattern host contract
                 MirInstr(
                     opcode=Opcode.LOAD,

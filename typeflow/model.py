@@ -347,6 +347,7 @@ class Invoke(Expr):
     args: tuple[Expr, ...] = ()
     kwargs: tuple[tuple[str, Expr], ...] = ()
     kwarg_unpacks: tuple[Expr, ...] = ()
+    allow_ref_deref: bool = False
 
 
 @dataclass(frozen=True)

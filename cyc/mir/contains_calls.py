@@ -15,6 +15,7 @@ from cyc.hir.nodes import (
     HirTupleType,
     HirType,
 )
+from cyc.mir.eh import MirHashQueryInvokeTerminator
 from cyc.mir.function_host import FunctionLoweringHost
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
@@ -48,6 +49,9 @@ if TYPE_CHECKING:
             _set_var: MirVar | None,
             _set_callable_storage_abi: object = None,
         ) -> dict[str, object]: ...
+
+        def _active_zero_cost_call_unwind_label(self) -> str | None: ...
+        def _zero_cost_function_cleanup_unwind_label(self) -> str | None: ...
 
 else:
 
@@ -128,14 +132,25 @@ def lower_hash_container_contains(
             **projected_metadata,
             "callable_storage_abi": set_callable_storage_abi,
         }
-    host._current_block.instructions.append(
-        MirInstr(
-            opcode=opcode,
-            dest=result,
-            lhs=MirOperand(kind="var", value=obj_var),
-            rhs=MirOperand(kind="const", value=meta),
-        )
+    instruction = MirInstr(
+        opcode=opcode,
+        dest=result,
+        lhs=MirOperand(kind="var", value=obj_var),
+        rhs=MirOperand(kind="const", value=meta),
     )
+    unwind = host._active_zero_cost_call_unwind_label()  # pyright: ignore[reportPrivateUsage]  # 跨职责宿主
+    if unwind is None:
+        unwind = host._zero_cost_function_cleanup_unwind_label()  # pyright: ignore[reportPrivateUsage]  # 跨职责宿主
+    if unwind is not None:
+        normal = host._current_func.new_block("hash_query_normal")
+        host._current_block.terminator = MirHashQueryInvokeTerminator(
+            instruction=instruction,
+            normal_label=normal.label,
+            unwind_label=unwind,
+        )
+        host._set_current_block(normal)
+    else:
+        host._current_block.instructions.append(instruction)
     return result
 
 

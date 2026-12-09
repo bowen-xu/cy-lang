@@ -4,12 +4,16 @@ from __future__ import annotations
 
 from cyc.hir.nodes import (
     HirAttr,
+    HirBinOp,
     HirCall,
     HirClass,
+    HirDictType,
     HirExpression,
     HirFunction,
     HirNameRef,
+    HirSetType,
     HirStatement,
+    HirSubscript,
     HirVarDecl,
 )
 from cyc.mir.exception_flow_contract import ExceptionUnwindAnalysisState
@@ -167,6 +171,31 @@ class ExceptionUnwindCallAnalysisMixin:
     ) -> set[str] | None:
         """汇总表达式 resolved metadata 目标可能传播的异常。"""
 
+        container: HirExpression | None = None
+        if isinstance(expression, HirSubscript):
+            container = expression.obj
+            expected = (HirDictType,)
+        elif isinstance(expression, HirBinOp) and expression.op in (
+            "in",
+            "notin",
+            "not in",
+        ):
+            container = expression.right
+            expected = (HirDictType, HirSetType)
+        elif (
+            isinstance(expression, HirCall)
+            and isinstance(expression.callee, HirAttr)
+            and expression.callee.name == "contains"
+        ):
+            container = expression.callee.obj
+            expected = (HirDictType, HirSetType)
+        else:
+            expected = ()
+        if container is not None and isinstance(
+            self._canonical_type(container.resolved_type), expected
+        ):
+            # 回调由运行时容器持有；类型本身不能证明传入容器的回调不会抛异常。
+            return None
         state = ExceptionUnwindAnalysisState.for_query(visiting)
         return self._metadata_targets_unwind_exception_names(
             self._metadata_expr_target_functions(expression),

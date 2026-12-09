@@ -46,6 +46,7 @@ __all__: list[str] = [
     "MirContainerFreeInvokeTerminator",
     "MirEHRegion",
     "MirEndCatchInstr",
+    "MirHashQueryInvokeTerminator",
     "MirHeapDeleteInvokeTerminator",
     "MirInvokeTerminator",
     "MirIteratorNextEHLayout",
@@ -152,6 +153,15 @@ class MirInvokeTerminator(MirTerminator):
 @dataclass(frozen=True)
 class MirHeapDeleteInvokeTerminator(MirTerminator):
     """A heap deletion with explicit normal and exception control-flow edges."""
+
+    instruction: MirInstr
+    normal_label: str
+    unwind_label: str
+
+
+@dataclass(frozen=True)
+class MirHashQueryInvokeTerminator(MirTerminator):
+    """哈希查询借用容器，且用户回调可能沿异常边退出。"""
 
     instruction: MirInstr
     normal_label: str

@@ -410,6 +410,233 @@ def main() -> int64:
         assert result.returncode == 42, result.stderr
 
 
+def _assert_inherited_copy_result(
+    path: Path,
+    optimization: int,
+    backend: str,
+    expected: int,
+    *,
+    dependency_source_imports: bool = False,
+) -> None:
+    if backend == "jit":
+        ir = compile_file(
+            str(path),
+            search_paths=[str(path.parent), str(_ROOT)],
+            opt_level=optimization,
+        )
+        result = run_linked_main_result_isolated(
+            ir, module_name="inherited_copy", opt_level=optimization
+        )
+    else:
+        if not check_in_process_linker_capabilities().available:
+            pytest.skip("当前平台不支持进程内原生链接")
+        executable = path.parent / "program"
+        dependency_args = (
+            ["--dependency-source-imports"] if dependency_source_imports else []
+        )
+        built = subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "cyc.main",
+                "build",
+                *dependency_args,
+                f"-O{optimization}",
+                str(path),
+                "-o",
+                str(executable),
+            ],
+            cwd=_ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=120,
+        )
+        assert built.returncode == 0, built.stderr
+        result = subprocess.run(
+            [str(executable)], capture_output=True, text=True, check=False, timeout=10
+        )
+    assert result.returncode == expected, result.stderr
+
+
+@pytest.mark.parametrize("optimization", (0, 2))
+@pytest.mark.parametrize("backend", ("jit", "native"))
+@pytest.mark.parametrize("base_order", ("Left, Right", "Right, Left", "Middle, Right"))
+@pytest.mark.parametrize(
+    ("body", "expected"),
+    (
+        (
+            "dest = Child(1)\n    dest = original\n    return dest.left * 10 + dest.right",
+            112,
+        ),
+        ("dest = original\n    return dest.right", 42),
+        (
+            "dest = Child(1)\n    p: ref[Child] = ref(dest)\n    p() = original\n    return dest.left * 10 + dest.right",
+            112,
+        ),
+        (
+            "holder = Holder()\n    holder.child = original\n    return holder.child.left * 10 + holder.child.right",
+            112,
+        ),
+        ("return consume(original)", 42),
+    ),
+)
+def test_inherited_copy_hook_receives_declaring_base_address(
+    tmp_path: Path,
+    optimization: int,
+    backend: str,
+    base_order: str,
+    body: str,
+    expected: int,
+) -> None:
+    """多重继承的复制 hook 必须访问其声明基类子对象。"""
+    source = f"""\
+class Left:
+    def __init__(self):
+        self.left = 0
+class Middle(Left):
+    def __init__(self):
+        self.left = 0
+        self.middle = 0
+class Right:
+    def __init__(self):
+        self.right = 0
+    def __assign__(self, other: cref[Right], extra: int64 = 2):
+        self.right = other().right + extra
+class Child({base_order}):
+    def __init__(self, x: int64):
+        self.left = 7
+        self.right = x
+        self.extra = 9
+class Holder:
+    def __init__(self):
+        self.child = Child(1)
+def consume(value: Child) -> int64:
+    return value.right
+def main() -> int64:
+    original = Child(40)
+    {body}
+"""
+    path = tmp_path / "main.cy"
+    _ = path.write_text(source, encoding="utf-8")
+    _assert_inherited_copy_result(path, optimization, backend, expected)
+
+
+@pytest.mark.parametrize("optimization", (0, 2))
+@pytest.mark.parametrize("backend", ("jit", "native"))
+def test_imported_inherited_copy_hook_uses_base_views(
+    tmp_path: Path, optimization: int, backend: str
+) -> None:
+    """跨模块复制接收者和来源均指向 hook 声明的基类。"""
+    dependency = """\
+class Left:
+    def __init__(self):
+        self.left = 0
+class Right:
+    def __init__(self):
+        self.right = 0
+    def __assign__(self, other: cref[Right], extra: int64 = 2):
+        self.right = other().right + extra
+class Child(Left, Right):
+    def __init__(self, x: int64):
+        self.left = 7
+        self.right = x
+"""
+    source = """\
+from dep import Child
+def consume(value: Child) -> int64:
+    return value.right
+def main() -> int64:
+    original = Child(40)
+    dest = Child(1)
+    dest = original
+    if dest.left == 7 and dest.right == 42:
+        return consume(original)
+    return 0
+"""
+    path = tmp_path / "main.cy"
+    _ = path.write_text(source, encoding="utf-8")
+    _ = (tmp_path / "dep.cy").write_text(dependency, encoding="utf-8")
+    _assert_inherited_copy_result(
+        path, optimization, backend, 42, dependency_source_imports=True
+    )
+
+
+@pytest.mark.parametrize("optimization", (0, 2))
+@pytest.mark.parametrize("backend", ("jit", "native"))
+def test_inherited_copy_hook_with_empty_trailing_base(
+    tmp_path: Path, optimization: int, backend: str
+) -> None:
+    """末尾空基类的接收者允许指向完整对象的末端。"""
+    source = """\
+class Left:
+    def __init__(self):
+        self.left = 0
+class Right:
+    def __assign__(self, other: cref[Right]):
+        pass
+class Child(Left, Right):
+    def __init__(self, x: int64):
+        self.left = x
+def main() -> int64:
+    original = Child(40)
+    dest = Child(42)
+    dest = original
+    return dest.left
+"""
+    path = tmp_path / "main.cy"
+    _ = path.write_text(source, encoding="utf-8")
+    _assert_inherited_copy_result(path, optimization, backend, 42)
+
+
+@pytest.mark.parametrize("optimization", (0, 2))
+@pytest.mark.parametrize("backend", ("jit", "native"))
+def test_inherited_copy_hook_exception_preserves_cleanup(
+    tmp_path: Path, optimization: int, backend: str
+) -> None:
+    """继承的复制 hook 抛异常时保留写入和外围正常清理。"""
+    source = """\
+destroyed: int64 = 0
+class Guard:
+    def __init__(self):
+        pass
+    def __del__(self):
+        global destroyed
+        destroyed = destroyed + 1
+class Left:
+    def __init__(self):
+        self.left = 0
+class Right:
+    def __init__(self):
+        self.right = 0
+    def __assign__(self, other: cref[Right]):
+        self.right = other().right + 2
+        raise ValueError("copy")
+class Child(Left, Right):
+    def __init__(self, x: int64):
+        self.left = 7
+        self.right = x
+def execute() -> int64:
+    guard = Guard()
+    original = Child(40)
+    dest = Child(1)
+    try:
+        dest = original
+    except ValueError:
+        if dest.left == 7 and dest.right == 42:
+            return 40
+    return 1
+def main() -> int64:
+    value = execute()
+    if destroyed == 1:
+        return value + 2
+    return 3
+"""
+    path = tmp_path / "main.cy"
+    _ = path.write_text(source, encoding="utf-8")
+    _assert_inherited_copy_result(path, optimization, backend, 42)
+
+
 def test_parameter_copy_defaults_are_rebuilt_after_reinference() -> None:
     """重推断清除旧默认值，再从当前 hook 补全。"""
     source = """

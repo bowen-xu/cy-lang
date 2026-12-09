@@ -21,6 +21,7 @@ from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.eh import (
     MirCatchDispatchTerminator,
     MirCaughtExceptionField,
+    MirHashQueryInvokeTerminator,
     MirInvokeTerminator,
     MirRethrowTerminator,
     MirThrowTerminator,
@@ -131,6 +132,9 @@ class EHCodegenHost(Protocol):
     def _emit_catch_dispatch(
         self,
         terminator: MirCatchDispatchTerminator,
+    ) -> None: ...
+    def _emit_hash_query_invoke(
+        self, terminator: MirHashQueryInvokeTerminator
     ) -> None: ...
     def _emit_rethrow_invoke(self, terminator: MirRethrowTerminator) -> None: ...
     def _emit_throw_invoke(self, terminator: MirThrowTerminator) -> None: ...

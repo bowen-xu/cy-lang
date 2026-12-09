@@ -9,7 +9,16 @@ from cyc.hir.class_assignment import (
     ClassAssignmentOwner,
     resolved_class_assign_function,
 )
-from cyc.hir.nodes import HirFunction, HirParam, HirType, HirVarDecl
+from cyc.hir.nodes import (
+    HirCrefType,
+    HirFunction,
+    HirParam,
+    HirRefType,
+    HirType,
+    HirUnresolvedType,
+    HirVarDecl,
+)
+from cyc.mir.expression_contract import mir_hir_type
 from cyc.mir.function_host import FunctionLoweringHost
 from cyc.mir.ir import MirOperand, MirVar
 
@@ -49,6 +58,17 @@ if TYPE_CHECKING:
         ) -> bool: ...
 
         def _class_assign_callee(self, func: HirFunction) -> str: ...
+
+        def _adjust_reference_base_addr(
+            self,
+            address: MirVar,
+            actual_type: HirType | None,
+            expected_type: HirType | None,
+        ) -> MirVar: ...
+
+        def _owner_class_name_for_resolved_method(
+            self, receiver_class_name: str, method: HirFunction | None
+        ) -> str | None: ...
 else:
 
     class ClassAssignLoweringHost:
@@ -104,7 +124,13 @@ def emit_class_assign_from_vars(
     assign_func = resolved_class_assign_function(owner)
     if assign_func is None:
         return False
-    args = [target, *sources]
+    source_parameter = assign_func.params[1]
+    source = host._adjust_reference_base_addr(  # pyright: ignore[reportPrivateUsage]  # 窄 class-assignment host contract
+        sources[0],
+        mir_hir_type(sources[0]),
+        source_parameter.type_annotation or source_parameter.resolved_type,
+    )
+    args = [target, source, *sources[1:]]
     for default in owner.class_assign_arguments:
         args.append(host._lower_expr(default)[0])
     return emit_class_assign_call(host, assign_func, args)
@@ -118,10 +144,27 @@ def emit_class_assign_call(
     """Emit the call/invoke for a resolved class assignment function."""
 
     callee = class_assign_callee(host, assign_func)
+    receiver = args[0]
+    receiver_type = mir_hir_type(receiver)
+    class_type = host._canonical_type(receiver_type)
+    if isinstance(class_type, (HirRefType, HirCrefType)):
+        class_type = host._canonical_type(class_type.inner)
+    receiver_class = host._class_name_from_type(class_type)
+    if receiver_class is not None:
+        owner_class = (
+            assign_func.symbol_identity.owner_name
+            or host._owner_class_name_for_resolved_method(receiver_class, assign_func)  # pyright: ignore[reportPrivateUsage]  # 窄 class-assignment host contract
+            or receiver_class
+        )
+        receiver = host._adjust_reference_base_addr(  # pyright: ignore[reportPrivateUsage]  # 窄 class-assignment host contract
+            receiver,
+            receiver_type,
+            HirCrefType(inner=HirUnresolvedType(name=owner_class)),
+        )
     call_var = host._current_func.new_var("assign")
     _ = host._emit_call_or_invoke(
         callee=MirOperand(kind="const", value=callee),
-        args=args,
+        args=[receiver, *args[1:]],
         dest=call_var,
         return_type=None,
         may_unwind_for_cleanup=host._call_may_unwind_for_function_cleanup(assign_func),

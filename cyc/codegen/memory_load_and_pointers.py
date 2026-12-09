@@ -23,10 +23,12 @@ from cyc.codegen.target_layout import target_storage_size
 from cyc.hir.nodes import (
     HirArrayType,
     HirCrefType,
+    HirPrimitiveType,
     HirRefType,
     HirTupleType,
     HirType,
     HirUrefType,
+    PrimitiveKind,
 )
 from cyc.hir.type_normalization import is_variant_family_type
 from cyc.mir.ir import MirInstr, MirVar
@@ -130,6 +132,17 @@ class MemoryCodegenLoadAndPointersMixin(  # pyright: ignore[reportImplicitAbstra
             raise TypeError(
                 f"Cannot load from non-pointer value {pointer} of type {pointer_type}"
             )
+        pointee = optional_ir_pointer_pointee(pointer_type)
+        if (
+            isinstance(destination.type, HirPrimitiveType)
+            and destination.type.kind == PrimitiveKind.STR
+            and pointee is not None
+            and self._is_literal_struct_type(pointee)
+        ):
+            resolved_layout = self._llvm_type_for_mir_var(destination)
+            if self._llvm_types_equivalent(pointee, resolved_layout):
+                # 字段 GEP 可能保留聚合类型但丢失内部指针元数据。
+                pointer = self._bitcast(pointer, self._ptr_to(resolved_layout))
         result = self._load(pointer, name=destination.name.strip("%"))
         result = self._annotate_pointer_from_hir_type(result, destination)
         destination_type = cast(HirType | None, destination.type)

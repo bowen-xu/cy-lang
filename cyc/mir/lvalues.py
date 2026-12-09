@@ -31,7 +31,7 @@ from cyc.hir.nodes import (
 )
 from cyc.hir.type_normalization import is_variant_family_type
 from cyc.mir.cleanup_contract import CleanupEntry
-from cyc.mir.eh import MirListSliceInvokeTerminator
+from cyc.mir.eh import MirHashQueryInvokeTerminator, MirListSliceInvokeTerminator
 from cyc.mir.expression_contract import ExpressionLoweringResult
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 from cyc.mir.lvalue_host import LvalueLoweringHost
@@ -524,23 +524,34 @@ class LvalueLoweringMixin:
                 obj_type.value,
                 **value_metadata,
             )
-            self._current_block.instructions.append(
-                MirInstr(
-                    opcode=Opcode.DICT_GET_ADDR,
-                    dest=value_addr,
-                    lhs=MirOperand(kind="var", value=obj_var),
-                    rhs=MirOperand(
-                        kind="const",
-                        value={
-                            "key_type": obj_type.key,
-                            "value_type": obj_type.value,
-                            "key": key_var,
-                            **value_metadata,
-                            "callable_storage_abi": dict_callable_storage_abi,
-                        },
-                    ),
-                )
+            instruction = MirInstr(
+                opcode=Opcode.DICT_GET_ADDR,
+                dest=value_addr,
+                lhs=MirOperand(kind="var", value=obj_var),
+                rhs=MirOperand(
+                    kind="const",
+                    value={
+                        "key_type": obj_type.key,
+                        "value_type": obj_type.value,
+                        "key": key_var,
+                        **value_metadata,
+                        "callable_storage_abi": dict_callable_storage_abi,
+                    },
+                ),
             )
+            unwind = self._active_zero_cost_call_unwind_label()
+            if unwind is None:
+                unwind = self._zero_cost_function_cleanup_unwind_label()
+            if unwind is not None:
+                normal = self._current_func.new_block("hash_query_normal")
+                self._current_block.terminator = MirHashQueryInvokeTerminator(
+                    instruction=instruction,
+                    normal_label=normal.label,
+                    unwind_label=unwind,
+                )
+                self._set_current_block(normal)
+            else:
+                self._current_block.instructions.append(instruction)
             return value_addr
 
         return None

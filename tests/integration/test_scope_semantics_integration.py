@@ -3740,6 +3740,46 @@ class ScopeSemanticsIntegrationTests(unittest.TestCase):
                     return value
             """)
 
+    def test_specialized_default_type_object_is_not_an_outer_read(self) -> None:
+        _, ir = compile_source("""
+            U: int64 = 3
+            class Box[T]:
+                value: T
+                def __init__(self, value: T):
+                    self.value = value
+            def zero[U](seed: U, value: U = U()) -> U:
+                return value
+            def work(flag: bool) -> int64:
+                if flag:
+                    return Box[int64](zero(1)).value + 42
+                else:
+                    U = 40
+                return U + 2
+            def main() -> int64:
+                return work(True)
+        """)
+        self.assertEqual(linked_main_value(ir), 42)
+
+    def test_default_argument_definition_scope_is_not_caller_read(self) -> None:
+        _, ir = compile_source("""
+            offset: int64 = 42
+            class Box[T]:
+                value: T
+                def __init__(self, value: T):
+                    self.value = value
+            def zero(seed: int64, value: int64 = offset) -> int64:
+                return value
+            def work(flag: bool) -> int64:
+                if flag:
+                    return Box[int64](zero(1)).value
+                else:
+                    offset = 40
+                    return offset
+            def main() -> int64:
+                return work(True)
+        """)
+        self.assertEqual(linked_main_value(ir), 42)
+
     def test_branch_outer_read_and_local_write_of_same_name_is_ambiguous(self):
         with self.assertRaisesRegex(ModuleLoadError, "ambiguous|shadow|outer|local"):
             compile_source("""

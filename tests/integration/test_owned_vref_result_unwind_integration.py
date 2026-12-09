@@ -2,14 +2,23 @@
 
 from __future__ import annotations
 
+import subprocess
+import sys
+import tempfile
 import unittest
+from pathlib import Path
 from typing import Protocol, cast
 
+from cyc.build_backend import check_in_process_linker_capabilities
+from cyc.compiler import compile_file
 from cyc.lljit_loader import load_lljit
 from cyc.support import link_support_into_module
 from tests.integration.ref_model_helpers import compile_source
 
+_ROOT = Path(__file__).resolve().parents[2]
+
 _SOURCE = """
+destroyed: int64 = 0
 class Speaker:
     @interface
     def speak(self) -> int64: ...
@@ -17,6 +26,8 @@ class Dog:
     def __init__(self):
         pass
     def __del__(self):
+        global destroyed
+        destroyed = destroyed + 1
         raise ValueError("drop")
     def speak(self) -> int64:
         return 42
@@ -28,7 +39,8 @@ def main() -> int64:
     try:
         exercise()
     except ValueError:
-        return 42
+        if destroyed == 1:
+            return 42
     return 0
 """
 
@@ -122,6 +134,70 @@ class _ExecutionBackend(Protocol):
 
 class OwnedResultUnwindTests(unittest.TestCase):
     """验证真实 runtime 与生成 wrapper 的行为契约。"""
+
+    def test_real_owned_result_destructor_unwinds_jit_and_native(self) -> None:
+        """实际动态类型结果的析构异常只传播一次。"""
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            directory = Path(temporary_directory)
+            source = directory / "main.cy"
+            _ = source.write_text(_SOURCE, encoding="utf-8")
+            for optimization in (0, 2):
+                with self.subTest(backend="jit", optimization=optimization):
+                    ir = compile_file(
+                        str(source),
+                        search_paths=[str(directory), str(_ROOT)],
+                        opt_level=optimization,
+                    )
+                    ir_path = directory / "module.ll"
+                    _ = ir_path.write_text(ir, encoding="utf-8")
+                    script = (
+                        "import sys; from pathlib import Path; "
+                        "from tests.integration.lljit_execution_helpers "
+                        "import run_linked_main_value; "
+                        "ir = Path(sys.argv[1]).read_text(encoding='utf-8'); "
+                        "value = run_linked_main_value(ir, entry_symbol='main', "
+                        "opt_level=int(sys.argv[2])); "
+                        "raise SystemExit(value % 256)"
+                    )
+                    result = subprocess.run(
+                        [sys.executable, "-c", script, str(ir_path), str(optimization)],
+                        cwd=_ROOT,
+                        capture_output=True,
+                        text=True,
+                        check=False,
+                        timeout=30,
+                    )
+                    self.assertEqual(result.returncode, 42, result.stderr)
+                with self.subTest(backend="native", optimization=optimization):
+                    if not check_in_process_linker_capabilities().available:
+                        self.skipTest("当前平台不支持进程内原生链接")
+                    executable = directory / "program"
+                    built = subprocess.run(
+                        [
+                            sys.executable,
+                            "-m",
+                            "cyc.main",
+                            "build",
+                            f"-O{optimization}",
+                            str(source),
+                            "-o",
+                            str(executable),
+                        ],
+                        cwd=_ROOT,
+                        capture_output=True,
+                        text=True,
+                        check=False,
+                        timeout=120,
+                    )
+                    self.assertEqual(built.returncode, 0, built.stderr)
+                    result = subprocess.run(
+                        [str(executable)],
+                        capture_output=True,
+                        text=True,
+                        check=False,
+                        timeout=30,
+                    )
+                    self.assertEqual(result.returncode, 42, result.stderr)
 
     def test_generated_wrapper_handles_empty_partial_and_throwing_headers(self) -> None:
         _, ir = compile_source(_SOURCE)

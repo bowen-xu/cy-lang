@@ -29,6 +29,7 @@ if TYPE_CHECKING:
         """声明 match binding 所需的最小静态协作能力。"""
 
         _current_func: MirFunction
+
         @property
         def _current_block(self) -> MirBasicBlock: ...
         @_current_block.setter
@@ -64,6 +65,10 @@ if TYPE_CHECKING:
             bind_type: HirType,
             case: HirMatchCase,
         ) -> MirVar | None: ...
+
+        def _copy_callable_storage_abi(
+            self, target: MirVar, source: MirVar
+        ) -> None: ...
 
         def _mark_match_binding_clean_callable_value(
             self, var: MirVar, bind_type: HirType
@@ -132,6 +137,7 @@ else:
     class _MatchBindingHost:
         """运行时不实例化的静态宿主占位。"""
 
+
 __all__: list[str] = ["MatchBindingLoweringMixin"]
 
 
@@ -185,6 +191,7 @@ class MatchBindingLoweringMixin(MatchControlFlowHost):
         )
         subject_value = self._current_func.new_var("match_bind_subject")  # pyright: ignore[reportPrivateUsage]  # 窄 match-binding host contract
         subject_value.type = subject_type
+        self._copy_callable_storage_abi(subject_value, subject_slot)  # pyright: ignore[reportPrivateUsage]  # 窄 match-binding host contract
         self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 match-binding host contract
             MirInstr(
                 opcode=Opcode.LOAD,
@@ -225,6 +232,7 @@ class MatchBindingLoweringMixin(MatchControlFlowHost):
         )
         subject_value = self._current_func.new_var("match_tuple_bind_subject")  # pyright: ignore[reportPrivateUsage]  # 窄 match-binding host contract
         subject_value.type = subject_type
+        self._copy_callable_storage_abi(subject_value, subject_slot)  # pyright: ignore[reportPrivateUsage]  # 窄 match-binding host contract
         self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 match-binding host contract
             MirInstr(
                 opcode=Opcode.LOAD,
@@ -233,6 +241,7 @@ class MatchBindingLoweringMixin(MatchControlFlowHost):
             )
         )
         bind_value = self._lower_match_binding_value(stmt, subject_value, bind_type)  # pyright: ignore[reportPrivateUsage]  # 窄 match-binding host contract
+        self._copy_callable_storage_abi(alloc, bind_value)  # pyright: ignore[reportPrivateUsage]  # 窄 match-binding host contract
         self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 match-binding host contract
             MirInstr(
                 opcode=Opcode.STORE,
@@ -288,6 +297,7 @@ class MatchBindingLoweringMixin(MatchControlFlowHost):
         if narrowed_var is None:
             subject_value = self._current_func.new_var("match_narrow_subject")  # pyright: ignore[reportPrivateUsage]  # 窄 match-binding host contract
             subject_value.type = subject_type
+            self._copy_callable_storage_abi(subject_value, subject_slot)  # pyright: ignore[reportPrivateUsage]  # 窄 match-binding host contract
             self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 match-binding host contract
                 MirInstr(
                     opcode=Opcode.LOAD,

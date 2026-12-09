@@ -57,6 +57,7 @@ from cyc.mir.cleanup_contract import AggregateCleanupMetadata
 from cyc.mir.eh import (
     MirAggregateFreeInvokeTerminator,
     MirContainerFreeInvokeTerminator,
+    MirHashQueryInvokeTerminator,
     MirListSliceInvokeTerminator,
 )
 from cyc.mir.ir import MirBasicBlock, MirFunction, MirGlobalVar, MirInstr, MirOperand, MirTypeObjectConstructorEntry, MirVar, Opcode
@@ -1871,6 +1872,12 @@ class CallableStorageAbiTests(unittest.TestCase):
             for instr in block.instructions
             if instr.opcode in {Opcode.SET_NEW, Opcode.SET_ADD, Opcode.SET_CONTAINS, Opcode.SET_REMOVE, Opcode.SET_ELEM_ADDR}
         ]
+        set_ops.extend(
+            block.terminator.instruction
+            for block in handle.blocks.values()
+            if isinstance(block.terminator, MirHashQueryInvokeTerminator)
+            and block.terminator.instruction.opcode == Opcode.SET_CONTAINS
+        )
         by_opcode = {instr.opcode: instr for instr in set_ops}
 
         for opcode in (Opcode.SET_NEW, Opcode.SET_ADD, Opcode.SET_CONTAINS, Opcode.SET_REMOVE, Opcode.SET_ELEM_ADDR):
@@ -2073,6 +2080,14 @@ class CallableStorageAbiTests(unittest.TestCase):
             for instr in block.instructions
             if instr.opcode in {Opcode.LIST_GET_ADDR, Opcode.DICT_GET_ADDR}
         }
+        by_opcode.update(
+            {
+                block.terminator.instruction.opcode: block.terminator.instruction
+                for block in handle.blocks.values()
+                if isinstance(block.terminator, MirHashQueryInvokeTerminator)
+                and block.terminator.instruction.opcode == Opcode.DICT_GET_ADDR
+            }
+        )
         self.assertEqual(
             by_opcode[Opcode.LIST_GET_ADDR].rhs.value["callable_storage_abi"].describe(),
             "list(tuple(tuple(callable(clean))))",

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 __all__ = ["InvokeAnalysis"]
 
+from dataclasses import replace
 from typing import Protocol
 
 from typeflow.domain import (
@@ -36,6 +37,18 @@ class _InvokeAnalysisHost(Protocol):
         """推导调用表达式的抽象值。"""
 
         ...
+
+    def _has_derefable_ref_type(self, value: AbstractValue) -> bool: ...
+
+    def _deref_value(self, value: AbstractValue, env: TypeEnv) -> AbstractValue: ...
+
+    def _ambiguous_invoke_ref_value(
+        self, expr: Invoke, value: AbstractValue
+    ) -> AbstractValue | None: ...
+
+    def _infer_ambiguous_invoke_deref(
+        self, expr: Invoke, value: AbstractValue, env: TypeEnv
+    ) -> AbstractValue | None: ...
 
     def _infer_call_args_and_exprs(
         self, args: tuple[Expr, ...], env: TypeEnv
@@ -94,6 +107,8 @@ class _InvokeAnalysisHost(Protocol):
     def _call_layout_expected_annotations(
         self, *args: object, **kwargs: object
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None: ...
+
+    def _resolve_callable_signature_type(self, typ: TypeKey) -> TypeKey: ...
 
     def _callable_signature_members(
         self, value: AbstractValue
@@ -255,6 +270,9 @@ class InvokeAnalysis:
             self._infer_invoke_with_values  # pyright: ignore[reportPrivateUsage]
         )
         callable_value = self.infer_expr(expr.callable_expr, env)
+        dereferenced = self._infer_ambiguous_invoke_deref(expr, callable_value, env)  # pyright: ignore[reportPrivateUsage]  # 窄类型流宿主契约
+        if dereferenced is not None:
+            return dereferenced
         args, arg_exprs = infer_call_args_and_exprs(expr.args, env)
         kwargs = tuple(
             (name, self.infer_expr(value, env)) for name, value in expr.kwargs
@@ -271,6 +289,37 @@ class InvokeAnalysis:
             kwarg_exprs,
             call_site=f"invoke:{id(expr)}",
         )
+
+    def _ambiguous_invoke_ref_value(
+        self: _InvokeAnalysisHost, expr: Invoke, value: AbstractValue
+    ) -> AbstractValue | None:
+        if (
+            not expr.allow_ref_deref
+            or expr.args
+            or expr.kwargs
+            or expr.kwarg_unpacks
+            or value.type_set.is_top
+            or value.type_set.is_bottom
+        ):
+            return None
+        resolve_type = self._resolve_callable_signature_type  # pyright: ignore[reportPrivateUsage]  # 保留外层 variant，避免误判为直接引用
+        resolved_types = TypeSet.from_iterable(
+            resolve_type(member) for member in value.type_set.members
+        )
+        resolved_value = replace(
+            value, type_set=resolved_types, current_type=resolved_types.singleton
+        )
+        if not self._has_derefable_ref_type(resolved_value):  # pyright: ignore[reportPrivateUsage]  # 窄类型流宿主契约
+            return None
+        return resolved_value
+
+    def _infer_ambiguous_invoke_deref(
+        self: _InvokeAnalysisHost, expr: Invoke, value: AbstractValue, env: TypeEnv
+    ) -> AbstractValue | None:
+        resolved_value = self._ambiguous_invoke_ref_value(expr, value)  # pyright: ignore[reportPrivateUsage]  # 窄类型流宿主契约
+        if resolved_value is None:
+            return None
+        return self._deref_value(resolved_value, env)  # pyright: ignore[reportPrivateUsage]  # 保留引用目标与所有权 metadata
 
     def _infer_invoke_with_values(
         self: _InvokeAnalysisHost,

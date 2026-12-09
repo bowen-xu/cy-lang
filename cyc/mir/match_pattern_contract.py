@@ -228,6 +228,10 @@ if TYPE_CHECKING:
             _expected: HirType | None,
         ) -> bool: ...
 
+        def _copy_callable_storage_abi(
+            self, _target: MirVar, _source: MirVar
+        ) -> None: ...
+
         def _const_bool_var(self, _value: bool, _name: str) -> MirVar: ...
 
         def _lower_expr(

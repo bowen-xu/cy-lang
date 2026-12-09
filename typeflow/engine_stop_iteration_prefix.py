@@ -58,6 +58,7 @@ class _StopIterationPrefixHost(Protocol):
     _expr_may_raise_stop_iteration: Callable[..., bool]
     _condition_may_raise_stop_iteration: Callable[..., bool]
     _infer_expr_for_statement: Callable[[Expr, TypeEnv], tuple[AbstractValue, TypeEnv]]
+    _ambiguous_invoke_ref_value: Callable[[Invoke, AbstractValue], AbstractValue | None]
     _infer_call_arg_for_statement: Callable[
         [Expr, TypeEnv], tuple[list[AbstractValue], list[Expr], TypeEnv]
     ]
@@ -359,6 +360,8 @@ class StopIterationPrefix:
             if expr_may_raise(expr.callable_expr, current):
                 return apply_inner(expr.callable_expr, current)
             callable_value, current = infer_expr(expr.callable_expr, current)
+            if self._ambiguous_invoke_ref_value(expr, callable_value) is not None:  # pyright: ignore[reportPrivateUsage]  # 窄类型流宿主契约
+                return current
             args: list[AbstractValue] = []
             arg_exprs: list[Expr] = []
             for arg_expr in expr.args:
