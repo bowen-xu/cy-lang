@@ -123,7 +123,9 @@ CY_HIR_MODULE_SURFACE_NODES = frozenset(
         "HirResolvedImport",
     }
 )
-CY_HIR_CALL_ARGUMENT_NODES = frozenset({"HirKwStarArg", "HirStarArg"})
+CY_HIR_CALL_ARGUMENT_NODES = frozenset(
+    {"HirCallSourceEntry", "HirKwStarArg", "HirStarArg"}
+)
 CY_HIR_METADATA_NODES = frozenset(
     {
         "HirDecorator",
