@@ -399,8 +399,8 @@ class ExpressionBinaryAndOperatorCallLoweringMixin(
             else:
                 param_node = params[index] if index < len(params) else None
                 expected_type = (
-                    param_node.type_annotation or param_node.resolved_type
-                    if param_node is not None
+                    params[index].type_annotation or params[index].resolved_type
+                    if index < len(params)
                     else arg.resolved_type
                 )
                 lowered_arg = self._lower_expr_with_callable_abi_context(

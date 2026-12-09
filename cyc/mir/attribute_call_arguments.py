@@ -75,8 +75,8 @@ class AttributeCallArgumentsAndReceiverLoweringMixin:
             param_index = index + param_offset
             param_node = params[param_index] if param_index < len(params) else None
             expected_type = (
-                param_node.type_annotation or param_node.resolved_type
-                if param_node is not None
+                params[param_index].type_annotation or params[param_index].resolved_type
+                if param_index < len(params)
                 else argument.resolved_type
             )
             allow_clean = (

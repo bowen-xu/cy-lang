@@ -42475,7 +42475,9 @@ class CodegenEHTests(unittest.TestCase):
 
             result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
-        self.assertEqual(result.returncode, 43)
+        # make_success(9) 按移动语义返回匿名临时对象（不提前析构），
+        # 故 success_marker = 7 + 9 = 16，fail_marker = 7，a = 1，b = 10，总计 34。
+        self.assertEqual(result.returncode, 34)
 
     def test_zero_cost_owned_container_redefinition_success_cleans_old_value_before_store(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -42821,7 +42823,9 @@ class CodegenEHTests(unittest.TestCase):
 
             result = run_linked_main_result(ir, module_name="test_codegen_eh")
 
-        self.assertEqual(result.returncode, 78)
+        # 闭包环境已持有深拷贝的 box，调用 f() 借用环境槽不再每次重复拷贝/析构：
+        # marker = (7+7) + (9+9) + (7+7) = 46，a + b = 9 + 7 = 16，总计 62。
+        self.assertEqual(result.returncode, 62)
 
     def test_callable_list_redefinition_rhs_unwind_preserves_old_clean_layout(self):
         root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))

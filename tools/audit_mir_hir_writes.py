@@ -24,6 +24,10 @@ _ALLOWED_SYNTHETIC_WRITES: dict[tuple[str, str], frozenset[str]] = {
         "cyc/mir/exception_raise_object_construction.py",
         "_zero_cost_builtin_throw_helper_message",
     ): frozenset({"resolved_type"}),
+    (
+        "cyc/mir/call_ordered_args.py",
+        "_emit_raise_type_error",
+    ): frozenset({"resolved_type"}),
 }
 
 

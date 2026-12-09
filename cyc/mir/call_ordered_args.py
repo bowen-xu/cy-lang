@@ -150,8 +150,10 @@ def _lower_single_arg(
     if id(arg_expr) in lvalue_argument_ids:
         return host._lower_lvalue_addr(arg_expr)
     param_node = params[param_index] if 0 <= param_index < len(params) else None
-    if param_node is not None:
-        expected_type = param_node.type_annotation or param_node.resolved_type
+    if 0 <= param_index < len(params):
+        expected_type = (
+            params[param_index].type_annotation or params[param_index].resolved_type
+        )
     elif callee_param_types is not None and 0 <= param_index < len(callee_param_types):
         expected_type = callee_param_types[param_index]
     else:
@@ -225,16 +227,18 @@ def _emit_runtime_kw_param_lookup(
             rhs=MirOperand(kind="var", value=found_slot),
         )
     )
-    key_lit = HirLiteral(value=param.name, kind="str")
-    key_lit.resolved_type = _str_type()
-
     for temp_name, dict_var, dict_type, matched_slot in dict_states:
         if param.name not in compatible_map.get(temp_name, set()):
             continue
-        key_var, _ = host._lower_expr_with_callable_abi_context(
-            key_lit,
-            expected_type=_str_type(),
-            allow_clean_callable=False,
+        key_var = host._current_func.new_var(f"kw_key_{param.name}")
+        key_var.type = _str_type()
+        host._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.CALL,
+                dest=key_var,
+                lhs=MirOperand(kind="const", value="_str_literal"),
+                rhs=MirOperand(kind="const", value=[param.name.encode("utf-8")]),
+            )
         )
         has_key = host._current_func.new_var(f"kw_has_{param.name}")
         has_key.type = _bool_type()
@@ -510,11 +514,8 @@ def lower_ordered_call_arguments(
         param.name: param_offset + idx for idx, param in enumerate(callable_params)
     }
 
-    # 无 source_entries（如合成 HIR 调用或 HirNewExpr）且无运行时 **dict 解包时退回完成列表顺序。
-    if (
-        not isinstance(call_expr, HirCall)
-        or (not call_expr.source_entries and not call_expr.runtime_kw_unpack_dicts)
-    ):
+    # 无 source_entries（如合成 HIR 调用）且无运行时 **dict 解包时退回完成列表顺序。
+    if not call_expr.source_entries and not call_expr.runtime_kw_unpack_dicts:
         return [
             _lower_single_arg(
                 host,

@@ -346,9 +346,10 @@ class CallExpressionLoweringMixin(
                     param_node = (
                         callee_params[index] if index < len(callee_params) else None
                     )
-                    if param_node is not None:
+                    if index < len(callee_params):
                         expected_type = (
-                            param_node.type_annotation or param_node.resolved_type
+                            callee_params[index].type_annotation
+                            or callee_params[index].resolved_type
                         )
                     elif callee_param_types is not None and index < len(
                         callee_param_types

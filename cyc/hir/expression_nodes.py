@@ -544,6 +544,35 @@ class HirNewExpr(HirExpression):
     kw_unpack_args: list[HirExpression] = field(default_factory=list)
     placement: HirExpression | None = None
     resolved_ctor: HirNode | None = None
+    unpack_temporaries: list[HirNode] = field(
+        default_factory=list,
+        init=False,
+        repr=False,
+        compare=False,
+    )
+    runtime_kwarg_sources: list[HirExpression] = field(
+        default_factory=list,
+        init=False,
+        repr=False,
+        compare=False,
+    )
+    source_entries: list[HirCallSourceEntry] = field(
+        default_factory=list,
+        repr=False,
+        compare=False,
+    )
+    runtime_kw_unpack_dicts: list[tuple[HirNode, HirDictType]] = field(
+        default_factory=list,
+        init=False,
+        repr=False,
+        compare=False,
+    )
+    runtime_kw_unpack_compatible_params: dict[str, set[str]] = field(
+        default_factory=dict,
+        init=False,
+        repr=False,
+        compare=False,
+    )
     resolved_element_constructor: HirNode | None = field(
         default=None,
         init=False,

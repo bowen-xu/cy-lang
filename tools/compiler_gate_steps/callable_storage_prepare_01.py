@@ -146,8 +146,13 @@ def run(state: CompilerGateState) -> object:
         encoding="utf-8"
     )
     state.mir_functions_source = read_gate_source(COMPILER_GATE_ROOT, "cyc/mir/functions.py")
-    state.mir_constructors_source = (COMPILER_GATE_ROOT / "cyc/mir/constructors.py").read_text(
-        encoding="utf-8"
+    state.mir_constructors_source = "\n".join(
+        (
+            (COMPILER_GATE_ROOT / "cyc/mir/constructors.py").read_text(encoding="utf-8"),
+            (COMPILER_GATE_ROOT / "cyc/mir/call_ordered_args.py").read_text(
+                encoding="utf-8"
+            ),
+        )
     )
     state.mir_call_attr_source = read_gate_source(COMPILER_GATE_ROOT, "cyc/mir/call_attr.py")
     state.mir_attr_vref_source = (
