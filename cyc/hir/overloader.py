@@ -130,6 +130,27 @@ class HirScope:
         default_factory=dict,
     )
     outer_reads_before_local_write: set[str] = field(default_factory=set, repr=False)
+    is_lexical_subscope: bool = field(default=False, repr=False)
+
+    def binding_scope(self) -> HirScope:
+        """返回普通用户变量声明应归属的作用域（越过 except/match 局部绑定子作用域）。"""
+
+        scope: HirScope = self
+        while scope.is_lexical_subscope and scope.parent is not None:
+            scope = scope.parent
+        return scope
+
+    def lookup_in_function_scope(self, name: str) -> HirNode | None:
+        """沿当前局部绑定链向上查询至所属函数根作用域（不含外层函数或模块）。"""
+
+        scope: HirScope | None = self
+        while scope is not None:
+            if name in scope.symbols:
+                return scope.symbols[name]
+            if not scope.is_lexical_subscope:
+                return None
+            scope = scope.parent
+        return None
 
     def lookup(self, name: str) -> HirNode | None:
         """沿父作用域查询名称绑定。"""

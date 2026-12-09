@@ -36,22 +36,25 @@ class StatementScopeNameResolutionMixin(StatementNameResolutionMixinBase):
     @override
     def _resolve_for_stmt(self, stmt: HirFor) -> None:
         self._resolve_expr(stmt.iterable)
-        previous_scope = self._current_scope
-        loop_scope = HirScope(parent=previous_scope)
-        # 循环语句解析期间暂存 loop-local scope。
-        self._current_scope = loop_scope  # pyright: ignore[reportUnannotatedClassAttribute]
+        binding_scope = self._current_scope.binding_scope()
         target_declarations: list[HirVarDecl] = []
         for target in stmt.targets:
+            existing = self._current_scope.lookup_in_function_scope(target)
             target_declaration = HirVarDecl(name=target)
+            if isinstance(existing, HirVarDecl):
+                target_declaration.is_redefinition = True
+                target_declaration.redefined_target = existing
+            else:
+                if self._current_scope.lookup(target) is not None:
+                    self._check_implicit_local_write_after_outer_read(target)
+                binding_scope.define(target, target_declaration)
             target_declarations.append(target_declaration)
-            loop_scope.define(target, target_declaration)
         stmt.target_declarations = target_declarations
         stmt.primary_target_declaration = (
             target_declarations[0] if target_declarations else None
         )
         for index, child in enumerate(stmt.body):
             stmt.body[index] = self._resolve_stmt(child)
-        self._current_scope = previous_scope
 
     @override
     def _resolve_try_stmt(self, stmt: HirTry) -> None:
@@ -62,8 +65,9 @@ class StatementScopeNameResolutionMixin(StatementNameResolutionMixinBase):
         except_declarations: list[HirVarDecl | None] = []
         for exc_type, as_name, body in stmt.except_clauses:
             previous_scope = self._current_scope
-            except_scope = HirScope(parent=previous_scope)
-            self._current_scope = except_scope
+            # except 的 as 绑定属于子作用域，普通用户变量声明直接归属外层函数作用域。
+            except_scope = HirScope(parent=previous_scope, is_lexical_subscope=True)
+            self._current_scope = except_scope  # pyright: ignore[reportUnannotatedClassAttribute]  # 窄作用域解析宿主动态切换当前作用域
             except_declaration: HirVarDecl | None = None
             if as_name:
                 except_declaration = HirVarDecl(
@@ -83,6 +87,14 @@ class StatementScopeNameResolutionMixin(StatementNameResolutionMixinBase):
 
     def _prepare_try_joined_local_bindings(self, stmt: HirTry) -> None:
         if stmt.predeclared_variant_union_decls:
+            binding_scope = self._current_scope.binding_scope()
+            for joined_decl in stmt.predeclared_variant_union_decls:
+                self._resolve_type_exprs(joined_decl.type_annotation)
+                if (
+                    self._current_scope.lookup_in_function_scope(joined_decl.name)
+                    is None
+                ):
+                    binding_scope.define(joined_decl.name, joined_decl)
             return
         branch_bodies = [stmt.body]
         branch_bodies.extend(body for _exc_type, _as_name, body in stmt.except_clauses)
@@ -159,8 +171,9 @@ class StatementScopeNameResolutionMixin(StatementNameResolutionMixinBase):
 
     @override
     def _resolve_nonlocal_stmt(self, stmt: HirNonlocal) -> None:
+        binding_scope = self._current_scope.binding_scope()
         for name in stmt.names:
-            parent = cast(HirScope | None, cast(object, self._current_scope.parent))
+            parent = cast(HirScope | None, cast(object, binding_scope.parent))
             target = parent.lookup(name) if parent is not None else None
             if target:
                 is_current_function_local = (
@@ -173,7 +186,7 @@ class StatementScopeNameResolutionMixin(StatementNameResolutionMixinBase):
                     ).lookup_local(target.name)
                     is target
                 )
-                self._current_scope.define(name, target)
+                binding_scope.define(name, target)
                 if isinstance(target, HirVarDecl) and isinstance(
                     self._current_function,
                     HirFunction,
@@ -187,6 +200,7 @@ class StatementScopeNameResolutionMixin(StatementNameResolutionMixinBase):
 
     @override
     def _resolve_global_stmt(self, stmt: HirGlobal) -> None:
+        binding_scope = self._current_scope.binding_scope()
         for name in stmt.names:
             target = self._module_scope.lookup_local(name)
             if target is None:
@@ -195,12 +209,12 @@ class StatementScopeNameResolutionMixin(StatementNameResolutionMixinBase):
                 )
             if not isinstance(target, HirVarDecl):
                 raise self._name_error(f"global {name} does not name a module variable")
-            self._current_scope.define(name, target)
+            binding_scope.define(name, target)
 
     @override
     def _resolve_local_function_stmt(self, stmt: HirFunction) -> None:
         self._validate_non_module_function(stmt, context="local function")
         source_name = stmt.source_name or stmt.name
         stmt.is_local_function = True
-        self._current_scope.define(source_name, stmt)
+        self._current_scope.binding_scope().define(source_name, stmt)
         self._resolve_function_body(stmt)

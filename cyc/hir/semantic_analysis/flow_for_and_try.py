@@ -9,6 +9,7 @@ from cyc.exceptions import BUILTIN_EXCEPTIONS
 from cyc.features.exceptions import exception_record_value_type
 from cyc.hir.semantic_analysis.flow_contract import FlowState
 from cyc.hir.statement_nodes import HirFor, HirTry, HirVarDecl
+from cyc.hir.type_identity import semantic_types_equal
 from cyc.hir.type_nodes import HirRefType, HirType, HirUnresolvedType
 
 if TYPE_CHECKING:
@@ -35,7 +36,16 @@ class ForTryFlowInferenceMixin(_FlowInferenceMixinBase, ABC):
     ) -> None:
         incoming = self._flow_snapshot()
         self._infer_for_stmt(stmt)
-        self._flow_restore(incoming)
+        # 函数作用域下 for 目标可能覆盖外层同名变量，退出后需撤销其析构本地构造/self-ref 特权。
+        target_names = set(stmt.targets)
+        self._flow_restore(
+            FlowState(
+                set(incoming.assigned),
+                set(incoming.deleted_refs),
+                incoming.local_constructor_receivers - target_names,
+                incoming.self_ref_receivers - target_names,
+            )
+        )
 
     @override
     def _infer_try_stmt(
@@ -44,8 +54,24 @@ class ForTryFlowInferenceMixin(_FlowInferenceMixinBase, ABC):
     ) -> None:
         incoming = self._flow_snapshot()
         self._infer_predeclared_variant_unions(stmt)
+        unannotated_joined = [
+            decl
+            for decl in self._predeclared_variant_union_decls(stmt)
+            if decl.type_annotation is None and decl.resolved_type is None
+        ]
+        joined_branch_types: dict[int, list[HirType]] = {
+            id(decl): [] for decl in unannotated_joined
+        }
 
-        body_state = self._infer_flow_body(stmt.body)
+        for decl in unannotated_joined:
+            decl.resolved_type = None
+        try:
+            body_state = self._infer_flow_body(stmt.body)
+        finally:
+            for decl in unannotated_joined:
+                if decl.resolved_type is not None:
+                    joined_branch_types[id(decl)].append(decl.resolved_type)
+                    decl.resolved_type = None
         all_branch_states = [body_state]
         fallthrough_states = (
             [body_state] if self._block_can_fallthrough(stmt.body) else []
@@ -64,12 +90,18 @@ class ForTryFlowInferenceMixin(_FlowInferenceMixinBase, ABC):
                         exc_type, except_decl
                     )
                 self._assigned.add(as_name)
+            for decl in unannotated_joined:
+                decl.resolved_type = None
             # 流程宿主在进入 except 分支时更新嵌套深度。
             self._except_depth += 1  # pyright: ignore[reportUnannotatedClassAttribute]
             try:
                 except_state = self._infer_flow_body(body)
             finally:
                 self._except_depth -= 1
+                for decl in unannotated_joined:
+                    if decl.resolved_type is not None:
+                        joined_branch_types[id(decl)].append(decl.resolved_type)
+                        decl.resolved_type = None
             if as_name and as_name not in incoming.assigned:
                 except_state.assigned.discard(as_name)
                 except_state.local_constructor_receivers.discard(as_name)
@@ -77,6 +109,18 @@ class ForTryFlowInferenceMixin(_FlowInferenceMixinBase, ABC):
             all_branch_states.append(except_state)
             if self._block_can_fallthrough(body):
                 fallthrough_states.append(except_state)
+
+        # 仅当 try 与各 except 分支推导为同一规范类型时才定型无标注合流声明，否则留给 TypeFlow 桥接处理。
+        for decl in unannotated_joined:
+            branch_types = joined_branch_types[id(decl)]
+            if not branch_types:
+                continue
+            first_type = self._resolve_type(branch_types[0])
+            if all(
+                semantic_types_equal(first_type, self._resolve_type(branch_type))
+                for branch_type in branch_types[1:]
+            ):
+                decl.resolved_type = first_type
 
         all_branch_state = self._flow_intersection(all_branch_states)
         if fallthrough_states:

@@ -124,6 +124,9 @@ class VariableInferenceMixin(_VariableInferenceHostBase):
             self._resolve_class_assign_initializer(decl)
         elif initializer.resolved_type is not None:
             decl.resolved_type = initializer.resolved_type
+            if isinstance(target, HirVarDecl) and target.resolved_type is None:
+                target.resolved_type = initializer.resolved_type
+                self._resolve_class_assign_initializer(decl)
         self._assigned.add(decl.name)
         self._mark_ref_reassigned(decl.name)
         self._mark_destructor_local_constructor_receiver(decl)
@@ -133,12 +136,15 @@ class VariableInferenceMixin(_VariableInferenceHostBase):
     def _invalidate_match_narrowing_for_var_redefinition(
         self, decl: HirVarDecl
     ) -> None:
+        key = f"name:{decl.name}"
+        if not any(key in frame for frame in self._match_narrowing_stack):
+            return
         target = decl.redefined_target
         if not isinstance(target, HirVarDecl) or target.resolved_type is None:
             return
         target_type = cast(HirType | None, self._resolve_type(target.resolved_type))
         if target_type is not None:
-            self._match_narrowing_stack.append({f"name:{decl.name}": target_type})
+            self._match_narrowing_stack.append({key: target_type})
 
     def _infer_initialized_var_decl(self, decl: HirVarDecl) -> None:
         initializer = decl.initializer

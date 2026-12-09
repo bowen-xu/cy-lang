@@ -23,6 +23,8 @@ from cyc.hir.nodes import (
     HirIsinstance,
     HirKwStarArg,
     HirListLiteral,
+    HirMatch,
+    HirMatchCase,
     HirNameRef,
     HirNewExpr,
     HirNode,
@@ -224,12 +226,38 @@ class ReadWriteNameResolutionMixin(_FlowNameResolutionMixinBase, ABC):
             for stmt in node.body:
                 self._collect_implicit_local_writes(stmt, writes)
             return
+        if isinstance(node, HirFor):
+            for target_name in node.targets:
+                if self._is_outer_binding_name(target_name):
+                    writes.add(target_name)
+            for stmt in node.body:
+                self._collect_implicit_local_writes(stmt, writes)
+            return
+        if isinstance(node, HirMatch):
+            for case in node.cases:
+                case_locals: set[str] = set()
+                pending_cases: list[HirMatchCase] = [case]
+                while pending_cases:
+                    current_case = pending_cases.pop()
+                    if current_case.bind_name:
+                        case_locals.add(current_case.bind_name)
+                    pending_cases.extend(current_case.pattern_elements)
+                    pending_cases.extend(current_case.pattern_fields)
+                case_writes: set[str] = set()
+                for stmt in case.body:
+                    self._collect_implicit_local_writes(stmt, case_writes)
+                writes.update(case_writes - case_locals)
+            return
         if isinstance(node, HirTry):
             for stmt in node.body:
                 self._collect_implicit_local_writes(stmt, writes)
-            for _exc_type, _as_name, body in node.except_clauses:
+            for _exc_type, as_name, body in node.except_clauses:
+                clause_writes: set[str] = set()
                 for stmt in body:
-                    self._collect_implicit_local_writes(stmt, writes)
+                    self._collect_implicit_local_writes(stmt, clause_writes)
+                if as_name:
+                    clause_writes.discard(as_name)
+                writes.update(clause_writes)
             for stmt in node.finally_body:
                 self._collect_implicit_local_writes(stmt, writes)
 
@@ -253,6 +281,6 @@ class ReadWriteNameResolutionMixin(_FlowNameResolutionMixinBase, ABC):
         name: str,
     ) -> bool:
         return (
-            self._current_scope.lookup_local(name) is None
+            self._current_scope.lookup_in_function_scope(name) is None
             and self._current_scope.lookup(name) is not None
         )

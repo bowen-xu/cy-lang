@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, cast, override
 from cyc.hir.nodes import (
     HirArrayType,
     HirCall,
+    HirCrefType,
     HirDictType,
     HirDictViewTypeMetadata,
     HirExpression,
@@ -44,6 +45,7 @@ class LoopInferenceMixin(_LoopInferenceHostBase):
         self._infer_expr(stmt.iterable)
         target_decls = self._loop_target_decls(stmt)
         self._infer_for_iterable_targets(stmt, target_decls)
+        self._check_for_target_redefinitions(target_decls)
 
         for target in stmt.targets:
             self._assigned.add(target)
@@ -226,6 +228,34 @@ class LoopInferenceMixin(_LoopInferenceHostBase):
             return stmt.target_declarations
         target = stmt.primary_target_declaration
         return [target] if target is not None else []
+
+    def _check_for_target_redefinitions(self, target_decls: list[HirVarDecl]) -> None:
+        """校验函数作用域下 for 目标覆盖已有变量时的只读与类型相容性。"""
+
+        for target_decl in target_decls:
+            if not target_decl.is_redefinition:
+                continue
+            redefined = target_decl.redefined_target
+            if not isinstance(redefined, HirVarDecl):
+                continue
+            if redefined.is_const:
+                raise self._type_error_cls(
+                    f"Cannot reassign const variable {target_decl.name}"
+                )
+            if redefined.resolved_type is not None:
+                if isinstance(
+                    self._resolve_type(redefined.resolved_type), HirCrefType
+                ):
+                    raise self._type_error_cls(
+                        f"Cannot reassign cref variable {target_decl.name}"
+                    )
+                if target_decl.resolved_type is not None:
+                    self._check_assignable(
+                        redefined.resolved_type, target_decl.resolved_type
+                    )
+                    target_decl.resolved_type = redefined.resolved_type
+            elif target_decl.resolved_type is not None:
+                redefined.resolved_type = target_decl.resolved_type
 
     def _infer_range_for(
         self,

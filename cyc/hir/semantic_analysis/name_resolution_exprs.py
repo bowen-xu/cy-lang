@@ -79,12 +79,12 @@ class ExpressionNameResolutionMixin(_ExpressionNameResolutionHostBase):
             "SemanticScopeView[HirNode, HirNode]", cast(object, self._current_scope)
         )
         if isinstance(target, HirNameRef):
-            resolved = self._current_scope.lookup_local(target.name)
+            resolved = self._current_scope.lookup_in_function_scope(target.name)
             if resolved is None:
                 self._check_implicit_local_write_after_outer_read(target.name)
                 resolved = HirVarDecl(name=target.name)
                 resolved.is_implicit_assignment_helper = True
-                self._current_scope.define(target.name, resolved)
+                self._current_scope.binding_scope().define(target.name, resolved)
             target.resolved_def = resolved
             return
         if isinstance(target, HirTupleLiteral):

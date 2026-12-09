@@ -33,6 +33,7 @@ from cyc.hir.nodes import (
     HirVrefType,
 )
 from cyc.hir.semantic_analysis.flow_contract import FlowState
+from cyc.hir.type_identity import semantic_types_equal
 
 if TYPE_CHECKING:
     from cyc.hir.semantic_analysis.match_flow_host import MatchFlowInferenceHost
@@ -52,6 +53,10 @@ class MatchFlowInferenceMixin(_MatchFlowInferenceMixinBase, ABC):
 
     def _infer_match_stmt(self, stmt: HirMatch) -> None:
         self._infer_predeclared_variant_unions(stmt)
+        unannotated_joined = self._unannotated_joined_decls(stmt)
+        joined_branch_types: dict[int, list[HirType]] = {
+            id(decl): [] for decl in unannotated_joined
+        }
         self._infer_expr(stmt.subject)
         stmt.subject_type = stmt.subject.resolved_type
         incoming = self._flow_snapshot()
@@ -81,10 +86,25 @@ class MatchFlowInferenceMixin(_MatchFlowInferenceMixinBase, ABC):
                 continue
             narrowing_len = len(self._match_narrowing_stack)
             self._push_match_case_narrowing(stmt, case)
+            for decl in unannotated_joined:
+                decl.resolved_type = None
             try:
                 branch_state = self._infer_flow_body(case.body)
             finally:
-                del self._match_narrowing_stack[:narrowing_len]
+                del self._match_narrowing_stack[narrowing_len:]
+                for decl in unannotated_joined:
+                    if decl.resolved_type is not None:
+                        joined_branch_types[id(decl)].append(decl.resolved_type)
+                        decl.resolved_type = None
+            # match 模式绑定仅限于当前 case，不向 match 之后的确定赋值集合泄漏。
+            case_local_names = set(case_bind_names)
+            if isinstance(narrowed_subject, HirVarDecl):
+                case_local_names.add(narrowed_subject.name)
+            for local_name in case_local_names:
+                if local_name not in incoming.assigned:
+                    branch_state.assigned.discard(local_name)
+                    branch_state.local_constructor_receivers.discard(local_name)
+                    branch_state.self_ref_receivers.discard(local_name)
             if (
                 match_case_guard_value(case) is not False
                 and self._block_can_fallthrough(case.body)
@@ -97,6 +117,10 @@ class MatchFlowInferenceMixin(_MatchFlowInferenceMixinBase, ABC):
                 has_wildcard = True
                 break
 
+        self._finalize_unannotated_joined_locals(
+            unannotated_joined, joined_branch_types
+        )
+
         if not has_wildcard:
             fallthrough_states.append(incoming.clone())
 
@@ -104,6 +128,34 @@ class MatchFlowInferenceMixin(_MatchFlowInferenceMixinBase, ABC):
             self._flow_restore(self._flow_intersection(fallthrough_states))
         else:
             self._flow_restore(incoming)
+
+    def _unannotated_joined_decls(self, stmt: HirMatch) -> list[HirVarDecl]:
+        decls: list[HirVarDecl] = []
+        seen: set[int] = set()
+        for decl in stmt.predeclared_variant_union_decls:
+            if id(decl) in seen:
+                continue
+            seen.add(id(decl))
+            if decl.type_annotation is None and decl.resolved_type is None:
+                decls.append(decl)
+        return decls
+
+    def _finalize_unannotated_joined_locals(
+        self,
+        decls: list[HirVarDecl],
+        joined_branch_types: dict[int, list[HirType]],
+    ) -> None:
+        # 仅当各写入分支推导为同一规范类型时才定型无标注合流声明，否则留给 TypeFlow 桥接处理。
+        for decl in decls:
+            branch_types = joined_branch_types[id(decl)]
+            if not branch_types:
+                continue
+            first_type = self._resolve_type(branch_types[0])
+            if all(
+                semantic_types_equal(first_type, self._resolve_type(branch_type))
+                for branch_type in branch_types[1:]
+            ):
+                decl.resolved_type = first_type
 
     @override
     def _match_case_is_statically_unreachable(

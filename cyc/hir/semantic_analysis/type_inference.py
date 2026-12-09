@@ -1039,6 +1039,13 @@ class TypeInferrer(
 
         return self._type_check_analyzer.resolve_type(typ)
 
+    def loop_inference_check_assignable(
+        self, declared: HirType, inferred: HirType
+    ) -> None:
+        """为 loop inference 校验 for 目标重定义已有变量时的类型可赋值性。"""
+
+        self._check_assignable(declared, inferred)
+
     def _infer_for_stmt(self, stmt: HirFor) -> None:
         """兼容入口：委托 loop inference analyzer。"""
 

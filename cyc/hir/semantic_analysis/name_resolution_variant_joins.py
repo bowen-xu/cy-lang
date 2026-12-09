@@ -56,7 +56,7 @@ class VariantJoinNameResolutionMixin(StatementNameResolutionMixinBase):
         branches: list[dict[str, list[HirVarDecl]]],
     ) -> None:
         name = next(iter(branches[0]))
-        existing = self._current_scope.lookup(name)
+        existing = self._current_scope.lookup_in_function_scope(name)
         if existing is not None:
             return
         annotation = None
@@ -76,7 +76,7 @@ class VariantJoinNameResolutionMixin(StatementNameResolutionMixinBase):
             name=name,
             type_annotation=annotation,
         )
-        self._current_scope.define(name, union_decl)
+        self._current_scope.binding_scope().define(name, union_decl)
         stmt.predeclared_variant_union_decls = [union_decl]
         for writes in branches:
             for decl in writes[name]:

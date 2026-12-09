@@ -41,7 +41,8 @@ class MatchBindingNameResolutionMixin(StatementNameResolutionMixinBase):
         self._prepare_match_joined_local_bindings(stmt)
         for case in stmt.cases:
             previous_scope = self._current_scope
-            case_scope = HirScope(parent=previous_scope)
+            # match 模式绑定属于 case 局部子作用域，普通用户变量声明直接归属外层函数作用域。
+            case_scope = HirScope(parent=previous_scope, is_lexical_subscope=True)
             # match case 解析期间暂存 case-local scope。
             self._current_scope = case_scope  # pyright: ignore[reportUnannotatedClassAttribute]
             self._define_match_case_subject_narrowing(stmt, case)
@@ -61,6 +62,14 @@ class MatchBindingNameResolutionMixin(StatementNameResolutionMixinBase):
 
     def _prepare_match_joined_local_bindings(self, stmt: HirMatch) -> None:
         if stmt.predeclared_variant_union_decls:
+            binding_scope = self._current_scope.binding_scope()
+            for joined_decl in stmt.predeclared_variant_union_decls:
+                self._resolve_type_exprs(joined_decl.type_annotation)
+                if (
+                    self._current_scope.lookup_in_function_scope(joined_decl.name)
+                    is None
+                ):
+                    binding_scope.define(joined_decl.name, joined_decl)
             return
         branches = self._match_joined_local_branches(stmt)
         if not branches:
@@ -74,10 +83,10 @@ class MatchBindingNameResolutionMixin(StatementNameResolutionMixinBase):
         branches: list[dict[str, list[HirVarDecl]]],
     ) -> None:
         name = next(iter(branches[0]))
-        if self._current_scope.lookup(name) is not None:
+        if self._current_scope.lookup_in_function_scope(name) is not None:
             return
         joined_decl = HirVarDecl(name=name)
-        self._current_scope.define(name, joined_decl)
+        self._current_scope.binding_scope().define(name, joined_decl)
         stmt.predeclared_variant_union_decls = [joined_decl]
         for writes in branches:
             for decl in writes[name]:

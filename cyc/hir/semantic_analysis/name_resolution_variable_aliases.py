@@ -24,27 +24,31 @@ class VariableAliasNameResolutionMixin(BodyNameResolutionMixinBase):
     @override
     def _resolve_var_decl(self, declaration: HirVarDecl) -> None:
         self._resolve_type_exprs(declaration.type_annotation)
+        binding_scope = self._current_scope.binding_scope()
         existing = self._current_scope.lookup(declaration.name)
+        existing_in_function = self._current_scope.lookup_in_function_scope(
+            declaration.name
+        )
         resolved_initializer = False
         if (
             existing is not None
             and existing is not declaration
             and not isinstance(existing, HirVarDecl)
         ):
-            if self._current_scope.lookup_local(declaration.name) is None:
+            if existing_in_function is None:
                 self._check_implicit_local_write_after_outer_read(declaration.name)
             if declaration.initializer is not None:
                 # 新变量遮蔽旧声明之前，初始化表达式仍能读取原绑定。
                 self._resolve_expr(declaration.initializer)
                 resolved_initializer = True
-            self._current_scope.define(declaration.name, declaration)
+            binding_scope.define(declaration.name, declaration)
         elif isinstance(existing, HirVarDecl) and existing is not declaration:
-            if self._current_scope.lookup_local(declaration.name) is None:
+            if existing_in_function is None:
                 self._check_implicit_local_write_after_outer_read(declaration.name)
             declaration.is_redefinition = True
             declaration.redefined_target = existing
         else:
-            self._current_scope.define(declaration.name, declaration)
+            binding_scope.define(declaration.name, declaration)
         if declaration.initializer is not None:
             if not resolved_initializer:
                 self._resolve_expr(declaration.initializer)

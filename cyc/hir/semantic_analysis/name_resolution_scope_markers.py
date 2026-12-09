@@ -47,14 +47,14 @@ class ScopeMarkerNameResolutionMixin(_FlowNameResolutionMixinBase, ABC):
     ) -> None:
         if not self._is_outer_binding_name(name):
             return
-        self._current_scope.outer_reads_before_local_write.add(name)
+        self._current_scope.binding_scope().outer_reads_before_local_write.add(name)
 
     @override
     def _check_implicit_local_write_after_outer_read(
         self: FlowNameResolutionContext,
         name: str,
     ) -> None:
-        if name not in self._current_scope.outer_reads_before_local_write:
+        if name not in self._current_scope.binding_scope().outer_reads_before_local_write:
             return
         raise self._name_error(
             f"ambiguous name {name}: read from an outer binding before creating a local binding"
@@ -62,15 +62,16 @@ class ScopeMarkerNameResolutionMixin(_FlowNameResolutionMixinBase, ABC):
 
     @override
     def _outer_read_marker(self: FlowNameResolutionContext) -> set[str]:
-        return set(self._current_scope.outer_reads_before_local_write)
+        return set(self._current_scope.binding_scope().outer_reads_before_local_write)
 
     @override
     def _set_outer_read_marker(
         self: FlowNameResolutionContext,
         reads: set[str],
     ) -> None:
-        self._current_scope.outer_reads_before_local_write.clear()
-        self._current_scope.outer_reads_before_local_write.update(reads)
+        marker = self._current_scope.binding_scope().outer_reads_before_local_write
+        marker.clear()
+        marker.update(reads)
 
     @override
     def _merge_outer_read_marker(

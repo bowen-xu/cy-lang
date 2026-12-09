@@ -114,6 +114,12 @@ class LoopInferenceHost(Protocol):
         """解析 loop iterable 类型。"""
         ...
 
+    def loop_inference_check_assignable(
+        self, declared: HirType, inferred: HirType
+    ) -> None:
+        """校验 loop target 重定义既有变量时的类型可赋值性。"""
+        ...
+
 
 class LoopInferenceAnalyzer(LoopInferenceMixin):
     """拥有 for target、iterable family 与 lowering metadata 推断的职责闭包。"""
@@ -175,6 +181,10 @@ class LoopInferenceAnalyzer(LoopInferenceMixin):
     @override
     def _resolve_type(self, typ: HirType | None) -> HirType | None:
         return self._host.loop_inference_resolve_type(typ)
+
+    @override
+    def _check_assignable(self, declared: HirType, inferred: HirType) -> None:
+        self._host.loop_inference_check_assignable(declared, inferred)
 
     @override
     def _coerce_cref_rvalue(
