@@ -2241,18 +2241,28 @@ class CallableStorageAbiTests(unittest.TestCase):
                 instr.dest.callable_storage_abi.describe(),
                 "tuple(tuple(callable(clean)))",
             )
-        iterator_cleanup = next(
-            instr
-            for block in handle.blocks.values()
-            for instr in block.instructions
-            if instr.opcode == Opcode.ITERATOR_FREE
+        iterator_cleanup_metadata = next(
+            (
+                instr.rhs.value
+                for block in handle.blocks.values()
+                for instr in block.instructions
+                if instr.opcode == Opcode.ITERATOR_FREE
+            ),
+            None,
         )
+        if iterator_cleanup_metadata is None:
+            iterator_cleanup_metadata = next(
+                block.terminator.payload.callable_metadata
+                for block in handle.blocks.values()
+                if isinstance(block.terminator, MirContainerFreeInvokeTerminator)
+                and block.terminator.slot.name == "%it_addr"
+            )
         self.assertEqual(
-            iterator_cleanup.rhs.value["callable_storage_abi"].describe(),
+            iterator_cleanup_metadata["callable_storage_abi"].describe(),
             "dict_value(tuple(tuple(callable(clean))))",
         )
         self.assertEqual(
-            iterator_cleanup.rhs.value["value_tuple_elem_tuple_elem_callable_abis"],
+            iterator_cleanup_metadata["value_tuple_elem_tuple_elem_callable_abis"],
             (("clean",),),
         )
 
@@ -2319,18 +2329,28 @@ class CallableStorageAbiTests(unittest.TestCase):
             value_load.dest.callable_storage_abi.describe(),
             "tuple(tuple(callable(clean)))",
         )
-        iterator_cleanup = next(
-            instr
-            for block in handle.blocks.values()
-            for instr in block.instructions
-            if instr.opcode == Opcode.ITERATOR_FREE
+        iterator_cleanup_metadata = next(
+            (
+                instr.rhs.value
+                for block in handle.blocks.values()
+                for instr in block.instructions
+                if instr.opcode == Opcode.ITERATOR_FREE
+            ),
+            None,
         )
+        if iterator_cleanup_metadata is None:
+            iterator_cleanup_metadata = next(
+                block.terminator.payload.callable_metadata
+                for block in handle.blocks.values()
+                if isinstance(block.terminator, MirContainerFreeInvokeTerminator)
+                and block.terminator.slot.name == "%it_addr"
+            )
         self.assertEqual(
-            iterator_cleanup.rhs.value["callable_storage_abi"].describe(),
+            iterator_cleanup_metadata["callable_storage_abi"].describe(),
             "list(tuple(tuple(callable(clean))))",
         )
         self.assertEqual(
-            iterator_cleanup.rhs.value["elem_tuple_elem_tuple_elem_callable_abis"],
+            iterator_cleanup_metadata["elem_tuple_elem_tuple_elem_callable_abis"],
             (("clean",),),
         )
 
@@ -4974,7 +4994,9 @@ class CallableStorageAbiTests(unittest.TestCase):
 
         self.assertIsNotNone(dtor)
         self.assertIn("tuple(callable(clean))", seen_cleanup_abis)
-        self.assertEqual(str(dtor).count('invoke void @"__cy_tuple_dtor_'), 2)
+        dtor_ir = str(dtor)
+        self.assertEqual(dtor_ir.count('invoke void @"__cy_tuple_dtor_'), 3)
+        self.assertEqual(dtor_ir.count('_active_unwind"('), 1)
 
     def test_codegen_cleanup_wrapper_key_prefers_recursive_storage_metadata(self):
         tuple_type = HirTupleType(elements=[CALLABLE_INT])

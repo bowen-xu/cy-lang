@@ -311,7 +311,7 @@ class RefUrefIntegrationTests(unittest.TestCase):
 
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "ref_dict_value"), 15)
-        self.assertIn('call i8* @"cy_dict_get_ref"', ir)
+        self.assertRegex(ir, r'(?:call|invoke) i8\* @"cy_dict_get_ref"')
 
     def test_uref_cannot_implicitly_restore_ref_type(self):
         with self.assertRaises(ModuleLoadError):

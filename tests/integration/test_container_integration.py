@@ -738,19 +738,23 @@ class ContainerIntegrationTests(unittest.TestCase):
             def make_values() -> dict[int64, Box]:
                 return {1: Box(5), 2: Box(6)}
 
-            def main() -> int64:
+            def exercise() -> int64:
                 total = 0
                 if True:
                     view = make_values().values()
                     for value in view:
                         total = total + value.value
+                return total
+
+            def main() -> int64:
+                total = exercise()
                 return destroyed * 100 + total
         """)
 
-        main_ir = self.function_ir_from(ir, "main")
-        self.assertIn("dict_view_free", main_ir)
-        self.assertRegex(main_ir, r'(?:call|invoke) void @"?Box____del__"?')
-        self.assert_ir_calls(main_ir, "cy_dict_free", "void")
+        exercise_ir = self.function_ir_from(ir, "exercise")
+        self.assertIn("dict_view_free", exercise_ir)
+        self.assertRegex(exercise_ir, r'(?:call|invoke) void @"?Box____del__"?')
+        self.assert_ir_calls(exercise_ir, "cy_dict_free", "void")
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "dict_values_view_class_temp_cleanup"), 2211)
 
@@ -775,19 +779,23 @@ class ContainerIntegrationTests(unittest.TestCase):
             def make_values() -> dict[Key, int64]:
                 return {Key(5): 10, Key(6): 20}
 
-            def main() -> int64:
+            def exercise() -> int64:
                 total = 0
                 if True:
                     view = make_values().values()
                     for value in view:
                         total = total + value
+                return total
+
+            def main() -> int64:
+                total = exercise()
                 return destroyed * 100 + total
         """)
 
-        main_ir = self.function_ir_from(ir, "main")
-        self.assertIn("dict_view_free", main_ir)
+        exercise_ir = self.function_ir_from(ir, "exercise")
+        self.assertIn("dict_view_free", exercise_ir)
         self.assertIn("__cy_dtor_Key", ir)
-        self.assert_ir_calls(main_ir, "cy_dict_free", "void")
+        self.assert_ir_calls(exercise_ir, "cy_dict_free", "void")
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "dict_values_view_class_key_temp_cleanup"), 2230)
 
@@ -1019,19 +1027,23 @@ class ContainerIntegrationTests(unittest.TestCase):
             def make_values() -> dict[int64, Box]:
                 return {1: Box(5), 2: Box(6)}
 
-            def main() -> int64:
+            def exercise() -> int64:
                 total = 0
                 if True:
                     view = make_values().items()
                     for key, value in view:
                         total = total + key + value.value
+                return total
+
+            def main() -> int64:
+                total = exercise()
                 return destroyed * 100 + total
         """)
 
-        main_ir = self.function_ir_from(ir, "main")
-        self.assertIn("dict_view_free", main_ir)
-        self.assertRegex(main_ir, r'(?:call|invoke) void @"?Box____del__"?')
-        self.assert_ir_calls(main_ir, "cy_dict_free", "void")
+        exercise_ir = self.function_ir_from(ir, "exercise")
+        self.assertIn("dict_view_free", exercise_ir)
+        self.assertRegex(exercise_ir, r'(?:call|invoke) void @"?Box____del__"?')
+        self.assert_ir_calls(exercise_ir, "cy_dict_free", "void")
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "dict_items_view_class_temp_cleanup"), 2214)
 
@@ -1087,19 +1099,23 @@ class ContainerIntegrationTests(unittest.TestCase):
             def make_values() -> dict[int64, Box]:
                 return {1: Box(5), 2: Box(6)}
 
-            def main() -> int64:
+            def exercise() -> int64:
                 total = 0
                 if True:
                     it = iter(make_values().values())
                     for value in it:
                         total = total + value.value
+                return total
+
+            def main() -> int64:
+                total = exercise()
                 return destroyed * 100 + total
         """)
 
-        main_ir = self.function_ir_from(ir, "main")
-        self.assertIn("iterator_free", main_ir)
-        self.assertRegex(main_ir, r'(?:call|invoke) void @"?Box____del__"?')
-        self.assert_ir_calls(main_ir, "cy_dict_free", "void")
+        exercise_ir = self.function_ir_from(ir, "exercise")
+        self.assertIn("iterator_free", exercise_ir)
+        self.assertRegex(exercise_ir, r'(?:call|invoke) void @"?Box____del__"?')
+        self.assert_ir_calls(exercise_ir, "cy_dict_free", "void")
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "dict_values_iterator_class_temp_cleanup"), 2211)
 
@@ -1124,19 +1140,23 @@ class ContainerIntegrationTests(unittest.TestCase):
             def make_values() -> dict[Key, int64]:
                 return {Key(5): 10, Key(6): 20}
 
-            def main() -> int64:
+            def exercise() -> int64:
                 total = 0
                 if True:
                     it = iter(make_values().values())
                     for value in it:
                         total = total + value
+                return total
+
+            def main() -> int64:
+                total = exercise()
                 return destroyed * 100 + total
         """)
 
-        main_ir = self.function_ir_from(ir, "main")
-        self.assertIn("iterator_free", main_ir)
+        exercise_ir = self.function_ir_from(ir, "exercise")
+        self.assertIn("iterator_free", exercise_ir)
         self.assertIn("__cy_dtor_Key", ir)
-        self.assert_ir_calls(main_ir, "cy_dict_free", "void")
+        self.assert_ir_calls(exercise_ir, "cy_dict_free", "void")
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "dict_values_iterator_class_key_temp_cleanup"), 2230)
 
@@ -1224,19 +1244,23 @@ class ContainerIntegrationTests(unittest.TestCase):
             def make_values() -> dict[int64, Box]:
                 return {1: Box(5), 2: Box(6)}
 
-            def main() -> int64:
+            def exercise() -> int64:
                 total = 0
                 if True:
                     it = iter(make_values().items())
                     for key, value in it:
                         total = total + key + value.value
+                return total
+
+            def main() -> int64:
+                total = exercise()
                 return destroyed * 100 + total
         """)
 
-        main_ir = self.function_ir_from(ir, "main")
-        self.assertIn("iterator_free", main_ir)
-        self.assertRegex(main_ir, r'(?:call|invoke) void @"?Box____del__"?')
-        self.assert_ir_calls(main_ir, "cy_dict_free", "void")
+        exercise_ir = self.function_ir_from(ir, "exercise")
+        self.assertIn("iterator_free", exercise_ir)
+        self.assertRegex(exercise_ir, r'(?:call|invoke) void @"?Box____del__"?')
+        self.assert_ir_calls(exercise_ir, "cy_dict_free", "void")
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "dict_items_iterator_class_temp_cleanup"), 2214)
 
@@ -1598,12 +1622,16 @@ class ContainerIntegrationTests(unittest.TestCase):
             def make_values() -> set[Box]:
                 return {Box(1), Box(2)}
 
-            def main() -> int64:
+            def exercise() -> int64:
                 total = 0
                 if True:
                     it = iter(make_values())
                     for item in it:
                         total = total + item.value
+                return total
+
+            def main() -> int64:
+                total = exercise()
                 return total * 10 + destroyed
         """)
 
@@ -1912,7 +1940,7 @@ class ContainerIntegrationTests(unittest.TestCase):
                     global destroyed
                     destroyed = destroyed + self.value
 
-            def main() -> int64:
+            def exercise() -> int64:
                 before_free = 0
                 if True:
                     values: set[Box] = {Box(1), Box(1), Box(2)}
@@ -1920,6 +1948,10 @@ class ContainerIntegrationTests(unittest.TestCase):
                     removed = values.remove(Box(1))
                     if removed:
                         before_free = destroyed * 10 + len(values)
+                return before_free
+
+            def main() -> int64:
+                before_free = exercise()
                 return before_free * 100 + destroyed
         """)
 
@@ -1947,13 +1979,17 @@ class ContainerIntegrationTests(unittest.TestCase):
                     global destroyed
                     destroyed = destroyed + self.value
 
-            def main() -> int64:
+            def exercise() -> int64:
                 before_free = 0
                 if True:
                     values: dict[Key, int64] = {Key(1): 10, Key(1): 20, Key(2): 30}
                     removed = values.remove(Key(1))
                     if removed:
                         before_free = destroyed * 10 + len(values)
+                return before_free
+
+            def main() -> int64:
+                before_free = exercise()
                 return before_free * 100 + destroyed
         """)
 
