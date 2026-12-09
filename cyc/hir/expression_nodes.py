@@ -12,6 +12,7 @@ from cyc.hir.metadata import (
 )
 from cyc.hir.scope_contract import SemanticScopeView
 from cyc.hir.type_nodes import (
+    HirDictType,
     HirNode,
     HirType,
     HirVariantType,
@@ -22,6 +23,7 @@ __all__: list[str] = [
     "HirAttr",
     "HirBinOp",
     "HirCall",
+    "HirCallSourceEntry",
     "HirCrefExpr",
     "HirCrefLoadExpr",
     "HirDictLiteral",
@@ -122,6 +124,16 @@ class HirArrayConsExpr(HirExpression):
 
 
 @dataclass
+class HirCallSourceEntry:
+    """记录调用点源码序中的单个显式实参或解包来源。"""
+
+    kind: Literal["pos", "star", "kw", "kwstar", "effect_only"]
+    expr: HirExpression
+    keyword: str | None = None
+    unpack_temp: HirNode | None = None
+
+
+@dataclass
 class HirGenericClassConsExpr(HirExpression):
     """Explicit generic class construction: Class[T, ...](args...)."""
 
@@ -131,6 +143,11 @@ class HirGenericClassConsExpr(HirExpression):
     kwargs: dict[str, HirExpression] = field(default_factory=dict)
     kw_unpack_args: list[HirKwStarArg] = field(default_factory=list)
     resolved_call: HirExpression | None = None
+    source_entries: list[HirCallSourceEntry] = field(
+        default_factory=list,
+        repr=False,
+        compare=False,
+    )
 
     @override
     def __repr__(self) -> str:
@@ -267,6 +284,23 @@ class HirCall(HirExpression):
     )
     concrete_types: list[HirType] | None = None
     runtime_kwarg_sources: list[HirExpression] = field(default_factory=list)
+    source_entries: list[HirCallSourceEntry] = field(
+        default_factory=list,
+        repr=False,
+        compare=False,
+    )
+    runtime_kw_unpack_dicts: list[tuple[HirNode, HirDictType]] = field(
+        default_factory=list,
+        init=False,
+        repr=False,
+        compare=False,
+    )
+    runtime_kw_unpack_compatible_params: dict[str, set[str]] = field(
+        default_factory=dict,
+        init=False,
+        repr=False,
+        compare=False,
+    )
     runtime_dispatch: HirRuntimeDispatchMetadata[
         HirNode,
         HirNode,

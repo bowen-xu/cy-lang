@@ -77,6 +77,7 @@ class AttributeCallVrefAndPrimitiveLoweringMixin:
             allow_clean_callable_arg=False,
             clean_callable_param_indices=clean_param_indices,
             load_class_value_args=True,
+            call_expr=expr,
         )
         lowered_args = self._materialize_owned_attr_call_args(
             lowered_args,

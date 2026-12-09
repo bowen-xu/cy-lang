@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+from typing import cast
+
 from cyc.hir.class_layout import class_base_field_offset
 from cyc.hir.decorators import DECORATOR_HANDLERS
 from cyc.hir.nodes import (
+    HirCall,
     HirExpression,
     HirFunction,
     HirType,
@@ -14,6 +17,10 @@ from cyc.mir.attribute_call_contract import (
     mir_hir_type,
 )
 from cyc.mir.attribute_call_host import AttributeCallLoweringContext
+from cyc.mir.call_ordered_args import (
+    OrderedCallLoweringHost,
+    lower_ordered_call_arguments,
+)
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 __all__: list[str] = ["AttributeCallArgumentsAndReceiverLoweringMixin"]
@@ -31,11 +38,27 @@ class AttributeCallArgumentsAndReceiverLoweringMixin:
         allow_clean_callable_arg: bool | None = None,
         clean_callable_param_indices: set[int] | None = None,
         load_class_value_args: bool = False,
+        call_expr: HirCall | None = None,
     ) -> list[MirVar]:
         params = resolved_func.params if resolved_func is not None else []
         if allow_clean_callable_arg is None:
             allow_clean_callable_arg = self._call_site_uses_clean_value_param_abi(
                 resolved_func
+            )
+        if call_expr is not None:
+            return lower_ordered_call_arguments(
+                cast(OrderedCallLoweringHost, cast(object, self)),
+                call_expr,
+                args,
+                resolved_func=resolved_func,
+                param_offset=param_offset,
+                allow_clean_callable_arg=allow_clean_callable_arg,
+                clean_callable_param_indices=clean_callable_param_indices,
+                post_process=(
+                    self._load_closed_class_value_arg
+                    if load_class_value_args
+                    else None
+                ),
             )
 
         lowered: list[MirVar] = []

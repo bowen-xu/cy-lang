@@ -46,7 +46,14 @@ class CyHIRCallArgumentAdapter(  # pyright: ignore[reportImplicitAbstractClass]
         adapted: list[Expr] = []
         index = 0
         while index < len(node.args):
-            temp_name, position = self._call_unpack_temp_index(node.args[index])
+            arg_node = node.args[index]
+            if isinstance(arg_node, cy.HirNameRef):
+                direct_temp = temp_by_name.get(arg_node.name)
+                if direct_temp is not None and direct_temp.initializer is not None:
+                    adapted.append(self.adapt_expr(direct_temp.initializer))
+                    index += 1
+                    continue
+            temp_name, position = self._call_unpack_temp_index(arg_node)
             if temp_name is None or position != 0:
                 adapted.append(self.adapt_expr(node.args[index]))
                 index += 1
@@ -98,7 +105,31 @@ class CyHIRCallArgumentAdapter(  # pyright: ignore[reportImplicitAbstractClass]
             if name in seen:
                 raise UnsupportedHIRNode(value)
             seen.add(name)
-            adapted.append((name, self.adapt_expr(value)))
+            actual_value = value
+            if isinstance(actual_value, cy.HirNameRef):
+                target = optional_attribute(actual_value, "resolved_def", None)
+                if (
+                    isinstance(target, cy.HirVarDecl)
+                    and target.is_synthetic_call_unpack_temp
+                    and target.initializer is not None
+                ):
+                    actual_value = target.initializer
+            elif isinstance(actual_value, cy.HirSubscript) and isinstance(
+                actual_value.obj, cy.HirNameRef
+            ):
+                target = optional_attribute(actual_value.obj, "resolved_def", None)
+                if (
+                    isinstance(target, cy.HirVarDecl)
+                    and target.is_synthetic_call_unpack_temp
+                    and target.initializer is not None
+                ):
+                    rewritten = cy.HirSubscript(
+                        obj=target.initializer,
+                        index=actual_value.index,
+                    )
+                    rewritten.resolved_type = actual_value.resolved_type
+                    actual_value = rewritten
+            adapted.append((name, self.adapt_expr(actual_value)))
         return tuple(adapted)
 
     @override

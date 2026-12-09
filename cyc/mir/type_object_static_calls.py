@@ -257,6 +257,7 @@ class TypeObjectStaticCallLoweringMixin:
             method_args,
             requirement,
             clean_callable_param_indices=clean_callable_param_indices,
+            call_expr=expr,
         )
         lowered_args = self._materialize_owned_type_object_static_args(
             lowered_args,

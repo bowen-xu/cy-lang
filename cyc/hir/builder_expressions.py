@@ -17,6 +17,7 @@ from cyc.hir.nodes import (
     HirAttr,
     HirBinOp,
     HirCall,
+    HirCallSourceEntry,
     HirDictLiteral,
     HirExpression,
     HirFunction,
@@ -59,6 +60,7 @@ class HirArgList:
     args: list[HirExpression] = field(default_factory=list)
     kwargs: dict[str, HirExpression] = field(default_factory=dict)
     kw_unpack_args: list[HirKwStarArg] = field(default_factory=list)
+    source_entries: list[HirCallSourceEntry] = field(default_factory=list)
 
     def __iter__(
         self,
@@ -451,6 +453,7 @@ class ExpressionBuilderMixin(
         args: list[HirExpression] = []
         kwargs: dict[str, HirExpression] = {}
         kw_unpack_args: list[HirKwStarArg] = []
+        source_entries: list[HirCallSourceEntry] = []
         arguments = _many(ctx.argument())
         for arg in arguments:
             if type(arg).__name__ == "KeywordArgumentContext":
@@ -460,25 +463,40 @@ class ExpressionBuilderMixin(
                     raise DuplicateKeywordArgumentError(
                         f"Keyword argument {name} passed multiple times"
                     )
-                kwargs[name] = self._visit_expression(
+                val_expr = self._visit_expression(
                     keyword_arg.expr(), "keyword argument"
+                )
+                kwargs[name] = val_expr
+                source_entries.append(
+                    HirCallSourceEntry(kind="kw", expr=val_expr, keyword=name)
                 )
             elif type(arg).__name__ == "KwStarArgumentContext":
                 kw_arg = cast(CyParser.KwStarArgumentContext, arg)
-                kw_unpack_args.append(
-                    HirKwStarArg(
-                        value=self._visit_expression(kw_arg.expr(), "keyword unpack")
-                    )
+                kw_val = self._visit_expression(kw_arg.expr(), "keyword unpack")
+                kw_unpack_args.append(HirKwStarArg(value=kw_val))
+                source_entries.append(
+                    HirCallSourceEntry(kind="kwstar", expr=kw_val)
                 )
             elif type(arg).__name__ == "StarArgumentContext":
                 star_arg = cast(CyParser.StarArgumentContext, arg)
-                args.append(
-                    HirStarArg(value=self._visit_expression(star_arg.expr(), "star argument"))
+                star_val = self._visit_expression(star_arg.expr(), "star argument")
+                args.append(HirStarArg(value=star_val))
+                source_entries.append(
+                    HirCallSourceEntry(kind="star", expr=star_val)
                 )
             else:
                 plain_arg = cast(_ArgumentNode, cast(object, arg))
-                args.append(self._visit_expression(plain_arg.expr(), "argument"))
-        return HirArgList(args=args, kwargs=kwargs, kw_unpack_args=kw_unpack_args)
+                pos_val = self._visit_expression(plain_arg.expr(), "argument")
+                args.append(pos_val)
+                source_entries.append(
+                    HirCallSourceEntry(kind="pos", expr=pos_val)
+                )
+        return HirArgList(
+            args=args,
+            kwargs=kwargs,
+            kw_unpack_args=kw_unpack_args,
+            source_entries=source_entries,
+        )
 
     def _make_call(
         self,
@@ -490,6 +508,7 @@ class ExpressionBuilderMixin(
             args=arglist.args,
             kwargs=arglist.kwargs,
             kw_unpack_args=arglist.kw_unpack_args,
+            source_entries=list(arglist.source_entries),
         )
 
     @override

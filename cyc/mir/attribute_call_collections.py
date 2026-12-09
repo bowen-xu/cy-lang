@@ -249,6 +249,7 @@ class AttributeCallCollectionAndClassLoweringMixin:
             method_args,
             resolved_method,
             param_offset=1 if binds_receiver else 0,
+            call_expr=expr,
         )
         lowered_method_args = self._materialize_owned_attr_call_args(
             lowered_method_args,

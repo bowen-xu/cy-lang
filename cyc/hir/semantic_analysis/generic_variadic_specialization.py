@@ -272,6 +272,15 @@ class VariadicSpecializationMixin(GenericCallInferenceMixinBase):
             func, kwarg_template, catchall_kwargs, allocator
         )
         self._rewrite_call_kwargs_for_generated_params(kwargs, kw_replacements)
+        if call_expr is not None and call_expr.source_entries:
+            rename_map = {
+                original: replacement.name
+                for original, replacement in kw_replacements.items()
+                if isinstance(replacement, HirNameRef)
+            }
+            for entry in call_expr.source_entries:
+                if entry.kind == "kw" and entry.keyword in rename_map:
+                    entry.keyword = rename_map[entry.keyword]
         runtime_param = self._runtime_kwargs_param(
             kwarg_template, runtime_sources, allocator
         )

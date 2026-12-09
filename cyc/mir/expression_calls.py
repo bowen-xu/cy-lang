@@ -28,6 +28,12 @@ from cyc.hir.nodes import (
 from cyc.hir.type_normalization import is_variant_family_type
 from cyc.mir.call_attr import AttributeCallLoweringMixin
 from cyc.mir.call_builtins import BuiltinCallLoweringMixin
+from cyc.mir.call_ordered_args import (
+    OrderedCallLoweringHost,
+    ensure_remaining_call_unpack_temps,
+    lower_ordered_call_arguments,
+    scheduled_unpack_temp_ids,
+)
 from cyc.mir.callable_storage_abi import project_callable_storage_fields_for_abi
 from cyc.mir.cleanup_contract import CleanupEntry
 from cyc.mir.eh import (
@@ -212,6 +218,9 @@ class CallExpressionLoweringMixin(
         if isinstance(expr.callee, HirNameRef):
             callee_name = expr.callee.name
             if self._grounding.is_function(callee_name):
+                ensure_remaining_call_unpack_temps(
+                    cast(OrderedCallLoweringHost, cast(object, self)), expr
+                )
                 return self._emit_grounded_call(callee_name, expr.args), None
             builtin_call = self._lower_builtin_call_expr(expr, callee_name)
             if builtin_call is not None:
@@ -300,28 +309,40 @@ class CallExpressionLoweringMixin(
         lvalue_argument_ids: set[int],
         resolved_func: HirFunction | None,
         callee_value: MirVar | None,
+        call_expr: HirCall | None = None,
     ) -> tuple[list[MirVar], bool]:
-        lowered_args: list[MirVar] = []
         callee_params = list(resolved_func.params) if resolved_func is not None else []
         allow_clean_callable_arg = self._call_site_uses_clean_value_param_abi(
             resolved_func
         )
-        for index, arg in enumerate(args):
-            if id(arg) in lvalue_argument_ids:
-                av = self._lower_lvalue_addr(arg)
-            else:
-                expected_type = (
-                    callee_params[index].type_annotation
-                    or callee_params[index].resolved_type
-                    if index < len(callee_params)
-                    else arg.resolved_type
-                )
-                av, _ = self._lower_expr_with_callable_abi_context(
-                    arg,
-                    expected_type=expected_type,
-                    allow_clean_callable=allow_clean_callable_arg,
-                )
-            lowered_args.append(av)
+        if call_expr is not None:
+            lowered_args = lower_ordered_call_arguments(
+                cast(OrderedCallLoweringHost, cast(object, self)),
+                call_expr,
+                args,
+                resolved_func=resolved_func,
+                param_offset=0,
+                lvalue_argument_ids=lvalue_argument_ids,
+                allow_clean_callable_arg=allow_clean_callable_arg,
+            )
+        else:
+            lowered_args = []
+            for index, arg in enumerate(args):
+                if id(arg) in lvalue_argument_ids:
+                    av = self._lower_lvalue_addr(arg)
+                else:
+                    expected_type = (
+                        callee_params[index].type_annotation
+                        or callee_params[index].resolved_type
+                        if index < len(callee_params)
+                        else arg.resolved_type
+                    )
+                    av, _ = self._lower_expr_with_callable_abi_context(
+                        arg,
+                        expected_type=expected_type,
+                        allow_clean_callable=allow_clean_callable_arg,
+                    )
+                lowered_args.append(av)
         clean_callable_call = False
         if callee_value is not None:
             clean_callable_call = callee_value.callable_abi == "clean"
@@ -368,6 +389,7 @@ class CallExpressionLoweringMixin(
             lvalue_argument_ids,
             resolved_func,
             callee_value,
+            call_expr=expr,
         )
         v = self._current_func.new_var("call")
         v.type = expr.resolved_type
@@ -500,14 +522,22 @@ class CallExpressionLoweringMixin(
         return []
 
     def _lower_call_unpack_temps(self, expr: HirCall) -> None:
+        scheduled_ids = scheduled_unpack_temp_ids(expr)
         for temp in expr.unpack_temporaries:
+            if id(temp) in scheduled_ids:
+                continue
             self._lower_var_decl(cast(HirVarDecl, temp))
 
     def _lower_explicit_deref_call(
         self,
         expr: HirCall,
     ) -> ExpressionLoweringResult | None:
-        if expr.args or expr.kwargs:
+        if (
+            expr.args
+            or expr.kwargs
+            or expr.kw_unpack_args
+            or expr.runtime_kw_unpack_dicts
+        ):
             return None
         if isinstance(expr.callee, HirNameRef) and isinstance(
             expr.callee.resolved_def, (HirFunction, HirClass)

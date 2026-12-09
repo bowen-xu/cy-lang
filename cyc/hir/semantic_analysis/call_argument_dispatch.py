@@ -9,6 +9,7 @@ from cyc.hir.metadata import HirVariantMethodCase
 from cyc.hir.nodes import (
     HirAttr,
     HirCall,
+    HirCallSourceEntry,
     HirCrefType,
     HirDictLiteral,
     HirDictType,
@@ -59,10 +60,16 @@ class CallArgumentDispatchMixin(CallExpressionInferenceMixinBase):
         ]
         assigned = {param.name for param in positional_params[: len(expr.args)]}
         kwarg_template = next((param for param in params if param.is_kwargs), None)
+        prior_keys = set(expr.kwargs.keys())
+        literal_replacements: dict[int, list[HirCallSourceEntry]] = {}
+        temp_by_source_id: dict[int, HirVarDecl] = {}
         for unpack in expr.kw_unpack_args:
             source = unpack.value
             literal = self._static_keyword_unpack_literal(source)
             if literal is not None:
+                literal_keys: set[str] = set()
+                literal_entries: list[HirCallSourceEntry] = []
+                last_index_by_key: dict[str, int] = {}
                 for key_expr, value_expr in literal.entries:
                     if not isinstance(key_expr, HirLiteral) or key_expr.kind != "str":
                         raise self._type_error_cls(
@@ -72,12 +79,26 @@ class CallArgumentDispatchMixin(CallExpressionInferenceMixinBase):
                         raise self._type_error_cls(
                             "call keyword unpacking with ** requires string literal keys"
                         )
-                    if key_expr.value in expr.kwargs:
+                    key_name = key_expr.value
+                    if key_name in prior_keys:
                         raise self._type_error_cls(
-                            f"Keyword argument {key_expr.value} passed multiple times"
+                            f"Keyword argument {key_name} passed multiple times"
                         )
                     self._infer_expr(value_expr)
-                    expr.kwargs[key_expr.value] = value_expr
+                    if key_name in last_index_by_key:
+                        prev_idx = last_index_by_key[key_name]
+                        literal_entries[prev_idx] = HirCallSourceEntry(
+                            kind="effect_only",
+                            expr=literal_entries[prev_idx].expr,
+                        )
+                    last_index_by_key[key_name] = len(literal_entries)
+                    literal_entries.append(
+                        HirCallSourceEntry(kind="kw", expr=value_expr, keyword=key_name)
+                    )
+                    literal_keys.add(key_name)
+                    expr.kwargs[key_name] = value_expr
+                prior_keys.update(literal_keys)
+                literal_replacements[id(source)] = literal_entries
                 continue
             source_type = self._resolve_type(source.resolved_type)
             key_type = (
@@ -91,22 +112,16 @@ class CallArgumentDispatchMixin(CallExpressionInferenceMixinBase):
                 and key_type.kind == PrimitiveKind.STR
             ):
                 raise self._type_error_cls(
-                    "call keyword unpacking with ** currently requires a dict literal, "
-                    + "a name bound to a dict literal, or a dict[str, T] value for a "
-                    + "statically known callee"
+                    "call keyword unpacking with ** currently requires a dict literal "
+                    + "or a dict[str, T] value for a statically known callee"
                 )
-            for param in positional_params:
-                if param.name in assigned or param.name in expr.kwargs:
-                    continue
-                if param.default is not None:
-                    continue
-                item = HirSubscript(
-                    obj=copy.deepcopy(source),
-                    index=HirLiteral(value=param.name, kind="str"),
-                )
-                item.scope = source.scope
-                self._infer_expr(item)
-                expr.kwargs[param.name] = item
+            # 运行时 **dict 来源在源码位置单次快照到临时槽，避免重复求值或重读初始化器。
+            dict_temp = self._make_call_unpack_temp(source, source_type)
+            expr.unpack_temporaries.append(dict_temp)
+            temp_by_source_id[id(source)] = dict_temp
+            dict_ref_template = HirNameRef(name=dict_temp.name, resolved_def=dict_temp)
+            dict_ref_template.resolved_type = source_type
+            dict_ref_template.scope = source.scope
             if kwarg_template is not None:
                 if kwarg_template.type_annotation is None:
                     raise self._type_error_cls(
@@ -120,7 +135,71 @@ class CallArgumentDispatchMixin(CallExpressionInferenceMixinBase):
                         "runtime **dict unpacking into **kwargs currently supports "
                         + "one runtime dict source"
                     )
-                expr.runtime_kwarg_sources = [source]
+                expr.runtime_kwarg_sources = [copy.deepcopy(dict_ref_template)]
+                for param in positional_params:
+                    if param.name in assigned or param.name in expr.kwargs:
+                        continue
+                    if param.default is not None:
+                        continue
+                    item = HirSubscript(
+                        obj=copy.deepcopy(dict_ref_template),
+                        index=HirLiteral(value=param.name, kind="str"),
+                    )
+                    item.scope = source.scope
+                    self._infer_expr(item)
+                    expr.kwargs[param.name] = item
+            else:
+                expr.runtime_kw_unpack_dicts.append((dict_temp, source_type))
+                compatible_names: set[str] = set()
+                for param in positional_params:
+                    if param.name in assigned or param.name in expr.kwargs:
+                        continue
+                    param_type = (
+                        self._resolve_type(param.type_annotation)
+                        if param.type_annotation is not None
+                        else (
+                            self._resolve_type(param.resolved_type)
+                            if param.resolved_type is not None
+                            else None
+                        )
+                    )
+                    is_compatible = True
+                    if param_type is not None:
+                        try:
+                            self._check_explicit_numeric_conversion_assignable(
+                                param_type, source_type.value
+                            )
+                        except self._type_error_cls:
+                            is_compatible = False
+                    if is_compatible:
+                        compatible_names.add(param.name)
+                    if param.default is None:
+                        item = HirSubscript(
+                            obj=copy.deepcopy(dict_ref_template),
+                            index=HirLiteral(value=param.name, kind="str"),
+                        )
+                        item.scope = source.scope
+                        self._infer_expr(item)
+                        expr.kwargs[param.name] = item
+                expr.runtime_kw_unpack_compatible_params[dict_temp.name] = (
+                    compatible_names
+                )
+        if expr.source_entries and (literal_replacements or temp_by_source_id):
+            rebuilt: list[HirCallSourceEntry] = []
+            for entry in expr.source_entries:
+                if entry.kind == "kwstar" and id(entry.expr) in literal_replacements:
+                    rebuilt.extend(literal_replacements.pop(id(entry.expr)))
+                elif entry.kind == "kwstar" and id(entry.expr) in temp_by_source_id:
+                    rebuilt.append(
+                        HirCallSourceEntry(
+                            kind="kwstar",
+                            expr=entry.expr,
+                            unpack_temp=temp_by_source_id.pop(id(entry.expr)),
+                        )
+                    )
+                else:
+                    rebuilt.append(entry)
+            expr.source_entries = rebuilt
         expr.kw_unpack_args = []
 
     @override
@@ -162,17 +241,11 @@ class CallArgumentDispatchMixin(CallExpressionInferenceMixinBase):
     ) -> HirDictLiteral | None:
         if isinstance(source, HirDictLiteral):
             return source
-        if isinstance(source, HirNameRef) and isinstance(
-            source.resolved_def, HirVarDecl
-        ):
-            initializer = source.resolved_def.initializer
-            if isinstance(initializer, HirDictLiteral):
-                return initializer
         return None
 
     @override
     def _infer_nullary_ref_load(self, expr: HirCall) -> bool:
-        if expr.args or expr.kwargs:
+        if expr.args or expr.kwargs or expr.kw_unpack_args:
             return False
         callee_type = self._resolve_type(expr.callee.resolved_type)
         if not isinstance(callee_type, (HirRefType, HirCrefType)):

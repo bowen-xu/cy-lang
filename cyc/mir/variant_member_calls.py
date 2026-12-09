@@ -88,6 +88,7 @@ class VariantMemberCallLoweringMixin:
             method_args,
             method,
             param_offset=1,
+            call_expr=expr,
         )
         lowered_method_args = self._materialize_owned_variant_call_args(
             lowered_method_args,
@@ -128,6 +129,7 @@ class VariantMemberCallLoweringMixin:
         lowered_args = self._lower_attr_call_args_with_callable_abi(
             method_args,
             method,
+            call_expr=expr,
         )
         lowered_args = self._materialize_owned_variant_call_args(
             lowered_args, method_args, method

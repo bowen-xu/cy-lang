@@ -19,6 +19,10 @@ from cyc.hir.nodes import (
     HirUnresolvedType,
     PrimitiveKind,
 )
+from cyc.mir.call_ordered_args import (
+    OrderedCallLoweringHost,
+    ensure_remaining_call_unpack_temps,
+)
 from cyc.mir.callable_storage_abi import project_callable_storage_fields_for_abi
 from cyc.mir.function_host import FunctionLoweringHost
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
@@ -34,6 +38,10 @@ class BuiltinCallLoweringMixin:
         expr: HirCall,
         callee_name: str,
     ) -> tuple[MirVar, HirType | None] | None:
+        if callee_name in {"len", "iter", "alloc", "dealloc"}:
+            ensure_remaining_call_unpack_temps(
+                cast(OrderedCallLoweringHost, cast(object, self)), expr
+            )
         if callee_name == "len":
             return self._lower_len_call(expr)
         if callee_name == "iter":

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Protocol
+from typing import TYPE_CHECKING, Protocol, cast
 
 from cyc.hir.nodes import (
     HirCall,
@@ -14,6 +14,10 @@ from cyc.hir.nodes import (
     HirTypeObjectType,
     HirUnresolvedType,
     HirVarDecl,
+)
+from cyc.mir.call_ordered_args import (
+    OrderedCallLoweringHost,
+    lower_ordered_call_arguments,
 )
 from cyc.mir.function_host import FunctionLoweringHost
 from cyc.mir.ir import MirOperand, MirVar
@@ -120,7 +124,7 @@ def constructor_name(
 def lower_constructor_arg_exprs(
     host: ConstructorCallLoweringHost, ctor: HirFunction | None, call: HirCall
 ) -> list[MirVar]:
-    """按构造器参数 metadata lower 参数表达式。"""
+    """按源码顺序及构造器参数 metadata lower 参数表达式。"""
 
     args = list(call.args)
     if ctor is not None:
@@ -128,21 +132,14 @@ def lower_constructor_arg_exprs(
     params = list(ctor.params) if ctor is not None else []
     param_offset = 1 if params and params[0].name == "self" else 0
     allow_clean_callable = ctor is None or host._function_supports_zero_cost_fast_path(ctor)
-    lowered: list[MirVar] = []
-    for index, arg in enumerate(args):
-        param_index = index + param_offset
-        expected_type = (
-            params[param_index].type_annotation or params[param_index].resolved_type
-            if param_index < len(params)
-            else arg.resolved_type
-        )
-        arg_var, _ = host._lower_expr_with_callable_abi_context(
-            arg,
-            expected_type=expected_type,
-            allow_clean_callable=allow_clean_callable,
-        )
-        lowered.append(arg_var)
-    return lowered
+    return lower_ordered_call_arguments(
+        cast(OrderedCallLoweringHost, cast(object, host)),
+        call,
+        args,
+        resolved_func=ctor,
+        param_offset=param_offset,
+        allow_clean_callable_arg=allow_clean_callable,
+    )
 
 
 def emit_constructor_call(

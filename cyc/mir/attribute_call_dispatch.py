@@ -116,6 +116,7 @@ class AttributeCallDispatchAndStaticLoweringMixin:
         lowered_args = self._lower_attr_call_args_with_callable_abi(
             call_args,
             resolved_func,
+            call_expr=expr,
         )
         lowered_args = self._materialize_owned_attr_call_args(
             lowered_args,
@@ -168,6 +169,7 @@ class AttributeCallDispatchAndStaticLoweringMixin:
         lowered_args = self._lower_attr_call_args_with_callable_abi(
             method_args,
             resolved_method,
+            call_expr=expr,
         )
         lowered_args = self._materialize_owned_attr_call_args(
             lowered_args,

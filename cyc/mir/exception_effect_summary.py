@@ -132,6 +132,8 @@ class ExceptionEffectSummaryMixin:
                     for node in self._walk_expressions(expression):
                         if not isinstance(node, HirCall):
                             continue
+                        if node.runtime_kw_unpack_dicts:
+                            return ExceptionEffectSummary.throwing("TypeError")
                         if self._call_is_known_no_unwind_builtin_name(node):
                             return self._conservative_unwind_boundary_summary()
                         for target in self._call_target_functions(node):

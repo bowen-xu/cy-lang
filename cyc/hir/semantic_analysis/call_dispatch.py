@@ -9,6 +9,7 @@ from cyc.exceptions import BUILTIN_EXCEPTIONS
 from cyc.hir.nodes import (
     HirAttr,
     HirCall,
+    HirCallSourceEntry,
     HirClass,
     HirCrefType,
     HirExpression,
@@ -254,6 +255,7 @@ class CallDispatchMixin(CallExpressionInferenceMixinBase):
             return
         expanded: list[HirExpression] = []
         unpack_temps: list[HirVarDecl] = []
+        star_replacements: dict[int, list[HirCallSourceEntry]] = {}
         for arg in expr.args:
             if not isinstance(arg, HirStarArg):
                 expanded.append(arg)
@@ -265,8 +267,13 @@ class CallDispatchMixin(CallExpressionInferenceMixinBase):
                 )
             if isinstance(arg.value, HirTupleLiteral):
                 expanded.extend(arg.value.elements)
+                star_replacements[id(arg.value)] = [
+                    HirCallSourceEntry(kind="pos", expr=elem)
+                    for elem in arg.value.elements
+                ]
                 continue
             if isinstance(arg.value, HirNameRef):
+                projections: list[HirCallSourceEntry] = []
                 for index in range(len(tuple_type.elements)):
                     item = HirSubscript(
                         obj=copy.deepcopy(arg.value),
@@ -275,9 +282,14 @@ class CallDispatchMixin(CallExpressionInferenceMixinBase):
                     item.scope = arg.value.scope
                     self._infer_expr(item)
                     expanded.append(item)
+                    projections.append(HirCallSourceEntry(kind="pos", expr=item))
+                star_replacements[id(arg.value)] = projections
                 continue
             temp = self._make_call_unpack_temp(arg.value, tuple_type)
             unpack_temps.append(temp)
+            entries: list[HirCallSourceEntry] = [
+                HirCallSourceEntry(kind="star", expr=arg.value, unpack_temp=temp)
+            ]
             for index in range(len(tuple_type.elements)):
                 item = HirSubscript(
                     obj=HirNameRef(name=temp.name, resolved_def=temp),
@@ -286,22 +298,32 @@ class CallDispatchMixin(CallExpressionInferenceMixinBase):
                 item.scope = arg.value.scope
                 self._infer_expr(item)
                 expanded.append(item)
+                entries.append(HirCallSourceEntry(kind="pos", expr=item))
+            star_replacements[id(arg.value)] = entries
         expr.args = expanded
         if unpack_temps:
             expr.unpack_temporaries.extend(unpack_temps)
+        if expr.source_entries and star_replacements:
+            rebuilt: list[HirCallSourceEntry] = []
+            for entry in expr.source_entries:
+                if entry.kind == "star" and id(entry.expr) in star_replacements:
+                    rebuilt.extend(star_replacements.pop(id(entry.expr)))
+                else:
+                    rebuilt.append(entry)
+            expr.source_entries = rebuilt
 
     def _make_call_unpack_temp(
-        self, value: HirExpression, tuple_type: HirTupleType
+        self, value: HirExpression, value_type: HirType
     ) -> HirVarDecl:
         # 组合根维护调用展开临时变量计数器。
         counter = self._next_unpack_temp_counter()
         name = f"__cy_unpack_tmp_{counter}"
         temp = HirVarDecl(
             name=name,
-            type_annotation=copy.deepcopy(tuple_type),
+            type_annotation=copy.deepcopy(value_type),
             initializer=value,
         )
-        temp.resolved_type = copy.deepcopy(tuple_type)
+        temp.resolved_type = copy.deepcopy(value_type)
         temp.scope = value.scope
         temp.is_synthetic_call_unpack_temp = True
         self._assigned.add(name)
@@ -315,12 +337,17 @@ class CallDispatchMixin(CallExpressionInferenceMixinBase):
         if not expr.kw_unpack_args:
             return
         pending: list[HirKwStarArg] = []
+        prior_keys = set(expr.kwargs.keys())
+        literal_replacements: dict[int, list[HirCallSourceEntry]] = {}
         for unpack in expr.kw_unpack_args:
             source = unpack.value
             literal = self._static_keyword_unpack_literal(source)
             if literal is None:
                 pending.append(unpack)
                 continue
+            literal_keys: set[str] = set()
+            literal_entries: list[HirCallSourceEntry] = []
+            last_index_by_key: dict[str, int] = {}
             for key_expr, value_expr in literal.entries:
                 if not isinstance(key_expr, HirLiteral) or key_expr.kind != "str":
                     raise self._type_error_cls(
@@ -330,10 +357,32 @@ class CallDispatchMixin(CallExpressionInferenceMixinBase):
                     raise self._type_error_cls(
                         "call keyword unpacking with ** requires string literal keys"
                     )
-                if key_expr.value in expr.kwargs:
+                key_name = key_expr.value
+                if key_name in prior_keys:
                     raise self._type_error_cls(
-                        f"Keyword argument {key_expr.value} passed multiple times"
+                        f"Keyword argument {key_name} passed multiple times"
                     )
                 self._infer_expr(value_expr)
-                expr.kwargs[key_expr.value] = value_expr
+                if key_name in last_index_by_key:
+                    prev_idx = last_index_by_key[key_name]
+                    literal_entries[prev_idx] = HirCallSourceEntry(
+                        kind="effect_only",
+                        expr=literal_entries[prev_idx].expr,
+                    )
+                last_index_by_key[key_name] = len(literal_entries)
+                literal_entries.append(
+                    HirCallSourceEntry(kind="kw", expr=value_expr, keyword=key_name)
+                )
+                literal_keys.add(key_name)
+                expr.kwargs[key_name] = value_expr
+            prior_keys.update(literal_keys)
+            literal_replacements[id(source)] = literal_entries
         expr.kw_unpack_args = pending
+        if expr.source_entries and literal_replacements:
+            rebuilt: list[HirCallSourceEntry] = []
+            for entry in expr.source_entries:
+                if entry.kind == "kwstar" and id(entry.expr) in literal_replacements:
+                    rebuilt.extend(literal_replacements.pop(id(entry.expr)))
+                else:
+                    rebuilt.append(entry)
+            expr.source_entries = rebuilt

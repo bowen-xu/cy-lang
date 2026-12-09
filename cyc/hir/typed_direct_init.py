@@ -8,6 +8,7 @@ from cyc.hir.nodes import (
     HirArrayConsExpr,
     HirArrayType,
     HirCall,
+    HirCallSourceEntry,
     HirConstType,
     HirCrefExpr,
     HirCrefType,
@@ -50,6 +51,7 @@ class HirDirectInitArgs:
     args: list[HirExpression] = field(default_factory=list)
     kwargs: dict[str, HirExpression] = field(default_factory=dict)
     kw_unpack_args: list[HirKwStarArg] = field(default_factory=list)
+    source_entries: list[HirCallSourceEntry] = field(default_factory=list)
 
 
 def direct_init_args_from_call(call: HirCall) -> HirDirectInitArgs:
@@ -59,6 +61,7 @@ def direct_init_args_from_call(call: HirCall) -> HirDirectInitArgs:
         args=call.args,
         kwargs=call.kwargs,
         kw_unpack_args=call.kw_unpack_args,
+        source_entries=list(call.source_entries),
     )
 
 
@@ -78,7 +81,9 @@ def build_typed_direct_init(
     ):
         return _build_scalar_direct_init(type_ann, args, kwargs, kw_unpack_args)
     if isinstance(type_ann, (HirGenericClassType, HirUnresolvedType)):
-        return _build_named_direct_init(type_ann, args, kwargs, kw_unpack_args)
+        return _build_named_direct_init(
+            type_ann, args, kwargs, kw_unpack_args, arglist.source_entries
+        )
     if isinstance(type_ann, (HirVariantType, HirUnionType)):
         return _build_variant_direct_init(type_ann, args, kwargs, kw_unpack_args)
     raise ValueError(f"typed direct initialization is not supported for {type_ann}")
@@ -248,9 +253,11 @@ def _build_named_direct_init(
     args: list[HirExpression],
     kwargs: dict[str, HirExpression],
     kw_unpack_args: list[HirKwStarArg],
+    source_entries: list[HirCallSourceEntry] | None = None,
 ) -> HirExpression:
     """构造泛型类和未解析名称的直接初始化表达式。"""
 
+    entries = list(source_entries) if source_entries else []
     if isinstance(type_ann, HirGenericClassType):
         return HirGenericClassConsExpr(
             class_name=type_ann.name,
@@ -258,12 +265,14 @@ def _build_named_direct_init(
             args=args,
             kwargs=kwargs,
             kw_unpack_args=kw_unpack_args,
+            source_entries=entries,
         )
     return HirCall(
         callee=HirNameRef(name=type_ann.name),
         args=args,
         kwargs=kwargs,
         kw_unpack_args=kw_unpack_args,
+        source_entries=entries,
     )
 
 

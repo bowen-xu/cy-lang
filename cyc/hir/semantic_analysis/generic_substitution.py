@@ -483,6 +483,12 @@ class GenericSubstitutionMixin(GenericCallInferenceMixinBase):
                 self._substitute_type_object_exprs(source, type_args)
                 for source in node.runtime_kwarg_sources
             ]
+            for entry in node.source_entries:
+                entry.expr = self._substitute_type_object_exprs(entry.expr, type_args)
+                if isinstance(entry.unpack_temp, HirVarDecl):
+                    _ = self._substitute_type_object_exprs(
+                        entry.unpack_temp, type_args
+                    )
             return node
         if isinstance(node, HirStarArg):
             node.value = self._substitute_type_object_exprs(node.value, type_args)

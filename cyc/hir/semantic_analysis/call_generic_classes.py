@@ -57,6 +57,7 @@ class CallGenericClassResolutionMixin(CallExpressionInferenceMixinBase):
                 args=expr.args,
                 kwargs=expr.kwargs,
                 kw_unpack_args=expr.kw_unpack_args,
+                source_entries=list(expr.source_entries),
             )
             fallback.scope = scope
             expr.call_metadata.fallback = fallback
@@ -79,6 +80,7 @@ class CallGenericClassResolutionMixin(CallExpressionInferenceMixinBase):
             args=expr.args,
             kwargs=expr.kwargs,
             kw_unpack_args=expr.kw_unpack_args,
+            source_entries=list(expr.source_entries),
         )
         call.scope = expr.scope
         self._infer_constructor_call_expr(call, concrete)

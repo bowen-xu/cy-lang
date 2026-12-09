@@ -356,6 +356,7 @@ class StatementBuilderMixin(_StatementBuilderHostBase):
                 args=arglist.args,
                 kwargs=arglist.kwargs,
                 kw_unpack_args=arglist.kw_unpack_args,
+                source_entries=list(arglist.source_entries),
             ),
         )
 

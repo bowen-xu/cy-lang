@@ -473,6 +473,9 @@ class CallExpressionInferenceMixinBase(SemanticInferenceHostBase):
         self,
         expr: HirCall | HirGenericClassConsExpr,
     ) -> None: ...
+    def _make_call_unpack_temp(
+        self, value: HirExpression, value_type: HirType
+    ) -> HirVarDecl: ...
     def _expand_runtime_kw_star_call_args_for_function(
         self,
         expr: HirCall,
