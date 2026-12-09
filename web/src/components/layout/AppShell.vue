@@ -14,6 +14,7 @@
         <RouterLink to="/learn">学习</RouterLink>
         <RouterLink to="/examples">示例</RouterLink>
         <RouterLink to="/docs">文档</RouterLink>
+        <RouterLink to="/compiler-guide">实现导览</RouterLink>
         <RouterLink to="/profiler">Profiler</RouterLink>
         <a href="https://github.com/bowen-xu/cy-lang" target="_blank" rel="noreferrer">GitHub</a>
       </nav>

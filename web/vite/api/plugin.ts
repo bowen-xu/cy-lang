@@ -12,6 +12,7 @@ import {
   runProfiler
 } from './profiler';
 import { highlightSource, runSource, saveUserCode } from './runner';
+import { loadGitSourceSnippet } from './sourceSnippets';
 import type { LessonFile } from './types';
 
 export function cyApiPlugin(): Plugin {
@@ -171,6 +172,21 @@ export function cyApiPlugin(): Plugin {
           sendJson(response, 200, await saveUserCode(await readRequestBody(request)));
         } catch (error) {
           sendJson(response, 400, { message: error instanceof Error ? error.message : '保存失败' });
+        }
+      });
+
+      server.middlewares.use('/api/source-snippet', async (request, response) => {
+        if (request.method !== 'GET') {
+          sendJson(response, 405, { message: 'Method not allowed' });
+          return;
+        }
+
+        try {
+          sendJson(response, 200, await loadGitSourceSnippet(request.url ?? '/'));
+        } catch (error) {
+          sendJson(response, 400, {
+            message: error instanceof Error ? error.message : '源码片段加载失败'
+          });
         }
       });
     }
