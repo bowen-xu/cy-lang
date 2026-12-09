@@ -30,6 +30,7 @@ from cyc.codegen.set_container_host import SetContainerHost
 from cyc.eh_abi import EH_RETHROW_SYMBOL, EH_THROW_SYMBOL
 from cyc.hir.nodes import HirFuncType, HirType
 from cyc.mir.eh import (
+    DEFAULT_EH_PERSONALITY,
     MirAggregateFreeInvokeTerminator,
     MirCatchDispatchTerminator,
     MirContainerFreeInvokeTerminator,
@@ -295,14 +296,9 @@ class EHTerminatorDispatchMixin:
     def _emit_rethrow_invoke(
         self: EHCodegenHost, terminator: MirRethrowTerminator
     ) -> None:
-        rethrow = self._get_global(EH_RETHROW_SYMBOL)
         caught_exception = self._erased_exception_pointer(
             self._lookup_mir_var(terminator.caught_exception)
         )
-        if terminator.unwind_label is None:
-            _ = self._call(rethrow, [caught_exception])
-            _ = self._unreachable()
-            return
         normal_block = (
             self._block_cache[terminator.normal_label]
             if terminator.normal_label is not None
@@ -311,8 +307,73 @@ class EHTerminatorDispatchMixin:
                 "rethrow_unreachable",
             )
         )
+        if terminator.unwind_label is None:
+            # 离开当前函数前必须经 cleanup landing 调用 cy_end_catch，保持
+            # Itanium C++ ABI catch stack 严格配对，避免外围 handler/析构错乱。
+            current_function = self._current_function()
+            if current_function.name not in self._native_personality_functions:
+                self._register_extra_personality_function(
+                    current_function.name,
+                    DEFAULT_EH_PERSONALITY,
+                )
+            end_catch_block = self._append_basic_block(
+                current_function,
+                "rethrow_end_catch",
+            )
+            rethrow = self._get_global(EH_RETHROW_SYMBOL)
+            _ = self._invoke(rethrow, [caught_exception], normal_block, end_catch_block)
+            self._builder = self._ir_builder_at(end_catch_block)
+            landing_value = self._landingpad(
+                self._eh_landingpad_type(),
+                name="rethrow_lp",
+                cleanup=True,
+            )
+            self._emit_end_catch()
+            _ = self._resume(landing_value)
+            self._builder = self._ir_builder_at(normal_block)
+            if not self._block_is_terminated(normal_block):
+                _ = self._unreachable()
+            return
+
+        # 重抛至同函数外层 landingpad 时，先读取原异常 4 字段并关闭当前 catch，
+        # 再以 cy_throw 沿外层 unwind 边抛出，确保每次 cy_begin_catch 均有配对关闭。
+        type_id = self._emit_caught_exception_type_id(
+            caught_exception,
+            "rethrow_type_id",
+        )
+        message_ptr = self._emit_caught_exception_message_ptr(
+            caught_exception,
+            "rethrow_message_ptr",
+        )
+        message_len = self._emit_caught_exception_message_len(
+            caught_exception,
+            "rethrow_message_len",
+        )
+        payload = self._emit_caught_exception_payload(
+            caught_exception,
+            "rethrow_payload",
+        )
+        i8_ptr = self._ptr_to(self._int8)
+        if ir_value_type(message_ptr) != i8_ptr:
+            message_ptr = self._coerce_value_to_type(message_ptr, i8_ptr)
+        if ir_value_type(message_len) != self._int64:
+            message_len = self._coerce_value_to_type(message_len, self._int64)
+        if ir_value_type(payload) != i8_ptr:
+            payload = self._coerce_value_to_type(payload, i8_ptr)
+        message = self._null(self._str_type)
+        message = self._insert_value(message, message_ptr, 0, name="rethrow_msg_ptr")
+        message = self._insert_value(message, message_len, 1, name="rethrow_msg")
+        exc_obj_type = self._struct_type([self._int64, self._str_type, i8_ptr])
+        exc_slot = self._alloca(exc_obj_type, name="rethrow_exc_obj")
+        zero = self._const_i32(0)
+        _ = self._store(type_id, self._gep(exc_slot, [zero, self._const_i32(0)]))
+        _ = self._store(message, self._gep(exc_slot, [zero, self._const_i32(1)]))
+        _ = self._store(payload, self._gep(exc_slot, [zero, self._const_i32(2)]))
+        self._emit_end_catch()
+        throw = self._get_global(EH_THROW_SYMBOL)
+        erased_exc = self._erased_exception_pointer(exc_slot)
         unwind_block = self._block_cache[terminator.unwind_label]
-        _ = self._invoke(rethrow, [caught_exception], normal_block, unwind_block)
+        _ = self._invoke(throw, [erased_exc], normal_block, unwind_block)
         self._builder = self._ir_builder_at(normal_block)
         if not self._block_is_terminated(normal_block):
             _ = self._unreachable()

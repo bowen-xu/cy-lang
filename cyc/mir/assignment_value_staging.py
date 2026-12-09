@@ -58,6 +58,9 @@ class OwnedAssignmentStagingHost(Protocol):
     def _owned_cleanup_may_unwind(
         self, typ: HirType, visiting: set[str] | None = None
     ) -> bool: ...
+    def _owned_cleanup_has_user_destructor(
+        self, typ: HirType, visiting: set[str] | None = None
+    ) -> bool: ...
     def _tuple_needs_cleanup(self, value_type: HirType | None) -> bool: ...
     def _variant_needs_cleanup(self, value_type: HirType | None) -> bool: ...
     def _copy_callable_storage_abi(self, target: MirVar, source: MirVar) -> None: ...
@@ -160,7 +163,7 @@ def throwing_owned_replacement_kind(
         if class_name is None or not host._class_fields_have_cleanup_effect(class_name):  # pyright: ignore[reportPrivateUsage]  # 窄赋值宿主
             return None
         kind = "class"
-    if not host._owned_cleanup_may_unwind(target_type):  # pyright: ignore[reportPrivateUsage]  # 赋值通过窄宿主契约协作
+    if not host._owned_cleanup_has_user_destructor(target_type):  # pyright: ignore[reportPrivateUsage]  # 赋值通过窄宿主契约协作
         return None
     return kind
 

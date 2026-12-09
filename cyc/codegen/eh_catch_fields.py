@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import hashlib
+from typing import cast
+
 from cyc.codegen.eh_codegen_contracts import (
     EHIRValueLike,
     ir_pointer_pointee,
@@ -23,10 +26,13 @@ from cyc.mir.eh import (
     MirCaughtExceptionField,
     MirCaughtExceptionFieldInstr,
     MirEndCatchInstr,
+    MirReportUnraisableInstr,
 )
 from cyc.mir.exception_abi import EXCEPTION_OBJECT_FIELDS
 
 __all__: list[str] = ["EHCatchFieldAccessMixin"]
+
+_UNRAISABLE_REPORT_HELPER_SYMBOL = "__cy_report_unraisable_exception"
 
 
 class EHCatchFieldAccessMixin:
@@ -54,6 +60,9 @@ class EHCatchFieldAccessMixin:
             return True
         if isinstance(instruction, MirEndCatchInstr):
             self._emit_end_catch()
+            return True
+        if isinstance(instruction, MirReportUnraisableInstr):
+            self._emit_report_unraisable(instruction)
             return True
         return False
 
@@ -98,6 +107,179 @@ class EHCatchFieldAccessMixin:
     def _emit_end_catch(self: EHCodegenHost) -> None:
         end_catch = self._get_global(EH_END_CATCH_SYMBOL)
         _ = self._call(end_catch, [])
+
+    def _declare_posix_write(self: EHCodegenHost) -> EHIRValueLike:
+        """延迟声明标准 POSIX libc ``write(2, ...)`` 符号。"""
+
+        existing = self._find_global("write")
+        if self._is_function_value(existing):
+            return existing
+        return self._create_function(
+            "write",
+            self._int64,
+            [self._int32, self._ptr_to(self._int8), self._int64],
+        )
+
+    def _unraisable_const_string(
+        self: EHCodegenHost, text: str
+    ) -> tuple[EHIRValueLike, int]:
+        """创建或复用指向静态 UTF-8 字节串的 ``i8*`` 指针及长度。"""
+
+        data = text.encode("utf-8")
+        i8_ptr = self._ptr_to(self._int8)
+        if not data:
+            return self._null(i8_ptr), 0
+        digest = hashlib.sha256(data).hexdigest()[:16]
+        symbol = f"__cy_unraisable_str_{digest}"
+        existing = self._find_global(symbol)
+        if existing is None:
+            arr_type = self._array_type(self._int8, len(data))
+            global_str = self._global_variable(symbol, arr_type)
+            self._set_initializer(global_str, self._const(arr_type, bytearray(data)))
+            self._set_global_constant(global_str, True)
+            self._set_linkage(global_str, "internal")
+        else:
+            global_str = cast(EHIRValueLike, existing)
+        zero = self._const_i32(0)
+        ptr = self._gep(global_str, [zero, zero], name="unraisable_str_ptr")
+        if ir_value_type(ptr) != i8_ptr:
+            ptr = self._coerce_value_to_type(ptr, i8_ptr)
+        return ptr, len(data)
+
+    def _unraisable_report_helper(
+        self: EHCodegenHost,
+        exception_type_names: tuple[tuple[int, str], ...],
+    ) -> EHIRValueLike:
+        """延迟生成模块级内部辅助函数，按 CPython 风格向 stderr 报告析构异常。"""
+
+        existing = self._func_cache.get(_UNRAISABLE_REPORT_HELPER_SYMBOL)
+        if existing is not None:
+            return cast(EHIRValueLike, existing)
+        i8_ptr = self._ptr_to(self._int8)
+        helper = self._create_function(
+            _UNRAISABLE_REPORT_HELPER_SYMBOL,
+            self._void,
+            [i8_ptr, self._int64, self._int64, i8_ptr, self._int64],
+        )
+        self._set_linkage(helper, "internal")
+        self._func_cache[_UNRAISABLE_REPORT_HELPER_SYMBOL] = helper
+
+        saved_builder = self._builder
+        try:
+            entry = self._append_basic_block(helper, "entry")
+            self._set_codegen_builder(self._ir_builder_at(entry))
+            ctx_ptr, ctx_len, type_id, msg_ptr, msg_len = self._function_args(helper)
+            write_fn = self._declare_posix_write()
+            stderr_fd = self._const_i32(2)
+
+            prefix_ptr, prefix_len = self._unraisable_const_string(
+                "Exception ignored in: "
+            )
+            newline_ptr, newline_len = self._unraisable_const_string("\n")
+            sep_ptr, sep_len = self._unraisable_const_string(": ")
+            default_name_ptr, default_name_len = self._unraisable_const_string(
+                "Exception"
+            )
+
+            _ = self._call(
+                write_fn,
+                [stderr_fd, prefix_ptr, self._const_i64(prefix_len)],
+            )
+            _ = self._call(write_fn, [stderr_fd, ctx_ptr, ctx_len])
+            _ = self._call(
+                write_fn,
+                [stderr_fd, newline_ptr, self._const_i64(newline_len)],
+            )
+
+            name_ptr_slot = self._alloca(i8_ptr, name="unraisable_name_ptr_slot")
+            name_len_slot = self._alloca(self._int64, name="unraisable_name_len_slot")
+
+            default_block = self._append_basic_block(helper, "default_exc_name")
+            emit_exc_block = self._append_basic_block(helper, "emit_exc")
+            check_ptr_block = self._append_basic_block(helper, "check_msg_ptr")
+            emit_msg_block = self._append_basic_block(helper, "emit_msg")
+            emit_nl_block = self._append_basic_block(helper, "emit_nl")
+
+            switch = self._switch(type_id, default_block)
+            seen_ids: set[int] = set()
+            for index, (exc_type_id, exc_name) in enumerate(exception_type_names):
+                if exc_type_id in seen_ids:
+                    continue
+                seen_ids.add(exc_type_id)
+                case_block = self._append_basic_block(helper, f"exc_name_{index}")
+                switch.add_case(self._const_i64(exc_type_id), case_block)
+                self._position_at_end(case_block)
+                case_ptr, case_len = self._unraisable_const_string(exc_name)
+                _ = self._store(case_ptr, name_ptr_slot)
+                _ = self._store(self._const_i64(case_len), name_len_slot)
+                _ = self._branch(emit_exc_block)
+
+            self._position_at_end(default_block)
+            _ = self._store(default_name_ptr, name_ptr_slot)
+            _ = self._store(self._const_i64(default_name_len), name_len_slot)
+            _ = self._branch(emit_exc_block)
+
+            self._position_at_end(emit_exc_block)
+            exc_name_ptr = self._load(name_ptr_slot, name="unraisable_name_ptr")
+            exc_name_len = self._load(name_len_slot, name="unraisable_name_len")
+            _ = self._call(write_fn, [stderr_fd, exc_name_ptr, exc_name_len])
+            has_len = self._icmp_signed(
+                ">",
+                msg_len,
+                self._const_i64(0),
+                name="unraisable_has_msg_len",
+            )
+            _ = self._cbranch(has_len, check_ptr_block, emit_nl_block)
+
+            self._position_at_end(check_ptr_block)
+            has_ptr = self._icmp_unsigned(
+                "!=",
+                msg_ptr,
+                self._null(i8_ptr),
+                name="unraisable_has_msg_ptr",
+            )
+            _ = self._cbranch(has_ptr, emit_msg_block, emit_nl_block)
+
+            self._position_at_end(emit_msg_block)
+            _ = self._call(
+                write_fn,
+                [stderr_fd, sep_ptr, self._const_i64(sep_len)],
+            )
+            _ = self._call(write_fn, [stderr_fd, msg_ptr, msg_len])
+            _ = self._branch(emit_nl_block)
+
+            self._position_at_end(emit_nl_block)
+            _ = self._call(
+                write_fn,
+                [stderr_fd, newline_ptr, self._const_i64(newline_len)],
+            )
+            _ = self._ret_void()
+        finally:
+            self._set_codegen_builder(saved_builder)
+        return helper
+
+    def _emit_report_unraisable(
+        self: EHCodegenHost,
+        instruction: MirReportUnraisableInstr,
+    ) -> None:
+        """在析构异常捕获点调用 stderr 不可抛异常报告辅助函数。"""
+
+        helper = self._unraisable_report_helper(instruction.exception_type_names)
+        ctx_ptr, ctx_len = self._unraisable_const_string(instruction.context)
+        type_id = self._lookup_mir_var(instruction.type_id)
+        if ir_value_type(type_id) != self._int64:
+            type_id = self._coerce_value_to_type(type_id, self._int64)
+        message_ptr = self._lookup_mir_var(instruction.message_ptr)
+        i8_ptr = self._ptr_to(self._int8)
+        if ir_value_type(message_ptr) != i8_ptr:
+            message_ptr = self._coerce_value_to_type(message_ptr, i8_ptr)
+        message_len = self._lookup_mir_var(instruction.message_len)
+        if ir_value_type(message_len) != self._int64:
+            message_len = self._coerce_value_to_type(message_len, self._int64)
+        _ = self._call(
+            helper,
+            [ctx_ptr, self._const_i64(ctx_len), type_id, message_ptr, message_len],
+        )
 
     def _emit_caught_exception_type_id(
         self: EHCodegenHost,

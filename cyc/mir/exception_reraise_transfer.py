@@ -110,12 +110,14 @@ class ExceptionReraiseTransferMixin:
                 ),
                 "current_rethrow",
             )
+            self._emit_current_scope_cleanups_for_exception()
             self._current_block.instructions.append(MirEndCatchInstr())
             self._current_block.terminator = MirThrowTerminator(
                 exception_object=thrown_object.object,
                 unwind_label=unwind_label,
             )
             return
+        self._emit_current_scope_cleanups_for_exception()
         caught = sequence.caught_exception
         self._current_block.terminator = MirRethrowTerminator(
             caught_exception=caught,
@@ -152,6 +154,7 @@ class ExceptionReraiseTransferMixin:
         self._emit_zero_cost_current_exception_rethrow()
 
         self.activate_mir_block(throw_block)
+        self._emit_current_scope_cleanups_for_exception()
         current_class_name = (
             self._except_exception_payload_class_stack[-1]
             if self._except_exception_payload_class_stack
@@ -230,6 +233,7 @@ class ExceptionReraiseTransferMixin:
         thrown_object = self._build_zero_cost_exception_object_from_values(
             record_values, "record_raise"
         )
+        self._emit_current_scope_cleanups_for_exception()
         unwind_label = self._active_zero_cost_unwind_label()
         if unwind_label is not None:
             self._current_block.terminator = MirThrowTerminator(
@@ -346,14 +350,14 @@ class ExceptionReraiseTransferMixin:
         try:
             if is_function_exit:
                 if self._dynamic_cleanup_stack is not None:
-                    self._emit_dynamic_cleanup_drain(mark=None, active_unwind=True)
+                    self._emit_dynamic_cleanup_drain(mark=None, active_unwind=False)
                 else:
                     self._emit_cleanup_range(0, len(self._cleanup_vars))
                 self._emit_constructor_initialized_fields_cleanup()
             else:
                 # 异常由当前函数内 try/except/finally 接管：仅清理编译器临时值，用户变量保持存活。
                 self._emit_temp_cleanup_entries(
-                    self._cleanup_vars[start:], active_unwind=True
+                    self._cleanup_vars[start:], active_unwind=False
                 )
         finally:
             _ = self.set_propagating_exception_cleanup(previous_propagating)

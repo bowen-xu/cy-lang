@@ -465,11 +465,7 @@ class LifetimeLoweringMixin(LifetimeArrayAllocationMixin):
         constructed_count: int,
         owns_storage: bool,
     ) -> None:
-        """向当前 cleanup block 写入 array constructor cleanup opcode。
-
-        该 opcode 只出现在构造失败的 landing 中：元素析构此时位于异常传播
-        路径上，二次抛出必须终止。
-        """
+        """向当前 cleanup block 写入 array constructor cleanup opcode。"""
 
         self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
             MirInstr(
@@ -483,7 +479,6 @@ class LifetimeLoweringMixin(LifetimeArrayAllocationMixin):
                         "elem_class_name": elem_class_name,
                         "constructed_count": constructed_count,
                         "owns_storage": owns_storage,
-                        "active_unwind": True,
                     },
                 ),
             )

@@ -17,6 +17,17 @@ from cyc.mir.exception_unwind_host import ExceptionUnwindHost
 __all__: list[str] = ["ExceptionNestedTryUnwindAnalysisMixin"]
 
 
+def _is_destructor_method(func: HirFunction) -> bool:
+    """报告 HIR 函数是否为类的 ``__del__`` 析构方法。"""
+
+    name = func.symbol_identity.source_name or func.source_name or func.name
+    if name != "__del__":
+        return False
+    if func.symbol_identity.owner_name:
+        return True
+    return bool(func.params and func.params[0].name == "self")
+
+
 class ExceptionNestedTryUnwindAnalysisMixin:
     """证明 nested try 的异常是否被指定 catch 集合完整覆盖。"""
 
@@ -138,6 +149,9 @@ class ExceptionNestedTryUnwindAnalysisMixin:
         func: HirFunction,
         visiting: ExceptionUnwindAnalysisState | set[int],
     ) -> set[str] | None:
+        if _is_destructor_method(func):
+            # __del__ 在自身出口吞掉并向 stderr 报告未捕获异常，调用方不观察其异常传播。
+            return set()
         if id(func) in visiting:
             # 递归边本身不新增异常；函数体其余路径继续累积 thrown types。
             return set()

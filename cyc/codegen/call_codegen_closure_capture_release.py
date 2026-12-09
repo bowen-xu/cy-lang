@@ -24,7 +24,6 @@ from cyc.codegen.container_runtime_contracts import (
     ContainerIRFunctionLike,
     ContainerIRValueLike,
 )
-from cyc.eh_abi import EH_IS_ACTIVE_UNWIND_SYMBOL, EH_LEAVE_ACTIVE_UNWIND_SYMBOL
 
 __all__: list[str] = ["CallCodegenClosureCaptureReleaseMixin"]
 
@@ -74,29 +73,11 @@ class CallCodegenClosureCaptureReleaseMixin:
             self._ptr_to(self._closure_env_type(capture_types)),
             name="env_typed",
         )
-        # 读取并立即清除调用方经线程局部标记传入的清理模式，避免 capture 的
-        # 用户析构把同一标记误当作自身调用方的模式。
-        mode_raw = self._call(
-            self._get_global(EH_IS_ACTIVE_UNWIND_SYMBOL), [], name="release_unwind_mode"
+        self._emit_closure_capture_releases(
+            hir_func, env_typed, releasable_ids, metadata
         )
-        _ = self._call(
-            self._get_global(EH_LEAVE_ACTIVE_UNWIND_SYMBOL), [self._const_i64(0)]
-        )
-        is_active = self._icmp_unsigned(
-            "!=", mode_raw, self._const_i64(0), name="release_is_active_unwind"
-        )
-        normal_block = self._append_basic_block(fn, "normal_release")
-        active_block = self._append_basic_block(fn, "active_unwind_release")
-        _ = self._cbranch(is_active, active_block, normal_block)
-        cleanup_host = cast(ContainerCleanupHost, cast(object, self))
-        for block, active in ((normal_block, False), (active_block, True)):
-            self._position_at_end(block)
-            with cleanup_host._cleanup_unwind_mode(active):
-                self._emit_closure_capture_releases(
-                    hir_func, env_typed, releasable_ids, metadata
-                )
-            if not self._block_is_terminated():
-                _ = self._ret_void()
+        if not self._block_is_terminated():
+            _ = self._ret_void()
         self._set_codegen_builder(saved_builder)
         return fn
 

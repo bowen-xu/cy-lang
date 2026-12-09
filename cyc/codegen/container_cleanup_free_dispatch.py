@@ -33,11 +33,12 @@ class ContainerCleanupFreeDispatchMixin:
         """取得撤销槽所有权后释放容器的专用清理函数。"""
         hir_type = container_type(metadata)
         if self._is_heap_iterator_type(hir_type):
-            with self._cleanup_unwind_mode(metadata.get("active_unwind", False)):
-                return self._iterator_dtor_for_type(hir_type, metadata=metadata)
+            return self._iterator_dtor_for_type(hir_type, metadata=metadata)
         metadata_key = tuple(
             sorted(
-                (key, repr(value)) for key, value in metadata.items() if key != "type"
+                (key, repr(value))
+                for key, value in metadata.items()
+                if key not in {"type", "active_unwind"}
             )
         )
         identity = storage_abi_type_key(hir_type).stable_text() + repr(metadata_key)
@@ -65,14 +66,12 @@ class ContainerCleanupFreeDispatchMixin:
         self._position_at_end(cleanup_block)
         # 一旦开始析构，外围 unwind 不能再次取得同一容器的所有权。
         _ = self._store(self._null(self._llvm_type(hir_type)), slot)
-        # metadata 中的清理模式已参与 wrapper 身份；body 必须按该模式发射。
-        with self._cleanup_unwind_mode(metadata.get("active_unwind", False)):
-            self._emit_container_free_value(
-                ptr,
-                container_kind(metadata),
-                hir_type,
-                **self._container_free_kwargs_from_meta(metadata),
-            )
+        self._emit_container_free_value(
+            ptr,
+            container_kind(metadata),
+            hir_type,
+            **self._container_free_kwargs_from_meta(metadata),
+        )
         _ = self._branch(done_block)
         self._position_at_end(done_block)
         _ = self._ret_void()
@@ -203,5 +202,4 @@ class ContainerCleanupFreeDispatchMixin:
                 value_tuple_elem_tuple_elem_callable_abis=value_tuple_elem_tuple_elem_callable_abis,
                 value_tuple_elem_dict_value_callable_abis=value_tuple_elem_dict_value_callable_abis,
             )
-        # key/元素析构由 runtime 执行；活动模式下 runtime 对二次异常直接终止。
-        self._release_hash_storage(ptr, kind, active=self._cleanup_active_unwind)
+        self._release_hash_storage(ptr, kind, active=False)

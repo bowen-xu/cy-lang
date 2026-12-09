@@ -245,6 +245,7 @@ class LvalueLoweringMixin:
         elem_metadata = self._project_list_element_callable_metadata(
             list_var, list_callable_storage_abi
         )
+        transactional = self._owned_cleanup_has_user_destructor(obj_type.inner)
         may_unwind = self._owned_cleanup_may_unwind(obj_type.inner)
         instruction = MirInstr(
             opcode=Opcode.LIST_SET_SLICE,
@@ -255,7 +256,7 @@ class LvalueLoweringMixin:
                     **slice_meta,
                     "replacement": value,
                     "elem_type": obj_type.inner,
-                    "transactional": may_unwind,
+                    "transactional": transactional,
                     **elem_metadata,
                     "callable_storage_abi": list_callable_storage_abi,
                 },

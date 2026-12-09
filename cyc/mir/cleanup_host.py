@@ -81,6 +81,9 @@ if TYPE_CHECKING:
         def _owned_cleanup_may_unwind(
             self, typ: HirType, visiting: set[str] | None = None
         ) -> bool: ...
+        def _owned_cleanup_has_user_destructor(
+            self, typ: HirType, visiting: set[str] | None = None
+        ) -> bool: ...
         def _emit_aggregate_destructor_for_addr(
             self,
             allocation: MirVar,

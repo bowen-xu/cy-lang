@@ -52,13 +52,6 @@ class CallConstructorResolutionMixin(CallExpressionInferenceMixinBase):
             raise self._type_error_cls(
                 f"{target.name} has no __init__ accepting arguments"
             )
-        elif (
-            self._current_function_is_destructor()
-            and self._destructor_class_has_cleanup_risk(target, set())
-        ):
-            raise self._type_error_cls(
-                "__del__ cannot construct cleanup-owning values in the current exception ABI"
-            )
         expr.resolved_type = HirUnresolvedType(name=target.name)
         expr.resolved_type.class_field_types = dict(target.field_types)
 

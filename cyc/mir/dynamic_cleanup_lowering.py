@@ -226,31 +226,22 @@ class DynamicCleanupLoweringMixin:
     ) -> None:
         """原位销毁指定槽位持有的当前活动对象（若尚未初始化则为空操作）。"""
 
+        _ = active_unwind
         stack_var = self._dynamic_cleanup_stack  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
         if stack_var is None:
             return
         function = required_current_function(self._current_func)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
         block = required_current_block(self._current_block)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
-        mode_var = _materialize_i64_const(
-            self, 1 if active_unwind else 0, "cleanup_slot_mode"
-        )
+        # 所有析构均在自身出口处理异常，保持 runtime ABI 传参 0（非终止模式）并用普通 call。
+        mode_var = _materialize_i64_const(self, 0, "cleanup_slot_mode")
         result = function.new_var("destroy_slot_call")
-        if active_unwind or not self._uses_zero_cost_exceptions():  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
-            block.instructions.append(
-                MirInstr(
-                    opcode=Opcode.CALL,
-                    dest=result,
-                    lhs=MirOperand(kind="const", value=EH_CLEANUP_STACK_DESTROY_SLOT_SYMBOL),
-                    rhs=MirOperand(kind="const", value=[stack_var, slot_var, mode_var]),
-                )
+        block.instructions.append(
+            MirInstr(
+                opcode=Opcode.CALL,
+                dest=result,
+                lhs=MirOperand(kind="const", value=EH_CLEANUP_STACK_DESTROY_SLOT_SYMBOL),
+                rhs=MirOperand(kind="const", value=[stack_var, slot_var, mode_var]),
             )
-            return
-        _ = self._emit_call_or_invoke(  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
-            callee=MirOperand(kind="const", value=EH_CLEANUP_STACK_DESTROY_SLOT_SYMBOL),
-            args=[stack_var, slot_var, mode_var],
-            dest=result,
-            return_type=None,
-            may_unwind_for_cleanup=True,
         )
 
     def _emit_dynamic_cleanup_drain(
@@ -261,14 +252,13 @@ class DynamicCleanupLoweringMixin:
     ) -> None:
         """按 LIFO 逆序排空动态 cleanup stack 至指定水位（或排空并释放整个栈）。"""
 
+        _ = active_unwind
         stack_var = self._dynamic_cleanup_stack  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
         if stack_var is None:
             return
         function = required_current_function(self._current_func)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
         block = required_current_block(self._current_block)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
-        mode_var = _materialize_i64_const(
-            self, 1 if active_unwind else 0, "cleanup_drain_mode"
-        )
+        mode_var = _materialize_i64_const(self, 0, "cleanup_drain_mode")
         result = function.new_var("drain_cleanup_call")
         if mark is None:
             callee = MirOperand(
@@ -279,39 +269,13 @@ class DynamicCleanupLoweringMixin:
             callee = MirOperand(kind="const", value=EH_CLEANUP_STACK_DRAIN_SYMBOL)
             args = [stack_var, mark, mode_var]
 
-        if active_unwind or not self._uses_zero_cost_exceptions():  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
-            block.instructions.append(
-                MirInstr(
-                    opcode=Opcode.CALL,
-                    dest=result,
-                    lhs=callee,
-                    rhs=MirOperand(kind="const", value=args),
-                )
-            )
-            return
-
-        if mark is None:
-            # drain_and_destroy 已在内部排空全部栈项并释放缓冲区；仅在外围存在
-            # 显式 catch/main_uncaught 或构造器字段清理时建立 unwind 边。
-            unwind_label = self._active_zero_cost_call_unwind_label()  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
-            if unwind_label is None and self._constructor_cleanup_has_initialized_fields():  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
-                unwind_label = self._zero_cost_function_cleanup_unwind_label()  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
-            _ = self._emit_call_or_invoke(  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
-                callee=callee,
-                args=args,
+        block.instructions.append(
+            MirInstr(
+                opcode=Opcode.CALL,
                 dest=result,
-                return_type=None,
-                unwind_label=unwind_label,
-                may_unwind_for_cleanup=False,
+                lhs=callee,
+                rhs=MirOperand(kind="const", value=args),
             )
-            return
-
-        _ = self._emit_call_or_invoke(  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
-            callee=callee,
-            args=args,
-            dest=result,
-            return_type=None,
-            may_unwind_for_cleanup=True,
         )
 
     def _build_heap_temp_ctor_rollback_landing(

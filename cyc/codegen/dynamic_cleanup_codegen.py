@@ -114,31 +114,21 @@ class DynamicCleanupCodegenMixin:
         self: ContainerCleanupHost,
         payload: DynamicCleanupPushPayload,
     ) -> tuple[ContainerIRFunctionLike | None, ContainerIRFunctionLike | None]:
-        """解析动态注册项的普通模式与活动异常模式析构函数对。"""
+        """解析动态注册项的唯一非终止析构函数，并按 runtime ABI 复制为双参数对。"""
 
         if payload.kind == "type_object_owned_result":
             dtor = self._get_global("cy_type_object_owned_result_destroy")
             return dtor, dtor
         if payload.kind == "iterator" and self._is_heap_iterator_type(payload.hir_type):
             assert payload.hir_type is not None
-            iter_type = payload.hir_type
-            normal = self._iterator_dtor_for_type(
-                iter_type,
+            dtor = self._iterator_dtor_for_type(
+                payload.hir_type,
                 callable_storage_abi=payload.callable_storage_abi,
             )
-            active = self._active_cleanup_variant(
-                lambda: self._iterator_dtor_for_type(
-                    iter_type,
-                    callable_storage_abi=payload.callable_storage_abi,
-                )
-            )
-            return normal, active
+            return dtor, dtor
         if payload.kind in {"iterator", "dict_view"}:
-            normal = self._iterator_or_view_slot_dtor(payload)
-            active = self._active_cleanup_variant(
-                lambda: self._iterator_or_view_slot_dtor(payload)
-            )
-            return normal, active
+            dtor = self._iterator_or_view_slot_dtor(payload)
+            return dtor, dtor
         hir_type = payload.hir_type
         if hir_type is None and payload.class_name is not None:
             hir_type = HirUnresolvedType(name=payload.class_name)
@@ -149,26 +139,16 @@ class DynamicCleanupCodegenMixin:
             and payload.guarded_elements
             and isinstance(hir_type, HirArrayType)
         ):
-            normal = self._array_owned_dtor_for_type(
+            dtor = self._array_owned_dtor_for_type(
                 hir_type,
                 callable_storage_abi=payload.callable_storage_abi,
                 guarded_elements=True,
             )
-            active = self._active_cleanup_variant(
-                lambda: self._array_owned_dtor_for_type(
-                    hir_type,
-                    callable_storage_abi=payload.callable_storage_abi,
-                    guarded_elements=True,
-                )
-            )
-            return normal, active
+            return dtor, dtor
         if payload.kind == "class" and payload.guarded_fields:
-            normal = self._class_guarded_fields_dtor_for_type(hir_type)
-            active = self._active_cleanup_variant(
-                lambda: self._class_guarded_fields_dtor_for_type(hir_type)
-            )
-            return normal, active
-        normal_dtor = self._cleanup_fn_for_type(
+            dtor = self._class_guarded_fields_dtor_for_type(hir_type)
+            return dtor, dtor
+        dtor = self._cleanup_fn_for_type(
             hir_type,
             callable_abi=payload.callable_abi,
             callable_storage_abi=payload.callable_storage_abi,
@@ -177,18 +157,7 @@ class DynamicCleanupCodegenMixin:
             tuple_elem_tuple_elem_callable_abis=payload.tuple_elem_tuple_elem_callable_abis,
             tuple_elem_dict_value_callable_abis=payload.tuple_elem_dict_value_callable_abis,
         )
-        active_dtor = self._active_cleanup_variant(
-            lambda: self._cleanup_fn_for_type(
-                hir_type,
-                callable_abi=payload.callable_abi,
-                callable_storage_abi=payload.callable_storage_abi,
-                tuple_elem_callable_abis=payload.tuple_elem_callable_abis,
-                tuple_elem_list_elem_callable_abis=payload.tuple_elem_list_elem_callable_abis,
-                tuple_elem_tuple_elem_callable_abis=payload.tuple_elem_tuple_elem_callable_abis,
-                tuple_elem_dict_value_callable_abis=payload.tuple_elem_dict_value_callable_abis,
-            )
-        )
-        return normal_dtor, active_dtor
+        return dtor, dtor
 
     def _emit_cleanup_stack_push(
         self: ContainerCleanupHost,

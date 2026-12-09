@@ -141,13 +141,9 @@ class CleanupScopeStackLoweringMixin:
         if current_func is None or current_block is None:
             return
         if self._dynamic_cleanup_stack is not None:  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
-            active_unwind = (
-                self._emitting_zero_cost_cleanup_landing  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
-                or self._propagating_exception_cleanup  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
-            )
             self._emit_dynamic_cleanup_drain(  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
                 mark=None,
-                active_unwind=active_unwind,
+                active_unwind=False,
             )
             current_block = self._current_block  # pyright: ignore[reportPrivateUsage]  # cleanup 可能切换 block
             current_block.cleanup_emitted_start = 0
@@ -208,12 +204,8 @@ class CleanupScopeStackLoweringMixin:
         current_block = cast(MirBasicBlock | None, self._current_block)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
         if current_block is None or current_block.terminator is not None:
             return
-        active_unwind = (
-            self._emitting_zero_cost_cleanup_landing  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
-            or self._propagating_exception_cleanup  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
-        )
         self._emit_temp_cleanup_entries(  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
-            [target_entry], active_unwind=active_unwind
+            [target_entry], active_unwind=False
         )
 
     def _leave_scope(self: CleanupLoweringContext) -> None:
@@ -243,12 +235,8 @@ class CleanupScopeStackLoweringMixin:
         )
         if current_block.terminator is not None or already_cleaned:
             return
-        active_unwind = (
-            self._emitting_zero_cost_cleanup_landing  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
-            or self._propagating_exception_cleanup  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
-        )
         self._emit_temp_cleanup_entries(  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
-            temp_entries, active_unwind=active_unwind
+            temp_entries, active_unwind=False
         )
 
     def _loop_info(

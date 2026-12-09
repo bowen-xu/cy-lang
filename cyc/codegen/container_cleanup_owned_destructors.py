@@ -25,7 +25,6 @@ from cyc.mir.cleanup_models import (
     TupleCleanupPayload,
     VariantCleanupPayload,
 )
-from cyc.mir.eh import DEFAULT_EH_PERSONALITY
 from cyc.mir.ir import MirOperand
 from cyc.vref_abi import abi_identity_hash
 
@@ -50,9 +49,8 @@ class ContainerCleanupOwnedDestructorsMixin:
         self: ContainerCleanupHost,
         payload: TupleCleanupPayload | ArrayCleanupPayload | VariantCleanupPayload,
     ) -> ContainerIRFunctionLike:
-        """按 MIR 聚合类型、callable ABI 与清理模式选择复用的析构函数。"""
-        with self._cleanup_unwind_mode(payload.get("active_unwind", False)):
-            return self._aggregate_dtor_for_payload_mode(payload)
+        """按 MIR 聚合类型与 callable ABI 选择复用的析构函数。"""
+        return self._aggregate_dtor_for_payload_mode(payload)
 
     def _aggregate_dtor_for_payload_mode(
         self: ContainerCleanupHost,
@@ -386,88 +384,30 @@ class ContainerCleanupOwnedDestructorsMixin:
         *,
         guard_flags: list[ContainerIRValueLike | None] | None = None,
     ) -> None:
-        """按序析构聚合成员，并实现普通/活动异常清理两种语义。
+        """按序直接析构聚合成员。
 
-        每个 action 为 ``(普通析构, 活动析构, 参数)``。活动模式下任一成员析构
-        抛出都直接终止；普通模式下某成员析构抛出后，以活动变体继续清理
-        剩余成员，然后传播首个异常。提供 ``guard_flags`` 时，每个非空标记
-        都会在析构前原子清零并按其旧值决定是否跳过该成员。
+        所有子析构均在自身出口处理异常，不向外传播；提供 ``guard_flags`` 时，
+        每个非空标记都会在析构前原子清零并按其旧值决定是否跳过该成员。
         """
         if not actions:
             return
         flags: list[ContainerIRValueLike | None] = (
             guard_flags if guard_flags is not None else [None] * len(actions)
         )
-        if self._cleanup_active_unwind:
-            for index, (_, active_dtor, arg) in enumerate(actions):
-                flag_ptr = flags[index]
-                if flag_ptr is None:
-                    self._call_cleanup(active_dtor, [arg])
-                    continue
-                run_block = self._append_basic_block(
-                    wrapper, f"aggregate_active_run_{index}"
-                )
-                skip_block = self._append_basic_block(
-                    wrapper, f"aggregate_active_skip_{index}"
-                )
-                is_init = self._load(flag_ptr, name=f"aggregate_active_init_{index}")
-                _ = self._store(self._const_i1(False), flag_ptr)
-                _ = self._cbranch(is_init, run_block, skip_block)
-                self._position_at_end(run_block)
-                self._call_cleanup(active_dtor, [arg])
-                _ = self._branch(skip_block)
-                self._position_at_end(skip_block)
-            return
-        self._register_extra_personality_function(wrapper.name, DEFAULT_EH_PERSONALITY)
-        exception_slot = self._alloca(
-            self._eh_landingpad_type(), name="aggregate_exception"
-        )
-        cleanup_blocks = [
-            self._append_basic_block(wrapper, f"aggregate_unwind_{index}")
-            for index in range(1, len(actions) + 1)
-        ]
         for index, (dtor, _, arg) in enumerate(actions):
-            normal = self._append_basic_block(wrapper, f"aggregate_next_{index}")
-            landing = self._append_basic_block(wrapper, f"aggregate_landing_{index}")
             flag_ptr = flags[index]
-            if flag_ptr is not None:
-                run_block = self._append_basic_block(wrapper, f"aggregate_run_{index}")
-                is_init = self._load(flag_ptr, name=f"aggregate_init_{index}")
-                _ = self._store(self._const_i1(False), flag_ptr)
-                _ = self._cbranch(is_init, run_block, normal)
-                self._position_at_end(run_block)
-            _ = self._invoke(dtor, [arg], normal, landing)
-            self._position_at_end(landing)
-            exception = self._landingpad(
-                self._eh_landingpad_type(),
-                name=f"aggregate_exception_{index}",
-                cleanup=True,
-            )
-            _ = self._store(exception, exception_slot)
-            _ = self._branch(cleanup_blocks[index])
-            self._position_at_end(normal)
-        normal_done = self._current_block()
-        # 首个异常已在传播：剩余成员只能以活动变体清理，二次异常立即终止。
-        with self._cleanup_unwind_mode(True):
-            for index, (_, active_dtor, arg) in enumerate(actions[1:]):
-                self._position_at_end(cleanup_blocks[index])
-                flag_ptr = flags[index + 1]
-                if flag_ptr is not None:
-                    unwind_run = self._append_basic_block(
-                        wrapper, f"aggregate_unwind_run_{index}"
-                    )
-                    is_init = self._load(
-                        flag_ptr, name=f"aggregate_unwind_init_{index}"
-                    )
-                    _ = self._store(self._const_i1(False), flag_ptr)
-                    _ = self._cbranch(is_init, unwind_run, cleanup_blocks[index + 1])
-                    self._position_at_end(unwind_run)
-                self._call_cleanup(active_dtor, [arg])
-                _ = self._branch(cleanup_blocks[index + 1])
-        self._position_at_end(cleanup_blocks[-1])
-        exception = self._load(exception_slot, name="aggregate_saved_exception")
-        _ = self._resume(exception)
-        self._position_at_end(normal_done)
+            if flag_ptr is None:
+                self._call_cleanup(dtor, [arg])
+                continue
+            run_block = self._append_basic_block(wrapper, f"aggregate_run_{index}")
+            skip_block = self._append_basic_block(wrapper, f"aggregate_skip_{index}")
+            is_init = self._load(flag_ptr, name=f"aggregate_init_{index}")
+            _ = self._store(self._const_i1(False), flag_ptr)
+            _ = self._cbranch(is_init, run_block, skip_block)
+            self._position_at_end(run_block)
+            self._call_cleanup(dtor, [arg])
+            _ = self._branch(skip_block)
+            self._position_at_end(skip_block)
 
     def _emit_dict_value_dtor_if_present(
         self: ContainerCleanupHost,

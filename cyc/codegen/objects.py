@@ -392,15 +392,12 @@ class ObjectLifecycleCodegenMixin:
         constructed_count = meta.get("constructed_count", 0)
         if not isinstance(constructed_count, int):
             raise TypeError("array cleanup metadata requires an integer count")
-        cleanup_host = cast(ContainerCleanupHost, cast(object, self))
-        # 构造失败 landing 中元素析构位于异常传播路径，二次抛出必须终止。
-        with cleanup_host._cleanup_unwind_mode(meta.get("active_unwind") is True):
-            self._emit_array_element_dtors_prefix(
-                array_ptr,
-                array_type,
-                constructed_count,
-                _owned_array_metadata(meta),
-            )
+        self._emit_array_element_dtors_prefix(
+            array_ptr,
+            array_type,
+            constructed_count,
+            _owned_array_metadata(meta),
+        )
         if meta.get("owns_storage", True):
             self._emit_dealloc(array_ptr, "new_array_ctor_failed_ptr")
 

@@ -25,18 +25,14 @@ class CallDestructorPolicyMixin(CallExpressionInferenceMixinBase):
         allow_self_field_method: bool = False,
         allow_local_constructor_method: bool = False,
     ) -> None:
-        if target is None or not self._current_function_is_destructor():
-            return
-        if self._destructor_call_crosses_restricted_boundary(
+        # __del__ 采用 Python 风格不可抛异常语义：边界处捕获并向 stderr 报告未捕获异常，
+        # 因此不再在 HIR 语义阶段限制 __del__ 内部可调用的函数集合。
+        _ = (
             target,
-            allow_self_method=allow_self_method,
-            allow_self_field_method=allow_self_field_method,
-            allow_local_constructor_method=allow_local_constructor_method,
-        ):
-            public_name = target.source_name
-            raise self._type_error_cls(
-                f"__del__ cannot call exception-propagating function {public_name}"
-            )
+            allow_self_method,
+            allow_self_field_method,
+            allow_local_constructor_method,
+        )
 
     @override
     def _destructor_call_crosses_restricted_boundary(
@@ -47,17 +43,13 @@ class CallDestructorPolicyMixin(CallExpressionInferenceMixinBase):
         allow_self_field_method: bool = False,
         allow_local_constructor_method: bool = False,
     ) -> bool:
-        if self._destructor_allows_exception_propagating_call(
+        _ = (
             target,
-            allow_self_method=allow_self_method,
-            allow_self_field_method=allow_self_field_method,
-            allow_local_constructor_method=allow_local_constructor_method,
-        ):
-            return False
-        public_name = target.source_name
-        if public_name == "__del__" or target.name == "main":
-            return False
-        return not self._destructor_target_is_static_no_unwind(target, set())
+            allow_self_method,
+            allow_self_field_method,
+            allow_local_constructor_method,
+        )
+        return False
 
     def _destructor_allows_exception_propagating_call(
         self,

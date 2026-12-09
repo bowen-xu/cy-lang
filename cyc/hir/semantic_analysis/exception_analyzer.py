@@ -109,13 +109,6 @@ class ExceptionInferenceAnalyzer:
     def infer_raise_stmt(self, stmt: HirRaise) -> None:
         """推断 raise 语句并写入异常 ABI metadata。"""
 
-        if (
-            self.current_function_is_destructor()
-            and not self.host.destructor_allows_direct_raise()
-        ):
-            raise self.host.type_error_cls(
-                "__del__ cannot raise exceptions in the current exception ABI"
-            )
         if stmt.expr is None:
             if not self.host.except_depth:
                 raise self.host.type_error_cls("bare raise is only valid inside except")

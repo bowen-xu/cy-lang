@@ -49,13 +49,6 @@ class ExceptionInferenceMixin(_ExceptionInferenceHostBase):
     """校验当前异常 ABI 支持的 raise 表达式形态。"""
 
     def _infer_raise_stmt(self, stmt: HirRaise) -> None:
-        if (
-            self._current_function_is_destructor()
-            and not self._destructor_allows_direct_raise()
-        ):
-            raise self._type_error_cls(
-                "__del__ cannot raise exceptions in the current exception ABI"
-            )
         if stmt.expr is None:
             if not self._except_depth:
                 raise self._type_error_cls("bare raise is only valid inside except")

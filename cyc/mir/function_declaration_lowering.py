@@ -7,6 +7,7 @@ from typing import cast
 
 __all__: list[str] = ["FunctionDeclarationLoweringMixin"]
 
+from cyc.exceptions import BUILTIN_EXCEPTIONS
 from cyc.grounding.grounding_space import grounding_for_module
 from cyc.hir.function_specialization import FunctionSpecializationKind
 from cyc.hir.nodes import (
@@ -15,6 +16,7 @@ from cyc.hir.nodes import (
     HirFunction,
     HirNewExpr,
     HirPrimitiveType,
+    HirUnresolvedType,
     PrimitiveKind,
 )
 from cyc.hir.symbol_identity import FunctionCapability
@@ -29,8 +31,13 @@ from cyc.mir.eh import (
     DEFAULT_EH_PERSONALITY,
     MirCatchClause,
     MirEHRegion,
+    MirEndCatchInstr,
+    MirInvokeTerminator,
     MirLandingPad,
+    MirReportUnraisableInstr,
+    MirResumeTerminator,
     MirRethrowTerminator,
+    MirThrowTerminator,
     build_catch_landing_sequence,
 )
 from cyc.mir.exception_abi import ExceptionLoweringMode
@@ -62,6 +69,37 @@ def _active_block(host: FunctionLoweringHost) -> MirBasicBlock:
     if current is None:
         raise RuntimeError("function lowering requires an active MIR block")
     return current
+
+
+def _mir_function_has_escaping_unwind(function: MirFunction) -> bool:
+    """检查降低后的 MIR 函数是否存在可能逃逸出函数边界的异常终结符。"""
+
+    for block in function.blocks.values():
+        terminator = block.terminator
+        if isinstance(terminator, MirResumeTerminator):
+            return True
+        if (
+            isinstance(terminator, (MirThrowTerminator, MirRethrowTerminator))
+            and terminator.unwind_label is None
+        ):
+            return True
+    return False
+
+
+def _module_exception_type_names(
+    host: FunctionLoweringHost,
+) -> tuple[tuple[int, str], ...]:
+    """收集当前模块已知内建与用户异常的 ``(type_id, 名称)`` 映射表。"""
+
+    names: set[str] = set(BUILTIN_EXCEPTIONS)
+    for class_name in sorted(set(host._classes) | set(host._class_fields)):
+        if host._exception_class_matches(class_name, "BaseException"):
+            names.add(class_name)
+    entries: dict[int, str] = {}
+    for name in sorted(names):
+        type_id = host._type_id(HirUnresolvedType(name=name))
+        _ = entries.setdefault(type_id, name)
+    return tuple(sorted(entries.items()))
 
 
 class FunctionDeclarationLoweringMixin:
@@ -196,14 +234,74 @@ class FunctionDeclarationLoweringMixin:
         self: FunctionLoweringHost, func: HirFunction, cls: HirClass
     ) -> MirFunction:
         """Lower a method. First param (self) is a struct pointer with no alloca."""
+        mangled_name = self._function_abi_symbol_name(
+            func,
+            fallback_owner_name=cls.name,
+        )
+        is_destructor = (
+            self._method_binds_receiver(func)
+            and (func.symbol_identity.source_name or func.source_name or func.name)
+            == "__del__"
+            and not func.is_ellipsis_body
+        )
+        if is_destructor:
+            body_may_unwind = self._body_exception_effect_summary(
+                func.body, func, set()
+            ).may_unwind
+            if body_may_unwind:
+                body_name = f"__cy_dtor_body__{mangled_name}"
+                body_mf = self._lower_method_body(
+                    func,
+                    cls,
+                    symbol_name=body_name,
+                    source_name=None,
+                )
+                self._nested_functions.append(body_mf)
+                return self._build_destructor_unraisable_wrapper(
+                    func,
+                    cls,
+                    wrapper_name=mangled_name,
+                    body_name=body_name,
+                )
+            direct_mf = self._lower_method_body(
+                func,
+                cls,
+                symbol_name=mangled_name,
+                source_name=func.symbol_identity.source_name,
+            )
+            if _mir_function_has_escaping_unwind(direct_mf):
+                body_name = f"__cy_dtor_body__{mangled_name}"
+                direct_mf.name = body_name
+                direct_mf.source_name = None
+                self._nested_functions.append(direct_mf)
+                return self._build_destructor_unraisable_wrapper(
+                    func,
+                    cls,
+                    wrapper_name=mangled_name,
+                    body_name=body_name,
+                )
+            return direct_mf
+        return self._lower_method_body(
+            func,
+            cls,
+            symbol_name=mangled_name,
+            source_name=func.symbol_identity.source_name,
+        )
+
+    def _lower_method_body(
+        self: FunctionLoweringHost,
+        func: HirFunction,
+        cls: HirClass,
+        *,
+        symbol_name: str,
+        source_name: str | None,
+    ) -> MirFunction:
+        """降低类方法主体并返回对应 MIR 函数。"""
         saved_state = self.capture_function_execution_state()
         return_type = self._function_effective_return_type(func)
         mf = MirFunction(
-            name=self._function_abi_symbol_name(
-                func,
-                fallback_owner_name=cls.name,
-            ),
-            source_name=func.symbol_identity.source_name,
+            name=symbol_name,
+            source_name=source_name,
             owner_type_name=cls.name,
             is_constructor=func.symbol_identity.source_name == "__init__",
             return_type=return_type,
@@ -282,6 +380,113 @@ class FunctionDeclarationLoweringMixin:
 
         self.apply_function_execution_state(saved_state)
         return mf
+
+    def _build_destructor_unraisable_wrapper(
+        self: FunctionLoweringHost,
+        func: HirFunction,
+        cls: HirClass,
+        *,
+        wrapper_name: str,
+        body_name: str,
+    ) -> MirFunction:
+        """为可能抛异常的 ``__del__`` 生成捕获并向 stderr 报告的薄包装函数。"""
+        saved_state = self.capture_function_execution_state()
+        wrapper = MirFunction(
+            name=wrapper_name,
+            source_name=func.symbol_identity.source_name,
+            owner_type_name=cls.name,
+            is_constructor=False,
+            return_type=None,
+        )
+        wrapper.is_method = True
+        wrapper.binds_receiver = True
+        wrapper.exception_lowering_mode = ExceptionLoweringMode.ZERO_COST
+
+        entry = wrapper.new_block("entry")
+        normal_block = wrapper.new_block("normal")
+        landing_block = wrapper.new_block("destructor_unraisable_landing")
+        handle_block = wrapper.new_block("destructor_unraisable_handle")
+        wrapper.entry_block = entry
+
+        self.apply_function_execution_state(
+            replace(
+                saved_state,
+                current_function=wrapper,
+                current_block=entry,
+                variables={},
+                cleanup_entries=[],
+                by_ref_capture_names=set(),
+                capture_parameter_modes=FunctionCaptureParameterModes(),
+                current_origin_module=func.provenance.origin_module_name,
+                current_hir_function=func,
+                match_narrowing_stack=[],
+                zero_cost_regions=[],
+                dynamic_cleanup_stack=None,
+                dynamic_slot_vars={},
+                dynamic_scope_marks=[],
+                dynamic_region_marks={},
+                dynamic_temp_region_depth=0,
+                subscript_assigned_names=set(),
+                array_elem_guard_state={},
+                field_assigned_names=set(),
+                has_ref_deref_assignment=False,
+                class_field_guard_state={},
+                ref_owner_state={},
+                ref_expr_owners={},
+            )
+        )
+        self._append_method_self_param(func, cls.name)
+        self_param = wrapper.params[0]
+        entry.terminator = MirInvokeTerminator(
+            callee=MirOperand(kind="const", value=body_name),
+            args=(self_param,),
+            normal_label=normal_block.label,
+            unwind_label=landing_block.label,
+        )
+        normal_block.terminator = MirInstr(opcode=Opcode.RET_VOID)
+
+        # 析构体内部未捕获的异常在出口统一捕获、打印至 stderr、释放用户异常 payload 并正常返回。
+        catch_all = MirCatchClause(
+            type_name=None,
+            type_id=None,
+            target_label=handle_block.label,
+        )
+        landing_pad = MirLandingPad(
+            label=landing_block.label,
+            cleanup=False,
+            catches=[catch_all],
+        )
+        sequence = build_catch_landing_sequence(
+            wrapper,
+            landing_block,
+            landing_pad=landing_pad,
+            catches=(catch_all,),
+            unmatched_label=handle_block.label,
+            name_prefix="destructor_unraisable",
+        )
+        wrapper.eh_regions.append(
+            MirEHRegion(name="destructor_unraisable", landing_pad=landing_pad)
+        )
+
+        self._set_current_block(handle_block)
+        handle_block.instructions.append(
+            MirReportUnraisableInstr(
+                context=f"{cls.name}.__del__",
+                type_id=sequence.type_id,
+                message_ptr=sequence.message_ptr,
+                message_len=sequence.message_len,
+                exception_type_names=_module_exception_type_names(self),
+            )
+        )
+        self._emit_exception_payload_dynamic_value_cleanup(
+            sequence.payload, sequence.type_id
+        )
+        _active_block(self).instructions.append(MirEndCatchInstr())
+        _active_block(self).terminator = MirInstr(opcode=Opcode.RET_VOID)
+        self._configure_exception_lowering(wrapper)
+
+        self.apply_function_execution_state(saved_state)
+        return wrapper
 
     def _push_constructor_cleanup_context(
         self: FunctionLoweringHost, class_name: str

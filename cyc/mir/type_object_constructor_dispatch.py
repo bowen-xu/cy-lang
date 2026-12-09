@@ -14,7 +14,6 @@ from cyc.hir.nodes import (
     HirUnresolvedType,
     PrimitiveKind,
 )
-from cyc.mir.cleanup_contract import CleanupEntry
 from cyc.mir.ir import MirBasicBlock, MirInstr, MirOperand, MirVar, Opcode
 from cyc.mir.variant_contract import (
     TypeObjectConstructorCallPayload,
@@ -112,13 +111,7 @@ class TypeObjectConstructorDispatchLoweringMixin:
                 for kind, name, _ in self._cleanup_vars
             )
         ):
-            self._cleanup_vars.append(
-                CleanupEntry(
-                    "type_object_owned_result",
-                    result_address.name,
-                    None,
-                )
-            )
+            self._register_owned_type_object_result(result_address.name, result_type)
         if self._interface_type_object_constructor_cases_may_unwind(cases):
             unwind_label = self._active_zero_cost_call_unwind_label()
             if unwind_label is None and (

@@ -21,19 +21,9 @@ from cyc.mir.cleanup_contract import (
     required_current_block,
     required_current_function,
 )
-from cyc.mir.eh_terminate import ensure_terminate_landing
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 
 __all__: list[str] = ["CleanupClassDestructorLoweringMixin"]
-
-
-def _active_unwind_cleanup(host: CleanupLoweringContext) -> bool:
-    """报告当前 cleanup 是否发生在已有异常传播的路径上。"""
-
-    return host._uses_zero_cost_exceptions() and (  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup host contract
-        host._emitting_zero_cost_cleanup_landing  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup host contract
-        or host._propagating_exception_cleanup  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup host contract
-    )
 
 
 def _resolved_class_field_types(
@@ -90,6 +80,7 @@ class CleanupClassDestructorLoweringMixin:
         *,
         field_flags_alloc: MirVar | None = None,
     ) -> None:
+        _ = field_flags_alloc
         mangled_destructor = self._class_destructor_callee_name(  # pyright: ignore[reportPrivateUsage]  # 窄 class-cleanup host contract
             destructor,
             class_name,
@@ -97,42 +88,7 @@ class CleanupClassDestructorLoweringMixin:
         current_function = required_current_function(self._current_func)  # pyright: ignore[reportPrivateUsage]  # 窄 class-cleanup host contract
         current_block = required_current_block(self._current_block)  # pyright: ignore[reportPrivateUsage]  # 窄 class-cleanup host contract
         result = current_function.new_var("dtor")
-        if _active_unwind_cleanup(self) and self._function_exception_effect_summary(  # pyright: ignore[reportPrivateUsage]  # 窄 class-cleanup host contract
-            destructor, set()
-        ).may_unwind:
-            # 活动异常清理中的析构若再次抛出，必须立即终止；不能以普通 call
-            # 把二次异常传给调用方 handler，也不能继续剩余清理。
-            _ = self._emit_call_or_invoke(  # pyright: ignore[reportPrivateUsage]  # 窄 class-cleanup host contract
-                callee=MirOperand(kind="const", value=mangled_destructor),
-                args=[address],
-                dest=result,
-                return_type=None,
-                unwind_label=ensure_terminate_landing(current_function),
-            )
-            return
-        if self._class_destructor_may_unwind(destructor):  # pyright: ignore[reportPrivateUsage]  # 窄 class-cleanup host contract
-            unwind_label = self._class_destructor_cleanup_range_unwind_label()  # pyright: ignore[reportPrivateUsage]  # 窄 class-cleanup host contract
-            if self._class_fields_have_cleanup_effect(class_name):  # pyright: ignore[reportPrivateUsage]  # 窄 class-cleanup host contract
-                if unwind_label is None:
-                    unwind_label = self._active_zero_cost_call_unwind_label()  # pyright: ignore[reportPrivateUsage]  # 窄 class-cleanup host contract
-                if unwind_label is None:
-                    unwind_label = self._zero_cost_function_cleanup_unwind_label()  # pyright: ignore[reportPrivateUsage]  # 窄 class-cleanup host contract
-                unwind_label = self._zero_cost_class_fields_unwind_label(  # pyright: ignore[reportPrivateUsage]  # 窄 class-cleanup host contract
-                    address,
-                    class_name,
-                    None,
-                    unwind_label,
-                    field_flags_alloc=field_flags_alloc,
-                )
-            _ = self._emit_call_or_invoke(  # pyright: ignore[reportPrivateUsage]  # 窄 class-cleanup host contract
-                callee=MirOperand(kind="const", value=mangled_destructor),
-                args=[address],
-                dest=result,
-                return_type=None,
-                unwind_label=unwind_label,
-                may_unwind_for_cleanup=unwind_label is None,
-            )
-            return
+        # Python 风格 __del__ 在自身边界捕获并报告未捕获异常，调用方一律以普通 call 执行。
         current_block.instructions.append(
             MirInstr(
                 opcode=Opcode.CALL,
@@ -145,15 +101,8 @@ class CleanupClassDestructorLoweringMixin:
     def _class_destructor_may_unwind(
         self: CleanupLoweringContext, destructor: HirFunction
     ) -> bool:
-        if not self._uses_zero_cost_exceptions():  # pyright: ignore[reportPrivateUsage]  # 窄 class-cleanup host contract
-            return False
-        if self._emitting_zero_cost_cleanup_landing:  # pyright: ignore[reportPrivateUsage]  # 窄 class-cleanup host contract
-            return False
-        if self._propagating_exception_cleanup:  # pyright: ignore[reportPrivateUsage]  # 正在传播异常时析构不能进入同一 catch
-            return False
-        return self._function_exception_effect_summary(  # pyright: ignore[reportPrivateUsage]  # 窄 class-cleanup host contract
-            destructor, set()
-        ).may_unwind
+        _ = destructor
+        return False
 
     def _class_destructor_cleanup_range_unwind_label(
         self: CleanupLoweringContext,

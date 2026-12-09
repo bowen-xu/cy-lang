@@ -336,10 +336,6 @@ class CallTargetResolutionMixin(CallExpressionInferenceMixinBase):
     def _infer_function_value_call_expr(
         self, expr: HirCall, func_type: HirFuncType
     ) -> None:
-        if self._current_function_is_destructor():
-            raise self._type_error_cls(
-                "__del__ cannot call runtime function values in the current exception ABI"
-            )
         if expr.kwargs:
             raise self._type_error_cls(
                 "function value calls do not support keyword arguments"

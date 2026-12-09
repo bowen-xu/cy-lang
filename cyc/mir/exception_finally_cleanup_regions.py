@@ -83,7 +83,7 @@ class ExceptionFinallyCleanupRegionsMixin:
             previous_cleanup_landing = self.set_zero_cost_cleanup_landing(True)
             try:
                 if self._dynamic_cleanup_stack is not None:
-                    self._emit_dynamic_cleanup_drain(mark=None, active_unwind=True)
+                    self._emit_dynamic_cleanup_drain(mark=None, active_unwind=False)
                 else:
                     self._emit_cleanup_range(0, len(self._cleanup_vars))
                 self._emit_constructor_initialized_fields_cleanup()
@@ -304,7 +304,7 @@ class ExceptionFinallyCleanupRegionsMixin:
                 previous_cleanup_landing = self.set_zero_cost_cleanup_landing(True)
                 try:
                     if self._dynamic_cleanup_stack is not None:
-                        self._emit_dynamic_cleanup_drain(mark=None, active_unwind=True)
+                        self._emit_dynamic_cleanup_drain(mark=None, active_unwind=False)
                     else:
                         self._emit_cleanup_range(0, len(self._cleanup_vars))
                     self._emit_constructor_initialized_fields_cleanup()
@@ -385,7 +385,7 @@ class ExceptionFinallyCleanupRegionsMixin:
             previous_cleanup_landing = self.set_zero_cost_cleanup_landing(True)
             try:
                 if self._dynamic_cleanup_stack is not None:
-                    self._emit_dynamic_cleanup_drain(mark=None, active_unwind=True)
+                    self._emit_dynamic_cleanup_drain(mark=None, active_unwind=False)
                 else:
                     self._emit_cleanup_range(0, len(self._cleanup_vars))
                 self._emit_constructor_initialized_fields_cleanup()

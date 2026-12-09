@@ -225,7 +225,7 @@ class ExceptionRaiseDispatchMixin:
         previous_cleanup_landing_state = self.set_zero_cost_cleanup_landing(True)
         try:
             if self._dynamic_cleanup_stack is not None:
-                self._emit_dynamic_cleanup_drain(mark=None, active_unwind=True)
+                self._emit_dynamic_cleanup_drain(mark=None, active_unwind=False)
             else:
                 self._emit_cleanup_range(0, len(self._cleanup_vars))
             self._emit_constructor_initialized_fields_cleanup()
@@ -419,12 +419,12 @@ class ExceptionRaiseDispatchMixin:
         try:
             if is_function_exit:
                 if self._dynamic_cleanup_stack is not None:
-                    self._emit_dynamic_cleanup_drain(mark=None, active_unwind=True)
+                    self._emit_dynamic_cleanup_drain(mark=None, active_unwind=False)
                 else:
                     self._emit_cleanup_range(0, len(cleanup_vars))
                 self._emit_constructor_initialized_fields_cleanup()
             else:
-                self._emit_temp_cleanup_entries(temp_entries, active_unwind=True)
+                self._emit_temp_cleanup_entries(temp_entries, active_unwind=False)
         finally:
             _ = self.set_zero_cost_cleanup_landing(previous_cleanup_landing_state)
         active_cleanup_block = self._current_block

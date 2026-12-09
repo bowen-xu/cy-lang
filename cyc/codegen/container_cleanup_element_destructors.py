@@ -25,7 +25,6 @@ from cyc.hir.nodes import (
     HirVrefType,
 )
 from cyc.mir.callable_storage_abi import CallableStorageAbi
-from cyc.mir.eh import DEFAULT_EH_PERSONALITY
 from cyc.mir.module_abi import ClassCallableFieldStorageMetadata
 from cyc.vref_abi import abi_identity_hash
 
@@ -207,10 +206,10 @@ class ContainerCleanupElementDestructorsMixin:
     ) -> None:
         """生成按逆序索引逐项调用 destructor 的控制流。
 
-        普通模式下某元素析构抛出后，以活动变体销毁剩余元素并释放 storage，
-        再传播首个异常；活动模式下任何元素析构抛出都立即终止。
+        所有元素析构均在自身出口处理异常，循环直接顺序调用每个元素的 destructor。
         """
 
+        _ = (release_storage, active_dtor, may_unwind)
         current_func = self._current_function()
         cond_block = self._append_basic_block(current_func, f"{name}_cond")
         body_block = self._append_basic_block(current_func, f"{name}_body")
@@ -227,7 +226,6 @@ class ContainerCleanupElementDestructorsMixin:
         _ = self._cbranch(has_next, body_block, done_block)
 
         self._position_at_end(body_block)
-        # 析构可能抛异常；先推进索引，使 unwind 不会重复析构当前元素。
         next_idx = self._sub(idx, self._const_i64(1), name=f"{name}_next_idx")
         _ = self._store(next_idx, idx_slot)
         if check_initialized is not None:
@@ -241,53 +239,8 @@ class ContainerCleanupElementDestructorsMixin:
         dtor_arg = raw if dtor_arg_type == self._ptr_to(self._int8) else elem_ptr
         if ir_value_type(dtor_arg) != dtor_arg_type:
             dtor_arg = self._coerce_value_to_type(dtor_arg, dtor_arg_type)
-        if not may_unwind or self._cleanup_active_unwind:
-            self._call_cleanup(
-                active_dtor if self._cleanup_active_unwind else dtor, [dtor_arg]
-            )
-            _ = self._branch(cond_block)
-            self._position_at_end(done_block)
-            return
-        landing = self._append_basic_block(current_func, f"{name}_unwind")
-        unwind_cond = self._append_basic_block(current_func, f"{name}_unwind_cond")
-        unwind_body = self._append_basic_block(current_func, f"{name}_unwind_body")
-        unwind_done = self._append_basic_block(current_func, f"{name}_unwind_done")
-        self._register_extra_personality_function(
-            current_func.name, DEFAULT_EH_PERSONALITY
-        )
-        _ = self._invoke(dtor, [dtor_arg], cond_block, landing)
-
-        # 异常路径继续销毁剩余元素并释放容器，再传播最初的异常。
-        self._position_at_end(landing)
-        exception = self._landingpad(
-            self._eh_landingpad_type(), name=f"{name}_exception", cleanup=True
-        )
-        _ = self._branch(unwind_cond)
-        self._position_at_end(unwind_cond)
-        unwind_idx = self._load(idx_slot, name=f"{name}_unwind_index")
-        remaining = self._icmp_unsigned(
-            ">", unwind_idx, self._const_i64(0), name=f"{name}_remaining"
-        )
-        _ = self._cbranch(remaining, unwind_body, unwind_done)
-        self._position_at_end(unwind_body)
-        unwind_next = self._sub(
-            unwind_idx, self._const_i64(1), name=f"{name}_unwind_next"
-        )
-        _ = self._store(unwind_next, idx_slot)
-        if check_initialized is not None:
-            unwind_run = self._append_basic_block(current_func, f"{name}_unwind_run")
-            unwind_is_init = check_initialized(unwind_next)
-            _ = self._cbranch(unwind_is_init, unwind_run, unwind_cond)
-            self._position_at_end(unwind_run)
-        unwind_raw = get_raw_ptr(unwind_next)
-        active_arg_type = self._function_arg_types(active_dtor)[0]
-        unwind_arg = self._coerce_value_to_type(unwind_raw, active_arg_type)
-        with self._cleanup_unwind_mode(True):
-            self._call_cleanup(active_dtor, [unwind_arg])
-            _ = self._branch(unwind_cond)
-            self._position_at_end(unwind_done)
-            release_storage(True)
-        _ = self._resume(exception)
+        self._call_cleanup(dtor, [dtor_arg])
+        _ = self._branch(cond_block)
         self._position_at_end(done_block)
 
     def _release_list_storage(self: ContainerCleanupHost, list_ptr: object) -> None:
@@ -305,16 +258,12 @@ class ContainerCleanupElementDestructorsMixin:
         *,
         active: bool,
     ) -> None:
-        """释放 dict/set storage，并按清理模式析构 runtime 持有的 key/元素。"""
+        """释放 dict/set storage，并由 runtime 析构持有的 key/元素。"""
 
+        _ = active
         raw_ptr = self._coerce_value_to_type(container_ptr, self._ptr_to(self._int8))
-        if not active:
-            free = self._get_global(f"cy_{kind}_free")
-            _ = self._call(free, [raw_ptr])
-            return
-        free_ex = self._get_global(f"cy_{kind}_free_ex")
-        # 活动模式下 runtime 捕获 key/元素析构异常并直接终止，不会再向外传播。
-        _ = self._call(free_ex, [raw_ptr, self._const_i64(1)])
+        free = self._get_global(f"cy_{kind}_free")
+        _ = self._call(free, [raw_ptr])
 
     def _class_dtor_for_type(
         self: ContainerCleanupHost,

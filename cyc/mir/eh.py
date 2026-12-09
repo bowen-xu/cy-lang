@@ -52,6 +52,7 @@ __all__: list[str] = [
     "MirIteratorNextEHLayout",
     "MirLandingPad",
     "MirListSliceInvokeTerminator",
+    "MirReportUnraisableInstr",
     "MirResumeTerminator",
     "MirRethrowTerminator",
     "MirThrowTerminator",
@@ -293,6 +294,17 @@ class MirBuildStrValueInstr(MirInstruction):
 @dataclass(frozen=True)
 class MirEndCatchInstr(MirInstruction):
     """Instruction form for leaving the current catch block."""
+
+
+@dataclass(frozen=True)
+class MirReportUnraisableInstr(MirInstruction):
+    """Instruction form for reporting an uncaught exception from a destructor."""
+
+    context: str
+    type_id: MirVar
+    message_ptr: MirVar
+    message_len: MirVar
+    exception_type_names: tuple[tuple[int, str], ...]
 
 
 @dataclass(frozen=True)

@@ -23,6 +23,21 @@ from cyc.mir.exception_analysis_host import ExceptionAnalysisHost
 __all__: list[str] = ["ExceptionEffectSummaryMixin"]
 
 
+def _is_destructor_method(function: HirFunction) -> bool:
+    """报告 HIR 函数是否为类的 ``__del__`` 析构方法。"""
+
+    name = (
+        function.symbol_identity.source_name
+        or function.source_name
+        or function.name
+    )
+    if name != "__del__":
+        return False
+    if function.symbol_identity.owner_name:
+        return True
+    return bool(function.params and function.params[0].name == "self")
+
+
 class ExceptionEffectSummaryMixin:
     """将 unwind oracles 收敛为 MIR exception lowering 的结构化摘要。"""
 
@@ -31,6 +46,9 @@ class ExceptionEffectSummaryMixin:
         function: HirFunction,
         visiting: set[int] | None = None,
     ) -> ExceptionEffectSummary:
+        if _is_destructor_method(function):
+            # Python 风格 __del__ 在自身边界捕获并报告未捕获异常，对外严格不传播异常。
+            return ExceptionEffectSummary.no_effect()
         active: set[int] = set() if visiting is None else visiting
         is_root_query = not active
         cache = self._exception_effect_summary_cache

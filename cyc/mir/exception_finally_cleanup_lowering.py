@@ -335,7 +335,7 @@ class ExceptionFinallyCleanupLoweringMixin:
         try:
             if is_function_exit:
                 if self._dynamic_cleanup_stack is not None:
-                    self._emit_dynamic_cleanup_drain(mark=None, active_unwind=True)
+                    self._emit_dynamic_cleanup_drain(mark=None, active_unwind=False)
                 elif cleanup_vars:
                     saved_cleanup_vars = self._cleanup_vars
                     self.replace_cleanup_entries(cleanup_vars)
@@ -348,7 +348,7 @@ class ExceptionFinallyCleanupLoweringMixin:
             elif cleanup_start < len(cleanup_vars):
                 # 异常将继续传播给同函数外层 try/except/finally：仅清理内层编译器临时值，用户变量存活。
                 self._emit_temp_cleanup_entries(
-                    cleanup_vars[cleanup_start:], active_unwind=True
+                    cleanup_vars[cleanup_start:], active_unwind=False
                 )
         finally:
             _ = self.set_zero_cost_cleanup_landing(previous_cleanup_landing)
