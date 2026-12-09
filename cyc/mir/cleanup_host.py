@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from contextlib import AbstractContextManager
 from typing import TYPE_CHECKING, Protocol, cast, overload
 
@@ -301,6 +302,8 @@ if TYPE_CHECKING:
             self,
             _name: str,
             _value_type: HirType,
+            *,
+            initialized: bool = True,
         ) -> None:
             """登记 owned 容器。"""
 
@@ -310,6 +313,8 @@ if TYPE_CHECKING:
             self,
             _name: str,
             _value_type: HirType,
+            *,
+            initialized: bool = True,
         ) -> None:
             """登记 owned array。"""
 
@@ -330,6 +335,8 @@ if TYPE_CHECKING:
             self,
             _name: str,
             _value_type: HirType,
+            *,
+            initialized: bool = True,
         ) -> None:
             """登记 owned tuple。"""
 
@@ -339,6 +346,8 @@ if TYPE_CHECKING:
             self,
             _name: str,
             _value_type: HirType,
+            *,
+            initialized: bool = True,
         ) -> None:
             """登记 owned callable。"""
 
@@ -348,6 +357,8 @@ if TYPE_CHECKING:
             self,
             _name: str,
             _value_type: HirType,
+            *,
+            initialized: bool = True,
         ) -> None:
             """登记 owned iterator。"""
 
@@ -357,8 +368,19 @@ if TYPE_CHECKING:
             self,
             _name: str,
             _value_type: HirType,
+            *,
+            initialized: bool = True,
         ) -> None:
             """登记 borrowed dict view storage。"""
+
+            raise NotImplementedError
+
+        def _register_uninitialized_owned_local(
+            self,
+            _name: str,
+            _value_type: HirType | None,
+        ) -> None:
+            """为跨分支预分配的合流局部变量登记未初始化清理元数据。"""
 
             raise NotImplementedError
 
@@ -448,6 +470,24 @@ if TYPE_CHECKING:
             _loop_info: CleanupLoopInfo,
         ) -> None:
             """发出 break/continue 路径 cleanup。"""
+
+            raise NotImplementedError
+
+        def _emit_temp_cleanup_entries(
+            self,
+            _entries: Sequence[CleanupEntry],
+            *,
+            active_unwind: bool = False,
+        ) -> None:
+            """逆序清理给定条目中的编译器临时值。"""
+
+            raise NotImplementedError
+
+        def _emit_single_temp_cleanup(
+            self,
+            _temp_name: str,
+        ) -> None:
+            """清理并移除单个编译器临时值。"""
 
             raise NotImplementedError
 
@@ -602,7 +642,12 @@ if TYPE_CHECKING:
 
             raise NotImplementedError
 
-        def _mark_cleanup_owner_reinitialized(self, _variable_name: str) -> None:
+        def _mark_cleanup_owner_reinitialized(
+            self,
+            _variable_name: str,
+            *,
+            push_dynamic_slot: bool = True,
+        ) -> None:
             """复位重新初始化 storage 的 ownership transfer。"""
 
             raise NotImplementedError

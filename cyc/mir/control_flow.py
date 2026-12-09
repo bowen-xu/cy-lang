@@ -980,41 +980,16 @@ class ControlFlowLoweringMixin(MatchLoweringMixin):
     ) -> None:
         incoming_bindings = dict(self._var_map) if isolated else None
         cleanup_host = cast(CleanupLoweringContext, cast(object, self))
-        use_branch_scope = (
-            isolated
-            or cleanup_host._dynamic_cleanup_stack is None  # pyright: ignore[reportPrivateUsage]  # 窄动态清理宿主契约
-        )
         branch_cleanup_start = len(cleanup_host._cleanup_vars)  # pyright: ignore[reportPrivateUsage]  # 窄动态清理宿主契约
-        if use_branch_scope:
-            self._enter_scope()
+        self._enter_scope()
         for s in body:
             self._lower_stmt(s)
             if self._current_block.terminator is not None:
                 break
-        if use_branch_scope:
-            self._leave_scope()
-        elif self._current_block.terminator is None:
-            # 用户确认：if 分支新建的用户变量属于函数作用域，但编译器临时值（名称以 % 开头）
-            # 不自动提升到函数域，必须在分支退出前按逆序清理并撤销动态槽位。
-            remaining = []
-            temp_entries = []
-            for entry in cleanup_host._cleanup_vars[branch_cleanup_start:]:  # pyright: ignore[reportPrivateUsage]  # 窄动态清理宿主契约
-                if entry.variable_name.startswith("%"):
-                    temp_entries.append(entry)
-                else:
-                    remaining.append(entry)
-            cleanup_host._cleanup_vars[branch_cleanup_start:] = remaining  # pyright: ignore[reportPrivateUsage]  # 窄动态清理宿主契约
-            for entry in reversed(temp_entries):
-                if self._current_block.terminator is not None:
-                    break
-                allocation = cleanup_host._alloc_for_name(entry.variable_name)  # pyright: ignore[reportPrivateUsage]  # 窄动态清理宿主契约
-                if allocation is None:
-                    continue
-                slot_var = cleanup_host._dynamic_slot_vars.get(allocation.name)  # pyright: ignore[reportPrivateUsage]  # 窄动态清理宿主契约
-                if slot_var is not None:
-                    cleanup_host._emit_dynamic_cleanup_destroy_slot(  # pyright: ignore[reportPrivateUsage]  # 窄动态清理宿主契约
-                        slot_var, active_unwind=False
-                    )
+        self._leave_scope()
+        if isolated:
+            # 已证明离开函数的分支不会落入 if 之后，恢复其局部绑定与静态清理记录。
+            del cleanup_host._cleanup_vars[branch_cleanup_start:]  # pyright: ignore[reportPrivateUsage]  # 窄动态清理宿主契约
         if incoming_bindings is not None:
             self._var_map.clear()
             self._var_map.update(incoming_bindings)
@@ -1251,6 +1226,7 @@ class ControlFlowLoweringMixin(MatchLoweringMixin):
     def _preallocate_variant_union_locals(
         self: MatchControlFlowHost, stmt: HirStatement
     ) -> None:
+        entry = self._current_func.entry_block or self._current_block
         for decl in predeclared_variant_union_decls(stmt):
             if decl.name in self._var_map:
                 continue
@@ -1259,11 +1235,17 @@ class ControlFlowLoweringMixin(MatchLoweringMixin):
                 continue
             alloc_var = MirVar(name=f"%{decl.name}_addr", type=decl_type)
             self._current_func.locals.append(alloc_var)
-            self._current_block.instructions.append(
-                MirInstr(opcode=Opcode.ALLOCA, dest=alloc_var)
+            insert_at = 0
+            while insert_at < len(entry.instructions):
+                instruction = entry.instructions[insert_at]
+                if not isinstance(instruction, MirInstr) or instruction.opcode != Opcode.ALLOCA:
+                    break
+                insert_at += 1
+            entry.instructions.insert(
+                insert_at, MirInstr(opcode=Opcode.ALLOCA, dest=alloc_var)
             )
             self._var_map[decl.name] = alloc_var
-            self._register_owned_variant(decl.name, decl_type, initialized=False)
+            self._register_uninitialized_owned_local(decl.name, decl_type)
 
     @override
     def _preallocate_type_object_union_locals(

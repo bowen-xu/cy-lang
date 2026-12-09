@@ -375,6 +375,9 @@ class MatchControlFlowHost:
     def _register_owned_variant(
         self, name: str, value_type: HirType, *, initialized: bool = True
     ) -> None: ...
+    def _register_uninitialized_owned_local(
+        self, name: str, value_type: HirType | None
+    ) -> None: ...
     def _loop_info(
         self, merge_label: str, continue_label: str
     ) -> CleanupLoopInfo: ...

@@ -14,6 +14,7 @@ which mixin owns each language feature. Lowering should consume resolved HIR
 metadata rather than redo name/type/overload decisions.
 """
 
+from collections.abc import Sequence
 from contextlib import AbstractContextManager
 from typing import Literal, cast, override
 
@@ -76,6 +77,7 @@ from cyc.mir.class_assign import (
 )
 from cyc.mir.cleanup import CleanupLoweringMixin
 from cyc.mir.cleanup_contract import (
+    CleanupEntry,
     CleanupLoopInfo,
     CleanupLoweringContext,
 )
@@ -1379,6 +1381,25 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
         """通过显式 cleanup-scope collaborator 发射 loop-exit cleanup。"""
 
         self._cleanup_scope_orchestrator.emit_control_flow_cleanup(loop_info)
+
+    @override
+    def _emit_temp_cleanup_entries(
+        self,
+        entries: Sequence[CleanupEntry],
+        *,
+        active_unwind: bool = False,
+    ) -> None:
+        """通过显式 cleanup-scope collaborator 清理编译器临时值。"""
+
+        self._cleanup_scope_orchestrator.emit_temp_cleanup_entries(
+            entries, active_unwind=active_unwind
+        )
+
+    @override
+    def _emit_single_temp_cleanup(self, temp_name: str) -> None:
+        """通过显式 cleanup-scope collaborator 清理单个临时值。"""
+
+        self._cleanup_scope_orchestrator.emit_single_temp_cleanup(temp_name)
 
     def _lower_if(self, stmt: HirIf) -> None:
         """通过显式 control-flow collaborator lower if。"""

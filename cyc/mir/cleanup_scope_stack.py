@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, cast
 
@@ -94,6 +95,25 @@ class CleanupScopeLoweringOrchestrator:
             self.host, loop_info
         )
 
+    def emit_temp_cleanup_entries(
+        self,
+        entries: Sequence[CleanupEntry],
+        *,
+        active_unwind: bool = False,
+    ) -> None:
+        """逆序清理给定条目中的编译器临时值，保留用户变量存活。"""
+
+        CleanupScopeStackLoweringMixin._emit_temp_cleanup_entries(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportPrivateUsage]  # 兼容 cleanup mixin 的窄 host contract
+            self.host, entries, active_unwind=active_unwind
+        )
+
+    def emit_single_temp_cleanup(self, temp_name: str) -> None:
+        """清理并移除单个编译器临时值（不波及循环体内新建的用户变量）。"""
+
+        CleanupScopeStackLoweringMixin._emit_single_temp_cleanup(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportPrivateUsage]  # 兼容 cleanup mixin 的窄 host contract
+            self.host, temp_name
+        )
+
 
 class CleanupScopeStackLoweringMixin:
     """维护作用域 cleanup 栈并按所有权状态逆序发出清理。"""
@@ -143,14 +163,58 @@ class CleanupScopeStackLoweringMixin:
         self._scope_stack.append(  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
             len(self._cleanup_vars)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
         )
-        if self._dynamic_cleanup_stack is not None:  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
-            mark_var = self._emit_dynamic_cleanup_mark()  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
-            self._dynamic_scope_marks.append(mark_var)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
-            if (
-                self._loop_stack  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
-                and self._loop_stack[-1].get("dynamic_mark") is None  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
-            ):
-                self._loop_stack[-1]["dynamic_mark"] = mark_var  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
+
+    def _emit_temp_cleanup_entries(
+        self: CleanupLoweringContext,
+        entries: Sequence[CleanupEntry],
+        *,
+        active_unwind: bool = False,
+    ) -> None:
+        """逆序清理给定切片中以 ``%`` 开头的编译器临时值，保留用户变量。"""
+
+        for entry in reversed(entries):
+            if not entry.variable_name.startswith("%"):
+                continue
+            current_block = cast(MirBasicBlock | None, self._current_block)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
+            if current_block is None or current_block.terminator is not None:
+                break
+            allocation = self._alloc_for_name(entry.variable_name)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
+            if self._cleanup_owner_moved(entry.kind, allocation):  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
+                continue
+            if self._dynamic_cleanup_stack is not None:  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
+                if allocation is None:
+                    continue
+                slot_var = self._dynamic_slot_vars.get(allocation.name)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
+                if slot_var is not None:
+                    self._emit_dynamic_cleanup_destroy_slot(  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
+                        slot_var, active_unwind=active_unwind
+                    )
+            else:
+                self._emit_cleanup_entry(entry)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
+
+    def _emit_single_temp_cleanup(
+        self: CleanupLoweringContext,
+        temp_name: str,
+    ) -> None:
+        """清理并移除单个编译器临时值（例如循环临时迭代器）。"""
+
+        target_entry: CleanupEntry | None = None
+        for index in range(len(self._cleanup_vars) - 1, -1, -1):  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
+            if self._cleanup_vars[index].variable_name == temp_name:  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
+                target_entry = self._cleanup_vars.pop(index)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
+                break
+        if target_entry is None:
+            return
+        current_block = cast(MirBasicBlock | None, self._current_block)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
+        if current_block is None or current_block.terminator is not None:
+            return
+        active_unwind = (
+            self._emitting_zero_cost_cleanup_landing  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
+            or self._propagating_exception_cleanup  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
+        )
+        self._emit_temp_cleanup_entries(  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
+            [target_entry], active_unwind=active_unwind
+        )
 
     def _leave_scope(self: CleanupLoweringContext) -> None:
         current_block = cast(MirBasicBlock | None, self._current_block)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
@@ -158,43 +222,34 @@ class CleanupScopeStackLoweringMixin:
             return
         saved_length = self._scope_stack.pop()  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
         current_length = len(self._cleanup_vars)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
-        if self._dynamic_cleanup_stack is not None and self._dynamic_scope_marks:  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
-            mark_var = self._dynamic_scope_marks[-1]  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
-            cleaned_start = current_block.cleanup_emitted_start
-            already_cleaned = (
-                current_block.terminator is not None
-                and cleaned_start is not None
-                and cleaned_start <= saved_length
-            )
-            try:
-                if current_block.terminator is None and not already_cleaned:
-                    active_unwind = (
-                        self._emitting_zero_cost_cleanup_landing  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
-                        or self._propagating_exception_cleanup  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
-                    )
-                    self._emit_dynamic_cleanup_drain(  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
-                        mark=mark_var,
-                        active_unwind=active_unwind,
-                    )
-            finally:
-                _ = self._dynamic_scope_marks.pop()  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
-            if current_length > saved_length:
-                del self._cleanup_vars[saved_length:current_length]  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
-            return
         if current_length <= saved_length:
             return
+        # 用户变量统一归属函数作用域，离开控制流块时只清理编译器临时值（以 % 开头）。
+        tail = self._cleanup_vars[saved_length:current_length]  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
+        user_entries = [
+            entry for entry in tail if not entry.variable_name.startswith("%")
+        ]
+        temp_entries = [
+            entry for entry in tail if entry.variable_name.startswith("%")
+        ]
+        self._cleanup_vars[saved_length:current_length] = user_entries  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
+        if not temp_entries:
+            return
         cleaned_start = current_block.cleanup_emitted_start
-        if (
+        already_cleaned = (
             current_block.terminator is not None
             and cleaned_start is not None
             and cleaned_start <= saved_length
-        ):
-            del self._cleanup_vars[saved_length:current_length]  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
-            return
-        self._emit_cleanup_range(  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
-            saved_length, current_length
         )
-        del self._cleanup_vars[saved_length:current_length]  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
+        if current_block.terminator is not None or already_cleaned:
+            return
+        active_unwind = (
+            self._emitting_zero_cost_cleanup_landing  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
+            or self._propagating_exception_cleanup  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
+        )
+        self._emit_temp_cleanup_entries(  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
+            temp_entries, active_unwind=active_unwind
+        )
 
     def _loop_info(
         self: CleanupLoweringContext,
@@ -207,8 +262,6 @@ class CleanupScopeStackLoweringMixin:
             "cleanup_start": len(self._cleanup_vars),  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
             "break_emitted": False,
         }
-        if self._dynamic_cleanup_stack is not None:  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
-            info["dynamic_mark"] = None
         return info
 
     def _emit_control_flow_cleanup(
@@ -218,23 +271,20 @@ class CleanupScopeStackLoweringMixin:
         if current_block is None:
             return
         start = loop_info["cleanup_start"]
-        if self._dynamic_cleanup_stack is not None:  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
-            mark_var = loop_info.get("dynamic_mark")
-            if mark_var is not None:
-                self._emit_dynamic_cleanup_drain(  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
-                    mark=mark_var,
-                    active_unwind=False,
-                )
-            current_block = required_current_block(self._current_block)  # pyright: ignore[reportPrivateUsage]  # cleanup 可改变当前块
-            previous = current_block.cleanup_emitted_start
-            current_block.cleanup_emitted_start = (
-                start if previous is None else min(previous, start)
-            )
-            return
         end = len(self._cleanup_vars)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
         if end <= start:
             return
-        self._emit_cleanup_range(start, end)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
+        # break/continue 仅清理循环体内的编译器临时值，用户变量存活至覆盖或函数退出。
+        temp_entries = [
+            entry
+            for entry in self._cleanup_vars[start:end]  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
+            if entry.variable_name.startswith("%")
+        ]
+        if not temp_entries:
+            return
+        self._emit_temp_cleanup_entries(  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup-scope host contract
+            temp_entries, active_unwind=False
+        )
         current_block = required_current_block(self._current_block)  # pyright: ignore[reportPrivateUsage]  # cleanup 可改变当前块
         previous = current_block.cleanup_emitted_start
         current_block.cleanup_emitted_start = (

@@ -4,26 +4,40 @@ from __future__ import annotations
 
 from collections.abc import Generator
 from contextlib import contextmanager
-from typing import Protocol
+from typing import Literal, Protocol
 
 from cyc.hir.nodes import (
     HirArrayType,
     HirDictType,
     HirFuncType,
     HirListType,
+    HirPrimitiveType,
     HirSetType,
     HirTupleType,
     HirType,
     HirUnresolvedType,
+    PrimitiveKind,
 )
 from cyc.hir.type_normalization import is_variant_family_type
 from cyc.mir.cleanup_contract import CleanupEntry
-from cyc.mir.ir import MirBasicBlock, MirFunction, MirInstr, MirOperand, MirVar, Opcode
+from cyc.mir.ir import (
+    CleanupOwnershipKind,
+    MirBasicBlock,
+    MirFunction,
+    MirInstr,
+    MirOperand,
+    MirVar,
+    Opcode,
+)
 
 __all__: list[str] = [
+    "DynamicSlotOwnedReplacementHost",
     "OwnedAssignmentStagingHost",
+    "emit_conditional_retired_destructor",
+    "replace_dynamic_slot_throwing_owned_value",
     "replace_throwing_owned_value",
     "staged_owned_assignment",
+    "throwing_owned_replacement_kind",
 ]
 
 
@@ -75,6 +89,30 @@ class OwnedAssignmentStagingHost(Protocol):
     def _emit_dynamic_cleanup_deactivate_for_alloc(self, alloc: MirVar) -> None: ...
 
 
+class DynamicSlotOwnedReplacementHost(OwnedAssignmentStagingHost, Protocol):
+    """声明动态清理槽位事务式替换所需的 MIR 宿主能力。"""
+
+    @property
+    def _dynamic_cleanup_stack(self) -> MirVar | None: ...
+
+    @property
+    def _dynamic_slot_vars(self) -> dict[str, MirVar]: ...
+
+    def _set_current_block(self, block: MirBasicBlock) -> None: ...
+    def _sync_assignment_callable_storage_metadata(
+        self, alloc: MirVar, val: MirVar
+    ) -> None: ...
+    def _mark_cleanup_owner_reinitialized(
+        self,
+        variable_name: str,
+        *,
+        push_dynamic_slot: bool = True,
+    ) -> None: ...
+    def _emit_destructor_for_address(
+        self, addr: MirVar, typ: HirType | None
+    ) -> None: ...
+
+
 _HEAP_ITERATOR_NAMES: frozenset[str] = frozenset({
     "list.iterator",
     "dict.iterator",
@@ -88,6 +126,43 @@ def _is_heap_iterator_type(typ: HirType | None) -> bool:
     """判断类型是否为需要共享引用计数管理的堆分配迭代器。"""
 
     return isinstance(typ, HirUnresolvedType) and typ.name in _HEAP_ITERATOR_NAMES
+
+
+def throwing_owned_replacement_kind(
+    host: OwnedAssignmentStagingHost,
+    target_type: HirType | None,
+) -> CleanupOwnershipKind | Literal["tuple"] | None:
+    """判定目标类型是否需要事务式替换，并返回对应清理资源种类。"""
+
+    target_type = host._canonical_type(target_type)  # pyright: ignore[reportPrivateUsage]  # 赋值通过窄宿主契约协作
+    if target_type is None:
+        return None
+    kind: CleanupOwnershipKind | Literal["tuple"]
+    if isinstance(target_type, HirListType):
+        kind = "list"
+    elif isinstance(target_type, HirDictType):
+        kind = "dict"
+    elif isinstance(target_type, HirSetType):
+        kind = "set"
+    elif isinstance(target_type, HirTupleType) and host._tuple_needs_cleanup(target_type):  # pyright: ignore[reportPrivateUsage]  # 窄赋值宿主
+        kind = "tuple"
+    elif isinstance(target_type, HirArrayType) and host._type_needs_cleanup(target_type):  # pyright: ignore[reportPrivateUsage]  # 窄赋值宿主
+        kind = "array"
+    elif (
+        is_variant_family_type(target_type)
+        and host._variant_needs_cleanup(target_type)  # pyright: ignore[reportPrivateUsage]  # 窄赋值宿主
+    ):
+        kind = "variant"
+    elif _is_heap_iterator_type(target_type):
+        kind = "iterator"
+    else:
+        class_name = host._class_name_from_type(target_type)  # pyright: ignore[reportPrivateUsage]  # 窄赋值宿主
+        if class_name is None or not host._class_fields_have_cleanup_effect(class_name):  # pyright: ignore[reportPrivateUsage]  # 窄赋值宿主
+            return None
+        kind = "class"
+    if not host._owned_cleanup_may_unwind(target_type):  # pyright: ignore[reportPrivateUsage]  # 赋值通过窄宿主契约协作
+        return None
+    return kind
 
 
 def replace_throwing_owned_value(
@@ -107,43 +182,19 @@ def replace_throwing_owned_value(
     Returns:
         需要清理的旧值槽；无需事务式替换时返回 ``None``。
     """
-    target_type = host._canonical_type(target_type)  # pyright: ignore[reportPrivateUsage]  # 赋值通过窄宿主契约协作
-    if target_type is None:
+    kind = throwing_owned_replacement_kind(host, target_type)
+    if kind is None:
         return None
-    if isinstance(target_type, HirListType):
-        kind = "list"
-    elif isinstance(target_type, HirDictType):
-        kind = "dict"
-    elif isinstance(target_type, HirSetType):
-        kind = "set"
-    elif isinstance(target_type, HirTupleType) and host._tuple_needs_cleanup(target_type):  # pyright: ignore[reportPrivateUsage]  # 窄赋值宿主
-        kind = "tuple"
-    elif isinstance(target_type, HirArrayType) and host._type_needs_cleanup(target_type):  # pyright: ignore[reportPrivateUsage]  # 窄赋值宿主
-        kind = "array"
-    elif (
-        target_type is not None
-        and is_variant_family_type(target_type)
-        and host._variant_needs_cleanup(target_type)  # pyright: ignore[reportPrivateUsage]  # 窄赋值宿主
-    ):
-        kind = "variant"
-    elif _is_heap_iterator_type(target_type):
-        kind = "iterator"
-    else:
-        class_name = host._class_name_from_type(target_type)  # pyright: ignore[reportPrivateUsage]  # 窄赋值宿主
-        if class_name is None or not host._class_fields_have_cleanup_effect(class_name):  # pyright: ignore[reportPrivateUsage]  # 窄赋值宿主
-            return None
-        kind = "class"
-    if not host._owned_cleanup_may_unwind(target_type):  # pyright: ignore[reportPrivateUsage]  # 赋值通过窄宿主契约协作
-        return None
+    resolved_type = host._canonical_type(target_type)  # pyright: ignore[reportPrivateUsage]  # 赋值通过窄宿主契约协作
     function = host._current_func  # pyright: ignore[reportPrivateUsage]  # 赋值通过窄宿主契约协作
     block = host._current_block  # pyright: ignore[reportPrivateUsage]  # 赋值通过窄宿主契约协作
     retired = function.new_var("retired_owner")
-    retired.type = target_type
+    retired.type = resolved_type
     host._copy_callable_storage_abi(retired, address)  # pyright: ignore[reportPrivateUsage]  # 赋值通过窄宿主契约协作
     entry = function.entry_block or block
     entry.instructions.insert(0, MirInstr(opcode=Opcode.ALLOCA, dest=retired))
     old = function.new_var("retired_owner_value")
-    old.type = target_type
+    old.type = resolved_type
     if kind == "tuple":
         old.mark_tuple_environment_owned()
     else:
@@ -166,6 +217,122 @@ def replace_throwing_owned_value(
         ]
     )
     return retired
+
+
+def replace_dynamic_slot_throwing_owned_value(
+    host: DynamicSlotOwnedReplacementHost,
+    variable_name: str,
+    address: MirVar,
+    value: MirVar,
+    target_type: HirType | None,
+) -> tuple[MirVar, MirVar] | None:
+    """对动态清理槽位执行事务式替换：活动槽位原位提交并退休旧值，未初始化槽位直接写入并注册。"""
+
+    if host._dynamic_cleanup_stack is None:  # pyright: ignore[reportPrivateUsage]  # 窄动态槽替换宿主
+        return None
+    slot_var = host._dynamic_slot_vars.get(address.name)  # pyright: ignore[reportPrivateUsage]  # 窄动态槽替换宿主
+    if slot_var is None:
+        return None
+    if throwing_owned_replacement_kind(host, target_type) is None:
+        return None
+
+    function = host._current_func  # pyright: ignore[reportPrivateUsage]  # 窄动态槽替换宿主
+    block = host._current_block  # pyright: ignore[reportPrivateUsage]  # 窄动态槽替换宿主
+    i64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
+    bool_type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
+
+    slot_id_val = function.new_var("dyn_replace_slot_id")
+    slot_id_val.type = i64_type
+    block.instructions.append(
+        MirInstr(
+            opcode=Opcode.LOAD,
+            dest=slot_id_val,
+            lhs=MirOperand(kind="var", value=slot_var),
+        )
+    )
+    was_active = function.new_var("dyn_replace_was_active")
+    was_active.type = bool_type
+    block.instructions.append(
+        MirInstr(
+            opcode=Opcode.CMP_GE,
+            dest=was_active,
+            lhs=MirOperand(kind="var", value=slot_id_val),
+            rhs=MirOperand(kind="const", value=0, type=i64_type),
+        )
+    )
+
+    active_block = function.new_block("dyn_replace_active")
+    uninit_block = function.new_block("dyn_replace_uninit")
+    done_block = function.new_block("dyn_replace_done")
+    block.terminator = MirInstr(
+        opcode=Opcode.BR_COND,
+        lhs=MirOperand(kind="var", value=was_active),
+        rhs=MirOperand(kind="const", value=(active_block.label, uninit_block.label)),
+    )
+
+    host._set_current_block(active_block)  # pyright: ignore[reportPrivateUsage]  # 窄动态槽替换宿主
+    retired = replace_throwing_owned_value(host, address, value, target_type)
+    if retired is None:
+        raise RuntimeError("expected throwing owned replacement slot")
+    host._sync_assignment_callable_storage_metadata(address, value)  # pyright: ignore[reportPrivateUsage]  # 窄动态槽替换宿主
+    # 槽位仍处于活动状态，原位提交新值后仅刷新守卫标记，不重复压入动态清理栈。
+    host._mark_cleanup_owner_reinitialized(  # pyright: ignore[reportPrivateUsage]  # 窄动态槽替换宿主
+        variable_name, push_dynamic_slot=False
+    )
+    if host._current_block.terminator is None:  # pyright: ignore[reportPrivateUsage]  # 窄动态槽替换宿主
+        host._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # 窄动态槽替换宿主
+            opcode=Opcode.BR,
+            lhs=MirOperand(kind="const", value=done_block.label),
+        )
+
+    host._set_current_block(uninit_block)  # pyright: ignore[reportPrivateUsage]  # 窄动态槽替换宿主
+    host._sync_assignment_callable_storage_metadata(address, value)  # pyright: ignore[reportPrivateUsage]  # 窄动态槽替换宿主
+    host._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄动态槽替换宿主
+        MirInstr(
+            opcode=Opcode.STORE,
+            lhs=MirOperand(kind="var", value=value),
+            rhs=MirOperand(kind="var", value=address),
+        )
+    )
+    host._mark_cleanup_owner_reinitialized(  # pyright: ignore[reportPrivateUsage]  # 窄动态槽替换宿主
+        variable_name, push_dynamic_slot=True
+    )
+    uninit_end = host._current_block  # pyright: ignore[reportPrivateUsage]  # 窄动态槽替换宿主
+    if uninit_end.terminator is None:
+        uninit_end.terminator = MirInstr(
+            opcode=Opcode.BR,
+            lhs=MirOperand(kind="const", value=done_block.label),
+        )
+
+    host._set_current_block(done_block)  # pyright: ignore[reportPrivateUsage]  # 窄动态槽替换宿主
+    return retired, was_active
+
+
+def emit_conditional_retired_destructor(
+    host: DynamicSlotOwnedReplacementHost,
+    retired: MirVar,
+    condition: MirVar,
+    target_type: HirType | None,
+) -> None:
+    """仅当替换前目标已初始化时析构退休旧值槽。"""
+
+    function = host._current_func  # pyright: ignore[reportPrivateUsage]  # 窄动态槽替换宿主
+    destroy_block = function.new_block("dyn_replace_destroy_retired")
+    final_block = function.new_block("dyn_replace_final")
+    host._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # 窄动态槽替换宿主
+        opcode=Opcode.BR_COND,
+        lhs=MirOperand(kind="var", value=condition),
+        rhs=MirOperand(kind="const", value=(destroy_block.label, final_block.label)),
+    )
+    host._set_current_block(destroy_block)  # pyright: ignore[reportPrivateUsage]  # 窄动态槽替换宿主
+    host._emit_destructor_for_address(retired, target_type)  # pyright: ignore[reportPrivateUsage]  # 窄动态槽替换宿主
+    destroy_end = host._current_block  # pyright: ignore[reportPrivateUsage]  # 窄动态槽替换宿主
+    if destroy_end.terminator is None:
+        destroy_end.terminator = MirInstr(
+            opcode=Opcode.BR,
+            lhs=MirOperand(kind="const", value=final_block.label),
+        )
+    host._set_current_block(final_block)  # pyright: ignore[reportPrivateUsage]  # 窄动态槽替换宿主
 
 
 @contextmanager

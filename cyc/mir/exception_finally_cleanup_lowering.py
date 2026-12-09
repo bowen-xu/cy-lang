@@ -100,14 +100,8 @@ class ExceptionFinallyCleanupLoweringMixin:
 
         frame = FinallyFrame(body=stmt.finally_body)
         self._finally_stack.append(frame)
-        try_finally_dynamic_mark: MirVar | None = None
         with self._zero_cost_eh_region(region):
             self._enter_scope()
-            if self._dynamic_cleanup_stack is not None and self._dynamic_scope_marks:
-                try_finally_dynamic_mark = self._dynamic_scope_marks[-1]
-                self._dynamic_region_marks[region.landing_label] = (
-                    try_finally_dynamic_mark
-                )
             try:
                 for s in stmt.body:
                     if self._current_block.terminator is not None:
@@ -132,10 +126,7 @@ class ExceptionFinallyCleanupLoweringMixin:
                     if len(current_cleanup_vars) > len(outgoing_cleanup_vars)
                     else outgoing_cleanup_vars
                 )
-                try:
-                    self._leave_scope()
-                finally:
-                    self._dynamic_region_marks.pop(region.landing_label, None)
+                self._leave_scope()
                 popped = self._finally_stack.pop()
                 if popped is not frame:
                     raise RuntimeError(
@@ -176,7 +167,7 @@ class ExceptionFinallyCleanupLoweringMixin:
                 parent_unwind_label,
                 outgoing_cleanup_vars,
                 cleanup_start=len(initial_cleanup_vars),
-                dynamic_mark=try_finally_dynamic_mark,
+                dynamic_mark=None,
             )
             if isinstance(pending_exception, MirCatchLandingSequence):
                 self._current_block.terminator = MirRethrowTerminator(
@@ -229,14 +220,8 @@ class ExceptionFinallyCleanupLoweringMixin:
         initial_cleanup_vars = list(self._cleanup_vars)
         outgoing_cleanup_vars = initial_cleanup_vars
 
-        try_finally_dynamic_mark: MirVar | None = None
         with self._zero_cost_eh_region(region):
             self._enter_scope()
-            if self._dynamic_cleanup_stack is not None and self._dynamic_scope_marks:
-                try_finally_dynamic_mark = self._dynamic_scope_marks[-1]
-                self._dynamic_region_marks[region.landing_label] = (
-                    try_finally_dynamic_mark
-                )
             try:
                 for s in stmt.body:
                     if self._current_block.terminator is not None:
@@ -261,10 +246,7 @@ class ExceptionFinallyCleanupLoweringMixin:
                     if len(current_cleanup_vars) > len(outgoing_cleanup_vars)
                     else outgoing_cleanup_vars
                 )
-                try:
-                    self._leave_scope()
-                finally:
-                    self._dynamic_region_marks.pop(region.landing_label, None)
+                self._leave_scope()
 
         if self._current_block.terminator is None:
             self._emit_finally_body(stmt.finally_body)
@@ -322,7 +304,7 @@ class ExceptionFinallyCleanupLoweringMixin:
                 parent_unwind_label,
                 outgoing_cleanup_vars,
                 cleanup_start=len(initial_cleanup_vars),
-                dynamic_mark=try_finally_dynamic_mark,
+                dynamic_mark=None,
             )
             if isinstance(pending_exception, MirCatchLandingSequence):
                 self._current_block.terminator = MirRethrowTerminator(
@@ -346,24 +328,27 @@ class ExceptionFinallyCleanupLoweringMixin:
         cleanup_start: int = 0,
         dynamic_mark: MirVar | None = None,
     ) -> None:
-        start = cleanup_start if parent_unwind_label is not None else 0
+        _ = dynamic_mark
+        is_function_exit = self._is_function_exit_unwind_label(parent_unwind_label)
         # finally body 之后仍在传播 pending 异常；此处的析构二次抛出必须终止。
         previous_cleanup_landing = self.set_zero_cost_cleanup_landing(True)
         try:
-            if self._dynamic_cleanup_stack is not None:
-                self._emit_dynamic_cleanup_drain(
-                    mark=dynamic_mark if parent_unwind_label is not None else None,
-                    active_unwind=True,
-                )
-            elif start < len(cleanup_vars):
-                saved_cleanup_vars = self._cleanup_vars
-                self.replace_cleanup_entries(cleanup_vars)
-                try:
-                    self._emit_cleanup_range(start, len(self._cleanup_vars))
-                finally:
-                    self.replace_cleanup_entries(saved_cleanup_vars)
-            if parent_unwind_label is None:
+            if is_function_exit:
+                if self._dynamic_cleanup_stack is not None:
+                    self._emit_dynamic_cleanup_drain(mark=None, active_unwind=True)
+                elif cleanup_vars:
+                    saved_cleanup_vars = self._cleanup_vars
+                    self.replace_cleanup_entries(cleanup_vars)
+                    try:
+                        self._emit_cleanup_range(0, len(self._cleanup_vars))
+                    finally:
+                        self.replace_cleanup_entries(saved_cleanup_vars)
                 # 构造函数已初始化字段不属于 cleanup 列表，即使没有局部 owner 也要清理。
                 self._emit_constructor_initialized_fields_cleanup()
+            elif cleanup_start < len(cleanup_vars):
+                # 异常将继续传播给同函数外层 try/except/finally：仅清理内层编译器临时值，用户变量存活。
+                self._emit_temp_cleanup_entries(
+                    cleanup_vars[cleanup_start:], active_unwind=True
+                )
         finally:
             _ = self.set_zero_cost_cleanup_landing(previous_cleanup_landing)

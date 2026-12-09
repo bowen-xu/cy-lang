@@ -165,17 +165,29 @@ class FunctionModuleLifecycleMixin:
         FunctionModuleLifecycleOrchestrator(self).terminate_open_function_block()
 
     def _emit_function_exit_cleanups(self: FunctionLoweringHost) -> None:
-        self._emit_pending_destructors()
-        current_func = cast(MirFunction | None, self._current_func)
-        if current_func is not None and current_func.is_entrypoint:
-            # 局部值已在此路径清理；module fini 的 unwind 不能再次清理它们。
-            pending = self._cleanup_vars[:]
-            self._cleanup_vars.clear()
-            try:
-                self._emit_module_lifecycle_call(MODULE_FINI_FUNCTION_NAME)
-            finally:
-                self._cleanup_vars[:] = pending
-            self._current_block.cleanup_emitted_start = 0
+        # 函数退出清理发生在 active finally 与 active end_catch 之后；
+        # 若退出析构或 module fini 抛异常，不得重入已结束的 catch_cleanup_landing
+        # 或当前函数内部 try/finally 区域，只保留 main_uncaught（若存在）。
+        saved_catch_cleanups = self.replace_zero_cost_catch_cleanup_stack([])
+        saved_eh_regions = list(self._zero_cost_eh_region_stack)
+        self._zero_cost_eh_region_stack[:] = [
+            region for region in saved_eh_regions if region.name == "main_uncaught"
+        ]
+        try:
+            self._emit_pending_destructors()
+            current_func = cast(MirFunction | None, self._current_func)
+            if current_func is not None and current_func.is_entrypoint:
+                # 局部值已在此路径清理；module fini 的 unwind 不能再次清理它们。
+                pending = self._cleanup_vars[:]
+                self._cleanup_vars.clear()
+                try:
+                    self._emit_module_lifecycle_call(MODULE_FINI_FUNCTION_NAME)
+                finally:
+                    self._cleanup_vars[:] = pending
+                self._current_block.cleanup_emitted_start = 0
+        finally:
+            self._zero_cost_eh_region_stack[:] = saved_eh_regions
+            _ = self.replace_zero_cost_catch_cleanup_stack(saved_catch_cleanups)
 
     def _needs_module_lifecycle_functions(self: FunctionLoweringHost) -> bool:
         return bool((self)._module_global_decls)

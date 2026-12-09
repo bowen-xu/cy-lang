@@ -187,14 +187,36 @@ def _var_decl_may_own_cleanup_resource(decl: HirVarDecl) -> bool:
     )
 
 
+def _assign_target_has_implicit_value_var_decl(target: HirExpression) -> bool:
+    """判断赋值目标是否引入了可能拥有清理资源的隐式局部声明。"""
+
+    if isinstance(target, HirNameRef):
+        return (
+            isinstance(target.resolved_def, HirVarDecl)
+            and target.resolved_def.is_implicit_assignment_helper
+            and _var_decl_may_own_cleanup_resource(target.resolved_def)
+        )
+    if isinstance(target, HirTupleLiteral):
+        return any(
+            _assign_target_has_implicit_value_var_decl(element)
+            for element in target.elements
+        )
+    return False
+
+
 def _stmts_contain_value_var_decl(stmts: Iterable[HirStatement] | None) -> bool:
-    """判断分支语句序列中是否声明了可能拥有清理资源的运行时变量。"""
+    """判断控制流语句序列中是否声明了可能拥有清理资源的运行时变量。"""
 
     if stmts is None:
         return False
     for stmt in stmts:
+        if isinstance(stmt, HirFunction):
+            continue
         if isinstance(stmt, HirVarDecl):
             if _var_decl_may_own_cleanup_resource(stmt):
+                return True
+        elif isinstance(stmt, HirAssign):
+            if _assign_target_has_implicit_value_var_decl(stmt.target):
                 return True
         elif isinstance(stmt, HirIf):
             if (
@@ -206,8 +228,25 @@ def _stmts_contain_value_var_decl(stmts: Iterable[HirStatement] | None) -> bool:
                 or _stmts_contain_value_var_decl(stmt.else_body)
             ):
                 return True
-        elif isinstance(stmt, HirMatch) and any(
-            _stmts_contain_value_var_decl(case.body) for case in stmt.cases
+        elif isinstance(stmt, HirMatch):
+            if any(_stmts_contain_value_var_decl(case.body) for case in stmt.cases):
+                return True
+        elif isinstance(stmt, HirWhile):
+            if _stmts_contain_value_var_decl(stmt.body):
+                return True
+        elif isinstance(stmt, HirFor):
+            if any(
+                _var_decl_may_own_cleanup_resource(target_decl)
+                for target_decl in stmt.target_declarations
+            ) or _stmts_contain_value_var_decl(stmt.body):
+                return True
+        elif isinstance(stmt, HirTry) and (
+            _stmts_contain_value_var_decl(stmt.body)
+            or any(
+                _stmts_contain_value_var_decl(handler_body)
+                for _, _, handler_body in stmt.except_clauses
+            )
+            or _stmts_contain_value_var_decl(stmt.finally_body)
         ):
             return True
     return False
@@ -265,25 +304,45 @@ def _stmts_need_dynamic_cleanup(stmts: Iterable[HirStatement] | None) -> bool:
             for case in stmt.cases:
                 if _expr_has_dynamic_short_circuit_temp(case.guard):
                     return True
+                if _stmts_contain_value_var_decl(case.body):
+                    return True
                 if _stmts_need_dynamic_cleanup(case.body):
                     return True
         elif isinstance(stmt, HirWhile):
             if _expr_may_create_temporary(stmt.cond):
+                return True
+            if _stmts_contain_value_var_decl(stmt.body):
                 return True
             if _stmts_need_dynamic_cleanup(stmt.body):
                 return True
         elif isinstance(stmt, HirFor):
             if _expr_has_dynamic_short_circuit_temp(stmt.iterable):
                 return True
+            if any(
+                _var_decl_may_own_cleanup_resource(target_decl)
+                for target_decl in stmt.target_declarations
+            ):
+                return True
+            if _stmts_contain_value_var_decl(stmt.body):
+                return True
             if _stmts_need_dynamic_cleanup(stmt.body):
                 return True
         elif isinstance(stmt, HirTry):
-            if _stmts_need_dynamic_cleanup(stmt.body):
+            if (
+                _stmts_contain_value_var_decl(stmt.body)
+                or _stmts_need_dynamic_cleanup(stmt.body)
+            ):
                 return True
             for _, _, handler_body in stmt.except_clauses:
-                if _stmts_need_dynamic_cleanup(handler_body):
+                if (
+                    _stmts_contain_value_var_decl(handler_body)
+                    or _stmts_need_dynamic_cleanup(handler_body)
+                ):
                     return True
-            if _stmts_need_dynamic_cleanup(stmt.finally_body):
+            if (
+                _stmts_contain_value_var_decl(stmt.finally_body)
+                or _stmts_need_dynamic_cleanup(stmt.finally_body)
+            ):
                 return True
     return False
 

@@ -340,27 +340,27 @@ class ExceptionReraiseTransferMixin:
     def _emit_current_scope_cleanups_for_exception(self: ExceptionLoweringHost) -> None:
         start = self._scope_stack[-1] if self._scope_stack else 0
         start = self._active_zero_cost_cleanup_start(start)
+        active_label = self._active_zero_cost_unwind_label()
+        is_function_exit = self._is_function_exit_unwind_label(active_label)
         previous_propagating = self.set_propagating_exception_cleanup(True)
         try:
-            if self._dynamic_cleanup_stack is not None:
-                active_label = self._active_zero_cost_unwind_label()
-                dynamic_mark = (
-                    self._dynamic_region_marks.get(active_label)
-                    if active_label is not None
-                    else None
-                )
-                if dynamic_mark is None and self._dynamic_scope_marks:
-                    dynamic_mark = self._dynamic_scope_marks[-1]
-                self._emit_dynamic_cleanup_drain(
-                    mark=dynamic_mark, active_unwind=True
-                )
+            if is_function_exit:
+                if self._dynamic_cleanup_stack is not None:
+                    self._emit_dynamic_cleanup_drain(mark=None, active_unwind=True)
+                else:
+                    self._emit_cleanup_range(0, len(self._cleanup_vars))
+                self._emit_constructor_initialized_fields_cleanup()
             else:
-                self._emit_cleanup_range(start, len(self._cleanup_vars))
+                # 异常由当前函数内 try/except/finally 接管：仅清理编译器临时值，用户变量保持存活。
+                self._emit_temp_cleanup_entries(
+                    self._cleanup_vars[start:], active_unwind=True
+                )
         finally:
             _ = self.set_propagating_exception_cleanup(previous_propagating)
         previous = self._current_block.cleanup_emitted_start
+        emitted_start = 0 if is_function_exit else start
         self._current_block.cleanup_emitted_start = (
-            start if previous is None else min(previous, start)
+            emitted_start if previous is None else min(previous, emitted_start)
         )
 
     def _emit_try_finally_uncaught_propagation(

@@ -606,6 +606,7 @@ class MirFunction:
     entry_block: MirBasicBlock | None = None
     blocks: dict[str, MirBasicBlock] = field(default_factory=dict)
     locals: list[MirVar] = field(default_factory=list)
+    decl_allocs: dict[int, MirVar] = field(default_factory=dict, repr=False)
     attributes: set[str] = field(default_factory=set)
     is_external_declaration: bool = False
 

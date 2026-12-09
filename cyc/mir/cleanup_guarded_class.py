@@ -155,13 +155,17 @@ class CleanupGuardedClassLoweringMixin:
                         guarded_fields=field_guard is not None,
                         slot_var=slot_var,
                     )
-                self._cleanup_vars.append(  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
-                    CleanupEntry(
-                        "class",
-                        variable_name,
-                        ClassCleanupMetadata(class_name, None),
+                if variable_name.startswith("%") or not any(
+                    entry.kind == "class" and entry.variable_name == variable_name
+                    for entry in self._cleanup_vars  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+                ):
+                    self._cleanup_vars.append(  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+                        CleanupEntry(
+                            "class",
+                            variable_name,
+                            ClassCleanupMetadata(class_name, None),
+                        )
                     )
-                )
             return
         flag = self._new_cleanup_owner_flag(variable_name, initialized=initialized)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
         self._cleanup_vars.append(  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
@@ -256,7 +260,12 @@ class CleanupGuardedClassLoweringMixin:
             return metadata.initialized_flag
         return None
 
-    def _mark_cleanup_owner_reinitialized(self: CleanupLoweringContext, variable_name: str) -> None:
+    def _mark_cleanup_owner_reinitialized(
+        self: CleanupLoweringContext,
+        variable_name: str,
+        *,
+        push_dynamic_slot: bool = True,
+    ) -> None:
         # 跨职责 host contract。
         allocation = self._alloc_for_name(  # pyright: ignore[reportPrivateUsage]
             variable_name
@@ -291,7 +300,11 @@ class CleanupGuardedClassLoweringMixin:
                         mir_hir_type(allocation) or HirUnresolvedType(name=f_cls),
                         f_count,
                     )
-        if self._dynamic_cleanup_stack is not None and allocation is not None:  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+        if (
+            push_dynamic_slot
+            and self._dynamic_cleanup_stack is not None  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
+            and allocation is not None
+        ):
             slot_var = self._dynamic_slot_vars.get(allocation.name)  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主
             if slot_var is not None:
                 for entry in reversed(self._cleanup_vars):  # pyright: ignore[reportPrivateUsage]  # 窄 cleanup 宿主

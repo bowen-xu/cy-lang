@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import cast, override
 
+from cyc.hir.class_assignment import resolved_class_assign_function
 from cyc.hir.nodes import (
     HirAssign,
     HirCall,
@@ -25,6 +26,9 @@ from cyc.hir.nodes import (
     HirVrefType,
 )
 from cyc.mir.assignment_value_staging import (
+    DynamicSlotOwnedReplacementHost,
+    emit_conditional_retired_destructor,
+    replace_dynamic_slot_throwing_owned_value,
     replace_throwing_owned_value,
     staged_owned_assignment,
 )
@@ -50,6 +54,30 @@ __all__: list[str] = [
     "tuple_initializer_source_callable_abis_kernel",
     "tuple_iterator_decl_callable_abis_kernel",
 ]
+
+
+def _reusable_local_storage(
+    host: FunctionLoweringHost,
+    name: str,
+) -> MirVar | None:
+    """当同一非重定义声明（如 finally 克隆路径）已分配入口槽时复用该存储槽。"""
+
+    existing = host._var_map.get(name)
+    if existing is not None and existing in host._current_func.locals:
+        return existing
+    return None
+
+
+def _destroy_prior_loop_slot_if_active(
+    host: FunctionLoweringHost,
+    alloc_var: MirVar,
+) -> None:
+    """循环体内首次声明重入时，先销毁上一轮留下的动态活动对象（未初始化则为空操作）。"""
+
+    if not host._loop_stack or host._dynamic_cleanup_stack is None:
+        return
+    slot_var = host._dynamic_slot_var_for_alloc(alloc_var)
+    host._emit_dynamic_cleanup_destroy_slot(slot_var, active_unwind=False)
 
 
 def _allocate_local_storage(host: FunctionLoweringHost, allocation: MirVar) -> None:
@@ -113,8 +141,13 @@ class VariableLoweringMixin(FunctionLoweringHost):
 
         storage_type = self._dict_view_storage_type(decl_type)
         struct_hint = self._class_name_from_type(storage_type)
-        alloc_var = MirVar(
-            name=f"%{decl.name}_addr", type=storage_type, type_hint=struct_hint
+        reused_alloc = _reusable_local_storage(self, decl.name)
+        alloc_var = (
+            reused_alloc
+            if reused_alloc is not None
+            else MirVar(
+                name=f"%{decl.name}_addr", type=storage_type, type_hint=struct_hint
+            )
         )
         declared_storage_abi = self._callable_storage_abi_for_clean_signature(
             storage_type
@@ -183,12 +216,14 @@ class VariableLoweringMixin(FunctionLoweringHost):
                 and self._callable_target_can_use_clean_abi(callable_target)
             ):
                 alloc_var.callable_abi = "clean"
-        _allocate_local_storage(self, alloc_var)
+        if reused_alloc is None:
+            _allocate_local_storage(self, alloc_var)
         self._var_map[decl.name] = alloc_var
 
         if decl.initializer and self._is_dict_view_type(
             self._canonical_type(decl_type)
         ):
+            _destroy_prior_loop_slot_if_active(self, alloc_var)
             self._init_dict_view_storage(
                 cast(HirCall, decl.initializer),
                 alloc_var,
@@ -225,10 +260,17 @@ class VariableLoweringMixin(FunctionLoweringHost):
         initializer = decl.initializer
         if initializer is None:
             return
-        if self._emit_class_assign_for_decl(decl, alloc_var):
-            if struct_hint:
-                self._register_initialized_class_cleanup(decl.name, struct_hint)
-            return
+        if resolved_class_assign_function(decl) is not None:
+            if (
+                struct_hint
+                and not self._is_ref_like_type(decl_type)
+                and self._class_has_cleanup_effect(struct_hint)
+            ):
+                _destroy_prior_loop_slot_if_active(self, alloc_var)
+            if self._emit_class_assign_for_decl(decl, alloc_var):
+                if struct_hint:
+                    self._register_initialized_class_cleanup(decl.name, struct_hint)
+                return
         if isinstance(decl_type, HirCrefType) and isinstance(initializer, HirNameRef):
             bound = self._var_map.get(initializer.name)
             if bound is not None:
@@ -280,13 +322,32 @@ class VariableLoweringMixin(FunctionLoweringHost):
             force_legacy_slot=force_legacy_callable_storage,
         )
         self._copy_callable_storage_abi_preserving_existing(alloc_var, val)
-        self._current_block.instructions.append(
-            MirInstr(
-                opcode=Opcode.STORE,
-                lhs=MirOperand(kind="var", value=val),
-                rhs=MirOperand(kind="var", value=alloc_var),
-            )
+        needs_loop_overwrite = (
+            bool(self._loop_stack)
+            and self._dynamic_cleanup_stack is not None
+            and self._type_needs_cleanup(decl_type or mir_hir_type(alloc_var))
         )
+        if needs_loop_overwrite:
+            overwrite_type = self._canonical_type(
+                cast(HirType | None, decl_type or mir_hir_type(alloc_var))
+            )
+            with staged_owned_assignment(self, val, overwrite_type) as staged_val:
+                _destroy_prior_loop_slot_if_active(self, alloc_var)
+                self._current_block.instructions.append(
+                    MirInstr(
+                        opcode=Opcode.STORE,
+                        lhs=MirOperand(kind="var", value=staged_val),
+                        rhs=MirOperand(kind="var", value=alloc_var),
+                    )
+                )
+        else:
+            self._current_block.instructions.append(
+                MirInstr(
+                    opcode=Opcode.STORE,
+                    lhs=MirOperand(kind="var", value=val),
+                    rhs=MirOperand(kind="var", value=alloc_var),
+                )
+            )
         sync_ref_var_owner(
             cast(RefOwnerTrackingHost, cast(object, self)),
             alloc_var,
@@ -350,8 +411,17 @@ class VariableLoweringMixin(FunctionLoweringHost):
             decl.initializer,
             force_legacy_slot=self._has_registered_cleanup_owner(decl.name),
         )
-        staged_type = None if decl.is_variant_union_initial_write else alloc_type
+        uses_dynamic_slot = (
+            self._dynamic_cleanup_stack is not None
+            and alloc.name in self._dynamic_slot_vars
+        )
+        staged_type = (
+            alloc_type
+            if uses_dynamic_slot or not decl.is_variant_union_initial_write
+            else None
+        )
         retired = None
+        dynamic_retired: tuple[MirVar, MirVar] | None = None
         target_initialized_flag = None
         prior_class_initialized = None
         class_initialized_flag = self._guard_class_cleanup_for_name(decl.name)
@@ -366,18 +436,28 @@ class VariableLoweringMixin(FunctionLoweringHost):
                 )
             )
         with staged_owned_assignment(self, val, staged_type) as val:
-            uses_dynamic_slot = (
-                self._dynamic_cleanup_stack is not None
-                and alloc.name in self._dynamic_slot_vars
-            )
-            if self._has_registered_cleanup_owner(decl.name) and not uses_dynamic_slot:
-                retired = replace_throwing_owned_value(self, alloc, val, staged_type)
-            if retired is None and not decl.is_variant_union_initial_write:
+            if self._has_registered_cleanup_owner(decl.name):
+                if uses_dynamic_slot:
+                    dynamic_retired = replace_dynamic_slot_throwing_owned_value(
+                        cast(DynamicSlotOwnedReplacementHost, cast(object, self)),
+                        decl.name,
+                        alloc,
+                        val,
+                        staged_type,
+                    )
+                else:
+                    retired = replace_throwing_owned_value(self, alloc, val, staged_type)
+            if (
+                dynamic_retired is None
+                and retired is None
+                and (uses_dynamic_slot or not decl.is_variant_union_initial_write)
+            ):
                 target_initialized_flag = self._emit_registered_cleanup_before_store(
                     decl.name
                 )
-            self._sync_assignment_callable_storage_metadata(alloc, val)
-            if retired is None:
+            if dynamic_retired is None:
+                self._sync_assignment_callable_storage_metadata(alloc, val)
+            if dynamic_retired is None and retired is None:
                 self._current_block.instructions.append(
                     MirInstr(
                         opcode=Opcode.STORE,
@@ -385,7 +465,8 @@ class VariableLoweringMixin(FunctionLoweringHost):
                         rhs=MirOperand(kind="var", value=alloc),
                     )
                 )
-        self._mark_cleanup_owner_reinitialized(decl.name)
+        if dynamic_retired is None:
+            self._mark_cleanup_owner_reinitialized(decl.name)
         redefined_class_name = self._class_name_from_type(alloc_type)
         has_owned_class_fields = (
             redefined_class_name is not None
@@ -407,7 +488,15 @@ class VariableLoweringMixin(FunctionLoweringHost):
             )
         else:
             self._store_class_cleanup_initialized_flag(target_initialized_flag, True)
-        if retired is not None:
+        if dynamic_retired is not None:
+            retired_slot, was_active = dynamic_retired
+            emit_conditional_retired_destructor(
+                cast(DynamicSlotOwnedReplacementHost, cast(object, self)),
+                retired_slot,
+                was_active,
+                staged_type,
+            )
+        elif retired is not None:
             self._emit_destructor_for_address(retired, staged_type)
         sync_ref_var_owner(
             cast(RefOwnerTrackingHost, cast(object, self)),
@@ -566,7 +655,12 @@ class VariableLoweringMixin(FunctionLoweringHost):
         self: FunctionLoweringHost, decl: HirVarDecl
     ) -> None:
         decl_type = decl.resolved_type
-        alloc_var = MirVar(name=f"%{decl.name}_addr", type=decl_type)
+        reused_alloc = _reusable_local_storage(self, decl.name)
+        alloc_var = (
+            reused_alloc
+            if reused_alloc is not None
+            else MirVar(name=f"%{decl.name}_addr", type=decl_type)
+        )
         force_legacy_callable_storage = (
             self._callable_decl_has_later_legacy_redefinition(decl)
         )
@@ -582,7 +676,8 @@ class VariableLoweringMixin(FunctionLoweringHost):
             and self._callable_target_can_use_clean_abi(target)
         ):
             alloc_var.callable_abi = "clean"
-        _allocate_local_storage(self, alloc_var)
+        if reused_alloc is None:
+            _allocate_local_storage(self, alloc_var)
         self._var_map[decl.name] = alloc_var
 
         value = self._current_func.new_var("function_ptr")
@@ -625,13 +720,26 @@ class VariableLoweringMixin(FunctionLoweringHost):
             )
         )
         value.mark_callable_environment_owned(bool(captured_args))
-        self._current_block.instructions.append(
-            MirInstr(
-                opcode=Opcode.STORE,
-                lhs=MirOperand(kind="var", value=value),
-                rhs=MirOperand(kind="var", value=alloc_var),
+        if self._loop_stack and self._dynamic_cleanup_stack is not None:
+            with staged_owned_assignment(
+                self, value, self._canonical_type(decl_type)
+            ) as staged_value:
+                _destroy_prior_loop_slot_if_active(self, alloc_var)
+                self._current_block.instructions.append(
+                    MirInstr(
+                        opcode=Opcode.STORE,
+                        lhs=MirOperand(kind="var", value=staged_value),
+                        rhs=MirOperand(kind="var", value=alloc_var),
+                    )
+                )
+        else:
+            self._current_block.instructions.append(
+                MirInstr(
+                    opcode=Opcode.STORE,
+                    lhs=MirOperand(kind="var", value=value),
+                    rhs=MirOperand(kind="var", value=alloc_var),
+                )
             )
-        )
         self._register_owned_callable(decl.name, decl_type)
 
     @override
@@ -656,20 +764,29 @@ class VariableLoweringMixin(FunctionLoweringHost):
             else cast(HirNameRef, call.callee).name
         )
 
-        alloc_var = MirVar(
-            name=f"%{decl.name}_addr",
-            type=call.resolved_type,
-            type_hint=class_name,
+        reused_alloc = _reusable_local_storage(self, decl.name)
+        alloc_var = (
+            reused_alloc
+            if reused_alloc is not None
+            else MirVar(
+                name=f"%{decl.name}_addr",
+                type=call.resolved_type,
+                type_hint=class_name,
+            )
         )
-        _allocate_local_storage(self, alloc_var)
+        if reused_alloc is None:
+            _allocate_local_storage(self, alloc_var)
         self._var_map[decl.name] = alloc_var
 
         ctor = self._resolved_constructor_for_call(call)
+        ctor_args = self._lower_constructor_arg_exprs(ctor, call)
+        if self._class_has_cleanup_effect(class_name):
+            _destroy_prior_loop_slot_if_active(self, alloc_var)
         self._emit_constructor_call(
             class_name=class_name,
             self_var=alloc_var,
             ctor=ctor,
-            args=self._lower_constructor_arg_exprs(ctor, call),
+            args=ctor_args,
         )
         if self._current_block.terminator is None:
             self._register_initialized_class_cleanup(decl.name, class_name)

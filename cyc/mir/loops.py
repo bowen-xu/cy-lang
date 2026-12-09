@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Protocol, override
+from typing import TYPE_CHECKING, Protocol, cast, override
 
 from cyc.hir.nodes import (
     HirArrayType,
@@ -16,9 +16,10 @@ from cyc.hir.nodes import (
     HirSetType,
     HirTupleType,
     HirType,
+    HirVarDecl,
 )
 from cyc.mir.array_iterator_loops import ArrayIteratorLoopLoweringMixin
-from cyc.mir.cleanup_contract import CleanupLoopInfo
+from cyc.mir.cleanup_contract import CleanupLoopInfo, CleanupLoweringContext
 from cyc.mir.dict_view_iterator_loops import DictViewIteratorLoweringMixin
 from cyc.mir.hash_iterator_loops import HashIteratorLoopLoweringMixin
 from cyc.mir.hash_loops import HashLoopLoweringMixin
@@ -52,11 +53,10 @@ if TYPE_CHECKING:
         def _current_block(self) -> MirBasicBlock: ...
         @_current_block.setter
         def _current_block(self, value: MirBasicBlock) -> None: ...
-        @property
-        def _var_map(self) -> dict[str, MirVar]: ...
-        @_var_map.setter
-        def _var_map(self, value: dict[str, MirVar]) -> None: ...
         _loop_stack: list[CleanupLoopInfo]
+        _for_target_decl_stack: list[dict[str, HirVarDecl]] | None
+
+        def _module_global_for_decl(self, declaration: HirVarDecl) -> MirVar | None: ...
 
         def _lower_for_range(self, stmt: HirFor) -> None: ...
         def _lower_for_enumerate_list(self, stmt: HirFor, list_type: HirListType) -> None: ...
@@ -160,8 +160,17 @@ class LoopLoweringMixin(
         @_for_depth.setter
         def _for_depth(self, _value: int) -> None: ...
 
+    _for_target_decl_stack: list[dict[str, HirVarDecl]] | None = None
+
     def _lower_for(self: _LoopHost, stmt: HirFor) -> None:
         """Lower for loop. Uses range intrinsic or iterator protocol."""
+        target_decl_stack = self._for_target_decl_stack  # pyright: ignore[reportPrivateUsage]  # 窄 loop fragment 栈状态
+        if target_decl_stack is None:
+            target_decl_stack = []
+            self._for_target_decl_stack = target_decl_stack  # pyright: ignore[reportPrivateUsage]  # 窄 loop fragment 栈状态
+        target_decl_stack.append(
+            {decl.name: decl for decl in stmt.target_declarations}
+        )
         self._for_depth += 1
         try:
             enumerate_source_type = self._enumerate_source_type(stmt)  # pyright: ignore[reportPrivateUsage]  # loop fragment 通过宿主契约调用共享 lowering 能力
@@ -177,6 +186,7 @@ class LoopLoweringMixin(
                 self._lower_for_iterable(stmt, iterable_type)  # pyright: ignore[reportPrivateUsage]  # loop fragment 通过宿主契约调用共享 lowering 能力
         finally:
             self._for_depth -= 1
+            _ = target_decl_stack.pop()
 
     def _is_range_for(self: _LoopHost, stmt: HirFor) -> bool:
         return (
@@ -268,27 +278,53 @@ class LoopLoweringMixin(
         name: str,
         typ: HirType | None = None,
     ) -> tuple[MirVar | None, MirVar]:
-        """Create a stack slot for a for-loop target and remember any shadowed binding."""
-        old_binding = self._var_map.get(name)  # pyright: ignore[reportPrivateUsage]  # loop fragment 通过宿主契约调用共享 lowering 能力
-        if old_binding is None:
-            alloc = MirVar(name=f"%{name}_addr", type=typ)
-            self._current_func.locals.append(alloc)  # pyright: ignore[reportPrivateUsage]  # loop fragment 通过宿主契约调用共享 lowering 能力
-        else:
-            alloc = self._current_func.new_var(f"{name}_addr")  # pyright: ignore[reportPrivateUsage]  # loop fragment 通过宿主契约调用共享 lowering 能力
-            alloc.type = typ
-        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # loop fragment 通过宿主契约调用共享 lowering 能力
-            MirInstr(opcode=Opcode.ALLOCA, dest=alloc)
+        """按函数作用域绑定或复用 for 循环目标槽，并在函数入口块分配新局部槽。"""
+        target_decl_stack = self._for_target_decl_stack  # pyright: ignore[reportPrivateUsage]  # 窄 loop fragment 栈状态
+        target_decl = (
+            target_decl_stack[-1].get(name) if target_decl_stack else None
         )
-        self._var_map[name] = alloc  # pyright: ignore[reportPrivateUsage]  # loop fragment 通过宿主契约调用共享 lowering 能力
-        return old_binding, alloc
+        if (
+            isinstance(target_decl, HirVarDecl)
+            and target_decl.is_redefinition
+            and isinstance(target_decl.redefined_target, HirVarDecl)
+            and target_decl.redefined_target.is_global
+        ):
+            global_alloc = self._module_global_for_decl(  # pyright: ignore[reportPrivateUsage]  # 窄 loop fragment 访问模块全局槽
+                target_decl.redefined_target
+            )
+            if global_alloc is not None:
+                return self._var_map.get(name), global_alloc
+        existing = self._var_map.get(name)
+        if existing is not None:
+            if existing.type is None and typ is not None:
+                existing.type = typ
+            return existing, existing
+        function = self._current_func  # pyright: ignore[reportPrivateUsage]  # loop fragment 通过宿主契约调用共享 lowering 能力
+        alloc = MirVar(name=f"%{name}_addr", type=typ)
+        used_names = {local.name for local in (*function.params, *function.locals)}
+        if alloc.name in used_names:
+            base_name = alloc.name
+            suffix = len(function.locals)
+            while alloc.name in used_names:
+                alloc.name = f"{base_name}__cy_scope{suffix}"
+                suffix += 1
+        function.locals.append(alloc)
+        entry = function.entry_block or self._current_block  # pyright: ignore[reportPrivateUsage]  # loop fragment 通过宿主契约调用共享 lowering 能力
+        insert_at = 0
+        while insert_at < len(entry.instructions):
+            instruction = entry.instructions[insert_at]
+            if not isinstance(instruction, MirInstr) or instruction.opcode != Opcode.ALLOCA:
+                break
+            insert_at += 1
+        entry.instructions.insert(insert_at, MirInstr(opcode=Opcode.ALLOCA, dest=alloc))
+        self._var_map[name] = alloc
+        return None, alloc
 
     def _restore_loop_target(
         self: _LoopHost, name: str, old_binding: MirVar | None
     ) -> None:
-        if old_binding is None:
-            _ = self._var_map.pop(name, None)  # pyright: ignore[reportPrivateUsage]  # loop fragment 通过宿主契约调用共享 lowering 能力
-        else:
-            self._var_map[name] = old_binding  # pyright: ignore[reportPrivateUsage]  # loop fragment 通过宿主契约调用共享 lowering 能力
+        """for 循环目标属于函数作用域，循环退出后保持绑定不回退。"""
+        _ = (name, old_binding)
 
     def _loop_value_target_specs(
         self: _LoopHost,
@@ -319,14 +355,24 @@ class LoopLoweringMixin(
     ) -> None:
         tuple_ptr = None
         value_type = self._canonical_type(value_type)
+        cleanup_host = cast(CleanupLoweringContext, cast(object, self))
         for target_name, _, source in target_specs:
+            target_alloc = target_allocs[target_name]
+            if (
+                source == "value" or source.startswith("tuple_item:")
+            ) and cleanup_host._dynamic_cleanup_stack is not None:  # pyright: ignore[reportPrivateUsage]  # 覆盖既有所有权槽前释放旧对象
+                slot_var = cleanup_host._dynamic_slot_vars.get(target_alloc.name)  # pyright: ignore[reportPrivateUsage]  # 覆盖既有所有权槽前释放旧对象
+                if slot_var is not None:
+                    cleanup_host._emit_dynamic_cleanup_destroy_slot(  # pyright: ignore[reportPrivateUsage]  # 覆盖既有所有权槽前释放旧对象
+                        slot_var, active_unwind=False
+                    )
             if source == "value":
-                self._copy_callable_storage_abi(target_allocs[target_name], value_var)
+                self._copy_callable_storage_abi(target_alloc, value_var)
                 self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # loop fragment 通过宿主契约调用共享 lowering 能力
                     MirInstr(
                         opcode=Opcode.STORE,
                         lhs=MirOperand(kind="var", value=value_var),
-                        rhs=MirOperand(kind="var", value=target_allocs[target_name]),
+                        rhs=MirOperand(kind="var", value=target_alloc),
                     )
                 )
                 continue

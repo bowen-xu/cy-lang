@@ -130,7 +130,11 @@ def _register_dynamic_owned_entry(
             owns_heap=False,
             slot_var=slot_var,
         )
-    host._cleanup_vars.append(CleanupEntry(kind, name, value_type))
+    if name.startswith("%") or not any(
+        entry.kind == kind and entry.variable_name == name
+        for entry in host._cleanup_vars
+    ):
+        host._cleanup_vars.append(CleanupEntry(kind, name, value_type))
     return True
 
 
@@ -210,16 +214,22 @@ class CleanupOwnershipRegistrationLoweringMixin:
         self: FunctionLoweringHost,
         name: str,
         value_type: HirType | None,
+        *,
+        initialized: bool = True,
     ) -> None:
         canonical_type = self._canonical_type(value_type)
         if isinstance(canonical_type, HirListType):
-            if not _register_dynamic_owned_entry(self, "list", name, canonical_type):
+            if not _register_dynamic_owned_entry(
+                self, "list", name, canonical_type, initialized=initialized
+            ):
                 self._cleanup_vars.append(CleanupEntry("list", name, canonical_type))
         elif isinstance(canonical_type, HirDictType):
-            if not _register_dynamic_owned_entry(self, "dict", name, canonical_type):
+            if not _register_dynamic_owned_entry(
+                self, "dict", name, canonical_type, initialized=initialized
+            ):
                 self._cleanup_vars.append(CleanupEntry("dict", name, canonical_type))
         elif isinstance(canonical_type, HirSetType) and not _register_dynamic_owned_entry(
-            self, "set", name, canonical_type
+            self, "set", name, canonical_type, initialized=initialized
         ):
             self._cleanup_vars.append(CleanupEntry("set", name, canonical_type))
 
@@ -227,6 +237,8 @@ class CleanupOwnershipRegistrationLoweringMixin:
         self: FunctionLoweringHost,
         name: str,
         value_type: HirType | None,
+        *,
+        initialized: bool = True,
     ) -> None:
         canonical_type = self._canonical_type(value_type)
         if isinstance(canonical_type, HirArrayType) and self._type_needs_cleanup(
@@ -238,23 +250,30 @@ class CleanupOwnershipRegistrationLoweringMixin:
                 allocation = self._alloc_for_name(name)
                 if self._dynamic_cleanup_stack is not None and allocation is not None:
                     slot_var = self._dynamic_slot_var_for_alloc(allocation)
-                    self._emit_dynamic_cleanup_push(
-                        ptr_var=desc_alloc,
-                        kind="array",
-                        hir_type=canonical_type,
-                        owns_heap=False,
-                        guarded_elements=True,
-                        slot_var=slot_var,
-                    )
+                    if initialized:
+                        self._emit_dynamic_cleanup_push(
+                            ptr_var=desc_alloc,
+                            kind="array",
+                            hir_type=canonical_type,
+                            owns_heap=False,
+                            guarded_elements=True,
+                            slot_var=slot_var,
+                        )
                     self._cleanup_vars.append(
                         CleanupEntry("array", name, canonical_type)
                     )
                     return
-                _register_guarded_aggregate_cleanup(self, "array", name, canonical_type)
+                _register_guarded_aggregate_cleanup(
+                    self, "array", name, canonical_type, initialized=initialized
+                )
                 return
-            if self._owned_cleanup_may_unwind(canonical_type):
-                _register_guarded_aggregate_cleanup(self, "array", name, canonical_type)
-            elif not _register_dynamic_owned_entry(self, "array", name, canonical_type):
+            if not initialized or self._owned_cleanup_may_unwind(canonical_type):
+                _register_guarded_aggregate_cleanup(
+                    self, "array", name, canonical_type, initialized=initialized
+                )
+            elif not _register_dynamic_owned_entry(
+                self, "array", name, canonical_type, initialized=initialized
+            ):
                 self._cleanup_vars.append(CleanupEntry("array", name, canonical_type))
 
     def _register_owned_variant(
@@ -281,29 +300,41 @@ class CleanupOwnershipRegistrationLoweringMixin:
         self: FunctionLoweringHost,
         name: str,
         value_type: HirType | None,
+        *,
+        initialized: bool = True,
     ) -> None:
         canonical_type = self._canonical_type(value_type)
         if isinstance(canonical_type, HirTupleType) and self._tuple_needs_cleanup(
             canonical_type
         ):
-            if self._owned_cleanup_may_unwind(canonical_type):
-                _register_guarded_aggregate_cleanup(self, "tuple", name, canonical_type)
-            elif not _register_dynamic_owned_entry(self, "tuple", name, canonical_type):
+            if not initialized or self._owned_cleanup_may_unwind(canonical_type):
+                _register_guarded_aggregate_cleanup(
+                    self, "tuple", name, canonical_type, initialized=initialized
+                )
+            elif not _register_dynamic_owned_entry(
+                self, "tuple", name, canonical_type, initialized=initialized
+            ):
                 self._cleanup_vars.append(CleanupEntry("tuple", name, canonical_type))
 
     def _register_owned_callable(
         self: FunctionLoweringHost,
         name: str,
         value_type: HirType | None,
+        *,
+        initialized: bool = True,
     ) -> None:
         canonical_type = self._canonical_type(value_type)
         if isinstance(canonical_type, HirFuncType) and not _register_dynamic_owned_entry(
-            self, "callable", name, canonical_type
+            self, "callable", name, canonical_type, initialized=initialized
         ):
             self._cleanup_vars.append(CleanupEntry("callable", name, canonical_type))
 
     def _register_owned_iterator(
-        self: CleanupLoweringContext, name: str, value_type: HirType | None
+        self: CleanupLoweringContext,
+        name: str,
+        value_type: HirType | None,
+        *,
+        initialized: bool = True,
     ) -> None:
         canonical_type = self._canonical_type(value_type)  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment 通过窄 host contract 调用共享 lowering 能力
         if (
@@ -315,11 +346,16 @@ class CleanupOwnershipRegistrationLoweringMixin:
             "iterator",
             name,
             canonical_type,
+            initialized=initialized,
         ):
             self._cleanup_vars.append(CleanupEntry("iterator", name, canonical_type))  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment 通过窄 host contract 调用共享 lowering 能力
 
     def _register_owned_dict_view(
-        self: CleanupLoweringContext, name: str, value_type: HirType | None
+        self: CleanupLoweringContext,
+        name: str,
+        value_type: HirType | None,
+        *,
+        initialized: bool = True,
     ) -> None:
         canonical_type = self._canonical_type(value_type)  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment 通过窄 host contract 调用共享 lowering 能力
         if self._is_dict_view_type(canonical_type) and not _register_dynamic_owned_entry(  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment 通过窄 host contract 调用共享 lowering 能力
@@ -327,8 +363,38 @@ class CleanupOwnershipRegistrationLoweringMixin:
             "dict_view",
             name,
             canonical_type,
+            initialized=initialized,
         ):
             self._cleanup_vars.append(CleanupEntry("dict_view", name, canonical_type))  # pyright: ignore[reportPrivateUsage]  # cleanup ownership fragment 通过窄 host contract 调用共享 lowering 能力
+
+    def _register_uninitialized_owned_local(
+        self: FunctionLoweringHost,
+        name: str,
+        value_type: HirType | None,
+    ) -> None:
+        """为跨分支预分配的合流局部变量登记未初始化清理元数据与 class type_hint。"""
+
+        if value_type is None:
+            return
+        allocation = self._alloc_for_name(name)
+        struct_hint = self._class_name_from_type(value_type)
+        if (
+            allocation is not None
+            and struct_hint is not None
+            and not self._is_ref_like_type(value_type)
+        ):
+            allocation.type_hint = struct_hint
+        self._register_owned_container(name, value_type, initialized=False)
+        self._register_owned_array(name, value_type, initialized=False)
+        self._register_owned_variant(name, value_type, initialized=False)
+        self._register_owned_tuple(name, value_type, initialized=False)
+        self._register_owned_callable(name, value_type, initialized=False)
+        self._register_owned_iterator(name, value_type, initialized=False)
+        self._register_owned_dict_view(name, value_type, initialized=False)
+        if struct_hint is not None and not self._is_ref_like_type(value_type):
+            self._register_initialized_class_cleanup(
+                name, struct_hint, initialized=False
+            )
 
     def _register_owned_type_object_result(
         self: CleanupLoweringContext,

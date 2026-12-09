@@ -45,6 +45,24 @@ def _block_is_open(block: MirBasicBlock) -> bool:
     return block.terminator is None
 
 
+def _merge_user_cleanup_entries(
+    base: list[CleanupEntry],
+    additions: list[CleanupEntry],
+) -> list[CleanupEntry]:
+    """保留既有外层清理项，合并新增函数作用域用户变量的 cleanup 登记并去重。"""
+
+    merged = list(base)
+    seen = {(entry.kind, entry.variable_name) for entry in merged}
+    for entry in additions:
+        if entry.variable_name.startswith("%"):
+            continue
+        key = (entry.kind, entry.variable_name)
+        if key not in seen:
+            seen.add(key)
+            merged.append(entry)
+    return merged
+
+
 class ExceptionTryCatchLoweringMixin:
     """封装 zero_cost_lowering 相关的 zero-cost EH 行为。"""
 
@@ -71,36 +89,16 @@ class ExceptionTryCatchLoweringMixin:
         )
         outer_cleanup_vars = list(self._cleanup_vars)
         transferred_cleanup_names: set[str] = set()
-        catch_cleanup_label = self._active_zero_cost_catch_cleanup_label()
-        if catch_cleanup_label is not None:
-            layout.unmatched_block.terminator = MirRethrowTerminator(
-                caught_exception=layout.landing_sequence.caught_exception,
-                unwind_label=catch_cleanup_label,
-            )
-        else:
-            outer_unwind_label = self._active_zero_cost_unwind_label()
-            if outer_unwind_label is not None:
-                layout.unmatched_block.terminator = MirRethrowTerminator(
-                    caught_exception=layout.landing_sequence.caught_exception,
-                    unwind_label=outer_unwind_label,
-                )
 
         def lower_try_body() -> None:
             self._enter_scope()
-            if self._dynamic_cleanup_stack is not None and self._dynamic_scope_marks:
-                self._dynamic_region_marks[layout.region.landing_label] = (
-                    self._dynamic_scope_marks[-1]
-                )
             try:
                 for s in stmt.body:
                     if self._current_block.terminator is not None:
                         break
                     self._lower_stmt(s)
             finally:
-                try:
-                    self._leave_scope()
-                finally:
-                    self._dynamic_region_marks.pop(layout.region.landing_label, None)
+                self._leave_scope()
 
         self._zero_cost_try_transferred_class_cleanup_stack.append(
             transferred_cleanup_names
@@ -120,18 +118,53 @@ class ExceptionTryCatchLoweringMixin:
                 opcode=Opcode.BR,
                 lhs=MirOperand(kind="const", value=layout.after_block.label),
             )
-        self.replace_cleanup_entries(list(outer_cleanup_vars))
+        try_cleanup_vars = _merge_user_cleanup_entries(
+            outer_cleanup_vars, list(self._cleanup_vars)
+        )
+        self.replace_cleanup_entries(list(try_cleanup_vars))
 
-        self._lower_zero_cost_catch_bodies(
+        catch_cleanup_label = self._active_zero_cost_catch_cleanup_label()
+        outer_unwind_label = (
+            catch_cleanup_label
+            if catch_cleanup_label is not None
+            else self._active_zero_cost_unwind_label()
+        )
+        if (
+            self._is_function_exit_unwind_label(outer_unwind_label)
+            and self._zero_cost_function_needs_cleanup()
+        ):
+            saved_block = self._current_block
+            self.activate_mir_block(layout.unmatched_block)
+            previous_cleanup_landing = self.set_zero_cost_cleanup_landing(True)
+            try:
+                if self._dynamic_cleanup_stack is not None:
+                    self._emit_dynamic_cleanup_drain(mark=None, active_unwind=True)
+                else:
+                    self._emit_cleanup_range(0, len(try_cleanup_vars))
+                self._emit_constructor_initialized_fields_cleanup()
+            finally:
+                _ = self.set_zero_cost_cleanup_landing(previous_cleanup_landing)
+            self._current_block.terminator = MirRethrowTerminator(
+                caught_exception=layout.landing_sequence.caught_exception,
+                unwind_label=outer_unwind_label,
+            )
+            self.activate_mir_block(saved_block)
+        elif outer_unwind_label is not None:
+            layout.unmatched_block.terminator = MirRethrowTerminator(
+                caught_exception=layout.landing_sequence.caught_exception,
+                unwind_label=outer_unwind_label,
+            )
+
+        merged_cleanup_vars = self._lower_zero_cost_catch_bodies(
             stmt,
             layout,
-            outer_cleanup_vars,
+            try_cleanup_vars,
             transferred_cleanup_names,
             thrown_names,
         )
 
         self.activate_mir_block(layout.after_block)
-        self.replace_cleanup_entries(list(outer_cleanup_vars))
+        self.replace_cleanup_entries(merged_cleanup_vars)
 
     def _lower_zero_cost_catch_bodies(
         self: ExceptionLoweringHost,
@@ -140,10 +173,11 @@ class ExceptionTryCatchLoweringMixin:
         outer_cleanup_vars: list[CleanupEntry],
         transferred_cleanup_names: set[str],
         thrown_names: set[str] | None,
-    ) -> None:
+    ) -> list[CleanupEntry]:
         """按 catch 子句安装 binding、body lowering 与消费 cleanup。"""
 
         except_decls = stmt.except_decls
+        merged_cleanup_vars = list(outer_cleanup_vars)
         for index, (catch_block, (caught_name, as_name, body)) in enumerate(
             zip(layout.catch_blocks, stmt.except_clauses)
         ):
@@ -196,23 +230,11 @@ class ExceptionTryCatchLoweringMixin:
             self._zero_cost_catch_cleanup_stack.append(catch_cleanup)
             try:
                 self._enter_scope()
-                if (
-                    self._dynamic_cleanup_stack is not None
-                    and self._dynamic_scope_marks
-                ):
-                    self._dynamic_region_marks[catch_cleanup.region.landing_label] = (
-                        self._dynamic_scope_marks[-1]
-                    )
                 for body_stmt in body:
                     if not _block_is_open(self._current_block):
                         break
                     self._lower_stmt(body_stmt)
-                try:
-                    self._leave_scope()
-                finally:
-                    self._dynamic_region_marks.pop(
-                        catch_cleanup.region.landing_label, None
-                    )
+                self._leave_scope()
             finally:
                 _ = self._except_exception_type_stack.pop()
                 _ = self._except_exception_payload_class_stack.pop()
@@ -234,7 +256,11 @@ class ExceptionTryCatchLoweringMixin:
                     _ = self._var_map.pop(as_name, None)
                 else:
                     self._var_map[as_name] = old_binding
+            merged_cleanup_vars = _merge_user_cleanup_entries(
+                merged_cleanup_vars, list(self._cleanup_vars)
+            )
             self.replace_cleanup_entries(list(outer_cleanup_vars))
+        return merged_cleanup_vars
 
     def _zero_cost_try_layout_name_prefix(
         self: ExceptionLoweringHost, mf: MirFunction, catch_names: tuple[str, ...]

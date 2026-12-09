@@ -105,12 +105,24 @@ class RangeLoopLoweringMixin:
         old_binding, alloc = self._bind_loop_target(  # pyright: ignore[reportPrivateUsage]  # 窄 range-loop host contract
             loop_var, int64_type
         )
-
+        # 独立内部计数槽与用户目标变量槽分离：0 次迭代不覆写外层同名变量，正常结束保留末轮值。
+        counter_alloc = mf.new_var("range_counter_addr")
+        counter_alloc.type = int64_type
+        entry = mf.entry_block or self._current_block  # pyright: ignore[reportPrivateUsage]  # 窄 range-loop host contract
+        insert_at = 0
+        while insert_at < len(entry.instructions):
+            instruction = entry.instructions[insert_at]
+            if not isinstance(instruction, MirInstr) or instruction.opcode != Opcode.ALLOCA:
+                break
+            insert_at += 1
+        entry.instructions.insert(
+            insert_at, MirInstr(opcode=Opcode.ALLOCA, dest=counter_alloc)
+        )
         self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 range-loop host contract
             MirInstr(
                 opcode=Opcode.STORE,
                 lhs=MirOperand(kind="var", value=start_val),
-                rhs=MirOperand(kind="var", value=alloc),
+                rhs=MirOperand(kind="var", value=counter_alloc),
             )
         )
 
@@ -128,9 +140,12 @@ class RangeLoopLoweringMixin:
 
         self._current_block = cond_block  # pyright: ignore[reportPrivateUsage]  # 窄 range-loop host contract
         load_v = mf.new_var("load")
+        load_v.type = int64_type
         self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 range-loop host contract
             MirInstr(
-                opcode=Opcode.LOAD, dest=load_v, lhs=MirOperand(kind="var", value=alloc)
+                opcode=Opcode.LOAD,
+                dest=load_v,
+                lhs=MirOperand(kind="var", value=counter_alloc),
             )
         )
         cond_i1 = self._emit_range_condition(  # pyright: ignore[reportPrivateUsage]  # 窄 range-loop host contract
@@ -143,6 +158,13 @@ class RangeLoopLoweringMixin:
         )
 
         self._current_block = body_block  # pyright: ignore[reportPrivateUsage]  # 窄 range-loop host contract
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 range-loop host contract
+            MirInstr(
+                opcode=Opcode.STORE,
+                lhs=MirOperand(kind="var", value=load_v),
+                rhs=MirOperand(kind="var", value=alloc),
+            )
+        )
         self._enter_scope()  # pyright: ignore[reportPrivateUsage]  # 窄 range-loop host contract
         for s in stmt.body:
             self._lower_stmt(s)  # pyright: ignore[reportPrivateUsage]  # 窄 range-loop host contract
@@ -158,7 +180,9 @@ class RangeLoopLoweringMixin:
         load2.type = int64_type
         self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 range-loop host contract
             MirInstr(
-                opcode=Opcode.LOAD, dest=load2, lhs=MirOperand(kind="var", value=alloc)
+                opcode=Opcode.LOAD,
+                dest=load2,
+                lhs=MirOperand(kind="var", value=counter_alloc),
             )
         )
         inc_v = mf.new_var("inc")
@@ -175,7 +199,7 @@ class RangeLoopLoweringMixin:
             MirInstr(
                 opcode=Opcode.STORE,
                 lhs=MirOperand(kind="var", value=inc_v),
-                rhs=MirOperand(kind="var", value=alloc),
+                rhs=MirOperand(kind="var", value=counter_alloc),
             )
         )
         self._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # 窄 range-loop host contract

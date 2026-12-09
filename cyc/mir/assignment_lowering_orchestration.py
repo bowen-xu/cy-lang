@@ -36,7 +36,10 @@ from cyc.mir.assignment_lowering_contract import (
 from cyc.mir.assignment_overwrite_cleanup import AssignmentOverwriteCleanupMixin
 from cyc.mir.assignment_target_storage import AssignmentTargetStorageMixin
 from cyc.mir.assignment_value_staging import (
+    DynamicSlotOwnedReplacementHost,
     OwnedAssignmentStagingHost,
+    emit_conditional_retired_destructor,
+    replace_dynamic_slot_throwing_owned_value,
     replace_throwing_owned_value,
     staged_owned_assignment,
 )
@@ -538,20 +541,32 @@ class AssignmentOrchestrationMixin:
             else None
         )
         staging_host = cast(OwnedAssignmentStagingHost, cast(object, self))
+        dynamic_host = cast(DynamicSlotOwnedReplacementHost, cast(object, self))
+        uses_dynamic_slot = (
+            self._dynamic_cleanup_stack is not None  # pyright: ignore[reportPrivateUsage]  # 窄 assignment host contract
+            and alloc.name in self._dynamic_slot_vars  # pyright: ignore[reportPrivateUsage]  # 窄 assignment host contract
+        )
         retired = None
+        dynamic_retired: tuple[MirVar, MirVar] | None = None
         initialized_flag = None
         with staged_owned_assignment(
             staging_host, stored_value, target_type
         ) as stored_value:
-            retired = replace_throwing_owned_value(
-                staging_host, alloc, stored_value, target_type
-            )
-            if retired is None:
+            if uses_dynamic_slot and self._has_registered_cleanup_owner(target.name):  # pyright: ignore[reportPrivateUsage]  # 赋值通过窄宿主契约协作
+                dynamic_retired = replace_dynamic_slot_throwing_owned_value(
+                    dynamic_host, target.name, alloc, stored_value, target_type
+                )
+            else:
+                retired = replace_throwing_owned_value(
+                    staging_host, alloc, stored_value, target_type
+                )
+            if dynamic_retired is None and retired is None:
                 initialized_flag = self._emit_registered_cleanup_before_store(  # pyright: ignore[reportPrivateUsage]  # 赋值通过窄宿主契约协作
                     target.name
                 )
-            self._sync_assignment_callable_storage_metadata(alloc, stored_value)  # pyright: ignore[reportPrivateUsage]  # 赋值通过窄宿主契约协作
-            if retired is None:
+            if dynamic_retired is None:
+                self._sync_assignment_callable_storage_metadata(alloc, stored_value)  # pyright: ignore[reportPrivateUsage]  # 赋值通过窄宿主契约协作
+            if dynamic_retired is None and retired is None:
                 self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 赋值通过窄宿主契约协作
                     MirInstr(
                         opcode=Opcode.STORE,
@@ -559,9 +574,15 @@ class AssignmentOrchestrationMixin:
                         rhs=MirOperand(kind="var", value=alloc),
                     )
                 )
-        self._mark_cleanup_owner_reinitialized(target.name)  # pyright: ignore[reportPrivateUsage]  # 赋值通过窄宿主契约协作
+        if dynamic_retired is None:
+            self._mark_cleanup_owner_reinitialized(target.name)  # pyright: ignore[reportPrivateUsage]  # 赋值通过窄宿主契约协作
         self._store_class_cleanup_initialized_flag(initialized_flag, True)  # pyright: ignore[reportPrivateUsage]  # 赋值通过窄宿主契约协作
-        if retired is not None:
+        if dynamic_retired is not None:
+            retired_slot, was_active = dynamic_retired
+            emit_conditional_retired_destructor(
+                dynamic_host, retired_slot, was_active, target_type
+            )
+        elif retired is not None:
             self._emit_destructor_for_address(retired, target_type)  # pyright: ignore[reportPrivateUsage]  # 赋值通过窄宿主契约协作
         sync_ref_var_owner(
             cast(RefOwnerTrackingHost, cast(object, self)),

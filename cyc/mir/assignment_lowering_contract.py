@@ -281,7 +281,12 @@ if TYPE_CHECKING:
             variable_name: str,
         ) -> MirVar | None: ...
 
-        def _mark_cleanup_owner_reinitialized(self, variable_name: str) -> None: ...
+        def _mark_cleanup_owner_reinitialized(
+            self,
+            variable_name: str,
+            *,
+            push_dynamic_slot: bool = True,
+        ) -> None: ...
 
         def _store_class_cleanup_initialized_flag(
             self,

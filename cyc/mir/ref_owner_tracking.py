@@ -23,6 +23,7 @@ from cyc.mir.assignment_value_staging import (
     OwnedAssignmentStagingHost,
     replace_throwing_owned_value,
     staged_owned_assignment,
+    throwing_owned_replacement_kind,
 )
 from cyc.mir.cleanup_contract import (
     REF_OWNER_BOOL_FLAG,
@@ -998,9 +999,81 @@ def store_to_ref_owner_addr(
     """带同函数已知 owner 状态保护的 ``r() = val`` 覆盖写入。"""
 
     staging_host = cast(OwnedAssignmentStagingHost, cast(object, host))
+    replacement_kind = throwing_owned_replacement_kind(staging_host, target_type)
+    if replacement_kind is None:
+        with staged_owned_assignment(staging_host, val, target_type) as staged:
+            emit_ref_owner_guarded_destroy(host, snapshot, target_addr, target_type)
+            if host._current_block.terminator is None:
+                host._current_block.instructions.append(
+                    MirInstr(
+                        opcode=Opcode.STORE,
+                        lhs=MirOperand(kind="var", value=staged),
+                        rhs=MirOperand(kind="var", value=target_addr),
+                    )
+                )
+                emit_ref_owner_mark_initialized(
+                    host,
+                    snapshot,
+                    target_addr,
+                    target_type,
+                    class_name=class_name,
+                    cleanup_kind=cleanup_kind,
+                )
+        return
+
+    resolved_type = host._canonical_type(target_type) or target_type
+    function = host._current_func
+    entry = function.entry_block or host._current_block
+    retired = function.new_var("ref_retired_owner")
+    retired.type = resolved_type
+    staging_host._copy_callable_storage_abi(retired, target_addr)  # pyright: ignore[reportPrivateUsage]  # 窄赋值暂存宿主
+    entry.instructions.insert(0, MirInstr(opcode=Opcode.ALLOCA, dest=retired))
+    retire_needed = function.new_var("ref_retire_needed")
+    retire_needed.type = _bool_type()
+    entry.instructions.insert(0, MirInstr(opcode=Opcode.ALLOCA, dest=retire_needed))
+
     with staged_owned_assignment(staging_host, val, target_type) as staged:
-        emit_ref_owner_guarded_destroy(host, snapshot, target_addr, target_type)
-        if host._current_block.terminator is None:
+        host._current_block.instructions.append(
+            MirInstr(
+                opcode=Opcode.STORE,
+                lhs=MirOperand(kind="const", value=False, type=_bool_type()),
+                rhs=MirOperand(kind="var", value=retire_needed),
+            )
+        )
+
+        def _emit_retire_old_and_store() -> None:
+            old = function.new_var("ref_retired_owner_value")
+            old.type = resolved_type
+            if replacement_kind == "tuple":
+                old.mark_tuple_environment_owned()
+            else:
+                old.mark_cleanup_resource_owned(replacement_kind)
+            host._current_block.instructions.extend(
+                [
+                    MirInstr(
+                        opcode=Opcode.LOAD,
+                        dest=old,
+                        lhs=MirOperand(kind="var", value=target_addr),
+                    ),
+                    MirInstr(
+                        opcode=Opcode.STORE,
+                        lhs=MirOperand(kind="var", value=old),
+                        rhs=MirOperand(kind="var", value=retired),
+                    ),
+                    MirInstr(
+                        opcode=Opcode.STORE,
+                        lhs=MirOperand(kind="var", value=staged),
+                        rhs=MirOperand(kind="var", value=target_addr),
+                    ),
+                    MirInstr(
+                        opcode=Opcode.STORE,
+                        lhs=MirOperand(kind="const", value=True, type=_bool_type()),
+                        rhs=MirOperand(kind="var", value=retire_needed),
+                    ),
+                ]
+            )
+
+        def _emit_store_uninit() -> None:
             host._current_block.instructions.append(
                 MirInstr(
                     opcode=Opcode.STORE,
@@ -1008,11 +1081,203 @@ def store_to_ref_owner_addr(
                     rhs=MirOperand(kind="var", value=target_addr),
                 )
             )
-            emit_ref_owner_mark_initialized(
-                host,
-                snapshot,
-                target_addr,
-                target_type,
-                class_name=class_name,
-                cleanup_kind=cleanup_kind,
+
+        def _emit_bool_flag_replace() -> None:
+            flag_ptr = _emit_bitcast(
+                host, snapshot.ptr_val, HirRefType(inner=_bool_type()), "ref_bool_flag"
             )
+            was_init = function.new_var("ref_flag_was_init")
+            was_init.type = _bool_type()
+            host._current_block.instructions.append(
+                MirInstr(
+                    opcode=Opcode.LOAD,
+                    dest=was_init,
+                    lhs=MirOperand(kind="var", value=flag_ptr),
+                )
+            )
+            active_block = function.new_block("ref_flag_replace_active")
+            uninit_block = function.new_block("ref_flag_replace_uninit")
+            done_block = function.new_block("ref_flag_replace_done")
+            host._current_block.terminator = MirInstr(
+                opcode=Opcode.BR_COND,
+                lhs=MirOperand(kind="var", value=was_init),
+                rhs=MirOperand(
+                    kind="const", value=(active_block.label, uninit_block.label)
+                ),
+            )
+            host._set_current_block(active_block)
+            _emit_retire_old_and_store()
+            emit_flag_set_initialized(host, flag_ptr, True)
+            _branch_if_open(host, done_block.label)
+            host._set_current_block(uninit_block)
+            _emit_store_uninit()
+            emit_flag_set_initialized(host, flag_ptr, True)
+            _branch_if_open(host, done_block.label)
+            host._set_current_block(done_block)
+
+        def _emit_dyn_slot_replace() -> None:
+            slot_ptr = _emit_bitcast(
+                host, snapshot.ptr_val, HirRefType(inner=_i64_type()), "ref_slot_id_ptr"
+            )
+            slot_id_val = function.new_var("ref_dyn_slot_id")
+            slot_id_val.type = _i64_type()
+            host._current_block.instructions.append(
+                MirInstr(
+                    opcode=Opcode.LOAD,
+                    dest=slot_id_val,
+                    lhs=MirOperand(kind="var", value=slot_ptr),
+                )
+            )
+            was_active = function.new_var("ref_dyn_was_active")
+            was_active.type = _bool_type()
+            host._current_block.instructions.append(
+                MirInstr(
+                    opcode=Opcode.CMP_GE,
+                    dest=was_active,
+                    lhs=MirOperand(kind="var", value=slot_id_val),
+                    rhs=MirOperand(kind="const", value=0, type=_i64_type()),
+                )
+            )
+            active_block = function.new_block("ref_dyn_replace_active")
+            uninit_block = function.new_block("ref_dyn_replace_uninit")
+            done_block = function.new_block("ref_dyn_replace_done")
+            host._current_block.terminator = MirInstr(
+                opcode=Opcode.BR_COND,
+                lhs=MirOperand(kind="var", value=was_active),
+                rhs=MirOperand(
+                    kind="const", value=(active_block.label, uninit_block.label)
+                ),
+            )
+            host._set_current_block(active_block)
+            # 动态槽位仍处于活动状态，原位提交新值即可沿用既有槽位，不重复压栈。
+            _emit_retire_old_and_store()
+            _branch_if_open(host, done_block.label)
+            host._set_current_block(uninit_block)
+            _emit_store_uninit()
+            new_slot_id = host._emit_dynamic_cleanup_push(
+                ptr_var=target_addr,
+                kind=cleanup_kind,
+                hir_type=target_type,
+                class_name=class_name,
+                owns_heap=False,
+            )
+            if new_slot_id is not None:
+                host._current_block.instructions.append(
+                    MirInstr(
+                        opcode=Opcode.STORE,
+                        lhs=MirOperand(kind="var", value=new_slot_id),
+                        rhs=MirOperand(kind="var", value=slot_ptr),
+                    )
+                )
+            _branch_if_open(host, done_block.label)
+            host._set_current_block(done_block)
+
+        def _emit_list_elem_replace() -> None:
+            was_init = emit_list_elem_begin_destroy(
+                host, snapshot.ptr_val, snapshot.idx_val
+            )
+            active_block = function.new_block("ref_list_replace_active")
+            uninit_block = function.new_block("ref_list_replace_uninit")
+            done_block = function.new_block("ref_list_replace_done")
+            host._current_block.terminator = MirInstr(
+                opcode=Opcode.BR_COND,
+                lhs=MirOperand(kind="var", value=was_init),
+                rhs=MirOperand(
+                    kind="const", value=(active_block.label, uninit_block.label)
+                ),
+            )
+            host._set_current_block(active_block)
+            _emit_retire_old_and_store()
+            emit_list_elem_set_initialized(
+                host, snapshot.ptr_val, snapshot.idx_val, True
+            )
+            _branch_if_open(host, done_block.label)
+            host._set_current_block(uninit_block)
+            _emit_store_uninit()
+            emit_list_elem_set_initialized(
+                host, snapshot.ptr_val, snapshot.idx_val, True
+            )
+            _branch_if_open(host, done_block.label)
+            host._set_current_block(done_block)
+
+        if snapshot.static_kind is not None:
+            if snapshot.static_kind == REF_OWNER_BOOL_FLAG:
+                _emit_bool_flag_replace()
+            elif snapshot.static_kind == REF_OWNER_DYNAMIC_SLOT:
+                _emit_dyn_slot_replace()
+            elif snapshot.static_kind == REF_OWNER_LIST_ELEM:
+                _emit_list_elem_replace()
+            else:
+                _emit_retire_old_and_store()
+        else:
+            assert snapshot.kind_val is not None
+            dispatch_done = function.new_block("ref_replace_dispatch_done")
+            flag_block = function.new_block("ref_replace_flag")
+            check_dyn_block = function.new_block("ref_replace_check_dyn")
+            _emit_kind_eq_branch(
+                host,
+                snapshot.kind_val,
+                REF_OWNER_BOOL_FLAG,
+                flag_block.label,
+                check_dyn_block.label,
+            )
+            host._set_current_block(flag_block)
+            _emit_bool_flag_replace()
+            _branch_if_open(host, dispatch_done.label)
+
+            host._set_current_block(check_dyn_block)
+            check_list_block = function.new_block("ref_replace_check_list")
+            if host._dynamic_cleanup_stack is not None:
+                dyn_block = function.new_block("ref_replace_dyn")
+                _emit_kind_eq_branch(
+                    host,
+                    snapshot.kind_val,
+                    REF_OWNER_DYNAMIC_SLOT,
+                    dyn_block.label,
+                    check_list_block.label,
+                )
+                host._set_current_block(dyn_block)
+                _emit_dyn_slot_replace()
+                _branch_if_open(host, dispatch_done.label)
+            else:
+                _branch_if_open(host, check_list_block.label)
+
+            host._set_current_block(check_list_block)
+            list_block = function.new_block("ref_replace_list")
+            unknown_block = function.new_block("ref_replace_unknown")
+            _emit_kind_eq_branch(
+                host,
+                snapshot.kind_val,
+                REF_OWNER_LIST_ELEM,
+                list_block.label,
+                unknown_block.label,
+            )
+            host._set_current_block(list_block)
+            _emit_list_elem_replace()
+            _branch_if_open(host, dispatch_done.label)
+
+            host._set_current_block(unknown_block)
+            _emit_retire_old_and_store()
+            _branch_if_open(host, dispatch_done.label)
+            host._set_current_block(dispatch_done)
+
+    need_destroy = function.new_var("ref_retire_should_destroy")
+    need_destroy.type = _bool_type()
+    host._current_block.instructions.append(
+        MirInstr(
+            opcode=Opcode.LOAD,
+            dest=need_destroy,
+            lhs=MirOperand(kind="var", value=retire_needed),
+        )
+    )
+    destroy_retired = function.new_block("ref_store_destroy_retired")
+    final_block = function.new_block("ref_store_final")
+    host._current_block.terminator = MirInstr(
+        opcode=Opcode.BR_COND,
+        lhs=MirOperand(kind="var", value=need_destroy),
+        rhs=MirOperand(kind="const", value=(destroy_retired.label, final_block.label)),
+    )
+    host._set_current_block(destroy_retired)
+    host._emit_destructor_for_address(retired, target_type)
+    _branch_if_open(host, final_block.label)
+    host._set_current_block(final_block)

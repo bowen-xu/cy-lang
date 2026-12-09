@@ -174,6 +174,18 @@ class ExceptionRaiseDispatchMixin:
         )
         return self._mir_function_uses_zero_cost_exception_abi(mir_function)
 
+    def _is_function_exit_unwind_label(
+        self: ExceptionLoweringHost, unwind_label: str | None
+    ) -> bool:
+        """判断 unwind 目标是否代表异常即将离开当前函数（含 main_uncaught）。"""
+
+        if unwind_label is None:
+            return True
+        return any(
+            region.name == "main_uncaught" and region.landing_label == unwind_label
+            for region in self._zero_cost_eh_region_stack
+        )
+
     def _active_zero_cost_unwind_label(self: ExceptionLoweringHost) -> str | None:
         if not self._uses_zero_cost_exceptions():
             return None
@@ -353,17 +365,25 @@ class ExceptionRaiseDispatchMixin:
         scope_stack = self._scope_stack
         cleanup_vars = self._cleanup_vars
         start = self._active_zero_cost_cleanup_start(scope_stack[-1] if scope_stack else 0)
-        dynamic_mark: MirVar | None = None
-        if self._dynamic_cleanup_stack is not None:
-            region_mark = self._dynamic_region_marks.get(parent_unwind_label)
-            if region_mark is not None:
-                dynamic_mark = region_mark
-            elif self._dynamic_scope_marks:
-                dynamic_mark = self._dynamic_scope_marks[-1]
-        has_cleanup = (
-            self._dynamic_cleanup_stack is not None
-            or self._cleanup_range_has_effect(start, len(cleanup_vars))
+        is_function_exit = self._is_function_exit_unwind_label(parent_unwind_label)
+        temp_entries = (
+            []
+            if is_function_exit
+            else [
+                entry
+                for entry in cleanup_vars[start:]
+                if entry.variable_name.startswith("%")
+                and self._cleanup_entry_has_effect(entry)
+            ]
         )
+        if is_function_exit:
+            has_cleanup = (
+                self._dynamic_cleanup_stack is not None
+                or self._cleanup_range_has_effect(0, len(cleanup_vars))
+                or self._constructor_cleanup_has_initialized_fields()
+            )
+        else:
+            has_cleanup = bool(temp_entries)
         if not has_cleanup:
             return parent_unwind_label
 
@@ -397,18 +417,21 @@ class ExceptionRaiseDispatchMixin:
         )
         previous_cleanup_landing_state = self.set_zero_cost_cleanup_landing(True)
         try:
-            if self._dynamic_cleanup_stack is not None:
-                self._emit_dynamic_cleanup_drain(
-                    mark=dynamic_mark, active_unwind=True
-                )
+            if is_function_exit:
+                if self._dynamic_cleanup_stack is not None:
+                    self._emit_dynamic_cleanup_drain(mark=None, active_unwind=True)
+                else:
+                    self._emit_cleanup_range(0, len(cleanup_vars))
+                self._emit_constructor_initialized_fields_cleanup()
             else:
-                self._emit_cleanup_range(start, len(cleanup_vars))
+                self._emit_temp_cleanup_entries(temp_entries, active_unwind=True)
         finally:
             _ = self.set_zero_cost_cleanup_landing(previous_cleanup_landing_state)
         active_cleanup_block = self._current_block
         previous = active_cleanup_block.cleanup_emitted_start
+        emitted_start = 0 if is_function_exit else start
         active_cleanup_block.cleanup_emitted_start = (
-            start if previous is None else min(previous, start)
+            emitted_start if previous is None else min(previous, emitted_start)
         )
         active_cleanup_block.terminator = MirRethrowTerminator(
             caught_exception=caught_exception,

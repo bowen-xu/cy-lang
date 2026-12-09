@@ -219,8 +219,8 @@ class HashIteratorLoopLoweringMixin:
             iter_var.owns_cleanup_resource("iterator")
             and not iter_var.cleanup_ownership_was_moved("iterator")
         )
+        temp_slot: MirVar | None = None
         if owns_temp_iter:
-            self._enter_scope()  # pyright: ignore[reportPrivateUsage]  # 窄 hash-iterator host contract
             temp_slot = mf.new_var(f"temp_{spec.prefix}_iter_slot")
             temp_slot.type = iterator_type
             self._copy_callable_storage_abi(temp_slot, iter_var)  # pyright: ignore[reportPrivateUsage]  # 窄 hash-iterator host contract
@@ -233,7 +233,7 @@ class HashIteratorLoopLoweringMixin:
                     rhs=MirOperand(kind="var", value=temp_slot),
                 )
             )
-            self._register_owned_iterator(temp_slot.name, iterator_type)  # pyright: ignore[reportPrivateUsage]  # 窄 hash-iterator host contract
+            self._register_owned_iterator(temp_slot.name, iterator_type)
         int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
 
         old_bindings, target_allocs, loop_index_alloc = (
@@ -303,8 +303,8 @@ class HashIteratorLoopLoweringMixin:
         _ = self._loop_stack.pop()  # pyright: ignore[reportPrivateUsage]  # 窄 hash-iterator host contract
         for target_name, old_binding in reversed(old_bindings):
             self._restore_loop_target(target_name, old_binding)  # pyright: ignore[reportPrivateUsage]  # 窄 hash-iterator host contract
-        if owns_temp_iter:
-            self._leave_scope()  # pyright: ignore[reportPrivateUsage]  # 窄 hash-iterator host contract
+        if temp_slot is not None:
+            self._emit_single_temp_cleanup(temp_slot.name)
 
     def _lower_hash_iterator_condition(
         self: _HashIteratorLoopHost,

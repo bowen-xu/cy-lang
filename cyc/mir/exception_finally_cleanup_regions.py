@@ -78,6 +78,17 @@ class ExceptionFinallyCleanupRegionsMixin:
             old_exception.type_id,
         )
         self._current_block.instructions.append(MirEndCatchInstr())
+        is_function_exit = self._is_function_exit_unwind_label(parent_unwind_label)
+        if is_function_exit and self._zero_cost_function_needs_cleanup():
+            previous_cleanup_landing = self.set_zero_cost_cleanup_landing(True)
+            try:
+                if self._dynamic_cleanup_stack is not None:
+                    self._emit_dynamic_cleanup_drain(mark=None, active_unwind=True)
+                else:
+                    self._emit_cleanup_range(0, len(self._cleanup_vars))
+                self._emit_constructor_initialized_fields_cleanup()
+            finally:
+                _ = self.set_zero_cost_cleanup_landing(previous_cleanup_landing)
         if parent_unwind_label is None:
             self._current_block.terminator = MirResumeTerminator(
                 landing_pad=landing_pad.result
@@ -284,10 +295,21 @@ class ExceptionFinallyCleanupRegionsMixin:
 
         previous_block = self._current_block
         self.activate_mir_block(cleanup_block)
+        is_function_exit = self._is_function_exit_unwind_label(outer_unwind_label)
         if not needs_caught_exception:
             self._emit_zero_cost_catch_consumed_cleanup(
                 cleanup_class_name, landing_sequence
             )
+            if is_function_exit and self._zero_cost_function_needs_cleanup():
+                previous_cleanup_landing = self.set_zero_cost_cleanup_landing(True)
+                try:
+                    if self._dynamic_cleanup_stack is not None:
+                        self._emit_dynamic_cleanup_drain(mark=None, active_unwind=True)
+                    else:
+                        self._emit_cleanup_range(0, len(self._cleanup_vars))
+                    self._emit_constructor_initialized_fields_cleanup()
+                finally:
+                    _ = self.set_zero_cost_cleanup_landing(previous_cleanup_landing)
             self._current_block.terminator = MirResumeTerminator(
                 landing_pad=landing_pad.result
             )
@@ -359,6 +381,16 @@ class ExceptionFinallyCleanupRegionsMixin:
             landing_sequence,
             payload,
         )
+        if is_function_exit and self._zero_cost_function_needs_cleanup():
+            previous_cleanup_landing = self.set_zero_cost_cleanup_landing(True)
+            try:
+                if self._dynamic_cleanup_stack is not None:
+                    self._emit_dynamic_cleanup_drain(mark=None, active_unwind=True)
+                else:
+                    self._emit_cleanup_range(0, len(self._cleanup_vars))
+                self._emit_constructor_initialized_fields_cleanup()
+            finally:
+                _ = self.set_zero_cost_cleanup_landing(previous_cleanup_landing)
         self._current_block.terminator = MirThrowTerminator(
             exception_object=thrown_object.object,
             unwind_label=outer_unwind_label,
