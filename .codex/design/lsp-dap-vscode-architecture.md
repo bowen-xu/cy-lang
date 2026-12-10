@@ -26,7 +26,7 @@ cy-lang/ (主仓库)
    - `MirFunction` 通过显式 HIR 声明与 provenance 提取 `is_synthetic_helper`、`debug_user_param_names` 与 `debug_local_slots`，彻底避免在 codegen/调试清单中反向解析 mangled 符号前缀。
 3. **DWARF 发射与 `.cy-debug.json` 侧车清单**：
    - `lljit/src/native/cy_debug_info_api.cpp`：通过窄 C ABI 暴露 `llvm::DIBuilder`（编译单元、按 `DataLayout` 精确偏移对齐的结构体 `DIType`、`DISubprogram`、`DILocation` 与 `insertDeclare`）。
-   - `cyc/codegen/debug_info_emitter.py`：仅在 `emit_debug_info=True`（`cy build -g / --debug`，默认 `-O0`）时激活。静态 `alloca` 指令统一发射为 `line = 0`（仅在 `dbg.declare` 携带变量声明行号），规避 ARM64 `-O0` `FastISel` 物化栈槽偏移时复用 `alloca` `!dbg` 导致的单步回跳。
+   - `cyc/codegen/debug_info_types.py` & `cyc/codegen/debug_info_emitter.py`：仅在 `emit_debug_info=True`（`cy build -g / --debug`，默认 `-O0`）时激活。`DwarfTypeBuilder` 按 `DataLayout` 精确构建结构体/类/容器/variant DWARF 类型；`ModuleDebugInfoSession` 将静态 `alloca` 指令统一发射为 `line = 0`（仅在 `dbg.declare` 携带变量声明行号），规避 ARM64 `-O0` `FastISel` 物化栈槽偏移时复用 `alloca` `!dbg` 导致的单步回跳。
    - `cyc/support_artifacts.py` & `cyc/codegen/debug_manifest.py`：针对 macOS Mach-O `OSO` 符号表引用 `.o` 调试段的机制，将目标文件持久化于 `<exe_dir>/.cy-debug/<exe>.o`，并在可执行文件旁输出 `<exe>.cy-debug.json`（记录函数可读名、局部变量 Cy 类型表、类字段有序布局、`variant` tag 成员映射及内建异常 63-bit `type_id` 映射）。
 
 ---
@@ -36,8 +36,8 @@ cy-lang/ (主仓库)
 `dap/`（`cy_lang_dap`）提供原生 `"type": "cy"` 调试会话，用户无需安装 CodeLLDB 等第三方 C++ 扩展：
 
 - **自动构建与全双工桥接**（`compiler_driver.py`、`backend_session.py`、`server.py`）：收到 `launch` 请求后自动对目标 `.cy` 执行增量 `build -g`（编译失败直接输出诊断并优雅终止），后台拉起本机 `lldb-dap --no-lldbinit --repl-mode command` 并透传 `runInTerminal`（支持 `integratedTerminal` 交互式读写 `stdin`/`stdout`）。针对 `lldb-dap` 在 `configurationDone` 后才完成 `launch` 响应的握手时序，采用异步 `launch` 回调 + `initialized` 事件重放断点设计。
-- **调用栈与作用域净化**（`manifest_loader.py`）：隐藏 `_dyld`、`start`、`cy_throw` 及 `is_internal` 辅助栈帧，还原 `ClassName.method` 与 `<module>` 可读栈帧名；仅保留 `Locals` 与 `Globals` 两个作用域（隐藏 CPU `Registers`），过滤合成临时变量并将 DWARF 类型替换为源码级 Cy 类型名。
-- **内置 LLDB Python Formatter、异常断点与安全 Watch 求值**（`lldb_formatters.py`）：
+- **调用栈与作用域净化**（`manifest_loader.py`、`dap_purifier.py`）：隐藏 `_dyld`、`start`、`cy_throw` 及 `is_internal` 辅助栈帧，还原 `ClassName.method` 与 `<module>` 可读栈帧名；仅保留 `Locals` 与 `Globals` 两个作用域（隐藏 CPU `Registers`），过滤合成临时变量并将 DWARF 类型替换为源码级 Cy 类型名。
+- **内置 LLDB Python Formatter、异常断点与安全 Watch 求值**（`formatters/lldb_memory.py`、`formatters/containers.py`、`formatters/exceptions_and_watch.py` 及入口门面 `lldb_formatters.py`）：
   - 在 `lldb-dap` 进程内自动注册 `cy_str_t`、`cy_list`、`cy_dict`、`cy_set`、`cy_tuple`、`cy_variant`（按运行时 `tag` 动态投影当前活跃分支值）与 `cy_vref` 的摘要与树状展开器（解引用底层 `storage` 时通过 `GetNonSyntheticValue()` 防止合成提供器递归遮蔽结构体字段）。
   - 仅暴露 `Raised Exceptions` 与 `Uncaught Exceptions` 两项过滤器（映射至 `cy_throw` / `cy_terminate` 内部断点回调，未勾选 `Raised` 时自动跳过已被 `try...except` 捕获的异常），并通过 `exceptionInfo` 返回真实异常类型名与消息文本。
   - 基于 Python `ast` 与只读 `SBFrame` 内存读取实现零副作用 Cy Watch 表达式求值（支持局部变量、嵌套属性、正负列表/元组下标、字典键查找与 `len()`）。
@@ -49,8 +49,8 @@ cy-lang/ (主仓库)
 `lsp/`（`cy_lang_server`，基于 `pygls 3.0` + `lsprotocol`）完全在子模块内部构建编辑器语义索引：
 
 - **内存覆盖表与二级缓存**（`document_store.py`）：维护 `didOpen` / `didChange` / `didSave` / `didClose` 的未落盘内存 overlay；利用 SHA-256 摘要缓存跨模块与 `builtins/*.cy` 的已推导 `HirModule`，并在语法残缺时保护 `_last_good_index` 不被残缺模块覆盖；支持按 `cy.analysis.typeflowDiagnostics` 开关在保存时附加非侵入式 TypeFlow 静态审计提示。
-- **反向空间与引用索引**（`hir_index.py`）：单次遍历当前文件声明与语句（对命名空间导入 `HirModule` 严格隔离跨文件内部节点，防止行号空间串扰），支撑 `publishDiagnostics`、`hover`（含 `isinstance` 流敏感分支收窄类型与重载列表）、跨模块及跳入 `builtins/*.cy` 的 `definition`、`references`、`documentSymbol` 与 `semanticTokens/full`。
-- **输入期虚拟源码恢复、补全与重载签名提示**（`completion_and_signature.py`）：
+- **反向空间与引用索引**（`hir_symbol_views.py`、`hir_index.py`）：单次遍历当前文件声明与语句（对命名空间导入 `HirModule` 严格隔离跨文件内部节点，防止行号空间串扰），支撑 `publishDiagnostics`、`hover`（含 `isinstance` 流敏感分支收窄类型与重载列表）、跨模块及跳入 `builtins/*.cy` 的 `definition`、`references`、`documentSymbol` 与 `semanticTokens/full`。
+- **输入期虚拟源码恢复、补全与重载签名提示**（`incomplete_recovery.py`、`builtin_member_specs.py`、`completion_items.py`、`signature_help.py` 及门面 `completion_and_signature.py`）：
   - 点号成员补全（`expr.`）：先以保留缩进与分支作用域的 `<indent>(<receiver>)` 括号表达式修补虚拟副本（规避裸标识符被 Cy 语法识别为未标注变量声明），必要时回退至剥离点号并闭合同行未配对括号或查询 `_last_good_index`，精确覆盖命名空间模块、类与继承链成员（按 `cref` `@const` / `vref` 接口 / 静态方法自动过滤）、协议、`variant` 各分支公共成员交集、`ExceptionRecord` / `slice` 字段，以及 `cyc` 真实支持的容器方法与 `PRIMITIVE_TYPES` 方法（如 `str.byte_slice`、`str.grapheme_len`）。
   - 重载签名提示（`signatureHelp`）：支持跨行回溯最内层未闭合调用 `(` 与顶层逗号计数，展示重载自由函数、重载类构造器（剥离 `self`）、实例/协议方法与内建方法的全部候选签名并动态高亮活跃参数。
 

@@ -99,7 +99,11 @@
   2. 全量 `tests/unit`（4784 项）中 `test_cy_lljit_backend_audit.py` 检出新增的 12 个 `IRBackendDebugInfoProvider` 方法未登记至 `cyc/codegen/ir_backend_provider.py`、`cyc/codegen/native_ir_provider.py` 与 `tools/cy_lljit_audit_models.py` 的 `debug_info` 迁移组：补齐映射与 `_IMPLEMENTED_METHODS`（`88 -> 100`）后，相关契约与能力自检单测全部通过。
 - **跨五仓全量验证结果汇总**：
   - `python -m compileall -q cyc typeflow tools lsp/src dap/src`：通过。
-  - 编译器架构与编码规范静态审计：`audit_python_coding_standard`（`modules=654 findings=0`）、`audit_compiler_dependencies`（`passed`）、`audit_cyc_adhoc_contracts`（`passed`）、`audit_exception_abi_residuals`（`Total: 0`，全部守卫 `ok`）、`audit_mir_hir_writes`（`passed`）。
+  - 编译器架构、编码规范与运行时优化门禁静态审计：`audit_python_coding_standard`（`modules=655 findings=0`）、`audit_compiler_dependencies`（`passed`）、`audit_cyc_adhoc_contracts`（`passed`）、`audit_exception_abi_residuals`（`Total: 0`，全部守卫 `ok`）、`audit_mir_hir_writes`（`passed`）、`compiler_runtime_optimization_gate`（`Exception ABI audit: error_files=0`、`Inline primitive registry: symbols=1798`）。
+  - 模块职责单一化拆分（对齐计划约 500 行单文件目标与 `dap/src/cy_lang_dap/formatters/` 目录规划）：
+    - `cyc/codegen/`：拆分为 `debug_info_types.py`（`DwarfTypeBuilder`）与 `debug_info_emitter.py`（`ModuleDebugInfoSession`）。
+    - `dap/`：拆分为 `formatters/{__init__,lldb_memory,containers,exceptions_and_watch}.py`、门面 `lldb_formatters.py`、`dap_purifier.py` 与 `backend_session.py`。
+    - `lsp/`：拆分为 `hir_symbol_views.py`、`hir_index.py`、`builtin_member_specs.py`、`incomplete_recovery.py`、`completion_items.py`、`signature_help.py` 与门面 `completion_and_signature.py`。
   - Ruff（100 列宽）与 BasedPyright：主仓库新增/修改模块、`lsp/`、`dap/` 全部 `0 errors, 0 warnings`。
   - 主仓库 `tests/unit`：4784 项全部通过（含实机 `/opt/homebrew/opt/llvm/bin/lldb` 断点与变量检视单测 `test_dwarf_debug_build.py`）。
   - 主仓库相关集成测试：`test_build_cli_integration.py`（`5 passed`）、`test_function_scope_integration.py` 与 `test_exception_integration.py`（`291 passed`；对 2 项遗留文本/旧块级作用域断言已通过 `git archive main` 基线复现确认为 `main` 既有状态，零新增回归）。
