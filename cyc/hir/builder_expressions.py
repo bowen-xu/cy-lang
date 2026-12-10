@@ -37,6 +37,12 @@ from cyc.hir.nodes import (
     HirTupleLiteral,
     HirUnaryOp,
 )
+from cyc.hir.source_location import (
+    attach_name_span_from_terminal,
+    attach_span_from_context,
+    span_between,
+    span_from_antlr_context,
+)
 
 __all__: list[str] = ["ExpressionBuilderMixin", "HirArgList"]
 
@@ -264,7 +270,9 @@ class ExpressionBuilderMixin(
     def visitNameExpr(self, ctx: CyParser.NameExprContext) -> HirNameRef:
         """构造名称引用表达式。"""
 
-        return HirNameRef(name=_text(ctx.NAME()))
+        ref = HirNameRef(name=_text(ctx.NAME()))
+        _ = attach_name_span_from_terminal(ref, ctx.NAME())
+        return attach_span_from_context(ref, ctx)
 
     def visitLitExpr(self, ctx: CyParser.LitExprContext) -> HirLiteral:
         """构造字面量表达式。"""
@@ -281,8 +289,9 @@ class ExpressionBuilderMixin(
     def visitSelfExpr(self, ctx: CyParser.SelfExprContext) -> HirNameRef:
         """构造 ``self`` 名称引用。"""
 
-        del ctx
-        return HirNameRef(name="self")
+        ref = HirNameRef(name="self")
+        _ = attach_name_span_from_terminal(ref, ctx.SELF())
+        return attach_span_from_context(ref, ctx)
 
     def visitListLitExpr(self, ctx: CyParser.ListLitExprContext) -> HirListLiteral:
         """构造列表字面量表达式。"""
@@ -366,7 +375,9 @@ class ExpressionBuilderMixin(
                 type_ann = None
                 if pc.type_expr():
                     type_ann = self._visit_type(pc.type_expr())
-                params.append(HirParam(name=name, type_annotation=type_ann))
+                param = HirParam(name=name, type_annotation=type_ann)
+                _ = attach_name_span_from_terminal(param, pc.NAME())
+                params.append(attach_span_from_context(param, pc))
 
         body_expr = (
             self._visit_expression(ctx.expr(), "lambda body")
@@ -375,17 +386,19 @@ class ExpressionBuilderMixin(
         )
         func_name = f"{self._lambda_prefix}_{self._lambda_counter}"
         self._lambda_counter += 1
+        ret_stmt = attach_span_from_context(HirReturn(value=body_expr), ctx.expr() or ctx)
         func = HirFunction(
             name=func_name,
             params=params,
             return_type=None,
-            body=[cast(HirStatement, HirReturn(value=body_expr))],
+            body=[cast(HirStatement, ret_stmt)],
             is_template=False,
         )
         func.is_lambda_function = True
+        _ = attach_span_from_context(func, ctx)
 
         self._lambdas.append(func)
-        return HirNameRef(name=func_name)
+        return attach_span_from_context(HirNameRef(name=func_name), ctx)
 
     def visitLambda_expr(self, ctx: CyParser.Lambda_exprContext) -> HirNameRef:
         """处理 grammar 中的 lambda 子规则。"""
@@ -426,21 +439,34 @@ class ExpressionBuilderMixin(
         trailer: CyParser.TrailerContext,
     ) -> HirExpression:
         ttype = type(trailer).__name__
+        trailer_span = span_from_antlr_context(trailer)
+        combined_span = span_between(obj.provenance.span, trailer_span)
         if ttype == "CallTrailerContext":
             call_trailer = cast(CyParser.CallTrailerContext, trailer)
-            return self._make_call(obj, self._visit_arglist(call_trailer.arglist()))
+            call_node = self._make_call(obj, self._visit_arglist(call_trailer.arglist()))
+            call_node.provenance.span = combined_span
+            return call_node
         if ttype == "DerefTrailerContext":
-            return HirCall(callee=obj, args=[])
+            deref_node = HirCall(callee=obj, args=[])
+            deref_node.provenance.span = combined_span
+            return deref_node
         if ttype == "SubscriptTrailerContext":
             subscript_trailer = cast(CyParser.SubscriptTrailerContext, trailer)
             sl = subscript_trailer.subscript_list()
             if sl and self._is_slice_subscript(sl):
-                return self._build_slice(obj, sl)
+                slice_sub = self._build_slice(obj, sl)
+                slice_sub.provenance.span = combined_span
+                return slice_sub
             if sl:
-                return HirSubscript(obj=obj, index=self._first_subscript_expr(sl))
+                sub_node = HirSubscript(obj=obj, index=self._first_subscript_expr(sl))
+                sub_node.provenance.span = combined_span
+                return sub_node
         if ttype == "AttrTrailerContext":
             attr_trailer = cast(CyParser.AttrTrailerContext, trailer)
-            return HirAttr(obj=obj, name=_text(attr_trailer.NAME()))
+            attr_node = HirAttr(obj=obj, name=_text(attr_trailer.NAME()))
+            _ = attach_name_span_from_terminal(attr_node, attr_trailer.NAME())
+            attr_node.provenance.span = combined_span
+            return attr_node
         return obj
 
     @override
@@ -576,50 +602,62 @@ class ExpressionBuilderMixin(
             )
             sl = sub.subscript_list()
             if sl and self._is_slice_subscript(sl):
-                return self._build_slice(obj, sl)
-            return HirSubscript(
-                obj=obj,
-                index=self._first_subscript_expr(
-                    self._required_context(sl, "subscript list")
+                return attach_span_from_context(self._build_slice(obj, sl), sub)
+            return attach_span_from_context(
+                HirSubscript(
+                    obj=obj,
+                    index=self._first_subscript_expr(
+                        self._required_context(sl, "subscript list")
+                    ),
                 ),
+                sub,
             )
         if target.attr_access():
             return self._target_attr_to_expr(
                 self._required_context(target.attr_access(), "attribute target")
             )
         if target.deref_expr():
+            deref_ctx = self._required_context(
+                target.deref_expr(), "dereference expression"
+            )
             deref_target = self._visit_expression(
-                self._required_context(
-                    target.deref_expr(), "dereference expression"
-                ).primary(),
+                deref_ctx.primary(),
                 "dereference target",
             )
-            return HirCall(callee=deref_target, args=[])
+            return attach_span_from_context(HirCall(callee=deref_target, args=[]), deref_ctx)
         if isinstance(target, CyParser.TargetContext) and target.NAME():
-            return HirNameRef(name=_text(target.NAME()))
+            ref = HirNameRef(name=_text(target.NAME()))
+            _ = attach_name_span_from_terminal(ref, target.NAME())
+            return attach_span_from_context(ref, target)
         raise NotImplementedError(f"unsupported assignment target: {_text(target)}")
 
     def _target_attr_to_expr(
         self,
         attr: CyParser.Attr_accessContext,
     ) -> HirAttr:
+        raw_names = cast(object, attr.NAME())
+        name_items: list[object] = (
+            cast(list[object], raw_names)
+            if isinstance(raw_names, list)
+            else ([raw_names] if raw_names is not None else [])
+        )
+        obj_terminal: object | None = None
+        field_terminal: object | None = None
         if attr.SELF():
             obj_name = "self"
+            obj_terminal = cast(object, attr.SELF())
+            field_terminal = name_items[-1] if name_items else None
         else:
-            names = attr.NAME()
-            obj_name = (
-                _text(names)
-                if not isinstance(names, list)
-                else (_text(cast(object, names[0])) if names else "?")
-            )
-        field_token = attr.NAME()
-        if isinstance(field_token, list):
-            field_name = (
-                _text(cast(object, field_token[-1])) if field_token else "?"
-            )
-        else:
-            field_name = _text(field_token) if field_token else "?"
-        return HirAttr(obj=HirNameRef(name=obj_name), name=field_name)
+            obj_terminal = name_items[0] if name_items else None
+            field_terminal = name_items[-1] if name_items else None
+            obj_name = _text(obj_terminal) if obj_terminal is not None else "?"
+        field_name = _text(field_terminal) if field_terminal is not None else "?"
+        obj_ref = HirNameRef(name=obj_name)
+        _ = attach_name_span_from_terminal(obj_ref, obj_terminal)
+        obj_ref.provenance.span = obj_ref.provenance.name_span
+        attr_node = HirAttr(obj=obj_ref, name=field_name)
+        _ = attach_name_span_from_terminal(attr_node, field_terminal)
+        return attach_span_from_context(attr_node, attr, overwrite=True)
 
     def _first_subscript_expr(
         self,

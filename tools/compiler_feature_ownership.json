@@ -145,6 +145,8 @@
       "**/nodes.py",
       "**/*_nodes.py",
       "cyc/hir/metadata.py",
+      "cyc/hir/provenance.py",
+      "cyc/hir/source_location.py",
       "cyc/hir/type_identity.py",
       "cyc/hir/type_normalization.py",
       "cyc/hir/callable_dispatch.py",

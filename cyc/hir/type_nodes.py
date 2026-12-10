@@ -8,6 +8,7 @@ from typing import override
 
 from cyc.hir.provenance import HirProvenance
 from cyc.hir.scope_contract import SemanticScopeView
+from cyc.hir.source_location import SourceSpan
 
 __all__: list[str] = [
     "HirArrayType",
@@ -48,6 +49,18 @@ class HirNode:
         repr=False,
         compare=False,
     )
+
+    @property
+    def span(self) -> SourceSpan | None:
+        """返回该节点在源码中的覆盖区间。"""
+
+        return self.provenance.span
+
+    @property
+    def name_span(self) -> SourceSpan | None:
+        """返回该节点主标识符（若存在）在源码中的精确区间。"""
+
+        return self.provenance.name_span
 
 
 class PrimitiveKind(Enum):

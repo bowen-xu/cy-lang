@@ -5,6 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal
 
+from cyc.hir.source_location import SourceSpan
+
 __all__: list[str] = [
     "GenericParameterIdentity",
     "HirProvenance",
@@ -44,6 +46,9 @@ class HirProvenance:
     imported_public_name: str | None = None
     origin_source_path: str | None = None
     origin_source_digest: str | None = None
+    span: SourceSpan | None = None
+    name_span: SourceSpan | None = None
+    instantiation_span: SourceSpan | None = None
 
     def source_declaration_identity(self) -> SourceDeclarationIdentity | None:
         """返回可证明的源声明身份；该身份不区分同一模板的不同实例。"""

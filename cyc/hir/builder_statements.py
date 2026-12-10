@@ -40,6 +40,10 @@ from cyc.hir.nodes import (
     HirVarDecl,
     HirWhile,
 )
+from cyc.hir.source_location import (
+    attach_name_span_from_terminal,
+    attach_span_from_context,
+)
 from cyc.hir.typed_direct_init import HirDirectInitArgs, build_typed_direct_init
 
 if TYPE_CHECKING:
@@ -150,7 +154,10 @@ class StatementBuilderMixin(_StatementBuilderHostBase):
                 self._required_context(ctx.compound_stmt(), "compound_stmt")
             )
         if ctx.func_def():
-            return self.visitFunc_def(self._required_context(ctx.func_def(), "func_def"))
+            return attach_span_from_context(
+                self.visitFunc_def(self._required_context(ctx.func_def(), "func_def")),
+                ctx.func_def(),
+            )
         return None
 
     def visitSimple_stmt(self, ctx: CyParser.Simple_stmtContext) -> HirNode | None:
@@ -213,10 +220,14 @@ class StatementBuilderMixin(_StatementBuilderHostBase):
         """构造模块入口中的可执行语句。"""
 
         if ctx.top_level_simple_stmt():
-            return self.visitTop_level_simple_stmt(
-                self._required_context(
-                    ctx.top_level_simple_stmt(), "top-level simple_stmt"
-                )
+            simple_ctx = self._required_context(
+                ctx.top_level_simple_stmt(), "top-level simple_stmt"
+            )
+            result = self.visitTop_level_simple_stmt(simple_ctx)
+            return (
+                attach_span_from_context(result, simple_ctx)
+                if isinstance(result, HirNode)
+                else result
             )
         if ctx.compound_stmt():
             return self.visit(
@@ -302,17 +313,21 @@ class StatementBuilderMixin(_StatementBuilderHostBase):
         )
         if init is None and type_ann is not None and ctx.LPAREN() is not None:
             init = self._build_typed_direct_init(type_ann, ctx.arglist())
-        return self._build_var_decl(name, type_ann, init)
+        decl = self._build_var_decl(name, type_ann, init)
+        _ = attach_name_span_from_terminal(decl, ctx.NAME())
+        return attach_span_from_context(decl, ctx)
 
     def visitType_alias_decl(
         self, ctx: CyParser.Type_alias_declContext
     ) -> HirTypeAlias:
         """构造局部类型别名声明。"""
 
-        return HirTypeAlias(
+        alias = HirTypeAlias(
             name=_text(ctx.NAME()),
             target_type=self._visit_type(ctx.type_alias_type_expr()),
         )
+        _ = attach_name_span_from_terminal(alias, ctx.NAME())
+        return attach_span_from_context(alias, ctx)
 
     def visitConst_decl(self, ctx: CyParser.Const_declContext) -> HirVarDecl:
         """构造只读局部常量声明。"""
@@ -323,13 +338,15 @@ class StatementBuilderMixin(_StatementBuilderHostBase):
             if ctx.type_expr()
             else HirUnresolvedType(name="?")
         )
-        type_ann = HirConstType(inner=inner)
+        type_ann = attach_span_from_context(HirConstType(inner=inner), ctx.type_expr() or ctx)
         init = (
             self._visit_expression(ctx.expr(), "constant initializer")
             if ctx.expr()
             else None
         )
-        return self._build_var_decl(name, type_ann, init)
+        decl = self._build_var_decl(name, type_ann, init)
+        _ = attach_name_span_from_terminal(decl, ctx.NAME())
+        return attach_span_from_context(decl, ctx)
 
     def _build_var_decl(
         self,
@@ -404,12 +421,18 @@ class StatementBuilderMixin(_StatementBuilderHostBase):
             else []
         )
         targets = [_text(target) for target in target_nodes] or ["it"]
-        return HirFor(
+        for_node = HirFor(
             target=targets[0],
             targets=targets,
             iterable=self._visit_expression(ctx.expr(), "for iterable"),
             body=self._visit_block(ctx.block()),
         )
+        if target_nodes:
+            _ = attach_span_from_context(for_node, ctx)
+            first_target = target_nodes[0]
+            if first_target.NAME():
+                _ = attach_name_span_from_terminal(for_node, first_target.NAME())
+        return for_node
 
     def visitTry_stmt(self, ctx: CyParser.Try_stmtContext) -> HirTry:
         """构造 try/except/finally 语句。"""
@@ -484,20 +507,27 @@ class StatementBuilderMixin(_StatementBuilderHostBase):
         """构造 primitive 字面量。"""
 
         if ctx.INTEGER():
-            return self._visit_int_literal(_text(ctx.INTEGER()))
+            return attach_span_from_context(
+                self._visit_int_literal(_text(ctx.INTEGER())), ctx
+            )
         if ctx.FLOAT():
-            return HirLiteral(value=float(_text(ctx.FLOAT())), kind="float")
+            return attach_span_from_context(
+                HirLiteral(value=float(_text(ctx.FLOAT())), kind="float"), ctx
+            )
         if ctx.STRING():
-            return HirLiteral(
-                value=self._decode_string_literal(_text(ctx.STRING())), kind="str"
+            return attach_span_from_context(
+                HirLiteral(
+                    value=self._decode_string_literal(_text(ctx.STRING())), kind="str"
+                ),
+                ctx,
             )
         if ctx.getText() == "True":
-            return HirLiteral(value=True, kind="bool")
+            return attach_span_from_context(HirLiteral(value=True, kind="bool"), ctx)
         if ctx.getText() == "False":
-            return HirLiteral(value=False, kind="bool")
+            return attach_span_from_context(HirLiteral(value=False, kind="bool"), ctx)
         if ctx.getText() == "None":
-            return HirLiteral(value=None, kind="none")
-        return HirLiteral(value=0, kind="int")
+            return attach_span_from_context(HirLiteral(value=None, kind="none"), ctx)
+        return attach_span_from_context(HirLiteral(value=0, kind="int"), ctx)
 
     def _visit_int_literal(self, text: str) -> HirLiteral:
         base = 10
@@ -546,9 +576,7 @@ class StatementBuilderMixin(_StatementBuilderHostBase):
         elements: list[HirExpression] = [
             self._visit_expression(e, "list element") for e in self._expr_list(ctx)
         ]
-        return HirListLiteral(
-            elements=elements
-        )
+        return attach_span_from_context(HirListLiteral(elements=elements), ctx)
 
     @override
     def visitTuple_literal(self, ctx: CyParser.Tuple_literalContext) -> HirTupleLiteral:
@@ -557,6 +585,4 @@ class StatementBuilderMixin(_StatementBuilderHostBase):
         elements: list[HirExpression] = [
             self._visit_expression(e, "tuple element") for e in self._expr_list(ctx)
         ]
-        return HirTupleLiteral(
-            elements=elements
-        )
+        return attach_span_from_context(HirTupleLiteral(elements=elements), ctx)

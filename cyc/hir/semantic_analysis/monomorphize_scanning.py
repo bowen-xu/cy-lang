@@ -67,6 +67,8 @@ def _bind_call_to_instance(
     expression.resolved_func = instance
     callee.resolved_def = instance
     callee.name = instance.name
+    if instance.provenance.instantiation_span is None:
+        instance.provenance.instantiation_span = expression.provenance.span
     if consume_kwargs:
         expression.kwargs = {}
 

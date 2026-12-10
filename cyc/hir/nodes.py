@@ -55,6 +55,11 @@ from cyc.hir.module_nodes import (
     HirResolvedImport,
     HirScope,
 )
+from cyc.hir.source_location import (
+    SYNTHETIC_SOURCE_SPAN,
+    SourcePosition,
+    SourceSpan,
+)
 from cyc.hir.statement_nodes import (
     HirAssign,
     HirBreak,
@@ -104,6 +109,7 @@ from cyc.hir.type_nodes import (
 )
 
 __all__: list[str] = [
+    "SYNTHETIC_SOURCE_SPAN",
     "HirArrayConsExpr",
     "HirArrayType",
     "HirAssign",
@@ -190,6 +196,8 @@ __all__: list[str] = [
     "HirVrefType",
     "HirWhile",
     "PrimitiveKind",
+    "SourcePosition",
+    "SourceSpan",
 ]
 
 # 保持公开类的历史反射与 pickle 路径；定义模块仅承担依赖分层。

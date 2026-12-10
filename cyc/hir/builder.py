@@ -41,6 +41,10 @@ from cyc.hir.nodes import (
     HirVarDecl,
     PrimitiveKind,
 )
+from cyc.hir.source_location import (
+    attach_name_span_from_terminal,
+    attach_span_from_context,
+)
 
 if TYPE_CHECKING:
 
@@ -143,6 +147,15 @@ class HirBuilder(
 
         return tuple(self._lambdas)
 
+    @override
+    def visit(self, tree: ParserRuleContext) -> HirNode | None:
+        """访问 CST 节点并在返回 HIR 节点尚未标记位置时自动补齐源码区间。"""
+
+        node = super().visit(tree)
+        if isinstance(node, HirNode):
+            return attach_span_from_context(node, tree)
+        return node
+
     # ============================================================
     # Helpers — ANTLR4 Python3 v4.13+ uses list-returning getters
     # ============================================================
@@ -207,7 +220,7 @@ class HirBuilder(
 
         # Top-level executable statements are normalized into a synthetic main.
         # That keeps later phases focused on functions, not raw module bodies.
-        module = HirModule(name=self.module_name)
+        module = attach_span_from_context(HirModule(name=self.module_name), ctx)
         seen_main = False
         top_level_body: list[HirStatement] = []
         top_level_stmts = cast(
@@ -304,7 +317,9 @@ class HirBuilder(
         )
         if init is None and type_ann is not None and ctx.LPAREN() is not None:
             init = self._build_typed_direct_init(type_ann, ctx.arglist())
-        return self._build_var_decl(name, type_ann, init)
+        decl = self._build_var_decl(name, type_ann, init)
+        _ = attach_name_span_from_terminal(decl, ctx.NAME())
+        return attach_span_from_context(decl, ctx)
 
     def visitTop_level_type_alias_decl(
         self,
@@ -313,9 +328,11 @@ class HirBuilder(
         """构造模块顶层类型别名声明。"""
 
         name = _text(ctx.NAME())
-        return HirTypeAlias(
+        alias = HirTypeAlias(
             name=name, target_type=self._visit_type(ctx.type_alias_type_expr())
         )
+        _ = attach_name_span_from_terminal(alias, ctx.NAME())
+        return attach_span_from_context(alias, ctx)
 
     def _decorator_names(self, ctx: ParserRuleContext) -> list[str]:
         return [d.name for d in self._decorator_calls(ctx)]
@@ -339,9 +356,8 @@ class HirBuilder(
                 args, kwargs = arglist.args, arglist.kwargs
             else:
                 args, kwargs = [], {}
-            decorators.append(
-                HirDecorator(_text(d.decorator_name()), args, kwargs, called=called)
-            )
+            dec_node = HirDecorator(_text(d.decorator_name()), args, kwargs, called=called)
+            decorators.append(attach_span_from_context(dec_node, d))
         return decorators
 
     def _visit_import_like(
@@ -429,9 +445,11 @@ class HirBuilder(
                         if rest.type_expr()
                         else None
                     )
-                    params.append(
-                        HirParam(name=rest_name, type_annotation=type_ann, is_args=True)
+                    rest_param = HirParam(
+                        name=rest_name, type_annotation=type_ann, is_args=True
                     )
+                    _ = attach_name_span_from_terminal(rest_param, rest.NAME())
+                    params.append(attach_span_from_context(rest_param, rest))
                 elif ctype == "Kw_restContext":
                     rest = cast(CyParser.Kw_restContext, cast(object, child))
                     rest_name = _text(rest.NAME())
@@ -440,11 +458,11 @@ class HirBuilder(
                         if rest.type_expr()
                         else None
                     )
-                    params.append(
-                        HirParam(
-                            name=rest_name, type_annotation=type_ann, is_kwargs=True
-                        )
+                    rest_param = HirParam(
+                        name=rest_name, type_annotation=type_ann, is_kwargs=True
                     )
+                    _ = attach_name_span_from_terminal(rest_param, rest.NAME())
+                    params.append(attach_span_from_context(rest_param, rest))
         return params
 
     def _visit_function_like(
@@ -479,7 +497,7 @@ class HirBuilder(
         is_interface_abi = decorators_mark_interface(decorator_calls or [])
         body = self._visit_block(block_ctx) if block_ctx is not None else []
 
-        return HirFunction(
+        func = HirFunction(
             name=name,
             generic_params=generics,
             params=params,
@@ -491,6 +509,8 @@ class HirBuilder(
             is_ellipsis_body=is_ellipsis_body,
             is_interface_abi=is_interface_abi,
         )
+        _ = attach_name_span_from_terminal(func, self._name(ctx, 0))
+        return attach_span_from_context(func, ctx)
 
     def _visit_generic_params(
         self, ctx: CyParser.Generic_paramsContext
@@ -515,9 +535,9 @@ class HirBuilder(
                     default = self._visit_type(types[1])
                 elif marker == "=" and len(types) >= 1:
                     default = self._visit_type(types[0])
-            result.append(
-                HirGenericParam(name=name, constraint=constraint, default=default)
-            )
+            gparam = HirGenericParam(name=name, constraint=constraint, default=default)
+            _ = attach_name_span_from_terminal(gparam, gc.NAME())
+            result.append(attach_span_from_context(gparam, gc))
         return result
 
     def _visit_param(self, ctx: CyParser.ParamContext) -> HirParam:
@@ -530,7 +550,10 @@ class HirBuilder(
             expr_ctx = ctx.expr()
             if expr_ctx is not None:
                 default = cast(HirExpression, self.visit(expr_ctx))
-        return HirParam(name=name, type_annotation=type_ann, default=default)
+        param = HirParam(name=name, type_annotation=type_ann, default=default)
+        name_token: object | None = ctx.NAME() if ctx.NAME() else ctx.SELF()
+        _ = attach_name_span_from_terminal(param, name_token)
+        return attach_span_from_context(param, ctx)
 
     def _visit_return_type(self, ctx: CyParser.Return_typeContext) -> HirType:
         types = cast(
@@ -556,10 +579,12 @@ class HirBuilder(
         if decl_ctx is None:
             return None
         type_expr = decl_ctx.type_expr()
-        return HirAssociatedTypeDecl(
+        assoc = HirAssociatedTypeDecl(
             name=_text(decl_ctx.NAME()),
             type_annotation=self._visit_type(type_expr) if type_expr else None,
         )
+        _ = attach_name_span_from_terminal(assoc, decl_ctx.NAME())
+        return attach_span_from_context(assoc, decl_ctx)
 
     def visitClass_def(self, ctx: CyParser.Class_defContext) -> HirClass:
         """构造类声明、继承类型与成员列表。"""
@@ -579,7 +604,7 @@ class HirBuilder(
             base_types = [base_types]
         parsed_bases = [self._visit_type(t) for t in base_types] if base_types else []
         body = self._visit_class_block(ctx.class_block())
-        return HirClass(
+        cls_node = HirClass(
             name=name,
             generic_params=generics,
             base_type=parsed_bases[0] if parsed_bases else None,
@@ -588,6 +613,8 @@ class HirBuilder(
             decorators=decorators,
             decorator_calls=decorator_calls,
         )
+        _ = attach_name_span_from_terminal(cls_node, self._name(ctx, 0))
+        return attach_span_from_context(cls_node, ctx)
 
     def _visit_class_block(
         self, ctx: CyParser.Class_blockContext | None

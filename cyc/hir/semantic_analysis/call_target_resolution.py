@@ -372,6 +372,7 @@ class CallTargetResolutionMixin(CallExpressionInferenceMixinBase):
             if target.is_local_function
             else self._resolve_function_call(expr) or target
         )
+        initial_selected = selected
         self._expand_runtime_kw_star_call_args_for_function(expr, selected)
         if self._function_has_varargs(selected):
             selected = (
@@ -417,6 +418,11 @@ class CallTargetResolutionMixin(CallExpressionInferenceMixinBase):
                 or selected
             )
             self._infer_function(selected)
+        if (
+            selected is not initial_selected
+            and selected.provenance.instantiation_span is None
+        ):
+            selected.provenance.instantiation_span = expr.provenance.span
         expr.resolved_func = selected
         expr.callee.resolved_def = selected
         is_interface_call = selected.is_interface_abi

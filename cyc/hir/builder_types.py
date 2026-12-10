@@ -31,6 +31,7 @@ from cyc.hir.nodes import (
     HirVrefType,
     PrimitiveKind,
 )
+from cyc.hir.source_location import attach_span_from_context
 
 if TYPE_CHECKING:
     from cyc.hir.builder_visitor_host import BuilderVisitorHost
@@ -97,7 +98,15 @@ class TypeBuilderMixin(_TypeBuilderHostBase):
         """Visit a type_expr or type_term context and return HirType."""
         if ctx is None:
             return HirUnresolvedType(name="?")
+        return attach_span_from_context(self._visit_type_inner(ctx), ctx)
 
+    def _visit_type_inner(
+        self,
+        ctx: CyParser.Type_exprContext
+        | CyParser.Type_alias_type_exprContext
+        | CyParser.Type_termContext
+        | CyParser.Type_alias_type_termContext,
+    ) -> HirType:
         if isinstance(ctx, CyParser.Type_alias_type_exprContext):
             terms = cast(
                 CyParser.Type_alias_type_termContext
@@ -146,7 +155,12 @@ class TypeBuilderMixin(_TypeBuilderHostBase):
         """Visit a single type_term context."""
         if ctx is None:
             return HirUnresolvedType(name="?")
+        return attach_span_from_context(self._visit_type_term_inner(ctx), ctx)
 
+    def _visit_type_term_inner(
+        self,
+        ctx: CyParser.Type_termContext | CyParser.Type_alias_type_termContext,
+    ) -> HirType:
         text = ctx.getText()
         type_exprs = cast(
             CyParser.Type_exprContext | list[CyParser.Type_exprContext] | None,
@@ -237,6 +251,12 @@ class TypeBuilderMixin(_TypeBuilderHostBase):
         return HirUnresolvedType(name=name)
 
     def _visit_type_primary(
+        self,
+        ctx: CyParser.Type_primaryContext | CyParser.Type_alias_type_primaryContext,
+    ) -> HirType:
+        return attach_span_from_context(self._visit_type_primary_inner(ctx), ctx)
+
+    def _visit_type_primary_inner(
         self,
         ctx: CyParser.Type_primaryContext | CyParser.Type_alias_type_primaryContext,
     ) -> HirType:
