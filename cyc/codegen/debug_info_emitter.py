@@ -303,8 +303,13 @@ class ModuleDebugInfoEmitter:
         state = self._function_states_by_symbol.get(function.name)
         if state is None:
             return
-        span = function.debug_span_for(item)
-        line, col = self._dwarf_line_col(state.source_path, span)
+        # Clang 约定：静态 alloca 自身必须使用 line=0，否则 ARM64 FastISel 在后续每次物化
+        # 栈槽偏移 (add xN, sp, #off) 时都会回跳到变量声明行；声明行号仅写入 dbg.declare。
+        if isinstance(item, MirInstr) and item.opcode == Opcode.ALLOCA:
+            line, col = (0, 0)
+        else:
+            span = function.debug_span_for(item)
+            line, col = self._dwarf_line_col(state.source_path, span)
         state.current_line = line
         state.current_column = col
         builder = self._callbacks.current_builder()
@@ -330,7 +335,9 @@ class ModuleDebugInfoEmitter:
             storage_value=storage_val,
             function=function,
         )
-        decl_line = state.current_line if state.current_line > 0 else state.decl_line
+        alloc_span = function.debug_span_for(instruction)
+        span_line, _ = self._dwarf_line_col(state.source_path, alloc_span)
+        decl_line = span_line if span_line > 0 else state.decl_line
         self._backend.debug_declare_local(
             self._debug_builder,
             state.scope,
