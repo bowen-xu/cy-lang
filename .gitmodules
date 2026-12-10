@@ -1,3 +1,12 @@
 [submodule "lljit"]
 	path = lljit
 	url = git@github.com:bowen-xu/lljit.git
+[submodule "lsp"]
+	path = lsp
+	url = git@github.com:bowen-xu/cy-lang-server.git
+[submodule "dap"]
+	path = dap
+	url = git@github.com:bowen-xu/cy-lang-dap.git
+[submodule "vscode-extension"]
+	path = vscode-extension
+	url = git@github.com:bowen-xu/cy-vscode-extension.git
