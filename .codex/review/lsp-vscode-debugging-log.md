@@ -16,7 +16,7 @@
 - [x] **Phase 3**：`dap/` 自托管 Cy Debug Adapter（对标 Python Debugger 体验）
 - [x] **Phase 4**：`vscode-extension/` 前端交互与一键调试闭环
 - [x] **Phase 5**：`lsp/` 查询索引层与核心语言服务落地
-- [ ] **Phase 6**：输入期容错补全、重载签名提示与进阶打磨
+- [x] **Phase 6**：输入期容错补全、重载签名提示与进阶打磨
 
 ---
 
@@ -78,3 +78,16 @@
   - `hir_index.py`：在 `lsp/` 内独立遍历 `dict[Path, HirModule]` 建立空间/符号反向索引，支持特化函数回溯模板、跨模块与 `builtins` 定义跳转（`definition`）、工作区引用查找（`references`）、流敏感类型悬停与重载签名展示（`hover`）、文档大纲（`documentSymbol`）以及区分模块/类/协议/函数/参数/字段/枚举成员的语义着色（`semanticTokens/full`）。
   - `document_store.py` & `server.py`：实现未保存内存文本覆盖表、基于 SHA-256 的二级 HIR 缓存、多错误 `publishDiagnostics` 实时诊断以及按配置开关（`cy.analysis.typeflowDiagnostics`）触发的保存期 TypeFlow 静态审计诊断。
 - 快速验证：Ruff、BasedPyright（`0 errors, 0 warnings`）与 `lsp/tests`（`5 passed in 1.59s`，含 `--stdio` 端到端进程交互验证）全部通过。
+
+### 2026-12-11 Phase 6：输入期容错补全、重载签名提示与进阶打磨
+
+- 在 `lsp/`（`codex/goal-lsp-dap-vscode` 分支）新增 `completion_and_signature.py` 并接入 `server.py`：
+  - **输入期局部容错恢复（Incomplete Input Recovery）**：
+    - 针对尾随点号（`vec.`、`print(ro.`、`if isinstance(v, Boxed): v.`），通过两阶段内存虚拟行修补（先以 `<indent>(<receiver>)` 括号表达式避免裸标识符被 Cy 语法解析为未标注 `HirVarDecl`，再辅以剥离点号并自动闭合同行未配对括号，最后回退至 `_last_good_index`），在不污染正式诊断缓存的前提下精确提取接收者 `resolved_type` 或命名空间 `HirModule`。
+    - 在 `DocumentSnapshot` 中标记 `has_syntax_error`，防止输入期半成品语法返回的残缺模块覆盖 `_last_good_index`；针对半成品行上的词法补全与函数签名查询，自动以 `<indent>pass` 虚拟占位恢复完整模块符号表。
+    - 修复 `HirQueryIndex._walk_node` 对命名空间导入 `HirModule` 的递归遍历边界，仅登记当前文件中的命名空间符号区间，避免被导入模块内部节点跨文件污染行号查询。
+  - **代码补全（`textDocument/completion`）**：
+    - 支持 `import <mod>` / `from <mod> import <sym>` 模块与导出符号补全、命名空间模块成员补全、类/继承链字段与方法补全（自动过滤 `cref` 非 `@const` 方法、`vref` 非接口方法与内部双下划线方法）、协议方法补全、未收窄 `variant` 各分支公共成员交集补全、`ExceptionRecord` / `slice` 字段补全、内建容器（`list` / `array` / `tuple` / `set` / `dict`）与 `PRIMITIVE_TYPES`（如 `str` 的 `byte_at`、`byte_slice`、`codepoint_at`、`codepoint_len`、`grapheme_len`）精确方法补全，以及局部/参数/全局/内建词法作用域补全。
+  - **重载签名提示（`textDocument/signatureHelp`）**：
+    - 支持跨行回溯最内层未闭合调用 `(` 与嵌套括号顶层逗号计数，覆盖重载自由函数、重载类构造器（自动剥离 `self`）、实例/协议方法、模块限定调用以及内建容器/基础类型方法，自动随参数个数切换最佳匹配重载并高亮活跃参数。
+- 快速验证：Ruff（100 列宽）、BasedPyright（`0 errors, 0 warnings`）与 `lsp/tests`（`9 passed in 3.72s`，含 `--stdio` 实时 `didOpen` / `didChange` 补全与签名提示 JSON-RPC 往返测试）全部通过。
