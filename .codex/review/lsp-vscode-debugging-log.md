@@ -14,7 +14,7 @@
 - [x] **Phase 1**：主仓库全链路 `SourceSpan`、内存源码输入与多错误收集
 - [x] **Phase 2**：DWARF 调试信息发射、`cy build -g` 与 `.cy-debug.json` 调试类型元数据
 - [x] **Phase 3**：`dap/` 自托管 Cy Debug Adapter（对标 Python Debugger 体验）
-- [ ] **Phase 4**：`vscode-extension/` 前端交互与一键调试闭环
+- [x] **Phase 4**：`vscode-extension/` 前端交互与一键调试闭环
 - [ ] **Phase 5**：`lsp/` 查询索引层与核心语言服务落地
 - [ ] **Phase 6**：输入期容错补全、重载签名提示与进阶打磨
 
@@ -62,3 +62,11 @@
   2. `cy_list` 等指针解引用到 `cy_list_storage` 时会触发合成子节点包装，`_deref_if_pointer` 统一取 `GetNonSyntheticValue()` 读取底层结构体字段。
   3. 端到端单步测试捕获到 ARM64 `-O0` `FastISel` 在物化 `alloca` 栈槽地址（`add xN, sp, #off`）时复用 `alloca` 指令自身 `!dbg` 导致单步回跳至变量声明行；对齐 Clang 做法在 `cyc/codegen/debug_info_emitter.py` 中将静态 `alloca` 指令位置置为 `line = 0`（仅在 `dbg.declare` 保留声明行），彻底消除单步回跳。
 - 快速验证：Ruff、BasedPyright（`0 errors, 0 warnings`）、`audit_python_coding_standard`（`findings=0`）与 `dap/tests`（8 passed in 5.27s，含真实 `cyc build -g` + `lldb-dap` 全链路断点、容器展开、Watch、单步和异常测试）全部通过。
+
+### 2026-12-11 Phase 4：`vscode-extension/` 前端交互与一键调试闭环
+
+- 在 `vscode-extension/`（`codex/goal-lsp-dap-vscode` 分支）完善对标 VS Code Python 扩展的前端体验：
+  - 新增 `src/inlineValuesCore.ts` 与 `src/inlineValuesProvider.ts`：注册 `InlineValuesProvider`（受 `cy.debug.showInlineValues` 控制），自动遮罩字符串与注释、定位当前停驻行所属函数范围，并为已执行源码行提取变量查找（`InlineValueVariableLookup`）与 `self.<field>` 属性求值（`InlineValueEvaluatableExpression`）。
+  - 新增 `src/debugConfigCore.ts` 并升级 `src/debugProvider.ts`、`src/extension.ts`：支持零 `launch.json` 直接按 `F5` 调试当前 `.cy` 文件、动态生成 `launch.json` 模板、启动调试或右上角一键运行/调试前自动保存脏缓冲区，并在工作区目录下运行程序。
+  - 升级 `src/lspClient.ts`：提供右下角 `Cy` 语言服务器运行状态栏（点击一键重启），并向 `cy-lang-server` 同步 `cy.analysis.typeflowDiagnostics` 配置变更。
+- 快速验证：`npm run check:syntax`、`npm run typecheck`、`npm run build`、`npm test`（4 passed in 96ms）全部通过。
