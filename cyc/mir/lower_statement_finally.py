@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+from contextlib import nullcontext
 from dataclasses import dataclass
+from typing import cast
 
 from cyc.hir.nodes import (
     HirAssign,
@@ -25,7 +27,7 @@ from cyc.hir.nodes import (
     HirVarDecl,
     HirWhile,
 )
-from cyc.mir.ir import MirInstr, MirOperand, Opcode
+from cyc.mir.ir import MirFunction, MirInstr, MirOperand, Opcode
 from cyc.mir.lower_contract import FinallyBody, FinallyFrame
 from cyc.mir.lower_host import LoweringHost
 
@@ -44,6 +46,17 @@ class StatementFinallyLoweringOrchestrator:
     def lower_stmt(self, stmt: HirStatement) -> None:
         """把一条 HIR statement 分派给对应语法单元。"""
 
+        host = self.host
+        active_func = cast("MirFunction | None", host._current_func)
+        span_ctx = (
+            active_func.push_debug_span(stmt.span)
+            if active_func is not None
+            else nullcontext()
+        )
+        with span_ctx:
+            self._lower_stmt_inner(stmt)
+
+    def _lower_stmt_inner(self, stmt: HirStatement) -> None:
         host = self.host
 
         # 声明/赋值、控制流与表达式分别委托给各自 feature mixin；本模块只负责编排。

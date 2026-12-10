@@ -5,6 +5,7 @@ from typing import TypeVar, cast, overload, override
 
 from cyc.grounding.grounding_space import GroundingSpace
 from cyc.hir.candidate_outcomes import CandidateMismatch
+from cyc.hir.diagnostics import DiagnosticSink
 from cyc.hir.match_narrowing import match_expr_key
 from cyc.hir.nodes import (
     HirArrayConsExpr,
@@ -144,6 +145,7 @@ from cyc.hir.semantic_analysis.variable_inference_orchestration import (
     VariableInferenceAnalyzer,
     VariableInferenceHost,
 )
+from cyc.hir.source_location import SourceSpan
 from cyc.hir.type_identity import semantic_type_spelling
 
 __all__: list[str] = ["TypeInferError", "TypeInferrer"]
@@ -154,7 +156,15 @@ _TransformNodeT = TypeVar("_TransformNodeT", HirExpression, HirStatement)
 class TypeInferError(CandidateMismatch):
     """表示 HIR 类型推断或约束检查失败。"""
 
-    def __init__(self, msg: str) -> None:
+    def __init__(
+        self,
+        msg: str,
+        *,
+        span: SourceSpan | None = None,
+        source_path: str | None = None,
+    ) -> None:
+        self.span: SourceSpan | None = span
+        self.source_path: str | None = source_path
         super().__init__(f"Type error: {msg}")
 
 
@@ -184,8 +194,10 @@ class TypeInferrer(
     _flow_inference_analyzer: FlowInferenceAnalyzer
     _call_expression_analyzer: CallExpressionAnalyzer
     _protocol_inference_analyzer: ProtocolInferenceAnalyzer
+    _diagnostic_sink: DiagnosticSink | None
 
-    def __init__(self) -> None:
+    def __init__(self, *, diagnostic_sink: DiagnosticSink | None = None) -> None:
+        self._diagnostic_sink = diagnostic_sink
         self._semantic_session = TypeInferenceSemanticSession(self)
         self._type_error_cls: type[Exception] = TypeInferError
         self._type_check_analyzer = TypeCheckAnalyzer(
@@ -201,10 +213,12 @@ class TypeInferrer(
             cast(ExpressionFormHost, cast(object, self))
         )
         self._expression_inference_analyzer = ExpressionInferenceAnalyzer(
-            cast(ExpressionInferenceHost, cast(object, self))
+            cast(ExpressionInferenceHost, cast(object, self)),
+            diagnostic_sink=diagnostic_sink,
         )
         self._statement_inference_analyzer = StatementInferenceAnalyzer(
-            cast(StatementInferenceHost, cast(object, self))
+            cast(StatementInferenceHost, cast(object, self)),
+            diagnostic_sink=diagnostic_sink,
         )
         self._flow_inference_analyzer = FlowInferenceAnalyzer(
             cast(FlowInferenceHost, cast(object, self))
@@ -320,12 +334,40 @@ class TypeInferrer(
     def resolve_module_type_alias(self, alias: HirTypeAlias) -> None:
         """解析模块级类型别名。"""
 
-        self._resolve_type_alias(alias)
+        if self._diagnostic_sink is None:
+            self._resolve_type_alias(alias)
+            return
+        with self._diagnostic_sink.push_span(alias.span):
+            try:
+                self._resolve_type_alias(alias)
+            except TypeInferError as error:
+                self._diagnostic_sink.record_exception(
+                    error,
+                    stage="type_inference",
+                    source_path=self._module_source_path_for_diagnostics(),
+                    fallback_span=alias.name_span or alias.span,
+                )
 
     def infer_module_declaration(self, node: HirNode) -> None:
         """推断一个模块级声明。"""
 
-        self._infer_decl(node)
+        if self._diagnostic_sink is None:
+            self._infer_decl(node)
+            return
+        with self._diagnostic_sink.push_span(node.span):
+            try:
+                self._infer_decl(node)
+            except TypeInferError as error:
+                self._diagnostic_sink.record_exception(
+                    error,
+                    stage="type_inference",
+                    source_path=self._module_source_path_for_diagnostics(),
+                    fallback_span=node.name_span or node.span,
+                )
+
+    def _module_source_path_for_diagnostics(self) -> str | None:
+        module = self._module_session.module
+        return module.source_path if module is not None else None
 
     def infer_function_declaration(self, func: HirFunction) -> None:
         """为声明分派器提供函数推断能力。"""

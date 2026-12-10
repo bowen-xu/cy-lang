@@ -9,15 +9,17 @@
 from __future__ import annotations
 
 import os
+from collections.abc import Mapping
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from hashlib import sha256
 from typing import Protocol
 
-from cyc.grammar.lexer import LexerError, ParseError, parse
+from cyc.grammar.lexer import LexerError, ParseError, parse, parse_collecting_errors
 from cyc.hir.builder import HirBuilder
 from cyc.hir.builder_errors import DuplicateKeywordArgumentError
 from cyc.hir.const_eval import ConstEvalError, ConstEvaluator
+from cyc.hir.diagnostics import DiagnosticSink
 from cyc.hir.module_dependencies import (
     append_resolved_import_dependencies,
 )
@@ -106,6 +108,8 @@ class _ModuleLoadContext:
     typeflow_return_bootstrap: bool
     typeflow_return_bootstrap_strict: bool
     profiler: _CompilerProfiler
+    source_overrides: dict[str, str]
+    diagnostic_sink: DiagnosticSink | None
 
     @property
     def absolute_path(self) -> str:
@@ -123,13 +127,21 @@ class _ModuleLoadContext:
 
     @property
     def cache_key(self) -> str:
-        """返回包含语义 bootstrap 选项的 HIR cache key。"""
+        """返回包含语义 bootstrap 选项与可选内存覆盖摘要的 HIR cache key。"""
 
+        override_text = self.source_overrides.get(self.absolute_path)
+        override_suffix = (
+            f":override={sha256(override_text.encode('utf-8')).hexdigest()}"
+            if override_text is not None
+            else ""
+        )
+        sink_suffix = ":ide_sink=1" if self.diagnostic_sink is not None else ""
         return (
             f"hir:{self.absolute_path}:{self.include_entry_declarations}:"
             f"{self.module_name}:typeflow_return_bootstrap="
             f"{self.typeflow_return_bootstrap}:"
             f"{self.typeflow_return_bootstrap_strict}"
+            f"{override_suffix}{sink_suffix}"
         )
 
 def compile_builtins() -> None:
@@ -192,6 +204,8 @@ def load_semantic_hir(
     typeflow_return_bootstrap: bool = False,
     typeflow_return_bootstrap_strict: bool = False,
     profiler: _CompilerProfiler | None = None,
+    source_overrides: Mapping[str, str] | None = None,
+    diagnostic_sink: DiagnosticSink | None = None,
 ) -> HirModule:
     """把 Cy 源文件及其 import 依赖加载为完成基础语义分析的 HIR 模块。
 
@@ -225,6 +239,13 @@ def load_semantic_hir(
         ModuleLoadError: import、名称绑定、类型推导、常量求值或
             初始化循环检查失败。
     """
+    normalized_overrides = (
+        {os.path.abspath(path): content for path, content in source_overrides.items()}
+        if source_overrides
+        else {}
+    )
+    if diagnostic_sink is not None and diagnostic_sink.default_source_path is None:
+        diagnostic_sink.default_source_path = os.path.abspath(filepath)
     context = _ModuleLoadContext(
         filepath=filepath,
         search_paths=(
@@ -238,6 +259,8 @@ def load_semantic_hir(
         typeflow_return_bootstrap=typeflow_return_bootstrap,
         typeflow_return_bootstrap_strict=typeflow_return_bootstrap_strict,
         profiler=profiler or NULL_COMPILER_PROFILER,
+        source_overrides=normalized_overrides,
+        diagnostic_sink=diagnostic_sink,
     )
     profiler = context.profiler
     compiled = context.compiled
@@ -254,7 +277,13 @@ def load_semantic_hir(
     # Reading checkpoint: from here to _build_hir() is raw CST -> HIR. Everything
     # after this point progressively adds semantic context used by later phases.
     # 生成初始 HirModule
-    hir_module, builder = _build_hir(filepath, module_name, profiler=profiler)
+    hir_module, builder = _build_hir(
+        filepath,
+        module_name,
+        profiler=profiler,
+        source_override=context.source_overrides.get(abs_path),
+        diagnostic_sink=diagnostic_sink,
+    )
     hir_module.source_path = abs_path
     hir_module.include_entry_declarations = include_entry_declarations
     profiler.snapshot(
@@ -299,7 +328,9 @@ def load_semantic_hir(
     try:
         # 执行名称绑定、作用域链接和重载解析。
         with profiler.stage("name_resolution", module=module_name):
-            hir_module = new_name_resolver().resolve(hir_module)
+            hir_module = new_name_resolver(diagnostic_sink=diagnostic_sink).resolve(
+                hir_module
+            )
         profiler.snapshot(
             "hir.after_name_resolution",
             hir_module,
@@ -307,8 +338,17 @@ def load_semantic_hir(
             meta={"module": module_name},
         )
     except NameResolutionError as e:
-        _ = compiled.pop(cache_key, None)
-        raise ModuleLoadError(f"Name resolution error in {filepath}: {e}") from e
+        if diagnostic_sink is not None:
+            diagnostic_sink.record_exception(
+                e, stage="name_resolution", source_path=abs_path
+            )
+        else:
+            _ = compiled.pop(cache_key, None)
+            raise ModuleLoadError(
+                f"Name resolution error in {filepath}: {e}",
+                span=e.span,
+                source_path=abs_path,
+            ) from e
 
     try:
         # TypeInferrer 依据已绑定的名字完成类型推断、调用与 overload
@@ -321,7 +361,9 @@ def load_semantic_hir(
                     strict=typeflow_return_bootstrap_strict,
                 )
         with profiler.stage("type_inference", module=module_name):
-            hir_module = new_type_inferrer().infer(hir_module)
+            hir_module = new_type_inferrer(diagnostic_sink=diagnostic_sink).infer(
+                hir_module
+            )
         profiler.snapshot(
             "hir.after_type_inference",
             hir_module,
@@ -329,8 +371,17 @@ def load_semantic_hir(
             meta={"module": module_name},
         )
     except TypeInferError as e:
-        _ = compiled.pop(cache_key, None)
-        raise ModuleLoadError(f"Type error in {filepath}: {e}") from e
+        if diagnostic_sink is not None:
+            diagnostic_sink.record_exception(
+                e, stage="type_inference", source_path=abs_path
+            )
+        else:
+            _ = compiled.pop(cache_key, None)
+            raise ModuleLoadError(
+                f"Type error in {filepath}: {e}",
+                span=e.span,
+                source_path=abs_path,
+            ) from e
 
     try:
         # 执行编译期常量求值与传播。
@@ -340,11 +391,25 @@ def load_semantic_hir(
             "hir.after_const_eval", hir_module, kind="hir", meta={"module": module_name}
         )
     except ConstEvalError as e:
-        _ = compiled.pop(cache_key, None)
-        raise ModuleLoadError(f"Const eval error in {filepath}: {e}") from e
+        if diagnostic_sink is not None:
+            diagnostic_sink.record_exception(e, stage="const_eval", source_path=abs_path)
+        else:
+            _ = compiled.pop(cache_key, None)
+            raise ModuleLoadError(
+                f"Const eval error in {filepath}: {e}",
+                source_path=abs_path,
+            ) from e
     # import、名称绑定、类型和常量均就绪后，检查全局初始化循环。
-    with profiler.stage("global_init_cycle_check", module=module_name):
-        check_global_initialization_cycles(hir_module)
+    try:
+        with profiler.stage("global_init_cycle_check", module=module_name):
+            check_global_initialization_cycles(hir_module)
+    except ModuleLoadError as e:
+        if diagnostic_sink is not None:
+            diagnostic_sink.record_exception(
+                e, stage="name_resolution", source_path=abs_path
+            )
+        else:
+            raise
     # 把最终 import 依赖关系挂回模块，供后续代码生成使用。
     with profiler.stage("import_dependencies.attach", module=module_name):
         append_resolved_import_dependencies(hir_module)
@@ -354,20 +419,26 @@ def load_semantic_hir(
     return hir_module
 
 
-def find_module(name: str, search_paths: list[str]) -> str | None:
-    """在 import 搜索路径与 builtin 目录中查找 Cy 模块。"""
+def find_module(
+    name: str,
+    search_paths: list[str],
+    *,
+    source_overrides: Mapping[str, str] | None = None,
+) -> str | None:
+    """在 import 搜索路径、内存覆盖表与 builtin 目录中查找 Cy 模块。"""
 
     parts = name.split(".")
+    overrides = source_overrides or {}
     for path in [*search_paths, BUILTINS_DIR]:
         candidate = os.path.join(path, f"{name}.cy")
-        if os.path.exists(candidate):
+        if os.path.abspath(candidate) in overrides or os.path.exists(candidate):
             return candidate
         if len(parts) > 1:
             candidate = os.path.join(path, *parts) + ".cy"
-            if os.path.exists(candidate):
+            if os.path.abspath(candidate) in overrides or os.path.exists(candidate):
                 return candidate
         candidate = os.path.join(path, *parts, "__init__.cy")
-        if os.path.exists(candidate):
+        if os.path.abspath(candidate) in overrides or os.path.exists(candidate):
             return candidate
     return None
 
@@ -377,6 +448,8 @@ def _build_hir(
     module_name: str | None = None,
     *,
     profiler: _CompilerProfiler | None = None,
+    source_override: str | None = None,
+    diagnostic_sink: DiagnosticSink | None = None,
 ) -> tuple[HirModule, HirBuilder]:
     """
     调用 parse() 得到 ANTLR CST，然后用 HirBuilder 把 CST 转成 HIR。
@@ -393,28 +466,55 @@ def _build_hir(
     ```
     """
     profiler = profiler or NULL_COMPILER_PROFILER
-    with (
-        profiler.stage("source.read", path=os.path.abspath(filepath)),
-        open(filepath, encoding="utf-8") as source_file,
-    ):
-        source = source_file.read()
+    abs_path = os.path.abspath(filepath)
+    if source_override is not None:
+        source = source_override
+    else:
+        with (
+            profiler.stage("source.read", path=abs_path),
+            open(filepath, encoding="utf-8") as source_file,
+        ):
+            source = source_file.read()
     module_name = module_name or os.path.splitext(os.path.basename(filepath))[0]
     try:
         with profiler.stage(
             "parse.cst", module=module_name, source_bytes=len(source.encode("utf-8"))
         ):
-            cst = parse(source)
+            if diagnostic_sink is not None:
+                cst = parse_collecting_errors(
+                    source,
+                    diagnostic_sink=diagnostic_sink,
+                    source_path=abs_path,
+                )
+            else:
+                cst = parse(source)
         builder = HirBuilder(module_name)
         with profiler.stage("hir.build", module=module_name):
             module = builder.visit(cst)
             if not isinstance(module, HirModule):
+                if diagnostic_sink is not None:
+                    empty_module = HirModule(name=module_name)
+                    empty_module.source_digest = sha256(
+                        source.encode("utf-8")
+                    ).hexdigest()
+                    return empty_module, builder
                 raise ModuleLoadError(
-                    f"Builder did not produce HirModule for {filepath}"
+                    f"Builder did not produce HirModule for {filepath}",
+                    source_path=abs_path,
                 )
             module.source_digest = sha256(source.encode("utf-8")).hexdigest()
             return module, builder
     except DuplicateKeywordArgumentError as e:
-        raise ModuleLoadError(f"Type error in {filepath}: {e}") from e
+        if diagnostic_sink is not None:
+            diagnostic_sink.record_exception(
+                e, stage="type_inference", source_path=abs_path
+            )
+            fallback_module = HirModule(name=module_name)
+            fallback_module.source_digest = sha256(source.encode("utf-8")).hexdigest()
+            return fallback_module, HirBuilder(module_name)
+        raise ModuleLoadError(
+            f"Type error in {filepath}: {e}", source_path=abs_path
+        ) from e
     except (
         LexerError,
         ParseError,
@@ -423,7 +523,22 @@ def _build_hir(
         AttributeError,
         IndexError,
     ) as e:
-        raise ModuleLoadError(f"Parse error in {filepath}: {e}") from e
+        err_span = e.span if isinstance(e, (LexerError, ParseError)) else None
+        if diagnostic_sink is not None:
+            diagnostic_sink.record_exception(
+                e,
+                stage="parser",
+                source_path=abs_path,
+                fallback_span=err_span,
+            )
+            fallback_module = HirModule(name=module_name)
+            fallback_module.source_digest = sha256(source.encode("utf-8")).hexdigest()
+            return fallback_module, HirBuilder(module_name)
+        raise ModuleLoadError(
+            f"Parse error in {filepath}: {e}",
+            span=err_span,
+            source_path=abs_path,
+        ) from e
 
 
 def _resolve_imports(
@@ -458,27 +573,70 @@ def _resolve_imports(
     imported_modules: list[HirModule] = []
     resolved_import_modules: list[HirModule] = []
     for imp in list(hir_module.imports):
-        module_file = find_module(imp.module, context.search_paths)
+        module_file = find_module(
+            imp.module,
+            context.search_paths,
+            source_overrides=context.source_overrides,
+        )
         if not module_file:
-            raise ModuleLoadError(f"Import module not found: {imp.module}")
-
-        with profiler.stage("imports.load_module", module=imp.module, path=module_file):
-            imported = load_semantic_hir(
-                module_file,
-                search_paths=context.search_paths,
-                compiled=context.compiled,
-                include_entry_declarations=False,
-                module_name_override=imp.module,
-                typeflow_return_bootstrap=context.typeflow_return_bootstrap,
-                typeflow_return_bootstrap_strict=context.typeflow_return_bootstrap_strict,
-                profiler=profiler,
+            if context.diagnostic_sink is not None:
+                context.diagnostic_sink.add(
+                    f"Import module not found: {imp.module}",
+                    stage="import",
+                    source_path=context.absolute_path,
+                    span=imp.span,
+                )
+                hir_module.imports.remove(imp)
+                continue
+            raise ModuleLoadError(
+                f"Import module not found: {imp.module}",
+                span=imp.span,
+                source_path=context.absolute_path,
             )
+
+        try:
+            with profiler.stage(
+                "imports.load_module", module=imp.module, path=module_file
+            ):
+                imported = load_semantic_hir(
+                    module_file,
+                    search_paths=context.search_paths,
+                    compiled=context.compiled,
+                    include_entry_declarations=False,
+                    module_name_override=imp.module,
+                    typeflow_return_bootstrap=context.typeflow_return_bootstrap,
+                    typeflow_return_bootstrap_strict=context.typeflow_return_bootstrap_strict,
+                    profiler=profiler,
+                    source_overrides=context.source_overrides,
+                )
+        except ModuleLoadError as err:
+            if context.diagnostic_sink is not None:
+                context.diagnostic_sink.record_exception(
+                    err,
+                    stage="import",
+                    source_path=context.absolute_path,
+                    fallback_span=imp.span,
+                )
+                hir_module.imports.remove(imp)
+                continue
+            raise
         resolved_import_modules.append(imported)
         try:
             with profiler.stage("imports.select", module=imp.module):
                 modules, names = select_imports(imported, imp)
         except ImportSelectionError as e:
-            raise ModuleLoadError(str(e)) from e
+            if context.diagnostic_sink is not None:
+                context.diagnostic_sink.add(
+                    str(e),
+                    stage="import",
+                    source_path=context.absolute_path,
+                    span=imp.span,
+                )
+                hir_module.imports.remove(imp)
+                continue
+            raise ModuleLoadError(
+                str(e), span=imp.span, source_path=context.absolute_path
+            ) from e
         imp.import_metadata.resolved_modules = tuple(modules)
         imp.import_metadata.resolved_imports = tuple(names)
         imported_modules.extend(modules)

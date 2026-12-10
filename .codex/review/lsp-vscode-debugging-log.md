@@ -11,7 +11,7 @@
 ## 阶段进度总览
 
 - [x] **Phase 0**：三个 Git 子模块（`lsp/`、`dap/`、`vscode-extension/`）接入与工程骨架初始化
-- [ ] **Phase 1**：主仓库全链路 `SourceSpan`、内存源码输入与多错误收集
+- [x] **Phase 1**：主仓库全链路 `SourceSpan`、内存源码输入与多错误收集
 - [ ] **Phase 2**：DWARF 调试信息发射、`cy build -g` 与 `.cy-debug.json` 调试类型元数据
 - [ ] **Phase 3**：`dap/` 自托管 Cy Debug Adapter（对标 Python Debugger 体验）
 - [ ] **Phase 4**：`vscode-extension/` 前端交互与一键调试闭环
@@ -34,3 +34,9 @@
 - 初始化 `dap/`（`cy-lang-dap`）工程骨架、`Content-Length` 帧传输层、Python 风格异常过滤器能力声明与 `--stdio` 握手单测：Ruff、BasedPyright 0 错误，`pytest -q dap/tests` 4 passed（0.06s），初始提交 `7279927`。
 - 初始化 `vscode-extension/`（`cy-vscode-extension`）工程骨架、从 `Cy.g4` 自动生成 `syntaxes/cy.tmLanguage.json` 的生成器、右上角 Run/Debug 菜单及 LSP/DAP 启动桥接：`npm run typecheck`、`npm run build`、`npm test`（1 passed）全部通过，初始提交 `976544d`。
 - 在主仓库 `.gitmodules` 注册 `lsp`、`dap`、`vscode-extension` 三个子模块。
+
+### 2026-12-11 Phase 1：全链路 `SourceSpan`、内存源码覆盖与多错误收集
+
+- 切片 1A（提交 `f11da8677`）：新增 `cyc/hir/source_location.py`（`SourcePosition`、`SourceSpan`、`SYNTHETIC_SOURCE_SPAN` 及 UTF-16/UTF-8 列宽转换器），在 `HirBuilder` 及其声明/表达式/语句/类型 mixin 与单态化扫描中贯通 `span`、`name_span` 与 `instantiation_span`。
+- 切片 1B：新增 `cyc/hir/diagnostics.py`（`CompilerDiagnostic`、`DiagnosticSink`、`SemanticDiagnosticError`）与 `cyc/mir/debug_location.py`（`MirDebugLocationTracker`、`MirInstructionList`）；在 `lexer.py`、`modules.py`、`NameResolver` 与 `TypeInferrer` 中支持 `source_overrides` 内存未保存文本分析与非中断多错误收集；在 MIR lowering 中自动标记用户指令位置、登记 `debug_local_slots` 用户变量栈槽，并将 RAII 析构与 cleanup 区域标记为合成位置（`line = 0`）。
+- 快速验证：`test_hir_source_spans.py` + `test_ide_diagnostics_and_mir_debug_locs.py`（7 passed, 0.61s）、既有 HIR 单测回归、`examples/hello.cy` 运行冒烟、`audit_python_coding_standard`（findings=0）与 `audit_compiler_dependencies` 均通过。

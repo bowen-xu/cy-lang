@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import ClassVar, Protocol, overload, override
 
 from cyc.grounding.grounding_space import GroundingSpace
+from cyc.hir.diagnostics import DiagnosticSink
 from cyc.hir.nodes import (
     HirBinOp,
     HirClass,
@@ -283,10 +284,25 @@ class ExpressionInferenceAnalyzer(ExpressionInferenceMixin):
     }
     _host: ExpressionInferenceHost
     _type_error_cls: type[Exception]
+    _diagnostic_sink: DiagnosticSink | None
 
-    def __init__(self, host: ExpressionInferenceHost) -> None:
+    def __init__(
+        self,
+        host: ExpressionInferenceHost,
+        *,
+        diagnostic_sink: DiagnosticSink | None = None,
+    ) -> None:
         self._host = host
         self._type_error_cls = host.expression_inference_type_error_cls()
+        self._diagnostic_sink = diagnostic_sink
+
+    @override
+    def _infer_expr(self, expr: HirExpression) -> None:
+        if self._diagnostic_sink is None:
+            super()._infer_expr(expr)
+            return
+        with self._diagnostic_sink.push_span(expr.span):
+            super()._infer_expr(expr)
 
     @property
     @override

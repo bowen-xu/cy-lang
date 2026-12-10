@@ -1,5 +1,6 @@
 """声明表达式名称解析职责消费的静态宿主能力。"""
 
+from cyc.hir.diagnostics import DiagnosticSink
 from cyc.hir.nodes import HirExpression, HirScope, HirVarDecl
 
 __all__: list[str] = ["ExpressionNameResolutionHost"]
@@ -8,6 +9,7 @@ __all__: list[str] = ["ExpressionNameResolutionHost"]
 class ExpressionNameResolutionHost:
     """汇总表达式名称解析对 NameResolver 的窄能力需求。"""
 
+    _diagnostic_sink: DiagnosticSink | None
     @property
     def _current_scope(self) -> HirScope: ...
     @_current_scope.setter

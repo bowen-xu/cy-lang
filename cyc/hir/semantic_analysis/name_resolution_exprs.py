@@ -104,6 +104,14 @@ class ExpressionNameResolutionMixin(_ExpressionNameResolutionHostBase):
         self._resolve_expr(target)
 
     def _resolve_expr(self, expr: HirExpression) -> None:
+        sink = self._diagnostic_sink
+        if sink is not None:
+            with sink.push_span(expr.span):
+                self._resolve_expr_inner(expr)
+            return
+        self._resolve_expr_inner(expr)
+
+    def _resolve_expr_inner(self, expr: HirExpression) -> None:
         expr.scope = cast(
             "SemanticScopeView[HirNode, HirNode]", cast(object, self._current_scope)
         )

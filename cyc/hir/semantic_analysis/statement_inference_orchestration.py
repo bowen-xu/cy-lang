@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import Protocol, overload, override
 
+from cyc.hir.candidate_outcomes import CandidateMismatch
+from cyc.hir.diagnostics import DiagnosticSink
 from cyc.hir.nodes import (
     HirAssign,
     HirClass,
@@ -389,10 +391,47 @@ class StatementInferenceAnalyzer(StatementInferenceMixin):
 
     _host: StatementInferenceHost
     _type_error_cls: type[Exception]
+    _diagnostic_sink: DiagnosticSink | None
 
-    def __init__(self, host: StatementInferenceHost) -> None:
+    def __init__(
+        self,
+        host: StatementInferenceHost,
+        *,
+        diagnostic_sink: DiagnosticSink | None = None,
+    ) -> None:
         self._host = host
         self._type_error_cls = host.statement_inference_type_error_cls()
+        self._diagnostic_sink = diagnostic_sink
+
+    @override
+    def _infer_stmt(self, stmt: HirStatement) -> None:
+        if self._diagnostic_sink is None:
+            super()._infer_stmt(stmt)
+            return
+        with self._diagnostic_sink.push_span(stmt.span):
+            try:
+                super()._infer_stmt(stmt)
+            except CandidateMismatch as error:
+                if not isinstance(error, self._type_error_cls):
+                    raise
+                self._diagnostic_sink.record_exception(
+                    error,
+                    stage="type_inference",
+                    fallback_span=stmt.name_span or stmt.span,
+                )
+                if isinstance(stmt, HirVarDecl):
+                    self._assigned.add(stmt.name)
+                    if stmt.resolved_type is None and stmt.type_annotation is not None:
+                        try:
+                            stmt.resolved_type = self._resolve_type(stmt.type_annotation)
+                        except CandidateMismatch as resolve_error:
+                            if not isinstance(resolve_error, self._type_error_cls):
+                                raise
+                            self._diagnostic_sink.record_exception(
+                                resolve_error,
+                                stage="type_inference",
+                                fallback_span=stmt.type_annotation.span or stmt.span,
+                            )
 
     @property
     @override

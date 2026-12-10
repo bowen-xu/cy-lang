@@ -1,5 +1,6 @@
 """声明 statement 名称解析职责依赖的静态宿主能力。"""
 
+from cyc.hir.diagnostics import DiagnosticSink
 from cyc.hir.nodes import (
     HirCall,
     HirClass,
@@ -40,6 +41,7 @@ class StatementNameResolutionMixinBase:
     def _current_scope(self, value: HirScope) -> None: ...
     _module_scope: HirScope
     _exception_region_functions: list[HirFunction | None]
+    _diagnostic_sink: DiagnosticSink | None
 
     def _block_has_break_to_current_loop(self, body: list[HirStatement]) -> bool: ...
     def _check_if_outer_read_local_write_ambiguity(self, stmt: HirIf) -> None: ...

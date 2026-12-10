@@ -7,6 +7,7 @@ that LLVM codegen can emit without re-running overload or type resolution.
 
 from __future__ import annotations
 
+from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
 from enum import Enum, auto
 from typing import Literal
@@ -14,7 +15,9 @@ from typing import Literal
 from cyc.exceptions import BUILTIN_EXCEPTIONS
 from cyc.grounding.grounding_space import GLOBAL_FUNCTIONS, primitive_methods
 from cyc.hir.nodes import HirType
+from cyc.hir.source_location import SourceSpan
 from cyc.mir.callable_storage_abi import CallableStorageAbi
+from cyc.mir.debug_location import MirDebugLocationTracker, MirInstructionList
 from cyc.mir.exception_abi_reason import ExceptionAbiFallbackReason
 from cyc.mir.exception_lowering_mode import ExceptionLoweringMode
 from cyc.mir.module_abi import MirCallableAbiMetadata
@@ -542,6 +545,8 @@ class MirOperand:
 class MirInstruction:
     """所有可出现在 basic block 指令序列中的 MIR 指令基类。"""
 
+    debug_span: SourceSpan | None = None
+
 
 @dataclass
 class MirInstr(MirInstruction):
@@ -556,17 +561,70 @@ class MirInstr(MirInstruction):
 class MirTerminator:
     """所有非普通指令终结符共享的 MIR 领域基类。"""
 
+    debug_span: SourceSpan | None = None
+
+
+def _new_mir_instruction_list() -> list[MirInstruction]:
+    return MirInstructionList()
+
 
 @dataclass
 class MirBasicBlock:
     """A basic block: linear sequence of instructions ending with a terminator."""
 
     label: str
-    instructions: list[MirInstruction] = field(default_factory=list)
-    terminator: MirInstr | MirTerminator | None = None
+    instructions: list[MirInstruction] = field(default_factory=_new_mir_instruction_list)
+    _terminator: MirInstr | MirTerminator | None = field(
+        default=None, init=False, repr=False, compare=True
+    )
     predecessors: list[str] = field(default_factory=list)
     zero_cost_finally_exception_consumed: bool = False
     cleanup_emitted_start: int | None = None
+    _debug_tracker: MirDebugLocationTracker | None = field(
+        default=None, init=False, repr=False, compare=False
+    )
+
+    def __init__(
+        self,
+        label: str,
+        instructions: list[MirInstruction] | None = None,
+        terminator: MirInstr | MirTerminator | None = None,
+        predecessors: list[str] | None = None,
+        zero_cost_finally_exception_consumed: bool = False,
+        cleanup_emitted_start: int | None = None,
+        *,
+        debug_tracker: MirDebugLocationTracker | None = None,
+    ) -> None:
+        self.label = label
+        self._debug_tracker = debug_tracker
+        self.instructions = MirInstructionList(
+            instructions or (), tracker=debug_tracker
+        )
+        self._terminator = None
+        self.terminator = terminator
+        self.predecessors = list(predecessors) if predecessors is not None else []
+        self.zero_cost_finally_exception_consumed = (
+            zero_cost_finally_exception_consumed
+        )
+        self.cleanup_emitted_start = cleanup_emitted_start
+
+    @property
+    def terminator(self) -> MirInstr | MirTerminator | None:
+        """返回基本块的终结符指令。"""
+        return self._terminator
+
+    @terminator.setter
+    def terminator(self, value: MirInstr | MirTerminator | None) -> None:
+        """更新基本块终结符并在未指定位置时标记当前函数的调试位置。"""
+        if value is not None and self._debug_tracker is not None:
+            self._debug_tracker.stamp(value)
+        self._terminator = value
+
+    def bind_debug_tracker(self, tracker: MirDebugLocationTracker) -> None:
+        """将当前块及其指令列表关联到所属函数的调试位置追踪器。"""
+        self._debug_tracker = tracker
+        if isinstance(self.instructions, MirInstructionList):
+            self.instructions.bind_tracker(tracker)
 
 
 @dataclass
@@ -609,6 +667,28 @@ class MirFunction:
     decl_allocs: dict[int, MirVar] = field(default_factory=dict, repr=False)
     attributes: set[str] = field(default_factory=set)
     is_external_declaration: bool = False
+    debug_source_path: str | None = field(default=None, repr=False, compare=False)
+    debug_span: SourceSpan | None = field(default=None, repr=False, compare=False)
+    debug_local_slots: dict[str, MirVar] = field(
+        default_factory=dict, repr=False, compare=False
+    )
+    debug_location_tracker: MirDebugLocationTracker = field(
+        default_factory=MirDebugLocationTracker, init=False, repr=False, compare=False
+    )
+
+    def push_debug_span(
+        self, span: SourceSpan | None
+    ) -> AbstractContextManager[None]:
+        """在当前函数降低指定源码语法单元期间压入其源码区间。"""
+        return self.debug_location_tracker.push_span(span)
+
+    def push_synthetic_debug_span(self) -> AbstractContextManager[None]:
+        """在当前函数发射编译器合成析构或 cleanup 期间压入合成区间。"""
+        return self.debug_location_tracker.push_synthetic()
+
+    def debug_span_for(self, item: object | None) -> SourceSpan | None:
+        """查询当前函数中任意普通指令或冻结终结符对应的调试位置。"""
+        return self.debug_location_tracker.span_for(item)
 
     def new_block(self, label: str) -> MirBasicBlock:
         """创建具有稳定唯一标签的基本块并登记到当前函数。"""
@@ -619,7 +699,7 @@ class MirFunction:
             while label in self.blocks:
                 label = f"{base}_{idx}"
                 idx += 1
-        bb = MirBasicBlock(label=label)
+        bb = MirBasicBlock(label=label, debug_tracker=self.debug_location_tracker)
         self.blocks[label] = bb
         return bb
 

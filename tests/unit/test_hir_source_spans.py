@@ -18,11 +18,11 @@ from cyc.hir.nodes import (
     HirModule,
     HirReturn,
     HirVarDecl,
-    SourcePosition,
-    SourceSpan,
 )
 from cyc.hir.semantic_analysis.monomorphize import Monomorphizer
 from cyc.hir.source_location import (
+    SourcePosition,
+    SourceSpan,
     unicode_column_to_utf8_byte_column_1based,
     unicode_column_to_utf16_offset,
     utf16_offset_to_unicode_column,

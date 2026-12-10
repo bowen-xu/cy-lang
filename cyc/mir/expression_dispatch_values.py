@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from abc import ABC
-from typing import TYPE_CHECKING, override
+from contextlib import nullcontext
+from typing import TYPE_CHECKING, cast, override
 
 __all__: list[str] = ["ExpressionDispatchAndValueLoweringMixin"]
 
@@ -45,6 +46,7 @@ from cyc.mir.expression_contract import (
     mir_hir_type,
 )
 from cyc.mir.ir import (
+    MirFunction,
     MirInstr,
     MirOperand,
     MirVar,
@@ -67,6 +69,16 @@ class ExpressionDispatchAndValueLoweringMixin(_ExpressionDispatchAndValueHost, A
     @override
     def _lower_expr(self, expression: HirExpression) -> ExpressionLoweringResult:
         """Lower expression, return ``(result_var, result_type)``."""
+        active_func = cast(MirFunction | None, self._current_func)
+        span_ctx = (
+            active_func.push_debug_span(expression.span)
+            if active_func is not None
+            else nullcontext()
+        )
+        with span_ctx:
+            return self._lower_expr_inner(expression)
+
+    def _lower_expr_inner(self, expression: HirExpression) -> ExpressionLoweringResult:
         expr = expression
         narrowed = self._match_narrowed_expr_var(expr)
         if narrowed is not None:

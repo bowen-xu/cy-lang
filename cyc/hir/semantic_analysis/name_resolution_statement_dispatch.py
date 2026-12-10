@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import override
 
+from cyc.hir.diagnostics import SemanticDiagnosticError
 from cyc.hir.match_coverage import (
     match_case_guard_value,
     match_case_is_exhaustive_wildcard,
@@ -231,8 +232,26 @@ class StatementDispatchNameResolutionMixin(StatementNameResolutionMixinBase):
         incoming: set[str],
     ) -> tuple[set[str], bool]:
         self._set_outer_read_marker(incoming)
+        sink = self._diagnostic_sink
         for index, child in enumerate(body):
-            body[index] = self._resolve_stmt(child)
+            if sink is None:
+                body[index] = self._resolve_stmt(child)
+            else:
+                with sink.push_span(child.span):
+                    try:
+                        body[index] = self._resolve_stmt(child)
+                    except SemanticDiagnosticError as err:
+                        sink.record_exception(
+                            err,
+                            stage="name_resolution",
+                            fallback_span=child.name_span or child.span,
+                        )
+                        if (
+                            isinstance(child, HirVarDecl)
+                            and self._current_scope.lookup_local(child.name) is None
+                        ):
+                            self._current_scope.define(child.name, child)
+                        continue
             child = body[index]
             if self._name_resolution_stmt_stops_current_flow(child):
                 return self._outer_read_marker(), False

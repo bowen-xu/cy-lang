@@ -3,6 +3,7 @@
 from abc import ABC
 from typing import override
 
+from cyc.hir.diagnostics import DiagnosticSink, SemanticDiagnosticError
 from cyc.hir.nodes import HirClass, HirFunction, HirModule, HirProtocol, HirScope
 from cyc.hir.semantic_analysis.name_resolution_bindings import TopLevelNameBindingMixin
 from cyc.hir.semantic_analysis.name_resolution_bodies import BodyNameResolutionMixin
@@ -16,15 +17,26 @@ from cyc.hir.semantic_analysis.name_resolution_flow import FlowNameResolutionMix
 from cyc.hir.semantic_analysis.name_resolution_statements import (
     StatementNameResolutionMixin,
 )
+from cyc.hir.source_location import SourceSpan
 
 __all__: list[str] = ["NameResolutionError", "NameResolver"]
 
 
-class NameResolutionError(Exception):
+class NameResolutionError(SemanticDiagnosticError):
     """表示 HIR 名称绑定失败。"""
 
-    def __init__(self, msg: str) -> None:
-        super().__init__(f"Name resolution error: {msg}")
+    def __init__(
+        self,
+        msg: str,
+        *,
+        span: SourceSpan | None = None,
+        source_path: str | None = None,
+    ) -> None:
+        super().__init__(
+            f"Name resolution error: {msg}",
+            span=span,
+            source_path=source_path,
+        )
 
 
 class NameResolver(
@@ -47,13 +59,17 @@ class NameResolver(
     _current_scope_value: HirScope
     _module_scope: HirScope
     _protocols_value: dict[str, HirProtocol]
+    _diagnostic_sink: DiagnosticSink | None
+    _module_source_path: str | None
 
-    def __init__(self) -> None:
+    def __init__(self, *, diagnostic_sink: DiagnosticSink | None = None) -> None:
         self._classes_value = {}
         self._current_scope_value = HirScope(parent=None)
         self._module_scope = self._current_scope_value
         self._protocols_value = {}
         self._exception_region_functions: list[HirFunction | None] = []
+        self._diagnostic_sink = diagnostic_sink
+        self._module_source_path = None
 
     @property
     @override
@@ -139,16 +155,50 @@ class NameResolver(
             if isinstance(decl, HirProtocol)
         }
 
+        self._module_source_path = module.source_path
         # Pass 1: declare top-level imports and declarations in source order.
         for decl in module.body or module.declarations:
-            self._declare_top_level(decl)
+            if self._diagnostic_sink is None:
+                self._declare_top_level(decl)
+            else:
+                with self._diagnostic_sink.push_span(decl.span):
+                    try:
+                        self._declare_top_level(decl)
+                    except NameResolutionError as err:
+                        self._diagnostic_sink.record_exception(
+                            err,
+                            stage="name_resolution",
+                            source_path=self._module_source_path,
+                            fallback_span=decl.name_span or decl.span,
+                        )
 
         # Pass 2: resolve function/class bodies
         for decl in module.declarations:
-            self._resolve_decl_body(decl)
+            if self._diagnostic_sink is None:
+                self._resolve_decl_body(decl)
+            else:
+                with self._diagnostic_sink.push_span(decl.span):
+                    try:
+                        self._resolve_decl_body(decl)
+                    except NameResolutionError as err:
+                        self._diagnostic_sink.record_exception(
+                            err,
+                            stage="name_resolution",
+                            source_path=self._module_source_path,
+                            fallback_span=decl.name_span or decl.span,
+                        )
 
         return module
 
     @override
     def _name_error(self, message: str) -> NameResolutionError:
-        return NameResolutionError(message)
+        active_span = (
+            self._diagnostic_sink.current_span
+            if self._diagnostic_sink is not None
+            else None
+        )
+        return NameResolutionError(
+            message,
+            span=active_span,
+            source_path=self._module_source_path,
+        )

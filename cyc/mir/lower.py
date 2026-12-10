@@ -1254,6 +1254,11 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     ) -> None:
         """通过 assignment collaborator 发射覆盖析构。"""
 
+        active_func = cast(MirFunction | None, self._current_func)
+        if active_func is not None:
+            with active_func.push_synthetic_debug_span():
+                self._assignment_orchestrator.emit_destructor_for_address(addr, typ)
+            return
         self._assignment_orchestrator.emit_destructor_for_address(addr, typ)
 
     def _emit_assignment_tuple_destructor(
@@ -2785,6 +2790,12 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # 多个
     ) -> bool:
         """发射 return 路径的退出 cleanup。"""
 
+        active_func = cast(MirFunction | None, self._current_func)
+        if active_func is not None:
+            with active_func.push_synthetic_debug_span():
+                return self._aggregate_return_orchestrator.emit_return_exit_cleanups(
+                    moved_class_temp=moved_class_temp
+                )
         return self._aggregate_return_orchestrator.emit_return_exit_cleanups(
             moved_class_temp=moved_class_temp
         )

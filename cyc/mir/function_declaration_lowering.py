@@ -306,6 +306,8 @@ class FunctionDeclarationLoweringMixin:
             is_constructor=func.symbol_identity.source_name == "__init__",
             return_type=return_type,
         )
+        mf.debug_source_path = func.provenance.origin_source_path
+        mf.debug_span = func.span
         self._configure_function_return_callable_abi(mf, func, return_type)
         mf.is_method = True
         mf.binds_receiver = self._method_binds_receiver(func)
@@ -377,6 +379,11 @@ class FunctionDeclarationLoweringMixin:
 
         self._terminate_open_function_block()
         self._configure_exception_lowering(mf)
+        mf.debug_local_slots = {
+            name: slot
+            for name, slot in self._var_map.items()
+            if not name.startswith("__cy_")
+        }
 
         self.apply_function_execution_state(saved_state)
         return mf
@@ -407,84 +414,83 @@ class FunctionDeclarationLoweringMixin:
         landing_block = wrapper.new_block("destructor_unraisable_landing")
         handle_block = wrapper.new_block("destructor_unraisable_handle")
         wrapper.entry_block = entry
-
-        self.apply_function_execution_state(
-            replace(
-                saved_state,
-                current_function=wrapper,
-                current_block=entry,
-                variables={},
-                cleanup_entries=[],
-                by_ref_capture_names=set(),
-                capture_parameter_modes=FunctionCaptureParameterModes(),
-                current_origin_module=func.provenance.origin_module_name,
-                current_hir_function=func,
-                match_narrowing_stack=[],
-                zero_cost_regions=[],
-                dynamic_cleanup_stack=None,
-                dynamic_slot_vars={},
-                dynamic_scope_marks=[],
-                dynamic_region_marks={},
-                dynamic_temp_region_depth=0,
-                subscript_assigned_names=set(),
-                array_elem_guard_state={},
-                field_assigned_names=set(),
-                has_ref_deref_assignment=False,
-                class_field_guard_state={},
-                ref_owner_state={},
-                ref_expr_owners={},
+        with wrapper.push_synthetic_debug_span():
+            self.apply_function_execution_state(
+                replace(
+                    saved_state,
+                    current_function=wrapper,
+                    current_block=entry,
+                    variables={},
+                    cleanup_entries=[],
+                    by_ref_capture_names=set(),
+                    capture_parameter_modes=FunctionCaptureParameterModes(),
+                    current_origin_module=func.provenance.origin_module_name,
+                    current_hir_function=func,
+                    match_narrowing_stack=[],
+                    zero_cost_regions=[],
+                    dynamic_cleanup_stack=None,
+                    dynamic_slot_vars={},
+                    dynamic_scope_marks=[],
+                    dynamic_region_marks={},
+                    dynamic_temp_region_depth=0,
+                    subscript_assigned_names=set(),
+                    array_elem_guard_state={},
+                    field_assigned_names=set(),
+                    has_ref_deref_assignment=False,
+                    class_field_guard_state={},
+                    ref_owner_state={},
+                    ref_expr_owners={},
+                )
             )
-        )
-        self._append_method_self_param(func, cls.name)
-        self_param = wrapper.params[0]
-        entry.terminator = MirInvokeTerminator(
-            callee=MirOperand(kind="const", value=body_name),
-            args=(self_param,),
-            normal_label=normal_block.label,
-            unwind_label=landing_block.label,
-        )
-        normal_block.terminator = MirInstr(opcode=Opcode.RET_VOID)
-
-        # 析构体内部未捕获的异常在出口统一捕获、打印至 stderr、释放用户异常 payload 并正常返回。
-        catch_all = MirCatchClause(
-            type_name=None,
-            type_id=None,
-            target_label=handle_block.label,
-        )
-        landing_pad = MirLandingPad(
-            label=landing_block.label,
-            cleanup=False,
-            catches=[catch_all],
-        )
-        sequence = build_catch_landing_sequence(
-            wrapper,
-            landing_block,
-            landing_pad=landing_pad,
-            catches=(catch_all,),
-            unmatched_label=handle_block.label,
-            name_prefix="destructor_unraisable",
-        )
-        wrapper.eh_regions.append(
-            MirEHRegion(name="destructor_unraisable", landing_pad=landing_pad)
-        )
-
-        self._set_current_block(handle_block)
-        handle_block.instructions.append(
-            MirReportUnraisableInstr(
-                context=f"{cls.name}.__del__",
-                type_id=sequence.type_id,
-                message_ptr=sequence.message_ptr,
-                message_len=sequence.message_len,
-                exception_type_names=_module_exception_type_names(self),
+            self._append_method_self_param(func, cls.name)
+            self_param = wrapper.params[0]
+            entry.terminator = MirInvokeTerminator(
+                callee=MirOperand(kind="const", value=body_name),
+                args=(self_param,),
+                normal_label=normal_block.label,
+                unwind_label=landing_block.label,
             )
-        )
-        self._emit_exception_payload_dynamic_value_cleanup(
-            sequence.payload, sequence.type_id
-        )
-        _active_block(self).instructions.append(MirEndCatchInstr())
-        _active_block(self).terminator = MirInstr(opcode=Opcode.RET_VOID)
-        self._configure_exception_lowering(wrapper)
+            normal_block.terminator = MirInstr(opcode=Opcode.RET_VOID)
 
+            # 析构体内部未捕获的异常在出口统一捕获、打印至 stderr、释放用户异常 payload 并正常返回。
+            catch_all = MirCatchClause(
+                type_name=None,
+                type_id=None,
+                target_label=handle_block.label,
+            )
+            landing_pad = MirLandingPad(
+                label=landing_block.label,
+                cleanup=False,
+                catches=[catch_all],
+            )
+            sequence = build_catch_landing_sequence(
+                wrapper,
+                landing_block,
+                landing_pad=landing_pad,
+                catches=(catch_all,),
+                unmatched_label=handle_block.label,
+                name_prefix="destructor_unraisable",
+            )
+            wrapper.eh_regions.append(
+                MirEHRegion(name="destructor_unraisable", landing_pad=landing_pad)
+            )
+
+            self._set_current_block(handle_block)
+            handle_block.instructions.append(
+                MirReportUnraisableInstr(
+                    context=f"{cls.name}.__del__",
+                    type_id=sequence.type_id,
+                    message_ptr=sequence.message_ptr,
+                    message_len=sequence.message_len,
+                    exception_type_names=_module_exception_type_names(self),
+                )
+            )
+            self._emit_exception_payload_dynamic_value_cleanup(
+                sequence.payload, sequence.type_id
+            )
+            _active_block(self).instructions.append(MirEndCatchInstr())
+            _active_block(self).terminator = MirInstr(opcode=Opcode.RET_VOID)
+            self._configure_exception_lowering(wrapper)
         self.apply_function_execution_state(saved_state)
         return wrapper
 
@@ -534,6 +540,8 @@ class FunctionDeclarationLoweringMixin:
             is_entrypoint=func.symbol_identity.has(FunctionCapability.ENTRYPOINT),
             return_type=return_type,
         )
+        mf.debug_source_path = func.provenance.origin_source_path
+        mf.debug_span = func.span
         self._configure_function_return_callable_abi(mf, func, return_type)
         self._configure_function_exception_abi_metadata(mf, func, is_method=False)
         self._configure_exception_lowering(mf)
@@ -606,6 +614,11 @@ class FunctionDeclarationLoweringMixin:
 
         self._terminate_open_function_block()
         self._configure_exception_lowering(mf)
+        mf.debug_local_slots = {
+            name: slot
+            for name, slot in self._var_map.items()
+            if not name.startswith("__cy_")
+        }
         self.apply_function_execution_state(saved_state)
         return mf
 
