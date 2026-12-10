@@ -24,6 +24,7 @@ from cyc.hir.nodes import (
 from cyc.hir.source_location import SYNTHETIC_SOURCE_SPAN, SourceSpan
 from cyc.hir.type_identity import format_cy_source_type
 from cyc.hir.type_normalization import is_variant_family_type
+from cyc.mir.function_contract import MODULE_INIT_FUNCTION_NAME
 from cyc.mir.ir import MirFunction, MirGlobalVar, MirModule
 
 __all__: list[str] = [
@@ -98,21 +99,23 @@ def function_is_internal_helper(function: MirFunction) -> bool:
 
     if function.is_external_declaration:
         return True
-    if function.name == "__cy_module_init":
+    if function.name == MODULE_INIT_FUNCTION_NAME:
         return not function_has_user_debug_span(function)
     if function.is_entrypoint:
         return False
-    return function.name.startswith("__cy_")
+    return function.is_synthetic_helper
 
 
 def function_display_name(function: MirFunction) -> str:
     """将 MIR 函数还原为用户在调用栈中期望看到的 Cy 可读名称。"""
 
-    if function.name == "__cy_module_init":
+    if function.name == MODULE_INIT_FUNCTION_NAME:
         return "<module>"
     base_name = function.source_name or function.name
     if function.is_entrypoint and (
-        base_name in {"", "__cy_entry_main"} or base_name.startswith("__cy_entry")
+        base_name in {"", "__cy_entry_main", MODULE_INIT_FUNCTION_NAME}
+        or function.debug_span is None
+        or function.debug_span.is_synthetic
     ):
         return "<module>"
     if function.owner_type_name:
@@ -355,15 +358,9 @@ def build_cy_debug_manifest(
             if func.debug_source_path
             else (abs_entry if not function_is_internal_helper(func) else None)
         )
-        param_names = tuple(
-            p.name.lstrip("%")
-            for p in func.params
-            if not p.name.lstrip("%").startswith("__cy_")
-        )
+        param_names = func.debug_user_param_names
         local_types: dict[str, str] = {}
         for local_name, slot in func.debug_local_slots.items():
-            if local_name.startswith("__cy_"):
-                continue
             slot_hir_type = slot.type if isinstance(slot.type, HirType) else None
             _collect_variants(slot_hir_type, variants)
             if (
@@ -392,10 +389,10 @@ def build_cy_debug_manifest(
             locals=local_types,
         )
 
-    exceptions = {
-        str(stable_exception_type_id(exc_name)): exc_name
-        for exc_name in sorted(BUILTIN_EXCEPTIONS)
-    }
+    exceptions: dict[str, str] = {}
+    for exc_name in sorted(BUILTIN_EXCEPTIONS):
+        exc_id = stable_exception_type_id(exc_name)
+        exceptions[f"{exc_id:d}"] = exc_name
 
     return CyDebugManifest(
         entry_source_path=abs_entry,
@@ -409,6 +406,6 @@ def build_cy_debug_manifest(
 
 
 def _should_skip_global(global_var: MirGlobalVar) -> bool:
-    """过滤编译器内部辅助全局量。"""
+    """过滤外部模块全局引用（内部保留符号已在 ``cyc.mir.globals`` 统一排除）。"""
 
-    return global_var.name.startswith("__") and global_var.name != "__name__"
+    return global_var.is_external_declaration

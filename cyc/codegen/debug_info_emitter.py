@@ -178,7 +178,7 @@ class ModuleDebugInfoEmitter:
         self._finalized = True
 
     def configure_new_builder(self, builder: object) -> None:
-        """在任意位置新建 ``IRBuilder`` 时，若所属函数含 ``DISubprogram`` 则自动继承当前调试位置。"""
+        """在新建 ``IRBuilder`` 时，若所属函数含 ``DISubprogram`` 则自动继承当前调试位置。"""
 
         current_fn = self._callbacks.builder_current_function(builder)
         fn_name = optional_ir_value_name(current_fn) or ""
@@ -213,13 +213,14 @@ class ModuleDebugInfoEmitter:
         first_span = function_first_user_span(function)
         decl_line = first_span.start.line if first_span is not None else 1
 
+        user_param_set = set(function.debug_user_param_names)
         ret_di = self._di_type_for_hir_type(function.return_type)
         param_di_types: list[object] = []
         param_index_by_id: dict[int, int] = {}
         user_arg_counter = 0
         for param in function.params:
             clean_name = param.name.lstrip("%")
-            if not clean_name.startswith("__cy_"):
+            if clean_name in user_param_set:
                 user_arg_counter += 1
                 param_index_by_id[id(param)] = user_arg_counter
             param_hir = param.type if isinstance(param.type, HirType) else None
@@ -259,7 +260,7 @@ class ModuleDebugInfoEmitter:
         rank_counter = 0
         for param in function.params:
             clean_name = param.name.lstrip("%")
-            if not clean_name.startswith("__cy_"):
+            if clean_name in user_param_set:
                 rank_counter += 1
                 user_param_rank[clean_name] = rank_counter
 
@@ -281,8 +282,6 @@ class ModuleDebugInfoEmitter:
             self._backend.builder_set_debug_location(builder, scope, 0, 0)
 
         for var_name, slot in function.debug_local_slots.items():
-            if var_name.startswith("__cy_"):
-                continue
             arg_idx = param_index_by_id.get(id(slot), user_param_rank.get(var_name, 0))
             if id(slot) in ssa_param_ids:
                 if builder is not None:

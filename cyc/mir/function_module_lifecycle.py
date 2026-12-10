@@ -249,6 +249,7 @@ class FunctionModuleLifecycleMixin:
             name=name,
             return_type=None,
             exception_lowering_mode=exception_lowering_mode,
+            is_synthetic_helper=(name != MODULE_INIT_FUNCTION_NAME),
         )
         mf.explicit_exception_abi_reason = None
         self._configure_exception_lowering(mf)

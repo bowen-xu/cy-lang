@@ -14,6 +14,7 @@ from cyc.codegen.ir_backend_builder_control_flow import (
 from cyc.codegen.ir_backend_builder_memory import IRBackendBuilderMemoryProvider
 from cyc.codegen.ir_backend_cache_key_provider import IRBackendCacheKeyProvider
 from cyc.codegen.ir_backend_constant_provider import IRBackendConstantProvider
+from cyc.codegen.ir_backend_debug_provider import IRBackendDebugInfoProvider
 from cyc.codegen.ir_backend_eh_provider import IRBackendEHProvider
 from cyc.codegen.ir_backend_module_provider import IRBackendModuleProvider
 from cyc.codegen.ir_backend_type_provider import IRBackendTypeProvider
@@ -24,6 +25,7 @@ __all__: list[str] = [
     "IRBackendBuilderProvider",
     "IRBackendCacheKeyProvider",
     "IRBackendConstantProvider",
+    "IRBackendDebugInfoProvider",
     "IRBackendEHProvider",
     "IRBackendModuleProvider",
     "IRBackendProvider",
@@ -170,6 +172,36 @@ IR_BACKEND_PROVIDER_MIGRATION_TARGETS = (
             "set_initializer": "llvm::GlobalVariable::setInitializer(initializer)",
             "set_linkage": "llvm::GlobalValue::setLinkage(linkage)",
             "void_type": "llvm::Type::getVoidTy(context)",
+            "debug_builder_create": (
+                "llvm::DIBuilder(module) + createCompileUnit(DW_LANG_C99, file, producer, ...)"
+            ),
+            "debug_builder_finalize": "llvm::DIBuilder::finalize()",
+            "debug_default_file": "llvm::DICompileUnit::getFile()",
+            "debug_file": "llvm::DIBuilder::createFile(filename, directory)",
+            "debug_basic_type": (
+                "llvm::DIBuilder::createBasicType(name, size_in_bits, encoding)"
+            ),
+            "debug_pointer_type": (
+                "llvm::DIBuilder::createPointerType(pointee_type, ptr_bits, align_bits, ...)"
+            ),
+            "debug_array_type": (
+                "llvm::DIBuilder::createArrayType(size_bits, align_bits, element_type, subscripts)"
+            ),
+            "debug_struct_type": (
+                "llvm::DIBuilder::createStructType(scope, name, file, line, size_bits, ...)"
+            ),
+            "debug_function": (
+                "llvm::DIBuilder::createFunction(...) + llvm::Function::setSubprogram(sp)"
+            ),
+            "builder_set_debug_location": (
+                "llvm::IRBuilder<>::SetCurrentDebugLocation(llvm::DILocation::get(...))"
+            ),
+            "builder_clear_debug_location": (
+                "llvm::IRBuilder<>::SetCurrentDebugLocation(llvm::DebugLoc())"
+            ),
+            "debug_declare_local": (
+                "llvm::DIBuilder::createAutoVariable/createParameterVariable + insertDeclare(...)"
+            ),
         }
     )
 )
@@ -266,6 +298,18 @@ IR_BACKEND_PROVIDER_MIGRATION_GROUPS = (
             "set_initializer": "module_function",
             "set_linkage": "module_function",
             "void_type": "type",
+            "debug_builder_create": "debug_info",
+            "debug_builder_finalize": "debug_info",
+            "debug_default_file": "debug_info",
+            "debug_file": "debug_info",
+            "debug_basic_type": "debug_info",
+            "debug_pointer_type": "debug_info",
+            "debug_array_type": "debug_info",
+            "debug_struct_type": "debug_info",
+            "debug_function": "debug_info",
+            "builder_set_debug_location": "debug_info",
+            "builder_clear_debug_location": "debug_info",
+            "debug_declare_local": "debug_info",
         }
     )
 )

@@ -128,6 +128,18 @@ _IMPLEMENTED_METHODS: frozenset[str] = frozenset(
         "set_linkage",
         "set_module_triple",
         "void_type",
+        "debug_builder_create",
+        "debug_builder_finalize",
+        "debug_default_file",
+        "debug_file",
+        "debug_basic_type",
+        "debug_pointer_type",
+        "debug_array_type",
+        "debug_struct_type",
+        "debug_function",
+        "builder_set_debug_location",
+        "builder_clear_debug_location",
+        "debug_declare_local",
     }
 )
 

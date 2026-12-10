@@ -667,8 +667,12 @@ class MirFunction:
     decl_allocs: dict[int, MirVar] = field(default_factory=dict, repr=False)
     attributes: set[str] = field(default_factory=set)
     is_external_declaration: bool = False
+    is_synthetic_helper: bool = False
     debug_source_path: str | None = field(default=None, repr=False, compare=False)
     debug_span: SourceSpan | None = field(default=None, repr=False, compare=False)
+    debug_user_param_names: tuple[str, ...] = field(
+        default=(), repr=False, compare=False
+    )
     debug_local_slots: dict[str, MirVar] = field(
         default_factory=dict, repr=False, compare=False
     )

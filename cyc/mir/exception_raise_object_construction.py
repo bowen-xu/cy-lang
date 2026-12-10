@@ -128,7 +128,11 @@ class ExceptionRaiseObjectConstructionMixin:
     ) -> MirFunction:
         previous_state = self.capture_function_execution_state()
 
-        mf = MirFunction(name=helper_name, return_type=None)
+        mf = MirFunction(
+            name=helper_name,
+            return_type=None,
+            is_synthetic_helper=True,
+        )
         mf.exception_lowering_mode = ExceptionLoweringMode.ZERO_COST
         mf.attributes.update({"cold", "noreturn"})
         entry = mf.new_block("entry")

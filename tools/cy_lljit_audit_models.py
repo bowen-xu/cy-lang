@@ -77,6 +77,7 @@ CURRENT_ALLOWED_PRODUCER_IR_GROUPS: frozenset[str] = frozenset(
     {
         "builder",
         "constant",
+        "debug_info",
         "eh",
         "module_function",
         "provider",
@@ -90,6 +91,7 @@ PRODUCER_IR_MIGRATION_GROUP_ORDER: tuple[str, ...] = (
     "module_function",
     "builder",
     "eh",
+    "debug_info",
 )
 PRODUCER_IR_FACTORY_CLASS_NAMES: frozenset[str] = frozenset(
     {

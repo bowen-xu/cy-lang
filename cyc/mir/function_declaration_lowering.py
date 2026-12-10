@@ -13,13 +13,19 @@ from cyc.hir.function_specialization import FunctionSpecializationKind
 from cyc.hir.nodes import (
     HirCall,
     HirClass,
+    HirFor,
     HirFunction,
+    HirMatch,
+    HirMatchCase,
     HirNewExpr,
     HirPrimitiveType,
+    HirTry,
     HirUnresolvedType,
+    HirVarDecl,
     PrimitiveKind,
 )
-from cyc.hir.symbol_identity import FunctionCapability
+from cyc.hir.symbol_identity import FunctionCapability, FunctionInstanceKind
+from cyc.hir.traversal import walk_hir
 from cyc.mir.constructor_cleanup_state import ConstructorCleanupContext
 from cyc.mir.dynamic_cleanup import (
     field_assigned_local_names,
@@ -305,6 +311,11 @@ class FunctionDeclarationLoweringMixin:
             owner_type_name=cls.name,
             is_constructor=func.symbol_identity.source_name == "__init__",
             return_type=return_type,
+            is_synthetic_helper=(
+                func.symbol_identity.instance_kind == FunctionInstanceKind.SYNTHETIC
+                or func.span is None
+                or func.span.is_synthetic
+            ),
         )
         mf.debug_source_path = func.provenance.origin_source_path
         mf.debug_span = func.span
@@ -379,10 +390,10 @@ class FunctionDeclarationLoweringMixin:
 
         self._terminate_open_function_block()
         self._configure_exception_lowering(mf)
+        user_params, user_names = _collect_user_debug_variable_names(func)
+        mf.debug_user_param_names = user_params
         mf.debug_local_slots = {
-            name: slot
-            for name, slot in self._var_map.items()
-            if not name.startswith("__cy_")
+            name: slot for name, slot in self._var_map.items() if name in user_names
         }
 
         self.apply_function_execution_state(saved_state)
@@ -403,6 +414,7 @@ class FunctionDeclarationLoweringMixin:
             source_name=func.symbol_identity.source_name,
             owner_type_name=cls.name,
             is_constructor=False,
+            is_synthetic_helper=True,
             return_type=None,
         )
         wrapper.is_method = True
@@ -531,14 +543,23 @@ class FunctionDeclarationLoweringMixin:
                 visible_builtin_module=func.symbol_identity.grounding_module,
             )
         return_type = self._function_effective_return_type(func)
+        is_entry = func.symbol_identity.has(FunctionCapability.ENTRYPOINT)
         mf = MirFunction(
             # 定义与调用必须消费同一个显式 ABI 身份。imported overload
             # 可能保留本地 HIR 名称，同时通过 symbol identity 指定最终符号；
             # 若这里退回 func.name，调用点和定义点会生成不同的 LLVM 符号。
             name=self._lowered_function_name(func),
             source_name=func.symbol_identity.source_name,
-            is_entrypoint=func.symbol_identity.has(FunctionCapability.ENTRYPOINT),
+            is_entrypoint=is_entry,
             return_type=return_type,
+            is_synthetic_helper=(
+                not is_entry
+                and (
+                    func.symbol_identity.instance_kind == FunctionInstanceKind.SYNTHETIC
+                    or func.span is None
+                    or func.span.is_synthetic
+                )
+            ),
         )
         mf.debug_source_path = func.provenance.origin_source_path
         mf.debug_span = func.span
@@ -614,10 +635,10 @@ class FunctionDeclarationLoweringMixin:
 
         self._terminate_open_function_block()
         self._configure_exception_lowering(mf)
+        user_params, user_names = _collect_user_debug_variable_names(func)
+        mf.debug_user_param_names = user_params
         mf.debug_local_slots = {
-            name: slot
-            for name, slot in self._var_map.items()
-            if not name.startswith("__cy_")
+            name: slot for name, slot in self._var_map.items() if name in user_names
         }
         self.apply_function_execution_state(saved_state)
         return mf
@@ -703,3 +724,47 @@ class FunctionDeclarationLoweringMixin:
         mf.exception_lowering_mode = ExceptionLoweringMode.ZERO_COST
         self._annotate_exception_abi_fallback_reason(mf, func)
         self._reject_unsupported_exception_abi_fallback(mf, func)
+
+
+def _collect_match_pattern_bindings(case: HirMatchCase, out: set[str]) -> None:
+    if case.bind_name is not None:
+        out.add(case.bind_name)
+    for child in (*case.pattern_elements, *case.pattern_fields):
+        _collect_match_pattern_bindings(child, out)
+
+
+def _collect_user_debug_variable_names(
+    func: HirFunction,
+) -> tuple[tuple[str, ...], frozenset[str]]:
+    """基于 HIR 显式声明节点与非合成 provenance 提取调试可见的参数与局部变量名。"""
+
+    user_params = tuple(
+        p.name
+        for p in func.params
+        if not (p.span is not None and p.span.is_synthetic)
+    )
+    names: set[str] = set(user_params)
+    for node in walk_hir(func.body):
+        if isinstance(node, HirVarDecl):
+            if (
+                not node.is_implicit_assignment_helper
+                and not node.is_synthetic_call_unpack_temp
+                and node.span is not None
+                and not node.span.is_synthetic
+            ):
+                names.add(node.name)
+        elif isinstance(node, HirFor):
+            if node.span is not None and not node.span.is_synthetic:
+                names.update(node.targets)
+        elif isinstance(node, HirTry):
+            if node.span is not None and not node.span.is_synthetic:
+                names.update(
+                    exc_var
+                    for _, exc_var, _ in node.except_clauses
+                    if exc_var is not None
+                )
+        elif isinstance(node, HirMatch):
+            if node.span is not None and not node.span.is_synthetic:
+                for case in node.cases:
+                    _collect_match_pattern_bindings(case, names)
+    return (user_params, frozenset(names))

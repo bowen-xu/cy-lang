@@ -833,7 +833,8 @@ class CyLLJITBackendAuditTests(unittest.TestCase):
         targets = producer_ir_provider_migration_targets(root)
         groups = producer_ir_provider_migration_groups(root)
 
-        self.assertEqual(len(methods), 88)
+        self.assertEqual(len(methods), 100)
+        self.assertIn("debug_builder_create", methods)
         self.assertIn("cache_key", methods)
         self.assertIn("builder_alloca", methods)
         self.assertIn("builder_load", methods)
@@ -1385,7 +1386,11 @@ class CyLLJITBackendAuditTests(unittest.TestCase):
             data["factory_method_migration_targets"]["_set_initializer"],
             "llvm::GlobalVariable::setInitializer(initializer)",
         )
-        self.assertEqual(len(data["provider_contract_methods"]), 88)
+        self.assertEqual(len(data["provider_contract_methods"]), 100)
+        self.assertEqual(
+            data["provider_contract_migration_groups"]["debug_builder_create"],
+            "debug_info",
+        )
         self.assertEqual(data["provider_contract_migration_groups"]["builder_alloca"], "builder")
         self.assertEqual(data["provider_contract_migration_groups"]["builder_load"], "builder")
         self.assertEqual(data["provider_contract_migration_groups"]["builder_store"], "builder")
@@ -1726,7 +1731,7 @@ class CyLLJITBackendAuditTests(unittest.TestCase):
         self.assertIn("_set_global_constant: llvm::GlobalVariable::setConstant(is_constant)", text)
         self.assertIn("_set_initializer: llvm::GlobalVariable::setInitializer(initializer)", text)
         self.assertIn("_ir_builder_at: llvm::IRBuilder<> builder(block)", text)
-        self.assertIn("Provider contract methods: 88", text)
+        self.assertIn("Provider contract methods: 100", text)
         self.assertIn("provider: 1 (cache_key)", text)
         self.assertIn("Provider contract methods by migration group:", text)
         self.assertIn("Provider contract C++ targets:", text)
@@ -1900,7 +1905,7 @@ class CyLLJITBackendAuditTests(unittest.TestCase):
         self.assertIn("_set_global_constant: llvm::GlobalVariable::setConstant(is_constant)", output)
         self.assertIn("_set_initializer: llvm::GlobalVariable::setInitializer(initializer)", output)
         self.assertIn("_const: llvm::Constant / llvm::ConstantInt", output)
-        self.assertIn("Provider contract methods: 88", output)
+        self.assertIn("Provider contract methods: 100", output)
         self.assertIn("provider: 1 (cache_key)", output)
         self.assertIn("Provider contract methods by migration group:", output)
         self.assertIn("Provider contract C++ targets:", output)
