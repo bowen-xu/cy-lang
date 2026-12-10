@@ -14,6 +14,7 @@ from cyc.codegen.native_ir_provider_calls_and_eh import (
     NativeIRProviderCallsAndEHMixin,
 )
 from cyc.codegen.native_ir_provider_control_flow import NativeIRProviderControlFlowMixin
+from cyc.codegen.native_ir_provider_debug_info import NativeIRProviderDebugInfoMixin
 from cyc.codegen.native_ir_provider_functions_and_globals import (
     NativeIRProviderFunctionsAndGlobalsMixin,
 )
@@ -139,8 +140,9 @@ class NativeIRProviderSkeleton(
     NativeIRProviderMemoryAndAggregatesMixin,
     NativeIRProviderArithmeticAndCastsMixin,
     NativeIRProviderCallsAndEHMixin,
+    NativeIRProviderDebugInfoMixin,
 ):
-    """组合 native IR handle、类型、builder、call 与 EH capability。"""
+    """组合 native IR handle、类型、builder、call、EH 与 DWARF 调试元数据能力。"""
 
 
 def create_default_ir_backend_provider() -> NativeIRProviderSkeleton:

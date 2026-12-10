@@ -30,9 +30,10 @@ class DependencySourceArtifacts:
 
 @dataclass(frozen=True)
 class CommonCompilerOptions:
-    """保存 CLI 子命令共享的编译、profile 与 TypeFlow 选项。"""
+    """保存 CLI 子命令共享的编译、调试、profile 与 TypeFlow 选项。"""
 
     opt_level: int = 0
+    debug_info: bool = False
     profile_config: CompilerProfileConfig | None = None
     link_inputs: LinkInputPaths = LinkInputPaths()
     typeflow_return_gate: str = "off"

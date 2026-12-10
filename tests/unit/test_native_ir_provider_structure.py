@@ -17,6 +17,7 @@ _PUBLIC_IMPLEMENTATION_MODULES: tuple[str, ...] = (
     "native_ir_provider_arithmetic_and_casts.py",
     "native_ir_provider_calls_and_eh.py",
     "native_ir_provider_control_flow.py",
+    "native_ir_provider_debug_info.py",
     "native_ir_provider_functions_and_globals.py",
     "native_ir_provider_memory_and_aggregates.py",
     "native_ir_provider_runtime.py",

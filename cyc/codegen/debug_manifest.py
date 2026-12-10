@@ -1,0 +1,414 @@
+"""构建并序列化供 Cy DAP 消费的 ``.cy-debug.json`` 调试侧车清单。"""
+
+from __future__ import annotations
+
+import json
+import os
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
+
+from cyc.codegen.variant_codegen_contracts import normalize_variant_type
+from cyc.exceptions import BUILTIN_EXCEPTIONS
+from cyc.hir.nodes import (
+    HirArrayType,
+    HirClass,
+    HirConstType,
+    HirCrefType,
+    HirDictType,
+    HirListType,
+    HirRefType,
+    HirSetType,
+    HirTupleType,
+    HirType,
+)
+from cyc.hir.source_location import SYNTHETIC_SOURCE_SPAN, SourceSpan
+from cyc.hir.type_identity import format_cy_source_type
+from cyc.hir.type_normalization import is_variant_family_type
+from cyc.mir.ir import MirFunction, MirGlobalVar, MirModule
+
+__all__: list[str] = [
+    "CyDebugManifest",
+    "DebugClassManifest",
+    "DebugFieldManifest",
+    "DebugFunctionManifest",
+    "DebugGlobalManifest",
+    "build_cy_debug_manifest",
+    "function_display_name",
+    "function_has_user_debug_span",
+    "function_is_internal_helper",
+    "stable_exception_type_id",
+]
+
+
+def stable_exception_type_id(name: str) -> int:
+    """按 MIR 异常类型编号规则计算内建异常的稳定 63-bit 整数 ID。"""
+
+    result = 1469598103934665603
+    for ch in name:
+        result ^= ord(ch)
+        result *= 1099511628211
+        result &= 0x7FFFFFFFFFFFFFFF
+    return result
+
+
+def function_has_user_debug_span(function: MirFunction) -> bool:
+    """判断 MIR 函数内是否包含任何非合成的用户源码位置。"""
+
+    if (
+        function.debug_span is not None
+        and not function.debug_span.is_synthetic
+    ):
+        return True
+    for block in function.blocks.values():
+        for instr in block.instructions:
+            span = function.debug_span_for(instr)
+            if span is not None and not span.is_synthetic:
+                return True
+        term_span = function.debug_span_for(block.terminator)
+        if term_span is not None and not term_span.is_synthetic:
+            return True
+    return False
+
+
+def function_first_user_span(function: MirFunction) -> SourceSpan | None:
+    """返回函数的声明源码区间或函数体内首个非合成源码区间。"""
+
+    if (
+        function.debug_span is not None
+        and not function.debug_span.is_synthetic
+    ):
+        return function.debug_span
+    for block in function.blocks.values():
+        for instr in block.instructions:
+            span = function.debug_span_for(instr)
+            if span is not None and span != SYNTHETIC_SOURCE_SPAN and not span.is_synthetic:
+                return span
+        term_span = function.debug_span_for(block.terminator)
+        if (
+            term_span is not None
+            and term_span != SYNTHETIC_SOURCE_SPAN
+            and not term_span.is_synthetic
+        ):
+            return term_span
+    return None
+
+
+def function_is_internal_helper(function: MirFunction) -> bool:
+    """判断函数是否属于应当对调试器调用栈默认隐藏的编译器内部辅助函数。"""
+
+    if function.is_external_declaration:
+        return True
+    if function.name == "__cy_module_init":
+        return not function_has_user_debug_span(function)
+    if function.is_entrypoint:
+        return False
+    return function.name.startswith("__cy_")
+
+
+def function_display_name(function: MirFunction) -> str:
+    """将 MIR 函数还原为用户在调用栈中期望看到的 Cy 可读名称。"""
+
+    if function.name == "__cy_module_init":
+        return "<module>"
+    base_name = function.source_name or function.name
+    if function.is_entrypoint and (
+        base_name in {"", "__cy_entry_main"} or base_name.startswith("__cy_entry")
+    ):
+        return "<module>"
+    if function.owner_type_name:
+        return f"{function.owner_type_name}.{base_name}"
+    return base_name
+
+
+@dataclass(frozen=True, slots=True)
+class DebugFieldManifest:
+    """描述 class 实例布局中的单个字段名称与 Cy 类型拼写。"""
+
+    name: str
+    cy_type: str
+
+    def to_json_dict(self) -> dict[str, object]:
+        """转换为 JSON 可序列化字典。"""
+
+        return {"name": self.name, "cy_type": self.cy_type}
+
+
+@dataclass(frozen=True, slots=True)
+class DebugClassManifest:
+    """描述单个 Cy class 的基类列表与有序字段布局。"""
+
+    name: str
+    bases: tuple[str, ...]
+    fields: tuple[DebugFieldManifest, ...]
+
+    def to_json_dict(self) -> dict[str, object]:
+        """转换为 JSON 可序列化字典。"""
+
+        return {
+            "name": self.name,
+            "bases": list(self.bases),
+            "fields": [item.to_json_dict() for item in self.fields],
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class DebugGlobalManifest:
+    """描述模块级全局变量的符号与源码级 Cy 类型拼写。"""
+
+    name: str
+    symbol: str
+    cy_type: str
+
+    def to_json_dict(self) -> dict[str, object]:
+        """转换为 JSON 可序列化字典。"""
+
+        return {
+            "name": self.name,
+            "symbol": self.symbol,
+            "cy_type": self.cy_type,
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class DebugFunctionManifest:
+    """描述单个已编译函数的符号映射、源码位置与局部变量 Cy 类型表。"""
+
+    abi_name: str
+    display_name: str
+    source_path: str | None
+    line: int
+    is_internal: bool
+    is_entrypoint: bool
+    owner_type_name: str | None
+    return_type: str
+    params: tuple[str, ...]
+    locals: Mapping[str, str]
+
+    def to_json_dict(self) -> dict[str, object]:
+        """转换为 JSON 可序列化字典。"""
+
+        return {
+            "abi_name": self.abi_name,
+            "display_name": self.display_name,
+            "source_path": self.source_path,
+            "line": self.line,
+            "is_internal": self.is_internal,
+            "is_entrypoint": self.is_entrypoint,
+            "owner_type_name": self.owner_type_name,
+            "return_type": self.return_type,
+            "params": list(self.params),
+            "locals": dict(self.locals),
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class CyDebugManifest:
+    """聚合一次 ``cy build -g`` 产出的完整调试类型与符号侧车清单。"""
+
+    entry_source_path: str
+    object_paths: tuple[str, ...]
+    functions: Mapping[str, DebugFunctionManifest]
+    globals: Mapping[str, DebugGlobalManifest]
+    classes: Mapping[str, DebugClassManifest]
+    variants: Mapping[str, tuple[str, ...]]
+    exceptions: Mapping[str, str]
+    schema_version: int = 1
+
+    def with_object_paths(self, object_paths: Sequence[str]) -> CyDebugManifest:
+        """返回更新持久化 ``.o`` 路径列表后的新清单副本。"""
+
+        return CyDebugManifest(
+            entry_source_path=self.entry_source_path,
+            object_paths=tuple(os.path.abspath(p) for p in object_paths),
+            functions=self.functions,
+            globals=self.globals,
+            classes=self.classes,
+            variants=self.variants,
+            exceptions=self.exceptions,
+            schema_version=self.schema_version,
+        )
+
+    def to_json_dict(self) -> dict[str, object]:
+        """序列化为 JSON 字典结构。"""
+
+        return {
+            "schema_version": self.schema_version,
+            "entry_source_path": self.entry_source_path,
+            "object_paths": list(self.object_paths),
+            "functions": {
+                key: item.to_json_dict() for key, item in self.functions.items()
+            },
+            "globals": {
+                key: item.to_json_dict() for key, item in self.globals.items()
+            },
+            "classes": {
+                key: item.to_json_dict() for key, item in self.classes.items()
+            },
+            "variants": {key: list(members) for key, members in self.variants.items()},
+            "exceptions": dict(self.exceptions),
+        }
+
+    def write_json(self, output_path: str) -> str:
+        """将侧车清单以 UTF-8 JSON 格式落盘。"""
+
+        abs_output = os.path.abspath(output_path)
+        parent = os.path.dirname(abs_output)
+        if parent:
+            os.makedirs(parent, exist_ok=True)
+        with open(abs_output, "w", encoding="utf-8") as handle:
+            json.dump(self.to_json_dict(), handle, ensure_ascii=False, indent=2, sort_keys=True)
+            _ = handle.write("\n")
+        return abs_output
+
+
+def _collect_variants(
+    hir_type: HirType | None,
+    variants_out: dict[str, tuple[str, ...]],
+) -> None:
+    """递归扫描 HIR 类型树，将所有 variant / union 的运行时 tag 成员表登记入字典。"""
+
+    if hir_type is None:
+        return
+    if is_variant_family_type(hir_type):
+        normalized = normalize_variant_type(hir_type)
+        member_spellings = tuple(format_cy_source_type(m) for m in normalized.members)
+        variants_out[format_cy_source_type(hir_type)] = member_spellings
+        variants_out[" | ".join(member_spellings)] = member_spellings
+        for member in normalized.members:
+            _collect_variants(member, variants_out)
+        return
+    if isinstance(
+        hir_type,
+        (HirRefType, HirCrefType, HirConstType, HirListType, HirSetType, HirArrayType),
+    ):
+        _collect_variants(hir_type.inner, variants_out)
+        return
+    if isinstance(hir_type, HirDictType):
+        _collect_variants(hir_type.key, variants_out)
+        _collect_variants(hir_type.value, variants_out)
+        return
+    if isinstance(hir_type, HirTupleType):
+        for elem in hir_type.elements:
+            _collect_variants(elem, variants_out)
+
+
+def build_cy_debug_manifest(
+    mir: MirModule,
+    *,
+    entry_source_path: str,
+    classes: Sequence[HirClass],
+    ordered_class_field_names: Callable[[HirClass], list[str]],
+    ordered_class_field_types: Callable[[HirClass], list[HirType | None]],
+    object_paths: Sequence[str] = (),
+) -> CyDebugManifest:
+    """从已完成 lowering 的 MIR 与类声明上下文提取完整调试元数据清单。"""
+
+    abs_entry = os.path.abspath(entry_source_path)
+    variants: dict[str, tuple[str, ...]] = {}
+
+    class_manifests: dict[str, DebugClassManifest] = {}
+    for cls in classes:
+        field_names = ordered_class_field_names(cls)
+        field_types = ordered_class_field_types(cls)
+        fields: list[DebugFieldManifest] = []
+        for idx, field_name in enumerate(field_names):
+            field_hir_type = field_types[idx] if idx < len(field_types) else None
+            _collect_variants(field_hir_type, variants)
+            fields.append(
+                DebugFieldManifest(
+                    name=field_name,
+                    cy_type=format_cy_source_type(field_hir_type),
+                )
+            )
+        bases = (
+            tuple(format_cy_source_type(base) for base in cls.base_types)
+            if cls.base_types
+            else ((format_cy_source_type(cls.base_type),) if cls.base_type else ())
+        )
+        class_manifests[cls.name] = DebugClassManifest(
+            name=cls.name,
+            bases=bases,
+            fields=tuple(fields),
+        )
+
+    global_manifests: dict[str, DebugGlobalManifest] = {}
+    for gvar in mir.global_vars:
+        if _should_skip_global(gvar):
+            continue
+        g_type = gvar.type if isinstance(gvar.type, HirType) else None
+        _collect_variants(g_type, variants)
+        global_manifests[gvar.symbol] = DebugGlobalManifest(
+            name=gvar.name,
+            symbol=gvar.symbol,
+            cy_type=format_cy_source_type(g_type),
+        )
+
+    function_manifests: dict[str, DebugFunctionManifest] = {}
+    for func in mir.functions:
+        if func.is_external_declaration:
+            continue
+        _collect_variants(func.return_type, variants)
+        first_span = function_first_user_span(func)
+        line = first_span.start.line if first_span is not None else 0
+        src_path = (
+            os.path.abspath(func.debug_source_path)
+            if func.debug_source_path
+            else (abs_entry if not function_is_internal_helper(func) else None)
+        )
+        param_names = tuple(
+            p.name.lstrip("%")
+            for p in func.params
+            if not p.name.lstrip("%").startswith("__cy_")
+        )
+        local_types: dict[str, str] = {}
+        for local_name, slot in func.debug_local_slots.items():
+            if local_name.startswith("__cy_"):
+                continue
+            slot_hir_type = slot.type if isinstance(slot.type, HirType) else None
+            _collect_variants(slot_hir_type, variants)
+            if (
+                local_name == "self"
+                and func.binds_receiver
+                and func.owner_type_name
+            ):
+                local_types[local_name] = func.owner_type_name
+            elif slot_hir_type is not None:
+                local_types[local_name] = format_cy_source_type(slot_hir_type)
+            elif slot.type_hint:
+                local_types[local_name] = slot.type_hint
+            else:
+                local_types[local_name] = "int64"
+
+        function_manifests[func.name] = DebugFunctionManifest(
+            abi_name=func.name,
+            display_name=function_display_name(func),
+            source_path=src_path,
+            line=line,
+            is_internal=function_is_internal_helper(func),
+            is_entrypoint=func.is_entrypoint,
+            owner_type_name=func.owner_type_name,
+            return_type=format_cy_source_type(func.return_type),
+            params=param_names,
+            locals=local_types,
+        )
+
+    exceptions = {
+        str(stable_exception_type_id(exc_name)): exc_name
+        for exc_name in sorted(BUILTIN_EXCEPTIONS)
+    }
+
+    return CyDebugManifest(
+        entry_source_path=abs_entry,
+        object_paths=tuple(os.path.abspath(p) for p in object_paths),
+        functions=function_manifests,
+        globals=global_manifests,
+        classes=class_manifests,
+        variants=variants,
+        exceptions=exceptions,
+    )
+
+
+def _should_skip_global(global_var: MirGlobalVar) -> bool:
+    """过滤编译器内部辅助全局量。"""
+
+    return global_var.name.startswith("__") and global_var.name != "__name__"

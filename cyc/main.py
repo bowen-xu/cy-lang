@@ -119,6 +119,7 @@ def run_file(
     filepath: str,
     *,
     opt_level: int = 0,
+    debug_info: bool = False,
     profile_config: CompilerProfileConfig | None = None,
     link_inputs: LinkInputPaths | None = None,
     typeflow_return_gate: str = "off",
@@ -144,11 +145,21 @@ def run_file(
                 + "by `build` and `ir`; "
                 + "`run` uses JIT execution"
             )
-        ir_str = compile_file(
-            filepath,
-            opt_level=opt_level,
-            typeflow_return_gate=typeflow_return_gate,
-            profiler=profiler,
+        ir_str = (
+            compile_file(
+                filepath,
+                opt_level=opt_level,
+                typeflow_return_gate=typeflow_return_gate,
+                profiler=profiler,
+                debug_info=True,
+            )
+            if debug_info
+            else compile_file(
+                filepath,
+                opt_level=opt_level,
+                typeflow_return_gate=typeflow_return_gate,
+                profiler=profiler,
+            )
         )
         dependency_source_import_abi_irs = _dependency_source_import_abi_irs(
             filepath,
@@ -187,6 +198,7 @@ def emit_ir(
     filepath: str,
     *,
     opt_level: int = 0,
+    debug_info: bool = False,
     profile_config: CompilerProfileConfig | None = None,
     link_inputs: LinkInputPaths | None = None,
     typeflow_return_gate: str = "off",
@@ -205,11 +217,21 @@ def emit_ir(
     )
     try:
         link_inputs = link_inputs or LinkInputPaths()
-        ir_str = compile_file(
-            filepath,
-            opt_level=opt_level,
-            typeflow_return_gate=typeflow_return_gate,
-            profiler=profiler,
+        ir_str = (
+            compile_file(
+                filepath,
+                opt_level=opt_level,
+                typeflow_return_gate=typeflow_return_gate,
+                profiler=profiler,
+                debug_info=True,
+            )
+            if debug_info
+            else compile_file(
+                filepath,
+                opt_level=opt_level,
+                typeflow_return_gate=typeflow_return_gate,
+                profiler=profiler,
+            )
         )
         dependency_irs = _read_ir_inputs(link_inputs.dependency_ir_paths, label="dependency")
         dependency_source_artifacts = _dependency_source_artifacts(
@@ -254,6 +276,7 @@ def build_file(
     *,
     emit: str = "executable",
     opt_level: int = 0,
+    debug_info: bool = False,
     profile_config: CompilerProfileConfig | None = None,
     link_inputs: LinkInputPaths | None = None,
     typeflow_return_gate: str = "off",
@@ -294,7 +317,7 @@ def build_file(
                 profiler=profiler,
                 context="cy build shared-library generation",
             )
-        from cyc.compiler import compile_file
+        from cyc.compiler import compile_file, compile_file_with_debug_manifest
 
         dependency_source_import_artifacts = _dependency_source_import_artifacts(
             filepath,
@@ -303,13 +326,27 @@ def build_file(
             profiler=profiler,
             typeflow_return_gate=typeflow_return_gate,
         )
-        ir_str = compile_file(
-            filepath,
-            externalize_imported_dependencies=bool(dependency_source_import_artifacts.object_paths),
-            opt_level=opt_level,
-            typeflow_return_gate=typeflow_return_gate,
-            profiler=profiler,
-        )
+        debug_manifest = None
+        if debug_info:
+            ir_str, debug_manifest = compile_file_with_debug_manifest(
+                filepath,
+                externalize_imported_dependencies=bool(
+                    dependency_source_import_artifacts.object_paths
+                ),
+                opt_level=opt_level,
+                typeflow_return_gate=typeflow_return_gate,
+                profiler=profiler,
+            )
+        else:
+            ir_str = compile_file(
+                filepath,
+                externalize_imported_dependencies=bool(
+                    dependency_source_import_artifacts.object_paths
+                ),
+                opt_level=opt_level,
+                typeflow_return_gate=typeflow_return_gate,
+                profiler=profiler,
+            )
         dependency_source_artifacts = _dependency_source_artifacts(
             link_inputs,
             opt_level=opt_level,
@@ -331,28 +368,60 @@ def build_file(
             link_inputs.interface_abi_ir_paths, label="interface ABI"
         )
         if emit == "executable":
-            artifact = compile_to_exe(
-                filepath,
-                output,
-                main_ir=ir_str,
-                dependency_ir_modules=dependency_ir_modules,
-                interface_abi_materialization_ir_modules=interface_abi_materialization_ir_modules,
-                interface_abi_ir_modules=interface_abi_ir_modules,
-                dependency_object_paths=dependency_object_paths,
-                opt_level=opt_level,
-                profiler=profiler,
-                linker_capability=final_linker_capability,
+            artifact = (
+                compile_to_exe(
+                    filepath,
+                    output,
+                    main_ir=ir_str,
+                    dependency_ir_modules=dependency_ir_modules,
+                    interface_abi_materialization_ir_modules=interface_abi_materialization_ir_modules,
+                    interface_abi_ir_modules=interface_abi_ir_modules,
+                    dependency_object_paths=dependency_object_paths,
+                    opt_level=opt_level,
+                    profiler=profiler,
+                    linker_capability=final_linker_capability,
+                    debug_info=True,
+                    debug_manifest=debug_manifest,
+                )
+                if debug_info
+                else compile_to_exe(
+                    filepath,
+                    output,
+                    main_ir=ir_str,
+                    dependency_ir_modules=dependency_ir_modules,
+                    interface_abi_materialization_ir_modules=interface_abi_materialization_ir_modules,
+                    interface_abi_ir_modules=interface_abi_ir_modules,
+                    dependency_object_paths=dependency_object_paths,
+                    opt_level=opt_level,
+                    profiler=profiler,
+                    linker_capability=final_linker_capability,
+                )
             )
         elif emit == "object":
-            artifact = compile_to_object(
-                filepath,
-                output,
-                main_ir=ir_str,
-                dependency_ir_modules=dependency_ir_modules,
-                interface_abi_materialization_ir_modules=interface_abi_materialization_ir_modules,
-                interface_abi_ir_modules=interface_abi_ir_modules,
-                opt_level=opt_level,
-                profiler=profiler,
+            artifact = (
+                compile_to_object(
+                    filepath,
+                    output,
+                    main_ir=ir_str,
+                    dependency_ir_modules=dependency_ir_modules,
+                    interface_abi_materialization_ir_modules=interface_abi_materialization_ir_modules,
+                    interface_abi_ir_modules=interface_abi_ir_modules,
+                    opt_level=opt_level,
+                    profiler=profiler,
+                    debug_info=True,
+                    debug_manifest=debug_manifest,
+                )
+                if debug_info
+                else compile_to_object(
+                    filepath,
+                    output,
+                    main_ir=ir_str,
+                    dependency_ir_modules=dependency_ir_modules,
+                    interface_abi_materialization_ir_modules=interface_abi_materialization_ir_modules,
+                    interface_abi_ir_modules=interface_abi_ir_modules,
+                    opt_level=opt_level,
+                    profiler=profiler,
+                )
             )
         elif emit == "static-archive":
             artifact = compile_to_static_archive(
@@ -367,17 +436,34 @@ def build_file(
                 profiler=profiler,
             )
         else:
-            artifact = compile_to_shared_library(
-                filepath,
-                output,
-                main_ir=ir_str,
-                dependency_ir_modules=dependency_ir_modules,
-                interface_abi_materialization_ir_modules=interface_abi_materialization_ir_modules,
-                interface_abi_ir_modules=interface_abi_ir_modules,
-                dependency_object_paths=dependency_object_paths,
-                opt_level=opt_level,
-                profiler=profiler,
-                linker_capability=final_linker_capability,
+            artifact = (
+                compile_to_shared_library(
+                    filepath,
+                    output,
+                    main_ir=ir_str,
+                    dependency_ir_modules=dependency_ir_modules,
+                    interface_abi_materialization_ir_modules=interface_abi_materialization_ir_modules,
+                    interface_abi_ir_modules=interface_abi_ir_modules,
+                    dependency_object_paths=dependency_object_paths,
+                    opt_level=opt_level,
+                    profiler=profiler,
+                    linker_capability=final_linker_capability,
+                    debug_info=True,
+                    debug_manifest=debug_manifest,
+                )
+                if debug_info
+                else compile_to_shared_library(
+                    filepath,
+                    output,
+                    main_ir=ir_str,
+                    dependency_ir_modules=dependency_ir_modules,
+                    interface_abi_materialization_ir_modules=interface_abi_materialization_ir_modules,
+                    interface_abi_ir_modules=interface_abi_ir_modules,
+                    dependency_object_paths=dependency_object_paths,
+                    opt_level=opt_level,
+                    profiler=profiler,
+                    linker_capability=final_linker_capability,
+                )
             )
     except (CompileError, RuntimeError, ValueError) as e:
         profiler.finish(status="error", error=str(e))
@@ -401,6 +487,7 @@ def main() -> None:
         run_file(
             args[0],
             opt_level=options.opt_level,
+            debug_info=options.debug_info,
             profile_config=options.profile_config,
             link_inputs=options.link_inputs,
             typeflow_return_gate=options.typeflow_return_gate,
@@ -413,6 +500,7 @@ def main() -> None:
         emit_ir(
             args[0],
             opt_level=options.opt_level,
+            debug_info=options.debug_info,
             profile_config=options.profile_config,
             link_inputs=options.link_inputs,
             typeflow_return_gate=options.typeflow_return_gate,
@@ -455,6 +543,7 @@ def main() -> None:
             output,
             emit=emit,
             opt_level=options.opt_level,
+            debug_info=options.debug_info,
             profile_config=options.profile_config,
             link_inputs=options.link_inputs,
             typeflow_return_gate=options.typeflow_return_gate,

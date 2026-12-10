@@ -12,7 +12,7 @@
 
 - [x] **Phase 0**：三个 Git 子模块（`lsp/`、`dap/`、`vscode-extension/`）接入与工程骨架初始化
 - [x] **Phase 1**：主仓库全链路 `SourceSpan`、内存源码输入与多错误收集
-- [ ] **Phase 2**：DWARF 调试信息发射、`cy build -g` 与 `.cy-debug.json` 调试类型元数据
+- [x] **Phase 2**：DWARF 调试信息发射、`cy build -g` 与 `.cy-debug.json` 调试类型元数据
 - [ ] **Phase 3**：`dap/` 自托管 Cy Debug Adapter（对标 Python Debugger 体验）
 - [ ] **Phase 4**：`vscode-extension/` 前端交互与一键调试闭环
 - [ ] **Phase 5**：`lsp/` 查询索引层与核心语言服务落地
@@ -40,3 +40,12 @@
 - 切片 1A（提交 `f11da8677`）：新增 `cyc/hir/source_location.py`（`SourcePosition`、`SourceSpan`、`SYNTHETIC_SOURCE_SPAN` 及 UTF-16/UTF-8 列宽转换器），在 `HirBuilder` 及其声明/表达式/语句/类型 mixin 与单态化扫描中贯通 `span`、`name_span` 与 `instantiation_span`。
 - 切片 1B：新增 `cyc/hir/diagnostics.py`（`CompilerDiagnostic`、`DiagnosticSink`、`SemanticDiagnosticError`）与 `cyc/mir/debug_location.py`（`MirDebugLocationTracker`、`MirInstructionList`）；在 `lexer.py`、`modules.py`、`NameResolver` 与 `TypeInferrer` 中支持 `source_overrides` 内存未保存文本分析与非中断多错误收集；在 MIR lowering 中自动标记用户指令位置、登记 `debug_local_slots` 用户变量栈槽，并将 RAII 析构与 cleanup 区域标记为合成位置（`line = 0`）。
 - 快速验证：`test_hir_source_spans.py` + `test_ide_diagnostics_and_mir_debug_locs.py`（7 passed, 0.61s）、既有 HIR 单测回归、`examples/hello.cy` 运行冒烟、`audit_python_coding_standard`（findings=0）与 `audit_compiler_dependencies` 均通过。
+
+### 2026-12-11 Phase 2：DWARF 调试信息发射、`cy build -g` 与 `.cy-debug.json` 侧车清单
+
+- 切片 2A（`lljit` 子模块 `codex/goal-lsp-dap-vscode` 分支，提交 `5b5e755`）：新增 `lljit/src/native/cy_debug_info_api.cpp`，封装 `llvm::DIBuilder` 窄 C ABI（编译单元、文件、基础/指针/数组/按 `DataLayout` 精确偏移对齐的结构体 `DIType`、`DISubprogram`、`DILocation` 与 `insertDeclare` 局部变量声明），增量构建 `liblljit_native.dylib` 并通过 `lljit/tests/test_cy_debug_info_api.py`（验证 Mach-O `__debug_info` / `__debug_line` 段发射）。
+- 切片 2B（主仓库）：
+  - 新增 `cyc/codegen/ir_backend_debug_provider.py`、`cyc/codegen/native_ir_provider_debug_info.py`、`cyc/codegen/debug_manifest.py` 与 `cyc/codegen/debug_info_emitter.py`，并在 `cyc/hir/type_identity.py` 增加面向 IDE/调试器的 `format_cy_source_type`。
+  - 通过 `_ir_builder_at` 钩子保证所有新建 `IRBuilder` 自动继承当前活跃 `DISubprogram` 的调试位置（合成 cleanup/landingpad 统一使用 `(line=0, col=0)`，内部辅助函数不挂 `DISubprogram`），对 `self` 等寄存器参数在 `entry` 块生成独立调试栈槽，并在用户 `Opcode.ALLOCA` 后紧邻插入 `dbg.declare`。
+  - 打通 CLI `-g / --debug`（未显式传 `-O*` 时默认 `-O0`）；针对 macOS Mach-O `OSO` 引用 `.o` 调试段的机制，`compile_to_exe(..., debug_info=True)` 将 `.o` 持久化保存在 `<exe_dir>/.cy-debug/<exe>.o`，并写出 `<exe>.cy-debug.json`（含函数可读名、局部变量 Cy 类型表、类字段表、`variant` tag 分支表与内建异常 `type_id` 映射）。
+- 快速验证：Ruff、BasedPyright（0 错误）、`audit_python_coding_standard`（findings=0）、`audit_compiler_dependencies`（passed）、`test_native_ir_provider_structure.py`、`test_compiler_ir_backend_provider.py`、`test_native_ir_provider.py` 以及驱动真实 `/opt/homebrew/opt/llvm/bin/lldb --batch` 设断点并执行 `frame variable` 的 `test_dwarf_debug_build.py`（实机命中 `.cy` 行号断点并读取局部变量）全部通过。

@@ -33,6 +33,7 @@ from cyc.hir.type_nodes import (
 
 __all__: list[str] = [
     "CanonicalTypeKey",
+    "format_cy_source_type",
     "semantic_type_key",
     "semantic_type_spelling",
     "semantic_types_equal",
@@ -78,6 +79,70 @@ def semantic_type_key(typ: HirType) -> CanonicalTypeKey:
     """构造保持语言层类型差异的 canonical key。"""
 
     return _type_key(typ, storage_abi=False)
+
+
+def format_cy_source_type(typ: HirType | None) -> str:
+    """将 HIR 类型格式化为面向用户（IDE / 调试器）的纯正 Cy 源码类型拼写。"""
+
+    if typ is None:
+        return "None"
+    if isinstance(typ, HirPrimitiveType):
+        name = typ.kind.name.lower()
+        return "None" if name == "nonetype" else name
+    if isinstance(typ, HirUnresolvedType):
+        return typ.name
+    if isinstance(typ, HirRefType):
+        return f"ref[{format_cy_source_type(typ.inner)}]"
+    if isinstance(typ, HirCrefType):
+        return f"cref[{format_cy_source_type(typ.inner)}]"
+    if isinstance(typ, HirUrefType):
+        return "uref"
+    if isinstance(typ, HirVrefType):
+        return f"vref[{format_cy_source_type(typ.inner)}]"
+    if isinstance(typ, HirConstType):
+        return f"const[{format_cy_source_type(typ.inner)}]"
+    if isinstance(typ, HirTypeObjectType):
+        return f"type[{format_cy_source_type(typ.inner)}]"
+    if isinstance(typ, HirFuncType):
+        params = ", ".join(format_cy_source_type(param) for param in typ.params)
+        return_type = format_cy_source_type(typ.return_type)
+        return f"callable[[{params}], {return_type}]"
+    if isinstance(typ, HirListType):
+        return f"list[{format_cy_source_type(typ.inner)}]"
+    if isinstance(typ, HirIListType):
+        return f"ilist[{format_cy_source_type(typ.inner)}]"
+    if isinstance(typ, HirDictType):
+        return (
+            f"dict[{format_cy_source_type(typ.key)}, "
+            f"{format_cy_source_type(typ.value)}]"
+        )
+    if isinstance(typ, HirSetType):
+        return f"set[{format_cy_source_type(typ.inner)}]"
+    if isinstance(typ, HirTupleType):
+        elements = ", ".join(format_cy_source_type(item) for item in typ.elements)
+        return f"tuple[{elements}]"
+    if isinstance(typ, HirArrayType):
+        return (
+            f"array[{format_cy_source_type(typ.inner)}, "
+            f"{_array_size_spelling(typ.size)}]"
+        )
+    if isinstance(typ, HirVariantType):
+        members = ", ".join(format_cy_source_type(item) for item in typ.members)
+        return f"variant[{members}]"
+    if isinstance(typ, HirUnionType):
+        return " | ".join(format_cy_source_type(item) for item in typ.members)
+    if isinstance(typ, HirAssociatedTypeRef):
+        return f"{typ.protocol_name}.{typ.name}"
+    if isinstance(typ, HirConstrainedProtocolType):
+        bindings = ", ".join(
+            f"{name} = {format_cy_source_type(value)}"
+            for name, value in typ.associated_types.items()
+        )
+        return f"{typ.name}[{bindings}]"
+    if isinstance(typ, HirGenericClassType):
+        args = ", ".join(format_cy_source_type(arg) for arg in typ.type_args)
+        return f"{typ.name}[{args}]"
+    return semantic_type_spelling(typ)
 
 
 def semantic_type_spelling(typ: HirType) -> str:

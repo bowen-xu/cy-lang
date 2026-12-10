@@ -20,7 +20,9 @@ class LLVMIRBuilderFactoryMixin(IRFactoryCapabilityHost):
     """在显式插入点构造 LLVM instruction 与 control-flow。"""
 
     def _ir_builder_at(self, block: object) -> object:
-        return self.ir_backend().builder_at(block)
+        builder = self.ir_backend().builder_at(block)
+        self._on_builder_created(builder)
+        return builder
 
     def _alloca(
         self,

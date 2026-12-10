@@ -11,7 +11,10 @@ from __future__ import annotations
 import os
 import re
 from contextlib import AbstractContextManager
-from typing import Protocol, cast
+from typing import TYPE_CHECKING, Protocol, cast
+
+if TYPE_CHECKING:
+    from cyc.codegen.debug_manifest import CyDebugManifest
 
 from cyc import legacy_llvm_backend
 from cyc.build_backend import (
@@ -21,7 +24,7 @@ from cyc.build_backend import (
     require_in_process_linker,
     require_in_process_shared_library_linker,
 )
-from cyc.compiler import compile_file
+from cyc.compiler import compile_file, compile_file_with_debug_manifest
 from cyc.interface_abi import (
     TypeObjectResultLayoutDescriptor,
     collect_interface_abi_manifests,
@@ -73,6 +76,7 @@ def _native_backend_failures() -> tuple[type[Exception], ...]:
 __all__: list[str] = [
     # 保留构建产物编排器使用的窄 facade contract 与历史 patch seam。
     "compile_file",
+    "compile_file_with_debug_manifest",
     "compile_to_exe",
     "compile_to_object",
     "compile_to_shared_library",
@@ -570,6 +574,8 @@ def compile_to_exe(
     typeflow_return_gate: str | None = None,
     linker_capability: _LinkerCapability | None = None,
     profiler: _SupportProfiler | None = None,
+    debug_info: bool = False,
+    debug_manifest: CyDebugManifest | None = None,
 ) -> str:
     """编译 Cy 模块并生成 executable 产物。"""
 
@@ -586,6 +592,8 @@ def compile_to_exe(
         typeflow_return_gate=typeflow_return_gate,
         linker_capability=linker_capability,
         profiler=profiler,
+        debug_info=debug_info,
+        debug_manifest=debug_manifest,
     )
 
 
@@ -603,6 +611,8 @@ def compile_to_shared_library(
     typeflow_return_gate: str | None = None,
     linker_capability: _LinkerCapability | None = None,
     profiler: _SupportProfiler | None = None,
+    debug_info: bool = False,
+    debug_manifest: CyDebugManifest | None = None,
 ) -> str:
     """Compile a Cy module to a shared library without invoking external tools."""
     return _artifact_compile_to_shared_library(
@@ -618,6 +628,8 @@ def compile_to_shared_library(
         typeflow_return_gate=typeflow_return_gate,
         linker_capability=linker_capability,
         profiler=profiler,
+        debug_info=debug_info,
+        debug_manifest=debug_manifest,
     )
 
 
@@ -633,6 +645,8 @@ def compile_to_object(
     opt_level: str | int | None = 0,
     typeflow_return_gate: str | None = None,
     profiler: _SupportProfiler | None = None,
+    debug_info: bool = False,
+    debug_manifest: CyDebugManifest | None = None,
 ) -> str:
     """Compile a Cy module to a native object without invoking external tools."""
     return _artifact_compile_to_object(
@@ -646,6 +660,8 @@ def compile_to_object(
         opt_level=opt_level,
         typeflow_return_gate=typeflow_return_gate,
         profiler=profiler,
+        debug_info=debug_info,
+        debug_manifest=debug_manifest,
     )
 
 

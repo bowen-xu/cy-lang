@@ -100,9 +100,11 @@ class FunctionCodegenBodyMixin:
                     label,
                 )
 
+        self._debug_begin_function(function, llvm_function, entry_block)
         for block in function.blocks.values():
             self._translate_block(cast(FunctionIRFunctionLike, llvm_function), block)
 
+        self._debug_end_function(function)
         if not self._block_is_terminated(entry_block):
             self._builder = self._ir_builder_at(entry_block)
             _ = self._ret_void()
@@ -120,10 +122,15 @@ class FunctionCodegenBodyMixin:
             return
 
         self._builder = self._ir_builder_at(llvm_block)
+        current_function = self._current_mir_function
         landing_pad = self._current_landing_blocks.get(block.label)
         if landing_pad is not None and self._block_is_empty(llvm_block):
+            if current_function is not None:
+                self._debug_set_item_location(current_function, None)
             _ = self._emit_landing_pad(landing_pad)
         for instruction in block.instructions:
+            if current_function is not None:
+                self._debug_set_item_location(current_function, instruction)
             if self._translate_eh_instr(instruction):
                 continue
             if not isinstance(instruction, MirInstr):
@@ -131,6 +138,10 @@ class FunctionCodegenBodyMixin:
                     "non-EH MIR instruction must use the ordinary MirInstr form"
                 )
             self._translate_instr(instruction)
+            if current_function is not None:
+                self._debug_after_instruction(current_function, instruction)
 
         if block.terminator is not None:
+            if current_function is not None:
+                self._debug_set_item_location(current_function, block.terminator)
             self._translate_terminator(block.terminator)

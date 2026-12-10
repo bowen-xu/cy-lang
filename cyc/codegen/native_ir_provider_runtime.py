@@ -34,6 +34,9 @@ _DESTROY_SYMBOLS: Mapping[NativeIRKind, NativeIRSymbol] = {
     "module": "lljit_cy_ir_module_destroy",
     "block": "lljit_cy_ir_block_destroy",
     "builder": "lljit_cy_ir_builder_destroy",
+    "debug_builder": "lljit_cy_ir_debug_builder_destroy",
+    "di_scope": "lljit_cy_ir_di_scope_destroy",
+    "di_type": "lljit_cy_ir_di_type_destroy",
 }
 
 

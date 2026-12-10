@@ -311,21 +311,22 @@ class GlobalVariableLoweringMixin(_GlobalVariableHostBase):
             target = self._global_var_map.get(self._global_key(decl))
             if target is None:
                 continue
-            if self._emit_module_global_constructor_initializer(decl, target):
-                self._mark_module_global_initialized(decl, target)
-                continue
-            if self._emit_class_assign_for_decl(decl, target):
-                self._mark_module_global_initialized(decl, target)
-                continue
-            value, _ = self._lower_module_global_initializer_expr(decl)
-            self._current_block.instructions.append(
-                MirInstr(
-                    opcode=Opcode.STORE,
-                    lhs=MirOperand(kind="var", value=value),
-                    rhs=MirOperand(kind="var", value=target),
+            with self._current_func.push_debug_span(decl.span):
+                if self._emit_module_global_constructor_initializer(decl, target):
+                    self._mark_module_global_initialized(decl, target)
+                    continue
+                if self._emit_class_assign_for_decl(decl, target):
+                    self._mark_module_global_initialized(decl, target)
+                    continue
+                value, _ = self._lower_module_global_initializer_expr(decl)
+                self._current_block.instructions.append(
+                    MirInstr(
+                        opcode=Opcode.STORE,
+                        lhs=MirOperand(kind="var", value=value),
+                        rhs=MirOperand(kind="var", value=target),
+                    )
                 )
-            )
-            self._mark_module_global_initialized(decl, target)
+                self._mark_module_global_initialized(decl, target)
         self._global_init_stack = []
 
     def _emit_module_global_constructor_initializer(

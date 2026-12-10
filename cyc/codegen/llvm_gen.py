@@ -24,6 +24,11 @@ from cyc.codegen.codegen_session_facade import CodegenSessionFacade
 from cyc.codegen.codegen_state import CodegenModuleState
 from cyc.codegen.container_cleanup import ContainerCleanupCodegenMixin
 from cyc.codegen.containers import ContainerCodegenMixin
+from cyc.codegen.debug_info_emitter import (
+    DebugInfoCodegenCallbacks,
+    ModuleDebugInfoEmitter,
+)
+from cyc.codegen.debug_manifest import CyDebugManifest, build_cy_debug_manifest
 from cyc.codegen.declaration_context import CodegenDeclarationContext
 from cyc.codegen.eh import EHCodegenMixin
 from cyc.codegen.eh_codegen_host import EHCodegenHost
@@ -54,6 +59,7 @@ from cyc.codegen.runtime_abi_types import (
     initialize_runtime_abi_types,
 )
 from cyc.codegen.types import LLVMTypeCodegenMixin
+from cyc.codegen.value_codegen_host import ValueCodegenHost
 from cyc.codegen.variant import VariantCodegenMixin
 from cyc.codegen.vref import VrefCodegenMixin
 from cyc.codegen.vref_table_codegen_host import VrefTableCodegenHost
@@ -61,6 +67,7 @@ from cyc.grounding.grounding_space import GroundingSpace
 from cyc.hir.nodes import HirClass, HirProtocol, HirType
 from cyc.mir.callable_storage_abi import CallableStorageAbi
 from cyc.mir.ir import (
+    MirFunction,
     MirGlobalVar,
     MirInstr,
     MirModule,
@@ -124,6 +131,8 @@ class LLVMCodeGen(  # pyright: ignore[reportIncompatibleMethodOverride]
     _interface_abi_module_manifest_type: object
     _vref_type: object
     _native_personality_functions: set[str]
+    _debug_info_emitter: ModuleDebugInfoEmitter | None
+    _source_path: str | None
 
     def __init__(
         self,
@@ -131,11 +140,16 @@ class LLVMCodeGen(  # pyright: ignore[reportIncompatibleMethodOverride]
         *,
         ir_backend_provider: IRBackendProvider | None = None,
         declaration_context: CodegenDeclarationContext | None = None,
+        debug_info: bool = False,
+        source_path: str | None = None,
+        is_optimized: bool = False,
     ) -> None:
         # 第一步：固定 provider 与 module，所有 IR 对象必须来自同一 backend
         # context。
         self._module_name = module_name
         self._ir_backend = ir_backend_provider
+        self._source_path = source_path
+        self._debug_info_emitter = None
         self._llvm_module = self._create_module(module_name)
         self._set_module_triple(default_triple())
         self._session = CodegenSession.create(module_name)
@@ -157,6 +171,44 @@ class LLVMCodeGen(  # pyright: ignore[reportIncompatibleMethodOverride]
         # symbols。
         self._initialize_runtime_abi_types()
         cast(ExternDeclCodegenHost, cast(object, self))._declare_externs()
+
+        if debug_info:
+            self._debug_info_emitter = ModuleDebugInfoEmitter.try_create(
+                ir_backend=self.ir_backend(),
+                llvm_module=self._llvm_module,
+                source_path=source_path,
+                is_optimized=is_optimized,
+                callbacks=DebugInfoCodegenCallbacks(
+                    llvm_type=self._llvm_type,
+                    struct_type=self._struct_type,
+                    array_type=self._array_type,
+                    ptr_to=self._ptr_to,
+                    alloca=lambda typ, name, builder: self._alloca(
+                        typ, name=name, builder=builder
+                    ),
+                    store=lambda val, ptr, builder: self._store(
+                        val, ptr, builder=builder
+                    ),
+                    lookup_mir_var=lambda var: cast(
+                        ValueCodegenHost, cast(object, self)
+                    )._lookup_mir_var(var),
+                    current_block=self._current_block,
+                    current_builder=lambda: self._builder,
+                    builder_current_function=(
+                        lambda builder: self.ir_backend().builder_current_function(
+                            builder
+                        )
+                    ),
+                    hir_class_map=self._hir_class_map,
+                    class_types=self._class_types,
+                    ordered_class_field_names=self._ordered_class_field_names,
+                    ordered_class_field_types=self._ordered_class_field_types,
+                    int8=self._int8,
+                    int64=self._int64,
+                    str_type=self._str_type,
+                    vref_type=self._vref_type,
+                ),
+            )
 
     def _declare_externs(self) -> None:
         """通过 runtime extern collaborator 声明 ABI symbols。"""
@@ -414,9 +466,66 @@ class LLVMCodeGen(  # pyright: ignore[reportIncompatibleMethodOverride]
         vref_host._emit_interface_abi_module_manifest()
 
     def generate_ir(self, mir: MirModule) -> str:
-        """生成包含 EH metadata 的 LLVM IR 文本。"""
+        """生成包含 EH 与可选 DWARF metadata 的 LLVM IR 文本。"""
         _ = self.generate(mir)
+        if self._debug_info_emitter is not None:
+            self._debug_info_emitter.finalize()
         return cast(EHCodegenHost, cast(object, self))._llvm_ir_with_personalities(mir.functions)
+
+    def build_debug_manifest(
+        self,
+        mir: MirModule,
+        *,
+        entry_source_path: str | None = None,
+    ) -> CyDebugManifest:
+        """为当前 module 构造供 Cy DAP 消费的 ``CyDebugManifest``。"""
+
+        resolved_entry = entry_source_path or self._source_path or self._module_name
+        return build_cy_debug_manifest(
+            mir,
+            entry_source_path=resolved_entry,
+            classes=self._hir_classes,
+            ordered_class_field_names=self._ordered_class_field_names,
+            ordered_class_field_types=self._ordered_class_field_types,
+        )
+
+    @override
+    def _on_builder_created(self, builder: object) -> None:
+        """在新建 IRBuilder 时将活跃 ``DISubprogram`` 的调试位置同步至 builder。"""
+
+        if self._debug_info_emitter is not None:
+            self._debug_info_emitter.configure_new_builder(builder)
+
+    def _debug_begin_function(
+        self,
+        function: MirFunction,
+        llvm_function: object,
+        entry_block: object,
+    ) -> None:
+        if self._debug_info_emitter is not None:
+            self._debug_info_emitter.begin_function(
+                function, llvm_function, entry_block
+            )
+
+    def _debug_set_item_location(
+        self,
+        function: MirFunction,
+        item: object | None,
+    ) -> None:
+        if self._debug_info_emitter is not None:
+            self._debug_info_emitter.set_item_location(function, item)
+
+    def _debug_after_instruction(
+        self,
+        function: MirFunction,
+        instruction: object,
+    ) -> None:
+        if self._debug_info_emitter is not None:
+            self._debug_info_emitter.after_instruction(function, instruction)
+
+    def _debug_end_function(self, function: MirFunction) -> None:
+        if self._debug_info_emitter is not None:
+            self._debug_info_emitter.end_function(function)
 
     def set_hir_classes(self, classes: list[HirClass]) -> None:
         """设置 type layout 与 class ABI 生成所需的 HIR 类。"""

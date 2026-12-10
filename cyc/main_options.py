@@ -44,6 +44,8 @@ def _parse_common_args(args: list[str]) -> tuple[list[str], CommonCompilerOption
 
     remaining: list[str] = []
     opt_level = 0
+    explicit_opt_level = False
+    debug_info = False
     profile_enabled = os.environ.get("CY_PROFILE") == "1"
     profile_dir = os.environ.get("CY_PROFILE_DIR", ".cy-profile")
     profile_snapshots = os.environ.get("CY_PROFILE_SNAPSHOTS", "summary")
@@ -58,8 +60,11 @@ def _parse_common_args(args: list[str]) -> tuple[list[str], CommonCompilerOption
         arg = args[i]
         if arg in ("-O0", "-O1", "-O2", "-O3"):
             opt_level = parse_optimization_level(arg)
+            explicit_opt_level = True
         elif arg.startswith("-O"):
             _usage_error(f"invalid optimization level: {arg}")
+        elif arg in ("-g", "--debug"):
+            debug_info = True
         elif arg == "--profile":
             profile_enabled = True
         elif arg == "--profile-dir":
@@ -127,8 +132,11 @@ def _parse_common_args(args: list[str]) -> tuple[list[str], CommonCompilerOption
         output_dir=profile_dir,
         snapshots=profile_snapshots,
     )
+    if debug_info and not explicit_opt_level:
+        opt_level = 0
     return remaining, CommonCompilerOptions(
         opt_level=opt_level,
+        debug_info=debug_info,
         profile_config=profile_config,
         link_inputs=LinkInputPaths(
             dependency_ir_paths=tuple(dependency_ir_paths),

@@ -6,11 +6,14 @@ import os
 import tempfile
 from contextlib import AbstractContextManager
 from importlib import import_module
-from typing import Protocol, cast
+from typing import TYPE_CHECKING, Protocol, cast
 
 from cyc.lljit_loader import lljit_backend_error_types
 from cyc.optimization import parse_optimization_level
 from cyc.profiler import NULL_COMPILER_PROFILER
+
+if TYPE_CHECKING:
+    from cyc.codegen.debug_manifest import CyDebugManifest
 
 __all__: list[str] = [
     "compile_to_exe",
@@ -118,6 +121,18 @@ class _SupportFacade(Protocol):
         profiler: _ArtifactProfiler,
     ) -> str:
         """编译源文件并返回主模块 LLVM IR。"""
+
+        ...
+
+    def compile_file_with_debug_manifest(
+        self,
+        filepath: str,
+        *,
+        opt_level: int,
+        typeflow_return_gate: str | None,
+        profiler: _ArtifactProfiler,
+    ) -> tuple[str, CyDebugManifest]:
+        """以调试模式编译源文件并返回 LLVM IR 与调试元数据清单。"""
 
         ...
 
@@ -242,6 +257,8 @@ def _compile_to_exe(
     typeflow_return_gate: str | None = None,
     linker_capability: _LinkerCapability | None = None,
     profiler: _ArtifactProfiler | None = None,
+    debug_info: bool = False,
+    debug_manifest: CyDebugManifest | None = None,
 ) -> str:
     support = _support_facade()
     profiler = profiler or NULL_COMPILER_PROFILER
@@ -260,13 +277,22 @@ def _compile_to_exe(
         if not os.path.exists(path):
             raise RuntimeError(f"dependency object file not found: {path}")
     ir_str = main_ir
+    resolved_manifest = debug_manifest
     if ir_str is None:
-        ir_str = support.compile_file(
-            filepath,
-            opt_level=normalized_opt_level,
-            typeflow_return_gate=typeflow_return_gate,
-            profiler=profiler,
-        )
+        if debug_info:
+            ir_str, resolved_manifest = support.compile_file_with_debug_manifest(
+                filepath,
+                opt_level=normalized_opt_level,
+                typeflow_return_gate=typeflow_return_gate,
+                profiler=profiler,
+            )
+        else:
+            ir_str = support.compile_file(
+                filepath,
+                opt_level=normalized_opt_level,
+                typeflow_return_gate=typeflow_return_gate,
+                profiler=profiler,
+            )
     linked_ir = support.link_support_into_module(
         ir_str,
         dependency_ir_modules=dependency_ir_modules,
@@ -283,6 +309,26 @@ def _compile_to_exe(
     exe_file = os.path.abspath(output or filepath.replace(".cy", ""))
     exe_parent = os.path.dirname(exe_file) or "."
     os.makedirs(exe_parent, exist_ok=True)
+    if debug_info:
+        debug_dir = os.path.join(exe_parent, ".cy-debug")
+        os.makedirs(debug_dir, exist_ok=True)
+        obj_file = os.path.join(debug_dir, os.path.basename(exe_file) + ".o")
+        with profiler.stage(
+            "build.emit_object", output=obj_file, opt_level=normalized_opt_level
+        ):
+            support.emit_object(linked_ir, obj_file, opt_level=normalized_opt_level)
+        with profiler.stage("build.link_exe", output=exe_file):
+            support.link_exe(
+                obj_file,
+                exe_file,
+                extra_objects=list(dependency_objects),
+                profiler=profiler,
+            )
+        if resolved_manifest is not None:
+            _ = resolved_manifest.with_object_paths(
+                (obj_file, *dependency_objects)
+            ).write_json(f"{exe_file}.cy-debug.json")
+        return exe_file
     with tempfile.TemporaryDirectory(prefix=".build-exe-", dir=exe_parent) as tmpdir:
         obj_file = os.path.join(tmpdir, os.path.basename(exe_file) + ".o")
         with profiler.stage(
@@ -313,6 +359,8 @@ def _compile_to_shared_library(
     typeflow_return_gate: str | None = None,
     linker_capability: _LinkerCapability | None = None,
     profiler: _ArtifactProfiler | None = None,
+    debug_info: bool = False,
+    debug_manifest: CyDebugManifest | None = None,
 ) -> str:
     """Compile a Cy module to a shared library without invoking external tools."""
     support = _support_facade()
@@ -337,13 +385,22 @@ def _compile_to_shared_library(
         if not os.path.exists(path):
             raise RuntimeError(f"dependency object file not found: {path}")
     ir_str = main_ir
+    resolved_manifest = debug_manifest
     if ir_str is None:
-        ir_str = support.compile_file(
-            filepath,
-            opt_level=normalized_opt_level,
-            typeflow_return_gate=typeflow_return_gate,
-            profiler=profiler,
-        )
+        if debug_info:
+            ir_str, resolved_manifest = support.compile_file_with_debug_manifest(
+                filepath,
+                opt_level=normalized_opt_level,
+                typeflow_return_gate=typeflow_return_gate,
+                profiler=profiler,
+            )
+        else:
+            ir_str = support.compile_file(
+                filepath,
+                opt_level=normalized_opt_level,
+                typeflow_return_gate=typeflow_return_gate,
+                profiler=profiler,
+            )
     linked_ir = support.link_support_into_module(
         ir_str,
         dependency_ir_modules=dependency_ir_modules,
@@ -360,6 +417,26 @@ def _compile_to_shared_library(
     shared_file = os.path.abspath(output or os.path.splitext(filepath)[0] + ".so")
     shared_parent = os.path.dirname(shared_file) or "."
     os.makedirs(shared_parent, exist_ok=True)
+    if debug_info:
+        debug_dir = os.path.join(shared_parent, ".cy-debug")
+        os.makedirs(debug_dir, exist_ok=True)
+        obj_file = os.path.join(debug_dir, os.path.basename(shared_file) + ".o")
+        with profiler.stage(
+            "build.emit_object", output=obj_file, opt_level=normalized_opt_level
+        ):
+            support.emit_object(linked_ir, obj_file, opt_level=normalized_opt_level)
+        with profiler.stage("build.link_shared_library", output=shared_file):
+            support.link_shared_library(
+                obj_file,
+                shared_file,
+                extra_objects=list(dependency_objects),
+                profiler=profiler,
+            )
+        if resolved_manifest is not None:
+            _ = resolved_manifest.with_object_paths(
+                (obj_file, *dependency_objects)
+            ).write_json(f"{shared_file}.cy-debug.json")
+        return shared_file
     with tempfile.TemporaryDirectory(
         prefix=".build-shared-", dir=shared_parent
     ) as tmpdir:
@@ -390,6 +467,8 @@ def _compile_to_object(
     opt_level: str | int | None = 0,
     typeflow_return_gate: str | None = None,
     profiler: _ArtifactProfiler | None = None,
+    debug_info: bool = False,
+    debug_manifest: CyDebugManifest | None = None,
 ) -> str:
     """Compile a Cy module to a native object without invoking external tools."""
     support = _support_facade()
@@ -397,13 +476,22 @@ def _compile_to_object(
     profiler = profiler or NULL_COMPILER_PROFILER
     normalized_opt_level = parse_optimization_level(opt_level)
     ir_str = main_ir
+    resolved_manifest = debug_manifest
     if ir_str is None:
-        ir_str = support.compile_file(
-            filepath,
-            opt_level=normalized_opt_level,
-            typeflow_return_gate=typeflow_return_gate,
-            profiler=profiler,
-        )
+        if debug_info:
+            ir_str, resolved_manifest = support.compile_file_with_debug_manifest(
+                filepath,
+                opt_level=normalized_opt_level,
+                typeflow_return_gate=typeflow_return_gate,
+                profiler=profiler,
+            )
+        else:
+            ir_str = support.compile_file(
+                filepath,
+                opt_level=normalized_opt_level,
+                typeflow_return_gate=typeflow_return_gate,
+                profiler=profiler,
+            )
     linked_ir = support.link_support_into_module(
         ir_str,
         dependency_ir_modules=dependency_ir_modules,
@@ -421,6 +509,10 @@ def _compile_to_object(
         "build.emit_object", output=object_file, opt_level=normalized_opt_level
     ):
         support.emit_object(linked_ir, object_file, opt_level=normalized_opt_level)
+    if debug_info and resolved_manifest is not None:
+        _ = resolved_manifest.with_object_paths((object_file,)).write_json(
+            f"{object_file}.cy-debug.json"
+        )
     return object_file
 
 

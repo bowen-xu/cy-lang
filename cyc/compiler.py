@@ -14,6 +14,7 @@ from collections.abc import Callable
 from contextlib import AbstractContextManager
 from typing import Protocol, cast
 
+from cyc.codegen.debug_manifest import CyDebugManifest
 from cyc.codegen.declaration_context import CodegenDeclarationContext
 from cyc.codegen.ir_backend_provider import (
     IRBackendCacheKeyProvider,
@@ -41,6 +42,7 @@ from cyc.profiler import NULL_COMPILER_PROFILER
 __all__: list[str] = [
     "CompileError",
     "compile_file",
+    "compile_file_with_debug_manifest",
     "compile_prepared_dependency_ir",
     "run_post_inference_hir_passes",
 ]
@@ -67,9 +69,21 @@ def _new_llvm_codegen(
     *,
     ir_backend_provider: IRBackendProvider | None,
     declaration_context: CodegenDeclarationContext,
+    debug_info: bool = False,
+    source_path: str | None = None,
+    is_optimized: bool = False,
 ) -> LLVMCodeGen:
     """在编译 composition root 集中构造 LLVM codegen host。"""
 
+    if debug_info:
+        return LLVMCodeGen(
+            module_name,
+            ir_backend_provider=ir_backend_provider,
+            declaration_context=declaration_context,
+            debug_info=True,
+            source_path=source_path,
+            is_optimized=is_optimized,
+        )
     return LLVMCodeGen(
         module_name,
         ir_backend_provider=ir_backend_provider,
@@ -110,6 +124,7 @@ def compile_file(
     typeflow_return_gate: str | None = None,
     profiler: _CompilerProfiler | None = None,
     ir_backend_provider: IRBackendProvider | None = None,
+    debug_info: bool = False,
 ) -> str:
     """编译一个 Cy 源文件并返回 LLVM IR 文本。
 
@@ -146,7 +161,41 @@ def compile_file(
         typeflow_return_gate=typeflow_return_gate,
         profiler=profiler,
         ir_backend_provider=ir_backend_provider,
+        debug_info=debug_info,
     )
+
+
+def compile_file_with_debug_manifest(
+    filepath: str,
+    *,
+    search_paths: list[str] | None = None,
+    compiled: dict[str, object] | None = None,
+    include_entry_declarations: bool = True,
+    externalize_imported_dependencies: bool = False,
+    opt_level: str | int | None = 0,
+    typeflow_return_gate: str | None = None,
+    profiler: _CompilerProfiler | None = None,
+    ir_backend_provider: IRBackendProvider | None = None,
+) -> tuple[str, CyDebugManifest]:
+    """以 ``-g`` 调试模式编译源文件，同时返回 LLVM IR 与 ``CyDebugManifest``。"""
+
+    manifest_holder: list[CyDebugManifest] = []
+    ir_text = _compile_file_impl(
+        filepath,
+        search_paths=search_paths,
+        compiled=compiled,
+        include_entry_declarations=include_entry_declarations,
+        externalize_imported_dependencies=externalize_imported_dependencies,
+        opt_level=opt_level,
+        typeflow_return_gate=typeflow_return_gate,
+        profiler=profiler,
+        ir_backend_provider=ir_backend_provider,
+        debug_info=True,
+        debug_manifest_out=manifest_holder,
+    )
+    if not manifest_holder:
+        raise RuntimeError("debug manifest was not produced during debug compilation")
+    return ir_text, manifest_holder[0]
 
 
 def compile_prepared_dependency_ir(
@@ -203,6 +252,8 @@ def _compile_file_impl(
     profiler: _CompilerProfiler | None = None,
     ir_backend_provider: IRBackendProvider | None = None,
     prepare_ir_for_optimization: Callable[[str], str] | None = None,
+    debug_info: bool = False,
+    debug_manifest_out: list[CyDebugManifest] | None = None,
 ) -> str:
     """编译一个 Cy 源文件并返回 LLVM IR 文本。
 
@@ -249,15 +300,23 @@ def _compile_file_impl(
     cache_key = (
         f"llvm:{abs_path}:{source_hash}:entry={include_entry_declarations}:"
         f"external_imports={externalize_imported_dependencies}:O{normalized_opt_level}:"
+        f"debug={debug_info}:"
         f"typeflow_return_gate={normalized_typeflow_return_gate}:"
         f"ir_backend_provider={_ir_backend_provider_cache_key(ir_backend_provider)}"
     )
+    manifest_cache_key = f"{cache_key}:debug_manifest"
     with profiler.stage("compile.cache.lookup", cache_key=cache_key):
         # 回调携带调用方状态，无法安全使用普通编译产物的缓存身份。
         if prepare_ir_for_optimization is not None:
             profiler.event("compile.cache_bypass", reason="ir_preparation")
-        elif cache_key in compiled:
+        elif cache_key in compiled and (
+            debug_manifest_out is None or manifest_cache_key in compiled
+        ):
             profiler.event("compile.cache_hit", cache_key=cache_key)
+            if debug_manifest_out is not None:
+                debug_manifest_out.append(
+                    cast(CyDebugManifest, compiled[manifest_cache_key])
+                )
             return cast(str, compiled[cache_key])
         else:
             profiler.event("compile.cache_miss", cache_key=cache_key)
@@ -328,9 +387,19 @@ def _compile_file_impl(
         module_name,
         ir_backend_provider=ir_backend_provider,
         declaration_context=declaration_context,
+        debug_info=debug_info,
+        source_path=abs_path,
+        is_optimized=normalized_opt_level > 0,
     )
     with profiler.stage("llvm.codegen", module=module_name):
         raw_ir = codegen.generate_ir(mir_module)
+    debug_manifest = (
+        codegen.build_debug_manifest(mir_module, entry_source_path=abs_path)
+        if debug_info or debug_manifest_out is not None
+        else None
+    )
+    if debug_manifest_out is not None and debug_manifest is not None:
+        debug_manifest_out.append(debug_manifest)
     if prepare_ir_for_optimization is not None:
         with profiler.stage("llvm.prepare", module=module_name):
             raw_ir = prepare_ir_for_optimization(raw_ir)
@@ -352,6 +421,8 @@ def _compile_file_impl(
     # 避免失败产物污染后续编译。
     if prepare_ir_for_optimization is None:
         compiled[cache_key] = result_ir
+        if debug_manifest is not None:
+            compiled[manifest_cache_key] = debug_manifest
     return result_ir
 
 

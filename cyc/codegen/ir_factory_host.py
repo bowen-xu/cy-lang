@@ -26,3 +26,8 @@ class IRFactoryCapabilityHost:
         """返回当前 provider 的兼容私有别名。"""
 
         return self.ir_backend()
+
+    def _on_builder_created(self, builder: object) -> None:
+        """在新建 IRBuilder 后执行可选装配钩子（默认无操作）。"""
+
+        _ = builder

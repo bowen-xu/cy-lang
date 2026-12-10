@@ -197,3 +197,20 @@ class FunctionCodegenHost(Protocol):
         *,
         builder: object | None = None,
     ) -> object: ...
+    def _debug_begin_function(
+        self,
+        function: MirFunction,
+        llvm_function: object,
+        entry_block: object,
+    ) -> None: ...
+    def _debug_set_item_location(
+        self,
+        function: MirFunction,
+        item: object | None,
+    ) -> None: ...
+    def _debug_after_instruction(
+        self,
+        function: MirFunction,
+        instruction: object,
+    ) -> None: ...
+    def _debug_end_function(self, function: MirFunction) -> None: ...
