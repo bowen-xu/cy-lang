@@ -13,7 +13,7 @@
 - [x] **Phase 0**：三个 Git 子模块（`lsp/`、`dap/`、`vscode-extension/`）接入与工程骨架初始化
 - [x] **Phase 1**：主仓库全链路 `SourceSpan`、内存源码输入与多错误收集
 - [x] **Phase 2**：DWARF 调试信息发射、`cy build -g` 与 `.cy-debug.json` 调试类型元数据
-- [ ] **Phase 3**：`dap/` 自托管 Cy Debug Adapter（对标 Python Debugger 体验）
+- [x] **Phase 3**：`dap/` 自托管 Cy Debug Adapter（对标 Python Debugger 体验）
 - [ ] **Phase 4**：`vscode-extension/` 前端交互与一键调试闭环
 - [ ] **Phase 5**：`lsp/` 查询索引层与核心语言服务落地
 - [ ] **Phase 6**：输入期容错补全、重载签名提示与进阶打磨
@@ -49,3 +49,16 @@
   - 通过 `_ir_builder_at` 钩子保证所有新建 `IRBuilder` 自动继承当前活跃 `DISubprogram` 的调试位置（合成 cleanup/landingpad 统一使用 `(line=0, col=0)`，内部辅助函数不挂 `DISubprogram`），对 `self` 等寄存器参数在 `entry` 块生成独立调试栈槽，并在用户 `Opcode.ALLOCA` 后紧邻插入 `dbg.declare`。
   - 打通 CLI `-g / --debug`（未显式传 `-O*` 时默认 `-O0`）；针对 macOS Mach-O `OSO` 引用 `.o` 调试段的机制，`compile_to_exe(..., debug_info=True)` 将 `.o` 持久化保存在 `<exe_dir>/.cy-debug/<exe>.o`，并写出 `<exe>.cy-debug.json`（含函数可读名、局部变量 Cy 类型表、类字段表、`variant` tag 分支表与内建异常 `type_id` 映射）。
 - 快速验证：Ruff、BasedPyright（0 错误）、`audit_python_coding_standard`（findings=0）、`audit_compiler_dependencies`（passed）、`test_native_ir_provider_structure.py`、`test_compiler_ir_backend_provider.py`、`test_native_ir_provider.py` 以及驱动真实 `/opt/homebrew/opt/llvm/bin/lldb --batch` 设断点并执行 `frame variable` 的 `test_dwarf_debug_build.py`（实机命中 `.cy` 行号断点并读取局部变量）全部通过。
+
+### 2026-12-11 Phase 3：`dap/` 自托管 Cy Debug Adapter 与内置 LLDB 格式化器
+
+- 在 `dap/`（`codex/goal-lsp-dap-vscode` 分支）实现完整 Cy DAP 服务：
+  - `manifest_loader.py`：解析 `.cy-debug.json`，还原 `ClassName.method` / `<module>` 可读栈帧名，隐藏 `_dyld`、`start`、`cy_throw`、`__cy_*` 等运行时与编译器内部帧，过滤 `__dbg_*`/`__cy_*` 合成变量并将 DWARF 类型还原为纯正 Cy 类型拼写。
+  - `compiler_driver.py`：自动探测 `lldb-dap` 与 `cyc`，在 `launch` 阶段对目标 `.cy` 执行 `build -g` 增量调试构建（编译失败直接输出清晰错误并优雅终止）。
+  - `lldb_formatters.py`：注入 `lldb-dap` 进程内，为 `cy_str_t`、`cy_list`、`cy_dict`、`cy_set`、`cy_tuple`、`cy_variant`（按活跃 `tag` 动态投影成员值）与 `cy_vref` 注册摘要和树状展开器；通过 `cy_throw` / `cy_terminate` 回调实现 Python 风格 `Raised Exceptions` 与 `Uncaught Exceptions`（自动跳过已捕获的 `try...except`）及 `exceptionInfo`；基于 Python `ast` 与只读 `SBFrame` 内存读取实现支持变量、属性、正负下标、`dict` 键索引与 `len()` 的安全 Cy Watch 求值器。
+  - `backend_session.py` & `server.py`：全双工线程桥接 `lldb-dap --no-lldbinit --repl-mode command`，支持 `runInTerminal`（`integratedTerminal`）反向请求转发，隐藏 CPU `Registers` 作用域，支持 `setVariable` 标量改值。
+- 关键问题排查与修复：
+  1. `lldb-dap` 在收到 `configurationDone` 后才返回 `launch` 响应，桥接器采用异步 `launch` 回调 + `initialized` 门闩重放缓存断点，消除同步等待死锁。
+  2. `cy_list` 等指针解引用到 `cy_list_storage` 时会触发合成子节点包装，`_deref_if_pointer` 统一取 `GetNonSyntheticValue()` 读取底层结构体字段。
+  3. 端到端单步测试捕获到 ARM64 `-O0` `FastISel` 在物化 `alloca` 栈槽地址（`add xN, sp, #off`）时复用 `alloca` 指令自身 `!dbg` 导致单步回跳至变量声明行；对齐 Clang 做法在 `cyc/codegen/debug_info_emitter.py` 中将静态 `alloca` 指令位置置为 `line = 0`（仅在 `dbg.declare` 保留声明行），彻底消除单步回跳。
+- 快速验证：Ruff、BasedPyright（`0 errors, 0 warnings`）、`audit_python_coding_standard`（`findings=0`）与 `dap/tests`（8 passed in 5.27s，含真实 `cyc build -g` + `lldb-dap` 全链路断点、容器展开、Watch、单步和异常测试）全部通过。
