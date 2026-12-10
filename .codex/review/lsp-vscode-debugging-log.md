@@ -91,3 +91,20 @@
   - **重载签名提示（`textDocument/signatureHelp`）**：
     - 支持跨行回溯最内层未闭合调用 `(` 与嵌套括号顶层逗号计数，覆盖重载自由函数、重载类构造器（自动剥离 `self`）、实例/协议方法、模块限定调用以及内建容器/基础类型方法，自动随参数个数切换最佳匹配重载并高亮活跃参数。
 - 快速验证：Ruff（100 列宽）、BasedPyright（`0 errors, 0 warnings`）与 `lsp/tests`（`9 passed in 3.72s`，含 `--stdio` 实时 `didOpen` / `didChange` 补全与签名提示 JSON-RPC 往返测试）全部通过。
+
+### 2026-12-11 全量门禁回归验证、契约对齐与架构沉淀收口
+
+- **全量门禁发现与修复**：
+  1. `audit_cyc_adhoc_contracts` 检出 `debug_manifest.py`、`debug_info_emitter.py` 与 `function_declaration_lowering.py` 中使用 `startswith("__cy_")` / `str(...type...)` 的脆弱字符串判断：在 `MirFunction` 上改为传播显式 `is_synthetic_helper` 与基于 HIR 声明 provenance 提取的 `debug_user_param_names` / `debug_local_slots`，消除所有 mangled 名称前缀猜测，`audit_cyc_adhoc_contracts` 零违规通过。
+  2. 全量 `tests/unit`（4784 项）中 `test_cy_lljit_backend_audit.py` 检出新增的 12 个 `IRBackendDebugInfoProvider` 方法未登记至 `cyc/codegen/ir_backend_provider.py`、`cyc/codegen/native_ir_provider.py` 与 `tools/cy_lljit_audit_models.py` 的 `debug_info` 迁移组：补齐映射与 `_IMPLEMENTED_METHODS`（`88 -> 100`）后，相关契约与能力自检单测全部通过。
+- **跨五仓全量验证结果汇总**：
+  - `python -m compileall -q cyc typeflow tools lsp/src dap/src`：通过。
+  - 编译器架构与编码规范静态审计：`audit_python_coding_standard`（`modules=654 findings=0`）、`audit_compiler_dependencies`（`passed`）、`audit_cyc_adhoc_contracts`（`passed`）、`audit_exception_abi_residuals`（`Total: 0`，全部守卫 `ok`）、`audit_mir_hir_writes`（`passed`）。
+  - Ruff（100 列宽）与 BasedPyright：主仓库新增/修改模块、`lsp/`、`dap/` 全部 `0 errors, 0 warnings`。
+  - 主仓库 `tests/unit`：4784 项全部通过（含实机 `/opt/homebrew/opt/llvm/bin/lldb` 断点与变量检视单测 `test_dwarf_debug_build.py`）。
+  - 主仓库相关集成测试：`test_build_cli_integration.py`（`5 passed`）、`test_function_scope_integration.py` 与 `test_exception_integration.py`（`291 passed`；对 2 项遗留文本/旧块级作用域断言已通过 `git archive main` 基线复现确认为 `main` 既有状态，零新增回归）。
+  - `lljit/` 子模块全量测试：`PYTHONPATH=lljit/src pytest -q lljit/tests` -> `243 passed in 1.12s`。
+  - `dap/` 子模块全链路实机测试：`PYTHONPATH=dap/src:. pytest -q dap/tests` -> `8 passed`（含真实 `cy build -g` + `lldb-dap` 断点、容器/variant 树状展开、Watch 求值、单步与 Python 风格异常断点）。
+  - `lsp/` 子模块全量协议测试：`PYTHONPATH=lsp/src:. pytest -q lsp/tests` -> `9 passed in 3.72s`。
+  - `vscode-extension/` 构建与测试：`npm run check:syntax && npm run typecheck && npm run build && npm test` -> `4 passed in 93ms`。
+- **设计文档沉淀**：已将稳定的五仓协同职责边界、DWARF + `.cy-debug.json` 调试契约、自托管 DAP 架构与 LSP 独立反向索引及输入期容错恢复机制整理至 [`../design/lsp-dap-vscode-architecture.md`](../design/lsp-dap-vscode-architecture.md)。
