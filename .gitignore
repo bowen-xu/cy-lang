@@ -17,6 +17,8 @@ docs/*.pdf
 # Generated artifacts
 runtime/*.o
 runtime/*.ll
+.cy-debug/
+*.cy-debug.json
 
 ##########
 # Python #
