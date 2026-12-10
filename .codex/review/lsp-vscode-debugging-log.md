@@ -15,7 +15,7 @@
 - [x] **Phase 2**：DWARF 调试信息发射、`cy build -g` 与 `.cy-debug.json` 调试类型元数据
 - [x] **Phase 3**：`dap/` 自托管 Cy Debug Adapter（对标 Python Debugger 体验）
 - [x] **Phase 4**：`vscode-extension/` 前端交互与一键调试闭环
-- [ ] **Phase 5**：`lsp/` 查询索引层与核心语言服务落地
+- [x] **Phase 5**：`lsp/` 查询索引层与核心语言服务落地
 - [ ] **Phase 6**：输入期容错补全、重载签名提示与进阶打磨
 
 ---
@@ -70,3 +70,11 @@
   - 新增 `src/debugConfigCore.ts` 并升级 `src/debugProvider.ts`、`src/extension.ts`：支持零 `launch.json` 直接按 `F5` 调试当前 `.cy` 文件、动态生成 `launch.json` 模板、启动调试或右上角一键运行/调试前自动保存脏缓冲区，并在工作区目录下运行程序。
   - 升级 `src/lspClient.ts`：提供右下角 `Cy` 语言服务器运行状态栏（点击一键重启），并向 `cy-lang-server` 同步 `cy.analysis.typeflowDiagnostics` 配置变更。
 - 快速验证：`npm run check:syntax`、`npm run typecheck`、`npm run build`、`npm test`（4 passed in 96ms）全部通过。
+
+### 2026-12-11 Phase 5：`lsp/` 查询索引层与核心语言服务落地
+
+- 在 `lsp/`（`codex/goal-lsp-dap-vscode` 分支）实现纯独立 HIR 查询索引层与核心 LSP 服务（保持 `cyc` 零编辑器耦合）：
+  - `uri_coords.py`：`file://` URI 与文件系统路径互转，以及 1-based Unicode 码点 `SourceSpan` 与 LSP 0-based UTF-16 `Range`/`Position` 精确转换。
+  - `hir_index.py`：在 `lsp/` 内独立遍历 `dict[Path, HirModule]` 建立空间/符号反向索引，支持特化函数回溯模板、跨模块与 `builtins` 定义跳转（`definition`）、工作区引用查找（`references`）、流敏感类型悬停与重载签名展示（`hover`）、文档大纲（`documentSymbol`）以及区分模块/类/协议/函数/参数/字段/枚举成员的语义着色（`semanticTokens/full`）。
+  - `document_store.py` & `server.py`：实现未保存内存文本覆盖表、基于 SHA-256 的二级 HIR 缓存、多错误 `publishDiagnostics` 实时诊断以及按配置开关（`cy.analysis.typeflowDiagnostics`）触发的保存期 TypeFlow 静态审计诊断。
+- 快速验证：Ruff、BasedPyright（`0 errors, 0 warnings`）与 `lsp/tests`（`5 passed in 1.59s`，含 `--stdio` 端到端进程交互验证）全部通过。
