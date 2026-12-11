@@ -6,7 +6,8 @@
 #include <exception>
 #include <memory>
 
-// 候选存储只借用旧项的字节表示；回滚只释放缓冲区，不析构其中的项。
+// Candidate storage only borrows the raw bytes of existing entries; rollback frees
+// the buffers without running destructors on their contents.
 template <typename T>
 using cy_allocation_t = std::unique_ptr<T, decltype(&free)>;
 
@@ -117,7 +118,8 @@ static std::exception_ptr cy_destroy_live_slots_ex(
         {
             continue;
         }
-        // 析构开始前撤销活跃状态，防止重入或异常路径重复销毁。
+        // Mark the slot inactive before destruction to prevent double destruction on
+        // re-entry or exception paths.
         states[i] = 2;
         cy_dtor_fn_t dtor = unwinding ? resolved_active : normal_dtor_fn;
         if (!dtor)
@@ -200,7 +202,8 @@ static void cy_dict_reserve(cy_dict_impl_t *dict, int64_t needed)
     {
         return;
     }
-    // 第一步：候选拥有独立缓冲区，原容器在所有回调成功前保持可观察状态不变。
+    // Step 1: Candidate owns independent buffers; the original container remains
+    // observably unchanged until all callbacks succeed.
     cy_dict_impl_t candidate = *dict;
     candidate.cap = cy_next_cap(dict->cap);
     while (needed * 3 >= candidate.cap * 2)
@@ -226,7 +229,8 @@ static void cy_dict_reserve(cy_dict_impl_t *dict, int64_t needed)
         }
     }
 
-    // 第二步：提交后没有可抛回调；旧缓冲区的项所有权已随字节迁移，不再析构。
+    // Step 2: No throwing callbacks after commit; ownership of entries has been moved
+    // bitwise out of the old buffers, so do not run destructors on them.
     free(dict->keys);
     free(dict->values);
     free(dict->states);
@@ -242,7 +246,8 @@ static void cy_set_reserve(cy_set_impl_t *set, int64_t needed)
     {
         return;
     }
-    // 第一步：与 dict 共用候选提交协议，失败时不发布部分迁移结果。
+    // Step 1: Share the candidate-commit protocol with dict so failures never publish
+    // partially migrated state.
     cy_set_impl_t candidate = *set;
     candidate.cap = cy_next_cap(set->cap);
     while (needed * 3 >= candidate.cap * 2)
@@ -266,7 +271,8 @@ static void cy_set_reserve(cy_set_impl_t *set, int64_t needed)
         }
     }
 
-    // 第二步：不调用用户析构，原子地提交重排后的存储所有权。
+    // Step 2: Commit ownership of the rehashed storage atomically without invoking user
+    // destructors.
     free(set->elems);
     free(set->states);
     set->elems = elems.release();
@@ -303,7 +309,8 @@ void *cy_dict_create_ex(
     dict->hash_fn = hash_fn;
     dict->eq_fn = eq_fn;
     dict->key_dtor_fn = key_dtor_fn;
-    // 活动异常清理只能调用不再继续清理兄弟项的析构变体；缺省时复用普通析构。
+    // Active-unwind cleanup must invoke the destructor variant that does not continue
+    // cleaning up sibling entries; fall back to the normal destructor when unspecified.
     dict->key_active_dtor_fn = key_active_dtor_fn ? key_active_dtor_fn : key_dtor_fn;
     cy_dict_reserve(dict, 1);
     return dict;
@@ -444,7 +451,8 @@ int64_t cy_dict_remove(void *ptr, const void *key)
     {
         return 0;
     }
-    // 析构可能抛异常；开始前撤销活跃项，后续 free 不再完整析构它。
+    // Destructor may throw; deactivate the entry first so a subsequent free will not
+    // destroy it again.
     dict->states[idx] = 2;
     dict->len -= 1;
     if (dict->key_dtor_fn)
@@ -589,7 +597,7 @@ int64_t cy_set_remove(void *ptr, const void *elem)
     {
         return 0;
     }
-    // 与 dict 相同，状态撤销必须先于可抛析构。
+    // Same as dict: state deactivation must precede the potentially throwing destructor.
     set->states[idx] = 2;
     set->len -= 1;
     if (set->elem_dtor_fn)
