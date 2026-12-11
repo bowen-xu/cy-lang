@@ -29,7 +29,7 @@ from typeflow.types import TypeKey, TypeKind
 
 
 class _ClassPatternsHost(Protocol):
-    """class pattern 与 typeof refinement 所需的最小宿主协作契约。"""
+    """Minimal host collaboration contract required for class pattern and typeof refinement."""
 
     infer_expr: Callable[[Expr, TypeEnv], AbstractValue]
     _field_access_with_value: Callable[..., AbstractValue]
@@ -72,7 +72,7 @@ class _ClassPatternsHost(Protocol):
 
 
 class ClassPatterns:
-    """处理 class pattern、typeof 和 type-object target refinement。"""
+    """Handle class pattern, typeof, and type-object target refinement."""
 
     def _refine_tuple_pattern_field_access_condition(
         self: _ClassPatternsHost,
@@ -82,15 +82,15 @@ class ClassPatterns:
     ) -> tuple[TypeEnv, TypeEnv] | None:
         infer_expr = self.infer_expr
         field_access_with_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._field_access_with_value  # pyright: ignore[reportPrivateUsage]
         )
         tuple_pattern_refined_type_sets = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._tuple_pattern_refined_type_sets  # pyright: ignore[reportPrivateUsage]
         )
         refine_field_access_env = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._refine_field_access_env  # pyright: ignore[reportPrivateUsage]
         )
         receiver = infer_expr(expr.receiver, env)
@@ -123,20 +123,20 @@ class ClassPatterns:
         env: TypeEnv,
     ) -> tuple[TypeEnv, TypeEnv] | None:
         index_refinement_receiver = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._index_refinement_receiver  # pyright: ignore[reportPrivateUsage]
         )
         infer_expr = self.infer_expr
         index_access_with_values = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._index_access_with_values  # pyright: ignore[reportPrivateUsage]
         )
         tuple_pattern_refined_type_sets = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._tuple_pattern_refined_type_sets  # pyright: ignore[reportPrivateUsage]
         )
         refine_static_index_access_env = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._refine_static_index_access_env  # pyright: ignore[reportPrivateUsage]
         )
         receiver_expr, receiver = index_refinement_receiver(expr.receiver, env)
@@ -177,11 +177,11 @@ class ClassPatterns:
         if subject.is_bottom:
             return TypeSet.bottom(), TypeSet.bottom()
         runtime_storage_candidate_members = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._runtime_storage_candidate_members  # pyright: ignore[reportPrivateUsage]
         )
         tuple_pattern_matching_type_set = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._tuple_pattern_matching_type_set  # pyright: ignore[reportPrivateUsage]
         )
         candidates = TypeSet.from_iterable(runtime_storage_candidate_members(subject))
@@ -194,23 +194,23 @@ class ClassPatterns:
         env: TypeEnv,
     ) -> tuple[TypeEnv, TypeEnv] | None:
         refine_class_pattern_deref_condition = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._refine_class_pattern_deref_condition  # pyright: ignore[reportPrivateUsage]
         )
         refine_class_pattern_field_access_condition = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._refine_class_pattern_field_access_condition  # pyright: ignore[reportPrivateUsage]
         )
         refine_class_pattern_index_access_condition = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._refine_class_pattern_index_access_condition  # pyright: ignore[reportPrivateUsage]
         )
         class_pattern_refined_type_sets = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._class_pattern_refined_type_sets  # pyright: ignore[reportPrivateUsage]
         )
         refine_binding = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._refine_binding  # pyright: ignore[reportPrivateUsage]
         )
         if isinstance(expr.subject, Deref):
@@ -245,15 +245,15 @@ class ClassPatterns:
     ) -> tuple[TypeEnv, TypeEnv] | None:
         infer_expr = self.infer_expr
         deref_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._deref_value  # pyright: ignore[reportPrivateUsage]
         )
         class_pattern_refined_type_sets = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._class_pattern_refined_type_sets  # pyright: ignore[reportPrivateUsage]
         )
         refine_deref_access_env = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._refine_deref_access_env  # pyright: ignore[reportPrivateUsage]
         )
         ref_value = infer_expr(expr.ref, env)
@@ -285,15 +285,15 @@ class ClassPatterns:
     ) -> tuple[TypeEnv, TypeEnv] | None:
         infer_expr = self.infer_expr
         field_access_with_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._field_access_with_value  # pyright: ignore[reportPrivateUsage]
         )
         class_pattern_refined_type_sets = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._class_pattern_refined_type_sets  # pyright: ignore[reportPrivateUsage]
         )
         refine_field_access_env = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._refine_field_access_env  # pyright: ignore[reportPrivateUsage]
         )
         receiver = infer_expr(expr.receiver, env)
@@ -324,20 +324,20 @@ class ClassPatterns:
         env: TypeEnv,
     ) -> tuple[TypeEnv, TypeEnv] | None:
         index_refinement_receiver = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._index_refinement_receiver  # pyright: ignore[reportPrivateUsage]
         )
         infer_expr = self.infer_expr
         index_access_with_values = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._index_access_with_values  # pyright: ignore[reportPrivateUsage]
         )
         class_pattern_refined_type_sets = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._class_pattern_refined_type_sets  # pyright: ignore[reportPrivateUsage]
         )
         refine_static_index_access_env = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._refine_static_index_access_env  # pyright: ignore[reportPrivateUsage]
         )
         receiver_expr, receiver = index_refinement_receiver(expr.receiver, env)
@@ -376,11 +376,11 @@ class ClassPatterns:
         if subject.is_bottom:
             return TypeSet.bottom(), TypeSet.bottom()
         runtime_storage_candidate_members = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._runtime_storage_candidate_members  # pyright: ignore[reportPrivateUsage]
         )
         class_pattern_matching_type_set = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._class_pattern_matching_type_set  # pyright: ignore[reportPrivateUsage]
         )
         candidates = TypeSet.from_iterable(runtime_storage_candidate_members(subject))
@@ -391,15 +391,15 @@ class ClassPatterns:
         self: _ClassPatternsHost, expr: BinOp, env: TypeEnv
     ) -> tuple[TypeEnv, TypeEnv] | None:
         type_reflection_subject_expr = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_reflection_subject_expr  # pyright: ignore[reportPrivateUsage]
         )
         type_object_target_type_set_if_known = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_object_target_type_set_if_known  # pyright: ignore[reportPrivateUsage]
         )
         refine_typeof_subject_condition = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._refine_typeof_subject_condition  # pyright: ignore[reportPrivateUsage]
         )
         subject: Expr | None = None
@@ -432,23 +432,23 @@ class ClassPatterns:
         exact_target_set: bool = False,
     ) -> tuple[TypeEnv, TypeEnv] | None:
         refine_typeof_deref_condition = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._refine_typeof_deref_condition  # pyright: ignore[reportPrivateUsage]
         )
         refine_typeof_field_access_condition = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._refine_typeof_field_access_condition  # pyright: ignore[reportPrivateUsage]
         )
         refine_typeof_index_access_condition = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._refine_typeof_index_access_condition  # pyright: ignore[reportPrivateUsage]
         )
         typeof_equality_refined_type_sets = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._typeof_equality_refined_type_sets  # pyright: ignore[reportPrivateUsage]
         )
         refine_binding = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._refine_binding  # pyright: ignore[reportPrivateUsage]
         )
         if isinstance(subject, Deref):
@@ -490,7 +490,7 @@ class ClassPatterns:
             return None
         equality_op = "==" if expr.op == "is" else "!="
         refine_typeof_equality_condition = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._refine_typeof_equality_condition  # pyright: ignore[reportPrivateUsage]
         )
         return refine_typeof_equality_condition(
@@ -522,20 +522,20 @@ class ClassPatterns:
         exact_target_set: bool = False,
     ) -> tuple[TypeEnv, TypeEnv] | None:
         index_refinement_receiver = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._index_refinement_receiver  # pyright: ignore[reportPrivateUsage]
         )
         infer_expr = self.infer_expr
         index_access_with_values = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._index_access_with_values  # pyright: ignore[reportPrivateUsage]
         )
         typeof_equality_refined_type_sets = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._typeof_equality_refined_type_sets  # pyright: ignore[reportPrivateUsage]
         )
         refine_static_index_access_env = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._refine_static_index_access_env  # pyright: ignore[reportPrivateUsage]
         )
         receiver_expr, receiver = index_refinement_receiver(expr.receiver, env)
@@ -577,15 +577,15 @@ class ClassPatterns:
     ) -> tuple[TypeEnv, TypeEnv] | None:
         infer_expr = self.infer_expr
         field_access_with_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._field_access_with_value  # pyright: ignore[reportPrivateUsage]
         )
         typeof_equality_refined_type_sets = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._typeof_equality_refined_type_sets  # pyright: ignore[reportPrivateUsage]
         )
         refine_field_access_env = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._refine_field_access_env  # pyright: ignore[reportPrivateUsage]
         )
         receiver = infer_expr(expr.receiver, env)
@@ -612,15 +612,15 @@ class ClassPatterns:
     ) -> tuple[TypeEnv, TypeEnv] | None:
         infer_expr = self.infer_expr
         deref_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._deref_value  # pyright: ignore[reportPrivateUsage]
         )
         typeof_equality_refined_type_sets = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._typeof_equality_refined_type_sets  # pyright: ignore[reportPrivateUsage]
         )
         refine_deref_access_env = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._refine_deref_access_env  # pyright: ignore[reportPrivateUsage]
         )
         ref_value = infer_expr(expr.ref, env)

@@ -16,7 +16,7 @@ __all__: list[str] = [
 
 
 class SummaryFieldIndexWritesHost(Protocol):
-    """summary 字段路径下 index 写入所需的最小宿主能力。"""
+    """Minimal host capabilities required for index writes along summary field paths."""
 
     max_variant_members: int
     infer_expr: Callable[..., AbstractValue]
@@ -43,22 +43,22 @@ def _apply_definite_field_index_writes(
     *,
     materialization_site: str | None,
 ) -> TypeEnv:
-    """应用参数字段路径下的 definite index 写入。"""
-    # 跨模块 contract
+    """Apply definite index writes along parameter field paths."""
+    # Cross-module contract
     lookup_value_field_path = host._lookup_value_field_path  # pyright: ignore[reportPrivateUsage]
-    # 跨模块 contract
+    # Cross-module contract
     field_path_expr = host._field_path_expr  # pyright: ignore[reportPrivateUsage]
-    # 跨模块 contract
+    # Cross-module contract
     materialize_summary_return = host._materialize_summary_return  # pyright: ignore[reportPrivateUsage]
-    # 跨模块 contract
+    # Cross-module contract
     summary_effect_index_value = host._summary_effect_index_value  # pyright: ignore[reportPrivateUsage]
-    # 跨模块 contract
+    # Cross-module contract
     summary_effect_index_is_unknown = host._summary_effect_index_is_unknown  # pyright: ignore[reportPrivateUsage]
-    # 跨模块 contract
+    # Cross-module contract
     maybe_update_unknown_index_static_facts = (
-        host._maybe_update_unknown_index_static_facts  # pyright: ignore[reportPrivateUsage]  # 跨模块 contract
+        host._maybe_update_unknown_index_static_facts  # pyright: ignore[reportPrivateUsage]  # Cross-module contract
     )
-    # 跨模块 contract
+    # Cross-module contract
     update_static_index_fact = host._update_static_index_fact  # pyright: ignore[reportPrivateUsage]
     for (
         index,
@@ -110,24 +110,24 @@ def _apply_maybe_field_index_writes(
     *,
     materialization_site: str | None,
 ) -> TypeEnv:
-    """应用参数字段路径下的 maybe index 写入。"""
-    # 跨模块 contract
+    """Apply maybe index writes along parameter field paths."""
+    # Cross-module contract
     lookup_value_field_path = host._lookup_value_field_path  # pyright: ignore[reportPrivateUsage]
-    # 跨模块 contract
+    # Cross-module contract
     field_path_expr = host._field_path_expr  # pyright: ignore[reportPrivateUsage]
-    # 跨模块 contract
+    # Cross-module contract
     materialize_summary_return = host._materialize_summary_return  # pyright: ignore[reportPrivateUsage]
-    # 跨模块 contract
+    # Cross-module contract
     summary_effect_index_value = host._summary_effect_index_value  # pyright: ignore[reportPrivateUsage]
-    # 跨模块 contract
+    # Cross-module contract
     summary_effect_index_is_unknown = host._summary_effect_index_is_unknown  # pyright: ignore[reportPrivateUsage]
-    # 跨模块 contract
+    # Cross-module contract
     maybe_update_unknown_index_static_facts = (
-        host._maybe_update_unknown_index_static_facts  # pyright: ignore[reportPrivateUsage]  # 跨模块
+        host._maybe_update_unknown_index_static_facts  # pyright: ignore[reportPrivateUsage]  # Cross-module
     )
-    # 跨模块 contract
+    # Cross-module contract
     existing_static_index_fact = host._existing_static_index_fact  # pyright: ignore[reportPrivateUsage]
-    # 跨模块 contract
+    # Cross-module contract
     update_static_index_fact = host._update_static_index_fact  # pyright: ignore[reportPrivateUsage]
     for (
         index,
@@ -180,7 +180,7 @@ def apply_summary_field_index_writes(
     *,
     materialization_site: str | None,
 ) -> TypeEnv:
-    """物化参数字段路径下的 index 必写与可能写。"""
+    """Materialize definite and maybe index writes along parameter field paths."""
 
     current = env
     current = _apply_definite_field_index_writes(

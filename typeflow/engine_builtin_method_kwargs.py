@@ -23,7 +23,7 @@ from typeflow.types import (
 
 
 class _BuiltinMethodKwargsHost(Protocol):
-    """builtin method keyword normalization 所需的最小宿主协作契约。"""
+    """Minimal host collaboration contract required for builtin method keyword normalization."""
 
     def _dict_type_object_has_builtin_method(
         self, target: TypeKey, name: str
@@ -65,7 +65,7 @@ class _BuiltinMethodKwargsHost(Protocol):
 
 
 class BuiltinMethodKwargs:
-    """规范化 builtin method 的 keyword signature 与表达式参数。"""
+    """Normalize the keyword signature and expression arguments of a builtin method."""
 
     def _builtin_method_keyword_signature_for_type(
         self: _BuiltinMethodKwargsHost, typ: TypeKey, name: str
@@ -80,23 +80,23 @@ class BuiltinMethodKwargs:
         kwargs: tuple[tuple[str, AbstractValue], ...],
     ) -> list[AbstractValue] | None:
         receiver_has_only_dict_types = (
-            # 私有 receiver 协作者通过 Protocol 暴露。
+            # Private receiver collaborator exposed via Protocol.
             self._receiver_has_only_dict_types  # pyright: ignore[reportPrivateUsage]
         )
         receiver_has_only_list_types = (
-            # 私有 receiver 协作者通过 Protocol 暴露。
+            # Private receiver collaborator exposed via Protocol.
             self._receiver_has_only_list_types  # pyright: ignore[reportPrivateUsage]
         )
         normalize_dict_update_method_kwargs = (
-            # 私有 kwargs 协作者通过 Protocol 暴露。
+            # Private kwargs collaborator exposed via Protocol.
             self._normalize_dict_update_method_kwargs  # pyright: ignore[reportPrivateUsage]
         )
         normalize_list_sort_method_kwargs = (
-            # 私有 kwargs 协作者通过 Protocol 暴露。
+            # Private kwargs collaborator exposed via Protocol.
             self._normalize_list_sort_method_kwargs  # pyright: ignore[reportPrivateUsage]
         )
         builtin_method_keyword_signature = (
-            # 私有签名协作者通过 Protocol 暴露。
+            # Private signature collaborator exposed via Protocol.
             self._builtin_method_keyword_signature  # pyright: ignore[reportPrivateUsage]
         )
         if not kwargs:
@@ -152,23 +152,23 @@ class BuiltinMethodKwargs:
         kwargs: tuple[tuple[str, Expr], ...],
     ) -> list[Expr] | None:
         receiver_has_only_dict_types = (
-            # 私有 receiver 协作者通过 Protocol 暴露。
+            # Private receiver collaborator exposed via Protocol.
             self._receiver_has_only_dict_types  # pyright: ignore[reportPrivateUsage]
         )
         receiver_has_only_list_types = (
-            # 私有 receiver 协作者通过 Protocol 暴露。
+            # Private receiver collaborator exposed via Protocol.
             self._receiver_has_only_list_types  # pyright: ignore[reportPrivateUsage]
         )
         normalize_dict_update_method_expr_kwargs = (
-            # 私有 kwargs 协作者通过 Protocol 暴露。
+            # Private kwargs collaborator exposed via Protocol.
             self._normalize_dict_update_method_expr_kwargs  # pyright: ignore[reportPrivateUsage]
         )
         normalize_list_sort_method_expr_kwargs = (
-            # 私有 kwargs 协作者通过 Protocol 暴露。
+            # Private kwargs collaborator exposed via Protocol.
             self._normalize_list_sort_method_expr_kwargs  # pyright: ignore[reportPrivateUsage]
         )
         builtin_method_keyword_signature = (
-            # 私有签名协作者通过 Protocol 暴露。
+            # Private signature collaborator exposed via Protocol.
             self._builtin_method_keyword_signature  # pyright: ignore[reportPrivateUsage]
         )
         if not kwargs:

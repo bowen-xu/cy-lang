@@ -22,7 +22,7 @@ from typeflow.types import TypeKind
 
 
 class _StringMethodsHost(Protocol):
-    """string method/static result analysis 所需的最小宿主协作契约。"""
+    """Minimal host collaboration contract required for string method/static result analysis."""
 
     def _check_int_index(self, index: AbstractValue, context: str) -> None: ...
 
@@ -144,7 +144,7 @@ class _StringMethodsHost(Protocol):
 
 
 class StringMethods:
-    """推导字符串方法、索引、切片和搜索的静态结果。"""
+    """Infer static results for string methods, indexing, slicing, and searching."""
 
     def _infer_str_method(
         self: _StringMethodsHost,
@@ -154,23 +154,23 @@ class StringMethods:
         call_expr: MethodCall | None,
     ) -> AbstractValue:
         infer_str_scalar_method = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_str_scalar_method  # pyright: ignore[reportPrivateUsage]
         )
         infer_str_search_method = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_str_search_method  # pyright: ignore[reportPrivateUsage]
         )
         infer_str_transform_method = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_str_transform_method  # pyright: ignore[reportPrivateUsage]
         )
         infer_str_trim_method = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_str_trim_method  # pyright: ignore[reportPrivateUsage]
         )
         infer_str_collection_method = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_str_collection_method  # pyright: ignore[reportPrivateUsage]
         )
         scalar_result = infer_str_scalar_method(name, receiver, args)
@@ -208,13 +208,13 @@ class StringMethods:
         receiver: AbstractValue,
         args: list[AbstractValue],
     ) -> AbstractValue | None:
-        """推导字符串替换、大小写、对齐和制表符转换方法。"""
+        """Infer string replacement, case conversion, alignment, and tab expansion methods."""
         check_str_argument = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._check_str_argument  # pyright: ignore[reportPrivateUsage]
         )
         check_int_index = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._check_int_index  # pyright: ignore[reportPrivateUsage]
         )
         if name == "replace":
@@ -320,9 +320,9 @@ class StringMethods:
         receiver: AbstractValue,
         args: list[AbstractValue],
     ) -> AbstractValue | None:
-        """推导字符串 trim 与 prefix/suffix removal 方法。"""
+        """Infer string trim and prefix/suffix removal methods."""
         check_str_argument = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._check_str_argument  # pyright: ignore[reportPrivateUsage]
         )
         if name in {"strip", "lstrip", "rstrip"}:
@@ -371,24 +371,24 @@ class StringMethods:
         args: list[AbstractValue],
         call_expr: MethodCall | None,
     ) -> AbstractValue | None:
-        """推导字符串 split、partition 与 join 的集合结果。"""
+        """Infer collection results for string split, partition, and join."""
         if name in {"split", "rsplit"}:
-            # 跨 host
+            # Cross-host
             return self._infer_str_split_method(  # pyright: ignore[reportPrivateUsage]
                 name, receiver, args, call_expr
             )
         if name == "splitlines":
-            # 跨
+            # Cross
             return self._infer_str_splitlines_method(  # pyright: ignore[reportPrivateUsage]
                 receiver, args, call_expr
             )
         if name in {"partition", "rpartition"}:
-            # 跨 host
+            # Cross-host
             return self._infer_str_partition_method(  # pyright: ignore[reportPrivateUsage]
                 name, receiver, args
             )
         if name == "join":
-            # 跨 host
+            # Cross-host
             return self._infer_str_join_method(  # pyright: ignore[reportPrivateUsage]
                 receiver, args
             )
@@ -401,22 +401,22 @@ class StringMethods:
         args: list[AbstractValue],
         call_expr: MethodCall | None,
     ) -> AbstractValue:
-        """推导 split/rsplit，并保留可用的静态元素值。"""
+        """Infer split/rsplit while preserving available static element values."""
 
         check_str_argument = (
-            # 跨 host
+            # Cross-host
             self._check_str_argument  # pyright: ignore[reportPrivateUsage]
         )
         check_non_empty = (
-            # 跨
+            # Cross
             self._check_non_empty_static_str_argument  # pyright: ignore[reportPrivateUsage]
         )
         check_int_index = (
-            # 跨 host
+            # Cross-host
             self._check_int_index  # pyright: ignore[reportPrivateUsage]
         )
         container_site_id = (
-            # 跨 host
+            # Cross-host
             self._container_site_id  # pyright: ignore[reportPrivateUsage]
         )
         if len(args) > 2:
@@ -478,18 +478,18 @@ class StringMethods:
         args: list[AbstractValue],
         call_expr: MethodCall | None,
     ) -> AbstractValue:
-        """推导 splitlines，并登记 list allocation site。"""
+        """Infer splitlines and register the list allocation site."""
 
         check_bool_like = (
-            # 跨 host
+            # Cross-host
             self._check_bool_like  # pyright: ignore[reportPrivateUsage]
         )
         static_result = (
-            # 跨 host
+            # Cross-host
             self._static_str_splitlines_result  # pyright: ignore[reportPrivateUsage]
         )
         container_site_id = (
-            # 跨 host
+            # Cross-host
             self._container_site_id  # pyright: ignore[reportPrivateUsage]
         )
         if len(args) > 1:
@@ -512,14 +512,14 @@ class StringMethods:
         receiver: AbstractValue,
         args: list[AbstractValue],
     ) -> AbstractValue:
-        """推导 partition/rpartition 的三元组结果。"""
+        """Infer 3-tuple results for partition/rpartition."""
 
         check_str_argument = (
-            # 跨 host
+            # Cross-host
             self._check_str_argument  # pyright: ignore[reportPrivateUsage]
         )
         check_non_empty = (
-            # 跨宿主
+            # Cross-host
             self._check_non_empty_static_str_argument  # pyright: ignore[reportPrivateUsage]
         )
         if len(args) != 1:
@@ -555,18 +555,18 @@ class StringMethods:
         receiver: AbstractValue,
         args: list[AbstractValue],
     ) -> AbstractValue:
-        """推导 join 的元素约束和静态字符串结果。"""
+        """Infer element constraints and static string results for join."""
 
         iter_element = (
-            # 跨 host
+            # Cross-host
             self._iter_element_value_from_storage  # pyright: ignore[reportPrivateUsage]
         )
         type_set_assignable_to = (
-            # 跨 host
+            # Cross-host
             self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage]
         )
         static_join = (
-            # 跨 host
+            # Cross-host
             self._static_str_join_result  # pyright: ignore[reportPrivateUsage]
         )
         if len(args) != 1:
@@ -589,7 +589,7 @@ class StringMethods:
         receiver: AbstractValue,
         args: list[AbstractValue],
     ) -> object:
-        """计算 splitlines 的静态元素序列；未知时返回 UNKNOWN_CONST。"""
+        """Compute the static element sequence for splitlines; return UNKNOWN_CONST when unknown."""
         if not isinstance(receiver.const_value, str) or (
             args and not isinstance(args[0].const_value, bool)
         ):
@@ -611,25 +611,25 @@ class StringMethods:
         receiver: AbstractValue,
         args: list[AbstractValue],
     ) -> AbstractValue | None:
-        """推导字符串的标量、字节和码点查询方法。"""
+        """Infer scalar, byte, and code-point query methods on strings."""
         check_int_index = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._check_int_index  # pyright: ignore[reportPrivateUsage]
         )
         static_str_byte_at = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_str_byte_at  # pyright: ignore[reportPrivateUsage]
         )
         static_str_byte_slice = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_str_byte_slice  # pyright: ignore[reportPrivateUsage]
         )
         static_str_codepoint_at = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_str_codepoint_at  # pyright: ignore[reportPrivateUsage]
         )
         static_ascii_grapheme_len = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_ascii_grapheme_len  # pyright: ignore[reportPrivateUsage]
         )
         if name == "__str__":
@@ -704,17 +704,17 @@ class StringMethods:
         receiver: AbstractValue,
         args: list[AbstractValue],
     ) -> AbstractValue | None:
-        """推导 starts/ends/find/index/count 搜索方法及其静态结果。"""
+        """Infer starts/ends/find/index/count search methods and their static results."""
         check_str_argument = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._check_str_argument  # pyright: ignore[reportPrivateUsage]
         )
         check_optional_str_bounds = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._check_optional_str_bounds  # pyright: ignore[reportPrivateUsage]
         )
         static_str_bounds = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_str_bounds  # pyright: ignore[reportPrivateUsage]
         )
         if name not in {
@@ -867,11 +867,11 @@ class StringMethods:
         if not isinstance(receiver.const_value, str):
             return None
         static_iterable_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_iterable_entries  # pyright: ignore[reportPrivateUsage]
         )
         static_iterable_len = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_iterable_len  # pyright: ignore[reportPrivateUsage]
         )
         entries = static_iterable_entries(iterable)
@@ -891,7 +891,7 @@ class StringMethods:
         self: _StringMethodsHost, value: AbstractValue, context: str
     ) -> None:
         type_set_assignable_to = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage]
         )
         if not type_set_assignable_to(value.type_set, "str"):
@@ -909,7 +909,7 @@ class StringMethods:
         self: _StringMethodsHost, args: Sequence[AbstractValue], context: str
     ) -> None:
         check_int_index = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._check_int_index  # pyright: ignore[reportPrivateUsage]
         )
         for index, arg in enumerate(args):

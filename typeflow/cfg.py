@@ -1,4 +1,4 @@
-"""TypeFlow CFG 公共兼容入口。"""
+"""Public compatibility entry point for TypeFlow CFG."""
 
 from typeflow.cfg_builder import CFGBuilder
 from typeflow.cfg_models import (

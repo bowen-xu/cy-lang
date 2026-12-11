@@ -27,7 +27,7 @@ from typeflow.types import TypeKey
 
 
 class _DeclaredEffectsHost(Protocol):
-    """声明 effect metadata 读取所需的最小宿主协作契约。"""
+    """Declare the minimal host collaboration contract required to read effect metadata."""
 
     def _resolve_annotation(self, annotation: str | None) -> str | None: ...
 
@@ -63,17 +63,17 @@ class _DeclaredEffectsHost(Protocol):
 
 
 class DeclaredEffects:
-    """读取函数声明的 field/index/return/global effect metadata。"""
+    """Read the field/index/return/global effect metadata declared on a function."""
 
     def _external_function_return(
         self: _DeclaredEffectsHost, function: FunctionDef
     ) -> AbstractValue:
         resolve_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._resolve_annotation  # pyright: ignore[reportPrivateUsage]
         )
         annotation_members = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._annotation_members  # pyright: ignore[reportPrivateUsage]
         )
         return_annotation = resolve_annotation(function.return_annotation)
@@ -102,11 +102,11 @@ class DeclaredEffects:
         writes: dict[tuple[int, str], str],
     ) -> dict[tuple[int, str], AbstractValue]:
         annotation_members = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._annotation_members  # pyright: ignore[reportPrivateUsage]
         )
         resolve_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._resolve_annotation  # pyright: ignore[reportPrivateUsage]
         )
         return {
@@ -123,11 +123,11 @@ class DeclaredEffects:
         writes: dict[tuple[int, object], str],
     ) -> dict[tuple[int, object], AbstractValue]:
         annotation_members = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._annotation_members  # pyright: ignore[reportPrivateUsage]
         )
         resolve_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._resolve_annotation  # pyright: ignore[reportPrivateUsage]
         )
         return {
@@ -144,11 +144,11 @@ class DeclaredEffects:
         writes: dict[tuple[int, tuple[str, ...], object], str],
     ) -> dict[tuple[int, tuple[str, ...], object], AbstractValue]:
         annotation_members = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._annotation_members  # pyright: ignore[reportPrivateUsage]
         )
         resolve_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._resolve_annotation  # pyright: ignore[reportPrivateUsage]
         )
         return {
@@ -165,11 +165,11 @@ class DeclaredEffects:
         writes: dict[tuple[int, object, tuple[str, ...]], str],
     ) -> dict[tuple[int, object, tuple[str, ...]], AbstractValue]:
         annotation_members = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._annotation_members  # pyright: ignore[reportPrivateUsage]
         )
         resolve_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._resolve_annotation  # pyright: ignore[reportPrivateUsage]
         )
         return {
@@ -186,11 +186,11 @@ class DeclaredEffects:
         writes: dict[tuple[int, tuple[str, ...], object, tuple[str, ...]], str],
     ) -> dict[tuple[int, tuple[str, ...], object, tuple[str, ...]], AbstractValue]:
         annotation_members = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._annotation_members  # pyright: ignore[reportPrivateUsage]
         )
         resolve_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._resolve_annotation  # pyright: ignore[reportPrivateUsage]
         )
         return {
@@ -212,11 +212,11 @@ class DeclaredEffects:
         root_annotation: str | None = None,
     ) -> dict[tuple[str, str], AbstractValue]:
         collect_writes = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._collect_declared_return_field_writes  # pyright: ignore[reportPrivateUsage]
         )
         resolve_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._resolve_annotation  # pyright: ignore[reportPrivateUsage]
         )
         result: dict[tuple[str, str], AbstractValue] = {}
@@ -238,19 +238,19 @@ class DeclaredEffects:
         result: dict[tuple[str, str], AbstractValue],
     ) -> None:
         field_storage = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._declared_field_storage_type  # pyright: ignore[reportPrivateUsage]
         )
         annotation_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._declared_annotation_value  # pyright: ignore[reportPrivateUsage]
         )
         collect_writes = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._collect_declared_return_field_writes  # pyright: ignore[reportPrivateUsage]
         )
         field_spec = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._declared_return_field_spec  # pyright: ignore[reportPrivateUsage]
         )
         for raw_field_name, spec in writes.items():
@@ -311,11 +311,11 @@ class DeclaredEffects:
         if owner_annotation is None:
             return "unknown"
         annotation_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._declared_annotation_value  # pyright: ignore[reportPrivateUsage]
         )
         field_storage = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._field_storage_type  # pyright: ignore[reportPrivateUsage]
         )
         owner_value = annotation_value(
@@ -335,11 +335,11 @@ class DeclaredEffects:
         object_ids: Iterable[str] = (),
     ) -> AbstractValue:
         resolve_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._resolve_annotation  # pyright: ignore[reportPrivateUsage]
         )
         annotation_members = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._annotation_members  # pyright: ignore[reportPrivateUsage]
         )
         resolved = resolve_annotation(annotation) if annotation is not None else None
@@ -361,11 +361,11 @@ class DeclaredEffects:
         self: _DeclaredEffectsHost, writes: dict[str, str]
     ) -> dict[str, BindingFact]:
         resolve_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._resolve_annotation  # pyright: ignore[reportPrivateUsage]
         )
         annotation_members = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._annotation_members  # pyright: ignore[reportPrivateUsage]
         )
         return {
@@ -410,7 +410,7 @@ class DeclaredEffects:
         if stmt.value is None:
             return None
         field_access_path = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._field_access_path  # pyright: ignore[reportPrivateUsage]
         )
         root, path = field_access_path(stmt.value)
@@ -464,7 +464,7 @@ class DeclaredEffects:
         if not isinstance(access.receiver, Name) or not isinstance(access.index, Name):
             return None
         function_param_index = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._function_param_index  # pyright: ignore[reportPrivateUsage]
         )
         receiver_index = function_param_index(function, access.receiver.name)
@@ -486,7 +486,7 @@ class DeclaredEffects:
         if not isinstance(access.index, Literal):
             return None
         field_access_path = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._field_access_path  # pyright: ignore[reportPrivateUsage]
         )
         root, path = field_access_path(access.receiver)
@@ -510,11 +510,11 @@ class DeclaredEffects:
         if not isinstance(access.index, Name):
             return None
         field_access_path = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._field_access_path  # pyright: ignore[reportPrivateUsage]
         )
         function_param_index = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._function_param_index  # pyright: ignore[reportPrivateUsage]
         )
         root, path = field_access_path(access.receiver)
@@ -536,11 +536,11 @@ class DeclaredEffects:
         if not isinstance(stmt, Return):
             return None
         field_index_param_path = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._field_index_param_field_access_path  # pyright: ignore[reportPrivateUsage]
         )
         function_param_index = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._function_param_index  # pyright: ignore[reportPrivateUsage]
         )
         root, container_path, index_param_name, field_path = field_index_param_path(
@@ -569,7 +569,7 @@ class DeclaredEffects:
         if not isinstance(stmt, Return):
             return None
         field_index_path = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._field_index_field_access_path  # pyright: ignore[reportPrivateUsage]
         )
         root, container_path, index_value, field_path = field_index_path(stmt.value)

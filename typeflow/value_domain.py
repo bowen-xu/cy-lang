@@ -1,4 +1,4 @@
-"""TypeFlow 值域元数据的兼容转口。"""
+"""Compatibility re-export for TypeFlow value domain metadata."""
 
 from __future__ import annotations
 

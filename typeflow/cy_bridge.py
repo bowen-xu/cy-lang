@@ -73,7 +73,7 @@ _PRIVATE_FRAGMENT_FUNCTIONS = (
 )
 _PATCH_POINTS = (semantic_hir_typeflow_incremental_session,)
 
-# 保持公开函数的模块身份，兼容基于限定名的诊断与序列化。
+# Preserve public function module identity for qualified-name diagnostics and serialization.
 for _function_name in [
     "normalize_cy_typeflow_return_gate_mode",
     "audit_cy_semantic_hir_returns",

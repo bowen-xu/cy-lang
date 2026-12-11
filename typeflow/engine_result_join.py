@@ -1,4 +1,4 @@
-"""合并 TypeFlow 控制流结果中的返回点与逃逸点。"""
+"""Merge return sites and escape sites in TypeFlow control-flow results."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ def join_return_site_values(
     *,
     max_members: int,
 ) -> dict[int, AbstractValue]:
-    """按控制流位置合并返回值。"""
+    """Merge return values by control-flow location."""
 
     result = dict(left)
     for key, value in right.items():
@@ -34,7 +34,7 @@ def join_return_site_envs(
     *,
     max_members: int,
 ) -> dict[int, TypeEnv]:
-    """按控制流位置合并返回环境。"""
+    """Merge return environments by control-flow location."""
 
     result = dict(left)
     for key, env in right.items():
@@ -51,7 +51,7 @@ def join_escape_site_contexts(
     *,
     max_members: int,
 ) -> dict[int, tuple[str, AbstractValue, TypeEnv]]:
-    """按控制流位置合并逃逸值及其环境。"""
+    """Merge escaped values and their environments by control-flow location."""
 
     result = dict(left)
     for key, (subject, value, env) in right.items():

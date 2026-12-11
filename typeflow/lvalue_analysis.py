@@ -1,4 +1,4 @@
-"""提供 TypeFlow 左值表达式与目标编码的无状态查询。"""
+"""Provide stateless queries on TypeFlow lvalue expressions and target encodings."""
 
 from __future__ import annotations
 
@@ -14,13 +14,13 @@ __all__: list[str] = [
 
 
 def is_potential_lvalue_expression(expr: Expr) -> bool:
-    """判断表达式形状是否可能表示可寻址左值。"""
+    """Return whether an expression shape can represent an addressable lvalue."""
 
     return lvalue_expression_root_name(expr) is not None
 
 
 def lvalue_expression_root_name(expr: Expr) -> str | None:
-    """返回名称、字段或索引左值的根名称。"""
+    """Return the root name of a name, field, or index lvalue."""
 
     if isinstance(expr, Name):
         return expr.name
@@ -30,7 +30,7 @@ def lvalue_expression_root_name(expr: Expr) -> str | None:
 
 
 def lvalue_owner_expression_from_target(owner: object) -> Expr | None:
-    """从 TypeFlow 左值目标编码恢复稳定 owner 表达式。"""
+    """Recover a stable owner expression from a TypeFlow lvalue target encoding."""
 
     if isinstance(owner, str):
         return Name(owner)

@@ -1,4 +1,4 @@
-"""TypeFlow 抽象运行时值领域对象。"""
+"""TypeFlow abstract runtime value domain object."""
 
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ __all__: list[str] = ["AbstractValue"]
 
 @dataclass(frozen=True)
 class AbstractValue:
-    """保存 TypeFlow 跟踪的抽象运行时值及其所有权事实。"""
+    """Stores the abstract runtime value and ownership facts tracked by TypeFlow."""
 
     type_set: TypeSet
     storage_type: str | None = None
@@ -47,7 +47,7 @@ class AbstractValue:
 
     @classmethod
     def bottom(cls) -> AbstractValue:
-        """创建表示不可达值的 bottom abstract value。"""
+        """Create a bottom abstract value representing an unreachable value."""
 
         return cls(TypeSet.bottom(), certainty=TypeCertainty.UNKNOWN)
 
@@ -58,7 +58,7 @@ class AbstractValue:
         origin: str | Origin | None = None,
         bound: TypeKey | str | None = None,
     ) -> AbstractValue:
-        """创建带可选上界和来源说明的未知值。"""
+        """Create an unknown value with an optional upper bound and origin note."""
 
         return cls(
             TypeSet.top(bound),
@@ -85,7 +85,7 @@ class AbstractValue:
         const_value: object = UNKNOWN_CONST,
         origin: str | Origin | None = None,
     ) -> AbstractValue:
-        """根据类型键构造精确的 abstract value。"""
+        """Construct an exact abstract value from a type key."""
 
         type_key = parse_type(typ)
         return cls(
@@ -123,7 +123,7 @@ class AbstractValue:
         lazy_iterator_effects: Iterable[LazyIteratorEffect] = (),
         origin: str | Origin | None = None,
     ) -> AbstractValue:
-        """根据类型集合构造并保留 ownership/ref 元数据的值。"""
+        """Construct a value from a type set while preserving ownership/ref metadata."""
 
         normalized_storage = (
             normalize_storage_type(storage_type)
@@ -158,7 +158,7 @@ class AbstractValue:
     def join(
         self, other: AbstractValue, *, max_members: int | None = None
     ) -> AbstractValue:
-        """合并两个值的类型、所有权、引用和常量事实。"""
+        """Merge type, ownership, reference, and constant facts from two values."""
 
         if self.type_set.is_bottom:
             return other
@@ -241,7 +241,7 @@ class AbstractValue:
     def with_type_set(
         self, type_set: TypeSet, *, origin: str | Origin | None = None
     ) -> AbstractValue:
-        """以新类型集合复制当前值并更新相关派生事实。"""
+        """Clone the current value with a new type set and update derived facts."""
 
         if type_set.is_bottom:
             return AbstractValue.bottom()

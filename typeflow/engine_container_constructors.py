@@ -29,7 +29,7 @@ from typeflow.types import (
 
 
 class _ContainerConstructorsHost(Protocol):
-    """容器构造器推导所需的最小宿主协作契约。"""
+    """Minimal host collaboration contract required for container constructor inference."""
 
     max_variant_members: int
     max_static_iter_entries: int
@@ -86,18 +86,18 @@ def _infer_tuple_constructor(
     host: _ContainerConstructorsHost,
     args: list[AbstractValue],
 ) -> AbstractValue:
-    """推导 tuple 构造器，并要求 source 具有静态长度。"""
+    """Infer tuple constructor, requiring source to have a static length."""
 
     tuple_literal_from_values = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._tuple_literal_from_values  # pyright: ignore[reportPrivateUsage]
     )
     static_iterable_entries = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._static_iterable_entries  # pyright: ignore[reportPrivateUsage]
     )
     dynamic_tuple_entries_from_sized_iterable = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._dynamic_tuple_entries_from_sized_iterable  # pyright: ignore[reportPrivateUsage]
     )
 
@@ -123,24 +123,24 @@ def _materialize_dynamic_list_constructor(
 ) -> AbstractValue | None:
     """Materialize dynamic list entries or a statically known prefix."""
 
-    # 跨职责 host contract。
+    # Cross-responsibility host contract.
     dynamic_entries = host._dynamic_entries_from_sized_iterable(  # pyright: ignore[reportPrivateUsage]
         source, "list constructor"
     )
     if dynamic_entries is not None:
         return replace(
             result,
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             local_ref_targets=host._values_local_ref_targets(  # pyright: ignore[reportPrivateUsage]
                 dynamic_entries
             ),
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             contained_object_ids=host._values_contained_object_ids(  # pyright: ignore[reportPrivateUsage]
                 dynamic_entries
             ),
             const_value=dynamic_entries,
         )
-    # 跨职责 host contract。
+    # Cross-responsibility host contract.
     prefix = host._static_iterable_prefix_entries(  # pyright: ignore[reportPrivateUsage]
         source
     )
@@ -149,12 +149,12 @@ def _materialize_dynamic_list_constructor(
     return replace(
         result,
         local_ref_targets=source.local_ref_targets
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         | host._values_local_ref_targets(prefix),  # pyright: ignore[reportPrivateUsage]
         contained_object_ids=source.contained_object_ids
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         | host._values_contained_object_ids(prefix),  # pyright: ignore[reportPrivateUsage]
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         const_value=host._list_prefix_const_preserving_tail(  # pyright: ignore[reportPrivateUsage]
             source, prefix
         ),
@@ -168,7 +168,7 @@ def _materialize_dynamic_set_constructor(
 ) -> AbstractValue | None:
     """Materialize dynamic set entries or a statically known prefix."""
 
-    # 跨职责 host contract。
+    # Cross-responsibility host contract.
     dynamic_entries = host._dynamic_entries_from_sized_iterable(  # pyright: ignore[reportPrivateUsage]
         source, "set constructor"
     )
@@ -176,7 +176,7 @@ def _materialize_dynamic_set_constructor(
         set_entries = join_static_set_entries(
             (),
             tuple(
-                # 跨职责 host contract。
+                # Cross-responsibility host contract.
                 host._static_set_maybe_present_entry(item)  # pyright: ignore[reportPrivateUsage]
                 if item.const_value is UNKNOWN_CONST
                 else item
@@ -186,14 +186,14 @@ def _materialize_dynamic_set_constructor(
         return replace(
             result,
             local_ref_targets=source.local_ref_targets
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             | host._values_local_ref_targets(set_entries),  # pyright: ignore[reportPrivateUsage]
             contained_object_ids=source.contained_object_ids
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             | host._values_contained_object_ids(set_entries),  # pyright: ignore[reportPrivateUsage]
             const_value=set_entries,
         )
-    # 跨职责 host contract。
+    # Cross-responsibility host contract.
     prefix = host._static_set_prefix_update_entries(  # pyright: ignore[reportPrivateUsage]
         (), source
     )
@@ -202,10 +202,10 @@ def _materialize_dynamic_set_constructor(
     return replace(
         result,
         local_ref_targets=source.local_ref_targets
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         | host._values_local_ref_targets(prefix),  # pyright: ignore[reportPrivateUsage]
         contained_object_ids=source.contained_object_ids
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         | host._values_contained_object_ids(prefix),  # pyright: ignore[reportPrivateUsage]
         const_value=prefix,
     )
@@ -217,26 +217,26 @@ def _infer_list_or_set_constructor(
     args: list[AbstractValue],
     call_site: str | None,
 ) -> AbstractValue:
-    """推导 list/set 构造器及其静态 entry/ownership facts。"""
+    """Infer list/set constructor and its static entry/ownership facts."""
 
     iter_element_type_set = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._iter_element_type_set  # pyright: ignore[reportPrivateUsage]
     )
     container_constructor_element_storage = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._container_constructor_element_storage  # pyright: ignore[reportPrivateUsage]
     )
     check_hashable_type_set = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._check_hashable_type_set  # pyright: ignore[reportPrivateUsage]
     )
     iter_element_contained_object_ids = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._iter_element_contained_object_ids  # pyright: ignore[reportPrivateUsage]
     )
     static_iterable_entries = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._static_iterable_entries  # pyright: ignore[reportPrivateUsage]
     )
 
@@ -280,9 +280,9 @@ def _infer_list_or_set_constructor(
         entries = join_static_set_entries((), entries)
     return replace(
         result,
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         local_ref_targets=host._values_local_ref_targets(entries),  # pyright: ignore[reportPrivateUsage]
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         contained_object_ids=host._values_contained_object_ids(entries),  # pyright: ignore[reportPrivateUsage]
         const_value=entries,
     )
@@ -290,7 +290,7 @@ def _infer_list_or_set_constructor(
 
 @dataclass
 class _MultiSourceDictState:
-    """多 source dict 构造器的类型、ownership 与静态 entry 状态。"""
+    """Type, ownership, and static entry state for multi-source dict constructors."""
 
     key_set: TypeSet
     value_set: TypeSet
@@ -305,42 +305,42 @@ def _merge_multi_source_dict_source(
     state: _MultiSourceDictState,
     source: AbstractValue,
 ) -> None:
-    """合并一个 dict source 的类型、ownership 与静态更新。"""
+    """Merge the type, ownership, and static updates of a dict source."""
 
     dict_update_source_key_value_types = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._dict_update_source_key_value_types  # pyright: ignore[reportPrivateUsage]
     )
     check_hashable_type = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._check_hashable_type  # pyright: ignore[reportPrivateUsage]
     )
     static_dict_entries = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._static_dict_entries  # pyright: ignore[reportPrivateUsage]
     )
     static_dict_constructor_entries = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._static_dict_constructor_entries  # pyright: ignore[reportPrivateUsage]
     )
     static_dict_prefix_update_entries = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._static_dict_prefix_update_entries  # pyright: ignore[reportPrivateUsage]
     )
     static_dict_dynamic_update_entry = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._static_dict_dynamic_update_entry  # pyright: ignore[reportPrivateUsage]
     )
     values_local_ref_targets = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._values_local_ref_targets  # pyright: ignore[reportPrivateUsage]
     )
     values_contained_object_ids = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._values_contained_object_ids  # pyright: ignore[reportPrivateUsage]
     )
     static_dict_dynamic_key_cannot_match = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._static_dict_dynamic_key_cannot_match  # pyright: ignore[reportPrivateUsage]
     )
     source_handled = False
@@ -424,7 +424,7 @@ def _merge_multi_source_dict_source(
 
 
 class ContainerConstructors:
-    """推导 list/set/tuple/dict constructor 和 iterable source。"""
+    """Infer list/set/tuple/dict constructors and iterable sources."""
 
     def _infer_container_constructor_call(
         self: _ContainerConstructorsHost,
@@ -434,7 +434,7 @@ class ContainerConstructors:
         call_site: str | None = None,
     ) -> AbstractValue:
         infer_dict_constructor_call = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_dict_constructor_call  # pyright: ignore[reportPrivateUsage]
         )
         if name == "dict":
@@ -450,7 +450,7 @@ class ContainerConstructors:
         source: AbstractValue,
     ) -> tuple[AbstractValue, ...] | None:
         dynamic_entries_from_sized_iterable = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._dynamic_entries_from_sized_iterable  # pyright: ignore[reportPrivateUsage]
         )
         return dynamic_entries_from_sized_iterable(source, "tuple constructor")
@@ -461,23 +461,23 @@ class ContainerConstructors:
         origin: str,
     ) -> tuple[AbstractValue, ...] | None:
         static_iterable_len = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_iterable_len  # pyright: ignore[reportPrivateUsage]
         )
         can_expand_dynamic_sized_iterable = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._can_expand_dynamic_sized_iterable  # pyright: ignore[reportPrivateUsage]
         )
         iter_element_type_set = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._iter_element_type_set  # pyright: ignore[reportPrivateUsage]
         )
         iter_element_storage_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._iter_element_storage_type  # pyright: ignore[reportPrivateUsage]
         )
         iter_element_value_from_storage = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._iter_element_value_from_storage  # pyright: ignore[reportPrivateUsage]
         )
         length = static_iterable_len(source)
@@ -502,11 +502,11 @@ class ContainerConstructors:
         origin: str,
     ) -> tuple[AbstractValue, ...] | None:
         static_iterable_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_iterable_entries  # pyright: ignore[reportPrivateUsage]
         )
         dynamic_entries_from_sized_iterable = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._dynamic_entries_from_sized_iterable  # pyright: ignore[reportPrivateUsage]
         )
         entries = static_iterable_entries(source)
@@ -518,11 +518,11 @@ class ContainerConstructors:
         self: _ContainerConstructorsHost, source: AbstractValue
     ) -> bool:
         static_len_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_len_value  # pyright: ignore[reportPrivateUsage]
         )
         static_iter_len_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_iter_len_value  # pyright: ignore[reportPrivateUsage]
         )
         if source.type_set.is_top or source.type_set.is_bottom:
@@ -581,39 +581,39 @@ class ContainerConstructors:
         call_site: str | None = None,
     ) -> AbstractValue:
         infer_multi_source_dict_constructor_call = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_multi_source_dict_constructor_call  # pyright: ignore[reportPrivateUsage]
         )
         dict_constructor_storage_types = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._dict_constructor_storage_types  # pyright: ignore[reportPrivateUsage]
         )
         check_hashable_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._check_hashable_type  # pyright: ignore[reportPrivateUsage]
         )
         static_dict_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_dict_entries  # pyright: ignore[reportPrivateUsage]
         )
         dict_constructor_pair_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._dict_constructor_pair_type  # pyright: ignore[reportPrivateUsage]
         )
         static_dict_constructor_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_dict_constructor_entries  # pyright: ignore[reportPrivateUsage]
         )
         static_dict_prefix_update_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_dict_prefix_update_entries  # pyright: ignore[reportPrivateUsage]
         )
         values_local_ref_targets = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage]
         )
         values_contained_object_ids = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage]
         )
         object_ids = (call_site,) if call_site is not None else ()

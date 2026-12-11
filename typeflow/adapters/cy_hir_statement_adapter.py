@@ -1,4 +1,4 @@
-"""将 Cy HIR 语句、match 与局部函数适配为 TypeFlow 模型。"""
+"""Adapt Cy HIR statements, match constructs, and local functions into TypeFlow models."""
 
 from __future__ import annotations
 
@@ -40,7 +40,7 @@ from typeflow.model import (
 
 
 class _CyHIRStatementAdapterHost(Protocol):
-    """声明第 7 分片依赖的协作面，避免把组合根当作隐式类型。"""
+    """Declare the collaborator surface required by slice 7 to avoid treating the composition root as an implicit type."""
 
     _local_function_scopes: list[frozenset[str]]
 
@@ -61,27 +61,27 @@ class _CyHIRStatementAdapterHost(Protocol):
     def _pop_alias_scope(self) -> None: ...
 
     def adapt_expr(self, node: object) -> Expr:
-        """将 HIR 表达式适配为 TypeFlow 表达式。"""
+        """Adapt an HIR expression into a TypeFlow expression."""
 
         ...
 
     def adapt_type(self, node: object | None) -> str | None:
-        """将 HIR 类型注解适配为 TypeFlow 类型文本。"""
+        """Adapt an HIR type annotation into TypeFlow type text."""
 
         ...
 
     def adapt_param(self, node: object) -> FunctionParam:
-        """将 HIR 参数适配为 TypeFlow 函数参数。"""
+        """Adapt an HIR parameter into a TypeFlow function parameter."""
 
         ...
 
     def adapt_stmts(self, nodes: Sequence[object]) -> list[Stmt]:
-        """批量适配 HIR 语句并保持局部作用域顺序。"""
+        """Adapt HIR statements in batch while preserving local scope order."""
 
         ...
 
     def adapt_stmt(self, node: object) -> Stmt:
-        """将单个 HIR 语句适配为 TypeFlow 语句。"""
+        """Adapt a single HIR statement into a TypeFlow statement."""
 
         ...
 
@@ -97,12 +97,12 @@ class _CyHIRStatementAdapterHost(Protocol):
 
 
 class CyHIRStatementAdapter:
-    """保留原协作类方法契约的内部实现分片。"""
+    """Internal implementation slice preserving the original collaborator method contract."""
 
     def _adapt_return_field_spec(self: _CyHIRStatementAdapterHost, item: object) -> object:
         if isinstance(item, dict):
             result = dict(cast(dict[object, object], item))
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             adapt_return_field_writes = self._adapt_return_field_writes_from_raw  # pyright: ignore[reportPrivateUsage]
             for key in ("fields", "field_writes", "return_field_writes"):
                 if key in result:
@@ -165,22 +165,22 @@ class CyHIRStatementAdapter:
         raise UnsupportedHIRNode(node)
 
     def adapt_stmt(self: _CyHIRStatementAdapterHost, node: object) -> Stmt:
-        """提供 TypeFlow 的 adapt_stmt 操作。"""
-        # 跨职责 host contract。
+        """Provide the adapt_stmt operation for TypeFlow."""
+        # Cross-responsibility host contract.
         compile_time_alias_kind = self._compile_time_alias_kind  # pyright: ignore[reportPrivateUsage]
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         adapt_local_function_expr = self._adapt_local_function_expr  # pyright: ignore[reportPrivateUsage]
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         adapt_assignment = self._adapt_assignment  # pyright: ignore[reportPrivateUsage]
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         adapt_if = self._adapt_if  # pyright: ignore[reportPrivateUsage]
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         adapt_for_target = self._adapt_for_target  # pyright: ignore[reportPrivateUsage]
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         adapt_exception_type = self._adapt_exception_type  # pyright: ignore[reportPrivateUsage]
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         adapt_except_binding_annotation = self._adapt_except_binding_annotation  # pyright: ignore[reportPrivateUsage]
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         adapt_match_case = self._adapt_match_case  # pyright: ignore[reportPrivateUsage]
         if isinstance(node, cy.HirTypeAlias):
             return ExprStmt(Literal(None))
@@ -256,7 +256,7 @@ class CyHIRStatementAdapter:
     def _adapt_match_case(
         self: _CyHIRStatementAdapterHost, case: HirMatchCase
     ) -> MatchCase:
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         adapt_match_pattern = self._adapt_match_pattern  # pyright: ignore[reportPrivateUsage]
         guard = self.adapt_expr(case.guard) if case.guard is not None else None
         if case.kind == "type":
@@ -313,7 +313,7 @@ class CyHIRStatementAdapter:
     def _adapt_match_pattern(
         self: _CyHIRStatementAdapterHost, case: HirMatchCase
     ) -> MatchPattern:
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         adapt_match_pattern = self._adapt_match_pattern  # pyright: ignore[reportPrivateUsage]
         if optional_attribute(case, "guard", None) is not None:
             raise UnsupportedHIRNode(case)
@@ -368,12 +368,12 @@ class CyHIRStatementAdapter:
     def adapt_stmts(
         self: _CyHIRStatementAdapterHost, nodes: Sequence[object]
     ) -> list[Stmt]:
-        """提供 TypeFlow 的 adapt_stmts 操作。"""
-        # 跨职责 host contract。
+        """Provide the adapt_stmts operation for TypeFlow."""
+        # Cross-responsibility host contract.
         local_function_scopes = self._local_function_scopes  # pyright: ignore[reportPrivateUsage]
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         push_alias_scope = self._push_alias_scope  # pyright: ignore[reportPrivateUsage]
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         pop_alias_scope = self._pop_alias_scope  # pyright: ignore[reportPrivateUsage]
         local_functions = frozenset(
             node.name for node in nodes if isinstance(node, cy.HirFunction)

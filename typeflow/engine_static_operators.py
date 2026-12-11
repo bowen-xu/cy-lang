@@ -33,7 +33,7 @@ from typeflow.types import (
 
 
 def _ordered_const_result(op: str, left: object, right: object) -> object:
-    """计算已确认可比较的静态常量关系。"""
+    """Compute static constant relations confirmed to be comparable."""
 
     if isinstance(left, (int, float)) and isinstance(right, (int, float)):
         if op == "<":
@@ -57,7 +57,7 @@ def _ordered_const_result(op: str, left: object, right: object) -> object:
 
 
 class _StaticOperatorsHost(Protocol):
-    """static operator result analysis 所需的最小宿主协作契约。"""
+    """Minimal host collaboration contract required for static operator result analysis."""
 
     max_variant_members: int
 
@@ -139,7 +139,7 @@ class _StaticOperatorsHost(Protocol):
 
 
 class StaticOperators:
-    """计算 unary/binary、tuple ordering 和 equality 的静态结果。"""
+    """Compute static results for unary/binary, tuple ordering, and equality."""
 
     def _membership_item_type_set(
         self: _StaticOperatorsHost,
@@ -160,7 +160,7 @@ class StaticOperators:
             and container_type.args
         ):
             single_storage = (
-                # 跨职责 host contract。
+                # Cross-concern host contract.
                 self._single_container_element_storage  # pyright: ignore[reportPrivateUsage]
             )
             storage_element = single_storage(container, container_type.kind)
@@ -172,7 +172,7 @@ class StaticOperators:
                 type_members_from_storage_type(container_type.args[0])
             )
         is_ref_like = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._is_ref_like_type  # pyright: ignore[reportPrivateUsage]
         )
         if is_ref_like(container_type):
@@ -186,7 +186,7 @@ class StaticOperators:
             matched = False
             for inner_type in inner.type_set.members:
                 membership_items = (
-                    # 跨职责 host contract。
+                    # Cross-concern host contract.
                     self._membership_item_type_set  # pyright: ignore[reportPrivateUsage]
                 )
                 item_set = membership_items(inner, inner_type)
@@ -204,7 +204,7 @@ class StaticOperators:
             )
         if container_type.kind == TypeKind.DICT and len(container_type.args) == 2:
             dict_key_value_types = (
-                # 跨职责 host contract。
+                # Cross-concern host contract.
                 self._dict_receiver_key_value_types  # pyright: ignore[reportPrivateUsage]
             )
             key_type, _ = dict_key_value_types(container, container_type)
@@ -220,14 +220,14 @@ class StaticOperators:
         if container_type == parse_type("range"):
             return TypeSet.of("int64")
         sequence_element_set = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._sequence_protocol_element_type_set  # pyright: ignore[reportPrivateUsage]
         )
         sequence_set = sequence_element_set(container, container_type)
         if sequence_set is not None:
             return sequence_set
         iterator_element_set = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._iterator_protocol_element_type_set  # pyright: ignore[reportPrivateUsage]
         )
         return iterator_element_set(container, container_type)
@@ -237,7 +237,7 @@ class StaticOperators:
     ) -> AbstractValue:
         if op == "not":
             check_bool_like = (
-                # 跨职责 host contract。
+                # Cross-concern host contract.
                 self._check_bool_like  # pyright: ignore[reportPrivateUsage]
             )
             check_bool_like(operand, f"unary {op}")
@@ -255,19 +255,19 @@ class StaticOperators:
             invalid_numeric: list[TypeKey] = []
             result = AbstractValue.bottom()
             candidate_types = (
-                # 跨职责 host contract。
+                # Cross-responsibility host contract.
                 self._binop_candidate_types  # pyright: ignore[reportPrivateUsage]
             )
             supports_unary = (
-                # 跨职责 host contract。
+                # Cross-responsibility host contract.
                 self._primitive_supports_unary_operator  # pyright: ignore[reportPrivateUsage]
             )
             static_unary = (
-                # 跨职责 host contract。
+                # Cross-responsibility host contract.
                 self._static_unary_const  # pyright: ignore[reportPrivateUsage]
             )
             class_unary = (
-                # 跨职责 host contract。
+                # Cross-responsibility host contract.
                 self._infer_class_unary_overload  # pyright: ignore[reportPrivateUsage]
             )
             for member in operand.type_set.members:
@@ -304,15 +304,15 @@ class StaticOperators:
             invalid_bitwise: list[TypeKey] = []
             result = AbstractValue.bottom()
             candidate_types = (
-                # 跨职责 host contract。
+                # Cross-responsibility host contract.
                 self._binop_candidate_types  # pyright: ignore[reportPrivateUsage]
             )
             static_unary = (
-                # 跨职责 host contract。
+                # Cross-responsibility host contract.
                 self._static_unary_const  # pyright: ignore[reportPrivateUsage]
             )
             class_unary = (
-                # 跨职责 host contract。
+                # Cross-responsibility host contract.
                 self._infer_class_unary_overload  # pyright: ignore[reportPrivateUsage]
             )
             for member in operand.type_set.members:
@@ -360,19 +360,19 @@ class StaticOperators:
         result = AbstractValue.bottom()
         matched = False
         dispatch_classes = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage]
         )
         lookup_methods = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lookup_methods  # pyright: ignore[reportPrivateUsage]
         )
         narrow_args = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._narrow_args_for_params  # pyright: ignore[reportPrivateUsage]
         )
         solve_summary = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._solve_method_summary  # pyright: ignore[reportPrivateUsage]
         )
         for class_def in dispatch_classes(operand_type):
@@ -399,31 +399,31 @@ class StaticOperators:
     ) -> object:
         resolved_key = parse_type(resolved_type)
         equality_result = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_equality_result  # pyright: ignore[reportPrivateUsage]
         )
         tuple_ordering = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_tuple_ordering_result  # pyright: ignore[reportPrivateUsage]
         )
         is_static_int = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._is_static_int_const  # pyright: ignore[reportPrivateUsage]
         )
         integer_binop = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_integer_binop_const  # pyright: ignore[reportPrivateUsage]
         )
         fits_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._const_value_fits_type  # pyright: ignore[reportPrivateUsage]
         )
         is_static_numeric = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._is_static_numeric_const  # pyright: ignore[reportPrivateUsage]
         )
         float_binop = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_float_binop_const  # pyright: ignore[reportPrivateUsage]
         )
         try:
@@ -497,7 +497,7 @@ class StaticOperators:
         self: _StaticOperatorsHost, op: str, left: int, right: int
     ) -> object:
         truncating_division = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._truncating_integer_division  # pyright: ignore[reportPrivateUsage]
         )
         if op == "+":
@@ -568,15 +568,15 @@ class StaticOperators:
             return UNKNOWN_CONST
         resolved_key = parse_type(resolved_type)
         is_static_int = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._is_static_int_const  # pyright: ignore[reportPrivateUsage]
         )
         fits_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._const_value_fits_type  # pyright: ignore[reportPrivateUsage]
         )
         is_static_numeric = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._is_static_numeric_const  # pyright: ignore[reportPrivateUsage]
         )
         const_value = operand.const_value
@@ -630,7 +630,7 @@ class StaticOperators:
         right_type: TypeKey,
     ) -> object:
         tuple_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_tuple_search_entries  # pyright: ignore[reportPrivateUsage]
         )
         left_entries = tuple_entries(left, left_type)
@@ -665,7 +665,7 @@ class StaticOperators:
         right_type: TypeKey | None,
     ) -> object:
         equality_key = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_equality_key  # pyright: ignore[reportPrivateUsage]
         )
         left_key = equality_key(left, left_type)

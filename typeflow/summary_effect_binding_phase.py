@@ -1,4 +1,4 @@
-"""函数摘要 effect 中的绑定与字段物化阶段。"""
+"""Binding and field materialization phase for function summary effects."""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ __all__: list[str] = [
 
 
 class _SummaryEffectBindingHost(Protocol):
-    """summary binding/delete effect 物化所需的最小宿主协作契约。"""
+    """Minimal host contract for materializing summary binding/delete effects."""
 
     max_variant_members: int
     _apply_effect_set: Callable[..., TypeEnv]
@@ -51,7 +51,7 @@ class _SummaryEffectBindingHost(Protocol):
 
 
 class SummaryEffectBindingPhase:
-    """先物化直接写入，再交由后续阶段处理容器 effect。"""
+    """Materialize direct writes first, then defer container effects to subsequent phases."""
 
     def _apply_summary_binding_effects(
         self: _SummaryEffectBindingHost,
@@ -63,11 +63,11 @@ class SummaryEffectBindingPhase:
         materialization_site: str | None,
     ) -> TypeEnv:
         delete_lookup_env = env
-        # 跨界
+        # Cross-boundary
         current = self._apply_effect_set(  # pyright: ignore[reportPrivateUsage]
             summary.effects, arg_exprs, args, env
         )
-        # 跨界
+        # Cross-boundary
         current = self._apply_summary_direct_binding_writes(  # pyright: ignore[reportPrivateUsage]
             summary,
             args,
@@ -75,11 +75,11 @@ class SummaryEffectBindingPhase:
             materialization_site=materialization_site,
         )
 
-        # 跨界
+        # Cross-boundary
         current = self._apply_summary_definite_deletes(  # pyright: ignore[reportPrivateUsage]
             summary, arg_exprs, args, current, lookup_env=delete_lookup_env
         )
-        # 跨界
+        # Cross-boundary
         return self._apply_summary_maybe_deletes(  # pyright: ignore[reportPrivateUsage]
             summary, args, current, lookup_env=delete_lookup_env
         )
@@ -93,7 +93,7 @@ class SummaryEffectBindingPhase:
         *,
         lookup_env: TypeEnv,
     ) -> TypeEnv:
-        """应用 summary 的 definite field/index delete effects。"""
+        """Apply definite field/index delete effects from the summary."""
         return apply_summary_definite_deletes(
             self, summary, arg_exprs, args, env, lookup_env=lookup_env
         )
@@ -106,7 +106,7 @@ class SummaryEffectBindingPhase:
         *,
         lookup_env: TypeEnv,
     ) -> TypeEnv:
-        """应用 summary 的 maybe-deleted field/index facts。"""
+        """Apply maybe-deleted field/index facts from the summary."""
         return apply_summary_maybe_deletes(
             self, summary, args, env, lookup_env=lookup_env
         )
@@ -119,7 +119,7 @@ class SummaryEffectBindingPhase:
         *,
         materialization_site: str | None,
     ) -> TypeEnv:
-        """物化 summary 的 global、maybe-global 与 captured 直接写入。"""
+        """Materialize direct global, maybe-global, and captured writes from the summary."""
         return apply_summary_direct_binding_writes(
             self,
             summary,

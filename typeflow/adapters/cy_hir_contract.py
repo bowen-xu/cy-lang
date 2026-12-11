@@ -31,19 +31,19 @@ __all__: list[str] = ["CyHIRAdapterContract"]
 
 
 class CyHIRAdapterContract(Protocol):
-    """声明适配器分片之间的最小协作面。"""
+    """Declare the minimal collaboration surface between adapter slices."""
 
     _local_function_scopes: list[frozenset[str]]
     _class_alias_scopes: list[dict[str, str]]
     _type_alias_scopes: list[dict[str, str]]
 
     def adapt_module_body(self, nodes: object) -> list[Stmt]:
-        """适配模块主体语句。"""
+        """Adapt module body statements."""
 
         ...
 
     def adapt_module(self, node: object) -> ModuleDef:
-        """适配一个 HIR 模块定义。"""
+        """Adapt an HIR module definition."""
 
         ...
 
@@ -54,12 +54,12 @@ class CyHIRAdapterContract(Protocol):
     def _adapt_import_aliases(self, body: Sequence[object]) -> dict[str, str]: ...
     def _adapt_import_symbols(self, body: Sequence[object]) -> dict[str, str]: ...
     def adapt_classes(self, node: object) -> tuple[ClassDef, ...]:
-        """适配模块中的类定义。"""
+        """Adapt class definitions in a module."""
 
         ...
 
     def adapt_protocols(self, node: object) -> tuple[InterfaceDef, ...]:
-        """适配模块中的协议定义。"""
+        """Adapt protocol definitions in a module."""
 
         ...
 
@@ -72,7 +72,7 @@ class CyHIRAdapterContract(Protocol):
         name: str | None = None,
         owner_class: str | None = None,
     ) -> FunctionDef:
-        """适配函数或方法定义。"""
+        """Adapt a function or method definition."""
 
         ...
 
@@ -89,7 +89,7 @@ class CyHIRAdapterContract(Protocol):
         self, node: object, function: FunctionDef
     ) -> FunctionDef: ...
     def adapt_class(self, node: object, *, module: str | None = None) -> ClassDef:
-        """适配一个类定义。"""
+        """Adapt a class definition."""
 
         ...
 
@@ -106,7 +106,7 @@ class CyHIRAdapterContract(Protocol):
     def adapt_protocol(
         self, node: object, *, module: str | None = None
     ) -> InterfaceDef:
-        """适配一个协议定义。"""
+        """Adapt a protocol definition."""
 
         ...
 
@@ -120,7 +120,7 @@ class CyHIRAdapterContract(Protocol):
         self, typ: TypeKey, owner_ref: str, associated_names: set[str]
     ) -> TypeKey: ...
     def adapt_param(self, node: object) -> FunctionParam:
-        """适配一个函数参数。"""
+        """Adapt a function parameter."""
 
         ...
 
@@ -230,7 +230,7 @@ class CyHIRAdapterContract(Protocol):
     ) -> dict[str, str]: ...
     def _adapt_param_index(self, node: object, param: object) -> int: ...
     def adapt_stmt(self, node: object) -> Stmt:
-        """适配单个语句节点。"""
+        """Adapt a single statement node."""
 
         ...
 
@@ -240,13 +240,13 @@ class CyHIRAdapterContract(Protocol):
     ) -> str | None: ...
     def _adapt_match_pattern(self, case: HirMatchCase) -> MatchPattern: ...
     def adapt_stmts(self, nodes: Sequence[object]) -> list[Stmt]:
-        """批量适配语句节点。"""
+        """Adapt statement nodes in batch."""
 
         ...
 
     def _adapt_local_function_expr(self, node: object) -> LocalFunctionExpr: ...
     def adapt_expr(self, node: object) -> Expr:
-        """适配一个表达式节点。"""
+        """Adapt an expression node."""
 
         ...
 
@@ -257,7 +257,7 @@ class CyHIRAdapterContract(Protocol):
     def _adapt_expr_type_query(self, node: object) -> Expr | None: ...
 
     def adapt_type(self, node: object | None) -> str | None:
-        """适配一个类型节点。"""
+        """Adapt a type node."""
 
         ...
 

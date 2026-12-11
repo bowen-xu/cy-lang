@@ -33,7 +33,7 @@ from typeflow.types import (
 
 
 class _MembershipConditionsHost(Protocol):
-    """membership/type-object 条件收窄所需的最小宿主协作契约。"""
+    """Minimal host collaboration contract required for membership/type-object narrowing."""
 
     max_variant_members: int
 
@@ -105,27 +105,27 @@ def _refine_type_object_identity_subject(
     target: TypeSet,
     env: TypeEnv,
 ) -> tuple[TypeEnv, TypeEnv] | None:
-    """按 subject 形状收窄 type-object identity 的相等/不等分支。"""
+    """Narrow equality/inequality branches for type-object identity by subject shape."""
 
-    # 跨职责 host contract。
+    # Cross-responsibility host contract.
     field_access_with_value = host._field_access_with_value  # pyright: ignore[reportPrivateUsage]
-    # 跨职责 host contract。
+    # Cross-responsibility host contract.
     type_object_identity_refined_type_sets = (
-        host._type_object_identity_refined_type_sets  # pyright: ignore[reportPrivateUsage]  # 跨职责 contract
+        host._type_object_identity_refined_type_sets  # pyright: ignore[reportPrivateUsage]  # Cross-responsibility contract
     )
-    # 跨职责 host contract。
+    # Cross-responsibility host contract.
     refine_field_access_env = host._refine_field_access_env  # pyright: ignore[reportPrivateUsage]
-    # 跨职责 host contract。
+    # Cross-responsibility host contract.
     index_refinement_receiver = host._index_refinement_receiver  # pyright: ignore[reportPrivateUsage]
-    # 跨职责 host contract。
+    # Cross-responsibility host contract.
     index_access_with_values = host._index_access_with_values  # pyright: ignore[reportPrivateUsage]
-    # 跨职责 host contract。
+    # Cross-responsibility host contract.
     refine_static_index_access_env = host._refine_static_index_access_env  # pyright: ignore[reportPrivateUsage]
-    # 跨职责 host contract。
+    # Cross-responsibility host contract.
     deref_value = host._deref_value  # pyright: ignore[reportPrivateUsage]
-    # 跨职责 host contract。
+    # Cross-responsibility host contract.
     refine_deref_access_env = host._refine_deref_access_env  # pyright: ignore[reportPrivateUsage]
-    # 跨职责 host contract。
+    # Cross-responsibility host contract.
     refine_binding = host._refine_binding  # pyright: ignore[reportPrivateUsage]
     if isinstance(subject, FieldAccess):
         receiver = host.infer_expr(subject.receiver, env)
@@ -222,41 +222,41 @@ def _refine_type_object_identity_subject(
 
 
 class MembershipConditions:
-    """处理 membership、issubclass 和 type-object identity refinement。"""
+    """Handle membership, issubclass, and type-object identity refinement."""
 
     def _refine_bool_subject_condition(
         self: _MembershipConditionsHost, expr: Expr, env: TypeEnv
     ) -> tuple[TypeEnv, TypeEnv] | None:
         deref_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._deref_value  # pyright: ignore[reportPrivateUsage]
         )
         refine_deref_access_env = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._refine_deref_access_env  # pyright: ignore[reportPrivateUsage]
         )
         field_access_with_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._field_access_with_value  # pyright: ignore[reportPrivateUsage]
         )
         refine_field_access_env = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._refine_field_access_env  # pyright: ignore[reportPrivateUsage]
         )
         index_refinement_receiver = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._index_refinement_receiver  # pyright: ignore[reportPrivateUsage]
         )
         index_access_with_values = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._index_access_with_values  # pyright: ignore[reportPrivateUsage]
         )
         refine_static_index_access_env = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._refine_static_index_access_env  # pyright: ignore[reportPrivateUsage]
         )
         refine_binding = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._refine_binding  # pyright: ignore[reportPrivateUsage]
         )
         bool_set = TypeSet.of("bool")
@@ -354,7 +354,7 @@ class MembershipConditions:
         self: _MembershipConditionsHost, expr: Call, env: TypeEnv
     ) -> tuple[TypeEnv, TypeEnv] | None:
         refine_bool_subject_condition = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._refine_bool_subject_condition  # pyright: ignore[reportPrivateUsage]
         )
         if expr.kwargs or expr.kwarg_unpacks or len(expr.args) != 1:
@@ -365,11 +365,11 @@ class MembershipConditions:
         self: _MembershipConditionsHost, expr: BinOp, env: TypeEnv
     ) -> tuple[TypeEnv, TypeEnv] | None:
         membership_expected_item_type_set = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._membership_expected_item_type_set  # pyright: ignore[reportPrivateUsage]
         )
         refine_membership_item_expr = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._refine_membership_item_expr  # pyright: ignore[reportPrivateUsage]
         )
         expected = membership_expected_item_type_set(self.infer_expr(expr.right, env))
@@ -390,11 +390,11 @@ class MembershipConditions:
         self: _MembershipConditionsHost, expr: MethodCall, env: TypeEnv
     ) -> tuple[TypeEnv, TypeEnv] | None:
         membership_expected_item_type_set = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._membership_expected_item_type_set  # pyright: ignore[reportPrivateUsage]
         )
         refine_membership_item_expr = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._refine_membership_item_expr  # pyright: ignore[reportPrivateUsage]
         )
         if expr.kwargs or expr.kwarg_unpacks or len(expr.args) != 1:
@@ -416,39 +416,39 @@ class MembershipConditions:
         origin: str,
     ) -> TypeEnv | None:
         deref_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._deref_value  # pyright: ignore[reportPrivateUsage]
         )
         membership_refined_item_type_set = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._membership_refined_item_type_set  # pyright: ignore[reportPrivateUsage]
         )
         refine_deref_access_env = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._refine_deref_access_env  # pyright: ignore[reportPrivateUsage]
         )
         field_access_with_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._field_access_with_value  # pyright: ignore[reportPrivateUsage]
         )
         refine_field_access_env = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._refine_field_access_env  # pyright: ignore[reportPrivateUsage]
         )
         index_refinement_receiver = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._index_refinement_receiver  # pyright: ignore[reportPrivateUsage]
         )
         index_access_with_values = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._index_access_with_values  # pyright: ignore[reportPrivateUsage]
         )
         refine_static_index_access_env = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._refine_static_index_access_env  # pyright: ignore[reportPrivateUsage]
         )
         refine_binding = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._refine_binding  # pyright: ignore[reportPrivateUsage]
         )
         if isinstance(item, Deref):
@@ -493,15 +493,15 @@ class MembershipConditions:
         self: _MembershipConditionsHost, expr: BinOp, env: TypeEnv
     ) -> tuple[TypeEnv, TypeEnv] | None:
         type_reflection_subject_expr = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_reflection_subject_expr  # pyright: ignore[reportPrivateUsage]
         )
         membership_type_object_target_type_set = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._membership_type_object_target_type_set  # pyright: ignore[reportPrivateUsage]
         )
         refine_typeof_subject_condition = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._refine_typeof_subject_condition  # pyright: ignore[reportPrivateUsage]
         )
         subject = type_reflection_subject_expr(expr.left)
@@ -524,15 +524,15 @@ class MembershipConditions:
         self: _MembershipConditionsHost, expr: MethodCall, env: TypeEnv
     ) -> tuple[TypeEnv, TypeEnv] | None:
         type_reflection_subject_expr = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_reflection_subject_expr  # pyright: ignore[reportPrivateUsage]
         )
         membership_type_object_target_type_set = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._membership_type_object_target_type_set  # pyright: ignore[reportPrivateUsage]
         )
         refine_typeof_subject_condition = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._refine_typeof_subject_condition  # pyright: ignore[reportPrivateUsage]
         )
         if expr.kwargs or expr.kwarg_unpacks or len(expr.args) != 1:
@@ -553,11 +553,11 @@ class MembershipConditions:
         self: _MembershipConditionsHost, container: AbstractValue
     ) -> TypeSet | None:
         membership_expected_item_type_set = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._membership_expected_item_type_set  # pyright: ignore[reportPrivateUsage]
         )
         type_object_target_type_set_if_known = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_object_target_type_set_if_known  # pyright: ignore[reportPrivateUsage]
         )
         expected = membership_expected_item_type_set(container)
@@ -571,7 +571,7 @@ class MembershipConditions:
         self: _MembershipConditionsHost, container: AbstractValue
     ) -> TypeSet | None:
         membership_item_type_set = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._membership_item_type_set  # pyright: ignore[reportPrivateUsage]
         )
         if container.type_set.is_top or container.type_set.is_bottom:
@@ -590,11 +590,11 @@ class MembershipConditions:
         self: _MembershipConditionsHost, item: AbstractValue, expected: TypeSet
     ) -> TypeSet:
         runtime_storage_candidate_members = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._runtime_storage_candidate_members  # pyright: ignore[reportPrivateUsage]
         )
         type_sets_may_overlap = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_sets_may_overlap  # pyright: ignore[reportPrivateUsage]
         )
         if item.type_set.is_top:
@@ -613,43 +613,43 @@ class MembershipConditions:
         self: _MembershipConditionsHost, expr: Call, env: TypeEnv
     ) -> tuple[TypeEnv, TypeEnv] | None:
         type_object_target_type_set = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_object_target_type_set  # pyright: ignore[reportPrivateUsage]
         )
         deref_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._deref_value  # pyright: ignore[reportPrivateUsage]
         )
         issubclass_refined_type_object_sets = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._issubclass_refined_type_object_sets  # pyright: ignore[reportPrivateUsage]
         )
         refine_deref_access_env = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._refine_deref_access_env  # pyright: ignore[reportPrivateUsage]
         )
         field_access_with_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._field_access_with_value  # pyright: ignore[reportPrivateUsage]
         )
         refine_field_access_env = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._refine_field_access_env  # pyright: ignore[reportPrivateUsage]
         )
         index_refinement_receiver = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._index_refinement_receiver  # pyright: ignore[reportPrivateUsage]
         )
         index_access_with_values = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._index_access_with_values  # pyright: ignore[reportPrivateUsage]
         )
         refine_static_index_access_env = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._refine_static_index_access_env  # pyright: ignore[reportPrivateUsage]
         )
         refine_binding = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._refine_binding  # pyright: ignore[reportPrivateUsage]
         )
         if expr.kwargs or expr.kwarg_unpacks or len(expr.args) != 2:
@@ -725,7 +725,7 @@ class MembershipConditions:
         self: _MembershipConditionsHost, expr: BinOp, env: TypeEnv
     ) -> tuple[TypeEnv, TypeEnv] | None:
         static_type_object_identity_target = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_type_object_identity_target  # pyright: ignore[reportPrivateUsage]
         )
         subject: Expr | None = None
@@ -756,7 +756,7 @@ class MembershipConditions:
         self: _MembershipConditionsHost, expr: Expr, env: TypeEnv
     ) -> TypeSet | None:
         type_object_target_type_set_if_known = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_object_target_type_set_if_known  # pyright: ignore[reportPrivateUsage]
         )
         value = self.infer_expr(expr, env)
@@ -771,7 +771,7 @@ class MembershipConditions:
         self: _MembershipConditionsHost, value: AbstractValue, target: TypeSet
     ) -> tuple[TypeSet, TypeSet]:
         type_object_target_identity_matches = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_object_target_identity_matches  # pyright: ignore[reportPrivateUsage]
         )
         if value.type_set.is_top:
@@ -813,11 +813,11 @@ class MembershipConditions:
         self: _MembershipConditionsHost, actual: TypeKey, expected: TypeKey
     ) -> bool:
         types_have_equivalent_class_identity = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._types_have_equivalent_class_identity  # pyright: ignore[reportPrivateUsage]
         )
         type_identity_key = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_identity_key  # pyright: ignore[reportPrivateUsage]
         )
         return types_have_equivalent_class_identity(

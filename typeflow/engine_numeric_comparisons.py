@@ -29,7 +29,7 @@ from typeflow.types import (
 
 
 class _NumericComparisonsHost(Protocol):
-    """numeric comparison/builtin keyword analysis 所需的最小宿主契约。"""
+    """Minimal host contract required for numeric comparison/builtin keyword analysis."""
 
     max_variant_members: int
 
@@ -136,41 +136,41 @@ class _NumericComparisonsHost(Protocol):
 
 
 class NumericComparisons:
-    """处理 numeric promotion、comparison、bool-like 和 builtin kwargs。"""
+    """Handle numeric promotion, comparison, bool-like, and builtin kwargs."""
 
     def _static_equality_key(
         self: _NumericComparisonsHost, value: AbstractValue, typ: TypeKey | None
     ) -> object:
         raw_const_equality_key = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._raw_const_equality_key  # pyright: ignore[reportPrivateUsage]
         )
         static_list_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_list_entries  # pyright: ignore[reportPrivateUsage]
         )
         static_abstract_value_equality_keys = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_abstract_value_equality_keys  # pyright: ignore[reportPrivateUsage]
         )
         static_dict_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_dict_entries  # pyright: ignore[reportPrivateUsage]
         )
         static_equality_key = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_equality_key  # pyright: ignore[reportPrivateUsage]
         )
         static_dict_view_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_dict_view_entries  # pyright: ignore[reportPrivateUsage]
         )
         static_tuple_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_tuple_entries  # pyright: ignore[reportPrivateUsage]
         )
         tuple_runtime_const = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._tuple_runtime_const  # pyright: ignore[reportPrivateUsage]
         )
         if typ is None and value.type_set.is_singleton:
@@ -245,7 +245,7 @@ class NumericComparisons:
         self: _NumericComparisonsHost, values: tuple[AbstractValue, ...]
     ) -> object:
         static_equality_key = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_equality_key  # pyright: ignore[reportPrivateUsage]
         )
         keys = tuple(static_equality_key(value, None) for value in values)
@@ -255,7 +255,7 @@ class NumericComparisons:
 
     def _raw_const_equality_key(self: _NumericComparisonsHost, value: object) -> object:
         raw_const_equality_key = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._raw_const_equality_key  # pyright: ignore[reportPrivateUsage]
         )
         if value is UNKNOWN_CONST:
@@ -280,11 +280,11 @@ class NumericComparisons:
         self: _NumericComparisonsHost, value: object, typ: TypeKey
     ) -> bool:
         integer_literal_fits_primitive = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._integer_literal_fits_primitive  # pyright: ignore[reportPrivateUsage]
         )
         is_static_numeric_const = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._is_static_numeric_const  # pyright: ignore[reportPrivateUsage]
         )
         if typ in INTEGER_PRIMITIVES:
@@ -308,15 +308,15 @@ class NumericComparisons:
         right_type: TypeKey,
     ) -> str | None:
         numeric_binop_result_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._numeric_binop_result_type  # pyright: ignore[reportPrivateUsage]
         )
         promote_integer_primitive = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._promote_integer_primitive  # pyright: ignore[reportPrivateUsage]
         )
         types_support_comparison = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._types_support_comparison  # pyright: ignore[reportPrivateUsage]
         )
         int64 = parse_type("int64")
@@ -371,11 +371,11 @@ class NumericComparisons:
         self: _NumericComparisonsHost, op: str, left_type: TypeKey, right_type: TypeKey
     ) -> bool:
         types_support_comparison = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._types_support_comparison  # pyright: ignore[reportPrivateUsage]
         )
         primitive_is_numeric = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._primitive_is_numeric  # pyright: ignore[reportPrivateUsage]
         )
         if op in {"==", "!="}:
@@ -414,19 +414,19 @@ class NumericComparisons:
         self: _NumericComparisonsHost, op: str, left_type: TypeKey, right_type: TypeKey
     ) -> str | None:
         modulo_result_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._modulo_result_type  # pyright: ignore[reportPrivateUsage]
         )
         primitive_is_numeric = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._primitive_is_numeric  # pyright: ignore[reportPrivateUsage]
         )
         promote_float_primitive = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._promote_float_primitive  # pyright: ignore[reportPrivateUsage]
         )
         promote_integer_primitive = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._promote_integer_primitive  # pyright: ignore[reportPrivateUsage]
         )
         if op == "%":
@@ -452,7 +452,7 @@ class NumericComparisons:
         self: _NumericComparisonsHost, left_type: TypeKey, right_type: TypeKey
     ) -> str | None:
         integer_primitive_shape = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._integer_primitive_shape  # pyright: ignore[reportPrivateUsage]
         )
         if left_type not in INTEGER_PRIMITIVES or right_type not in INTEGER_PRIMITIVES:
@@ -475,7 +475,7 @@ class NumericComparisons:
         self: _NumericComparisonsHost, left_type: TypeKey, right_type: TypeKey
     ) -> str:
         integer_primitive_shape = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._integer_primitive_shape  # pyright: ignore[reportPrivateUsage]
         )
         if left_type == BOOL_PRIMITIVE and right_type == BOOL_PRIMITIVE:
@@ -513,7 +513,7 @@ class NumericComparisons:
         self: _NumericComparisonsHost, value: int, typ: TypeKey
     ) -> bool:
         integer_primitive_shape = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._integer_primitive_shape  # pyright: ignore[reportPrivateUsage]
         )
         if typ not in INTEGER_PRIMITIVES:
@@ -532,11 +532,11 @@ class NumericComparisons:
         self: _NumericComparisonsHost, value: AbstractValue, context: str
     ) -> None:
         infer_class_bool_overload = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_class_bool_overload  # pyright: ignore[reportPrivateUsage]
         )
         type_set_assignable_to = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage]
         )
         if value.type_set.is_top:
@@ -564,7 +564,7 @@ class NumericComparisons:
         self: _NumericComparisonsHost, value: AbstractValue
     ) -> bool | None:
         infer_class_bool_overload = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_class_bool_overload  # pyright: ignore[reportPrivateUsage]
         )
         if isinstance(value.const_value, bool):
@@ -588,7 +588,7 @@ class NumericComparisons:
         self: _NumericComparisonsHost, value: AbstractValue
     ) -> bool:
         type_set_assignable_to = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage]
         )
         return not value.type_set.is_top and type_set_assignable_to(
@@ -600,11 +600,11 @@ class NumericComparisons:
         args: list[AbstractValue],
     ) -> tuple[AbstractValue | None, AbstractValue | None]:
         value_is_none = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._value_is_none  # pyright: ignore[reportPrivateUsage]
         )
         value_is_bool_storage = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._value_is_bool_storage  # pyright: ignore[reportPrivateUsage]
         )
         if not args:
@@ -626,11 +626,11 @@ class NumericComparisons:
         args: list[AbstractValue],
     ) -> tuple[AbstractValue, AbstractValue | None, AbstractValue | None]:
         value_is_none = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._value_is_none  # pyright: ignore[reportPrivateUsage]
         )
         value_is_bool_storage = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._value_is_bool_storage  # pyright: ignore[reportPrivateUsage]
         )
         if not args:
@@ -652,7 +652,7 @@ class NumericComparisons:
         self: _NumericComparisonsHost, value: AbstractValue, context: str
     ) -> None:
         primitive_is_numeric = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._primitive_is_numeric  # pyright: ignore[reportPrivateUsage]
         )
         if value.type_set.is_top:
@@ -672,19 +672,19 @@ class NumericComparisons:
         self: _NumericComparisonsHost, value: AbstractValue, value_type: TypeKey
     ) -> AbstractValue | None:
         dispatch_classes_for_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage]
         )
         lookup_methods = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lookup_methods  # pyright: ignore[reportPrivateUsage]
         )
         narrow_args_for_params = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._narrow_args_for_params  # pyright: ignore[reportPrivateUsage]
         )
         solve_method_summary = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._solve_method_summary  # pyright: ignore[reportPrivateUsage]
         )
         receiver = value.with_type_set(
@@ -710,7 +710,7 @@ class NumericComparisons:
     ) -> tuple[tuple[str, ...], int] | None:
         signatures: set[tuple[tuple[str, ...], int]] = set()
         builtin_method_keyword_signature_for_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._builtin_method_keyword_signature_for_type  # pyright: ignore[reportPrivateUsage]
         )
         for typ in receiver.type_set.members:

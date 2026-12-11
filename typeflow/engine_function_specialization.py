@@ -36,7 +36,7 @@ _WriteKey = TypeVar("_WriteKey")
 
 
 class _FunctionSpecializationHost(Protocol):
-    """generic function specialization 所需的最小宿主协作契约。"""
+    """Minimal host collaboration contract required for generic function specialization."""
 
     type_resolver: TypeAliasResolver
     current_module: str | None
@@ -118,7 +118,7 @@ class _FunctionSpecializationHost(Protocol):
 
 
 class FunctionSpecialization:
-    """绑定泛型参数并生成带声明 metadata 的特化函数。"""
+    """Bind generic parameters and generate a specialized function with declaration metadata."""
 
     current_module: str | None = None
 
@@ -156,11 +156,11 @@ class FunctionSpecialization:
         arg: AbstractValue,
     ) -> AbstractValue | None:
         resolve_import_alias_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._resolve_import_alias_type  # pyright: ignore[reportPrivateUsage]
         )
         check_hashable_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._check_hashable_type  # pyright: ignore[reportPrivateUsage]
         )
         if arg.const_value != ():
@@ -206,11 +206,11 @@ class FunctionSpecialization:
         self: _FunctionSpecializationHost, arg: AbstractValue, expected: str
     ) -> AbstractValue | None:
         annotation_members = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._annotation_members  # pyright: ignore[reportPrivateUsage]
         )
         ref_type_param_upcastable = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._ref_type_param_upcastable  # pyright: ignore[reportPrivateUsage]
         )
         expected_members = annotation_members(expected)
@@ -258,7 +258,7 @@ class FunctionSpecialization:
         actual_inner = actual_type.args[0]
         expected_inner = expected_type.args[0]
         type_assignable_to = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_assignable_to  # pyright: ignore[reportPrivateUsage]
         )
         return type_assignable_to(actual_inner, expected_inner)
@@ -269,7 +269,7 @@ class FunctionSpecialization:
         args: list[AbstractValue],
     ) -> FunctionDef:
         specialize_function_in_current_module = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._specialize_function_in_current_module  # pyright: ignore[reportPrivateUsage]
         )
         previous_module = self.current_module
@@ -286,31 +286,31 @@ class FunctionSpecialization:
         storage_bindings: dict[str, str],
     ) -> FunctionDef:
         substitute_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._substitute_annotation  # pyright: ignore[reportPrivateUsage]
         )
         substitute_ir_type_annotations = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._substitute_ir_type_annotations  # pyright: ignore[reportPrivateUsage]
         )
         substitute_declared_field_write_annotations = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._substitute_declared_field_write_annotations  # pyright: ignore[reportPrivateUsage]
         )
         substitute_declared_index_write_annotations = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._substitute_declared_index_write_annotations  # pyright: ignore[reportPrivateUsage]
         )
         substitute_declared_write_annotations = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._substitute_declared_write_annotations  # pyright: ignore[reportPrivateUsage]
         )
         substitute_declared_return_field_specs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._substitute_declared_return_field_specs  # pyright: ignore[reportPrivateUsage]
         )
         substitute_declared_global_write_annotations = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._substitute_declared_global_write_annotations  # pyright: ignore[reportPrivateUsage]
         )
         params = tuple(
@@ -390,23 +390,23 @@ class FunctionSpecialization:
         args: list[AbstractValue],
     ) -> FunctionDef:
         effective_param_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._effective_param_annotation  # pyright: ignore[reportPrivateUsage]
         )
         resolve_import_alias_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._resolve_import_alias_type  # pyright: ignore[reportPrivateUsage]
         )
         bind_generic_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._bind_generic_annotation  # pyright: ignore[reportPrivateUsage]
         )
         generic_storage_bindings_with_defaults = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._generic_storage_bindings_with_defaults  # pyright: ignore[reportPrivateUsage]
         )
         check_generic_default_bounds = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._check_generic_default_bounds  # pyright: ignore[reportPrivateUsage]
         )
         if not function.type_params:
@@ -426,7 +426,7 @@ class FunctionSpecialization:
             return function
         check_generic_default_bounds(function, storage_bindings)
         build_specialized_function = (
-            # 窄职责协作者
+            # Narrow-responsibility collaborator
             self._build_specialized_function  # pyright: ignore[reportPrivateUsage]
         )
         return build_specialized_function(function, storage_bindings)
@@ -437,7 +437,7 @@ class FunctionSpecialization:
         bindings: dict[str, TypeSet],
     ) -> dict[str, str]:
         substitute_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._substitute_annotation  # pyright: ignore[reportPrivateUsage]
         )
         storage_bindings = {
@@ -460,11 +460,11 @@ class FunctionSpecialization:
         storage_bindings: dict[str, str],
     ) -> None:
         annotation_members = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._annotation_members  # pyright: ignore[reportPrivateUsage]
         )
         type_set_assignable_to = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage]
         )
         for generic_name, bound in function.type_param_bounds.items():
@@ -483,7 +483,7 @@ class FunctionSpecialization:
         bindings: dict[str, str],
     ) -> dict[tuple[int, str], str]:
         substitute_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._substitute_annotation  # pyright: ignore[reportPrivateUsage]
         )
         return {
@@ -497,7 +497,7 @@ class FunctionSpecialization:
         bindings: dict[str, str],
     ) -> dict[str, str]:
         substitute_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._substitute_annotation  # pyright: ignore[reportPrivateUsage]
         )
         return {
@@ -511,7 +511,7 @@ class FunctionSpecialization:
         bindings: dict[str, str],
     ) -> dict[tuple[int, object], str]:
         substitute_declared_write_annotations = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._substitute_declared_write_annotations  # pyright: ignore[reportPrivateUsage]
         )
         return substitute_declared_write_annotations(writes, bindings)
@@ -522,7 +522,7 @@ class FunctionSpecialization:
         bindings: dict[str, str],
     ) -> dict[object, str]:
         substitute_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._substitute_annotation  # pyright: ignore[reportPrivateUsage]
         )
         return {
@@ -536,7 +536,7 @@ class FunctionSpecialization:
         bindings: dict[str, str],
     ) -> dict[str, object]:
         substitute_declared_return_field_spec = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._substitute_declared_return_field_spec  # pyright: ignore[reportPrivateUsage]
         )
         return {
@@ -548,11 +548,11 @@ class FunctionSpecialization:
         self: _FunctionSpecializationHost, spec: object, bindings: dict[str, str]
     ) -> object:
         substitute_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._substitute_annotation  # pyright: ignore[reportPrivateUsage]
         )
         substitute_declared_return_field_specs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._substitute_declared_return_field_specs  # pyright: ignore[reportPrivateUsage]
         )
         if isinstance(spec, str):
@@ -576,11 +576,11 @@ class FunctionSpecialization:
         self: _FunctionSpecializationHost, value: object, bindings: dict[str, str]
     ) -> object:
         substitute_ir_type_annotations = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._substitute_ir_type_annotations  # pyright: ignore[reportPrivateUsage]
         )
         substitute_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._substitute_annotation  # pyright: ignore[reportPrivateUsage]
         )
         type_fields = {
@@ -617,7 +617,7 @@ class FunctionSpecialization:
                 if updated is not current:
                     updates[item.name] = updated
         if updates:
-            # 上游契约已收窄
+            # Upstream contract already narrowed
             return cast(object, replace(value, **updates))  # pyright: ignore[reportArgumentType]
         return value
 
@@ -625,7 +625,7 @@ class FunctionSpecialization:
         self: _FunctionSpecializationHost, annotation: str, type_params: set[str]
     ) -> bool:
         resolve_import_alias_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._resolve_import_alias_type  # pyright: ignore[reportPrivateUsage]
         )
         resolved = self.type_resolver.resolve(annotation, module=self.current_module)

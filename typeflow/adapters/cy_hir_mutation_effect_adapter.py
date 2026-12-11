@@ -1,4 +1,4 @@
-"""适配 Cy HIR 参数写入与返回索引 effect。"""
+"""Adapt Cy HIR parameter writes and return-index effects."""
 
 from __future__ import annotations
 
@@ -20,11 +20,11 @@ from typeflow.adapters.metadata import (
 )
 
 
-# 仅静态继承 host contract
+# Statically inherit host contract only.
 class CyHIRMutationEffectAdapter(  # pyright: ignore[reportImplicitAbstractClass]
     _CyHIRAdapterHost
 ):
-    """保留原协作类方法契约的内部实现分片。"""
+    """Internal implementation slice preserving the original collaborator method contract."""
 
     @override
     def _adapt_return_param_index_param_field(

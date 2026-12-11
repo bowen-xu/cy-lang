@@ -1,4 +1,4 @@
-"""TypeFlow 语句转移与异常边分析职责。"""
+"""TypeFlow statement transfer and exception edge analysis responsibility."""
 
 from __future__ import annotations
 
@@ -31,7 +31,7 @@ from typeflow.types import (
 
 
 class _StatementTransferHost(Protocol):
-    """statement transfer 与 exception edge 分析所需的最小宿主契约。"""
+    """Minimal host contract required for statement transfer and exception edge analysis."""
 
     max_variant_members: int
     _initializing_module_globals: bool
@@ -148,33 +148,33 @@ class _StatementTransferHost(Protocol):
 
 
 class StatementTransferAnalysis:
-    """实现声明、返回和异常控制边的语句转移。"""
+    """Implements statement transfer for declarations, returns, and exception control edges."""
 
     def _transfer_exception_edge(
         self: _StatementTransferHost, edge: Edge, env: TypeEnv
     ) -> TypeEnv:
         exception_value_type_set = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._exception_value_type_set  # pyright: ignore[reportPrivateUsage]
         )
         exception_type_set_for_handler_edge = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._exception_type_set_for_handler_edge  # pyright: ignore[reportPrivateUsage]
         )
         refine_exception_value_for_handler = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._refine_exception_value_for_handler  # pyright: ignore[reportPrivateUsage]
         )
         bind_exception_value_from_edge = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._bind_exception_value_from_edge  # pyright: ignore[reportPrivateUsage]
         )
         refine_exception_value_for_unhandled = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._refine_exception_value_for_unhandled  # pyright: ignore[reportPrivateUsage]
         )
         exception_type_set_may_be_unhandled = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._exception_type_set_may_be_unhandled  # pyright: ignore[reportPrivateUsage]
         )
         exception_value = edge.exception_value
@@ -209,7 +209,7 @@ class StatementTransferAnalysis:
         self: _StatementTransferHost, value: Expr, type_set: TypeSet, env: TypeEnv
     ) -> TypeEnv:
         refine_binding = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._refine_binding  # pyright: ignore[reportPrivateUsage]
         )
         if not isinstance(value, Name):
@@ -226,11 +226,11 @@ class StatementTransferAnalysis:
         env: TypeEnv,
     ) -> TypeEnv:
         unhandled_exception_type_set = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._unhandled_exception_type_set  # pyright: ignore[reportPrivateUsage]
         )
         refine_binding = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._refine_binding  # pyright: ignore[reportPrivateUsage]
         )
         if not isinstance(value, Name):
@@ -245,11 +245,11 @@ class StatementTransferAnalysis:
         self: _StatementTransferHost, edge: Edge, value: Expr, env: TypeEnv
     ) -> TypeEnv:
         exception_payload_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._exception_payload_value  # pyright: ignore[reportPrivateUsage]
         )
         resolve_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._resolve_annotation  # pyright: ignore[reportPrivateUsage]
         )
         bind_name = edge.exception_bind_name
@@ -277,15 +277,15 @@ class StatementTransferAnalysis:
         binding_annotation: str | None = None,
     ) -> AbstractValue:
         exception_value_type_set = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._exception_value_type_set  # pyright: ignore[reportPrivateUsage]
         )
         resolve_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._resolve_annotation  # pyright: ignore[reportPrivateUsage]
         )
         is_ref_like_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._is_ref_like_type  # pyright: ignore[reportPrivateUsage]
         )
         possible = exception_value_type_set(value, env)
@@ -323,11 +323,11 @@ class StatementTransferAnalysis:
         self: _StatementTransferHost, value: Expr, env: TypeEnv
     ) -> TypeSet | None:
         static_exception_types = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_exception_types  # pyright: ignore[reportPrivateUsage]
         )
         exception_surface_type_set = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._exception_surface_type_set  # pyright: ignore[reportPrivateUsage]
         )
         static_types = static_exception_types(value)
@@ -343,7 +343,7 @@ class StatementTransferAnalysis:
         self: _StatementTransferHost, type_set: TypeSet
     ) -> TypeSet:
         exception_surface_members_from_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._exception_surface_members_from_type  # pyright: ignore[reportPrivateUsage]
         )
         if type_set.is_top or type_set.is_bottom:
@@ -360,7 +360,7 @@ class StatementTransferAnalysis:
         self: _StatementTransferHost, types: Iterable[TypeKey]
     ) -> tuple[TypeKey, ...]:
         exception_surface_members_from_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._exception_surface_members_from_type  # pyright: ignore[reportPrivateUsage]
         )
         result: list[TypeKey] = []
@@ -374,11 +374,11 @@ class StatementTransferAnalysis:
         self: _StatementTransferHost, typ: TypeKey
     ) -> tuple[TypeKey, ...]:
         is_ref_like_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._is_ref_like_type  # pyright: ignore[reportPrivateUsage]
         )
         lookup_class_by_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage]
         )
         if is_ref_like_type(typ) and typ.args:
@@ -398,11 +398,11 @@ class StatementTransferAnalysis:
         self: _StatementTransferHost, possible: TypeSet, handler_type: str
     ) -> bool:
         annotation_members = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._annotation_members  # pyright: ignore[reportPrivateUsage]
         )
         type_assignable_to = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_assignable_to  # pyright: ignore[reportPrivateUsage]
         )
         if possible.is_bottom:
@@ -423,15 +423,15 @@ class StatementTransferAnalysis:
         prior_handlers: tuple[str | None, ...],
     ) -> TypeSet:
         exception_type_matches_any_handler = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._exception_type_matches_any_handler  # pyright: ignore[reportPrivateUsage]
         )
         type_assignable_to = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_assignable_to  # pyright: ignore[reportPrivateUsage]
         )
         annotation_members = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._annotation_members  # pyright: ignore[reportPrivateUsage]
         )
         if possible.is_bottom:
@@ -458,7 +458,7 @@ class StatementTransferAnalysis:
         handlers: tuple[str | None, ...],
     ) -> bool:
         exception_type_matches_any_handler = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._exception_type_matches_any_handler  # pyright: ignore[reportPrivateUsage]
         )
         if possible.is_bottom:
@@ -476,7 +476,7 @@ class StatementTransferAnalysis:
         handlers: tuple[str | None, ...],
     ) -> TypeSet:
         exception_type_matches_any_handler = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._exception_type_matches_any_handler  # pyright: ignore[reportPrivateUsage]
         )
         if possible.is_bottom or possible.is_top:
@@ -493,11 +493,11 @@ class StatementTransferAnalysis:
         handlers: tuple[str | None, ...],
     ) -> bool:
         annotation_members = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._annotation_members  # pyright: ignore[reportPrivateUsage]
         )
         type_assignable_to = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_assignable_to  # pyright: ignore[reportPrivateUsage]
         )
         for handler_type in handlers:
@@ -510,35 +510,35 @@ class StatementTransferAnalysis:
 
     def _declare(self: _StatementTransferHost, stmt: VarDecl, env: TypeEnv) -> TypeEnv:
         resolve_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._resolve_annotation  # pyright: ignore[reportPrivateUsage]
         )
         check_storage_hashability = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._check_storage_hashability  # pyright: ignore[reportPrivateUsage]
         )
         infer_decl_initializer_for_statement = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_decl_initializer_for_statement  # pyright: ignore[reportPrivateUsage]
         )
         assign_value_to_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._assign_value_to_name  # pyright: ignore[reportPrivateUsage]
         )
         explicit_expr_storage_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._explicit_expr_storage_type  # pyright: ignore[reportPrivateUsage]
         )
         check_assignable = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._check_assignable  # pyright: ignore[reportPrivateUsage]
         )
         coerce_value_for_declared_storage = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._coerce_value_for_declared_storage  # pyright: ignore[reportPrivateUsage]
         )
         initializing_module_globals = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._initializing_module_globals  # pyright: ignore[reportPrivateUsage]
         )
         if stmt.initializer is None:
@@ -602,11 +602,11 @@ class StatementTransferAnalysis:
         annotation: str | None,
     ) -> tuple[AbstractValue, TypeEnv]:
         infer_expr_for_statement_with_expected = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_expr_for_statement_with_expected  # pyright: ignore[reportPrivateUsage]
         )
         infer_expr_for_statement = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage]
         )
         if annotation is None:
@@ -621,44 +621,44 @@ class StatementTransferAnalysis:
         expected_return: str | None = None,
     ) -> tuple[AbstractValue, TypeEnv]:
         infer_expr_for_statement = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage]
         )
         invoke_expected_annotations = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._invoke_expected_annotations  # pyright: ignore[reportPrivateUsage]
         )
         infer_call_parts_for_statement = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_call_parts_for_statement  # pyright: ignore[reportPrivateUsage]
         )
         type_object_constructor_expr_for_expected_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_object_constructor_expr_for_expected_value  # pyright: ignore[reportPrivateUsage]
         )
         type_object_value_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_object_value_name  # pyright: ignore[reportPrivateUsage]
         )
         infer_new_object_with_values = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_new_object_with_values  # pyright: ignore[reportPrivateUsage]
         )
         apply_constructor_effects = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_constructor_effects  # pyright: ignore[reportPrivateUsage]
         )
         infer_invoke_with_values = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_invoke_with_values  # pyright: ignore[reportPrivateUsage]
         )
         apply_invoke_effects = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_invoke_effects  # pyright: ignore[reportPrivateUsage]
         )
         current = env
         callable_value, current = infer_expr_for_statement(expr.callable_expr, current)
-        dereferenced = self._infer_ambiguous_invoke_deref(expr, callable_value, current)  # pyright: ignore[reportPrivateUsage]  # 窄类型流宿主契约
+        dereferenced = self._infer_ambiguous_invoke_deref(expr, callable_value, current)  # pyright: ignore[reportPrivateUsage]  # Narrow type-flow host contract
         if dereferenced is not None:
             return dereferenced, current
         positional_expected, keyword_expected = invoke_expected_annotations(
@@ -730,15 +730,15 @@ class StatementTransferAnalysis:
         self: _StatementTransferHost, expr: Expr, env: TypeEnv
     ) -> tuple[AbstractValue, TypeEnv]:
         current_return_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._current_return_annotation  # pyright: ignore[reportPrivateUsage]
         )
         infer_expr_for_statement_with_expected = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_expr_for_statement_with_expected  # pyright: ignore[reportPrivateUsage]
         )
         infer_expr_for_statement = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage]
         )
         expected_return = current_return_annotation()
@@ -748,7 +748,7 @@ class StatementTransferAnalysis:
 
     def _current_return_annotation(self: _StatementTransferHost) -> str | None:
         return_annotation_stack = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._return_annotation_stack  # pyright: ignore[reportPrivateUsage]
         )
         return return_annotation_stack[-1] if return_annotation_stack else None

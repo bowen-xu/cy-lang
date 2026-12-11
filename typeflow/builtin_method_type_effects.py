@@ -15,7 +15,7 @@ __all__: list[str] = [
 
 
 class BuiltinMethodTypeEffectsHost(Protocol):
-    """单一 receiver type 的 builtin method effect 所需宿主能力。"""
+    """Host capabilities required for builtin method effects of a single receiver type."""
 
     max_variant_members: int
     _normalize_builtin_method_kwargs: Callable[..., list[AbstractValue] | None]
@@ -46,22 +46,22 @@ def _apply_stop_iteration_only_builtin_effects(
     *,
     call_site: str | None,
 ) -> TypeEnv:
-    """应用 builtin method 的 StopIteration-only effect 分支。"""
+    """Apply the StopIteration-only effect branch of a builtin method."""
     if expr.method_name == "sort":
-        # 跨职责 sort argument contract
+        # Cross-responsibility sort argument contract.
         key, reverse = host._list_sort_key_reverse_args(  # pyright: ignore[reportPrivateUsage]
             member_builtin_args
         )
         branch = TypeEnv.unreachable()
         prefix = env
         if reverse is not None:
-            # 跨职责 value-slot contract
+            # Cross-responsibility value-slot contract.
             reverse_expr = host._arg_expr_for_value_slot(  # pyright: ignore[reportPrivateUsage]
                 member_builtin_args, member_arg_exprs, reverse
             )
-            # 跨职责 stop-prefix contract
+            # Cross-responsibility stop-prefix contract.
             reverse_branch, prefix = (
-                host._apply_bool_like_stop_prefix_and_normal_effects(  # pyright: ignore[reportPrivateUsage]  # 跨职责
+                host._apply_bool_like_stop_prefix_and_normal_effects(  # pyright: ignore[reportPrivateUsage]  # Cross-responsibility.
                     reverse_expr,
                     reverse,
                     prefix,
@@ -69,12 +69,12 @@ def _apply_stop_iteration_only_builtin_effects(
                 )
             )
             branch = branch.join(reverse_branch, max_members=host.max_variant_members)
-        # 跨职责 callback effect contract
+        # Cross-responsibility callback effect contract.
         if host._sort_key_callback_may_raise_stop_iteration(  # pyright: ignore[reportPrivateUsage]
             "list.sort", key, member_receiver, prefix
         ):
             branch = branch.join(
-                # 跨职责 callback effect contract
+                # Cross-responsibility callback effect contract.
                 host._apply_sort_key_callback_effects(  # pyright: ignore[reportPrivateUsage]
                     "list.sort",
                     key,
@@ -86,7 +86,7 @@ def _apply_stop_iteration_only_builtin_effects(
                 max_members=host.max_variant_members,
             )
         return branch
-    # 跨职责 iterable effect contract
+    # Cross-responsibility iterable effect contract.
     return host._apply_builtin_method_iterable_consumption_effects(  # pyright: ignore[reportPrivateUsage]
         expr.method_name,
         member_arg_exprs,
@@ -110,31 +110,31 @@ def apply_named_builtin_type_effects(
     call_site: str | None,
     stop_iteration_only: bool,
 ) -> tuple[TypeEnv, bool]:
-    """应用单一 receiver type 的 builtin method effects。"""
+    """Apply builtin method effects for a single receiver type."""
 
-    # 通过 typed host contract 绑定各 effect collaborator，保持 dispatch 顺序唯一。
+    # Bind effect collaborators via a typed host contract to preserve the unique dispatch order.
     normalize_kwargs = (
-        # 跨界
+        # Cross-boundary.
         host._normalize_builtin_method_kwargs  # pyright: ignore[reportPrivateUsage]
     )
     infer_builtin_method = (
-        # 跨界
+        # Cross-boundary.
         host._infer_builtin_method  # pyright: ignore[reportPrivateUsage]
     )
     normalize_expr_kwargs = (
-        # 跨界
+        # Cross-boundary
         host._normalize_builtin_method_expr_kwargs  # pyright: ignore[reportPrivateUsage]
     )
     method_mutates_receiver = (
-        # 跨界
+        # Cross-boundary
         host._builtin_method_mutates_receiver  # pyright: ignore[reportPrivateUsage]
     )
     apply_mutation_effects = (
-        # 跨界
+        # Cross-boundary
         host._apply_builtin_mutation_effects  # pyright: ignore[reportPrivateUsage]
     )
     apply_readonly_effects = (
-        # 跨界
+        # Cross-boundary
         host._apply_builtin_readonly_method_effects  # pyright: ignore[reportPrivateUsage]
     )
 

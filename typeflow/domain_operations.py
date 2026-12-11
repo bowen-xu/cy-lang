@@ -1,4 +1,4 @@
-"""domain 对象共享的无状态合并与规范化函数。"""
+"""Stateless join and normalization functions shared by domain objects."""
 
 from __future__ import annotations
 
@@ -48,7 +48,7 @@ __all__ = [
 def join_allocation_generations(
     left: dict[object, int], right: dict[object, int]
 ) -> dict[object, int]:
-    """按对象键合并两组 allocation generation。"""
+    """Merge two sets of allocation generations by object key."""
     keys = set(left) | set(right)
     return {key: max(left.get(key, 0), right.get(key, 0)) for key in keys}
 
@@ -59,7 +59,7 @@ def join_possible_field_facts(
     *,
     max_members: int | None,
 ) -> dict[tuple[str, str], AbstractValue]:
-    """合并字段事实并对共同键执行值 join。"""
+    """Merge field facts and join values for common keys."""
     field_facts: dict[tuple[str, str], AbstractValue] = {}
     for key in set(left) | set(right):
         left_value = left.get(key)
@@ -81,7 +81,7 @@ def join_possible_index_write_facts(
     *,
     max_members: int | None,
 ) -> dict[tuple[str, object], AbstractValue]:
-    """合并索引写入事实并对共同键执行值 join。"""
+    """Merge index write facts and join values for common keys."""
     facts: dict[tuple[str, object], AbstractValue] = {}
     for key in set(left) | set(right):
         left_value = left.get(key)
@@ -103,7 +103,7 @@ def join_possible_field_index_write_facts(
     *,
     max_members: int | None,
 ) -> dict[tuple[str, tuple[str, ...], object], AbstractValue]:
-    """合并字段后索引写入事实。"""
+    """Merge field-then-index write facts."""
     facts: dict[tuple[str, tuple[str, ...], object], AbstractValue] = {}
     for key in set(left) | set(right):
         left_value = left.get(key)
@@ -125,7 +125,7 @@ def join_possible_index_field_write_facts(
     *,
     max_members: int | None,
 ) -> dict[tuple[str, object, tuple[str, ...]], AbstractValue]:
-    """合并索引后字段写入事实。"""
+    """Merge index-then-field write facts."""
     facts: dict[tuple[str, object, tuple[str, ...]], AbstractValue] = {}
     for key in set(left) | set(right):
         left_value = left.get(key)
@@ -147,7 +147,7 @@ def join_possible_field_index_field_write_facts(
     *,
     max_members: int | None,
 ) -> dict[tuple[str, tuple[str, ...], object, tuple[str, ...]], AbstractValue]:
-    """合并字段、索引和字段路径写入事实。"""
+    """Merge field, index, and field-path write facts."""
     facts: dict[
         tuple[str, tuple[str, ...], object, tuple[str, ...]], AbstractValue
     ] = {}
@@ -166,7 +166,7 @@ def join_possible_field_index_field_write_facts(
 
 
 def literal_type(value: object) -> str:
-    """返回 Python 字面量对应的 Cy 存储类型名称。"""
+    """Return the Cy storage type name corresponding to a Python literal."""
     if isinstance(value, bool):
         return "bool"
     if isinstance(value, int):
@@ -181,12 +181,12 @@ def literal_type(value: object) -> str:
 
 
 def type_members_from_storage(storage_type: str) -> tuple[TypeKey, ...]:
-    """展开存储类型中的成员类型。"""
+    """Expand member types in a storage type."""
     return type_members_from_storage_type(storage_type)
 
 
 def _is_abstract_value(value: object) -> TypeGuard[AbstractValue]:
-    """在运行时延迟解析值对象，避免 domain 与 value module 的导入环。"""
+    """Lazily resolve value objects at runtime to avoid import cycles between domain and value modules."""
 
     from typeflow.abstract_value import AbstractValue as AbstractValueType
 
@@ -194,7 +194,7 @@ def _is_abstract_value(value: object) -> TypeGuard[AbstractValue]:
 
 
 def static_child_values(value: AbstractValue) -> Iterable[tuple[str, AbstractValue]]:
-    """遍历常量编码中的静态子值。"""
+    """Iterate over static subvalues in a constant encoding."""
     const_value = value.const_value
     if not isinstance(const_value, tuple):
         return

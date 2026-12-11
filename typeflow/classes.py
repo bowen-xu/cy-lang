@@ -11,7 +11,7 @@ __all__: list[str] = ["ClassDef", "FieldDef", "InterfaceDef"]
 
 @dataclass(frozen=True)
 class FieldDef:
-    """表示 TypeFlow 的 FieldDef 领域对象或协作职责。"""
+    """Represent the FieldDef domain object or collaborator in TypeFlow."""
 
     name: str
     annotation: str
@@ -19,7 +19,7 @@ class FieldDef:
 
 @dataclass(frozen=True)
 class ClassDef:
-    """表示 TypeFlow 的 ClassDef 领域对象或协作职责。"""
+    """Represent the ClassDef domain object or collaborator in TypeFlow."""
 
     name: str
     fields: tuple[FieldDef, ...] = ()
@@ -35,7 +35,7 @@ class ClassDef:
 
 @dataclass(frozen=True)
 class InterfaceDef:
-    """表示 TypeFlow 的 InterfaceDef 领域对象或协作职责。"""
+    """Represent the InterfaceDef domain object or collaborator in TypeFlow."""
 
     name: str
     methods: tuple[FunctionDef, ...] = ()

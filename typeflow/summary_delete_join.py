@@ -17,7 +17,7 @@ __all__: list[str] = [
 
 @dataclass(frozen=True, slots=True)
 class SummaryDeleteState:
-    """保存一轮 summary 求解后的 parameter delete 集合。"""
+    """Store parameter delete sets from a single summary solving round."""
 
     current_param_deletes: frozenset[int]
     next_param_deletes: frozenset[int]
@@ -56,7 +56,7 @@ def join_summary_param_deletes(
     effect_env: TypeEnv,
     summary: FunctionSummary,
 ) -> SummaryDeleteState:
-    """提取并合并一次 summary iteration 的 parameter delete effects。"""
+    """Extract and merge parameter delete effects for a single summary iteration."""
 
     current_param_deletes = param_deletes_from_result(key, effect_env)
     current_maybe_param_deletes = param_deletes_from_result(

@@ -32,7 +32,7 @@ from typeflow.types import (
 
 
 class _OperatorsHost(Protocol):
-    """operator inference 与 ownership effect 所需的最小宿主契约。"""
+    """Minimal host contract required for operator inference and ownership effects."""
 
     max_variant_members: int
     _next_container_site: int
@@ -105,7 +105,7 @@ class _OperatorsHost(Protocol):
 
 
 class Operators:
-    """推导 identity、reference、list/tuple concat 和 binary operators。"""
+    """Infer identity, reference, list/tuple concat, and binary operators."""
 
     _next_container_site: int = 0
 
@@ -113,27 +113,27 @@ class Operators:
         self: _OperatorsHost, expr: Expr
     ) -> tuple[object, ...] | None:
         field_index_param_field_access_path = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._field_index_param_field_access_path  # pyright: ignore[reportPrivateUsage]
         )
         param_child_delete_index_marker = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._param_child_delete_index_marker  # pyright: ignore[reportPrivateUsage]
         )
         field_index_field_access_path = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._field_index_field_access_path  # pyright: ignore[reportPrivateUsage]
         )
         index_param_field_access_path = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._index_param_field_access_path  # pyright: ignore[reportPrivateUsage]
         )
         index_field_access_path = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._index_field_access_path  # pyright: ignore[reportPrivateUsage]
         )
         field_access_path = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._field_access_path  # pyright: ignore[reportPrivateUsage]
         )
         if isinstance(expr, FieldAccess):
@@ -198,7 +198,7 @@ class Operators:
 
     def _record_stop_iteration_raise(self: _OperatorsHost) -> None:
         effect_stack = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._effect_stack  # pyright: ignore[reportPrivateUsage]
         )
         if effect_stack:
@@ -213,15 +213,15 @@ class Operators:
         visited_values: frozenset[int] | None = None,
     ) -> TypeEnv:
         escape_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._escape_value  # pyright: ignore[reportPrivateUsage]
         )
         lambda_defs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lambda_defs  # pyright: ignore[reportPrivateUsage]
         )
         lambda_captures = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lambda_captures  # pyright: ignore[reportPrivateUsage]
         )
         visited_callables = (
@@ -279,47 +279,47 @@ class Operators:
         site_key: str | None = None,
     ) -> AbstractValue:
         infer_identity_op = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_identity_op  # pyright: ignore[reportPrivateUsage]
         )
         infer_membership_op = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_membership_op  # pyright: ignore[reportPrivateUsage]
         )
         infer_tuple_concat_op = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_tuple_concat_op  # pyright: ignore[reportPrivateUsage]
         )
         infer_list_concat_op = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_list_concat_op  # pyright: ignore[reportPrivateUsage]
         )
         binop_candidate_types = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._binop_candidate_types  # pyright: ignore[reportPrivateUsage]
         )
         binop_result_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._binop_result_type  # pyright: ignore[reportPrivateUsage]
         )
         static_binop_const = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_binop_const  # pyright: ignore[reportPrivateUsage]
         )
         ref_pointer_arithmetic_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._ref_pointer_arithmetic_value  # pyright: ignore[reportPrivateUsage]
         )
         infer_class_binop_overload = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_class_binop_overload  # pyright: ignore[reportPrivateUsage]
         )
         infer_class_reflected_binop_overload = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_class_reflected_binop_overload  # pyright: ignore[reportPrivateUsage]
         )
         static_equality_result = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_equality_result  # pyright: ignore[reportPrivateUsage]
         )
         if op in {"is", "is not"}:
@@ -439,7 +439,7 @@ class Operators:
         self: _OperatorsHost, op: str, left: AbstractValue, right: AbstractValue
     ) -> AbstractValue:
         static_identity_result = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_identity_result  # pyright: ignore[reportPrivateUsage]
         )
         const_value = static_identity_result(left, right)
@@ -453,7 +453,7 @@ class Operators:
         self: _OperatorsHost, left: AbstractValue, right: AbstractValue
     ) -> object:
         static_reference_identity = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_reference_identity  # pyright: ignore[reportPrivateUsage]
         )
         if left.type_set.is_top or right.type_set.is_top:
@@ -489,7 +489,7 @@ class Operators:
         self: _OperatorsHost, value: AbstractValue
     ) -> tuple[str, object] | None:
         is_ref_like_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._is_ref_like_type  # pyright: ignore[reportPrivateUsage]
         )
         if value.type_set.is_top or value.type_set.is_bottom:
@@ -510,19 +510,19 @@ class Operators:
         site_key: str | None = None,
     ) -> AbstractValue | None:
         binop_candidate_types = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._binop_candidate_types  # pyright: ignore[reportPrivateUsage]
         )
         static_list_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_list_entries  # pyright: ignore[reportPrivateUsage]
         )
         values_local_ref_targets = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage]
         )
         values_contained_object_ids = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage]
         )
         if left.type_set.is_top or right.type_set.is_top:
@@ -567,11 +567,11 @@ class Operators:
         )
         if site_key is None:
             next_container_site = (
-                # 跨职责 host contract。
+                # Cross-responsibility host contract.
                 self._next_container_site  # pyright: ignore[reportPrivateUsage]
             )
             object_id = f"list_concat{next_container_site}"
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._next_container_site = next_container_site + 1  # pyright: ignore[reportPrivateUsage]
         else:
             object_id = f"list_concat:{site_key}"
@@ -592,23 +592,23 @@ class Operators:
         self: _OperatorsHost, left: AbstractValue, right: AbstractValue
     ) -> AbstractValue | None:
         binop_candidate_types = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._binop_candidate_types  # pyright: ignore[reportPrivateUsage]
         )
         static_tuple_search_entries_for_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_tuple_search_entries_for_value  # pyright: ignore[reportPrivateUsage]
         )
         values_local_ref_targets = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage]
         )
         values_contained_object_ids = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage]
         )
         tuple_const_from_values = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._tuple_const_from_values  # pyright: ignore[reportPrivateUsage]
         )
         if left.type_set.is_top or right.type_set.is_top:
@@ -669,7 +669,7 @@ class Operators:
         self: _OperatorsHost, value: AbstractValue
     ) -> tuple[AbstractValue, ...] | None:
         static_tuple_search_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_tuple_search_entries  # pyright: ignore[reportPrivateUsage]
         )
         if not value.type_set.is_singleton:

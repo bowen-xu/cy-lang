@@ -19,7 +19,7 @@ __all__: list[str] = [
 
 @dataclass(frozen=True, slots=True)
 class SummaryAnalysisCallbacks:
-    """保存 summary CFG 分析需要的显式阶段回调。"""
+    """Hold explicit phase callbacks required for summary CFG analysis."""
 
     prepare_summary_parameters: Callable[
         [FunctionDef, FunctionKey, list[AbstractValue], TypeEnv], TypeEnv
@@ -41,7 +41,7 @@ def analyze_summary_iteration(
     return_annotation_stack: list[str | None],
     callbacks: SummaryAnalysisCallbacks,
 ) -> tuple[BlockResult, TypeEnv, EffectContext]:
-    """执行一轮 summary 的 active-stack、参数环境和 CFG 分析。"""
+    """Run one pass of summary active-stack, parameter-environment, and CFG analysis."""
 
     active_summaries.add(key)
     effect_context = EffectContext(

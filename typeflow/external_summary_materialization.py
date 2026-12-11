@@ -14,7 +14,7 @@ __all__: list[str] = [
 
 
 class ExternalFunctionSummaryHost(Protocol):
-    """外部 summary 物化所需的声明 metadata 协作契约。"""
+    """Declaration metadata collaboration contract required for external summary materialization."""
 
     def _external_function_return(self, function: FunctionDef) -> AbstractValue: ...
 
@@ -52,24 +52,24 @@ def materialize_external_function_summary(
     function: FunctionDef,
     summary: FunctionSummary,
 ) -> AbstractValue:
-    """把外部声明中的 ABI effect 复制到可消费摘要。"""
-    # 跨职责 host contract。
+    """Copy ABI effects from external declarations into consumable summaries."""
+    # Cross-responsibility host contract.
     external_function_return = host._external_function_return  # pyright: ignore[reportPrivateUsage]
-    # 跨职责 host contract。
+    # Cross-responsibility host contract.
     declared_param_field_writes = host._declared_param_field_writes  # pyright: ignore[reportPrivateUsage]
-    # 跨职责 host contract。
+    # Cross-responsibility host contract.
     declared_param_index_writes = host._declared_param_index_writes  # pyright: ignore[reportPrivateUsage]
-    # 跨职责 host contract。
+    # Cross-responsibility host contract.
     declared_param_field_index_writes = host._declared_param_field_index_writes  # pyright: ignore[reportPrivateUsage]
-    # 跨职责 host contract。
+    # Cross-responsibility host contract.
     declared_param_index_field_writes = host._declared_param_index_field_writes  # pyright: ignore[reportPrivateUsage]
-    # 跨职责 host contract。
+    # Cross-responsibility host contract.
     declared_param_field_index_field_writes = (
-        host._declared_param_field_index_field_writes  # pyright: ignore[reportPrivateUsage]  # 跨职责 contract
+        host._declared_param_field_index_field_writes  # pyright: ignore[reportPrivateUsage]  # Cross-responsibility contract
     )
-    # 跨职责 host contract。
+    # Cross-responsibility host contract.
     declared_return_field_writes = host._declared_return_field_writes  # pyright: ignore[reportPrivateUsage]
-    # 跨职责 host contract。
+    # Cross-responsibility host contract.
     declared_global_writes = host._declared_global_writes  # pyright: ignore[reportPrivateUsage]
 
     return_value = external_function_return(function)

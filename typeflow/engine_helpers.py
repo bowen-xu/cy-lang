@@ -1,4 +1,4 @@
-"""TypeFlow engine 使用的无状态纯函数。"""
+"""Stateless pure functions used by the TypeFlow engine."""
 
 from __future__ import annotations
 
@@ -57,7 +57,7 @@ _DynamicDictKeyMarker: TypeAlias = (
 
 
 def is_variant_candidate(value: AbstractValue) -> bool:
-    """判断值是否包含可收敛为 variant 的多个具体类型。"""
+    """Check whether a value contains multiple concrete types that can converge to a variant."""
 
     return (
         not value.type_set.is_top
@@ -67,7 +67,7 @@ def is_variant_candidate(value: AbstractValue) -> bool:
 
 
 def escape_subject(stmt: Escape) -> str:
-    """返回 escape 语句的人类可读主题。"""
+    """Return a human-readable subject for an escape statement."""
 
     return stmt.value.name if isinstance(stmt.value, Name) else "escape"
 
@@ -75,7 +75,7 @@ def escape_subject(stmt: Escape) -> str:
 def normalize_static_dict_entries(
     entries: tuple[tuple[object, AbstractValue], ...],
 ) -> tuple[tuple[object, AbstractValue], ...]:
-    """按首次出现顺序合并静态字典键的最新值。"""
+    """Merge the latest values for static dict keys in first-seen order."""
 
     order: list[object] = []
     latest: dict[object, AbstractValue] = {}
@@ -90,7 +90,7 @@ def join_static_set_entries(
     left: tuple[AbstractValue, ...],
     right: tuple[AbstractValue, ...],
 ) -> tuple[AbstractValue, ...]:
-    """合并两组静态集合事实并保持稳定顺序。"""
+    """Merge two sets of static collection facts while preserving stable order."""
 
     entries = list(left)
     known = {
@@ -107,7 +107,7 @@ def join_static_set_entries(
 
 
 def is_static_dict_key(value: object) -> bool:
-    """判断值是否可作为静态字典键。"""
+    """Check whether a value is valid as a static dict key."""
 
     if value is UNKNOWN_CONST:
         return False
@@ -117,7 +117,7 @@ def is_static_dict_key(value: object) -> bool:
 
 
 def dynamic_dict_key_marker(value: AbstractValue) -> tuple[str, tuple[TypeKey, ...]]:
-    """为动态字典键生成稳定的类型 marker。"""
+    """Build a stable type marker for a dynamic dict key."""
 
     members = (
         ()
@@ -130,7 +130,7 @@ def dynamic_dict_key_marker(value: AbstractValue) -> tuple[str, tuple[TypeKey, .
 def dynamic_dict_remove_key_marker(
     value: AbstractValue, static_key: object = UNKNOWN_CONST
 ) -> tuple[object, ...]:
-    """为动态删除字典键生成稳定的类型与键 marker。"""
+    """Build a stable type and key marker for a dynamically deleted dict key."""
 
     members = (
         ()
@@ -143,7 +143,7 @@ def dynamic_dict_remove_key_marker(
 
 
 def is_dynamic_dict_key_marker(value: object) -> TypeGuard[_DynamicDictKeyMarker]:
-    """判断对象是否为合法的动态字典键 marker。"""
+    """Check whether an object is a valid dynamic dict key marker."""
 
     if not isinstance(value, tuple):
         return False
@@ -162,7 +162,7 @@ def is_dynamic_dict_key_marker(value: object) -> TypeGuard[_DynamicDictKeyMarker
 
 
 def is_dynamic_dict_remove_key_marker(value: object) -> bool:
-    """判断对象是否为动态删除字典键 marker。"""
+    """Check whether an object is a dynamically deleted dict key marker."""
 
     return (
         is_dynamic_dict_key_marker(value) and value[0] == DICT_DYNAMIC_REMOVE_KEY_MARKER
@@ -170,7 +170,7 @@ def is_dynamic_dict_remove_key_marker(value: object) -> bool:
 
 
 def dynamic_dict_key_type_set(value: object) -> TypeSet:
-    """提取动态字典键 marker 中的类型集合。"""
+    """Extract the set of types from a dynamic dict key marker."""
 
     if not is_dynamic_dict_key_marker(value):
         return TypeSet.bottom()
@@ -180,7 +180,7 @@ def dynamic_dict_key_type_set(value: object) -> TypeSet:
 
 
 def dynamic_dict_marker_static_key(value: object) -> object:
-    """提取动态字典 marker 中可选的静态键。"""
+    """Extract the optional static key from a dynamic dict marker."""
 
     if not is_dynamic_dict_key_marker(value) or len(value) != 3:
         return UNKNOWN_CONST
@@ -188,7 +188,7 @@ def dynamic_dict_marker_static_key(value: object) -> object:
 
 
 def summary_param_object_id(key: FunctionKey, index: int) -> str:
-    """生成函数参数对应的稳定对象身份。"""
+    """Generate a stable object identity for a function parameter."""
 
     module = key.module or ""
     signature = ",".join(item or "" for item in key.param_signature)
@@ -198,7 +198,7 @@ def summary_param_object_id(key: FunctionKey, index: int) -> str:
 
 
 def summary_param_contained_object_id(key: FunctionKey, index: int) -> str:
-    """生成函数参数所包含对象的稳定身份。"""
+    """Generate a stable identity for an object contained in a function parameter."""
 
     module = key.module or ""
     signature = ",".join(item or "" for item in key.param_signature)
@@ -208,7 +208,7 @@ def summary_param_contained_object_id(key: FunctionKey, index: int) -> str:
 
 
 def summary_param_local_ref_id(key: FunctionKey, index: int) -> str:
-    """生成函数参数局部引用的稳定身份。"""
+    """Generate a stable identity for a local reference to a function parameter."""
 
     module = key.module or ""
     signature = ",".join(item or "" for item in key.param_signature)
@@ -220,7 +220,7 @@ def summary_param_local_ref_id(key: FunctionKey, index: int) -> str:
 def summary_return_object_id(
     key: FunctionKey, materialization_site: str | None, object_id: str
 ) -> str:
-    """生成 summary 返回对象的稳定身份。"""
+    """Generate a stable identity for an object returned by a summary."""
 
     module = key.module or ""
     signature = ",".join(item or "" for item in key.param_signature)
@@ -231,7 +231,7 @@ def summary_return_object_id(
 
 
 def kwstar_value(expr: Expr) -> Expr:
-    """返回关键字展开表达式实际承载的值。"""
+    """Return the underlying value carried by a keyword unpacking expression."""
 
     if isinstance(expr, KwStarArg):
         return expr.value
@@ -251,14 +251,14 @@ def _target_names(target: AssignmentTarget) -> tuple[str, ...]:
 
 
 def target_label(target: AssignmentTarget) -> str:
-    """将赋值目标转换为诊断使用的稳定标签。"""
+    """Convert an assignment target into a stable label for diagnostics."""
 
     names = _target_names(target)
     return ", ".join(names) if names else "target"
 
 
 def operator_method_names(op: str) -> tuple[str, ...]:
-    """返回二元运算符对应的正向方法名。"""
+    """Return the forward method name for a binary operator."""
 
     return {
         "+": ("__add__",),
@@ -283,7 +283,7 @@ def operator_method_names(op: str) -> tuple[str, ...]:
 
 
 def unary_operator_method_name(op: str) -> str | None:
-    """返回一元运算符对应的方法名。"""
+    """Return the method name corresponding to a unary operator."""
 
     return {
         "+": "__pos__",
@@ -294,7 +294,7 @@ def unary_operator_method_name(op: str) -> str | None:
 
 
 def operator_method_unary_op(name: str) -> str | None:
-    """将一元运算方法名映射回运算符。"""
+    """Map a unary operator method name back to its operator."""
 
     return {
         "__pos__": "+",
@@ -305,7 +305,7 @@ def operator_method_unary_op(name: str) -> str | None:
 
 
 def operator_method_binary_op(name: str) -> str | None:
-    """将正向二元运算方法名映射回运算符。"""
+    """Map a forward binary operator method name back to its operator."""
 
     for op in (
         "+",
@@ -333,7 +333,7 @@ def operator_method_binary_op(name: str) -> str | None:
 
 
 def operator_method_reflected_binary_op(name: str) -> str | None:
-    """将反射二元运算方法名映射回运算符。"""
+    """Map a reflected binary operator method name back to its operator."""
 
     for op in ("+", "-", "*", "/", "//", "%", "**", "&", "|", "^", "<<", ">>"):
         if name in reflected_operator_method_names(op):
@@ -342,7 +342,7 @@ def operator_method_reflected_binary_op(name: str) -> str | None:
 
 
 def reflected_operator_method_names(op: str) -> tuple[str, ...]:
-    """返回二元运算符对应的反射方法名。"""
+    """Return the reflected method name corresponding to a binary operator."""
 
     return {
         "+": ("__radd__",),
@@ -367,7 +367,7 @@ def reflected_operator_method_names(op: str) -> tuple[str, ...]:
 
 
 def slice_const(expr: Expr | None) -> int | None:
-    """提取可静态求值的整型切片边界。"""
+    """Extract statically evaluable integer slice bounds."""
 
     if expr is None:
         return None

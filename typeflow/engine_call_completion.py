@@ -25,13 +25,13 @@ from typeflow.model import (
 
 
 class _CallCompletionHost(Protocol):
-    """call argument completion 所需的最小宿主协作契约。"""
+    """Minimal host collaboration contract required for call argument completion."""
 
     max_variant_members: int
     diagnostics: list[str]
 
     def infer_expr(self, expr: Expr, env: TypeEnv) -> AbstractValue:
-        """推导表达式值，供参数 completion 读取。"""
+        """Infer expression value for parameter completion."""
 
         ...
 
@@ -85,7 +85,7 @@ class _CallCompletionHost(Protocol):
 
 
 class CallCompletion:
-    """补全默认参数、variadic 参数和 dynamic kwargs。"""
+    """Complete default parameters, variadic parameters, and dynamic kwargs."""
 
     def _complete_call_args(
         self: _CallCompletionHost,
@@ -95,23 +95,23 @@ class CallCompletion:
         env: TypeEnv,
     ) -> list[AbstractValue] | None:
         complete_variadic_call_args = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._complete_variadic_call_args  # pyright: ignore[reportPrivateUsage]
         )
         record_dynamic_kwargs_overlap = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._record_dynamic_kwargs_overlap  # pyright: ignore[reportPrivateUsage]
         )
         record_multiple_dynamic_kwargs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._record_multiple_dynamic_kwargs  # pyright: ignore[reportPrivateUsage]
         )
         join_dynamic_kwargs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._join_dynamic_kwargs  # pyright: ignore[reportPrivateUsage]
         )
         default_param_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._default_param_value  # pyright: ignore[reportPrivateUsage]
         )
         if any(param.is_args or param.is_kwargs for param in params):
@@ -169,27 +169,27 @@ class CallCompletion:
         env: TypeEnv,
     ) -> list[AbstractValue] | None:
         variadic_args_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._variadic_args_value  # pyright: ignore[reportPrivateUsage]
         )
         variadic_kwargs_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._variadic_kwargs_value  # pyright: ignore[reportPrivateUsage]
         )
         record_dynamic_kwargs_overlap = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._record_dynamic_kwargs_overlap  # pyright: ignore[reportPrivateUsage]
         )
         record_multiple_dynamic_kwargs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._record_multiple_dynamic_kwargs  # pyright: ignore[reportPrivateUsage]
         )
         join_dynamic_kwargs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._join_dynamic_kwargs  # pyright: ignore[reportPrivateUsage]
         )
         default_param_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._default_param_value  # pyright: ignore[reportPrivateUsage]
         )
         args_index = next(
@@ -300,19 +300,19 @@ class CallCompletion:
         values: tuple[AbstractValue, ...],
     ) -> AbstractValue:
         variadic_args_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._variadic_args_annotation  # pyright: ignore[reportPrivateUsage]
         )
         tuple_const_from_values = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._tuple_const_from_values  # pyright: ignore[reportPrivateUsage]
         )
         values_local_ref_targets = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage]
         )
         values_contained_object_ids = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage]
         )
         annotation = param.annotation or variadic_args_annotation(values)
@@ -347,15 +347,15 @@ class CallCompletion:
         entries: tuple[tuple[str, AbstractValue], ...],
     ) -> AbstractValue:
         variadic_kwargs_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._variadic_kwargs_annotation  # pyright: ignore[reportPrivateUsage]
         )
         values_local_ref_targets = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage]
         )
         values_contained_object_ids = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage]
         )
         if not entries and param.annotation is not None:
@@ -443,7 +443,7 @@ class CallCompletion:
         self: _CallCompletionHost, param: FunctionParam, env: TypeEnv
     ) -> AbstractValue:
         narrow_type_set_to_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._narrow_type_set_to_annotation  # pyright: ignore[reportPrivateUsage]
         )
         if param.default is None:

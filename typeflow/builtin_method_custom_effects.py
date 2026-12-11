@@ -18,7 +18,7 @@ __all__: list[str] = [
 
 
 class BuiltinMethodCustomEffectsHost(Protocol):
-    """用户方法 summary effect 分析所需的最小宿主能力。"""
+    """Minimal host capabilities required for user-method summary effect analysis."""
 
     max_variant_members: int
     _summaries: dict[FunctionKey, FunctionSummary]
@@ -60,50 +60,50 @@ def _apply_static_method_effects(
     call_site: str | None,
     stop_iteration_only: bool,
 ) -> tuple[TypeEnv, bool]:
-    """应用不接收 receiver 的静态方法 summary effects。"""
+    """Apply summary effects of a static method that takes no receiver."""
 
     complete_call_args = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._complete_call_args  # pyright: ignore[reportPrivateUsage]
     )
     complete_call_exprs = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._complete_call_exprs  # pyright: ignore[reportPrivateUsage]
     )
     narrowed_candidates = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._function_call_narrowed_candidates  # pyright: ignore[reportPrivateUsage]
     )
     specialize_function = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._specialize_function  # pyright: ignore[reportPrivateUsage]
     )
     record_specialization = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._record_generic_specialization  # pyright: ignore[reportPrivateUsage]
     )
     specialization_owner = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._method_specialization_owner  # pyright: ignore[reportPrivateUsage]
     )
     method_key = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._method_key  # pyright: ignore[reportPrivateUsage]
     )
     summaries = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._summaries  # pyright: ignore[reportPrivateUsage]
     )
     may_raise_stop_iteration = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._function_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
     )
     solve_summary = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._solve_static_method_summary  # pyright: ignore[reportPrivateUsage]
     )
     apply_summary_effects = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._apply_summary_effects  # pyright: ignore[reportPrivateUsage]
     )
     ordered = complete_call_args(method.params, args, kwargs, env)
@@ -158,42 +158,42 @@ def _apply_instance_method_effects(
     call_site: str | None,
     stop_iteration_only: bool,
 ) -> tuple[TypeEnv, bool]:
-    """应用接收 receiver 的实例方法 summary effects。"""
+    """Apply summary effects of an instance method that takes a receiver."""
 
     complete_call_args = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._complete_call_args  # pyright: ignore[reportPrivateUsage]
     )
     complete_call_exprs = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._complete_call_exprs  # pyright: ignore[reportPrivateUsage]
     )
     is_interface_type = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._is_interface_type  # pyright: ignore[reportPrivateUsage]
     )
     prepare_candidates = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._prepare_method_call_candidates  # pyright: ignore[reportPrivateUsage]
     )
     arg_storage_signature = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._arg_storage_signature  # pyright: ignore[reportPrivateUsage]
     )
     summaries = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._summaries  # pyright: ignore[reportPrivateUsage]
     )
     may_raise_stop_iteration = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._function_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
     )
     solve_summary = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._solve_method_summary  # pyright: ignore[reportPrivateUsage]
     )
     apply_summary_effects = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._apply_summary_effects  # pyright: ignore[reportPrivateUsage]
     )
     ordered_tail = complete_call_args(method.params[1:], args, kwargs, env)
@@ -267,22 +267,22 @@ def apply_named_custom_type_effects(
     call_site: str | None,
     stop_iteration_only: bool,
 ) -> tuple[TypeEnv, bool]:
-    """应用单一 receiver type 的用户方法 summary effects。"""
+    """Apply user-method summary effects for a single receiver type."""
 
     dispatch_classes_for_type = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage]
     )
     lookup_method_layers = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._lookup_method_layers  # pyright: ignore[reportPrivateUsage]
     )
     substitute_method_for_receiver_type = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._substitute_method_for_receiver_type  # pyright: ignore[reportPrivateUsage]
     )
     method_expects_receiver = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._method_expects_receiver  # pyright: ignore[reportPrivateUsage]
     )
     current = TypeEnv.unreachable()

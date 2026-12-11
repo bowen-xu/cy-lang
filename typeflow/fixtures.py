@@ -8,5 +8,5 @@ from .fixture_runner import run_fixture
 
 __all__: list[str] = ["FixtureOutcome", "run_fixture"]
 
-# 保持结果模型的历史限定名，兼容诊断与序列化调用方。
+# Preserve the legacy qualified name of the result model for diagnostic and serialization callers.
 FixtureOutcome.__module__ = __name__

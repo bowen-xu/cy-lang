@@ -28,7 +28,7 @@ from typeflow.types import (
 
 
 class _ScalarBuiltinsHost(Protocol):
-    """声明 scalar builtin 推导所需的最小宿主协作面。"""
+    """Declare the minimal host interface required for scalar builtin inference."""
 
     max_variant_members: int
     _binop_candidate_types: Callable[..., tuple[TypeKey, ...]]
@@ -73,7 +73,7 @@ class _ScalarBuiltinsHost(Protocol):
 
 
 class ScalarBuiltins:
-    """推导 pow/divmod/ord/chr/print 和 primitive constructors。"""
+    """Infer pow/divmod/ord/chr/print and primitive constructors."""
 
     def _check_orderable_candidates(
         self: _ScalarBuiltinsHost,
@@ -81,11 +81,11 @@ class ScalarBuiltins:
         candidates: tuple[AbstractValue, ...],
     ) -> None:
         candidate_types = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._binop_candidate_types  # pyright: ignore[reportPrivateUsage]
         )
         supports_comparison = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._types_support_comparison  # pyright: ignore[reportPrivateUsage]
         )
         invalid: list[str] = []
@@ -119,11 +119,11 @@ class ScalarBuiltins:
         env: TypeEnv,
     ) -> AbstractValue:
         infer_static_item = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_static_callable_item  # pyright: ignore[reportPrivateUsage]
         )
         check_orderable = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._check_orderable_candidates  # pyright: ignore[reportPrivateUsage]
         )
         result = AbstractValue.bottom()
@@ -191,11 +191,11 @@ class ScalarBuiltins:
         self: _ScalarBuiltinsHost, args: list[AbstractValue]
     ) -> AbstractValue:
         infer_pow_mod = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_pow_mod_call  # pyright: ignore[reportPrivateUsage]
         )
         infer_binop = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_binop  # pyright: ignore[reportPrivateUsage]
         )
         if len(args) not in {2, 3}:
@@ -209,15 +209,15 @@ class ScalarBuiltins:
         self: _ScalarBuiltinsHost, args: list[AbstractValue]
     ) -> AbstractValue:
         candidate_types = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._binop_candidate_types  # pyright: ignore[reportPrivateUsage]
         )
         pow_result_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._pow_mod_result_type  # pyright: ignore[reportPrivateUsage]
         )
         static_pow = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_pow_mod_const  # pyright: ignore[reportPrivateUsage]
         )
         base, exp, mod = args
@@ -269,7 +269,7 @@ class ScalarBuiltins:
         ):
             return None
         modulo_result = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._modulo_result_type  # pyright: ignore[reportPrivateUsage]
         )
         return modulo_result(base_type, mod_type)
@@ -282,11 +282,11 @@ class ScalarBuiltins:
         result_type: TypeKey,
     ) -> object:
         is_static_int = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._is_static_int_const  # pyright: ignore[reportPrivateUsage]
         )
         fits_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._const_value_fits_type  # pyright: ignore[reportPrivateUsage]
         )
         if mod.const_value == 0 and is_static_int(mod.const_value):
@@ -314,11 +314,11 @@ class ScalarBuiltins:
         call_site: str | None = None,
     ) -> AbstractValue:
         infer_binop = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_binop  # pyright: ignore[reportPrivateUsage]
         )
         tuple_from_values = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._tuple_literal_from_values  # pyright: ignore[reportPrivateUsage]
         )
         if len(args) != 2:
@@ -336,7 +336,7 @@ class ScalarBuiltins:
         self: _ScalarBuiltinsHost, args: list[AbstractValue]
     ) -> AbstractValue:
         assignable_to = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage]
         )
         if len(args) != 1:
@@ -357,15 +357,15 @@ class ScalarBuiltins:
         self: _ScalarBuiltinsHost, args: list[AbstractValue]
     ) -> AbstractValue:
         assignable_to = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage]
         )
         is_static_int = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._is_static_int_const  # pyright: ignore[reportPrivateUsage]
         )
         valid_scalar = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._is_valid_unicode_scalar  # pyright: ignore[reportPrivateUsage]
         )
         if len(args) != 1:
@@ -391,15 +391,15 @@ class ScalarBuiltins:
         self: _ScalarBuiltinsHost, args: list[AbstractValue]
     ) -> AbstractValue:
         print_parts = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._print_call_parts  # pyright: ignore[reportPrivateUsage]
         )
         infer_str = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_str_constructor_call  # pyright: ignore[reportPrivateUsage]
         )
         check_separator = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._check_print_separator  # pyright: ignore[reportPrivateUsage]
         )
         args, sep, end = print_parts(args)
@@ -441,15 +441,15 @@ class ScalarBuiltins:
         self: _ScalarBuiltinsHost, typ: TypeKey, args: list[AbstractValue]
     ) -> AbstractValue:
         infer_bool = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_bool_constructor_call  # pyright: ignore[reportPrivateUsage]
         )
         zero_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._primitive_zero_value  # pyright: ignore[reportPrivateUsage]
         )
         coerce_numeric = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._coerce_numeric_value_to_declared_primitive  # pyright: ignore[reportPrivateUsage]
         )
         if typ == parse_type("bool"):
@@ -469,7 +469,7 @@ class ScalarBuiltins:
         self: _ScalarBuiltinsHost, args: list[AbstractValue]
     ) -> AbstractValue:
         zero_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._primitive_zero_value  # pyright: ignore[reportPrivateUsage]
         )
         if args:
@@ -480,23 +480,23 @@ class ScalarBuiltins:
         self: _ScalarBuiltinsHost, args: list[AbstractValue]
     ) -> AbstractValue:
         zero_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._primitive_zero_value  # pyright: ignore[reportPrivateUsage]
         )
         primitive_numeric = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._primitive_is_numeric  # pyright: ignore[reportPrivateUsage]
         )
         coerce_numeric = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._coerce_numeric_value_to_declared_primitive  # pyright: ignore[reportPrivateUsage]
         )
         class_bool = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_class_bool_overload  # pyright: ignore[reportPrivateUsage]
         )
         assignable_to = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage]
         )
         if len(args) > 1:
@@ -550,11 +550,11 @@ class ScalarBuiltins:
         self: _ScalarBuiltinsHost, args: list[AbstractValue]
     ) -> AbstractValue:
         dunder_str = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_dunder_str_method  # pyright: ignore[reportPrivateUsage]
         )
         class_str = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_class_str_overload  # pyright: ignore[reportPrivateUsage]
         )
         if len(args) > 1:
@@ -605,11 +605,11 @@ class ScalarBuiltins:
         self: _ScalarBuiltinsHost, name: str, args: list[AbstractValue]
     ) -> AbstractValue:
         class_str_like = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_class_str_like_overload  # pyright: ignore[reportPrivateUsage]
         )
         static_repr = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_repr_const  # pyright: ignore[reportPrivateUsage]
         )
         if len(args) != 1:

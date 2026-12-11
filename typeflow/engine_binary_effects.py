@@ -32,7 +32,7 @@ from typeflow.types import (
 
 
 class _BinaryEffectsHost(Protocol):
-    """binary/membership effect 分析所需的最小宿主协作契约。"""
+    """Minimal host collaboration contract required for binary/membership effect analysis."""
 
     policy: TypeFlowPolicy
     max_variant_members: int
@@ -88,36 +88,36 @@ def _apply_protocol_membership_effects(
     *,
     stop_iteration_only: bool,
 ) -> TypeEnv | None:
-    """应用 sequence/iterator protocol 的 membership effects。"""
+    """Apply membership effects of the sequence/iterator protocol."""
 
-    # 跨职责 host contract。
+    # Cross-concern host contract.
     sequence_protocol_element_type_set = host._sequence_protocol_element_type_set  # pyright: ignore[reportPrivateUsage]
-    # 跨职责 host contract。
+    # Cross-concern host contract.
     sequence_len_may_raise_stop_iteration = host._sequence_len_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
-    # 跨职责 host contract。
+    # Cross-concern host contract.
     apply_sequence_len_effects = host._apply_sequence_len_effects  # pyright: ignore[reportPrivateUsage]
-    # 跨职责 host contract。
+    # Cross-concern host contract.
     sequence_getitem_may_raise_stop_iteration = (
-        # 跨职责 host contract。
+        # Cross-concern host contract.
         host._sequence_getitem_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
     )
-    # 跨职责 host contract。
+    # Cross-concern host contract.
     apply_sequence_getitem_effects = host._apply_sequence_getitem_effects  # pyright: ignore[reportPrivateUsage]
-    # 跨职责 host contract。
+    # Cross-concern host contract.
     iterator_protocol_iter_value = host._iterator_protocol_iter_value  # pyright: ignore[reportPrivateUsage]
-    # 跨职责 host contract。
+    # Cross-concern host contract.
     iterator_iter_may_raise_stop_iteration = (
-        # 跨职责 host contract。
+        # Cross-concern host contract.
         host._iterator_iter_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
     )
-    # 跨职责 host contract。
+    # Cross-concern host contract.
     apply_iterator_iter_effects = host._apply_iterator_iter_effects  # pyright: ignore[reportPrivateUsage]
-    # 跨职责 host contract。
+    # Cross-concern host contract.
     iterator_next_may_raise_stop_iteration = (
-        # 跨职责 host contract。
+        # Cross-concern host contract.
         host._iterator_next_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
     )
-    # 跨职责 host contract。
+    # Cross-concern host contract.
     apply_iterator_next_effects = host._apply_iterator_next_effects  # pyright: ignore[reportPrivateUsage]
     if sequence_protocol_element_type_set(member_container, container_type) is not None:
         index = AbstractValue.of_type("int64", origin="membership sequence index")
@@ -197,7 +197,7 @@ def _apply_protocol_membership_effects(
 
 
 class BinaryEffects:
-    """处理 binary overload、membership 和 iterator cursor effects。"""
+    """Handle binary overload, membership, and iterator cursor effects."""
 
     def _infer_class_binop_overload(
         self: _BinaryEffectsHost,
@@ -208,23 +208,23 @@ class BinaryEffects:
         right_type: TypeKey,
     ) -> AbstractValue | None:
         dispatch_classes_for_type = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage]
         )
         lookup_methods = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._lookup_methods  # pyright: ignore[reportPrivateUsage]
         )
         narrow_args_for_params = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._narrow_args_for_params  # pyright: ignore[reportPrivateUsage]
         )
         solve_method_summary = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._solve_method_summary  # pyright: ignore[reportPrivateUsage]
         )
         type_set_assignable_to = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage]
         )
         method_names = operator_method_names(op)
@@ -277,23 +277,23 @@ class BinaryEffects:
         right_type: TypeKey,
     ) -> AbstractValue | None:
         dispatch_classes_for_type = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage]
         )
         lookup_methods = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._lookup_methods  # pyright: ignore[reportPrivateUsage]
         )
         narrow_args_for_params = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._narrow_args_for_params  # pyright: ignore[reportPrivateUsage]
         )
         solve_method_summary = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._solve_method_summary  # pyright: ignore[reportPrivateUsage]
         )
         type_set_assignable_to = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage]
         )
         method_names = reflected_operator_method_names(op)
@@ -350,23 +350,23 @@ class BinaryEffects:
         stop_iteration_only: bool = False,
     ) -> TypeEnv:
         apply_membership_effects = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._apply_membership_effects  # pyright: ignore[reportPrivateUsage]
         )
         apply_unknown_external_call_effects = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._apply_unknown_external_call_effects  # pyright: ignore[reportPrivateUsage]
         )
         binop_candidate_types = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._binop_candidate_types  # pyright: ignore[reportPrivateUsage]
         )
         binop_result_type = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._binop_result_type  # pyright: ignore[reportPrivateUsage]
         )
         apply_class_operator_method_effects = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._apply_class_operator_method_effects  # pyright: ignore[reportPrivateUsage]
         )
         if op in {"is", "is not"}:
@@ -458,31 +458,31 @@ class BinaryEffects:
         stop_iteration_only: bool = False,
     ) -> TypeEnv:
         apply_lazy_iterator_membership_effects = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._apply_lazy_iterator_membership_effects  # pyright: ignore[reportPrivateUsage]
         )
         apply_static_iterator_cursor_effects = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._apply_static_iterator_membership_cursor_effects  # pyright: ignore[reportPrivateUsage]
         )
         is_builtin_iterable_type = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._is_builtin_iterable_type  # pyright: ignore[reportPrivateUsage]
         )
         is_ref_like_type = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._is_ref_like_type  # pyright: ignore[reportPrivateUsage]
         )
         read_ref_like_value = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._read_ref_like_value  # pyright: ignore[reportPrivateUsage]
         )
         apply_membership_effects = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._apply_membership_effects  # pyright: ignore[reportPrivateUsage]
         )
         apply_unknown_external_call_effects = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._apply_unknown_external_call_effects  # pyright: ignore[reportPrivateUsage]
         )
         if item.type_set.is_top or container.type_set.is_top:
@@ -549,39 +549,39 @@ class BinaryEffects:
         env: TypeEnv,
     ) -> TypeEnv | None:
         can_rewrite_static_iterator_cursor = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._can_rewrite_static_iterator_cursor  # pyright: ignore[reportPrivateUsage]
         )
         static_iter_entries = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._static_iter_entries  # pyright: ignore[reportPrivateUsage]
         )
         static_iter_prefix_entries = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._static_iter_prefix_entries  # pyright: ignore[reportPrivateUsage]
         )
         dynamic_entries_from_sized_iterable = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._dynamic_entries_from_sized_iterable  # pyright: ignore[reportPrivateUsage]
         )
         lazy_iterator_plans = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._lazy_iterator_static_membership_consumption_plans  # pyright: ignore[reportPrivateUsage]
         )
         replace_iter_prefix_value = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._replace_iter_prefix_value  # pyright: ignore[reportPrivateUsage]
         )
         values_local_ref_targets = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage]
         )
         values_contained_object_ids = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage]
         )
         assign_static_iterator_expr = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._assign_static_iterator_expr  # pyright: ignore[reportPrivateUsage]
         )
         if not can_rewrite_static_iterator_cursor(iterator):

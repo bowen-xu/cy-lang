@@ -29,7 +29,7 @@ from typeflow.types import (
 
 
 class _UnaryMembershipHost(Protocol):
-    """unary/membership effect 分析所需的最小宿主协作契约。"""
+    """Minimal host collaboration contract required for unary/membership effect analysis."""
 
     policy: TypeFlowPolicy
     max_variant_members: int
@@ -78,7 +78,7 @@ class _UnaryMembershipHost(Protocol):
 
 
 class UnaryMembership:
-    """处理 unary、dunder-backed builtin 和 membership operator effects。"""
+    """Handle unary, dunder-backed builtin, and membership operator effects."""
 
     def _apply_unaryop_effects(
         self: _UnaryMembershipHost,
@@ -93,19 +93,19 @@ class UnaryMembership:
         if op == "not":
             return env
         apply_unknown = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_unknown_external_call_effects  # pyright: ignore[reportPrivateUsage]
         )
         candidate_types = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._binop_candidate_types  # pyright: ignore[reportPrivateUsage]
         )
         primitive_supports = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._primitive_supports_unary_operator  # pyright: ignore[reportPrivateUsage]
         )
         apply_class_operator = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_class_operator_method_effects  # pyright: ignore[reportPrivateUsage]
         )
         if operand.type_set.is_top:
@@ -158,27 +158,27 @@ class UnaryMembership:
         stop_iteration_only: bool = False,
     ) -> TypeEnv:
         method_name_for_builtin = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._dunder_backed_builtin_method_name  # pyright: ignore[reportPrivateUsage]
         )
         read_cref = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._read_cref_value  # pyright: ignore[reportPrivateUsage]
         )
         apply_unknown = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_unknown_external_call_effects  # pyright: ignore[reportPrivateUsage]
         )
         candidate_types = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._binop_candidate_types  # pyright: ignore[reportPrivateUsage]
         )
         needs_method = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._dunder_backed_builtin_needs_method  # pyright: ignore[reportPrivateUsage]
         )
         apply_class_operator = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_class_operator_method_effects  # pyright: ignore[reportPrivateUsage]
         )
         method_name = method_name_for_builtin(name)
@@ -233,7 +233,7 @@ class UnaryMembership:
         self: _UnaryMembershipHost, name: str, typ: TypeKey
     ) -> bool:
         primitive_numeric = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._primitive_is_numeric  # pyright: ignore[reportPrivateUsage]
         )
         if name == "abs":
@@ -255,19 +255,19 @@ class UnaryMembership:
         _env: TypeEnv | None,
     ) -> bool:
         method_name_for_builtin = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._dunder_backed_builtin_method_name  # pyright: ignore[reportPrivateUsage]
         )
         candidate_types = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._binop_candidate_types  # pyright: ignore[reportPrivateUsage]
         )
         needs_method = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._dunder_backed_builtin_needs_method  # pyright: ignore[reportPrivateUsage]
         )
         may_raise_stop = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._operator_methods_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
         )
         method_name = method_name_for_builtin(name)
@@ -318,47 +318,47 @@ class UnaryMembership:
         if receiver_type is None:
             return None
         dispatch_classes = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage]
         )
         lookup_methods = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lookup_methods  # pyright: ignore[reportPrivateUsage]
         )
         narrow_args = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._narrow_args_for_params  # pyright: ignore[reportPrivateUsage]
         )
         specialize = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._specialize_function  # pyright: ignore[reportPrivateUsage]
         )
         record_specialization = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._record_generic_specialization  # pyright: ignore[reportPrivateUsage]
         )
         specialization_owner = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._method_specialization_owner  # pyright: ignore[reportPrivateUsage]
         )
         may_raise_stop = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._function_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
         )
         method_key = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._method_key  # pyright: ignore[reportPrivateUsage]
         )
         solve_summary = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._solve_method_summary  # pyright: ignore[reportPrivateUsage]
         )
         apply_summary = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_summary_effects  # pyright: ignore[reportPrivateUsage]
         )
         summaries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._summaries  # pyright: ignore[reportPrivateUsage]
         )
         for class_def in dispatch_classes(receiver_type):
@@ -408,27 +408,27 @@ class UnaryMembership:
         if item.type_set.is_top or container.type_set.is_top:
             return AbstractValue.unknown(origin=f"membership {op}")
         membership_items = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._membership_item_type_set  # pyright: ignore[reportPrivateUsage]
         )
         membership_hash_context = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._membership_hash_context  # pyright: ignore[reportPrivateUsage]
         )
         check_hashable = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._check_hashable_value  # pyright: ignore[reportPrivateUsage]
         )
         static_membership = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_membership_result  # pyright: ignore[reportPrivateUsage]
         )
         types_overlap = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_sets_may_overlap  # pyright: ignore[reportPrivateUsage]
         )
         type_object_target = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_object_target_type_set_if_known  # pyright: ignore[reportPrivateUsage]
         )
         invalid: list[str] = []

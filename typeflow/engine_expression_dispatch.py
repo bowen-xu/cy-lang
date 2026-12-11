@@ -56,10 +56,10 @@ from typeflow.types import parse_type
 
 
 class _ExpressionDispatchHost(Protocol):
-    """表达式分派所需的最小宿主协作契约。"""
+    """Minimal host collaboration contract required for expression dispatch."""
 
     def infer_expr(self, expr: Expr, env: TypeEnv) -> AbstractValue:
-        """推导表达式的抽象值。"""
+        """Infer the abstract value of an expression."""
 
         ...
 
@@ -193,7 +193,7 @@ def _infer_name_expression(
     static_function_value: Callable[[str], AbstractValue | None],
     reject_deallocated: Callable[[AbstractValue, TypeEnv, str], AbstractValue],
 ) -> AbstractValue:
-    """推导名称读取并应用初始化、删除和 move 约束。"""
+    """Infer a name read and apply initialization, deletion, and move constraints."""
 
     binding = env.lookup(expr.name)
     if binding is None or not binding.initialized:
@@ -215,7 +215,7 @@ def _infer_type_literal_expression(
     check_type_visible: Callable[[object], None],
     closed_type_name: Callable[..., str],
 ) -> AbstractValue:
-    """解析 type literal 并构造 type 值。"""
+    """Resolve a type literal and construct its type value."""
 
     resolved = resolve_annotation(expr.type_name)
     if resolved is None:
@@ -239,7 +239,7 @@ def _infer_new_object_expression(
     kwarg_unpack_exprs: Callable[..., tuple[tuple[str, Expr], ...]],
     infer_new_object: Callable[..., AbstractValue],
 ) -> AbstractValue:
-    """准备 new 表达式的参数并交给构造器协作者。"""
+    """Prepare arguments for a new expression and delegate to the constructor collaborator."""
 
     args, arg_exprs = infer_call_args(expr.args, env)
     kwargs = tuple((name, infer_expr(value, env)) for name, value in expr.kwargs)
@@ -259,7 +259,7 @@ def _infer_call_expression(
     kwarg_unpack_exprs: Callable[..., tuple[tuple[str, Expr], ...]],
     infer_call_named: Callable[..., AbstractValue],
 ) -> AbstractValue:
-    """准备命名调用参数并交给 call 协作者。"""
+    """Prepare arguments for a named call and delegate to the call collaborator."""
 
     args, arg_exprs = infer_call_args(expr.args, env)
     kwargs = tuple((name, infer_expr(value, env)) for name, value in expr.kwargs)
@@ -292,7 +292,7 @@ def _infer_literal_or_pattern_expression(
     infer_lambda: Callable[..., AbstractValue],
     infer_local_function: Callable[..., AbstractValue],
 ) -> AbstractValue | None:
-    """处理字面量、模式和 lambda/local-function 的无状态分派。"""
+    """Handle stateless dispatch for literals, patterns, and lambda/local-function expressions."""
 
     if isinstance(expr, BoolLiteral):
         return AbstractValue.of_type("bool", const_value=expr.value, origin=str(expr))
@@ -335,7 +335,7 @@ def _infer_operator_expression(
     infer_unary: Callable[..., AbstractValue],
     infer_conditional: Callable[..., AbstractValue],
 ) -> AbstractValue:
-    """分派二元、一元和条件表达式，并保留操作数读取顺序。"""
+    """Dispatch binary, unary, and conditional expressions while preserving operand read order."""
 
     if isinstance(expr, ConditionalExpr):
         return infer_conditional(expr, env)
@@ -352,85 +352,85 @@ def _infer_operator_expression(
 
 
 class ExpressionDispatch:
-    """分派通用表达式推导入口。"""
+    """Dispatch general expression inference entry points."""
 
     def _infer_access_expression(
         self: _ExpressionDispatchHost, expr: Expr, env: TypeEnv
     ) -> AbstractValue | None:
         infer_call_args = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_call_args_and_exprs  # pyright: ignore[reportPrivateUsage]
         )
         infer_kwarg_unpacks = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_kwarg_unpacks  # pyright: ignore[reportPrivateUsage]
         )
         kwarg_unpack_exprs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._kwarg_unpack_exprs  # pyright: ignore[reportPrivateUsage]
         )
         infer_new_object = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_new_object_with_values  # pyright: ignore[reportPrivateUsage]
         )
         infer_placement_new = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_placement_new  # pyright: ignore[reportPrivateUsage]
         )
         infer_placement_array = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_placement_array  # pyright: ignore[reportPrivateUsage]
         )
         infer_field_access = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_field_access  # pyright: ignore[reportPrivateUsage]
         )
         infer_method_call = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_method_call  # pyright: ignore[reportPrivateUsage]
         )
         infer_index_access = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_index_access  # pyright: ignore[reportPrivateUsage]
         )
         infer_slice = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_slice_expr  # pyright: ignore[reportPrivateUsage]
         )
         infer_invoke = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_invoke  # pyright: ignore[reportPrivateUsage]
         )
         infer_ref_of = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_ref_of  # pyright: ignore[reportPrivateUsage]
         )
         infer_deref = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_deref  # pyright: ignore[reportPrivateUsage]
         )
         static_function_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_function_value  # pyright: ignore[reportPrivateUsage]
         )
         reject_deallocated = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._reject_deallocated_region_value  # pyright: ignore[reportPrivateUsage]
         )
         infer_type_of = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_type_of  # pyright: ignore[reportPrivateUsage]
         )
         resolve_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._resolve_annotation  # pyright: ignore[reportPrivateUsage]
         )
         check_type_visible = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._check_type_visible  # pyright: ignore[reportPrivateUsage]
         )
         closed_type_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._closed_type_literal_name  # pyright: ignore[reportPrivateUsage]
         )
         if isinstance(expr, NewObject):
@@ -484,53 +484,53 @@ class ExpressionDispatch:
     def infer_expr(
         self: _ExpressionDispatchHost, expr: Expr, env: TypeEnv
     ) -> AbstractValue:
-        """提供 TypeFlow 的 infer_expr 操作。"""
+        """Provide TypeFlow infer_expr operations."""
         infer_variant = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_variant_cons  # pyright: ignore[reportPrivateUsage]
         )
         infer_unsafe_cast = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_unsafe_cast  # pyright: ignore[reportPrivateUsage]
         )
         infer_type_is = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_type_is_expr  # pyright: ignore[reportPrivateUsage]
         )
         infer_has_attr = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_has_attr  # pyright: ignore[reportPrivateUsage]
         )
         infer_isinstance = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_isinstance_expr  # pyright: ignore[reportPrivateUsage]
         )
         infer_short_circuit = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_short_circuit_boolop  # pyright: ignore[reportPrivateUsage]
         )
         read_cref = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._read_cref_value  # pyright: ignore[reportPrivateUsage]
         )
         read_ref_like = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._read_ref_like_value  # pyright: ignore[reportPrivateUsage]
         )
         infer_binop = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_binop  # pyright: ignore[reportPrivateUsage]
         )
         infer_unary = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_unaryop  # pyright: ignore[reportPrivateUsage]
         )
         infer_conditional = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_conditional_expr  # pyright: ignore[reportPrivateUsage]
         )
         infer_call_named = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_call_named  # pyright: ignore[reportPrivateUsage]
         )
         if not env.reachable:
@@ -538,30 +538,30 @@ class ExpressionDispatch:
         literal_or_pattern = _infer_literal_or_pattern_expression(
             expr,
             env,
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             infer_list_literal=self._infer_list_literal,  # pyright: ignore[reportPrivateUsage]
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             infer_array_literal=self._infer_array_literal,  # pyright: ignore[reportPrivateUsage]
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             infer_set_literal=self._infer_set_literal,  # pyright: ignore[reportPrivateUsage]
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             infer_tuple_literal=self._infer_tuple_literal,  # pyright: ignore[reportPrivateUsage]
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             infer_dict_literal=self._infer_dict_literal,  # pyright: ignore[reportPrivateUsage]
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             infer_tuple_pattern=self._infer_tuple_pattern_match,  # pyright: ignore[reportPrivateUsage]
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             infer_class_pattern=self._infer_class_pattern_match,  # pyright: ignore[reportPrivateUsage]
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             infer_literal_pattern=self._infer_literal_pattern_match,  # pyright: ignore[reportPrivateUsage]
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             infer_lambda=self._infer_lambda,  # pyright: ignore[reportPrivateUsage]
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             infer_local_function=self._infer_local_function,  # pyright: ignore[reportPrivateUsage]
         )
         if literal_or_pattern is not None:
             return literal_or_pattern
-        # 窄职责协作者
+        # Narrow-responsibility collaborator
         access = self._infer_access_expression(expr, env)  # pyright: ignore[reportPrivateUsage]
         if access is not None:
             return access
@@ -592,11 +592,11 @@ class ExpressionDispatch:
                 expr,
                 env,
                 infer_expr=self.infer_expr,
-                # 跨职责 host contract。
+                # Cross-responsibility host contract.
                 infer_call_args=self._infer_call_args_and_exprs,  # pyright: ignore[reportPrivateUsage]
-                # 跨职责 host contract。
+                # Cross-responsibility host contract.
                 infer_kwarg_unpacks=self._infer_kwarg_unpacks,  # pyright: ignore[reportPrivateUsage]
-                # 跨职责 host contract。
+                # Cross-responsibility host contract.
                 kwarg_unpack_exprs=self._kwarg_unpack_exprs,  # pyright: ignore[reportPrivateUsage]
                 infer_call_named=infer_call_named,
             )

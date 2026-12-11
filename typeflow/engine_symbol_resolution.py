@@ -30,7 +30,7 @@ from typeflow.types import (
 
 
 class _SymbolResolutionHost(Protocol):
-    """符号、模块和 annotation visibility 分析所需的最小宿主协作契约。"""
+    """Minimal host contract required for symbol, module, and annotation visibility analysis."""
 
     _initializing_module_globals: bool
     current_module: str | None = None
@@ -90,16 +90,16 @@ class _SymbolResolutionHost(Protocol):
 
 
 class SymbolResolution:
-    """解析函数、模块符号、别名和可见类型注解。"""
+    """Resolve functions, module symbols, aliases, and visible type annotations."""
 
     def _module_init_summary_base_env(
         self: _SymbolResolutionHost,
         function: FunctionDef,
         env: TypeEnv | None,
     ) -> TypeEnv | None:
-        """为模块初始化期间的同模块调用提供当前全局环境。"""
+        """Provide the current global environment for same-module calls during module initialization."""
         initializing_module_globals = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._initializing_module_globals  # pyright: ignore[reportPrivateUsage]
         )
 
@@ -115,7 +115,7 @@ class SymbolResolution:
         self: _SymbolResolutionHost, function: FunctionDef
     ) -> TypeEnv:
         initialize_module = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._initialize_module  # pyright: ignore[reportPrivateUsage]
         )
         env = (
@@ -144,11 +144,11 @@ class SymbolResolution:
 
     def _resolve_function_lookup(self: _SymbolResolutionHost, name: str) -> str | None:
         resolve_import_alias_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._resolve_import_alias_name  # pyright: ignore[reportPrivateUsage]
         )
         unique_imported_function_lookup = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._unique_imported_function_lookup  # pyright: ignore[reportPrivateUsage]
         )
         name = resolve_import_alias_name(name)
@@ -168,7 +168,7 @@ class SymbolResolution:
         self: _SymbolResolutionHost, name: str
     ) -> str | None:
         module_dependencies = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._module_dependencies  # pyright: ignore[reportPrivateUsage]
         )
         if self.current_module is None:
@@ -187,27 +187,27 @@ class SymbolResolution:
         self: _SymbolResolutionHost, name: str
     ) -> AbstractValue | None:
         resolve_function_lookup = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._resolve_function_lookup  # pyright: ignore[reportPrivateUsage]
         )
         function_value_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._function_value_annotation  # pyright: ignore[reportPrivateUsage]
         )
         static_function_callable_id = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_function_callable_id  # pyright: ignore[reportPrivateUsage]
         )
         lambda_defs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lambda_defs  # pyright: ignore[reportPrivateUsage]
         )
         function_base_env = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._function_base_env  # pyright: ignore[reportPrivateUsage]
         )
         lambda_captures = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lambda_captures  # pyright: ignore[reportPrivateUsage]
         )
         lookup_name = resolve_function_lookup(name)
@@ -252,7 +252,7 @@ class SymbolResolution:
         self: _SymbolResolutionHost, function: FunctionDef, annotation: str | None
     ) -> str:
         resolve_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._resolve_annotation  # pyright: ignore[reportPrivateUsage]
         )
         if annotation is None:
@@ -266,11 +266,11 @@ class SymbolResolution:
 
     def _resolve_import_alias_name(self: _SymbolResolutionHost, name: str) -> str:
         current_module_defines_symbol = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._current_module_defines_symbol  # pyright: ignore[reportPrivateUsage]
         )
         wildcard_import_symbol_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._wildcard_import_symbol_name  # pyright: ignore[reportPrivateUsage]
         )
         if self.current_module is None:
@@ -298,11 +298,11 @@ class SymbolResolution:
         self: _SymbolResolutionHost, typ: TypeKey
     ) -> TypeKey:
         resolve_import_alias_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._resolve_import_alias_name  # pyright: ignore[reportPrivateUsage]
         )
         resolve_import_alias_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._resolve_import_alias_type  # pyright: ignore[reportPrivateUsage]
         )
         if typ.args:
@@ -328,14 +328,14 @@ class SymbolResolution:
         self: _SymbolResolutionHost, annotation: str
     ) -> str:
         resolve_import_alias_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._resolve_import_alias_type  # pyright: ignore[reportPrivateUsage]
         )
         return str(resolve_import_alias_type(parse_type(annotation)))
 
     def _current_module_defines_symbol(self: _SymbolResolutionHost, name: str) -> bool:
         module_exports_symbol = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._module_exports_symbol  # pyright: ignore[reportPrivateUsage]
         )
         if self.current_module is None:
@@ -346,7 +346,7 @@ class SymbolResolution:
         self: _SymbolResolutionHost, name: str, module: ModuleDef
     ) -> str | None:
         module_exports_symbol = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._module_exports_symbol  # pyright: ignore[reportPrivateUsage]
         )
         matches = [
@@ -367,11 +367,11 @@ class SymbolResolution:
         self: _SymbolResolutionHost, module_name: str, name: str
     ) -> bool:
         classes_by_qualified_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._classes_by_qualified_name  # pyright: ignore[reportPrivateUsage]
         )
         interfaces_by_qualified_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._interfaces_by_qualified_name  # pyright: ignore[reportPrivateUsage]
         )
         qualified = f"{module_name}.{name}"
@@ -402,7 +402,7 @@ class SymbolResolution:
 
     def _alias_lookup_key(self: _SymbolResolutionHost, name: str) -> str | None:
         resolve_import_alias_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._resolve_import_alias_name  # pyright: ignore[reportPrivateUsage]
         )
         if name in self.type_resolver.aliases:
@@ -420,15 +420,15 @@ class SymbolResolution:
         self: _SymbolResolutionHost, annotation: str
     ) -> None:
         alias_refs_in_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._alias_refs_in_annotation  # pyright: ignore[reportPrivateUsage]
         )
         alias_lookup_key = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._alias_lookup_key  # pyright: ignore[reportPrivateUsage]
         )
         module_dependencies = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._module_dependencies  # pyright: ignore[reportPrivateUsage]
         )
         if self.current_module is None:
@@ -467,7 +467,7 @@ class SymbolResolution:
 
     def _validate_type_aliases(self: _SymbolResolutionHost) -> None:
         alias_module = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._alias_module  # pyright: ignore[reportPrivateUsage]
         )
         try:
@@ -480,19 +480,19 @@ class SymbolResolution:
         self: _SymbolResolutionHost, annotation: str | None
     ) -> str | None:
         check_alias_annotation_visible = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._check_alias_annotation_visible  # pyright: ignore[reportPrivateUsage]
         )
         resolve_annotation_storage = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._resolve_annotation_storage  # pyright: ignore[reportPrivateUsage]
         )
         check_type_annotation_visible = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._check_type_annotation_visible  # pyright: ignore[reportPrivateUsage]
         )
         validate_vref_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._validate_vref_annotation  # pyright: ignore[reportPrivateUsage]
         )
         if annotation is None:
@@ -507,19 +507,19 @@ class SymbolResolution:
         self: _SymbolResolutionHost, annotation: str
     ) -> tuple[TypeKey, ...]:
         check_alias_annotation_visible = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._check_alias_annotation_visible  # pyright: ignore[reportPrivateUsage]
         )
         resolve_annotation_storage = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._resolve_annotation_storage  # pyright: ignore[reportPrivateUsage]
         )
         check_type_annotation_visible = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._check_type_annotation_visible  # pyright: ignore[reportPrivateUsage]
         )
         validate_vref_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._validate_vref_annotation  # pyright: ignore[reportPrivateUsage]
         )
         check_alias_annotation_visible(annotation)
@@ -532,11 +532,11 @@ class SymbolResolution:
         self: _SymbolResolutionHost, annotation: str
     ) -> str:
         normalize_import_alias_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._normalize_import_alias_annotation  # pyright: ignore[reportPrivateUsage]
         )
         close_class_defaults_in_type_key = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._close_class_defaults_in_type_key  # pyright: ignore[reportPrivateUsage]
         )
         resolved = self.type_resolver.storage_type(
@@ -554,23 +554,23 @@ class SymbolResolution:
         self: _SymbolResolutionHost, typ: TypeKey
     ) -> TypeKey:
         close_class_defaults_in_type_key = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._close_class_defaults_in_type_key  # pyright: ignore[reportPrivateUsage]
         )
         lookup_class_by_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage]
         )
         canonical_class_value_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._canonical_class_value_name  # pyright: ignore[reportPrivateUsage]
         )
         class_type_arg_bindings = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._class_type_arg_bindings  # pyright: ignore[reportPrivateUsage]
         )
         closed_class_value_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._closed_class_value_name  # pyright: ignore[reportPrivateUsage]
         )
         closed_args = tuple(close_class_defaults_in_type_key(arg) for arg in typ.args)
@@ -592,7 +592,7 @@ class SymbolResolution:
 
     def _validate_vref_annotation(self: _SymbolResolutionHost, annotation: str) -> None:
         validate_vref_member = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._validate_vref_member  # pyright: ignore[reportPrivateUsage]
         )
         for member in self.type_resolver.members(
@@ -602,27 +602,27 @@ class SymbolResolution:
 
     def _validate_vref_member(self: _SymbolResolutionHost, member: TypeKey) -> None:
         validate_vref_member = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._validate_vref_member  # pyright: ignore[reportPrivateUsage]
         )
         interface_constraint = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._interface_constraint  # pyright: ignore[reportPrivateUsage]
         )
         lookup_class_by_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage]
         )
         lookup_interface_by_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lookup_interface_by_name  # pyright: ignore[reportPrivateUsage]
         )
         validate_interface_constraint_keys = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._validate_interface_constraint_keys  # pyright: ignore[reportPrivateUsage]
         )
         interface_associated_types = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._interface_associated_types  # pyright: ignore[reportPrivateUsage]
         )
         if member.kind in {TypeKind.VARIANT, TypeKind.UNION_CONSTRAINT}:
@@ -664,7 +664,7 @@ class SymbolResolution:
         self: _SymbolResolutionHost, annotation: str
     ) -> None:
         check_type_visible = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._check_type_visible  # pyright: ignore[reportPrivateUsage]
         )
         if self.current_module is None:
@@ -676,19 +676,19 @@ class SymbolResolution:
 
     def _check_type_visible(self: _SymbolResolutionHost, typ: TypeKey) -> None:
         check_type_visible = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._check_type_visible  # pyright: ignore[reportPrivateUsage]
         )
         check_class_type_key_bounds = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._check_class_type_key_bounds  # pyright: ignore[reportPrivateUsage]
         )
         qualified_lookup_module_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._qualified_lookup_module_name  # pyright: ignore[reportPrivateUsage]
         )
         module_dependencies = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._module_dependencies  # pyright: ignore[reportPrivateUsage]
         )
         if typ.args:
@@ -712,11 +712,11 @@ class SymbolResolution:
 
     def _check_type_key_class_bounds(self: _SymbolResolutionHost, typ: TypeKey) -> None:
         check_type_key_class_bounds = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._check_type_key_class_bounds  # pyright: ignore[reportPrivateUsage]
         )
         check_class_type_key_bounds = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._check_class_type_key_bounds  # pyright: ignore[reportPrivateUsage]
         )
         if typ.args:
@@ -726,15 +726,15 @@ class SymbolResolution:
 
     def _check_class_type_key_bounds(self: _SymbolResolutionHost, typ: TypeKey) -> None:
         lookup_class_by_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage]
         )
         canonical_class_value_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._canonical_class_value_name  # pyright: ignore[reportPrivateUsage]
         )
         class_type_arg_bindings = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._class_type_arg_bindings  # pyright: ignore[reportPrivateUsage]
         )
         if typ.kind != TypeKind.CLASS or not typ.name:
@@ -747,11 +747,11 @@ class SymbolResolution:
 
     def _check_function_visible(self: _SymbolResolutionHost, lookup_name: str) -> None:
         qualified_lookup_module_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._qualified_lookup_module_name  # pyright: ignore[reportPrivateUsage]
         )
         module_dependencies = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._module_dependencies  # pyright: ignore[reportPrivateUsage]
         )
         if self.current_module is None or "." not in lookup_name:
@@ -781,11 +781,11 @@ class SymbolResolution:
 
     def _validate_class_inheritance(self: _SymbolResolutionHost) -> None:
         class_defs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._class_defs  # pyright: ignore[reportPrivateUsage]
         )
         class_mro = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._class_mro  # pyright: ignore[reportPrivateUsage]
         )
         for class_def in class_defs():

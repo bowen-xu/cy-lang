@@ -31,7 +31,7 @@ class _ComparableConst(Protocol):
 
 
 class _SequenceMutationHost(Protocol):
-    """静态 sequence mutation 所需的最小宿主协作契约。"""
+    """Minimal host collaboration contract required for static sequence mutation."""
 
     max_variant_members: int
 
@@ -102,7 +102,7 @@ class _SequenceMutationHost(Protocol):
 
 
 class SequenceMutation:
-    """处理 list/sequence 的静态切片、搜索和变更事实。"""
+    """Handle static slice, search, and mutation facts for lists/sequences."""
 
     def _static_list_slice_assignment(
         self: _SequenceMutationHost,
@@ -111,15 +111,15 @@ class SequenceMutation:
         value: AbstractValue,
     ) -> tuple[AbstractValue, ...] | None:
         static_list_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_list_entries  # pyright: ignore[reportPrivateUsage]
         )
         static_or_dynamic_sized_iterable_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_or_dynamic_sized_iterable_entries  # pyright: ignore[reportPrivateUsage]
         )
         slice_has_constant_bounds = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._slice_has_constant_bounds  # pyright: ignore[reportPrivateUsage]
         )
         entries = static_list_entries(receiver)
@@ -153,11 +153,11 @@ class SequenceMutation:
         value: AbstractValue,
     ) -> tuple[AbstractValue, ...] | None:
         static_or_dynamic_sized_iterable_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_or_dynamic_sized_iterable_entries  # pyright: ignore[reportPrivateUsage]
         )
         slice_has_constant_bounds = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._slice_has_constant_bounds  # pyright: ignore[reportPrivateUsage]
         )
         replacement = static_or_dynamic_sized_iterable_entries(
@@ -191,7 +191,7 @@ class SequenceMutation:
         slice_expr: SliceExpr,
     ) -> bool:
         slice_has_constant_bounds = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._slice_has_constant_bounds  # pyright: ignore[reportPrivateUsage]
         )
         if not slice_has_constant_bounds(slice_expr):
@@ -210,7 +210,7 @@ class SequenceMutation:
         slice_expr: SliceExpr,
     ) -> tuple[AbstractValue, ...] | None:
         slice_has_constant_bounds = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._slice_has_constant_bounds  # pyright: ignore[reportPrivateUsage]
         )
         if not slice_has_constant_bounds(slice_expr):
@@ -235,7 +235,7 @@ class SequenceMutation:
         extra_values: Iterable[AbstractValue] = (),
     ) -> TypeEnv:
         replace_static_container_facts = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._replace_static_container_facts  # pyright: ignore[reportPrivateUsage]
         )
         return replace_static_container_facts(
@@ -328,11 +328,11 @@ class SequenceMutation:
         | None
     ):
         type_sets_may_overlap = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_sets_may_overlap  # pyright: ignore[reportPrivateUsage]
         )
         list_prefix_const = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._list_prefix_const  # pyright: ignore[reportPrivateUsage]
         )
         if target.const_value is UNKNOWN_CONST:
@@ -386,11 +386,11 @@ class SequenceMutation:
         call_site: str | None = None,
     ) -> tuple[AbstractValue, ...] | None:
         infer_static_callable_item = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_static_callable_item  # pyright: ignore[reportPrivateUsage]
         )
         check_orderable_candidates = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._check_orderable_candidates  # pyright: ignore[reportPrivateUsage]
         )
         keyed_entries: list[tuple[AbstractValue, AbstractValue]] = []
@@ -425,19 +425,19 @@ class SequenceMutation:
         bounds: tuple[int, ...] = (),
     ) -> int | object | None:
         static_list_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_list_entries  # pyright: ignore[reportPrivateUsage]
         )
         static_sequence_search_result = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_sequence_search_result  # pyright: ignore[reportPrivateUsage]
         )
         static_list_prefix_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_list_prefix_entries  # pyright: ignore[reportPrivateUsage]
         )
         static_list_prefix_search_result = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_list_prefix_search_result  # pyright: ignore[reportPrivateUsage]
         )
         entries = static_list_entries(receiver)
@@ -456,15 +456,15 @@ class SequenceMutation:
         bounds: tuple[int, ...] = (),
     ) -> int | object | None:
         list_prefix_search_bounds_within_prefix = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._list_prefix_search_bounds_within_prefix  # pyright: ignore[reportPrivateUsage]
         )
         static_sequence_search_result = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_sequence_search_result  # pyright: ignore[reportPrivateUsage]
         )
         type_sets_may_overlap = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_sets_may_overlap  # pyright: ignore[reportPrivateUsage]
         )
         if name != "index":
@@ -509,7 +509,7 @@ class SequenceMutation:
         bounds: tuple[int, ...] = (),
     ) -> int | object | None:
         type_sets_may_overlap = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_sets_may_overlap  # pyright: ignore[reportPrivateUsage]
         )
         if entries is None:

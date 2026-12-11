@@ -16,7 +16,7 @@ from typeflow.types import TypeKey, TypeKind
 
 
 class _TypeObjectInvokeHost(Protocol):
-    """type-object invoke 所需的最小宿主协作契约。"""
+    """Minimal host collaboration contract required for type-object invoke."""
 
     max_variant_members: int
 
@@ -39,7 +39,7 @@ class _TypeObjectInvokeHost(Protocol):
 
 
 class TypeObjectInvoke:
-    """处理 type-object invoke 的候选成员和构造调用。"""
+    """Handle candidate members and constructor calls for type-object invoke."""
 
     def _infer_mixed_type_object_invoke_members(
         self: _TypeObjectInvokeHost,
@@ -53,11 +53,11 @@ class TypeObjectInvoke:
         call_site: str | None = None,
     ) -> AbstractValue:
         callable_signature_members = (
-            # 私有签名协作者通过 Protocol 暴露。
+            # Private signature collaborator exposed via Protocol.
             self._callable_signature_members  # pyright: ignore[reportPrivateUsage]
         )
         infer_type_object_call_named = (
-            # 私有构造协作者通过 Protocol 暴露。
+            # Private constructor collaborator exposed via Protocol.
             self._infer_type_object_call_named  # pyright: ignore[reportPrivateUsage]
         )
         result = AbstractValue.bottom()

@@ -1,4 +1,4 @@
-"""TypeFlow variant 运行时 tag 事实领域对象。"""
+"""TypeFlow domain object for variant runtime tag facts."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ __all__: list[str] = ["VariantFact"]
 
 @dataclass(frozen=True)
 class VariantFact:
-    """保存 variant storage 成员及当前可能 tag。"""
+    """Store variant storage members and currently possible tags."""
 
     storage_members: tuple[TypeKey, ...]
     possible_indices: frozenset[int]
@@ -24,7 +24,7 @@ class VariantFact:
         members: Iterable[TypeKey | str],
         possible: Iterable[TypeKey | str] | None = None,
     ) -> VariantFact:
-        """由 storage 成员和可能成员构造 variant 事实。"""
+        """Construct a variant fact from storage members and possible members."""
 
         storage_members = tuple(parse_type(member) for member in members)
         possible_keys = tuple(
@@ -39,7 +39,7 @@ class VariantFact:
 
     @property
     def tag_state(self) -> str:
-        """返回 known、one_of 或 unreachable tag 状态。"""
+        """Return the tag status: known, one_of, or unreachable."""
 
         if len(self.possible_indices) == 1:
             return "known"
@@ -49,7 +49,7 @@ class VariantFact:
 
     @property
     def known_type(self) -> TypeKey | None:
-        """返回唯一已知成员类型；非唯一时返回 None。"""
+        """Return the sole known member type, or None if not unique."""
 
         if len(self.possible_indices) != 1:
             return None
@@ -57,7 +57,7 @@ class VariantFact:
         return self.storage_members[index]
 
     def join(self, other: VariantFact) -> VariantFact | None:
-        """合并同 storage layout 的 variant 事实。"""
+        """Join variant facts with the same storage layout."""
 
         if self.storage_members != other.storage_members:
             return None

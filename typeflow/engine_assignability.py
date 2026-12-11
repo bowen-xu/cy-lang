@@ -23,7 +23,7 @@ from typeflow.types import (
 
 
 class _AssignabilityHost(Protocol):
-    """generic binding/assignability 所需的最小宿主协作契约。"""
+    """Minimal host collaboration contract required for generic binding/assignability."""
 
     max_variant_members: int
     type_resolver: TypeAliasResolver
@@ -144,7 +144,7 @@ class _AssignabilityHost(Protocol):
 
 
 class Assignability:
-    """处理泛型绑定、storage assignability 和值强制转换。"""
+    """Handle generic binding, storage assignability, and value coercion."""
 
     def _bind_generic_annotation(
         self: _AssignabilityHost,
@@ -159,11 +159,11 @@ class Assignability:
         if actual.is_top:
             return True
         generic_actual_members = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._generic_actual_members  # pyright: ignore[reportPrivateUsage]
         )
         bind_generic_member = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._bind_generic_member  # pyright: ignore[reportPrivateUsage]
         )
         merged = dict(bindings)
@@ -214,19 +214,19 @@ class Assignability:
         invariant_bindings: set[str] | None = None,
     ) -> bool:
         generic_name_for_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._generic_name_for_type  # pyright: ignore[reportPrivateUsage]
         )
         callable_generic_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._callable_generic_name  # pyright: ignore[reportPrivateUsage]
         )
         bind_generic_member = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._bind_generic_member  # pyright: ignore[reportPrivateUsage]
         )
         type_assignable_to = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_assignable_to  # pyright: ignore[reportPrivateUsage]
         )
         generic_name = generic_name_for_type(pattern, type_params)
@@ -304,7 +304,7 @@ class Assignability:
         if type_params is not None:
             return typ.name if typ.name in type_params else None
         callable_generic_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._callable_generic_name  # pyright: ignore[reportPrivateUsage]
         )
         return callable_generic_name(typ)
@@ -315,11 +315,11 @@ class Assignability:
         if annotation is None:
             return None
         substitute_type_key = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._substitute_type_key  # pyright: ignore[reportPrivateUsage]
         )
         resolve_import_alias_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._resolve_import_alias_type  # pyright: ignore[reportPrivateUsage]
         )
         return str(
@@ -335,31 +335,31 @@ class Assignability:
         self: _AssignabilityHost, typ: TypeKey, bindings: dict[str, str]
     ) -> TypeKey:
         generic_name_for_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._generic_name_for_type  # pyright: ignore[reportPrivateUsage]
         )
         lookup_class_by_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage]
         )
         canonical_class_value_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._canonical_class_value_name  # pyright: ignore[reportPrivateUsage]
         )
         class_type_arg_bindings = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._class_type_arg_bindings  # pyright: ignore[reportPrivateUsage]
         )
         substitute_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._substitute_annotation  # pyright: ignore[reportPrivateUsage]
         )
         closed_class_value_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._closed_class_value_name  # pyright: ignore[reportPrivateUsage]
         )
         substitute_type_key = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._substitute_type_key  # pyright: ignore[reportPrivateUsage]
         )
         generic_name = generic_name_for_type(typ, set(bindings))
@@ -391,35 +391,35 @@ class Assignability:
         self: _AssignabilityHost, expected: str, actual: AbstractValue
     ) -> None:
         check_storage_hashability = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._check_storage_hashability  # pyright: ignore[reportPrivateUsage]
         )
         empty_container_assignable_to = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._empty_container_assignable_to  # pyright: ignore[reportPrivateUsage]
         )
         coerce_numeric_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._coerce_numeric_value_to_declared_primitive  # pyright: ignore[reportPrivateUsage]
         )
         annotation_members = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._annotation_members  # pyright: ignore[reportPrivateUsage]
         )
         owned_value_assignable_to_ref = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._owned_value_assignable_to_ref  # pyright: ignore[reportPrivateUsage]
         )
         coerce_ref_like_storage_upcast = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._coerce_ref_like_storage_upcast  # pyright: ignore[reportPrivateUsage]
         )
         callable_value_assignable_to_expected = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._callable_value_assignable_to_expected  # pyright: ignore[reportPrivateUsage]
         )
         type_set_assignable_to = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage]
         )
         check_storage_hashability(expected)
@@ -446,31 +446,31 @@ class Assignability:
         self: _AssignabilityHost, actual: AbstractValue, expected: str
     ) -> bool:
         empty_container_assignable_to = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._empty_container_assignable_to  # pyright: ignore[reportPrivateUsage]
         )
         coerce_numeric_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._coerce_numeric_value_to_declared_primitive  # pyright: ignore[reportPrivateUsage]
         )
         annotation_members = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._annotation_members  # pyright: ignore[reportPrivateUsage]
         )
         owned_value_assignable_to_ref = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._owned_value_assignable_to_ref  # pyright: ignore[reportPrivateUsage]
         )
         coerce_ref_like_storage_upcast = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._coerce_ref_like_storage_upcast  # pyright: ignore[reportPrivateUsage]
         )
         callable_value_assignable_to_expected = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._callable_value_assignable_to_expected  # pyright: ignore[reportPrivateUsage]
         )
         type_set_assignable_to = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage]
         )
         if actual.type_set.is_top:
@@ -491,19 +491,19 @@ class Assignability:
         self: _AssignabilityHost, actual: AbstractValue, expected_element: str
     ) -> bool:
         static_iterable_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_iterable_entries  # pyright: ignore[reportPrivateUsage]
         )
         value_assignable_to_storage = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._value_assignable_to_storage  # pyright: ignore[reportPrivateUsage]
         )
         empty_container_assignable_to = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._empty_container_assignable_to  # pyright: ignore[reportPrivateUsage]
         )
         iter_element_value_from_storage = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._iter_element_value_from_storage  # pyright: ignore[reportPrivateUsage]
         )
         entries = static_iterable_entries(actual)
@@ -553,27 +553,27 @@ class Assignability:
         expected_members: tuple[TypeKey, ...],
     ) -> AbstractValue | None:
         empty_container_assignable_to = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._empty_container_assignable_to  # pyright: ignore[reportPrivateUsage]
         )
         coerce_numeric_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._coerce_numeric_value_to_declared_primitive  # pyright: ignore[reportPrivateUsage]
         )
         coerce_type_object = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._coerce_type_object_to_declared_storage  # pyright: ignore[reportPrivateUsage]
         )
         coerce_ilist_list_storage = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._coerce_ilist_list_storage  # pyright: ignore[reportPrivateUsage]
         )
         coerce_ref_like_storage_upcast = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._coerce_ref_like_storage_upcast  # pyright: ignore[reportPrivateUsage]
         )
         declared_storage_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._declared_storage_value  # pyright: ignore[reportPrivateUsage]
         )
         if empty_container_assignable_to(actual, expected):
@@ -602,27 +602,27 @@ class Assignability:
         expected_members: tuple[TypeKey, ...],
     ) -> AbstractValue:
         owned_value_assignable_to_ref = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._owned_value_assignable_to_ref  # pyright: ignore[reportPrivateUsage]
         )
         callable_value_assignable_to_expected = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._callable_value_assignable_to_expected  # pyright: ignore[reportPrivateUsage]
         )
         callable_generic_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._callable_generic_name  # pyright: ignore[reportPrivateUsage]
         )
         callable_signature_members = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._callable_signature_members  # pyright: ignore[reportPrivateUsage]
         )
         type_set_assignable_to = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage]
         )
         declared_storage_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._declared_storage_value  # pyright: ignore[reportPrivateUsage]
         )
         if owned_value_assignable_to_ref(expected, actual):
@@ -693,15 +693,15 @@ class Assignability:
         self: _AssignabilityHost, expected: str, actual: AbstractValue
     ) -> AbstractValue:
         annotation_members = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._annotation_members  # pyright: ignore[reportPrivateUsage]
         )
         coerce_declared_storage_fast_paths = (
-            # 窄职责协作者
+            # Narrow-responsibility collaborators
             self._coerce_declared_storage_fast_paths  # pyright: ignore[reportPrivateUsage]
         )
         coerce_declared_storage_fallback = (
-            # 窄职责协作者
+            # Narrow-responsibility collaborators
             self._coerce_declared_storage_fallback  # pyright: ignore[reportPrivateUsage]
         )
         expected_members = annotation_members(expected)
@@ -716,11 +716,11 @@ class Assignability:
         self: _AssignabilityHost, actual: AbstractValue, expected: str
     ) -> AbstractValue | None:
         annotation_members = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._annotation_members  # pyright: ignore[reportPrivateUsage]
         )
         ref_type_storage_upcastable = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._ref_type_storage_upcastable  # pyright: ignore[reportPrivateUsage]
         )
         expected_members = annotation_members(expected)

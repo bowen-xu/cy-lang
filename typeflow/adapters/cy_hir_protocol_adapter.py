@@ -1,4 +1,4 @@
-"""适配 Cy HIR 协议、关联类型和参数声明。"""
+"""Adapt Cy HIR protocols, associated types, and parameter declarations."""
 
 from __future__ import annotations
 
@@ -22,11 +22,11 @@ from typeflow.functions import FunctionDef, FunctionParam
 from typeflow.types import TypeKey, TypeKind, parse_type
 
 
-# 仅静态继承 host contract
+# Statically inherit host contract only.
 class CyHIRProtocolAdapter(  # pyright: ignore[reportImplicitAbstractClass]
     _CyHIRAdapterHost
 ):
-    """保留原协作类方法契约的内部实现分片。"""
+    """Internal implementation slice preserving the original collaborator method contract."""
 
     @override
     def _constructor_field_value_type(
@@ -61,7 +61,7 @@ class CyHIRProtocolAdapter(  # pyright: ignore[reportImplicitAbstractClass]
     def adapt_protocol(
         self: _CyHIRAdapterHost, node: object, *, module: str | None = None
     ) -> InterfaceDef:
-        """提供 TypeFlow 的 adapt_protocol 操作。"""
+        """Provide the adapt_protocol operation for TypeFlow."""
         if not isinstance(node, cy.HirProtocol):
             raise UnsupportedHIRNode(node)
         associated_types = {
@@ -167,7 +167,7 @@ class CyHIRProtocolAdapter(  # pyright: ignore[reportImplicitAbstractClass]
 
     @override
     def adapt_param(self: _CyHIRAdapterHost, node: object) -> FunctionParam:
-        """提供 TypeFlow 的 adapt_param 操作。"""
+        """Provide the adapt_param operation for TypeFlow."""
         if not isinstance(node, cy.HirParam):
             raise UnsupportedHIRNode(node)
         return FunctionParam(

@@ -15,7 +15,7 @@ __all__: list[str] = [
 
 
 class SummaryFieldWritesHost(Protocol):
-    """summary direct-field 写入所需的最小宿主能力。"""
+    """Minimal host capabilities required for summary direct-field writes."""
 
     _materialize_summary_return: Callable[..., AbstractValue]
 
@@ -29,10 +29,10 @@ def apply_summary_direct_field_writes(
     *,
     materialization_site: str | None,
 ) -> TypeEnv:
-    """物化参数对象的直接字段写入及其可能写入。"""
+    """Materialize direct field writes and maybe writes on parameter objects."""
 
     current = env
-    # 这里通过内部 host contract 兼容既有 summary materializer。
+    # Maintain compatibility with the existing summary materializer via the internal host contract.
     materialize_return = host._materialize_summary_return  # pyright: ignore[reportPrivateUsage]
     for (index, field_name), value in summary.param_field_writes.items():
         if index >= len(args) or (index, field_name) in deleted_param_field_write_slots:

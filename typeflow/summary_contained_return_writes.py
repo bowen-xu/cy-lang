@@ -16,7 +16,7 @@ __all__: list[str] = [
 
 
 class SummaryContainedReturnWritesHost(Protocol):
-    """contained/return field 写入所需的最小宿主能力。"""
+    """Minimal host capability required for contained/return field writes."""
 
     _materialize_summary_return: Callable[..., AbstractValue]
 
@@ -29,10 +29,10 @@ def apply_summary_contained_and_return_field_writes(
     *,
     materialization_site: str | None,
 ) -> TypeEnv:
-    """物化 contained object 与返回对象上的字段写入。"""
+    """Materialize field writes on contained objects and returned objects."""
 
     current = env
-    # 这里通过内部 host contract 兼容既有 summary materializer。
+    # Keep compatibility with the existing summary materializer via an internal host contract.
     materialize_return = host._materialize_summary_return  # pyright: ignore[reportPrivateUsage]
     for (index, field_name), value in summary.param_contained_field_writes.items():
         if index >= len(args):

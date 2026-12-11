@@ -30,7 +30,7 @@ from typeflow.types import (
 
 
 class _ConditionalBoolOpsHost(Protocol):
-    """conditional/short-circuit analysis 所需的最小宿主协作契约。"""
+    """Minimal host collaboration contract required for conditional/short-circuit analysis."""
 
     max_variant_members: int
 
@@ -41,7 +41,7 @@ class _ConditionalBoolOpsHost(Protocol):
     ) -> tuple[TypeEnv, TypeEnv]: ...
 
     def infer_expr(self, expr: object, env: TypeEnv) -> AbstractValue:
-        """推导表达式值，供条件和短路分析读取。"""
+        """Infer the expression value for conditional and short-circuit analysis."""
 
         ...
 
@@ -75,14 +75,14 @@ class _ConditionalBoolOpsHost(Protocol):
 
 
 class ConditionalBoolOps:
-    """推导 conditional expression 与 short-circuit boolean effects。"""
+    """Infer conditional expression and short-circuit boolean effects."""
 
     def _expand_kwstar_arg(
         self: _ConditionalBoolOpsHost, value: AbstractValue
     ) -> list[tuple[str, AbstractValue]]:
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         dynamic_kwstar_value = self._dynamic_kwstar_value  # pyright: ignore[reportPrivateUsage]
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         type_set_assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage]
         if value.type_set.is_top:
             raise TypeFlowError(
@@ -189,7 +189,7 @@ class ConditionalBoolOps:
     def _infer_conditional_expr(
         self: _ConditionalBoolOpsHost, expr: ConditionalExpr, env: TypeEnv
     ) -> AbstractValue:
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         refine_condition = self._refine_condition  # pyright: ignore[reportPrivateUsage]
         true_env, false_env = refine_condition(expr.condition, env)
         true_value = self.infer_expr(expr.true_expr, true_env)
@@ -199,11 +199,11 @@ class ConditionalBoolOps:
     def _infer_conditional_expr_for_statement(
         self: _ConditionalBoolOpsHost, expr: ConditionalExpr, env: TypeEnv
     ) -> tuple[AbstractValue, TypeEnv]:
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         infer_expr_for_statement = self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage]
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         check_bool_like = self._check_bool_like  # pyright: ignore[reportPrivateUsage]
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         refine_condition_after_statement = self._refine_condition_after_statement  # pyright: ignore[reportPrivateUsage]
         condition_value, condition_env = infer_expr_for_statement(expr.condition, env)
         check_bool_like(condition_value, "conditional expression")
@@ -219,9 +219,9 @@ class ConditionalBoolOps:
     def _infer_short_circuit_boolop(
         self: _ConditionalBoolOpsHost, expr: BinOp, env: TypeEnv
     ) -> AbstractValue:
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         check_bool_like = self._check_bool_like  # pyright: ignore[reportPrivateUsage]
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         refine_condition = self._refine_condition  # pyright: ignore[reportPrivateUsage]
         left = self.infer_expr(expr.left, env)
         check_bool_like(left, f"operator {expr.op}")
@@ -257,11 +257,11 @@ class ConditionalBoolOps:
     def _infer_short_circuit_boolop_for_statement(
         self: _ConditionalBoolOpsHost, expr: BinOp, env: TypeEnv
     ) -> tuple[AbstractValue, TypeEnv]:
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         infer_expr_for_statement = self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage]
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         check_bool_like = self._check_bool_like  # pyright: ignore[reportPrivateUsage]
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         refine_condition_after_statement = self._refine_condition_after_statement  # pyright: ignore[reportPrivateUsage]
         left, left_out = infer_expr_for_statement(expr.left, env)
         check_bool_like(left, f"operator {expr.op}")

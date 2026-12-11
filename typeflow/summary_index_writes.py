@@ -16,7 +16,7 @@ __all__: list[str] = [
 
 
 class SummaryIndexWritesHost(Protocol):
-    """summary 直接 index 写入所需的最小宿主能力。"""
+    """Minimal host capabilities required for summary direct index writes."""
 
     max_variant_members: int
     infer_expr: Callable[..., AbstractValue]
@@ -40,24 +40,24 @@ def apply_summary_index_writes(
     *,
     materialization_site: str | None,
 ) -> TypeEnv:
-    """物化参数对象的直接 index 必写与可能写。"""
+    """Materialize definite and maybe direct index writes on parameter objects."""
 
     current = env
-    # 通过 typed host contract 绑定内部协作，保持 index facts 的唯一 owner。
+    # Bind internal collaborators via a typed host contract to keep a single owner for index facts.
     infer_expr = host.infer_expr
-    # 跨模块 contract
+    # Cross-module contract
     materialize_return = host._materialize_summary_return  # pyright: ignore[reportPrivateUsage]
-    # 跨模块 contract
+    # Cross-module contract
     summary_effect_index_value = host._summary_effect_index_value  # pyright: ignore[reportPrivateUsage]
-    # 跨模块 contract
+    # Cross-module contract
     summary_effect_index_is_unknown = host._summary_effect_index_is_unknown  # pyright: ignore[reportPrivateUsage]
-    # 跨模块 contract
+    # Cross-module contract
     maybe_update_unknown_index_static_facts = (
-        host._maybe_update_unknown_index_static_facts  # pyright: ignore[reportPrivateUsage]  # 跨模块 contract
+        host._maybe_update_unknown_index_static_facts  # pyright: ignore[reportPrivateUsage]  # Cross-module contract
     )
-    # 跨模块 contract
+    # Cross-module contract
     update_static_index_fact = host._update_static_index_fact  # pyright: ignore[reportPrivateUsage]
-    # 跨模块 contract
+    # Cross-module contract
     existing_static_index_fact = host._existing_static_index_fact  # pyright: ignore[reportPrivateUsage]
 
     for (index, index_value), value in summary.param_index_writes.items():

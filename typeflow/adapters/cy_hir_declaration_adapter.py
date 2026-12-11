@@ -1,4 +1,4 @@
-"""将 Cy HIR 函数、类和构造字段声明适配为 TypeFlow 模型。"""
+"""Adapt Cy HIR function, class, and constructor field declarations into TypeFlow models."""
 
 from __future__ import annotations
 
@@ -24,11 +24,11 @@ from typeflow.classes import ClassDef, FieldDef
 from typeflow.functions import FunctionDef, FunctionParam
 
 
-# 仅静态继承 host contract
+# Statically inherit host contract only
 class CyHIRDeclarationAdapter(  # pyright: ignore[reportImplicitAbstractClass]
     _CyHIRAdapterHost
 ):
-    """保留原协作类方法契约的内部实现分片。"""
+    """Internal implementation slice preserving the original collaborator method contract."""
 
     @override
     def adapt_function(
@@ -39,7 +39,7 @@ class CyHIRDeclarationAdapter(  # pyright: ignore[reportImplicitAbstractClass]
         name: str | None = None,
         owner_class: str | None = None,
     ) -> FunctionDef:
-        """提供 TypeFlow 的 adapt_function 操作。"""
+        """Provide the TypeFlow adapt_function operation."""
         if not isinstance(node, (cy.HirFunction, cy.HirProtocolMethod)):
             raise UnsupportedHIRNode(node)
         params = tuple(self.adapt_param(param) for param in node.params)
@@ -260,7 +260,7 @@ class CyHIRDeclarationAdapter(  # pyright: ignore[reportImplicitAbstractClass]
     def adapt_class(
         self: _CyHIRAdapterHost, node: object, *, module: str | None = None
     ) -> ClassDef:
-        """提供 TypeFlow 的 adapt_class 操作。"""
+        """Provide the TypeFlow adapt_class operation."""
         if not isinstance(node, cy.HirClass):
             raise UnsupportedHIRNode(node)
         fields: list[FieldDef] = []

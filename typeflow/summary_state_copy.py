@@ -11,7 +11,7 @@ def copy_summary_effect_state(
     target: FunctionSummary,
     source: FunctionSummary,
 ) -> None:
-    """复制一轮 convergence 计算产生的 effect state。"""
+    """Copy the effect state produced by a convergence computation iteration."""
 
     target.return_value = source.return_value
     target.effects = source.effects

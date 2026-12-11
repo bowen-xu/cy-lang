@@ -1,4 +1,4 @@
-"""reporting 的第 1 个函数职责分片。"""
+"""Function responsibility shard 1 for reporting."""
 
 from __future__ import annotations
 
@@ -32,7 +32,7 @@ from typeflow.types import TypeKey, TypeKind, parse_type, type_members_from_stor
 
 
 def semantic_hir_report_modules(module: object) -> tuple[object, ...]:
-    """返回用于报告的语义 HIR 模块集合。"""
+    """Return the semantic HIR modules used for reporting."""
     typed_module = cast(HIRModuleContract, module)
     report_modules = typed_module.module_metadata.typeflow_report_modules
     return report_modules or (module,)
@@ -43,7 +43,7 @@ def semantic_hir_module_functions(
     *,
     names: Iterable[str] | None = None,
 ) -> dict[str, tuple[object, object]]:
-    """按名称收集单个语义 HIR 模块中的函数。"""
+    """Collect functions by name from a single semantic HIR module."""
     wanted = set(names) if names is not None else None
     found: dict[str, tuple[object, object]] = {}
     matched: set[str] = set()
@@ -79,7 +79,7 @@ def semantic_hir_report_functions(
     names: Iterable[str] | None = None,
     include_imported: bool = True,
 ) -> dict[str, tuple[object, object]]:
-    """收集当前模块及其导入模块中的报告函数。"""
+    """Collect reporting functions from the current module and its imported modules."""
     wanted = set(names) if names is not None else None
     modules = semantic_hir_report_modules(module) if include_imported else (module,)
     found: dict[str, tuple[object, object]] = {}
@@ -138,7 +138,7 @@ def _is_default_semantic_hir_report_function(
 
 
 def semantic_hir_return_statements(statements: Iterable[object]) -> tuple[object, ...]:
-    """递归提取语义 HIR 控制流中的返回语句。"""
+    """Recursively extract return statements from semantic HIR control flow."""
     returns: list[object] = []
     for stmt in statements:
         kind = type(stmt).__name__
@@ -173,7 +173,7 @@ def semantic_hir_return_statements(statements: Iterable[object]) -> tuple[object
 def last_semantic_hir_return(
     function: object, *, require_resolved: bool = False
 ) -> object:
-    """返回函数最后一个可用的语义 HIR 返回语句。"""
+    """Return the last usable semantic HIR return statement of a function."""
     typed_function = cast(HIRFunctionContract, function)
     returns = semantic_hir_return_statements(typed_function.body)
     if require_resolved:
@@ -343,7 +343,7 @@ def analyze_semantic_hir_function_with_typeflow(
     incremental_session: TypeFlowIncrementalSession | None = None,
     adapted_statements: list[Stmt] | None = None,
 ) -> TypeFlowResult:
-    """使用 TypeFlow 分析一个语义 HIR 函数并返回结果。"""
+    """Analyze a semantic HIR function with TypeFlow and return the result."""
     typed_module = cast(HIRModuleContract, module)
     typed_function = cast(HIRFunctionContract, function)
     typed_adapter = cast(HIRAdapterContract, adapter)

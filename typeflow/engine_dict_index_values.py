@@ -39,7 +39,7 @@ from typeflow.types import (
 
 
 class _DictIndexValuesHost(Protocol):
-    """声明 dict/index value 推导所需的最小宿主协作面。"""
+    """Declare the minimal host collaboration surface required for dict/index value inference."""
 
     max_variant_members: int
     _is_slice_value: Callable[..., bool]
@@ -92,7 +92,7 @@ class _DictIndexValuesHost(Protocol):
 
 
 class DictIndexValues:
-    """推导 dict key lookup、remove marker 和 possible values。"""
+    """Infer dict key lookup, remove marker, and possible values."""
 
     def _index_access_with_values(
         self: _DictIndexValuesHost,
@@ -102,23 +102,23 @@ class DictIndexValues:
         env: TypeEnv | None = None,
     ) -> AbstractValue:
         index_slice_expr = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._index_slice_expr  # pyright: ignore[reportPrivateUsage]
         )
         static_slice_step_is_zero = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_slice_step_is_zero  # pyright: ignore[reportPrivateUsage]
         )
         is_slice_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._is_slice_value  # pyright: ignore[reportPrivateUsage]
         )
         index_access_for_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._index_access_for_type  # pyright: ignore[reportPrivateUsage]
         )
         reject_deleted_slot_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._reject_deleted_slot_value  # pyright: ignore[reportPrivateUsage]
         )
         if receiver.type_set.is_top:
@@ -169,43 +169,43 @@ class DictIndexValues:
         index_only_slice: bool,
     ) -> tuple[AbstractValue, bool]:
         slice_result_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._slice_result_type  # pyright: ignore[reportPrivateUsage]
         )
         dynamic_slice_result_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._dynamic_slice_result_type  # pyright: ignore[reportPrivateUsage]
         )
         infer_sequence_getitem = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_sequence_getitem  # pyright: ignore[reportPrivateUsage]
         )
         slice_access_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._slice_access_value  # pyright: ignore[reportPrivateUsage]
         )
         dynamic_slice_access_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._dynamic_slice_access_value  # pyright: ignore[reportPrivateUsage]
         )
         index_access_ref_like = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._index_access_ref_like  # pyright: ignore[reportPrivateUsage]
         )
         index_access_sequence = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._index_access_sequence  # pyright: ignore[reportPrivateUsage]
         )
         index_access_tuple = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._index_access_tuple  # pyright: ignore[reportPrivateUsage]
         )
         index_access_dict = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._index_access_dict  # pyright: ignore[reportPrivateUsage]
         )
         index_access_fallback = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._index_access_fallback  # pyright: ignore[reportPrivateUsage]
         )
         result = AbstractValue.bottom()
@@ -261,19 +261,19 @@ class DictIndexValues:
         env: TypeEnv | None,
     ) -> AbstractValue:
         read_ref_like_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._read_ref_like_value  # pyright: ignore[reportPrivateUsage]
         )
         value_may_support_index_access = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._value_may_support_index_access  # pyright: ignore[reportPrivateUsage]
         )
         index_access_with_values = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._index_access_with_values  # pyright: ignore[reportPrivateUsage]
         )
         is_ref_like_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._is_ref_like_type  # pyright: ignore[reportPrivateUsage]
         )
         inner = read_ref_like_value(
@@ -300,11 +300,11 @@ class DictIndexValues:
         typ: TypeKey,
     ) -> AbstractValue:
         static_list_index_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_list_index_value  # pyright: ignore[reportPrivateUsage]
         )
         single_container_element_storage = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._single_container_element_storage  # pyright: ignore[reportPrivateUsage]
         )
         precise = (
@@ -331,15 +331,15 @@ class DictIndexValues:
         typ: TypeKey,
     ) -> AbstractValue:
         static_tuple_index_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_tuple_index_value  # pyright: ignore[reportPrivateUsage]
         )
         tuple_index_contained_object_ids = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._tuple_index_contained_object_ids  # pyright: ignore[reportPrivateUsage]
         )
         tuple_index_local_ref_targets = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._tuple_index_local_ref_targets  # pyright: ignore[reportPrivateUsage]
         )
         if isinstance(index.const_value, int):
@@ -384,23 +384,23 @@ class DictIndexValues:
         typ: TypeKey,
     ) -> AbstractValue:
         dict_receiver_key_value_types = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._dict_receiver_key_value_types  # pyright: ignore[reportPrivateUsage]
         )
         type_set_assignable_to = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage]
         )
         check_hashable_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._check_hashable_value  # pyright: ignore[reportPrivateUsage]
         )
         static_dict_key_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_dict_key_value  # pyright: ignore[reportPrivateUsage]
         )
         dict_possible_read_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._dict_possible_read_value  # pyright: ignore[reportPrivateUsage]
         )
         key_type_key, value_type_key = dict_receiver_key_value_types(receiver, typ)
@@ -425,7 +425,7 @@ class DictIndexValues:
         env: TypeEnv | None,
     ) -> tuple[AbstractValue, bool]:
         infer_sequence_getitem = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_sequence_getitem  # pyright: ignore[reportPrivateUsage]
         )
         sequence_value = infer_sequence_getitem(receiver, typ, index, env)
@@ -437,7 +437,7 @@ class DictIndexValues:
         self: _DictIndexValuesHost, value: AbstractValue
     ) -> bool:
         type_may_support_index_access = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_may_support_index_access  # pyright: ignore[reportPrivateUsage]
         )
         if value.type_set.is_top:
@@ -452,19 +452,19 @@ class DictIndexValues:
         self: _DictIndexValuesHost, typ: TypeKey
     ) -> bool:
         is_ref_like_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._is_ref_like_type  # pyright: ignore[reportPrivateUsage]
         )
         type_may_support_index_access = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_may_support_index_access  # pyright: ignore[reportPrivateUsage]
         )
         lookup_method = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lookup_method  # pyright: ignore[reportPrivateUsage]
         )
         dispatch_classes_for_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage]
         )
         if is_ref_like_type(typ):
@@ -506,11 +506,11 @@ class DictIndexValues:
         self: _DictIndexValuesHost, receiver: AbstractValue, index: AbstractValue
     ) -> AbstractValue | None:
         static_dict_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_dict_entries  # pyright: ignore[reportPrivateUsage]
         )
         type_sets_may_overlap = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_sets_may_overlap  # pyright: ignore[reportPrivateUsage]
         )
         entries = static_dict_entries(receiver)
@@ -534,11 +534,11 @@ class DictIndexValues:
         self: _DictIndexValuesHost, receiver: AbstractValue, index: AbstractValue
     ) -> bool | None:
         static_dict_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_dict_entries  # pyright: ignore[reportPrivateUsage]
         )
         type_sets_may_overlap = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_sets_may_overlap  # pyright: ignore[reportPrivateUsage]
         )
         entries = static_dict_entries(receiver)
@@ -577,7 +577,7 @@ class DictIndexValues:
         index: AbstractValue,
     ) -> bool:
         type_sets_may_overlap = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_sets_may_overlap  # pyright: ignore[reportPrivateUsage]
         )
         if index.const_value is not UNKNOWN_CONST:
@@ -600,7 +600,7 @@ class DictIndexValues:
         value: AbstractValue,
     ) -> bool:
         type_sets_may_overlap = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_sets_may_overlap  # pyright: ignore[reportPrivateUsage]
         )
         if value.const_value is not UNKNOWN_CONST:
@@ -616,7 +616,7 @@ class DictIndexValues:
         self: _DictIndexValuesHost, key: object, key_value: AbstractValue
     ) -> bool:
         type_sets_may_overlap = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_sets_may_overlap  # pyright: ignore[reportPrivateUsage]
         )
         if key_value.const_value is not UNKNOWN_CONST:
@@ -646,7 +646,7 @@ class DictIndexValues:
         key_value: AbstractValue,
     ) -> tuple[tuple[object, AbstractValue], ...] | None:
         type_sets_may_overlap = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_sets_may_overlap  # pyright: ignore[reportPrivateUsage]
         )
         if (
@@ -679,11 +679,11 @@ class DictIndexValues:
         key_value: AbstractValue | None = None,
     ) -> AbstractValue | None:
         static_dict_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_dict_entries  # pyright: ignore[reportPrivateUsage]
         )
         static_dict_entry_key_may_match = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_dict_entry_key_may_match  # pyright: ignore[reportPrivateUsage]
         )
         entries = static_dict_entries(receiver)
@@ -723,19 +723,19 @@ class DictIndexValues:
         value_storage_type: str,
     ) -> AbstractValue:
         static_dict_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_dict_entries  # pyright: ignore[reportPrivateUsage]
         )
         tuple_const_from_values = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._tuple_const_from_values  # pyright: ignore[reportPrivateUsage]
         )
         values_local_ref_targets = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage]
         )
         values_contained_object_ids = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage]
         )
         result_type = f"tuple[{key_storage_type}, {value_storage_type}]"

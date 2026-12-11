@@ -26,7 +26,7 @@ from typeflow.model import (
 
 
 class _BindingFactsHost(Protocol):
-    """binding refinement 与 parameter effect 记录所需的最小宿主契约。"""
+    """Minimal host contract for binding refinement and parameter effect recording."""
 
     max_variant_members: int
     _effect_stack: list[EffectContext]
@@ -76,7 +76,7 @@ from typeflow.types import (
 
 
 class BindingFacts:
-    """收窄 binding 并记录 parameter mutation/escape/delete facts。"""
+    """Narrow binding and record parameter mutation/escape/delete facts."""
 
     def _typeof_equality_refined_type_sets(
         self: _BindingFactsHost,
@@ -97,11 +97,11 @@ class BindingFacts:
         equal_set = TypeSet.bottom()
         not_equal_set = TypeSet.bottom()
         runtime_storage_candidate_members = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._runtime_storage_candidate_members  # pyright: ignore[reportPrivateUsage]
         )
         type_of_storage_member_reflection_type_set = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._type_of_storage_member_reflection_type_set  # pyright: ignore[reportPrivateUsage]
         )
         candidates = runtime_storage_candidate_members(value.type_set)
@@ -144,11 +144,11 @@ class BindingFacts:
         true_set = TypeSet.bottom()
         false_set = TypeSet.bottom()
         runtime_storage_candidate_members = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._runtime_storage_candidate_members  # pyright: ignore[reportPrivateUsage]
         )
         type_of_storage_member_reflection_type_set = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._type_of_storage_member_reflection_type_set  # pyright: ignore[reportPrivateUsage]
         )
         candidates = runtime_storage_candidate_members(value.type_set)
@@ -182,11 +182,11 @@ class BindingFacts:
         true_set = TypeSet.bottom()
         false_set = TypeSet.bottom()
         runtime_storage_candidate_members = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._runtime_storage_candidate_members  # pyright: ignore[reportPrivateUsage]
         )
         type_has_attr_state = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._type_has_attr_state  # pyright: ignore[reportPrivateUsage]
         )
         for member in runtime_storage_candidate_members(value.type_set):
@@ -226,7 +226,7 @@ class BindingFacts:
             return TypeSet.of(member.args[0])
         if member.kind == TypeKind.VREF and member.args:
             vref_runtime_target_type_set = (
-                # 跨职责 host contract。
+                # Cross-concern host contract.
                 self._vref_runtime_target_type_set  # pyright: ignore[reportPrivateUsage]
             )
             return vref_runtime_target_type_set(value, env) or TypeSet.of(
@@ -271,7 +271,7 @@ class BindingFacts:
 
     def _record_param_mutation(self: _BindingFactsHost, name: str) -> None:
         effect_stack = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._effect_stack  # pyright: ignore[reportPrivateUsage]
         )
         if effect_stack:
@@ -286,15 +286,15 @@ class BindingFacts:
         env: TypeEnv,
     ) -> TypeEnv:
         effect_stack = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._effect_stack  # pyright: ignore[reportPrivateUsage]
         )
         record_param_field_index_write_fact = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._record_param_field_index_write_fact  # pyright: ignore[reportPrivateUsage]
         )
         param_index_write_marker = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._param_index_write_marker  # pyright: ignore[reportPrivateUsage]
         )
         if not effect_stack or not isinstance(receiver_expr, Name):
@@ -317,15 +317,15 @@ class BindingFacts:
         env: TypeEnv,
     ) -> TypeEnv:
         effect_stack = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._effect_stack  # pyright: ignore[reportPrivateUsage]
         )
         field_access_path = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._field_access_path  # pyright: ignore[reportPrivateUsage]
         )
         param_index_write_marker = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._param_index_write_marker  # pyright: ignore[reportPrivateUsage]
         )
         if not effect_stack:
@@ -350,35 +350,35 @@ class BindingFacts:
         env: TypeEnv,
     ) -> TypeEnv:
         effect_stack = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._effect_stack  # pyright: ignore[reportPrivateUsage]
         )
         field_index_param_field_access_path = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._field_index_param_field_access_path  # pyright: ignore[reportPrivateUsage]
         )
         field_index_field_access_path = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._field_index_field_access_path  # pyright: ignore[reportPrivateUsage]
         )
         index_param_field_access_path = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._index_param_field_access_path  # pyright: ignore[reportPrivateUsage]
         )
         index_field_access_path = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._index_field_access_path  # pyright: ignore[reportPrivateUsage]
         )
         field_access_path = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._field_access_path  # pyright: ignore[reportPrivateUsage]
         )
         param_child_delete_index_marker = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._param_child_delete_index_marker  # pyright: ignore[reportPrivateUsage]
         )
         param_index_write_marker = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._param_index_write_marker  # pyright: ignore[reportPrivateUsage]
         )
         if not effect_stack:
@@ -469,7 +469,7 @@ class BindingFacts:
         self: _BindingFactsHost, index_expr: Expr, index_value: AbstractValue
     ) -> object | None:
         effect_stack = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._effect_stack  # pyright: ignore[reportPrivateUsage]
         )
         if (
@@ -490,7 +490,7 @@ class BindingFacts:
 
     def _record_param_escape(self: _BindingFactsHost, name: str) -> None:
         effect_stack = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._effect_stack  # pyright: ignore[reportPrivateUsage]
         )
         if effect_stack:
@@ -498,7 +498,7 @@ class BindingFacts:
 
     def _record_param_consume(self: _BindingFactsHost, name: str) -> None:
         effect_stack = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._effect_stack  # pyright: ignore[reportPrivateUsage]
         )
         if effect_stack:
@@ -506,7 +506,7 @@ class BindingFacts:
 
     def _record_param_delete(self: _BindingFactsHost, name: str) -> None:
         effect_stack = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._effect_stack  # pyright: ignore[reportPrivateUsage]
         )
         if effect_stack:
@@ -514,31 +514,31 @@ class BindingFacts:
 
     def _record_param_child_delete(self: _BindingFactsHost, expr: Expr) -> None:
         effect_stack = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._effect_stack  # pyright: ignore[reportPrivateUsage]
         )
         field_index_param_field_access_path = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._field_index_param_field_access_path  # pyright: ignore[reportPrivateUsage]
         )
         field_index_field_access_path = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._field_index_field_access_path  # pyright: ignore[reportPrivateUsage]
         )
         index_param_field_access_path = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._index_param_field_access_path  # pyright: ignore[reportPrivateUsage]
         )
         index_field_access_path = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._index_field_access_path  # pyright: ignore[reportPrivateUsage]
         )
         field_access_path = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._field_access_path  # pyright: ignore[reportPrivateUsage]
         )
         param_child_delete_index_marker = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._param_child_delete_index_marker  # pyright: ignore[reportPrivateUsage]
         )
         if not effect_stack:
@@ -626,7 +626,7 @@ class BindingFacts:
         self: _BindingFactsHost, name: str
     ) -> Name | None:
         effect_stack = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._effect_stack  # pyright: ignore[reportPrivateUsage]
         )
         if not effect_stack:
@@ -639,11 +639,11 @@ class BindingFacts:
         self: _BindingFactsHost, expr: Expr, env: TypeEnv
     ) -> TypeEnv:
         effect_stack = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._effect_stack  # pyright: ignore[reportPrivateUsage]
         )
         param_child_delete_path = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._param_child_delete_path  # pyright: ignore[reportPrivateUsage]
         )
         if not effect_stack:

@@ -15,13 +15,13 @@ __all__: list[str] = [
 
 
 class BuiltinMethodSignatureHost(Protocol):
-    """builtin method signature 查询所需的最小宿主能力。"""
+    """Minimal host capabilities required for querying builtin method signatures."""
 
     _dict_type_object_has_builtin_method: Callable[..., bool]
 
 
 def _string_method_signature(name: str) -> tuple[tuple[str, ...], int] | None:
-    """返回字符串 builtin 的 keyword signature。"""
+    """Return the keyword signature for a string builtin."""
 
     if name in {
         "__str__",
@@ -71,7 +71,7 @@ def _sequence_method_signature(
     typ: TypeKey,
     name: str,
 ) -> tuple[tuple[str, ...], int] | None:
-    """返回 list/tuple/array/range builtin 的 keyword signature。"""
+    """Return the keyword signature for a list/tuple/array/range builtin."""
 
     if typ.kind in {TypeKind.LIST, TypeKind.ILIST} and typ.args:
         if name == "append":
@@ -106,7 +106,7 @@ def _mapping_method_signature(
     typ: TypeKey,
     name: str,
 ) -> tuple[tuple[str, ...], int] | None:
-    """返回 dict builtin 的 keyword signature。"""
+    """Return the keyword signature for a dict builtin."""
 
     if typ.kind != TypeKind.DICT or len(typ.args) != 2:
         return None
@@ -129,7 +129,7 @@ def _set_method_signature(
     typ: TypeKey,
     name: str,
 ) -> tuple[tuple[str, ...], int] | None:
-    """返回 set builtin 的 keyword signature。"""
+    """Return the keyword signature for a set builtin."""
 
     if typ.kind != TypeKind.SET or not typ.args:
         return None
@@ -162,10 +162,10 @@ def builtin_method_keyword_signature_for_type(
     typ: TypeKey,
     name: str,
 ) -> tuple[tuple[str, ...], int] | None:
-    """返回单一类型的 builtin keyword signature 与必需参数数量。"""
+    """Return the builtin keyword signature and required argument count for a single type."""
 
     dict_type_object_has_builtin_method = (
-        # 跨界
+        # Cross-boundary.
         host._dict_type_object_has_builtin_method  # pyright: ignore[reportPrivateUsage]
     )
     if (

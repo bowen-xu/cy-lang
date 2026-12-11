@@ -27,7 +27,7 @@ class CyHIRAdapter(
     CyHIRCallResolutionAdapter,
     CyHIRCallArgumentAdapter,
 ):
-    """组合 Cy HIR 各语义职责的 TypeFlow adapter。"""
+    """TypeFlow adapter composing Cy HIR semantic responsibilities."""
 
 
 __all__: list[str] = [

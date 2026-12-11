@@ -1,4 +1,4 @@
-"""TypeFlow 增量会话的显式职责实现。"""
+"""Explicit responsibility implementations for the TypeFlow incremental session."""
 
 from __future__ import annotations
 
@@ -40,7 +40,7 @@ _MapValue = TypeVar("_MapValue")
 
 
 class _IncrementalEngineAPI(TypeFlowEngineAPI, Protocol):
-    """增量摘要重放所需的内部引擎能力。"""
+    """Internal engine capabilities required for incremental summary replay."""
 
     functions: dict[str, list[FunctionDef]]
     _summaries: dict[FunctionKey, FunctionSummary]
@@ -62,7 +62,7 @@ class _IncrementalEngineAPI(TypeFlowEngineAPI, Protocol):
 
 
 class TypeFlowIncrementalSession:
-    """管理模块依赖、缓存摘要和增量重算。"""
+    """Manage module dependencies, cached summaries, and incremental recomputation."""
 
     def __init__(
         self,
@@ -93,12 +93,12 @@ class TypeFlowIncrementalSession:
 
     @property
     def dirty_modules(self) -> tuple[str, ...]:
-        """提供 TypeFlow 的 dirty_modules 操作。"""
+        """Provide the TypeFlow dirty_modules operation."""
         return tuple(sorted(self._dirty_modules))
 
     @property
     def module_revisions(self) -> dict[str, int]:
-        """提供 TypeFlow 的 module_revisions 操作。"""
+        """Provide the TypeFlow module_revisions operation."""
         return {name: self._revisions.get(name, 0) for name in sorted(self._modules)}
 
     def update_module(self, module: ModuleDef) -> None:
@@ -436,9 +436,9 @@ class TypeFlowIncrementalSession:
             function = self._function_for_summary_key(engine, module_name, key, args)
             if function is None:
                 continue
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             summaries = engine._summaries  # pyright: ignore[reportPrivateUsage]
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             solve_function_summary = engine._solve_function_summary  # pyright: ignore[reportPrivateUsage]
             summaries[key] = FunctionSummary(key=key)
             try:
@@ -453,7 +453,7 @@ class TypeFlowIncrementalSession:
         key: FunctionKey,
         args: list[AbstractValue],
     ) -> FunctionDef | None:
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         specialize_function = engine._specialize_function  # pyright: ignore[reportPrivateUsage]
         lookup_names = (f"{module_name}.{key.name}", key.name)
         for lookup_name in lookup_names:
@@ -481,7 +481,7 @@ class TypeFlowIncrementalSession:
     def _function_param_signature(
         self, engine: _IncrementalEngineAPI, function: FunctionDef
     ) -> tuple[str | None, ...]:
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         param_signature_item = engine._param_signature_item  # pyright: ignore[reportPrivateUsage]
         return tuple(param_signature_item(param) for param in function.params)
 

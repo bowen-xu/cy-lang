@@ -40,7 +40,7 @@ from typeflow.types import (
 
 
 class _FunctionKeyAnalysisHost(Protocol):
-    """function registration/specialization key 分析所需的最小宿主契约。"""
+    """Minimal host contract required for function registration/specialization key analysis."""
 
     type_resolver: TypeAliasResolver
     current_module: str | None
@@ -137,17 +137,17 @@ class _FunctionKeyAnalysisHost(Protocol):
 
 
 class FunctionKeyAnalysis:
-    """构造函数注册、参数签名和泛型 specialization key。"""
+    """Construct function registration, parameter signatures, and generic specialization key."""
 
     current_module: str | None = None
 
     def _is_heap_annotation(self: _FunctionKeyAnalysisHost, annotation: str) -> bool:
         resolve_alias = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._resolve_import_alias_type  # pyright: ignore[reportPrivateUsage]
         )
         is_heap = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._is_heap_annotation  # pyright: ignore[reportPrivateUsage]
         )
         try:
@@ -185,7 +185,7 @@ class FunctionKeyAnalysis:
         requirement: tuple[FunctionParam, ...],
     ) -> bool:
         arity_range = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._accepted_positional_arity_range  # pyright: ignore[reportPrivateUsage]
         )
         impl_min, impl_max = arity_range(implementation)
@@ -214,15 +214,15 @@ class FunctionKeyAnalysis:
         self: _FunctionKeyAnalysisHost, function: FunctionDef, args: list[AbstractValue]
     ) -> FunctionKey:
         storage_signature = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._arg_storage_signature  # pyright: ignore[reportPrivateUsage]
         )
         param_signature_item = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._param_signature_item  # pyright: ignore[reportPrivateUsage]
         )
         static_signature = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._arg_static_signature  # pyright: ignore[reportPrivateUsage]
         )
         previous_module = self.current_module
@@ -258,11 +258,11 @@ class FunctionKeyAnalysis:
         self: _FunctionKeyAnalysisHost, function: FunctionDef, args: list[AbstractValue]
     ) -> tuple[str, ...]:
         static_signature = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_const_signature  # pyright: ignore[reportPrivateUsage]
         )
         preserve_const = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._preserve_param_const  # pyright: ignore[reportPrivateUsage]
         )
         return tuple(
@@ -274,19 +274,19 @@ class FunctionKeyAnalysis:
         self: _FunctionKeyAnalysisHost, param: FunctionParam, arg: AbstractValue
     ) -> bool:
         resolve_alias = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._resolve_import_alias_type  # pyright: ignore[reportPrivateUsage]
         )
         is_static_scalar = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._is_static_scalar_param_const  # pyright: ignore[reportPrivateUsage]
         )
         narrow_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._narrow_type_set_to_annotation  # pyright: ignore[reportPrivateUsage]
         )
         static_callable_depth = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_callable_const_depth  # pyright: ignore[reportPrivateUsage]
         )
         if arg.const_value is UNKNOWN_CONST or param.annotation is None:
@@ -334,15 +334,15 @@ class FunctionKeyAnalysis:
         arg: AbstractValue,
     ) -> object:
         preserve_const = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._preserve_param_const  # pyright: ignore[reportPrivateUsage]
         )
         resolve_alias = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._resolve_import_alias_type  # pyright: ignore[reportPrivateUsage]
         )
         array_slot_const = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_array_slot_const_for_param  # pyright: ignore[reportPrivateUsage]
         )
         if preserve_const(param, arg):
@@ -408,7 +408,7 @@ class FunctionKeyAnalysis:
 
     def _static_const_signature(self: _FunctionKeyAnalysisHost, value: object) -> str:
         static_signature = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_const_signature  # pyright: ignore[reportPrivateUsage]
         )
         if value is UNKNOWN_CONST:
@@ -431,11 +431,11 @@ class FunctionKeyAnalysis:
         owner_name: str | None = None,
     ) -> None:
         param_signature_item = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._param_signature_item  # pyright: ignore[reportPrivateUsage]
         )
         generic_specializations = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._generic_specializations  # pyright: ignore[reportPrivateUsage]
         )
         if not function.type_params:
@@ -471,11 +471,11 @@ class FunctionKeyAnalysis:
         env: TypeEnv | None,
     ) -> list[AbstractValue] | None:
         narrow_args = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._narrow_args_for_params  # pyright: ignore[reportPrivateUsage]
         )
         autobind_cref = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._autobind_cref_param_arg  # pyright: ignore[reportPrivateUsage]
         )
         if arg_exprs is None or env is None:
@@ -501,15 +501,15 @@ class FunctionKeyAnalysis:
         env: TypeEnv,
     ) -> AbstractValue | None:
         narrow_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._narrow_type_set_to_annotation  # pyright: ignore[reportPrivateUsage]
         )
         cref_target = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._cref_param_target_annotation  # pyright: ignore[reportPrivateUsage]
         )
         infer_ref = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_ref_of  # pyright: ignore[reportPrivateUsage]
         )
         if param.annotation is None or arg.type_set.is_top:
@@ -545,7 +545,7 @@ class FunctionKeyAnalysis:
         self: _FunctionKeyAnalysisHost, function: FunctionDef, annotation: str
     ) -> object:
         resolve_alias = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._resolve_import_alias_type  # pyright: ignore[reportPrivateUsage]
         )
         try:
@@ -571,7 +571,7 @@ class FunctionKeyAnalysis:
         allow_owned_to_ref: bool = False,
     ) -> list[AbstractValue] | None:
         narrow_current = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._narrow_args_for_params_in_current_module  # pyright: ignore[reportPrivateUsage]
         )
         previous_module = self.current_module
@@ -594,55 +594,55 @@ class FunctionKeyAnalysis:
         allow_owned_to_ref: bool = False,
     ) -> list[AbstractValue] | None:
         effective_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._effective_param_annotation  # pyright: ignore[reportPrivateUsage]
         )
         contains_generic = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._annotation_contains_generic  # pyright: ignore[reportPrivateUsage]
         )
         resolve_alias = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._resolve_import_alias_type  # pyright: ignore[reportPrivateUsage]
         )
         bind_generic = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._bind_generic_annotation  # pyright: ignore[reportPrivateUsage]
         )
         narrow_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._narrow_type_set_to_annotation  # pyright: ignore[reportPrivateUsage]
         )
         ref_upcast = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._coerce_ref_param_upcast  # pyright: ignore[reportPrivateUsage]
         )
         numeric_coercion = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._coerce_numeric_value_to_declared_primitive  # pyright: ignore[reportPrivateUsage]
         )
         annotation_members = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._annotation_members  # pyright: ignore[reportPrivateUsage]
         )
         empty_dict_coercion = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._coerce_empty_unknown_dict_to_declared_storage  # pyright: ignore[reportPrivateUsage]
         )
         assignable_to_storage = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._value_assignable_to_storage  # pyright: ignore[reportPrivateUsage]
         )
         coerce_storage = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._coerce_value_for_declared_storage  # pyright: ignore[reportPrivateUsage]
         )
         type_object_coercion = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._coerce_type_object_to_declared_storage  # pyright: ignore[reportPrivateUsage]
         )
         type_set_assignable = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage]
         )
         if len(args) != len(function.params):

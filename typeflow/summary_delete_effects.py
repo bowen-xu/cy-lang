@@ -17,7 +17,7 @@ __all__: list[str] = [
 
 
 class SummaryDeleteEffectsHost(Protocol):
-    """summary delete effect 物化所需的最小宿主协作契约。"""
+    """Minimal host collaboration contract required to materialize summary delete effects."""
 
     _lookup_value_field_path: Callable[..., AbstractValue | None]
     _assign_value_field_path: Callable[..., TypeEnv]
@@ -40,22 +40,22 @@ def _apply_definite_param_field_deletes(
     *,
     lookup_env: TypeEnv,
 ) -> TypeEnv:
-    """应用 definite parameter field delete effects。"""
+    """Apply definite parameter field delete effects."""
 
     lookup_value_field_path = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._lookup_value_field_path  # pyright: ignore[reportPrivateUsage]
     )
     assign_value_field_path = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._assign_value_field_path  # pyright: ignore[reportPrivateUsage]
     )
     deleted_slot_value = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._deleted_slot_value  # pyright: ignore[reportPrivateUsage]
     )
     mark_region_deleted = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._mark_region_deleted  # pyright: ignore[reportPrivateUsage]
     )
     for index, field_path in sorted(summary.param_field_deletes):
@@ -77,34 +77,34 @@ def _apply_definite_param_index_deletes(
     args: list[AbstractValue],
     current: TypeEnv,
 ) -> TypeEnv:
-    """应用 definite parameter index delete effects。"""
+    """Apply definite parameter index delete effects."""
 
     summary_effect_index_value = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._summary_effect_index_value  # pyright: ignore[reportPrivateUsage]
     )
     existing_static_index_fact = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._existing_static_index_fact  # pyright: ignore[reportPrivateUsage]
     )
     update_static_index_fact = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._update_static_index_fact  # pyright: ignore[reportPrivateUsage]
     )
     deleted_slot_value = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._deleted_slot_value  # pyright: ignore[reportPrivateUsage]
     )
     mark_region_deleted = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._mark_region_deleted  # pyright: ignore[reportPrivateUsage]
     )
     summary_effect_index_is_unknown = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._summary_effect_index_is_unknown  # pyright: ignore[reportPrivateUsage]
     )
     mark_possible_index_values_maybe_deleted = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._mark_possible_index_values_maybe_deleted  # pyright: ignore[reportPrivateUsage]
     )
     for index, index_value in sorted(summary.param_index_deletes, key=repr):
@@ -137,42 +137,42 @@ def _apply_definite_param_field_index_deletes(
     *,
     lookup_env: TypeEnv,
 ) -> TypeEnv:
-    """应用 definite parameter field-index delete effects。"""
+    """Apply definite parameter field-index delete effects."""
 
     lookup_value_field_path = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._lookup_value_field_path  # pyright: ignore[reportPrivateUsage]
     )
     summary_effect_index_value = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._summary_effect_index_value  # pyright: ignore[reportPrivateUsage]
     )
     existing_static_index_fact = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._existing_static_index_fact  # pyright: ignore[reportPrivateUsage]
     )
     indexed_receiver_value_after_assignment = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._indexed_receiver_value_after_assignment  # pyright: ignore[reportPrivateUsage]
     )
     deleted_slot_value = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._deleted_slot_value  # pyright: ignore[reportPrivateUsage]
     )
     assign_value_field_path = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._assign_value_field_path  # pyright: ignore[reportPrivateUsage]
     )
     mark_region_deleted = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._mark_region_deleted  # pyright: ignore[reportPrivateUsage]
     )
     summary_effect_index_is_unknown = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._summary_effect_index_is_unknown  # pyright: ignore[reportPrivateUsage]
     )
     mark_possible_index_values_maybe_deleted = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._mark_possible_index_values_maybe_deleted  # pyright: ignore[reportPrivateUsage]
     )
     for index, field_path, index_value in sorted(
@@ -209,38 +209,38 @@ def _apply_definite_param_index_field_deletes(
     *,
     lookup_env: TypeEnv,
 ) -> TypeEnv:
-    """应用 definite parameter index-field delete effects。"""
+    """Apply definite parameter index-field delete effects."""
 
     summary_effect_index_value = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._summary_effect_index_value  # pyright: ignore[reportPrivateUsage]
     )
     existing_static_index_fact = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._existing_static_index_fact  # pyright: ignore[reportPrivateUsage]
     )
     summary_effect_index_is_unknown = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._summary_effect_index_is_unknown  # pyright: ignore[reportPrivateUsage]
     )
     mark_possible_index_field_values_maybe_deleted = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._mark_possible_index_field_values_maybe_deleted  # pyright: ignore[reportPrivateUsage]
     )
     lookup_value_field_path = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._lookup_value_field_path  # pyright: ignore[reportPrivateUsage]
     )
     assign_value_field_path = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._assign_value_field_path  # pyright: ignore[reportPrivateUsage]
     )
     deleted_slot_value = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._deleted_slot_value  # pyright: ignore[reportPrivateUsage]
     )
     mark_region_deleted = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._mark_region_deleted  # pyright: ignore[reportPrivateUsage]
     )
     for index, index_value, field_path in sorted(
@@ -276,38 +276,38 @@ def _apply_definite_param_field_index_field_deletes(
     *,
     lookup_env: TypeEnv,
 ) -> TypeEnv:
-    """应用 definite parameter field-index-field delete effects。"""
+    """Apply definite parameter field-index-field delete effects."""
 
     lookup_value_field_path = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._lookup_value_field_path  # pyright: ignore[reportPrivateUsage]
     )
     summary_effect_index_value = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._summary_effect_index_value  # pyright: ignore[reportPrivateUsage]
     )
     existing_static_index_fact = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._existing_static_index_fact  # pyright: ignore[reportPrivateUsage]
     )
     summary_effect_index_is_unknown = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._summary_effect_index_is_unknown  # pyright: ignore[reportPrivateUsage]
     )
     mark_possible_index_field_values_maybe_deleted = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._mark_possible_index_field_values_maybe_deleted  # pyright: ignore[reportPrivateUsage]
     )
     deleted_slot_value = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._deleted_slot_value  # pyright: ignore[reportPrivateUsage]
     )
     assign_value_field_path = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._assign_value_field_path  # pyright: ignore[reportPrivateUsage]
     )
     mark_region_deleted = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._mark_region_deleted  # pyright: ignore[reportPrivateUsage]
     )
     for index, container_path, index_value, field_path in sorted(
@@ -349,7 +349,7 @@ def apply_summary_definite_deletes(
     *,
     lookup_env: TypeEnv,
 ) -> TypeEnv:
-    """应用 summary 的 definite field/index delete effects。"""
+    """Apply summary definite field/index delete effects."""
     current = _apply_definite_param_field_deletes(
         host,
         summary,
@@ -396,29 +396,29 @@ def apply_summary_maybe_deletes(
     *,
     lookup_env: TypeEnv,
 ) -> TypeEnv:
-    """应用 summary 的 maybe-deleted field/index facts。"""
+    """Apply summary maybe-deleted field/index facts."""
     lookup_value_field_path = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._lookup_value_field_path  # pyright: ignore[reportPrivateUsage]
     )
     summary_effect_index_value = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._summary_effect_index_value  # pyright: ignore[reportPrivateUsage]
     )
     existing_static_index_fact = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._existing_static_index_fact  # pyright: ignore[reportPrivateUsage]
     )
     summary_effect_index_is_unknown = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._summary_effect_index_is_unknown  # pyright: ignore[reportPrivateUsage]
     )
     mark_possible_index_values_maybe_deleted = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._mark_possible_index_values_maybe_deleted  # pyright: ignore[reportPrivateUsage]
     )
     mark_possible_index_field_values_maybe_deleted = (
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         host._mark_possible_index_field_values_maybe_deleted  # pyright: ignore[reportPrivateUsage]
     )
     current = env

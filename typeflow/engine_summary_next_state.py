@@ -22,157 +22,157 @@ _ParamFieldIndexFieldWrites = dict[
 
 
 class _SummaryWriteStateLike(Protocol):
-    """提供 summary 快照所需的下一轮 write 状态。"""
+    """Provide the next-iteration write state required for summary snapshots."""
 
     @property
     def next_global_writes(self) -> _GlobalWrites:
-        """返回下一轮确定的全局写入。"""
+        """Return next-iteration definite global writes."""
         ...
 
     @property
     def next_captured_writes(self) -> _GlobalWrites:
-        """返回下一轮确定的捕获写入。"""
+        """Return next-iteration definite capture writes."""
         ...
 
     @property
     def next_param_field_writes(self) -> _ParamFieldWrites:
-        """返回下一轮确定的参数字段写入。"""
+        """Return next-iteration definite parameter field writes."""
         ...
 
     @property
     def next_maybe_param_field_writes(self) -> _ParamFieldWrites:
-        """返回下一轮可能的参数字段写入。"""
+        """Return next-iteration possible parameter field writes."""
         ...
 
     @property
     def next_param_index_writes(self) -> _ParamIndexWrites:
-        """返回下一轮确定的参数索引写入。"""
+        """Return next-iteration definite parameter index writes."""
         ...
 
     @property
     def next_maybe_param_index_writes(self) -> _ParamIndexWrites:
-        """返回下一轮可能的参数索引写入。"""
+        """Return next-iteration possible parameter index writes."""
         ...
 
     @property
     def next_param_field_index_writes(self) -> _ParamFieldIndexWrites:
-        """返回下一轮确定的参数字段索引写入。"""
+        """Return next-iteration definite parameter field-index writes."""
         ...
 
     @property
     def next_maybe_param_field_index_writes(self) -> _ParamFieldIndexWrites:
-        """返回下一轮可能的参数字段索引写入。"""
+        """Return next-iteration possible parameter field-index writes."""
         ...
 
     @property
     def next_param_index_field_writes(self) -> _ParamIndexFieldWrites:
-        """返回下一轮确定的参数索引字段写入。"""
+        """Return next-iteration definite parameter index-field writes."""
         ...
 
     @property
     def next_maybe_param_index_field_writes(self) -> _ParamIndexFieldWrites:
-        """返回下一轮可能的参数索引字段写入。"""
+        """Return next-iteration possible parameter index-field writes."""
         ...
 
     @property
     def next_param_field_index_field_writes(
         self,
     ) -> _ParamFieldIndexFieldWrites:
-        """返回下一轮确定的参数字段索引字段写入。"""
+        """Return next-iteration definite parameter field-index-field writes."""
         ...
 
     @property
     def next_maybe_param_field_index_field_writes(
         self,
     ) -> _ParamFieldIndexFieldWrites:
-        """返回下一轮可能的参数字段索引字段写入。"""
+        """Return next-iteration possible parameter field-index-field writes."""
         ...
 
     @property
     def next_maybe_param_contained_field_writes(self) -> _ParamFieldWrites:
-        """返回下一轮可能的参数包含对象字段写入。"""
+        """Return next-iteration possible parameter contained-object field writes."""
         ...
 
 
 class _SummaryDeleteStateLike(Protocol):
-    """提供 summary 快照所需的下一轮 delete 状态。"""
+    """Provide the next-iteration delete state required for summary snapshots."""
 
     @property
     def next_param_deletes(self) -> frozenset[int]:
-        """返回下一轮确定删除的参数。"""
+        """Return next-iteration definitely deleted parameters."""
         ...
 
     @property
     def next_maybe_param_deletes(self) -> frozenset[int]:
-        """返回下一轮可能删除的参数。"""
+        """Return next-iteration possibly deleted parameters."""
         ...
 
     @property
     def next_param_field_deletes(
         self,
     ) -> frozenset[tuple[int, tuple[str, ...]]]:
-        """返回下一轮确定删除的参数字段。"""
+        """Return next-iteration definitely deleted parameter fields."""
         ...
 
     @property
     def next_param_index_deletes(self) -> frozenset[tuple[int, object]]:
-        """返回下一轮确定删除的参数索引。"""
+        """Return next-iteration definitely deleted parameter indices."""
         ...
 
     @property
     def next_param_field_index_deletes(
         self,
     ) -> frozenset[tuple[int, tuple[str, ...], object]]:
-        """返回下一轮确定删除的参数字段索引。"""
+        """Return next-iteration definitely deleted parameter field indices."""
         ...
 
     @property
     def next_param_index_field_deletes(
         self,
     ) -> frozenset[tuple[int, object, tuple[str, ...]]]:
-        """返回下一轮确定删除的参数索引字段。"""
+        """Return next-iteration definitely deleted parameter index fields."""
         ...
 
     @property
     def next_param_field_index_field_deletes(
         self,
     ) -> frozenset[tuple[int, tuple[str, ...], object, tuple[str, ...]]]:
-        """返回下一轮确定删除的参数字段索引字段。"""
+        """Return next-iteration definitely deleted parameter field-index fields."""
         ...
 
     @property
     def next_maybe_param_field_deletes(
         self,
     ) -> frozenset[tuple[int, tuple[str, ...]]]:
-        """返回下一轮可能删除的参数字段。"""
+        """Return next-iteration possibly deleted parameter fields."""
         ...
 
     @property
     def next_maybe_param_index_deletes(
         self,
     ) -> frozenset[tuple[int, object]]:
-        """返回下一轮可能删除的参数索引。"""
+        """Return next-iteration possibly deleted parameter indices."""
         ...
 
     @property
     def next_maybe_param_field_index_deletes(
         self,
     ) -> frozenset[tuple[int, tuple[str, ...], object]]:
-        """返回下一轮可能删除的参数字段索引。"""
+        """Return next-iteration possibly deleted parameter field indices."""
         ...
 
     @property
     def next_maybe_param_index_field_deletes(
         self,
     ) -> frozenset[tuple[int, object, tuple[str, ...]]]:
-        """返回下一轮可能删除的参数索引字段。"""
+        """Return next-iteration possibly deleted parameter index fields."""
         ...
 
     @property
     def next_maybe_param_field_index_field_deletes(
         self,
     ) -> frozenset[tuple[int, tuple[str, ...], object, tuple[str, ...]]]:
-        """返回下一轮可能删除的参数字段索引字段。"""
+        """Return next-iteration possibly deleted parameter field-index fields."""
         ...
 
 
@@ -185,7 +185,7 @@ def build_next_summary(
     return_field_writes: dict[tuple[str, str], AbstractValue],
     maybe_return_field_writes: dict[tuple[str, str], AbstractValue],
 ) -> FunctionSummary:
-    """将一次 summary iteration 的 write/delete 状态安装到新快照。"""
+    """Install the write/delete state from one summary iteration into a new snapshot."""
 
     next_summary = replace(summary)
     next_summary.return_value = return_value

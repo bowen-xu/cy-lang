@@ -31,7 +31,7 @@ from typeflow.summary_index_writes import apply_summary_index_writes
 
 
 class _SummaryEffectApplicationHost(Protocol):
-    """summary effect 物化所需的 binding、index 和 field 协作契约。"""
+    """Collaboration contract for binding, index, and field required by summary effect materialization."""
 
     max_variant_members: int
     infer_expr: Callable[[Expr, TypeEnv], AbstractValue]
@@ -72,7 +72,7 @@ class _SummaryEffectApplicationHost(Protocol):
 
 
 class SummaryEffectApplication(SummaryEffectBindingPhase):
-    """物化函数 summary 的 binding、mutation 和 cleanup effects。"""
+    """Materialize binding, mutation, and cleanup effects of a function summary."""
 
     def _apply_summary_effects(
         self: _SummaryEffectApplicationHost,
@@ -101,7 +101,7 @@ class SummaryEffectApplication(SummaryEffectBindingPhase):
         *,
         materialization_site: str | None,
     ) -> TypeEnv:
-        """物化参数对象的直接字段写入及其可能写入。"""
+        """Materialize direct and may-write field writes on argument objects."""
         return apply_summary_direct_field_writes(
             self,
             summary,
@@ -117,10 +117,10 @@ class SummaryEffectApplication(SummaryEffectBindingPhase):
         args: list[AbstractValue],
         env: TypeEnv,
     ) -> TypeEnv:
-        """应用 summary 的必删与可能删除 effects。"""
-        # 删除生命周期由 named-call owner 维护。
+        """Apply must-delete and may-delete effects from a summary."""
+        # Deletion lifecycle is maintained by the named-call owner.
         mark_region_deleted = (
-            # 跨职责只消费窄 callable contract。
+            # Consumes only narrow callable contracts across responsibilities.
             self._mark_region_deleted  # pyright: ignore[reportPrivateUsage]
         )
         current = env
@@ -145,7 +145,7 @@ class SummaryEffectApplication(SummaryEffectBindingPhase):
         *,
         materialization_site: str | None,
     ) -> TypeEnv:
-        """物化参数对象的直接 index 写入及其可能写入。"""
+        """Materialize direct index writes and may-writes on parameter objects."""
         return apply_summary_index_writes(
             self,
             summary,
@@ -169,7 +169,7 @@ class SummaryEffectApplication(SummaryEffectBindingPhase):
         *,
         materialization_site: str | None,
     ) -> TypeEnv:
-        """物化参数字段路径下的 index 必写与可能写。"""
+        """Materialize index must-writes and may-writes under parameter field paths."""
         return apply_summary_field_index_writes(
             self,
             summary,
@@ -193,7 +193,7 @@ class SummaryEffectApplication(SummaryEffectBindingPhase):
         *,
         materialization_site: str | None,
     ) -> TypeEnv:
-        """物化参数 index 所指对象的 field 必写与可能写。"""
+        """Materialize field must-writes and may-writes on objects referenced by parameter index."""
         return apply_summary_index_field_writes(
             self,
             summary,
@@ -223,45 +223,45 @@ class SummaryEffectApplication(SummaryEffectBindingPhase):
         maybe: bool,
         materialization_site: str | None,
     ) -> TypeEnv:
-        """应用一条嵌套 field-index-field summary 写入。"""
+        """Apply a nested field-index-field summary write."""
 
-        # 该流程只编排其他 owner 的窄 callable contract。
+        # Orchestrates only narrow callable contracts from other owners.
         infer_expr = self.infer_expr
         lookup_value_field_path = (
-            # 跨职责只消费窄 callable contract。
+            # Consumes only narrow callable contracts across responsibilities.
             self._lookup_value_field_path  # pyright: ignore[reportPrivateUsage]
         )
         field_path_expr = (
-            # 跨职责只消费窄 callable contract。
+            # Consumes only narrow callable contracts across responsibilities.
             self._field_path_expr  # pyright: ignore[reportPrivateUsage]
         )
         restore_static_container_fact = (
-            # 跨职责只消费窄 callable contract。
+            # Consumes only narrow callable contracts across responsibilities.
             self._restore_static_container_fact  # pyright: ignore[reportPrivateUsage]
         )
         materialize_summary_return = (
-            # 跨职责只消费窄 callable contract。
+            # Consumes only narrow callable contracts across responsibilities.
             self._materialize_summary_return  # pyright: ignore[reportPrivateUsage]
         )
         summary_effect_index_value = (
-            # 跨职责只消费窄 callable contract。
+            # Consumes only narrow callable contracts across responsibilities.
             self._summary_effect_index_value  # pyright: ignore[reportPrivateUsage]
         )
         summary_effect_index_is_unknown = (
-            # 跨职责只消费窄 callable contract。
+            # Consumes only narrow callable contracts across responsibilities.
             self._summary_effect_index_is_unknown  # pyright: ignore[reportPrivateUsage]
         )
         update_unknown_index_field_facts = (
             self
-            # 跨职责只消费窄 callable contract。
+            # Consumes only narrow callable contracts across responsibilities.
             ._maybe_update_unknown_index_field_static_facts  # pyright: ignore[reportPrivateUsage]
         )
         existing_static_index_fact = (
-            # 跨职责只消费窄 callable contract。
+            # Consumes only narrow callable contracts across responsibilities.
             self._existing_static_index_fact  # pyright: ignore[reportPrivateUsage]
         )
         assign_value_field_path = (
-            # 跨职责只消费窄 callable contract。
+            # Consumes only narrow callable contracts across responsibilities.
             self._assign_value_field_path  # pyright: ignore[reportPrivateUsage]
         )
 
@@ -327,7 +327,7 @@ class SummaryEffectApplication(SummaryEffectBindingPhase):
         *,
         materialization_site: str | None,
     ) -> TypeEnv:
-        """物化参数嵌套字段路径下的 index field 必写与可能写。"""
+        """Materialize index field must-writes and may-writes under nested parameter field paths."""
         return apply_summary_field_index_field_writes(
             self,
             summary,
@@ -348,7 +348,7 @@ class SummaryEffectApplication(SummaryEffectBindingPhase):
         *,
         materialization_site: str | None,
     ) -> TypeEnv:
-        """物化 contained object 与返回对象上的字段写入。"""
+        """Materialize field writes on contained objects and the returned object."""
         return apply_summary_contained_and_return_field_writes(
             self,
             summary,

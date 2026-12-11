@@ -1,4 +1,4 @@
-"""TypeFlow 增量分析的共享结果模型与稳定键工具。"""
+"""Shared result models and stable-key utilities for incremental TypeFlow analysis."""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ UNSET_OPTION = object()
 
 @dataclass(frozen=True)
 class IncrementalModuleSummary:
-    """保存模块摘要及其生成时的修订向量。"""
+    """Store a module summary along with the revision vector at generation time."""
 
     module_name: str
     summary: ModuleSummary
@@ -36,7 +36,7 @@ class IncrementalModuleSummary:
 
 @dataclass(frozen=True)
 class IncrementalAnalysisResult:
-    """保存一次会话级模块分析的结果。"""
+    """Store the result of a session-level module analysis."""
 
     module_name: str
     result: TypeFlowResult
@@ -46,7 +46,7 @@ class IncrementalAnalysisResult:
 
 
 def hashable(value: object) -> bool:
-    """判断值是否可用于增量 summary 的稳定键。"""
+    """Return whether a value can serve as a stable key for incremental summaries."""
 
     try:
         _ = hash(value)

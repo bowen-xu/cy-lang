@@ -44,7 +44,7 @@ from typeflow.types import (
 
 
 class _IteratorAndUnpackHost(Protocol):
-    """iterator cursor 与 star/kwstar 展开所需的最小宿主协作契约。"""
+    """Minimal host collaboration contract required for iterator cursor and star/kwstar unpacking."""
 
     current_module: str | None = None
     max_variant_members: int
@@ -112,7 +112,7 @@ class _IteratorAndUnpackHost(Protocol):
 
 
 class IteratorAndUnpack:
-    """处理静态 iterator cursor、star/kwstar 展开和 lazy effects。"""
+    """Handle static iterator cursors, star/kwstar unpacking, and lazy effects."""
 
     def _function_param_expected_annotation(
         self: _IteratorAndUnpackHost,
@@ -121,11 +121,11 @@ class IteratorAndUnpack:
         generic_bindings: dict[str, TypeSet] | None = None,
     ) -> str | None:
         substitute_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._substitute_annotation  # pyright: ignore[reportPrivateUsage]
         )
         resolve_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._resolve_annotation  # pyright: ignore[reportPrivateUsage]
         )
         if param.annotation is None:
@@ -155,15 +155,15 @@ class IteratorAndUnpack:
         expected: str | None = None,
     ) -> tuple[str, AbstractValue, Expr, TypeEnv]:
         infer_lvalue_expr_for_statement = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_lvalue_expr_for_statement  # pyright: ignore[reportPrivateUsage]
         )
         infer_expr_for_statement_with_expected = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_expr_for_statement_with_expected  # pyright: ignore[reportPrivateUsage]
         )
         infer_expr_for_statement = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage]
         )
         if is_potential_lvalue_expression(value_expr):
@@ -183,15 +183,15 @@ class IteratorAndUnpack:
         self: _IteratorAndUnpackHost, value: AbstractValue
     ) -> list[AbstractValue]:
         static_star_arg_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_star_arg_entries  # pyright: ignore[reportPrivateUsage]
         )
         declared_star_arg_tuple_members = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._declared_star_arg_tuple_members  # pyright: ignore[reportPrivateUsage]
         )
         dynamic_tuple_entries_from_sized_iterable = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._dynamic_tuple_entries_from_sized_iterable  # pyright: ignore[reportPrivateUsage]
         )
         if value.type_set.is_top:
@@ -265,19 +265,19 @@ class IteratorAndUnpack:
         self: _IteratorAndUnpackHost, value: AbstractValue
     ) -> tuple[AbstractValue, ...] | None:
         static_tuple_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_tuple_entries  # pyright: ignore[reportPrivateUsage]
         )
         static_entries_within_limit = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_entries_within_limit  # pyright: ignore[reportPrivateUsage]
         )
         tuple_runtime_const = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._tuple_runtime_const  # pyright: ignore[reportPrivateUsage]
         )
         static_list_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_list_entries  # pyright: ignore[reportPrivateUsage]
         )
         if value.type_set.is_bottom or len(value.type_set.members) != 1:
@@ -315,11 +315,11 @@ class IteratorAndUnpack:
         kwarg_exprs: tuple[tuple[str, Expr], ...],
     ) -> TypeEnv:
         normalize_builtin_call_expr_kwargs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._normalize_builtin_call_expr_kwargs  # pyright: ignore[reportPrivateUsage]
         )
         advance_static_iterator_expr_by_one = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._advance_static_iterator_expr_by_one  # pyright: ignore[reportPrivateUsage]
         )
         if expr.name != "next":
@@ -353,11 +353,11 @@ class IteratorAndUnpack:
         env: TypeEnv,
     ) -> TypeEnv:
         is_saved_iterator_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._is_saved_iterator_value  # pyright: ignore[reportPrivateUsage]
         )
         assign_static_iterator_expr = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._assign_static_iterator_expr  # pyright: ignore[reportPrivateUsage]
         )
         if not is_saved_iterator_value(iterator_value):
@@ -387,39 +387,39 @@ class IteratorAndUnpack:
         env: TypeEnv,
     ) -> TypeEnv:
         can_rewrite_static_iterator_cursor = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._can_rewrite_static_iterator_cursor  # pyright: ignore[reportPrivateUsage]
         )
         static_iter_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_iter_entries  # pyright: ignore[reportPrivateUsage]
         )
         values_local_ref_targets = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage]
         )
         values_contained_object_ids = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage]
         )
         advance_lazy_iterator_effects = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._advance_lazy_iterator_effects  # pyright: ignore[reportPrivateUsage]
         )
         assign_static_iterator_expr = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._assign_static_iterator_expr  # pyright: ignore[reportPrivateUsage]
         )
         static_iter_prefix_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_iter_prefix_entries  # pyright: ignore[reportPrivateUsage]
         )
         replace_iter_prefix_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._replace_iter_prefix_value  # pyright: ignore[reportPrivateUsage]
         )
         static_iter_len_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_iter_len_value  # pyright: ignore[reportPrivateUsage]
         )
         if not can_rewrite_static_iterator_cursor(iterator_value):
@@ -471,15 +471,15 @@ class IteratorAndUnpack:
         self: _IteratorAndUnpackHost, iterator_value: AbstractValue
     ) -> bool:
         static_iter_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_iter_entries  # pyright: ignore[reportPrivateUsage]
         )
         static_iter_prefix_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_iter_prefix_entries  # pyright: ignore[reportPrivateUsage]
         )
         static_iter_len_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_iter_len_value  # pyright: ignore[reportPrivateUsage]
         )
         if iterator_value.type_set.is_top or iterator_value.type_set.is_bottom:
@@ -502,15 +502,15 @@ class IteratorAndUnpack:
         env: TypeEnv,
     ) -> TypeEnv:
         assign_field_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._assign_field_value  # pyright: ignore[reportPrivateUsage]
         )
         assign_ref_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._assign_ref_value  # pyright: ignore[reportPrivateUsage]
         )
         assign_index_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._assign_index_value  # pyright: ignore[reportPrivateUsage]
         )
         if isinstance(iterator_expr, Name):
@@ -553,15 +553,15 @@ class IteratorAndUnpack:
         kwargs: tuple[tuple[str, AbstractValue], ...],
     ) -> bool:
         normalize_builtin_call_kwargs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._normalize_builtin_call_kwargs  # pyright: ignore[reportPrivateUsage]
         )
         static_iter_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_iter_entries  # pyright: ignore[reportPrivateUsage]
         )
         static_iter_len_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_iter_len_value  # pyright: ignore[reportPrivateUsage]
         )
         if expr.name != "next":
@@ -603,7 +603,7 @@ class IteratorAndUnpack:
         env: TypeEnv,
     ) -> tuple[tuple[str, AbstractValue], ...]:
         expand_kwstar_arg = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._expand_kwstar_arg  # pyright: ignore[reportPrivateUsage]
         )
         kwargs: list[tuple[str, AbstractValue]] = []
@@ -619,11 +619,11 @@ class IteratorAndUnpack:
         env: TypeEnv,
     ) -> tuple[tuple[str, Expr], ...]:
         expand_kwstar_arg = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._expand_kwstar_arg  # pyright: ignore[reportPrivateUsage]
         )
         kwstar_literal_value_exprs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._kwstar_literal_value_exprs  # pyright: ignore[reportPrivateUsage]
         )
         exprs: list[tuple[str, Expr]] = []
@@ -642,19 +642,19 @@ class IteratorAndUnpack:
         keyword_expected: dict[str, str | None] | None = None,
     ) -> tuple[list[tuple[str, AbstractValue]], list[tuple[str, Expr]], TypeEnv]:
         infer_static_kwarg_unpack_literal_for_statement = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_static_kwarg_unpack_literal_for_statement  # pyright: ignore[reportPrivateUsage]
         )
         infer_expr_for_statement = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage]
         )
         expand_kwstar_arg = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._expand_kwstar_arg  # pyright: ignore[reportPrivateUsage]
         )
         kwstar_literal_value_exprs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._kwstar_literal_value_exprs  # pyright: ignore[reportPrivateUsage]
         )
         source_expr = kwstar_value(kwarg_unpack)
@@ -678,23 +678,23 @@ class IteratorAndUnpack:
         keyword_expected: dict[str, str | None] | None = None,
     ) -> tuple[list[tuple[str, AbstractValue]], list[tuple[str, Expr]], TypeEnv]:
         infer_expr_for_statement = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage]
         )
         infer_lvalue_expr_for_statement = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_lvalue_expr_for_statement  # pyright: ignore[reportPrivateUsage]
         )
         infer_expr_for_statement_with_expected = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_expr_for_statement_with_expected  # pyright: ignore[reportPrivateUsage]
         )
         dict_literal_from_values = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._dict_literal_from_values  # pyright: ignore[reportPrivateUsage]
         )
         expand_kwstar_arg = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._expand_kwstar_arg  # pyright: ignore[reportPrivateUsage]
         )
         current = env

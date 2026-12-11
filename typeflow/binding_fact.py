@@ -1,4 +1,4 @@
-"""TypeFlow 绑定事实领域对象。"""
+"""TypeFlow binding-fact domain objects."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ __all__: list[str] = ["BindingFact"]
 
 @dataclass(frozen=True)
 class BindingFact:
-    """保存名称绑定的类型、生命周期和逃逸事实。"""
+    """Store type, lifetime, and escape facts for a name binding."""
 
     name: str
     declared_type: str | None
@@ -32,7 +32,7 @@ class BindingFact:
     def join(
         self, other: BindingFact, *, max_members: int | None = None
     ) -> BindingFact:
-        """合并同名绑定并传播声明、逃逸和存储事实。"""
+        """Merge bindings with the same name and propagate declaration, escape, and storage facts."""
 
         if self.name != other.name:
             raise ValueError("cannot join different bindings")

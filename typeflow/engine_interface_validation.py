@@ -19,7 +19,7 @@ from typeflow.functions import (
 
 
 class _InterfaceValidationHost(Protocol):
-    """声明 interface 校验所需的最小宿主协作面。"""
+    """Declare the minimal host contract required for interface validation."""
 
     _qualified_class_name: Callable[..., str]
     _resolve_annotation: Callable[..., str | None]
@@ -66,7 +66,7 @@ class _InterfaceValidationHost(Protocol):
 
 
 class InterfaceValidation:
-    """校验接口方法签名、effects 和 associated type 实现。"""
+    """Validate interface method signatures, effects, and associated type implementations."""
 
     def _soft_interface_method_signature_compatible(
         self: _InterfaceValidationHost,
@@ -77,35 +77,35 @@ class InterfaceValidation:
         implementation: FunctionDef,
     ) -> bool:
         qualified_class_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._qualified_class_name  # pyright: ignore[reportPrivateUsage]
         )
         interface_constraint = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._interface_constraint  # pyright: ignore[reportPrivateUsage]
         )
         resolve_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._resolve_annotation  # pyright: ignore[reportPrivateUsage]
         )
         substitute_soft_interface_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._substitute_soft_interface_annotation  # pyright: ignore[reportPrivateUsage]
         )
         class_name_matches = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._class_name_matches  # pyright: ignore[reportPrivateUsage]
         )
         annotation_assignable_to = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._annotation_assignable_to  # pyright: ignore[reportPrivateUsage]
         )
         infer_method_effects = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_method_effects  # pyright: ignore[reportPrivateUsage]
         )
         effect_subset = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._effect_subset  # pyright: ignore[reportPrivateUsage]
         )
         interface_self_types = {
@@ -163,11 +163,11 @@ class InterfaceValidation:
         self: _InterfaceValidationHost, interface_name: str
     ) -> tuple[str, dict[str, str]]:
         split_constraint_items = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._split_constraint_items  # pyright: ignore[reportPrivateUsage]
         )
         resolve_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._resolve_annotation  # pyright: ignore[reportPrivateUsage]
         )
         if "[" not in interface_name or not interface_name.endswith("]"):
@@ -208,11 +208,11 @@ class InterfaceValidation:
         class_name: str | None,
     ) -> dict[str, str]:
         canonical_class_value_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._canonical_class_value_name  # pyright: ignore[reportPrivateUsage]
         )
         class_type_arg_bindings = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._class_type_arg_bindings  # pyright: ignore[reportPrivateUsage]
         )
         if not class_def.type_params:
@@ -230,11 +230,11 @@ class InterfaceValidation:
         class_bindings: dict[str, str],
     ) -> str | None:
         substitute_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._substitute_annotation  # pyright: ignore[reportPrivateUsage]
         )
         resolve_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._resolve_annotation  # pyright: ignore[reportPrivateUsage]
         )
         if annotation is None:
@@ -255,27 +255,27 @@ class InterfaceValidation:
         class_name: str | None = None,
     ) -> dict[str, str]:
         interface_associated_types = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._interface_associated_types  # pyright: ignore[reportPrivateUsage]
         )
         resolve_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._resolve_annotation  # pyright: ignore[reportPrivateUsage]
         )
         class_associated_binding_layers = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._class_associated_binding_layers  # pyright: ignore[reportPrivateUsage]
         )
         interface_constraint = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._interface_constraint  # pyright: ignore[reportPrivateUsage]
         )
         interface_satisfies = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._interface_satisfies  # pyright: ignore[reportPrivateUsage]
         )
         substitute_class_type_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._substitute_class_type_annotation  # pyright: ignore[reportPrivateUsage]
         )
         bindings: dict[str, str] = {}
@@ -322,23 +322,23 @@ class InterfaceValidation:
         stack: tuple[str, ...] = (),
     ) -> tuple[tuple[ClassDef, dict[str, str]], ...]:
         qualified_class_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._qualified_class_name  # pyright: ignore[reportPrivateUsage]
         )
         class_type_param_bindings_for_surface = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._class_type_param_bindings_for_surface  # pyright: ignore[reportPrivateUsage]
         )
         substitute_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._substitute_annotation  # pyright: ignore[reportPrivateUsage]
         )
         lookup_class_by_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage]
         )
         class_associated_binding_layers = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._class_associated_binding_layers  # pyright: ignore[reportPrivateUsage]
         )
         class_key = qualified_class_name(class_def)
@@ -372,19 +372,19 @@ class InterfaceValidation:
         class_name: str | None = None,
     ) -> str | None:
         interface_constraint = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._interface_constraint  # pyright: ignore[reportPrivateUsage]
         )
         class_associated_bindings_for_interface = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._class_associated_bindings_for_interface  # pyright: ignore[reportPrivateUsage]
         )
         interface_mro = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._interface_mro  # pyright: ignore[reportPrivateUsage]
         )
         qualified_interface_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._qualified_interface_name  # pyright: ignore[reportPrivateUsage]
         )
         if annotation is None:
@@ -411,47 +411,47 @@ class InterfaceValidation:
 
     def _validate_interface_implementations(self: _InterfaceValidationHost) -> None:
         class_defs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._class_defs  # pyright: ignore[reportPrivateUsage]
         )
         interface_constraint = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._interface_constraint  # pyright: ignore[reportPrivateUsage]
         )
         lookup_interface_by_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lookup_interface_by_name  # pyright: ignore[reportPrivateUsage]
         )
         qualified_interface_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._qualified_interface_name  # pyright: ignore[reportPrivateUsage]
         )
         validate_interface_constraint_keys = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._validate_interface_constraint_keys  # pyright: ignore[reportPrivateUsage]
         )
         interface_associated_types = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._interface_associated_types  # pyright: ignore[reportPrivateUsage]
         )
         class_associated_bindings_for_interface = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._class_associated_bindings_for_interface  # pyright: ignore[reportPrivateUsage]
         )
         interface_methods = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._interface_methods  # pyright: ignore[reportPrivateUsage]
         )
         lookup_method = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lookup_method  # pyright: ignore[reportPrivateUsage]
         )
         signature_accepts_all_required_arities = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._signature_accepts_all_required_arities  # pyright: ignore[reportPrivateUsage]
         )
         validate_interface_method_signature = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._validate_interface_method_signature  # pyright: ignore[reportPrivateUsage]
         )
         for class_def in class_defs():
@@ -509,43 +509,43 @@ class InterfaceValidation:
         class_name: str | None = None,
     ) -> None:
         interface_constraint = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._interface_constraint  # pyright: ignore[reportPrivateUsage]
         )
         class_type_param_bindings_for_surface = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._class_type_param_bindings_for_surface  # pyright: ignore[reportPrivateUsage]
         )
         resolve_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._resolve_annotation  # pyright: ignore[reportPrivateUsage]
         )
         substitute_associated_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._substitute_associated_annotation  # pyright: ignore[reportPrivateUsage]
         )
         substitute_class_type_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._substitute_class_type_annotation  # pyright: ignore[reportPrivateUsage]
         )
         interface_mro = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._interface_mro  # pyright: ignore[reportPrivateUsage]
         )
         qualified_interface_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._qualified_interface_name  # pyright: ignore[reportPrivateUsage]
         )
         class_name_matches = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._class_name_matches  # pyright: ignore[reportPrivateUsage]
         )
         annotation_assignable_to = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._annotation_assignable_to  # pyright: ignore[reportPrivateUsage]
         )
         validate_interface_method_effects = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._validate_interface_method_effects  # pyright: ignore[reportPrivateUsage]
         )
         base_interface_name, _ = interface_constraint(interface_name)
@@ -624,11 +624,11 @@ class InterfaceValidation:
         implementation: FunctionDef,
     ) -> None:
         infer_method_effects = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_method_effects  # pyright: ignore[reportPrivateUsage]
         )
         effect_subset = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._effect_subset  # pyright: ignore[reportPrivateUsage]
         )
         required_effects = requirement.declared_effects or EffectSet.empty()
@@ -650,31 +650,31 @@ class InterfaceValidation:
         method: FunctionDef,
     ) -> EffectSet:
         substitute_interface_method_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._substitute_interface_method_annotation  # pyright: ignore[reportPrivateUsage]
         )
         resolve_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._resolve_annotation  # pyright: ignore[reportPrivateUsage]
         )
         is_heap_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._is_heap_annotation  # pyright: ignore[reportPrivateUsage]
         )
         prepare_method_call = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._prepare_method_call  # pyright: ignore[reportPrivateUsage]
         )
         solve_method_summary = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._solve_method_summary  # pyright: ignore[reportPrivateUsage]
         )
         method_key = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._method_key  # pyright: ignore[reportPrivateUsage]
         )
         summaries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._summaries  # pyright: ignore[reportPrivateUsage]
         )
         receiver = AbstractValue.of_type(
@@ -721,23 +721,23 @@ class InterfaceValidation:
         class_def: ClassDef,
     ) -> str | None:
         interface_constraint = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._interface_constraint  # pyright: ignore[reportPrivateUsage]
         )
         lookup_interface_by_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lookup_interface_by_name  # pyright: ignore[reportPrivateUsage]
         )
         substitute_associated_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._substitute_associated_annotation  # pyright: ignore[reportPrivateUsage]
         )
         lookup_soft_interface_class_by_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lookup_soft_interface_class_by_name  # pyright: ignore[reportPrivateUsage]
         )
         substitute_soft_interface_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._substitute_soft_interface_annotation  # pyright: ignore[reportPrivateUsage]
         )
         if annotation is None:

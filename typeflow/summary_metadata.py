@@ -15,7 +15,7 @@ __all__: list[str] = [
 
 @dataclass(frozen=True, slots=True)
 class SummaryReturnMetadataResolvers:
-    """保存从函数体推导直接返回来源的窄回调集合。"""
+    """Store the narrow callback set for inferring direct return sources from a function body."""
 
     direct_return_param_field: Callable[[FunctionDef], tuple[int, str] | None]
     direct_return_param_field_path: Callable[
@@ -49,7 +49,7 @@ def initialize_summary_metadata(
     summary: FunctionSummary,
     resolvers: SummaryReturnMetadataResolvers,
 ) -> None:
-    """按声明优先级安装 summary 的返回与参数 metadata。"""
+    """Install summary return and parameter metadata according to declaration precedence."""
 
     summary.return_param = function.declared_return_param
     summary.return_param_contained = function.declared_return_param_contained

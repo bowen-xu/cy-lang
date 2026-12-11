@@ -48,7 +48,7 @@ from typeflow.types import (
 
 
 class _AnalysisOrchestrationHost(Protocol):
-    """公开分析入口与模块初始化所需的最小宿主协作契约。"""
+    """Minimal host contract required for public analysis entry points and module initialization."""
 
     modules: dict[str, ModuleDef]
     current_module: str | None
@@ -128,7 +128,7 @@ class _AnalysisOrchestrationHost(Protocol):
     def analyze_cfg(
         self, statements: list[Stmt], *, initial_env: TypeEnv | None = None
     ) -> TypeFlowResult:
-        """分析语句 CFG 并返回稳定的 TypeFlow 结果。"""
+        """Analyze a statement CFG and return a stable TypeFlow result."""
 
         ...
 
@@ -141,7 +141,7 @@ AnalysisOrchestrationHost = _AnalysisOrchestrationHost
 
 
 class AnalysisOrchestration:
-    """编排公开分析入口、模块环境和异常路由。"""
+    """Orchestrate public analysis entry points, module environments, and exception routing."""
 
     current_module: str | None = None
     diagnostics: ClassVar[list[str]] = []
@@ -159,7 +159,7 @@ class AnalysisOrchestration:
         if not associated_names:
             return False
         type_mentions = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_mentions_associated_placeholder  # pyright: ignore[reportPrivateUsage]
         )
         try:
@@ -179,7 +179,7 @@ class AnalysisOrchestration:
         owner_refs: set[str],
     ) -> bool:
         type_mentions = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_mentions_associated_placeholder  # pyright: ignore[reportPrivateUsage]
         )
         if typ.kind == TypeKind.CLASS and typ.name is not None:
@@ -199,7 +199,7 @@ class AnalysisOrchestration:
         *,
         initial_env: TypeEnv | None = None,
     ) -> TypeFlowResult:
-        """提供 TypeFlow 的 analyze 操作。"""
+        """Provide the TypeFlow analyze operation."""
         return self.analyze_cfg(statements, initial_env=initial_env)
 
     def analyze_module(
@@ -209,11 +209,11 @@ class AnalysisOrchestration:
         *,
         initial_env: TypeEnv | None = None,
     ) -> TypeFlowResult:
-        """提供 TypeFlow 的 analyze_module 操作。"""
+        """Provide the TypeFlow analyze_module operation."""
         if module_name not in self.modules:
             raise TypeFlowError(f"unknown module '{module_name}'")
         initialize_module = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._initialize_module  # pyright: ignore[reportPrivateUsage]
         )
         previous_module = self.current_module
@@ -228,20 +228,20 @@ class AnalysisOrchestration:
     def module_summary(
         self: _AnalysisOrchestrationHost, module_name: str
     ) -> ModuleSummary:
-        """提供 TypeFlow 的 module_summary 操作。"""
+        """Provide the TypeFlow module_summary operation."""
         module = self.modules.get(module_name)
         if module is None:
             raise TypeFlowError(f"unknown module '{module_name}'")
         initialize_module = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._initialize_module  # pyright: ignore[reportPrivateUsage]
         )
         module_dependencies = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._module_dependencies  # pyright: ignore[reportPrivateUsage]
         )
         summaries_store = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._summaries  # pyright: ignore[reportPrivateUsage]
         )
         env = initialize_module(module_name)
@@ -273,15 +273,15 @@ class AnalysisOrchestration:
         if summary.name not in self.modules:
             raise TypeFlowError(f"unknown module '{summary.name}'")
         module_envs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._module_envs  # pyright: ignore[reportPrivateUsage]
         )
         summaries_store = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._summaries  # pyright: ignore[reportPrivateUsage]
         )
         seeded_keys = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._seeded_summary_keys  # pyright: ignore[reportPrivateUsage]
         )
         module_envs[summary.name] = summary.env
@@ -299,33 +299,33 @@ class AnalysisOrchestration:
         """Analyze statements through explicit CFG and incremental worklist propagation."""
 
         build_cfg = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._build_cfg  # pyright: ignore[reportPrivateUsage]
         )
         analyze_cfg_impl = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._analyze_cfg  # pyright: ignore[reportPrivateUsage]
         )
         apply_policy = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_policy  # pyright: ignore[reportPrivateUsage]
         )
         apply_lowering = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._apply_lowering_validation  # pyright: ignore[reportPrivateUsage]
         )
         self.diagnostics = []
         previous_effect_escape_site_contexts = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._effect_escape_site_contexts  # pyright: ignore[reportPrivateUsage]
         )
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         self._effect_escape_site_contexts = {}  # pyright: ignore[reportPrivateUsage]
         cfg = build_cfg(statements)
         try:
             result = analyze_cfg_impl(cfg, initial_env or TypeEnv())
             escape_site_contexts = dict(result.escape_sites)
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             escape_site_contexts.update(self._effect_escape_site_contexts)  # pyright: ignore[reportPrivateUsage]
             final = TypeFlowResult(
                 env=result.env,
@@ -341,22 +341,22 @@ class AnalysisOrchestration:
             final.diagnostics = list(self.diagnostics)
             return final
         finally:
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._effect_escape_site_contexts = previous_effect_escape_site_contexts  # pyright: ignore[reportPrivateUsage]
 
     def _build_cfg(
         self: _AnalysisOrchestrationHost, statements: list[Stmt]
     ) -> ControlFlowGraph:
         stop_carrier = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._stop_iteration_carrier_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
         )
         condition_may_raise = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._condition_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
         )
         select_route = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._select_exception_route  # pyright: ignore[reportPrivateUsage]
         )
         return CFGBuilder(
@@ -371,15 +371,15 @@ class AnalysisOrchestration:
         handlers: tuple[ExceptHandler, ...],
     ) -> ExceptionRoute:
         static_exception_types = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_exception_types  # pyright: ignore[reportPrivateUsage]
         )
         conservative_route = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._conservative_exception_route  # pyright: ignore[reportPrivateUsage]
         )
         first_handler = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._first_matching_exception_handler  # pyright: ignore[reportPrivateUsage]
         )
         raised_types = static_exception_types(value)
@@ -413,11 +413,11 @@ class AnalysisOrchestration:
         handlers: tuple[ExceptHandler, ...],
     ) -> int | None:
         annotation_members = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._annotation_members  # pyright: ignore[reportPrivateUsage]
         )
         type_assignable = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_assignable_to  # pyright: ignore[reportPrivateUsage]
         )
         for index, handler in enumerate(handlers):
@@ -434,19 +434,19 @@ class AnalysisOrchestration:
         if value is None:
             return None
         is_stop_iteration = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._is_stop_iteration_expr  # pyright: ignore[reportPrivateUsage]
         )
         static_exception_classes = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_exception_class_types  # pyright: ignore[reportPrivateUsage]
         )
         exception_surface = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._exception_surface_members_from_types  # pyright: ignore[reportPrivateUsage]
         )
         annotation_members = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._annotation_members  # pyright: ignore[reportPrivateUsage]
         )
         if is_stop_iteration(value):
@@ -465,15 +465,15 @@ class AnalysisOrchestration:
         self: _AnalysisOrchestrationHost, name: str
     ) -> tuple[TypeKey, ...] | None:
         resolve_alias_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._resolve_import_alias_name  # pyright: ignore[reportPrivateUsage]
         )
         lookup_class = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage]
         )
         annotation_members = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._annotation_members  # pyright: ignore[reportPrivateUsage]
         )
         resolved_name = resolve_alias_name(name)
@@ -485,23 +485,23 @@ class AnalysisOrchestration:
         self: _AnalysisOrchestrationHost, module_name: str, stack: tuple[str, ...] = ()
     ) -> TypeEnv:
         module_envs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._module_envs  # pyright: ignore[reportPrivateUsage]
         )
         module_dependencies = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._module_dependencies  # pyright: ignore[reportPrivateUsage]
         )
         initialize_module = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._initialize_module  # pyright: ignore[reportPrivateUsage]
         )
         analyze_cfg_impl = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._analyze_cfg  # pyright: ignore[reportPrivateUsage]
         )
         build_cfg = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._build_cfg  # pyright: ignore[reportPrivateUsage]
         )
         cached = module_envs.get(module_name)
@@ -532,11 +532,11 @@ class AnalysisOrchestration:
         )
         previous_module = self.current_module
         previous_initializing = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._initializing_module_globals  # pyright: ignore[reportPrivateUsage]
         )
         self.current_module = module_name
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         self._initializing_module_globals = True  # pyright: ignore[reportPrivateUsage]
         module_envs[module_name] = env
         succeeded = False
@@ -547,7 +547,7 @@ class AnalysisOrchestration:
             if not succeeded and module_envs.get(module_name) == env:
                 del module_envs[module_name]
             self.current_module = previous_module
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._initializing_module_globals = previous_initializing  # pyright: ignore[reportPrivateUsage]
         module_envs[module_name] = result.env
         return result.env

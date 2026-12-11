@@ -34,7 +34,7 @@ from typeflow.types import (
 
 
 class _CallableLiteralsHost(Protocol):
-    """lambda/local function materialization 所需的最小宿主协作契约。"""
+    """Minimal host collaboration contract required for lambda/local function materialization."""
 
     current_module: str | None
     _container_sites: dict[int, str]
@@ -87,7 +87,7 @@ class _CallableLiteralsHost(Protocol):
 
 
 class CallableLiterals:
-    """处理 lambda、局部函数和 callable capture metadata。"""
+    """Handle lambdas, local functions, and callable capture metadata."""
 
     _next_container_site: int = 0
     _next_lambda_site: int = 0
@@ -99,7 +99,7 @@ class CallableLiterals:
         env: TypeEnv | None = None,
     ) -> frozenset[str]:
         values_contained_object_ids = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage]
         )
         if name == "keys":
@@ -121,7 +121,7 @@ class CallableLiterals:
         self: _CallableLiteralsHost, values: Iterable[AbstractValue]
     ) -> object:
         value_needs_static_tuple_fact = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._value_needs_static_tuple_fact  # pyright: ignore[reportPrivateUsage]
         )
         element_values = tuple(values)
@@ -137,11 +137,11 @@ class CallableLiterals:
 
     def _container_site_id(self: _CallableLiteralsHost, expr: Expr, prefix: str) -> str:
         container_sites = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._container_sites  # pyright: ignore[reportPrivateUsage]
         )
         next_container_site = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._next_container_site  # pyright: ignore[reportPrivateUsage]
         )
         site_key = id(expr)
@@ -159,43 +159,43 @@ class CallableLiterals:
         expected_callable: TypeKey | None = None,
     ) -> AbstractValue:
         lambda_sites = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lambda_sites  # pyright: ignore[reportPrivateUsage]
         )
         next_lambda_site = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._next_lambda_site  # pyright: ignore[reportPrivateUsage]
         )
         callable_params_with_expected = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._callable_params_with_expected  # pyright: ignore[reportPrivateUsage]
         )
         callable_return_annotation_with_expected = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._callable_return_annotation_with_expected  # pyright: ignore[reportPrivateUsage]
         )
         lambda_defs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lambda_defs  # pyright: ignore[reportPrivateUsage]
         )
         lambda_captures = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lambda_captures  # pyright: ignore[reportPrivateUsage]
         )
         lambda_capture_names = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lambda_capture_names  # pyright: ignore[reportPrivateUsage]
         )
         resolve_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._resolve_annotation  # pyright: ignore[reportPrivateUsage]
         )
         lambda_local_capture_targets = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lambda_local_capture_targets  # pyright: ignore[reportPrivateUsage]
         )
         lambda_contained_object_ids = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lambda_contained_object_ids  # pyright: ignore[reportPrivateUsage]
         )
         site_key = id(expr)
@@ -243,43 +243,43 @@ class CallableLiterals:
         expected_callable: TypeKey | None = None,
     ) -> AbstractValue:
         lambda_sites = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lambda_sites  # pyright: ignore[reportPrivateUsage]
         )
         next_lambda_site = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._next_lambda_site  # pyright: ignore[reportPrivateUsage]
         )
         callable_params_with_expected = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._callable_params_with_expected  # pyright: ignore[reportPrivateUsage]
         )
         callable_return_annotation_with_expected = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._callable_return_annotation_with_expected  # pyright: ignore[reportPrivateUsage]
         )
         resolve_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._resolve_annotation  # pyright: ignore[reportPrivateUsage]
         )
         lambda_local_capture_targets = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lambda_local_capture_targets  # pyright: ignore[reportPrivateUsage]
         )
         lambda_contained_object_ids = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lambda_contained_object_ids  # pyright: ignore[reportPrivateUsage]
         )
         lambda_defs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lambda_defs  # pyright: ignore[reportPrivateUsage]
         )
         lambda_captures = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lambda_captures  # pyright: ignore[reportPrivateUsage]
         )
         local_function_capture_names = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._local_function_capture_names  # pyright: ignore[reportPrivateUsage]
         )
         site_key = expr.site_key if isinstance(expr.site_key, int) else id(expr)

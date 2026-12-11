@@ -1,4 +1,4 @@
-"""编排 Cy semantic HIR 的 TypeFlow 返回值 gate 与写回。"""
+"""Orchestrate the TypeFlow return-value gate and writeback for Cy semantic HIR."""
 
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ from .cy_bridge_type_mapping import (
 
 
 class _HIRTypeWriteTarget(Protocol):
-    """声明 return gate 允许写入的 HIR annotation 字段。"""
+    """Declare the HIR annotation fields that the return gate is allowed to write."""
 
     resolved_type: object
     return_type: object
@@ -43,7 +43,7 @@ def run_cy_typeflow_return_gate(
     include_imported: bool = True,
     continue_on_error: bool = True,
 ) -> CyTypeFlowReturnGateResult | None:
-    """提供 TypeFlow 的 run_cy_typeflow_return_gate 操作。"""
+    """Provide the run_cy_typeflow_return_gate operation for TypeFlow."""
     normalized = normalize_cy_typeflow_return_gate_mode(mode)
     if normalized == "off":
         return None
@@ -100,7 +100,7 @@ def run_cy_typeflow_return_gate(
 def apply_cy_typeflow_return_gate_writes(
     plan_or_result: SemanticHIREnforcementPlan | CyTypeFlowReturnGateResult,
 ) -> int:
-    """提供 TypeFlow 的 apply_cy_typeflow_return_gate_writes 操作。"""
+    """Provide the apply_cy_typeflow_return_gate_writes operation for TypeFlow."""
     plan = (
         plan_or_result.enforcement_plan
         if isinstance(plan_or_result, CyTypeFlowReturnGateResult)
@@ -127,5 +127,5 @@ def apply_cy_typeflow_return_gate_writes(
 
 
 def format_failure(failure: SemanticHIRBatchFailure) -> str:
-    """提供 Cy TypeFlow bridge 的 format_failure 操作。"""
+    """Provide the format_failure operation for the Cy TypeFlow bridge."""
     return f"{failure.label}: {failure.error_type}: {failure.message}"

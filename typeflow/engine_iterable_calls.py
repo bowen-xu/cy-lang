@@ -28,7 +28,7 @@ from typeflow.types import (
 
 
 class _IterableCallsHost(Protocol):
-    """iterable builtin、iterator 和 reduction 推导所需的宿主契约。"""
+    """Host contract required for iterable builtin, iterator, and reduction inference."""
 
     max_variant_members: int
 
@@ -80,17 +80,17 @@ def _materialize_iterable_to_list_entries(
 ) -> AbstractValue:
     """Materialize sorted/reversed iterable entries and ownership facts."""
 
-    # 跨职责 host contract。
+    # Cross-responsibility host contract.
     static_entries = host._static_iterable_entries  # pyright: ignore[reportPrivateUsage]
-    # 跨职责 host contract。
+    # Cross-responsibility host contract.
     dynamic_entries_from_sized_iterable = host._dynamic_entries_from_sized_iterable  # pyright: ignore[reportPrivateUsage]
-    # 跨职责 host contract。
+    # Cross-responsibility host contract.
     values_local_ref_targets = host._values_local_ref_targets  # pyright: ignore[reportPrivateUsage]
-    # 跨职责 host contract。
+    # Cross-responsibility host contract.
     values_contained_object_ids = host._values_contained_object_ids  # pyright: ignore[reportPrivateUsage]
-    # 跨职责 host contract。
+    # Cross-responsibility host contract.
     static_list_sort_entries_by_key = host._static_list_sort_entries_by_key  # pyright: ignore[reportPrivateUsage]
-    # 跨职责 host contract。
+    # Cross-responsibility host contract.
     static_list_sort_entries = host._static_list_sort_entries  # pyright: ignore[reportPrivateUsage]
     entries = static_entries(iterable)
     if entries is None:
@@ -146,7 +146,7 @@ def _materialize_iterable_to_list_entries(
 
 
 class IterableCalls:
-    """推导 iterable-to-list、next、bool reduction 和 sum。"""
+    """Infer iterable-to-list, next, bool reduction, and sum."""
 
     def _min_max_marker_value(
         self: _IterableCallsHost, value: AbstractValue, marker: object
@@ -192,7 +192,7 @@ class IterableCalls:
         self: _IterableCallsHost, args: list[AbstractValue]
     ) -> tuple[list[AbstractValue], AbstractValue | None]:
         zip_strict_marker_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._zip_strict_marker_value  # pyright: ignore[reportPrivateUsage]
         )
         if args:
@@ -231,7 +231,7 @@ class IterableCalls:
         self: _IterableCallsHost, args: list[AbstractValue]
     ) -> tuple[list[AbstractValue], AbstractValue | None, AbstractValue | None]:
         print_keyword_marker_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._print_keyword_marker_value  # pyright: ignore[reportPrivateUsage]
         )
         values = [*args]
@@ -255,39 +255,39 @@ class IterableCalls:
         call_site: str | None,
     ) -> AbstractValue:
         sorted_key_reverse_args = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._sorted_key_reverse_args  # pyright: ignore[reportPrivateUsage]
         )
         check_bool_like = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._check_bool_like  # pyright: ignore[reportPrivateUsage]
         )
         iter_element_type_set = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._iter_element_type_set  # pyright: ignore[reportPrivateUsage]
         )
         iter_element_storage_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._iter_element_storage_type  # pyright: ignore[reportPrivateUsage]
         )
         iter_element_contained_object_ids = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._iter_element_contained_object_ids  # pyright: ignore[reportPrivateUsage]
         )
         iter_element_value_from_storage = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._iter_element_value_from_storage  # pyright: ignore[reportPrivateUsage]
         )
         check_higher_order_callable_accepts_all = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._check_higher_order_callable_accepts_all  # pyright: ignore[reportPrivateUsage]
         )
         infer_invoke_with_values = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_invoke_with_values  # pyright: ignore[reportPrivateUsage]
         )
         check_orderable_candidates = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._check_orderable_candidates  # pyright: ignore[reportPrivateUsage]
         )
         if name == "sorted":
@@ -343,19 +343,19 @@ class IterableCalls:
         self: _IterableCallsHost, args: list[AbstractValue]
     ) -> AbstractValue:
         iterator_next_type_set = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._iterator_next_type_set  # pyright: ignore[reportPrivateUsage]
         )
         static_iter_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_iter_entries  # pyright: ignore[reportPrivateUsage]
         )
         static_iter_prefix_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_iter_prefix_entries  # pyright: ignore[reportPrivateUsage]
         )
         static_iter_len_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_iter_len_value  # pyright: ignore[reportPrivateUsage]
         )
         if len(args) not in {1, 2}:
@@ -434,23 +434,23 @@ class IterableCalls:
         const_value: object,
     ) -> tuple[frozenset[str], frozenset[str]]:
         values_local_ref_targets = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage]
         )
         values_contained_object_ids = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage]
         )
         static_iterable_prefix_tail_child_facts = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_iterable_prefix_tail_child_facts  # pyright: ignore[reportPrivateUsage]
         )
         iter_element_local_ref_targets = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._iter_element_local_ref_targets  # pyright: ignore[reportPrivateUsage]
         )
         iter_element_contained_object_ids = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._iter_element_contained_object_ids  # pyright: ignore[reportPrivateUsage]
         )
         const_tuple = (
@@ -495,31 +495,31 @@ class IterableCalls:
         env: TypeEnv | None = None,
     ) -> AbstractValue:
         static_iterable_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_iterable_entries  # pyright: ignore[reportPrivateUsage]
         )
         check_bool_like = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._check_bool_like  # pyright: ignore[reportPrivateUsage]
         )
         static_bool_like_value_truth = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_bool_like_value_truth  # pyright: ignore[reportPrivateUsage]
         )
         static_iterable_len = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_iterable_len  # pyright: ignore[reportPrivateUsage]
         )
         static_iterable_prefix_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_iterable_prefix_entries  # pyright: ignore[reportPrivateUsage]
         )
         dynamic_iterable_bool_reduction_items = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._dynamic_iterable_bool_reduction_items  # pyright: ignore[reportPrivateUsage]
         )
         iter_element_value_from_storage = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._iter_element_value_from_storage  # pyright: ignore[reportPrivateUsage]
         )
         if len(args) != 1:
@@ -572,27 +572,27 @@ class IterableCalls:
         self: _IterableCallsHost, args: list[AbstractValue]
     ) -> AbstractValue:
         check_numeric_like = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._check_numeric_like  # pyright: ignore[reportPrivateUsage]
         )
         static_iterable_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_iterable_entries  # pyright: ignore[reportPrivateUsage]
         )
         infer_binop = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_binop  # pyright: ignore[reportPrivateUsage]
         )
         static_iterable_prefix_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_iterable_prefix_entries  # pyright: ignore[reportPrivateUsage]
         )
         iter_element_value_from_storage = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._iter_element_value_from_storage  # pyright: ignore[reportPrivateUsage]
         )
         static_iterable_len = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_iterable_len  # pyright: ignore[reportPrivateUsage]
         )
         if len(args) not in {1, 2}:

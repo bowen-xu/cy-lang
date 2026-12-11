@@ -31,7 +31,7 @@ from typeflow.types import TypeKind
 
 
 class _SetMutationHost(Protocol):
-    """static set mutation 所需的最小宿主协作契约。"""
+    """Minimal host collaboration contract required for static set mutation."""
 
     def _static_or_dynamic_sized_iterable_entries(
         self, source: AbstractValue, origin: str
@@ -106,7 +106,7 @@ class _SetMutationHost(Protocol):
     def _type_sets_may_overlap(self, left: TypeSet, right: TypeSet) -> bool: ...
 
     def infer_expr(self, expr: Expr, env: TypeEnv) -> AbstractValue:
-        """推导表达式值，供 set mutation 分析读取。"""
+        """Infer the expression value for set mutation analysis."""
 
         ...
 
@@ -140,7 +140,7 @@ class _SetMutationHost(Protocol):
 
 
 class SetMutation:
-    """处理 set 更新、关系查询和容器事实替换。"""
+    """Handle set updates, relation queries, and container fact replacement."""
 
     def _static_set_update_entries(
         self: _SetMutationHost,
@@ -148,15 +148,15 @@ class SetMutation:
         update_value: AbstractValue,
     ) -> tuple[AbstractValue, ...] | None:
         sized_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_or_dynamic_sized_iterable_entries  # pyright: ignore[reportPrivateUsage]
         )
         prefix_update = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_set_prefix_update_entries  # pyright: ignore[reportPrivateUsage]
         )
         maybe_present = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_set_maybe_present_entry  # pyright: ignore[reportPrivateUsage]
         )
         updates = sized_entries(update_value, "set.update")
@@ -174,15 +174,15 @@ class SetMutation:
         update_value: AbstractValue,
     ) -> tuple[AbstractValue, ...] | None:
         iterable_prefix = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_iterable_prefix_entries  # pyright: ignore[reportPrivateUsage]
         )
         maybe_present = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_set_maybe_present_entry  # pyright: ignore[reportPrivateUsage]
         )
         iter_element = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._iter_element_value_from_storage  # pyright: ignore[reportPrivateUsage]
         )
         prefix = iterable_prefix(update_value)
@@ -203,23 +203,23 @@ class SetMutation:
         right: AbstractValue,
     ) -> tuple[AbstractValue, ...] | None:
         list_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_list_entries  # pyright: ignore[reportPrivateUsage]
         )
         update_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_set_update_entries  # pyright: ignore[reportPrivateUsage]
         )
         sized_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_or_dynamic_sized_iterable_entries  # pyright: ignore[reportPrivateUsage]
         )
         filter_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_set_filter_entries  # pyright: ignore[reportPrivateUsage]
         )
         symmetric_dynamic = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_set_symmetric_difference_dynamic_entries  # pyright: ignore[reportPrivateUsage]
         )
         left_entries = list_entries(left)
@@ -258,11 +258,11 @@ class SetMutation:
         right_entries: tuple[AbstractValue, ...],
     ) -> tuple[AbstractValue, ...] | None:
         types_overlap = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_sets_may_overlap  # pyright: ignore[reportPrivateUsage]
         )
         maybe_present = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_set_maybe_present_entry  # pyright: ignore[reportPrivateUsage]
         )
         result = list(left_entries)
@@ -290,15 +290,15 @@ class SetMutation:
         right_entries: tuple[AbstractValue, ...],
     ) -> tuple[AbstractValue, ...] | None:
         entry_maybe_present = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_set_entry_maybe_present  # pyright: ignore[reportPrivateUsage]
         )
         types_overlap = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_sets_may_overlap  # pyright: ignore[reportPrivateUsage]
         )
         maybe_present = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_set_maybe_present_entry  # pyright: ignore[reportPrivateUsage]
         )
         result: list[AbstractValue] = []
@@ -341,11 +341,11 @@ class SetMutation:
         args: Sequence[AbstractValue],
     ) -> tuple[AbstractValue, ...] | None:
         list_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_list_entries  # pyright: ignore[reportPrivateUsage]
         )
         binary_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_set_binary_entries  # pyright: ignore[reportPrivateUsage]
         )
         current_entries = list_entries(receiver)
@@ -369,19 +369,19 @@ class SetMutation:
         right: AbstractValue,
     ) -> bool | None:
         list_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_list_entries  # pyright: ignore[reportPrivateUsage]
         )
         sized_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_or_dynamic_sized_iterable_entries  # pyright: ignore[reportPrivateUsage]
         )
         disjoint_result = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_set_disjoint_result  # pyright: ignore[reportPrivateUsage]
         )
         subset_result = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_set_subset_result  # pyright: ignore[reportPrivateUsage]
         )
         left_entries = list_entries(left)
@@ -410,11 +410,11 @@ class SetMutation:
         right_entries: tuple[AbstractValue, ...],
     ) -> bool | None:
         entry_maybe_present = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_set_entry_maybe_present  # pyright: ignore[reportPrivateUsage]
         )
         value_present = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_set_entries_value_present  # pyright: ignore[reportPrivateUsage]
         )
         unknown = False
@@ -435,11 +435,11 @@ class SetMutation:
         right_entries: tuple[AbstractValue, ...],
     ) -> bool | None:
         entry_maybe_present = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_set_entry_maybe_present  # pyright: ignore[reportPrivateUsage]
         )
         types_overlap = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_sets_may_overlap  # pyright: ignore[reportPrivateUsage]
         )
         possible_overlap = False
@@ -465,11 +465,11 @@ class SetMutation:
         self: _SetMutationHost, receiver: AbstractValue, item: AbstractValue
     ) -> bool | None:
         list_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_list_entries  # pyright: ignore[reportPrivateUsage]
         )
         entries_value_present = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_set_entries_value_present  # pyright: ignore[reportPrivateUsage]
         )
         entries = list_entries(receiver)
@@ -483,11 +483,11 @@ class SetMutation:
         item: AbstractValue,
     ) -> bool | None:
         entry_maybe_present = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_set_entry_maybe_present  # pyright: ignore[reportPrivateUsage]
         )
         types_overlap = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_sets_may_overlap  # pyright: ignore[reportPrivateUsage]
         )
         possible_match = False
@@ -512,11 +512,11 @@ class SetMutation:
         item: AbstractValue,
     ) -> tuple[AbstractValue, ...]:
         types_overlap = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_sets_may_overlap  # pyright: ignore[reportPrivateUsage]
         )
         maybe_present = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_set_maybe_present_entry  # pyright: ignore[reportPrivateUsage]
         )
         if item.const_value is not UNKNOWN_CONST:
@@ -550,16 +550,16 @@ class SetMutation:
         if not env.reachable:
             return env
         updated_local_refs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._updated_container_local_ref_targets  # pyright: ignore[reportPrivateUsage]
         )
         updated_object_ids = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._updated_container_contained_object_ids  # pyright: ignore[reportPrivateUsage]
         )
         infer_expression = self.infer_expr
         assign_lvalue = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._assign_lvalue_expr_value  # pyright: ignore[reportPrivateUsage]
         )
         ids = receiver.object_ids
@@ -632,7 +632,7 @@ class SetMutation:
         extra_values: Iterable[AbstractValue] = (),
     ) -> frozenset[str]:
         local_refs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage]
         )
         if const_value is UNKNOWN_CONST:
@@ -656,7 +656,7 @@ class SetMutation:
         extra_values: Iterable[AbstractValue] = (),
     ) -> frozenset[str]:
         contained_ids = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage]
         )
         if const_value is UNKNOWN_CONST:

@@ -46,7 +46,7 @@ from typeflow.types import (
 
 
 class _AssignmentExpectedTypesHost(Protocol):
-    """assignment/expected 推导与 tuple/lvalue 写回所需的最小宿主契约。"""
+    """Minimal host contract for assignment/expected inference and tuple/lvalue write-back."""
 
     _active_summaries: set[FunctionKey]
     _primitive_supports_unary_operator: Callable[[TypeKey, str], bool]
@@ -147,7 +147,7 @@ class _AssignmentExpectedTypesHost(Protocol):
 
 
 class AssignmentExpectedTypes:
-    """处理赋值目标、表达式期望类型和全局/非局部绑定。"""
+    """Handle assignment targets, expected expression types, and global/nonlocal bindings."""
 
     def _ref_of_target_expected_annotation(
         self: _AssignmentExpectedTypesHost, expected: str, ref_kind: str
@@ -206,7 +206,7 @@ class AssignmentExpectedTypes:
         self: _AssignmentExpectedTypesHost, op: str, expected: str
     ) -> str | None:
         primitive_supports_unary_operator = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._primitive_supports_unary_operator  # pyright: ignore[reportPrivateUsage]
         )
         if op == "not":
@@ -238,11 +238,11 @@ class AssignmentExpectedTypes:
         known_side: str,
     ) -> str | None:
         binop_candidate_types = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._binop_candidate_types  # pyright: ignore[reportPrivateUsage]
         )
         binop_result_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._binop_result_type  # pyright: ignore[reportPrivateUsage]
         )
         if op in {
@@ -302,7 +302,7 @@ class AssignmentExpectedTypes:
         self: _AssignmentExpectedTypesHost, expr: VariantCons
     ) -> str | None:
         resolve_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._resolve_annotation  # pyright: ignore[reportPrivateUsage]
         )
         variant_type = resolve_annotation(expr.variant_type)
@@ -331,7 +331,7 @@ class AssignmentExpectedTypes:
         if existing is not None and existing.initialized:
             return env
         resolve_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._resolve_annotation  # pyright: ignore[reportPrivateUsage]
         )
         binding_annotation = resolve_annotation(stmt.binding_annotation)
@@ -368,23 +368,23 @@ class AssignmentExpectedTypes:
         self: _AssignmentExpectedTypesHost, name: str, expr: Expr, env: TypeEnv
     ) -> TypeEnv:
         assignment_expected_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._assignment_expected_annotation  # pyright: ignore[reportPrivateUsage]
         )
         infer_expr_for_statement_with_expected = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_expr_for_statement_with_expected  # pyright: ignore[reportPrivateUsage]
         )
         infer_expr_for_statement = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage]
         )
         assign_value_to_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._assign_value_to_name  # pyright: ignore[reportPrivateUsage]
         )
         explicit_expr_storage_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._explicit_expr_storage_type  # pyright: ignore[reportPrivateUsage]
         )
         expected = assignment_expected_annotation(name, env)
@@ -401,7 +401,7 @@ class AssignmentExpectedTypes:
         self: _AssignmentExpectedTypesHost, name: str, env: TypeEnv
     ) -> str | None:
         active_summaries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._active_summaries  # pyright: ignore[reportPrivateUsage]
         )
         existing = env.lookup(name)
@@ -423,15 +423,15 @@ class AssignmentExpectedTypes:
         storage_hint: str | None = None,
     ) -> TypeEnv:
         check_assignable = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._check_assignable  # pyright: ignore[reportPrivateUsage]
         )
         coerce_value_for_declared_storage = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._coerce_value_for_declared_storage  # pyright: ignore[reportPrivateUsage]
         )
         active_summaries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._active_summaries  # pyright: ignore[reportPrivateUsage]
         )
         existing = env.lookup(name)
@@ -483,19 +483,19 @@ class AssignmentExpectedTypes:
         self: _AssignmentExpectedTypesHost, stmt: TupleAssign, env: TypeEnv
     ) -> TypeEnv:
         tuple_assignment_expected_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._tuple_assignment_expected_annotation  # pyright: ignore[reportPrivateUsage]
         )
         infer_expr_for_statement_with_expected = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_expr_for_statement_with_expected  # pyright: ignore[reportPrivateUsage]
         )
         infer_expr_for_statement = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage]
         )
         assign_tuple_targets = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._assign_tuple_targets  # pyright: ignore[reportPrivateUsage]
         )
         expected = tuple_assignment_expected_annotation(stmt.targets, env)
@@ -512,7 +512,7 @@ class AssignmentExpectedTypes:
         env: TypeEnv,
     ) -> str | None:
         assignment_target_expected_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._assignment_target_expected_annotation  # pyright: ignore[reportPrivateUsage]
         )
         elements: list[str] = []
@@ -527,11 +527,11 @@ class AssignmentExpectedTypes:
         self: _AssignmentExpectedTypesHost, target: AssignmentTarget, env: TypeEnv
     ) -> str | None:
         assignment_expected_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._assignment_expected_annotation  # pyright: ignore[reportPrivateUsage]
         )
         tuple_assignment_expected_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._tuple_assignment_expected_annotation  # pyright: ignore[reportPrivateUsage]
         )
         if isinstance(target, str):
@@ -552,11 +552,11 @@ class AssignmentExpectedTypes:
     ) -> TypeEnv:
         current = env
         tuple_assignment_values = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._tuple_assignment_values  # pyright: ignore[reportPrivateUsage]
         )
         assign_value_to_target = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._assign_value_to_target  # pyright: ignore[reportPrivateUsage]
         )
         element_values = tuple_assignment_values(value, len(targets))
@@ -568,23 +568,23 @@ class AssignmentExpectedTypes:
         self: _AssignmentExpectedTypesHost, value: AbstractValue, arity: int
     ) -> tuple[AbstractValue, ...]:
         tuple_target_element_sets = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._tuple_target_element_sets  # pyright: ignore[reportPrivateUsage]
         )
         static_tuple_entries = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._static_tuple_entries  # pyright: ignore[reportPrivateUsage]
         )
         tuple_runtime_const = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._tuple_runtime_const  # pyright: ignore[reportPrivateUsage]
         )
         distribute_tuple_local_ref_targets = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._distribute_tuple_local_ref_targets  # pyright: ignore[reportPrivateUsage]
         )
         distribute_tuple_contained_object_ids = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._distribute_tuple_contained_object_ids  # pyright: ignore[reportPrivateUsage]
         )
         if value.type_set.is_top:
@@ -626,27 +626,27 @@ class AssignmentExpectedTypes:
         env: TypeEnv,
     ) -> TypeEnv:
         assign_value_to_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._assign_value_to_name  # pyright: ignore[reportPrivateUsage]
         )
         infer_expr_for_statement = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage]
         )
         assign_field_value_with_receiver = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._assign_field_value_with_receiver  # pyright: ignore[reportPrivateUsage]
         )
         assign_index_value_with_values = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._assign_index_value_with_values  # pyright: ignore[reportPrivateUsage]
         )
         assign_ref_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._assign_ref_value  # pyright: ignore[reportPrivateUsage]
         )
         assign_tuple_targets = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._assign_tuple_targets  # pyright: ignore[reportPrivateUsage]
         )
         if isinstance(target, str):
@@ -682,7 +682,7 @@ class AssignmentExpectedTypes:
         self: _AssignmentExpectedTypesHost, stmt: MatchNonExhaustive, env: TypeEnv
     ) -> TypeEnv:
         append_diagnostic_once = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._append_diagnostic_once  # pyright: ignore[reportPrivateUsage]
         )
         value = self.infer_expr(stmt.subject, env)
@@ -698,7 +698,7 @@ class AssignmentExpectedTypes:
         self: _AssignmentExpectedTypesHost, expr: Expr, value: AbstractValue
     ) -> str | None:
         expr_has_explicit_storage = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._expr_has_explicit_storage  # pyright: ignore[reportPrivateUsage]
         )
         if isinstance(expr, VariantCons):
@@ -715,7 +715,7 @@ class AssignmentExpectedTypes:
         self: _AssignmentExpectedTypesHost, expr: Expr
     ) -> bool:
         expr_has_explicit_storage = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._expr_has_explicit_storage  # pyright: ignore[reportPrivateUsage]
         )
         if isinstance(expr, VariantCons):
@@ -730,11 +730,11 @@ class AssignmentExpectedTypes:
         self: _AssignmentExpectedTypesHost, expr: Move, env: TypeEnv
     ) -> tuple[AbstractValue, TypeEnv]:
         live_callable_capture_borrowers_for = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._live_callable_capture_borrowers_for  # pyright: ignore[reportPrivateUsage]
         )
         record_param_consume = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._record_param_consume  # pyright: ignore[reportPrivateUsage]
         )
         if not isinstance(expr.target, Name):
@@ -802,19 +802,19 @@ class AssignmentExpectedTypes:
         self: _AssignmentExpectedTypesHost, stmt: FieldAssign, env: TypeEnv
     ) -> TypeEnv:
         infer_expr_for_statement = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_expr_for_statement  # pyright: ignore[reportPrivateUsage]
         )
         field_assignment_expected_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._field_assignment_expected_annotation  # pyright: ignore[reportPrivateUsage]
         )
         infer_expr_for_statement_with_expected = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._infer_expr_for_statement_with_expected  # pyright: ignore[reportPrivateUsage]
         )
         assign_field_value_with_receiver = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._assign_field_value_with_receiver  # pyright: ignore[reportPrivateUsage]
         )
         receiver_value, env = infer_expr_for_statement(stmt.receiver, env)
@@ -834,7 +834,7 @@ class AssignmentExpectedTypes:
         field_name: str,
     ) -> str | None:
         field_storage_type = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._field_storage_type  # pyright: ignore[reportPrivateUsage]
         )
         try:
@@ -852,7 +852,7 @@ class AssignmentExpectedTypes:
         env: TypeEnv,
     ) -> TypeEnv:
         assign_field_value_with_receiver = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._assign_field_value_with_receiver  # pyright: ignore[reportPrivateUsage]
         )
         receiver_value = self.infer_expr(receiver, env)

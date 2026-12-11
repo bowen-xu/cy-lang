@@ -24,7 +24,7 @@ from typeflow.types import TypeKey
 
 
 class _SummaryWritesHost(Protocol):
-    """summary write/delete 提取所需的最小宿主协作契约。"""
+    """Minimal host contract required for summary write/delete extraction."""
 
     max_variant_members: int
     _summaries: dict[FunctionKey, FunctionSummary]
@@ -60,7 +60,7 @@ SummaryWritesHost = _SummaryWritesHost
 
 
 class SummaryWrites:
-    """从 summary result 提取 global、captured、parameter writes/deletes。"""
+    """Extract global, captured, and parameter writes/deletes from summary result."""
 
     def _materialize_summary_param_ref_read(
         self: _SummaryWritesHost,
@@ -76,10 +76,10 @@ class SummaryWrites:
             or value.type_set.is_bottom
         ):
             return None
-        # 跨界
+        # Cross-boundary
         if any(self._is_ref_like_type(member) for member in value.type_set.members):  # pyright: ignore[reportPrivateUsage]
             return None
-        # 跨界
+        # Cross-boundary
         summary = self._summaries.get(key)  # pyright: ignore[reportPrivateUsage]
         param_names = summary.param_names if summary is not None else ()
         result = AbstractValue.bottom()
@@ -89,12 +89,12 @@ class SummaryWrites:
             index = param_names.index(target)
             if index >= len(args):
                 return None
-            # 跨界
+            # Cross-boundary
             read_value = self._read_ref_like_value(args[index], env)  # pyright: ignore[reportPrivateUsage]
             result = result.join(read_value, max_members=self.max_variant_members)
         if result.type_set.is_bottom:
             return None
-        # 跨界
+        # Cross-boundary
         type_set_assignable_to = self._type_set_assignable_to  # pyright: ignore[reportPrivateUsage]
         if not type_set_assignable_to(
             result.type_set, value.type_set.to_storage_type()
@@ -111,7 +111,7 @@ class SummaryWrites:
         env: TypeEnv | None = None,
         materialization_site: str | None = None,
     ) -> BindingFact:
-        # 跨界
+        # Cross-boundary
         value = self._materialize_summary_return(  # pyright: ignore[reportPrivateUsage]
             binding.value,
             key,
@@ -160,7 +160,7 @@ class SummaryWrites:
             else result_env.field_facts
         )
         for (object_id, field_name), value in field_facts.items():
-            # 跨界
+            # Cross-boundary
             index = self._summary_param_index_for_object_id(key, object_id)  # pyright: ignore[reportPrivateUsage]
             if index is None:
                 continue
@@ -181,7 +181,7 @@ class SummaryWrites:
             else result_env.field_facts
         )
         for (object_id, field_name), value in field_facts.items():
-            # 跨界
+            # Cross-boundary
             index = self._summary_param_contained_index_for_object_id(key, object_id)  # pyright: ignore[reportPrivateUsage]
             if index is None:
                 continue

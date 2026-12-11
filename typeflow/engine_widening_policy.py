@@ -29,7 +29,7 @@ from typeflow.types import (
 
 
 class _WideningPolicyHost(Protocol):
-    """widening/policy 检查所需的最小宿主状态契约。"""
+    """Minimal host state contract required for widening/policy checks."""
 
     max_variant_members: int
     policy: TypeFlowPolicy
@@ -43,11 +43,11 @@ class _WideningPolicyHost(Protocol):
 
 
 class WideningPolicy:
-    """执行环境 widening、诊断和 lowering policy。"""
+    """Execute environment widening, diagnostics, and lowering policy."""
 
     def _widen_env(self: _WideningPolicyHost, env: TypeEnv) -> TypeEnv:
         widen_bound_for_binding = (
-            # 私有 widening 协作者通过 Protocol 暴露。
+            # Private widening collaborator exposed via Protocol.
             self._widen_bound_for_binding  # pyright: ignore[reportPrivateUsage]
         )
         widened = env
@@ -104,7 +104,7 @@ class WideningPolicy:
 
     def _apply_policy(self: _WideningPolicyHost, result: TypeFlowResult) -> None:
         handle_variant_policy = (
-            # 私有 variant 协作者通过 Protocol 暴露。
+            # Private variant collaborator exposed via Protocol.
             self._handle_variant_policy  # pyright: ignore[reportPrivateUsage]
         )
         for name, binding in sorted(result.env.bindings.items()):
@@ -132,7 +132,7 @@ class WideningPolicy:
         self: _WideningPolicyHost, policy: VariantPolicy, message: str
     ) -> None:
         append_diagnostic_once = (
-            # 私有 diagnostic 协作者通过 Protocol 暴露。
+            # Private diagnostic collaborator exposed via Protocol.
             self._append_diagnostic_once  # pyright: ignore[reportPrivateUsage]
         )
         if policy == VariantPolicy.ALLOW:

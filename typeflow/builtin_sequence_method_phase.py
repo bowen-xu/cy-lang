@@ -1,4 +1,4 @@
-"""内建方法分派中的复制、字符串与可变序列阶段。"""
+"""Copy, string, and mutable sequence stages in builtin method dispatch."""
 
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ BUILTIN_METHOD_UNHANDLED = object()
 
 
 class _BuiltinSequenceMethodHost(Protocol):
-    """early builtin sequence dispatch 所需的最小宿主协作契约。"""
+    """Minimal host collaboration contract required by early builtin sequence dispatch."""
 
     max_variant_members: int
 
@@ -88,18 +88,18 @@ def _infer_copy_method(
     args: list[AbstractValue],
     call_expr: MethodCall | None,
 ) -> AbstractValue | None:
-    """分析 list/dict/set copy，并保留静态常量和对象来源信息。"""
-    # 跨模块 contract
+    """Analyze list/dict/set copy while preserving static constants and object provenance."""
+    # Cross-module contract
     container_copy_result_type = host._container_copy_result_type  # pyright: ignore[reportPrivateUsage]
-    # 跨模块 contract
+    # Cross-module contract
     container_site_id = host._container_site_id  # pyright: ignore[reportPrivateUsage]
-    # 跨模块 contract
+    # Cross-module contract
     static_list_entries = host._static_list_entries  # pyright: ignore[reportPrivateUsage]
-    # 跨模块 contract
+    # Cross-module contract
     static_list_prefix_entries = host._static_list_prefix_entries  # pyright: ignore[reportPrivateUsage]
-    # 跨模块 contract
+    # Cross-module contract
     list_prefix_const_preserving_tail = host._list_prefix_const_preserving_tail  # pyright: ignore[reportPrivateUsage]
-    # 跨模块 contract
+    # Cross-module contract
     static_dict_entries = host._static_dict_entries  # pyright: ignore[reportPrivateUsage]
 
     if args:
@@ -157,8 +157,8 @@ def _infer_string_method(
     args: list[AbstractValue],
     call_expr: MethodCall | None,
 ) -> AbstractValue | None | object:
-    """分析字符串 builtin，非字符串方法返回未处理标记。"""
-    # 跨模块 contract
+    """Analyze string builtins; return an unhandled sentinel for non-string methods."""
+    # Cross-module contract
     infer_str_method = host._infer_str_method  # pyright: ignore[reportPrivateUsage]
 
     string_names = {
@@ -221,18 +221,18 @@ def _infer_list_mutation_method(
     receiver: AbstractValue,
     args: list[AbstractValue],
 ) -> AbstractValue | None | object:
-    """分析 list 的 append/extend/insert 参数和返回值。"""
-    # 跨模块 contract
+    """Analyze arguments and return values for list append/extend/insert."""
+    # Cross-module contract
     single_container_element_storage = host._single_container_element_storage  # pyright: ignore[reportPrivateUsage]
-    # 跨模块 contract
+    # Cross-module contract
     value_assignable_to_storage = host._value_assignable_to_storage  # pyright: ignore[reportPrivateUsage]
-    # 跨模块 contract
+    # Cross-module contract
     iterable_value_assignable_to_storage = host._iterable_value_assignable_to_storage  # pyright: ignore[reportPrivateUsage]
-    # 跨模块 contract
+    # Cross-module contract
     iter_element_type_set = host._iter_element_type_set  # pyright: ignore[reportPrivateUsage]
-    # 跨模块 contract
+    # Cross-module contract
     iter_element_storage_type = host._iter_element_storage_type  # pyright: ignore[reportPrivateUsage]
-    # 跨模块 contract
+    # Cross-module contract
     check_int_index = host._check_int_index  # pyright: ignore[reportPrivateUsage]
 
     if name not in {"append", "extend", "insert"}:
@@ -276,7 +276,7 @@ def _infer_list_mutation_method(
 
 
 class BuiltinSequenceMethodPhase:
-    """处理无需进入集合与字典分派的早期内建方法。"""
+    """Handle early builtin methods that do not enter collection or dict dispatch."""
 
     def _infer_builtin_sequence_method(
         self: _BuiltinSequenceMethodHost,

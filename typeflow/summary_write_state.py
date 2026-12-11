@@ -26,7 +26,7 @@ _ParamFieldIndexFieldWrites = dict[
 
 @dataclass(frozen=True, slots=True)
 class SummaryWriteState:
-    """保存一轮 summary 求解的 definite/maybe write 集合。"""
+    """Store definite/maybe write sets for one summary solving iteration."""
 
     current_global_writes: _GlobalWrites
     next_global_writes: _GlobalWrites
@@ -60,7 +60,7 @@ def combine_summary_write_state(
     direct: SummaryDirectWriteState,
     nested: SummaryNestedWriteState,
 ) -> SummaryWriteState:
-    """组合 direct 与 nested write 状态，保持原字段顺序。"""
+    """Combine direct and nested write states while preserving original field order."""
 
     return SummaryWriteState(
         current_global_writes=direct.current_global_writes,

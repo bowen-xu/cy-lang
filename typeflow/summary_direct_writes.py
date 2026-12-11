@@ -23,7 +23,7 @@ _ParamFieldIndexWrites = dict[tuple[int, tuple[str, ...], object], AbstractValue
 
 @dataclass(frozen=True, slots=True)
 class SummaryDirectWriteState:
-    """保存一轮 global/captured 与一层 parameter writes 的合并结果。"""
+    """Store merged global/captured and one-level parameter writes from a single round."""
 
     current_global_writes: _GlobalWrites
     next_global_writes: _GlobalWrites
@@ -55,7 +55,7 @@ def join_summary_direct_writes(
     function_base_env: TypeEnv,
     summary: FunctionSummary,
 ) -> SummaryDirectWriteState:
-    """提取并合并一次 summary iteration 的 direct parameter writes。"""
+    """Extract and merge direct parameter writes for a single summary iteration."""
 
     (
         current_global_writes,

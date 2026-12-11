@@ -35,7 +35,7 @@ from typeflow.types import (
 
 
 class _CallExpectedTypesHost(Protocol):
-    """声明 constructor/method expected-type 分析所需的最小宿主协作面。"""
+    """Declare the minimal host interface required for constructor/method expected-type analysis."""
 
     _expected_container_element_annotation: Callable[..., str | None]
     _expected_tuple_element_annotations: Callable[..., tuple[str, ...] | None]
@@ -118,7 +118,7 @@ class _CallExpectedTypesHost(Protocol):
 
 
 class CallExpectedTypes:
-    """合并 constructor、method 和 iterable source 的期望类型。"""
+    """Merge expected types for constructor, method, and iterable source."""
 
     def _container_constructor_source_expected_annotation(
         self: _CallExpectedTypesHost,
@@ -127,15 +127,15 @@ class CallExpectedTypes:
         source_expr: Expr,
     ) -> str | None:
         expected_container_element_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._expected_container_element_annotation  # pyright: ignore[reportPrivateUsage]
         )
         iterable_source_expected_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._iterable_source_expected_annotation  # pyright: ignore[reportPrivateUsage]
         )
         tuple_constructor_source_expected_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._tuple_constructor_source_expected_annotation  # pyright: ignore[reportPrivateUsage]
         )
         if name == "list":
@@ -175,15 +175,15 @@ class CallExpectedTypes:
         self: _CallExpectedTypesHost, expected_return: str, source_expr: Expr
     ) -> str | None:
         expected_tuple_storage_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._expected_tuple_storage_annotation  # pyright: ignore[reportPrivateUsage]
         )
         expected_tuple_element_annotations = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._expected_tuple_element_annotations  # pyright: ignore[reportPrivateUsage]
         )
         join_expected_annotations = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._join_expected_annotations  # pyright: ignore[reportPrivateUsage]
         )
         literal_elements: tuple[Expr, ...] | None = None
@@ -239,19 +239,19 @@ class CallExpectedTypes:
         expected_return: str,
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
         expected_container_element_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._expected_container_element_annotation  # pyright: ignore[reportPrivateUsage]
         )
         iterable_source_expected_annotation = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._iterable_source_expected_annotation  # pyright: ignore[reportPrivateUsage]
         )
         projected_positional_arg_exprs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._projected_positional_arg_exprs  # pyright: ignore[reportPrivateUsage]
         )
         projected_call_kwargs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._projected_call_kwargs  # pyright: ignore[reportPrivateUsage]
         )
         element_expected = expected_container_element_annotation(
@@ -331,23 +331,23 @@ class CallExpectedTypes:
         expected_return: str | None = None,
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None]:
         projected_positional_arg_count = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._projected_positional_arg_count  # pyright: ignore[reportPrivateUsage]
         )
         projected_call_kwargs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._projected_call_kwargs  # pyright: ignore[reportPrivateUsage]
         )
         resolve_function_lookup = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._resolve_function_lookup  # pyright: ignore[reportPrivateUsage]
         )
         type_object_call_expected_annotations = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_object_call_expected_annotations  # pyright: ignore[reportPrivateUsage]
         )
         call_layout_expected_annotations = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._call_layout_expected_annotations  # pyright: ignore[reportPrivateUsage]
         )
         positional_count = projected_positional_arg_count(args)
@@ -394,11 +394,11 @@ class CallExpectedTypes:
         if kwarg_unpacks or any(isinstance(arg, StarArg) for arg in args):
             return None, None
         type_object_call_target = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_object_call_target  # pyright: ignore[reportPrivateUsage]
         )
         type_object_constructor_expected_annotations = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_object_constructor_expected_annotations_for_value  # pyright: ignore[reportPrivateUsage]
         )
         type_object = type_object_call_target(name, env)
@@ -424,15 +424,15 @@ class CallExpectedTypes:
         expected_return: str | None = None,
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None]:
         type_object_constructible_class_names = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._type_object_constructible_class_names  # pyright: ignore[reportPrivateUsage]
         )
         new_object_expr_with_expected_class = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._new_object_expr_with_expected_class  # pyright: ignore[reportPrivateUsage]
         )
         constructor_expected_annotations = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._constructor_expected_annotations  # pyright: ignore[reportPrivateUsage]
         )
         class_names = type_object_constructible_class_names(name, type_object)
@@ -453,39 +453,39 @@ class CallExpectedTypes:
         env: TypeEnv,
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None]:
         projected_positional_arg_count = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._projected_positional_arg_count  # pyright: ignore[reportPrivateUsage]
         )
         projected_call_kwargs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._projected_call_kwargs  # pyright: ignore[reportPrivateUsage]
         )
         resolve_import_alias_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._resolve_import_alias_name  # pyright: ignore[reportPrivateUsage]
         )
         lookup_class_by_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lookup_class_by_name  # pyright: ignore[reportPrivateUsage]
         )
         canonical_class_value_name = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._canonical_class_value_name  # pyright: ignore[reportPrivateUsage]
         )
         class_type_arg_bindings = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._class_type_arg_bindings  # pyright: ignore[reportPrivateUsage]
         )
         lookup_methods = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lookup_methods  # pyright: ignore[reportPrivateUsage]
         )
         substitute_function_annotations = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._substitute_function_annotations  # pyright: ignore[reportPrivateUsage]
         )
         call_layout_expected_annotations = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._call_layout_expected_annotations  # pyright: ignore[reportPrivateUsage]
         )
         positional_count = projected_positional_arg_count(expr.args)
@@ -529,39 +529,39 @@ class CallExpectedTypes:
         expected_return: str | None = None,
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None]:
         builtin_method_expected_annotations = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._builtin_method_expected_annotations  # pyright: ignore[reportPrivateUsage]
         )
         projected_positional_arg_count = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._projected_positional_arg_count  # pyright: ignore[reportPrivateUsage]
         )
         projected_call_kwargs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._projected_call_kwargs  # pyright: ignore[reportPrivateUsage]
         )
         method_receiver_dispatch_types = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._method_receiver_dispatch_types  # pyright: ignore[reportPrivateUsage]
         )
         dispatch_classes_for_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._dispatch_classes_for_type  # pyright: ignore[reportPrivateUsage]
         )
         lookup_method_layers = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._lookup_method_layers  # pyright: ignore[reportPrivateUsage]
         )
         substitute_method_for_receiver_type = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._substitute_method_for_receiver_type  # pyright: ignore[reportPrivateUsage]
         )
         method_expects_receiver = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._method_expects_receiver  # pyright: ignore[reportPrivateUsage]
         )
         call_layout_expected_annotations = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._call_layout_expected_annotations  # pyright: ignore[reportPrivateUsage]
         )
         builtin_expected = builtin_method_expected_annotations(
@@ -619,59 +619,59 @@ class CallExpectedTypes:
         expected_return: str | None = None,
     ) -> tuple[tuple[str | None, ...] | None, dict[str, str | None] | None] | None:
         receiver_has_only_dict_types = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._receiver_has_only_dict_types  # pyright: ignore[reportPrivateUsage]
         )
         dict_update_expected = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._dict_update_method_expected_annotations  # pyright: ignore[reportPrivateUsage]
         )
         is_dict_type_object_value = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._is_dict_type_object_value  # pyright: ignore[reportPrivateUsage]
         )
         dict_fromkeys_expected = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._dict_fromkeys_method_expected_annotations  # pyright: ignore[reportPrivateUsage]
         )
         receiver_has_only_str_types = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._receiver_has_only_str_types  # pyright: ignore[reportPrivateUsage]
         )
         single_iterable_source_expected = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._single_iterable_source_method_expected_annotations  # pyright: ignore[reportPrivateUsage]
         )
         receiver_has_only_list_types = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._receiver_has_only_list_types  # pyright: ignore[reportPrivateUsage]
         )
         iterable_source_expected = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._iterable_source_method_expected_annotations  # pyright: ignore[reportPrivateUsage]
         )
         receiver_has_only_set_types = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._receiver_has_only_set_types  # pyright: ignore[reportPrivateUsage]
         )
         projected_positional_arg_exprs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._projected_positional_arg_exprs  # pyright: ignore[reportPrivateUsage]
         )
         projected_call_kwargs = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._projected_call_kwargs  # pyright: ignore[reportPrivateUsage]
         )
         builtin_method_keyword_signature = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._builtin_method_keyword_signature  # pyright: ignore[reportPrivateUsage]
         )
         builtin_method_param_expected_annotations = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._builtin_method_param_expected_annotations  # pyright: ignore[reportPrivateUsage]
         )
         call_layout_expected_annotations = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._call_layout_expected_annotations_from_param_map  # pyright: ignore[reportPrivateUsage]
         )
         if expr.method_name == "update" and receiver_has_only_dict_types(

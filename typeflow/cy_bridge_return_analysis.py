@@ -1,4 +1,4 @@
-"""审计 Cy semantic HIR 返回路径并收集 TypeFlow bootstrap 输入。"""
+"""Audit Cy semantic HIR return paths and collect TypeFlow bootstrap inputs."""
 
 from __future__ import annotations
 
@@ -86,7 +86,7 @@ def _incremental_session_factory() -> _IncrementalSessionFactory:
 
 
 def normalize_cy_typeflow_return_gate_mode(mode: str | None) -> str:
-    """规范化 Cy TypeFlow 返回门禁模式。"""
+    """Normalize the Cy TypeFlow return gate mode."""
     if mode is None:
         mode = os.environ.get(CY_TYPEFLOW_RETURN_GATE_ENV, "off")
     normalized = str(mode).strip().lower()
@@ -105,11 +105,11 @@ def audit_cy_semantic_hir_returns(
     include_imported: bool = True,
     continue_on_error: bool = True,
 ) -> CyTypeFlowReturnGateResult:
-    """审计语义 HIR 返回类型并生成 enforcement 结果。"""
+    """Audit semantic HIR return types and produce enforcement results."""
     adapter = CyHIRAdapter()
     builtin_classes = cy_typeflow_builtin_exception_classes()
     builtin_functions = cy_typeflow_runtime_intrinsic_functions()
-    # 通过公共门面解析协作者，保留测试和宿主对门面符号的替换能力。
+    # Resolve collaborators via the public facade so tests and hosts can override facade symbols.
     incremental_session = _incremental_session_factory()(
         module,
         adapter=adapter,
@@ -135,14 +135,14 @@ def audit_cy_semantic_hir_returns(
 
 
 def cy_typeflow_bootstrap_functions(module: object) -> tuple[tuple[str, object], ...]:
-    """提供 Cy TypeFlow bridge 的 cy_typeflow_bootstrap_functions 操作。"""
+    """Provide the cy_typeflow_bootstrap_functions operation for the Cy TypeFlow bridge."""
     typed_module = cast(HIRModuleContract, module)
     result: list[tuple[str, object]] = []
     seen: set[int] = set()
     module_name = typed_module.name
 
     def add_function(function: object, *, owner: str | None = None) -> None:
-        """提供 Cy TypeFlow bridge 的 add_function 操作。"""
+        """Provide the add_function operation for the Cy TypeFlow bridge."""
         typed_function = cast(HIRFunctionContract, function)
         marker = id(function)
         if marker in seen:
@@ -173,7 +173,7 @@ def cy_typeflow_bootstrap_functions(module: object) -> tuple[tuple[str, object],
 
 
 def cy_typeflow_has_value_return(function: object) -> bool:
-    """提供 Cy TypeFlow bridge 的 cy_typeflow_has_value_return 操作。"""
+    """Provide the cy_typeflow_has_value_return operation for the Cy TypeFlow bridge."""
     typed_function = cast(HIRFunctionContract, function)
     return any(
         cast(HIRReturnContract, stmt).value is not None
@@ -182,7 +182,7 @@ def cy_typeflow_has_value_return(function: object) -> bool:
 
 
 def cy_typeflow_local_var_decls(function: object) -> tuple[object, ...]:
-    """提供 Cy TypeFlow bridge 的 cy_typeflow_local_var_decls 操作。"""
+    """Provide the cy_typeflow_local_var_decls operation for the Cy TypeFlow bridge."""
     return cy_typeflow_local_var_decls_from_statements(
         cast(HIRFunctionContract, function).body
     )
@@ -191,7 +191,7 @@ def cy_typeflow_local_var_decls(function: object) -> tuple[object, ...]:
 def cy_typeflow_local_var_decls_from_statements(
     statements: Iterable[object],
 ) -> tuple[object, ...]:
-    """提供 Cy TypeFlow bridge 的 cy_typeflow_local_var_decls_from_statements 操作。"""
+    """Provide the cy_typeflow_local_var_decls_from_statements operation for the Cy TypeFlow bridge."""
     result: list[object] = []
     for stmt in statements:
         kind = type(stmt).__name__
@@ -241,7 +241,7 @@ def cy_typeflow_local_var_decls_from_statements(
 
 
 def cy_typeflow_result_binding(typeflow_result: object, name: str) -> object | None:
-    """提供 Cy TypeFlow bridge 的 cy_typeflow_result_binding 操作。"""
+    """Provide the cy_typeflow_result_binding operation for the Cy TypeFlow bridge."""
     return_env = cast(_TypeFlowResultLike, typeflow_result).return_env
     if return_env is not None:
         binding = return_env.lookup(name)
@@ -251,7 +251,7 @@ def cy_typeflow_result_binding(typeflow_result: object, name: str) -> object | N
 
 
 def cy_typeflow_bootstrap_local_storage_type(typeflow_type: str | None) -> bool:
-    """提供 Cy TypeFlow bridge 的 cy_typeflow_bootstrap_local_storage_type 操作。"""
+    """Provide the cy_typeflow_bootstrap_local_storage_type operation for the Cy TypeFlow bridge."""
     if not typeflow_type or typeflow_type in {"unknown", "never"}:
         return False
     try:
@@ -262,7 +262,7 @@ def cy_typeflow_bootstrap_local_storage_type(typeflow_type: str | None) -> bool:
 
 
 def cy_typeflow_builtin_exception_classes() -> tuple[ClassDef, ...]:
-    """构造 TypeFlow 返回门禁使用的内置异常类模型。"""
+    """Construct built-in exception class models used by the TypeFlow return gate."""
     result: list[ClassDef] = []
     record_fields = (
         FieldDef("message", "str"),
@@ -297,7 +297,7 @@ def cy_typeflow_builtin_exception_classes() -> tuple[ClassDef, ...]:
 
 
 def cy_typeflow_runtime_intrinsic_functions() -> tuple[FunctionDef, ...]:
-    """构造 TypeFlow 运行时 intrinsic 函数模型。"""
+    """Construct TypeFlow runtime intrinsic function models."""
     return (
         FunctionDef(
             "_print",
@@ -317,7 +317,7 @@ def cy_typeflow_runtime_intrinsic_functions() -> tuple[FunctionDef, ...]:
 
 
 def split_type_args(text: str) -> list[str]:
-    """提供 Cy TypeFlow bridge 的 split_type_args 操作。"""
+    """Provide the split_type_args operation for the Cy TypeFlow bridge."""
     if not text.strip():
         return []
     result: list[str] = []

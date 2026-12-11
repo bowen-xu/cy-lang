@@ -22,7 +22,7 @@ from typeflow.model import (
 
 
 class _StaticMembershipEffectsHost(Protocol):
-    """lazy iterator static membership effects 所需的最小宿主契约。"""
+    """Minimal host contract required for lazy iterator static membership effects."""
 
     max_variant_members: int
     _apply_lazy_iterator_effect_batch: Callable[..., TypeEnv]
@@ -80,7 +80,7 @@ class _StaticMembershipEffectsHost(Protocol):
 
 
 class StaticMembershipEffects:
-    """应用 static membership consumption 和 truth plans。"""
+    """Apply static membership consumption and truth plans."""
 
     def _apply_lazy_iterator_static_prefix_stop_effect(
         self: _StaticMembershipEffectsHost,
@@ -93,15 +93,15 @@ class StaticMembershipEffects:
         include_exhaustion: bool,
     ) -> TypeEnv:
         apply_lazy_iterator_effect_batch = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._apply_lazy_iterator_effect_batch  # pyright: ignore[reportPrivateUsage]
         )
         dunder_backed_builtin_value_may_raise_stop_iteration = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._dunder_backed_builtin_value_may_raise_stop_iteration  # pyright: ignore[reportPrivateUsage]
         )
         apply_bool_like_value_effects = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._apply_bool_like_value_effects  # pyright: ignore[reportPrivateUsage]
         )
         branch = TypeEnv.unreachable()
@@ -161,7 +161,7 @@ class StaticMembershipEffects:
         batch_count: int,
     ) -> tuple[tuple[int, bool], ...]:
         static_bool_reduction_entry_truth = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._static_bool_reduction_entry_truth  # pyright: ignore[reportPrivateUsage]
         )
         if batch_count <= 0:
@@ -187,7 +187,7 @@ class StaticMembershipEffects:
         self: _StaticMembershipEffectsHost, entry: AbstractValue
     ) -> bool | None:
         static_bool_like_value_truth = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._static_bool_like_value_truth  # pyright: ignore[reportPrivateUsage]
         )
         return static_bool_like_value_truth(entry)
@@ -202,23 +202,23 @@ class StaticMembershipEffects:
         stop_iteration_only: bool = False,
     ) -> TypeEnv:
         apply_lazy_iterator_static_consumption_effect = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._apply_lazy_iterator_static_consumption_effect  # pyright: ignore[reportPrivateUsage]
         )
         apply_lazy_iterator_next_effects = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._apply_lazy_iterator_next_effects  # pyright: ignore[reportPrivateUsage]
         )
         static_iter_entries = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._static_iter_entries  # pyright: ignore[reportPrivateUsage]
         )
         static_iter_prefix_entries = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._static_iter_prefix_entries  # pyright: ignore[reportPrivateUsage]
         )
         apply_lazy_iterator_static_membership_effect = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._apply_lazy_iterator_static_membership_effect  # pyright: ignore[reportPrivateUsage]
         )
         if not iterator.lazy_iterator_effects:
@@ -274,43 +274,43 @@ class StaticMembershipEffects:
         prefix_mode: bool = False,
     ) -> TypeEnv:
         lazy_iterator_all_arg_group_batches = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._lazy_iterator_all_arg_group_batches  # pyright: ignore[reportPrivateUsage]
         )
         lazy_iterator_static_membership_consumption_plans = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._lazy_iterator_static_membership_consumption_plans  # pyright: ignore[reportPrivateUsage]
         )
         apply_lazy_iterator_effect_batch = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._apply_lazy_iterator_effect_batch  # pyright: ignore[reportPrivateUsage]
         )
         apply_lazy_iterator_effect = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._apply_lazy_iterator_effect  # pyright: ignore[reportPrivateUsage]
         )
         lazy_iterator_effect_after_pending_groups = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._lazy_iterator_effect_after_pending_groups  # pyright: ignore[reportPrivateUsage]
         )
         advance_lazy_iterator_effects_by_count = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._advance_lazy_iterator_effects_by_count  # pyright: ignore[reportPrivateUsage]
         )
         replace_iter_prefix_value = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._replace_iter_prefix_value  # pyright: ignore[reportPrivateUsage]
         )
         values_local_ref_targets = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._values_local_ref_targets  # pyright: ignore[reportPrivateUsage]
         )
         values_contained_object_ids = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._values_contained_object_ids  # pyright: ignore[reportPrivateUsage]
         )
         assign_static_iterator_expr = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._assign_static_iterator_expr  # pyright: ignore[reportPrivateUsage]
         )
         batches = lazy_iterator_all_arg_group_batches(effect)
@@ -393,7 +393,7 @@ class StaticMembershipEffects:
         batch_count: int,
     ) -> tuple[tuple[int, bool], ...]:
         static_membership_entry_match = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._static_membership_entry_match  # pyright: ignore[reportPrivateUsage]
         )
         if batch_count <= 0:
@@ -413,7 +413,7 @@ class StaticMembershipEffects:
         self: _StaticMembershipEffectsHost, item: AbstractValue, entry: AbstractValue
     ) -> bool | None:
         type_sets_may_overlap = (
-            # 跨职责 host contract。
+            # Cross-concern host contract.
             self._type_sets_may_overlap  # pyright: ignore[reportPrivateUsage]
         )
         if (
