@@ -175,6 +175,10 @@ def main() -> int64:
 
 ## IDE 与调试支持（LSP / DAP / VS Code）
 
+<p align="center">
+  <img src="docs/assets/vscode-debug-demo.gif" alt="Cy VS Code 调试演示" width="840" />
+</p>
+
 Cy 配套了一整套编辑器语言服务与源码级调试工具，均以子模块形式维护：
 
 - **LSP（`lsp/` — `cy-lang-server`）**：直接复用 `cyc.hir` 前端，提供实时诊断、语义高亮、悬停提示、跳转定义、查找引用、文档大纲、代码补全与签名帮助。

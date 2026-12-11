@@ -175,6 +175,10 @@ Run it directly via LLJIT, inspect LLVM IR, or build a standalone native executa
 
 ## IDE & Debugging Support (LSP / DAP / VS Code)
 
+<p align="center">
+  <img src="docs/assets/vscode-debug-demo.gif" alt="Cy VS Code Debugging Demo" width="840" />
+</p>
+
 Cy ships with an integrated editor and debugging stack maintained as submodules:
 
 - **LSP (`lsp/` — `cy-lang-server`)**: Diagnostics, semantic tokens, hover, go-to-definition, references, document symbols, completion, and signature help backed directly by `cyc.hir`.
