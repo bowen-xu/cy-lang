@@ -1,3 +1,5 @@
+> **Language**: **English** · [简体中文](user-guide.zh-CN.md)
+
 # Cy User Guide
 
 This guide introduces Cy to new users so you can quickly write runnable programs and understand the main language features implemented in this repository.

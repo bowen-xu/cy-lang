@@ -1,3 +1,5 @@
+> **Language**: **English** · [简体中文](lsp-dap-vscode-architecture.zh-CN.md)
+
 # Cy Language Server (LSP), Debug Adapter (DAP), and VS Code Extension Architecture
 
 This document describes the implemented Cy IDE language service and source-level debugging architecture across the compiler frontend, `cy-lang-server` (`lsp/`), `cy-lang-dap` (`dap/`), and `cy-vscode-extension` (`vscode-extension/`).
@@ -58,5 +60,5 @@ The `cyc` compiler core **does not host any editor or debugging UI reverse-index
 
 ## 4. `vscode-extension/` Frontend Integration
 
-- **Zero-drift syntax highlighting** (`tools/generate-tm-grammar.mjs`): parses `cyc/grammar/definition/Cy.g4` directly to generate and validate `syntaxes/cy.tmLanguage.json`.
+- **Grammar-synced syntax highlighting** (`tools/generate-tm-grammar.mjs`): parses `cyc/grammar/definition/Cy.g4` directly to generate and validate `syntaxes/cy.tmLanguage.json`.
 - **Python-extension-parity UX** (`src/extension.ts`, `src/debugProvider.ts`, `src/inlineValuesProvider.ts`, `src/lspClient.ts`): provides one-click Run/Debug buttons in the `.cy` editor title bar, zero-`launch.json` debugging via `F5` (auto-saving dirty files before launch), inline end-of-line variable and `self.<field>` value previews while stepped/paused (`InlineValuesProvider`), and a bottom-right language server status bar item with one-click restart.

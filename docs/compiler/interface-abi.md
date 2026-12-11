@@ -1,3 +1,5 @@
+> **Language**: **English** · [简体中文](interface-abi.zh-CN.md)
+
 # `@interface` and Closed ABI Vtable Design Draft
 
 This document is a design draft addressing the tension between two core goals of Cy:

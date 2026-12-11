@@ -1,3 +1,5 @@
+> **Language**: **English** · [简体中文](grammar.zh-CN.md)
+
 # Cy Language Grammar and Design
 
 ## Design Philosophy

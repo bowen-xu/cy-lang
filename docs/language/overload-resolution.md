@@ -1,3 +1,5 @@
+> **Language**: **English** · [简体中文](overload-resolution.zh-CN.md)
+
 # Cy Function Overloading and Overwriting
 
 This document describes Cy's current function overloading and overwriting semantics, along with how the compiler implements them in the HIR stage. For all other syntax rules not explicitly covered here, see [grammar.md](grammar.md).

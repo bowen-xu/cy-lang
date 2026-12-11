@@ -1,3 +1,5 @@
+> **Language**: **English** · [简体中文](mir.zh-CN.md)
+
 # Mid-Level IR (MIR) Specification
 
 ## 1. Design Goals

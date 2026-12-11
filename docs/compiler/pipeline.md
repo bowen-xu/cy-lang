@@ -1,3 +1,5 @@
+> **Language**: **English** · [简体中文](pipeline.zh-CN.md)
+
 Below are the primary code paths to read and modify, organized along the compilation pipeline. For a structured learning sequence, see [`code-reading-order.md`](code-reading-order.md); this document serves as a pipeline quick reference.
 
 **Main Entry Points**

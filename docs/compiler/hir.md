@@ -1,3 +1,5 @@
+> **Language**: **English** · [简体中文](hir.zh-CN.md)
+
 # High-Level IR (HIR) Specification
 
 ## 1. Design Goals

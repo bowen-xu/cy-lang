@@ -1,3 +1,5 @@
+> **Language**: **English** · [简体中文](code-reading-order.zh-CN.md)
+
 # Cy Compiler Code Reading Order
 
 This guide takes you from zero context to being able to modify mainline Cy compiler code. Do not read directories in alphabetical order; first trace one working compilation path end to end, then fill in specialized subsystems.

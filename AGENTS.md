@@ -10,6 +10,8 @@
   阶段计划、阅读笔记、问题发现、设计决策、验证结果和例子索引。
 - 面向用户与开发者的正式设计文档统一维护在 [`docs/`](docs/)；Coding Agent 专用的过程计划与审阅记录维护在
   `.agents/`（默认被 Git 忽略）。
+- 修改文档时，若目标文档同时存在中英文版本（如 `README.md` 与 `README.zh-CN.md`、`docs/**/*.md` 与
+  `docs/**/*.zh-CN.md`），必须同步更新两个版本，保持内容、结构与链接一致。
 - 阶段实现计划统一维护在 `.agents/plans/`；完成后将稳定结论合并回 `docs/` 并清理过程计划。
 - 修改 Python 代码前如本地存在 [`.agents/python-coding-standard.md`](.agents/python-coding-standard.md)，须完整阅读并遵守。
 - 重构前如本地存在 `.agents/design/refactor-spec.md`，须先阅读并保留其中的 LLJIT 与

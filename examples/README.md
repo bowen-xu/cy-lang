@@ -1,3 +1,5 @@
+> **Language**: **English** · [简体中文](README.zh-CN.md)
+
 # Cy Example Suite
 
 This directory contains runnable `.cy` programs organized by **algorithms**, **data structures**, and **design patterns**. Each program defines `main() -> int64` and can be executed directly with the Cy CLI:

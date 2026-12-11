@@ -1,3 +1,5 @@
+> **Language**: **English** · [简体中文](type-inference.zh-CN.md)
+
 # Cy Type Inference Guide
 
 The entry point for Cy's type inference is `TypeInferrer` in `cyc/hir/semantic_analysis/type_inference.py`.

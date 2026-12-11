@@ -1,3 +1,5 @@
+> **Language**: **English** · [简体中文](README.zh-CN.md)
+
 # Cy Grammar Definition
 
 This directory contains the source grammar used by the Cy parser.

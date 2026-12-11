@@ -1,3 +1,5 @@
+> **Language**: **English** · [简体中文](architecture.zh-CN.md)
+
 # Cy Compiler Architecture
 
 This document describes the architecture of the current Cy compiler implementation. To build a systematic understanding of the codebase, follow [`code-reading-order.md`](code-reading-order.md) first; for a concise pipeline reference, see [`pipeline.md`](pipeline.md).

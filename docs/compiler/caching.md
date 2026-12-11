@@ -1,3 +1,5 @@
+> **Language**: **English** · [简体中文](caching.zh-CN.md)
+
 # Caching and Incremental Compilation Design
 
 > **Implementation status: Not yet implemented.** Currently, `compile_file()` / `load_semantic_hir()` only maintains an in-memory `compiled` dictionary cache scoped to a single compilation run; the dependency object artifact cache is also not equivalent to the persistent module, template, and dependency-graph cache designed in this document. Entry points and completion evidence are tracked in the persistent incremental cache roadmap (not yet implemented).

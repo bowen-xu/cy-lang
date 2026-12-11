@@ -1,3 +1,5 @@
+> **Language**: **English** · [简体中文](load-semantic-hir.zh-CN.md)
+
 # `load_semantic_hir` Study Notes
 
 `load_semantic_hir` lives in `cyc/hir/modules.py`. It is the entry point in the Cy compiler for loading a `.cy` source file into a semantically complete HIR module.
