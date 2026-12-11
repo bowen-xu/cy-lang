@@ -3,7 +3,7 @@
 阅读时先通过 ``cyc.main`` 了解 CLI 模式，再以本模块的 ``compile_file()`` 为主线
 理解各阶段；
 support 链接、JIT 和产物生成位于 ``cyc.support``。完整路线见
-``.codex/design/code-reading-order.md``。
+``docs/compiler/code-reading-order.md``。
 """
 
 from __future__ import annotations

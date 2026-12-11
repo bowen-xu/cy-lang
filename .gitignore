@@ -1,4 +1,5 @@
 .antlr/
+.codex/
 .vscode/
 /.archive/
 .DS_Store

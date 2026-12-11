@@ -8,9 +8,9 @@
 
 先读：
 
-- `.codex/design/grammar.md`
-- `.codex/design/architecture.md`
-- `.codex/design/compiler-pipeline.md`
+- `docs/language/grammar.md`
+- `docs/compiler/architecture.md`
+- `docs/compiler/pipeline.md`
 
 重点记住几条防回退规则：
 
@@ -183,12 +183,12 @@ HirNameRef / HirCall / HirMethodCall
 - class/object lifecycle：`cyc/mir/constructors.py`、`cyc/mir/class_assign.py`、`cyc/codegen/classes.py`、`cyc/codegen/objects.py`。
 - callable clean ABI：`cyc/mir/callable_storage_abi.py`、`cyc/codegen/callable_storage_meta.py`。
 - exceptions：`cyc/mir/exceptions.py`、`cyc/mir/exception_abi.py`、`cyc/mir/exception_context.py`、
-  `cyc/codegen/eh.py`、`.codex/design/cy-exception-handling-technical-report.tex`。
+  `cyc/codegen/eh.py`、`docs/research/exception-handling-report.tex`。
 
 阅读目标：
 
 - 不要一次读完所有专题。先选一个语法例子，沿 HIR -> MIR -> LLVM 追踪到底。
-- 专题代码通常同时包含“已迁移主线”和“防回退边界”，读之前先看 `.codex/design/` 中的对应设计。
+- 专题代码通常同时包含“已迁移主线”和“防回退边界”，读之前先看 `docs/` 中的对应设计。
 
 ## 9. 读 LLVM codegen
 

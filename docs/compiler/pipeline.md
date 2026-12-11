@@ -1,5 +1,5 @@
 下面是当前最值得读和改的代码路径，按编译流水线梳理。完整学习顺序
-见 [`.codex/design/code-reading-order.md`](code-reading-order.md)；本文更适合作为流水线速查。
+见 [`code-reading-order.md`](code-reading-order.md)；本文更适合作为流水线速查。
 
 **总入口**
 - `cyc/support.py`

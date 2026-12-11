@@ -3,7 +3,7 @@
 > **实现状态：尚未实现。** 当前 `compile_file()` / `load_semantic_hir()` 只有单次编译过程内的
 > `compiled` 字典缓存；dependency object artifact cache 也不等价于本文设计的持久化模块、模板和依赖图缓存。
 > 实现入口与完成证据统一记录在
-> [`.codex/plans/unimplemented-requirements.md`](../plans/unimplemented-requirements.md#ur-001持久化增量编译缓存)。
+> the persistent incremental cache roadmap (not yet implemented)。
 
 ## 1. 缓存层级
 
