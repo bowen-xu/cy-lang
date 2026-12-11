@@ -318,7 +318,7 @@ line
 
 ```python
 lst: list[int64] = [1, 2, 3]             # 上下文期望 list → 类型为 list[int64]
-arr: array[int64, ...]([1, 2, 3])        # 上下文期望 array → N 推断为 3
+arr = array[int64, ...]([1, 2, 3])       # 上下文期望 array → N 推断为 3
 ```
 
 自定义类可通过 `ilist[T]` 参数接受 `[...]` 字面量：
@@ -404,14 +404,14 @@ array[float64, 4]()                   # 默认初始化
 - **变量定义**：作用域内首次赋值即定义变量，类型由赋值对象推断
 - **类型推断**：默认缺省类型声明，采用懒惰求解——泛型/模板类型在实际调用时确定具体类型
 - **延迟初始化**：允许声明 `x: T` 不赋初值，但使用前必须确定赋值（definite assignment analysis）
-- **声明处直接初始化**：`x: T(args...)` 是 `x: T = T(args...)` 的语法糖，用于按声明类型调用构造/默认初始化，例如 `arr: array[float64, SIZE]()`；若 `T` 是 type alias，也必须按 alias 的目标类型处理，覆盖 primitive/container/ref-like/variant/optional/const 以及泛型 class 实例类型
+- **显式初始化写法**：带类型注解的初始化统一使用标准赋值语法 `x: T = T(args...)` 或由右值推断 `x = T(args...)`（不支持声明处省略等号的 `x: T(args...)` 直接初始化语法）
 - **显式 variant storage**：若同一变量需要在不同路径保存多种类型，必须在首次写入或路径分叉前显式声明 `variant[...]`、`optional[...]` 或存储上下文 `A | B`
 - **作用域查找**：当前作用域未定义的变量，默认查找外层作用域
 - **隔离作用域**：`x: T` 类型声明或 `x = ...` 首次赋值均在本作用域创建新变量，隔离外层同名变量
 - **显式外层声明**：`nonlocal x` 或 `global x` 声明外层作用域变量
 - **歧义报错**：若同一作用域内存在分支——一条分支读取 `x`（外层），另一条分支写入 `x`（本层）——编译器应报错
 
-在函数内，若编译器证明某个分支只会以 `return` 或向函数外传播的异常结束，该分支首次创建的局部绑定不进入其它分支或后续路径；分支前已有的同名绑定仍沿用原存储。不同路径上的独立绑定可以有不同类型，这不构成同一存储的隐式 variant 合流。目前只对可证明的简单退出路径实施该规则：包含未建模的循环控制、局部函数或异常区域时保守保留原有绑定；`break` 和 `continue` 可能抵达函数内后继，不能按函数退出处理。
+函数内所有控制流块（`if`/`elif`/`else`、`for`、`while`、`match`/`case`、`try`/`except`/`finally`）中的用户变量统一归属函数作用域，即使某个分支必然以 `return` 或 `raise` 提前离开函数也不例外：同一函数内不得对同名变量在不同分支绑定不兼容的类型。需要不同类型时，应使用不同变量名，或显式声明 `variant[...]`、`optional[...]` 或存储上下文的 `A | B`。
 
 当前实现会在 name resolution 阶段检查这个分支歧义：同一个 `if` / `elif` / `else` 或 `try` / `except` 结构中，只要某个分支读取外层 binding，而另一个分支通过首次赋值或解构赋值在当前作用域隐式创建同名 binding，就会报错。需要明确写外层变量时应使用 `nonlocal` 或 `global`；需要本地变量时，应在分支前显式建立本地 binding。
 
@@ -1029,7 +1029,7 @@ d = DogAlias()              # 等价于 Dog()
 
 当前实现已支持普通函数名作为编译期别名和 runtime callable 值，也支持 class 名称别名第一阶段：`DogAlias = Dog` 会被记录为编译期 class alias，不分配运行时 storage；别名可用于构造调用 `DogAlias()`、变量/参数/返回类型注解、容器元素类型等类型位置，以及 `type(DogAlias)` 这类 class type object 反射，语义等价于原始 class `Dog`。class alias 支持 module scope 和函数局部词法 scope；局部 alias 只在定义所在 scope 及其后续可见子 scope 内解析，不泄漏到其它函数。
 
-module scope 和函数局部词法 scope 都支持显式 type-expression alias 第一阶段：`MyInt = int64`、`Nums = list[int64]`、`Vec3 = array[float64, 3]`、`Op = callable[[int64], int64]`、`IntBox = Box[int64]` 等 RHS 以 primitive、ref/cref/vref、container、variant/optional/const、callable 或显式泛型 class 实例类型构造开头的声明会记录为编译期类型别名，不分配运行时 storage；`NoneType` 可作为类型别名 RHS，裸 `None` 始终按值处理。别名可用于变量/参数/返回类型注解和嵌套类型位置，也可用于声明处直接初始化和 alias constructor 形式，例如 `x: MyInt()`、`xs: Nums([1, 2])`、`box: IntBox = IntBox(42)`。若泛型 class type alias 来自显式 import 或经过本模块 `NAME = NAME` 再导出，声明处直接初始化和 alias constructor 仍必须使用源模块中的泛型 class 模板实例化，而不能按当前 scope 的同名查找重新解析。module scope 和函数局部词法 scope 都支持类型别名之间的 `NAME = NAME` 转发，例如 `OtherInt = MyInt`，包括显式导入的 type alias 再导出；这类声明同样不分配 runtime storage，局部 alias 只在当前词法 scope 内可见。
+module scope 和函数局部词法 scope 都支持显式 type-expression alias 第一阶段：`MyInt = int64`、`Nums = list[int64]`、`Vec3 = array[float64, 3]`、`Op = callable[[int64], int64]`、`IntBox = Box[int64]` 等 RHS 以 primitive、ref/cref/vref、container、variant/optional/const、callable 或显式泛型 class 实例类型构造开头的声明会记录为编译期类型别名，不分配运行时 storage；`NoneType` 可作为类型别名 RHS，裸 `None` 始终按值处理。别名可用于变量/参数/返回类型注解、嵌套类型位置以及 alias constructor 赋值形式，例如 `x: MyInt = MyInt()`、`xs: Nums = Nums([1, 2])`、`box: IntBox = IntBox(42)`。若泛型 class type alias 来自显式 import 或经过本模块 `NAME = NAME` 再导出，alias constructor 仍必须使用源模块中的泛型 class 模板实例化，而不能按当前 scope 的同名查找重新解析。module scope 和函数局部词法 scope 都支持类型别名之间的 `NAME = NAME` 转发，例如 `OtherInt = MyInt`，包括显式导入的 type alias 再导出；这类声明同样不分配 runtime storage，局部 alias 只在当前词法 scope 内可见。
 
 显式 `type[Class]` 类型注解、参数和返回类型也已支持第一阶段 class type object 值：`T: type[Dog] = Dog` 会把 `Dog` 或 class alias lower 为稳定 runtime type id，并可作为普通 `int64` ABI 值存储、传参、返回和比较；若 type object 的静态类型是唯一 class，`T(args...)` 会在编译期解析回该 class 并复用现有 constructor overload、RAII cleanup 和异常 ABI。`type[Interface]` 也可作为第一阶段 interface type-object 约束：`T: type[Speaker] = Dog` 会检查 `Dog` 是否满足 `Speaker` 的 interface surface 或 hard Protocol requirement，并在运行期值中保留 `Dog` 的 actual type id；`type[Readable[Item = int64]]` 会按 associated binding 过滤 actual class。interface type-object 可存储、传参、返回和比较；若 interface 或 hard Protocol 声明了 `@staticmethod @interface + ...` requirement，`T.static_requirement(...)` 会按 runtime type id 分派到满足该 requirement 的 actual class staticmethod。`T(args...)` / `T(name=value)` 这类 interface type-object dynamic construction 已支持第一阶段 runtime type-id constructor dispatch：编译器枚举当前 executable 可见、以及 imported dependency module 可达且满足 target/binding 的 concrete actual class cases，调用匹配 actual class 的 constructor，并返回当前调用点可表示的 result `variant[...]`。constructor table fast path 会把所有 actual case 的显式 positional/keyword 参数规范化为同一组 closed ABI positional 参数；default 参数只有在 table 只有一个 actual constructor case，或多 actual case 在同一 ABI 参数位置提供相同的 side-effect-free literal 默认值且 closed 参数类型一致时，才会被补齐进 table 参数。其它多 actual case 省略 default 参数时仍保守走非 table fallback，`vref[Interface](T(...))` 的 owned-result fast path 也会拒绝这类 actual-specific default。sidecar 中主模块 result `variant[...]` 无法表示的 constructor actual 只参与 ABI validation，不会被隐式加入返回类型。编译器内部已经有 owned-erased constructor result carrier、result layout lookup、cleanup helper，以及 owned-result 到 `vref[Target]` 的 target+actual witness lookup；这些是后续 unknown concrete layout 返回边界的 ABI 基础，不是当前用户可写的 storage 类型。`vref[Interface](T(args...))` 会把 interface type-object construction 降到内部 owned-erased result，再构造非 owning `vref` view；zero-cost EH 路径下，若 actual constructor 可能抛出，boxed constructor helper 会通过 `invoke` 调用，异常边先清理 hidden owned result，再进入外层 `except` / rethrow。constructor 抛出且对象尚未构造完成时，owned-result cleanup 只释放 erased data，不调用 actual destructor。在 `build --dependency-source-imports` 中，该路径已可消费 imported actual class、以及只经 imported `type[Interface]` 返回值暴露的 hidden actual class 的 constructor helper、result layout 和 `(Actual, Interface)` vref witness。linked sidecar 若暴露外部可链接的 vref handle 或 slot pointer，可 materialize 到主模块 `__cy_vref_witness_lookup_entries`；若只暴露 dependency 内部 slot symbols，则当前保守跳过。
 
@@ -1140,13 +1140,13 @@ match value:
 - `case literal:`：支持整数、浮点、字符串、bool 和 `None` 字面量，语义等价于 `subject == literal`
 - `case TypeName:` / `case A | B:`：语义等价于 `isinstance(subject, TypeName)`；对 `variant[...]` subject 会按 runtime tag 判断
 - `case _:`：通配分支，匹配所有剩余情况
-- `case (p1, p2, ...):`：tuple 解构 pattern；subject 必须是对应 arity 的 tuple，或 `variant[...]` 中 arity 匹配的 tuple member。单元素 tuple pattern 使用 `case (p,):`，与单元素 tuple literal 保持一致。元素 pattern 当前支持 `_`、literal、type pattern、对应的 `as name` 绑定，以及递归嵌套 tuple pattern，例如 `case (int64 as a, (int64 as b, int64 as c) as pair):`。tuple subject 还支持一个可变长度 rest 元素：`case (head, *_, tail):` 只检查 prefix/suffix，`case (head, *middle, tail):` 会把中间段绑定为 case-local tuple 值；若中间段为空，则绑定类型为 `tuple[]`。若 subject 是 `variant[...]`，rest pattern 要求恰好一个 tuple member 满足最小 arity，否则 `*name` 的静态 tuple 类型不唯一，编译时报错。tuple pattern 也支持整体绑定：`case (int64, int64) as pair:` 命中后 `pair` 是匹配到的 tuple 值；若 subject 是 variant tuple member，则先 unwrap active member 再绑定。嵌套 tuple pattern 作为元素时也可用 `as name` 绑定中间 tuple。pattern 命中后绑定名只在该 case body 内有效
-- `case ClassName(field as name, other: Type as value):`：class 具名字段解构 pattern。subject 必须是 `ClassName` class value、其派生 class value、`ref[ClassName-or-derived]`、`cref[ClassName-or-derived]`、`vref[ClassName-or-derived]`，或 `variant[...]` 中唯一可赋给 `ClassName` 的 class value member。`ref` / `cref` subject 会先按引用内层类型检查名义子类型关系，再从被引用对象地址读取字段；`vref` subject 只按 annotation 中的类型表面参与这个检查，随后从 vref object pointer 读取字段，不根据 runtime concrete type 选择其它布局。字段 pattern 通过字段名访问，不依赖字段布局顺序；字段子 pattern 支持 `_`、literal、type pattern、tuple pattern、嵌套 class pattern 以及对应的 `as name` 绑定。字段若是 class value，绑定会保持地址别名，不复制对象；primitive / 普通 value 字段绑定为 case-local 值 slot。class pattern 也支持整体绑定：`case Box(value as v) as box:` 中 `box` 是匹配对象的地址别名。继承字段已纳入 class layout：基类字段在前，派生类新增字段在后；基类 pattern 作用于派生对象时，只能看见并解构基类字段前缀，不会复制对象，也不会创建独立子对象切片
+- `case (p1, p2, ...):`：tuple 解构 pattern；subject 必须是对应 arity 的 tuple，或 `variant[...]` 中 arity 匹配的 tuple member。单元素 tuple pattern 使用 `case (p,):`，与单元素 tuple literal 保持一致。元素 pattern 当前支持 `_`、literal、type pattern、对应的 `as name` 绑定，以及递归嵌套 tuple pattern，例如 `case (int64 as a, (int64 as b, int64 as c) as pair):`。tuple subject 还支持一个可变长度 rest 元素：`case (head, *_, tail):` 只检查 prefix/suffix，`case (head, *middle, tail):` 会把中间段绑定为函数作用域中的 tuple 值；若中间段为空，则绑定类型为 `tuple[]`。若 subject 是 `variant[...]`，rest pattern 要求恰好一个 tuple member 满足最小 arity，否则 `*name` 的静态 tuple 类型不唯一，编译时报错。tuple pattern 也支持整体绑定：`case (int64, int64) as pair:` 命中后 `pair` 是匹配到的 tuple 值；若 subject 是 variant tuple member，则先 unwrap active member 再绑定。嵌套 tuple pattern 作为元素时也可用 `as name` 绑定中间 tuple。pattern 命中后产生的绑定名归属所在函数作用域，与普通局部变量一致
+- `case ClassName(field as name, other: Type as value):`：class 具名字段解构 pattern。subject 必须是 `ClassName` class value、其派生 class value、`ref[ClassName-or-derived]`、`cref[ClassName-or-derived]`、`vref[ClassName-or-derived]`，或 `variant[...]` 中唯一可赋给 `ClassName` 的 class value member。`ref` / `cref` subject 会先按引用内层类型检查名义子类型关系，再从被引用对象地址读取字段；`vref` subject 只按 annotation 中的类型表面参与这个检查，随后从 vref object pointer 读取字段，不根据 runtime concrete type 选择其它布局。字段 pattern 通过字段名访问，不依赖字段布局顺序；字段子 pattern 支持 `_`、literal、type pattern、tuple pattern、嵌套 class pattern 以及对应的 `as name` 绑定。由于模式绑定归属函数作用域，class value 字段和整体绑定（如 `case Box(value as v) as box:`）均会按值语义拷贝到函数作用域的独立所有权槽中并接入动态 RAII 清理，不与原对象共享悬空地址别名。继承字段已纳入 class layout：基类字段在前，派生类新增字段在后；基类 pattern 作用于派生对象时，只能看见并解构基类字段前缀，不会创建独立子对象切片
 - `case ClassName(p1, p2, ...):`：class 位置字段解构 pattern。位置元素按 class layout 字段顺序映射到字段，例如 `case Point(int64 as x, int64 as y):` 等价于按 `Point` 的前两个字段分别匹配。若 class 存在继承，字段顺序为基类字段优先、派生类新增字段随后；基类 pattern 作用于派生对象时，位置字段按基类字段顺序解释。位置元素同样支持 `_`、literal、type pattern、tuple pattern、嵌套 class pattern 和 `as name` 绑定。同一个 class pattern 中也可混用位置字段和具名字段，例如 `case Point(int64 as x, y: int64 as y):`；具名字段仍按字段名访问，且不能重复匹配已经由位置元素映射到的字段。位置元素数量超过 pattern class 的字段数量时编译时报错。`vref[Base]` subject 使用 `case Child(...)` 时会先读取 vtable 中记录的 runtime actual type id：只有实际对象类型正好是 `Child` 时才继续按 `Child` 布局解构 object pointer 并测试字段子 pattern；若实际对象是其它 `Base` 子类则不会读取 `Child` 字段，直接继续测试后续 case。runtime 子类 class pattern 支持与普通 class pattern 相同的字段子 pattern，包括 literal、tuple、嵌套 class pattern 和绑定
 
-`case TypeName as name:` 支持类型绑定：pattern 命中后，`name` 在该 case body 的独立局部作用域中绑定为匹配到的 `TypeName` 值，且不会泄漏到其它 case 或 `match` 之后。若 subject 是 `variant[...]`，primitive / 普通 value member 会从 active member 中 unwrap 出值并存入 case-local slot；class value member 使用 address-preserving binding，`name` 是指向 variant data 中 active member 的 case-local alias。若 subject 本身就是匹配的 class value lvalue，`name` 同样绑定为原对象地址别名。上述 class value binding 不复制对象、不转移所有权，也不注册额外析构。因此 `name.method()` 会直接作用于被匹配对象；如果 subject 是原变量，这类修改会写回原对象或原 variant，如果 subject 是临时表达式，则只作用于 match 临时 slot。若 `TypeName` 是 soft interface 或 hard Protocol target，且 variant subject 有多个但非全部 member 满足该 interface，`name` 会绑定为由命中 member 组成的 subset `variant[...]` 值。`case A | B as name:` 作为 union type pattern binding 时不会把 `name` 绑定为某个单一 member，也不会根据当前 tag 合成子 variant；它绑定整个已匹配 subject，静态类型保持 subject 原类型，case body 内可继续用 `isinstance(name, A)`、`match name:` 或显式 type binding 细分。`case _ as name:` 用于绑定整个 subject：class value lvalue subject 会绑定为原对象地址别名，primitive / 普通 value subject 会绑定为 case-local 值 slot。`case literal as name:` 也已支持，literal pattern 命中后把整个 subject value 绑定到 `name`，绑定类型使用 subject 的静态类型；guard 为 false 时 case body 不执行，绑定也不会泄漏。当前 binding 支持 type、union type、wildcard、literal、tuple 和 class pattern。
+`match` 的所有模式绑定（包括 `case TypeName as name:`、`case A | B as name:`、`case _ as name:`、`case literal as name:`、tuple/rest 解构与 class 字段/整体绑定）均统一归属所在**函数作用域**，不再作为 case 级局部特例隔离。因此：不同 `case` 中绑定的同名变量必须类型兼容（除非此前在外层显式声明了 `variant[...]` / `A | B` 以便自动装箱）；`match` 之后能否读取某个模式绑定名，统一由 definite assignment analysis 决定（只要所有可达的 fallthrough 路径都对该名字完成绑定或赋值，即可在 `match` 后继续读取）。对 `variant[...]`、class value 或其它资源类型，模式绑定会按值语义写入函数作用域中的独立所有权槽并由动态 cleanup stack 负责 RAII 析构（在循环重复匹配或后续覆写时先安全清理旧值，且即使 subject 是临时表达式或随后被重赋值的 `variant`，绑定变量依然安全存活）；若希望原地修改原对象，可在 `match box: case Box:` 中使用 case 内隐式收窄后的原主体名 `box`。若 `TypeName` 是 soft interface 或 hard Protocol target，且 variant subject 有多个但非全部 member 满足该 interface，`name` 会绑定为由命中 member 组成的 subset `variant[...]` 值。`case A | B as name:` 作为 union type pattern binding 时绑定整个已匹配 subject，静态类型保持 subject 原类型，case body 内可继续用 `isinstance(name, A)`、`match name:` 或显式 type binding 细分。
 
-`case pattern if guard:` 也已支持。guard 表达式只会在 pattern 命中后求值；guard 为 false 时继续测试后续 case。因此有副作用或可能抛出异常的 guard 不会在 pattern 不匹配时执行。`match` 参与 definite assignment analysis：只有所有可落到后续代码的匹配路径都完成赋值，后续读取才被认为安全；已经以 `return` / `raise` / `break` / `continue` 结束的 case body 不参与后续合并。没有可证明覆盖剩余情况的 `case _` 时，analysis 会保留“无分支匹配”的隐式 fallthrough 路径；若所有静态可达 case 都终止且存在可证明覆盖剩余情况的 `case _`，则 match 后续代码视为不可达。若 subject 静态类型就是 tuple，且某个 tuple pattern 的 arity 与 subject arity 不匹配，该 case 会被视为静态不可达，HIR flow/type inference 和 MIR lowering 都会跳过其 body；带 rest 的 tuple pattern 以最小 arity 判断可达性，例如 `(head, *_, tail)` 可匹配任意长度大于等于 2 的 tuple。`variant[...]` subject 不按这个规则跳过，因为仍需根据 runtime tag 判断可能匹配的 tuple member。当前已支持 named subject 的第一阶段 case 局部类型收窄：若写 `match value:` 且某个分支是 `case TypeName:` / `case TypeName as name:`，则该 case body 内直接读取 `value` 会按 `TypeName` 推断和 lowering；对 variant subject 会 unwrap active member，对 class value subject 会保持 address-preserving alias。该收窄只作用于 case-local scope，不影响其它 case 或 `match` 之后。纯属性链 subject 的第一阶段收窄也已支持：若写 `match name.field:` 或 `match name.field.field...:`，case body 内再次读取同一属性链表达式时，会映射到 match subject slot，并按当前 type pattern 的类型推断和 lowering；对 variant 字段同样会按 tag unwrap，对 class value member 保持地址语义。稳定下标 subject 的第一阶段收窄也已支持：`match stable_expr[index_expr]:` 中的 `stable_expr` 和 `index_expr` 都必须由名字、属性链、下标链或 int/str/bool/`None` 字面量组成；case body 内再次读取同一表达式时按 pattern type 处理。例如 `match values[i]: case int64: return values[i] + 1` 和 `match dict_obj[holder.key]: ...` 都会复用 match subject slot。函数调用、算术表达式、三元表达式和其它可结构化记录的 subject 也会求值一次并保存到 match subject slot；case body 内若重新书写完全相同的表达式，编译器会映射到该 subject slot，并按当前 type pattern 的类型推断和 lowering。例如 `match choose(): case int64: return choose() + 1` 不会再次调用 `choose()`，而是读取已保存的 match subject。也可继续写 `case TypeName as name:` 显式绑定收窄后的值。
+`case pattern if guard:` 也已支持。pattern 命中后先完成该 case 的模式绑定，再对 `guard` 表达式求值，因此 `guard` 中可以直接引用本 case 刚绑定的名字（例如 `case int64 as n if n > 0:`）；若 `guard` 为 false，则不执行 case body 并继续测试后续 case，且该未命中的分支不会使绑定名在后续路径被误判为确定已赋值。有副作用或可能抛出异常的 guard 仍不会在 pattern 不匹配时执行。`match` 参与 definite assignment analysis：只有所有可落到后续代码的匹配路径都完成赋值（含模式绑定），后续读取才被认为安全；已经以 `return` / `raise` / `break` / `continue` 结束的 case body 不参与后续合并。没有可证明覆盖剩余情况的 `case _` 时，analysis 会保留“无分支匹配”的隐式 fallthrough 路径；若所有静态可达 case 都终止且存在可证明覆盖剩余情况的 `case _`，则 match 后续代码视为不可达。若 subject 是非左值临时表达式，其临时 subject slot 会在 `match` 结束（或提前离开 `match`）时自动析构。若 subject 静态类型就是 tuple，且某个 tuple pattern 的 arity 与 subject arity 不匹配，该 case 会被视为静态不可达，HIR flow/type inference 和 MIR lowering 都会跳过其 body；带 rest 的 tuple pattern 以最小 arity 判断可达性，例如 `(head, *_, tail)` 可匹配任意长度大于等于 2 的 tuple。`variant[...]` subject 不按这个规则跳过，因为仍需根据 runtime tag 判断可能匹配的 tuple member。当前已支持 named subject 的第一阶段 case 局部类型收窄：若写 `match value:` 且某个分支是 `case TypeName:` / `case TypeName as name:`，则该 case body 内直接读取 `value` 会按 `TypeName` 推断和 lowering；对 variant subject 会 unwrap active member，对 class value subject 会保持 address-preserving alias。该隐式收窄仍只作用于当前 case body，不影响其它 case 或 `match` 之后。纯属性链 subject 的第一阶段收窄也已支持：若写 `match name.field:` 或 `match name.field.field...:`，case body 内再次读取同一属性链表达式时，会映射到 match subject slot，并按当前 type pattern 的类型推断和 lowering；对 variant 字段同样会按 tag unwrap，对 class value member 保持地址语义。稳定下标 subject 的第一阶段收窄也已支持：`match stable_expr[index_expr]:` 中的 `stable_expr` 和 `index_expr` 都必须由名字、属性链、下标链或 int/str/bool/`None` 字面量组成；case body 内再次读取同一表达式时按 pattern type 处理。例如 `match values[i]: case int64: return values[i] + 1` 和 `match dict_obj[holder.key]: ...` 都会复用 match subject slot。函数调用、算术表达式、三元表达式和其它可结构化记录的 subject 也会求值一次并保存到 match subject slot；case body 内若重新书写完全相同的表达式，编译器会映射到该 subject slot，并按当前 type pattern 的类型推断和 lowering。例如 `match choose(): case int64: return choose() + 1` 不会再次调用 `choose()`，而是读取已保存的 match subject。也可继续写 `case TypeName as name:` 显式绑定收窄后的值。
 
 覆盖分析不会因为 wildcard pattern 本身就假定带 guard 的 case 必然匹配。当前只证明 bool 字面量及 `not` / `and` / `or` 在正常返回时的布尔结果，并识别相邻、无绑定且纯读取同一 bool 声明的互补 guard；分析不会为了证明覆盖而执行 guard 或省略运行时的 guard 求值。名称（包括 `const`）、算术表达式及函数调用结果本身若无法由上述规则证明，则保守视为未知。因此部分实际总为真的 guard 仍可能使后续读取被静态拒绝；修复引用只读能力和扩展可靠证明之前，不依赖通用常量求值或未经验证的函数摘要。MIR 的布尔 pattern 穷尽检查使用相同的 guard 原则。
 
@@ -1260,7 +1260,7 @@ from math import sqrt, sin    # 导入指定名称
 from math import *            # 导入全部（不推荐）
 ```
 
-当前实现允许 import 出现在 module 顶层 declarations 区域；若模块使用顶层可执行语句合成入口，则第一条可执行语句之后不能再出现 import、class、function、const 或 module global 声明。显式 `main()` 与顶层可执行语句不能混用。
+当前实现允许 import 出现在 module 顶层 declarations 区域；module 顶层只允许声明语句（import、class、function、const、module global 和类型别名），不允许顶层可执行语句。若模块定义了入口函数 `main`，`main` 在整个文件中最多只能定义一次，且必须位于文件最末尾（`main` 之后不能再出现任何声明或 import）。
 
 当前 module 自己的非 `const` 顶层变量有真实 runtime storage；被实际拉入当前 executable 的 imported functions 所依赖的 imported globals 也会有独立 runtime storage。入口 `main()` 会先调用内部 `__cy_module_init()` 初始化这些 storage，再执行用户写在 `main()` 中的语句。imported module 的 `main()` 不会执行。
 
@@ -1314,27 +1314,30 @@ def sqrt(x: float64) -> float64:
 
 ### 8.4 入口点
 
-模块本身可执行，通过 `__name__` 判断是否作为入口模块运行：
+Cy 采用显式入口函数 `def main() -> int64:`（不提供 Python 风格的顶层脚本可执行语句）：
 
 ```python
 # my_module.cy
 def run():
     print("Hello, World!")
 
-if __name__ == "__main__":
-    run()
-
-# 或直接顶层执行
-print("Hello, World!")
+def main() -> int64:
+    if __name__ == "__main__":
+        run()
+    return 0
 ```
 
-当前实现中，入口模块会注入 `__name__ = "__main__"`，导入模块会注入自身 dotted module name；module 顶层支持在 declarations/imports 之后书写可执行语句，编译器会把这些语句按源码顺序合成为入口 `main() -> int64`，因此 `if __name__ == "__main__": ...` guard、顶层函数调用表达式和顶层 `return` 都可直接作为入口执行路径。被 import 的模块即使包含同样的顶层可执行语句，也只作为该模块的普通导入入口函数存在，不会覆盖当前 executable 的入口。显式 `def main() -> int64` 仍保持支持；当前显式 `main` 和顶层可执行语句不能混用，并且第一条顶层可执行语句之后不能再出现 import、function、class、const 或 module global 声明。顶层 `NAME = expr` 仍按 module global 声明解释，不是 Python 式运行时重赋值；需要运行时修改已有 global 时，应在顶层调用的函数体内使用 `global NAME` 后赋值，或使用其它非裸名字 assignment 形式。
+入口点与文件结构规则如下：
+- **显式 `main` 唯一入口**：module 顶层仅允许声明（import、class、enum、function、const、module global、type alias），不允许直接书写 `if __name__ == "__main__":`、`print(...)`、`return` 等顶层可执行语句。
+- **`main` 必须位于文件末尾**：如果模块定义了 `main`，整个文件最多只能定义一个 `main`，并且它必须是文件的最后一个顶层声明——`main` 之后不得再出现 import、function、class、const 或 module global 声明。
+- **`__name__` 运行期模块名**：入口模块仍会注入 `__name__ = "__main__"`，被 import 的模块注入自身 dotted module name；在 `main()` 或其它普通函数内部仍可按普通 `if` 判断 `__name__ == "__main__"`。被 import 模块中的 `main()` 不会作为可执行程序入口执行。
+- **顶层变量语义**：顶层 `NAME = expr` 始终按 module global 声明解释；需要运行时修改已有 global 时，应在函数体内使用 `global NAME` 后赋值。
 
 ---
 
 ## 9. 完整示例
 
-完整示例同样遵守当前 module 文件结构规则：所有 import、class、function、const 和 module global 声明必须出现在顶层可执行语句之前；入口执行块放在文件末尾。
+完整示例同样遵守当前 module 文件结构规则：所有 import、class、function、const 和 module global 声明位于前部，入口函数 `main` 放在文件最末尾。
 
 ```python
 # ============================================
@@ -1396,8 +1399,8 @@ def use_collections():
 
     # 定长数组（编译期大小）
     SIZE: const[int64] = 4
-    arr: array[float64, SIZE]()              # 默认初始化
-    arr2: array[float64, ...]([1.0, 2.0])    # ilist，N 推断为 2
+    arr: array[float64, SIZE] = array[float64, SIZE]()  # 默认初始化
+    arr2 = array[float64, ...]([1.0, 2.0])              # ilist，N 推断为 2
     arr[0] = 3.14
 
 # === variant 多态示例 ===
@@ -1419,8 +1422,8 @@ def safe_trunc_div[T: int64 | float64](a: T, b: T) -> T:
         return T()             # 零值
     return a // b              # 截断除法，返回同一 T；/ 对整数会返回 float
 
-# === 使用 ===
-if __name__ == "__main__":
+# === 入口点（必须位于文件末尾） ===
+def main() -> int64:
     v = Vec[int64]()
     v.push(10)
     v.push(20)
@@ -1445,6 +1448,7 @@ if __name__ == "__main__":
     make_sound(variant[Dog, Cat](Dog()))  # "Woof!"
     make_sound(variant[Dog, Cat](Cat()))  # "Meow!"
     make_sound(variant[Dog, Cat](Dog()))  # "Woof!"
+    return 0
 ```
 
 ---

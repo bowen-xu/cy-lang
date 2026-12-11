@@ -38,7 +38,7 @@ Build a native executable:
 ./hello
 ```
 
-For normal programs, defining an explicit `main() -> int64` is recommended. The return value of `main` is the process exit code.
+Executable programs use an explicit `main() -> int64` entry point. The return value of `main` is the process exit code.
 
 ## Program Structure
 
@@ -53,7 +53,7 @@ def main() -> int64:
     return 0
 ```
 
-If a file defines an explicit `main`, do not mix it with top-level executable statements. Module members are public by default; names starting with an underscore are private by convention.
+Module top level allows only declarations (imports, functions, classes, enums, constants, module globals, and type aliases), not top-level executable statements. If a file defines `main`, it may appear at most once and must be the very last declaration in the file. Module members are public by default; names starting with an underscore are private by convention.
 
 ## Comments
 

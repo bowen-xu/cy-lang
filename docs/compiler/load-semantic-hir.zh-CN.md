@@ -150,7 +150,7 @@ return hir_module
 
 - 函数、类、变量、类型别名会变成 HIR declaration。
 - import 会变成 `HirImport`。
-- 顶层可执行语句会被 `HirBuilder.visitModule()` 合成为一个 synthetic `main()`。
+- `HirBuilder.visitModule()` 会校验模块顶层声明顺序：如果存在 `main()`，全文件最多定义一个且必须位于最末尾。
 - 类型名、变量名、函数调用等很多东西还没有完成最终绑定。
 
 如果 parse 或 builder 阶段失败，会被包装成：

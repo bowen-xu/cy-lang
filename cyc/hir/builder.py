@@ -121,8 +121,8 @@ class HirBuilder(
     """Visit parse tree and build HIR.
 
     Most expression/type/statement details live in the mixins. This class owns
-    module-level structure, top-level declaration ordering, imports, decorators,
-    and synthetic ``main`` creation for top-level executable statements.
+    module-level structure, top-level declaration ordering (including the
+    unique trailing ``main`` rule), imports, and decorators.
     """
 
     module_name: str

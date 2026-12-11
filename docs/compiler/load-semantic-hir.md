@@ -148,7 +148,7 @@ This stage is primarily structural lowering rather than full semantic analysis. 
 
 - Functions, classes, variables, and type aliases become HIR declarations.
 - Imports become `HirImport` nodes.
-- Top-level executable statements are synthesized into a `main()` function by `HirBuilder.visitModule()`.
+- `HirBuilder.visitModule()` enforces module top-level declaration ordering: `main()`, if present, may be defined only once and must appear as the last declaration in the file.
 - Type names, variable names, and function calls are not yet finally bound.
 
 Failures during parsing or HIR building are wrapped as:

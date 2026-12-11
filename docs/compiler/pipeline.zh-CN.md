@@ -238,8 +238,6 @@ HIR 运行时语法遍历须覆盖引用目标、删除目标、切片边界、�
 
 普通局部声明的固定大小栈槽在函数入口分配，以支配所有跨分支或循环的后续访问；初始化、构造和清理仍在原有控制流和作用域执行。match 右值主体物化到槽、从槽加载主体以及将 tuple 绑定值写入槽时，沿实际来源传播递归 callable storage ABI；该 metadata 不包含所有权或 cleanup 状态，不能从不完整类型重新猜测 ABI。
 
-名称解析为已证明离开函数的分支记录独立局部绑定，并在 HIR 标记相应分支；MIR 在该分支清理后恢复进入前的名称映射，对同名但不同声明分配不同栈槽。进入分支前的已有绑定保持共享；循环退出及异常处理器可能接续的路径不能仅按普通终止指令隔离。
-
 函数形参若已分配局部存储，名称读取必须从当前绑定的存储加载，而不能直接复用函数入口 SSA 值；对形参的重新赋值应在后续读取中可见。只有名称仍直接绑定入口变量、没有物化存储时才读取入口值。cleanup 因 match 等收窄绑定回退查找原 owner 时，也必须优先使用物化存储槽，而不能选择仍保存在 locals 中的旧参数 SSA 值。引用、聚合和方法接收者继续遵循各自的存储与 ABI 规则。
 
 跨模块 class 布局依赖闭包须包含已解析 class 的基类和字段类型，保证独立编译的使用方和定义方得到相同的继承字段顺序。多重继承的 base-view 调整以派生类完整 LLVM struct 的目标字段 GEP 计算地址，避免手工累加字段大小而漏掉对齐；末尾无字段基类使用 struct 末端地址。
@@ -455,7 +453,7 @@ def main() -> int64:
 
 Python 风格 `__del__` 不可抛异常语义在编译器各阶段闭合：HIR 全面解除 `__del__` 体内的调用、构造、callable 与 `raise` 限制；MIR 异常效应分析将 `__del__` 对外视为 `no_effect()`（`nothrow`），若 `__del__` 函数体静态证明不展开则直接降低为 `ClassName____del__`（零包装、零 personality、零开销），若函数体可能展开则将方法体降低为普通内部方法 `__cy_dtor_body__ClassName____del__` 并为 `ClassName____del__` 生成薄包装（`invoke` 方法体并在 catch-all landingpad 中通过 `MirReportUnraisableInstr` 经标准 libc `write(2, ...)` 输出 CPython 风格 `stderr` 报告、释放用户异常 payload、调用 `cy_end_catch` 后 `ret void`）。所有容器、聚合、closure、class 字段及动态 cleanup stack 均只保留单一非终止析构路径（对既有 `lljit/` runtime ABI 传 `active_unwind=0` 与同一 `dtor`，不再生成 `_active_unwind` 重复 thunk 或 `cy_terminate` 分支）。同时，`MirRethrowTerminator` 在函数出口重抛时经 `invoke @cy_rethrow` + cleanup `cy_end_catch` + `resume`、在同函数内重抛至外层 landingpad 时先读取异常四字段并调用 `cy_end_catch` 再 `invoke @cy_throw`，严格维持 Itanium C++ ABI catch-stack 配对平衡，确保活动异常展开期间析构内部包含未匹配 `try`/`except` 时也不破坏外围异常状态。
 
-控制流块（`if`/`match`/`for`/`while`/`try`/`except`/`finally`）的用户变量统一归属函数作用域：HIR 通过 `HirScope.is_lexical_subscope` / `binding_scope()` 将仅限局部的 `except ... as e` 与 `match` 模式绑定隔离在子作用域，普通用户变量声明、`for` 循环目标及合流预声明均绑定至函数作用域；MIR 的 `_leave_scope()`、循环 `break`/`continue` 清理与同函数 `try` 异常传播仅清理 `%` 前缀编译器临时值，用户变量则由统一动态 cleanup stack 在重定义、循环覆写与函数退出（含未捕获异常离开函数与 `main_uncaught`）时按真实构造逆序销毁。
+控制流块（`if`/`match`/`for`/`while`/`try`/`except`/`finally`）的用户变量与 `match` 模式绑定统一归属函数作用域：HIR 仅通过 `HirScope.is_lexical_subscope` / `binding_scope()` 将 `except ... as e` 与 `match` 隐式主体收窄隔离在子作用域，普通用户变量声明、`for` 循环目标、`match` 模式绑定及合流预声明均绑定至函数作用域（即使分支会通过 `return` / `raise` 提前退出也不做独立类型特例）；MIR 的 `_leave_scope()`、循环 `break`/`continue` 清理与同函数 `try` 异常传播仅清理 `%` 前缀编译器临时值（包括非左值 `match` 主体临时槽），用户变量和 `match` 模式绑定槽则由统一动态 cleanup stack 在重定义、循环覆写与函数退出（含未捕获异常离开函数与 `main_uncaught`）时按真实构造逆序销毁。
 
 `while` 条件求值产生的 scoped temporary 属于外围词法作用域；循环体的 break/continue 清理边界应在条件 lowering 后记录，既不能提前销毁条件临时值，也不能跳过循环体自己的临时资源。`range` 循环将内部递增计数槽与用户目标变量槽分离，保证 0 次迭代不覆写外层同名变量且正常结束时保留最后一个产出值。
 
