@@ -1,4 +1,4 @@
-"""绑定 dict callable metadata 并选择 dict value LLVM layout。"""
+"""Bind dict callable metadata and select the dict value LLVM layout."""
 
 from __future__ import annotations
 
@@ -21,14 +21,14 @@ type _NestedCallableAbis = tuple[tuple[str | None, ...] | None, ...]
 
 
 class DictContainerMetadataAndTypesMixin:
-    """维护 dict MIR metadata 与 value backend 类型选择。"""
+    """Maintain dict MIR metadata and value backend type selection."""
 
     def _bind_dict_value_metadata_from_meta(
         self: DictContainerHost,
         var: MirVar,
         metadata: DictContainerMetadata,
     ) -> None:
-        """把 dict value callable ABI metadata 绑定到 MIR value。"""
+        """Bind dict value callable ABI metadata to a MIR value."""
 
         bind_dict_value_variable_metadata(var, metadata)
 
@@ -37,7 +37,7 @@ class DictContainerMetadataAndTypesMixin:
         var: MirVar,
         metadata: DictContainerMetadata,
     ) -> None:
-        """把 dict-level callable ABI metadata 绑定到 MIR value。"""
+        """Bind dict-level callable ABI metadata to a MIR value."""
 
         bind_dict_variable_metadata(var, metadata)
 
@@ -51,7 +51,7 @@ class DictContainerMetadataAndTypesMixin:
         tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
         tuple_elem_tuple_elem_callable_abis: _NestedCallableAbis | None = None,
     ) -> object:
-        """按 HIR type 与 recursive callable ABI 返回 dict value LLVM 类型。"""
+        """Return the dict value LLVM type from the HIR type and recursive callable ABI."""
 
         return self._llvm_container_storage_type(
             hir_type,
@@ -66,7 +66,7 @@ class DictContainerMetadataAndTypesMixin:
         self: DictContainerHost,
         metadata: DictContainerMetadata,
     ) -> DictValueTypeMetadata:
-        """返回 dict value layout 所需的固定 metadata。"""
+        """Return the fixed metadata required for the dict value layout."""
 
         return DictValueTypeMetadata(
             callable_storage_abi=dict_value_storage_abi(metadata),
@@ -82,7 +82,7 @@ class DictContainerMetadataAndTypesMixin:
         self: DictContainerHost,
         metadata: DictContainerMetadata,
     ) -> object:
-        """按 dict MIR metadata 生成 value LLVM 类型。"""
+        """Generate the value LLVM type from dict MIR metadata."""
 
         return self._llvm_dict_value_type(
             required_value_type(metadata),

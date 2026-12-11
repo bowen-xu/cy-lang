@@ -1,4 +1,4 @@
-"""分析进入 try 前的 callable storage 路径状态。"""
+"""Analyze callable storage path state before entering a try."""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ __all__: list[str] = ["ExceptionTryCallableContextMixin"]
 
 
 class ExceptionTryCallableContextMixin:
-    """维护进入目标 try 前已证明安全的 callable storage 集合。"""
+    """Maintain the set of callable storage proven safe before entering the target try."""
 
     def _update_try_callable_context_for_stmt(
         self: ExceptionFlowHost,
@@ -32,7 +32,7 @@ class ExceptionTryCallableContextMixin:
         context: TryCallableContext,
         current_function: HirFunction | None,
     ) -> None:
-        """按线性执行语义更新 try 前路径的 callable storage 证明。"""
+        """Update pre-try path callable storage proofs following linear execution semantics."""
 
         if isinstance(stmt, HirFor):
             self._update_try_callable_loop_context(stmt, context)
@@ -50,7 +50,7 @@ class ExceptionTryCallableContextMixin:
         stmt: HirFor,
         context: TryCallableContext,
     ) -> None:
-        """将 for target 已证明的 storage 形态加入当前路径。"""
+        """Add the proven storage form of a for target to the current path."""
 
         callable_names = context.clean_callable_names
         list_names = context.clean_callable_list_names
@@ -168,7 +168,7 @@ class ExceptionTryCallableContextMixin:
         stmt: HirVarDecl,
         context: TryCallableContext,
     ) -> None:
-        """根据 initializer 建立或清除变量声明的 storage 证明。"""
+        """Establish or clear the storage proof for a variable declaration based on its initializer."""
 
         callable_names = context.clean_callable_names
         list_names = context.clean_callable_list_names
@@ -288,7 +288,7 @@ class ExceptionTryCallableContextMixin:
         context: TryCallableContext,
         current_function: HirFunction | None,
     ) -> None:
-        """按赋值目标类型更新已有 storage 与 iterator 证明。"""
+        """Update existing storage and iterator proofs according to the assignment target type."""
 
         callable_names = context.clean_callable_names
         list_names = context.clean_callable_list_names
@@ -427,7 +427,7 @@ class ExceptionTryCallableContextMixin:
         context: TryCallableContext,
         current_function: HirFunction | None,
     ) -> TryCallableContext | None:
-        """沿控制流结构查找目标 try，并返回进入目标前的路径状态。"""
+        """Locate the target try along control-flow constructs and return the path state before entering it."""
         return find_try_callable_context_in_body(
             self,
             body,
@@ -441,7 +441,7 @@ class ExceptionTryCallableContextMixin:
         target: HirTry,
         current_function: HirFunction | MirFunction | None,
     ) -> CleanCallableAnalysisContext:
-        """返回进入目标 try 前的 callable storage 证明。"""
+        """Return the callable storage proofs before entering the target try."""
 
         hir_function = (
             current_function if isinstance(current_function, HirFunction) else None

@@ -1,4 +1,4 @@
-"""声明 expression inference fragment 消费的静态宿主能力。"""
+"""Declare static host capabilities consumed by the expression inference fragment."""
 
 from typing import ClassVar, override
 
@@ -36,7 +36,7 @@ __all__: list[str] = ["ExpressionInferenceHost"]
 
 
 class ExpressionInferenceHost(TypeCheckMixinBase):
-    """汇总 expression inference 对完整 TypeInferrer 的窄能力需求。"""
+    """Aggregate narrow capability requirements of expression inference on the full TypeInferrer."""
 
     _BINOP_RESULT: ClassVar[dict[tuple[str, str], PrimitiveKind]]
     _INTEGER_PRIMITIVE_WIDTHS: ClassVar[dict[PrimitiveKind, int]]

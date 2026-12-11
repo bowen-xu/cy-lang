@@ -1,4 +1,4 @@
-"""定义 callable union 分派的 HIR 阶段显式元数据。"""
+"""Define explicit HIR-stage metadata for callable union dispatch."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ _TypeT = TypeVar("_TypeT")
 
 
 class CallableUnionDispatchCase(TypedDict, Generic[_FunctionT, _TypeT]):
-    """描述一组 callable union tag 对应的专用函数实例。"""
+    """Describe the specialized function instance for a set of callable union tags."""
 
     tags: tuple[int, ...]
     types: tuple[_TypeT, ...]
@@ -23,7 +23,7 @@ class CallableUnionDispatchCase(TypedDict, Generic[_FunctionT, _TypeT]):
 
 
 class CallableUnionDispatch(TypedDict, Generic[_FunctionT, _TypeT]):
-    """描述一个 callable 类型的 union 参数分派表。"""
+    """Describe a union-parameter dispatch table for a callable type."""
 
     type: _TypeT
     positions: tuple[int, ...]

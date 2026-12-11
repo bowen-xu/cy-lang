@@ -1,4 +1,4 @@
-"""variant/ref/cref/vref 构造表达式的 MIR lowering。"""
+"""MIR lowering for variant/ref/cref/vref constructor expressions."""
 
 from __future__ import annotations
 
@@ -36,14 +36,14 @@ __all__: list[str] = ["ConstructorVariantReferenceMixin"]
 
 
 class ConstructorVariantReferenceMixin(_ConstructorExpressionHostBase, ABC):
-    """降低 variant/ref/cref/vref 构造与 unsafe cast。"""
+    """Lower variant/ref/cref/vref constructors and unsafe casts."""
 
     @override
     def _lower_variant_constructor(
         self: ConstructorExpressionHost,
         expr: HirVariantConsExpr,
     ) -> tuple[MirVar, HirType | None]:
-        """把已选择的 variant case 封装为 MIR value。"""
+        """Wrap a selected variant case into an MIR value."""
 
         value_var, _ = self._lower_expr(expr.value)
         variant_var = self._current_func.new_var("variant")
@@ -79,7 +79,7 @@ class ConstructorVariantReferenceMixin(_ConstructorExpressionHostBase, ABC):
         self: ConstructorExpressionHost,
         expr: HirRefExpr,
     ) -> tuple[MirVar, HirType | None]:
-        """构造可写引用，并按期望 base class 调整地址。"""
+        """Construct a writable reference and adjust its address to the expected base class."""
 
         address = self._lower_lvalue_addr(expr.target)
         adjusted = self._adjust_reference_base_addr(
@@ -101,7 +101,7 @@ class ConstructorVariantReferenceMixin(_ConstructorExpressionHostBase, ABC):
         self: ConstructorExpressionHost,
         expr: HirCrefExpr,
     ) -> tuple[MirVar, HirType | None]:
-        """构造只读引用，并按期望 base class 调整地址。"""
+        """Construct a read-only reference and adjust its address to the expected base class."""
 
         address = self._lower_lvalue_addr(expr.target)
         address = self._adjust_reference_base_addr(
@@ -118,7 +118,7 @@ class ConstructorVariantReferenceMixin(_ConstructorExpressionHostBase, ABC):
         self: ConstructorExpressionHost,
         expr: HirCrefLoadExpr,
     ) -> tuple[MirVar, HirType | None]:
-        """从只读引用加载值并传播其内部 callable ABI。"""
+        """Load a value from a read-only reference and propagate its inner callable ABI."""
 
         reference_var, _ = self._lower_expr(expr.source)
         value_var = self._current_func.new_var("cref_load")
@@ -142,31 +142,31 @@ class ConstructorVariantReferenceMixin(_ConstructorExpressionHostBase, ABC):
         self: ConstructorExpressionHost,
         expr: HirVrefExpr,
     ) -> tuple[MirVar, HirType | None]:
-        """按 owned result、现有 slot、普通表达式的优先级构造 vref。"""
+        """Construct a vref in priority order: owned result, existing slot, or regular expression."""
 
         target_expr = expr.target
 
-        # 1. type-object constructor 的 owned result 必须先走闭合 ABI table。
+        # 1. Owned results from type-object constructors must go through the closed ABI table first.
         if expr.uses_owned_type_object_constructor_result and isinstance(
             target_expr,
             HirCall,
         ):
             return self._lower_owned_type_object_vref(expr, target_expr)
 
-        # 引用表达式的值是目标地址，其变量槽本身不是被借用的对象。
+        # A reference expression evaluates to the target address; its variable slot is not the borrowed object.
         source_type = self._canonical_type(target_expr.resolved_type)
         if isinstance(source_type, HirRefType):
             object_var, _ = self._lower_expr(target_expr)
             return self._emit_vref_construct(expr, object_var, source_type.inner)
 
-        # 2. 名称引用优先复用已有 address slot，避免把 class value 再复制一次。
+        # 2. Prefer reusing an existing address slot for name references to avoid copying the class value again.
         if isinstance(target_expr, HirNameRef):
             object_var = self._var_map.get(target_expr.name)
             if object_var:
                 actual_type = target_expr.resolved_type
                 return self._emit_vref_construct(expr, object_var, actual_type)
 
-        # 3. class 子对象的 vref 必须借用实际地址，不能加载后复制为值。
+        # 3. A vref to a class subobject must borrow its actual address rather than loading and copying it by value.
         actual_type = target_expr.resolved_type
         if (
             self._class_name_from_type(actual_type) is not None
@@ -175,7 +175,7 @@ class ConstructorVariantReferenceMixin(_ConstructorExpressionHostBase, ABC):
             object_var = self._lower_lvalue_addr(target_expr)
             return self._emit_vref_construct(expr, object_var, actual_type)
 
-        # 4. 其他表达式先正常 lowering，再用静态实际类型建立 witness。
+        # 4. Lower other expressions normally first, then build the witness from the static concrete type.
         object_var, _ = self._lower_expr(target_expr)
         return self._emit_vref_construct(
             expr,
@@ -189,7 +189,7 @@ class ConstructorVariantReferenceMixin(_ConstructorExpressionHostBase, ABC):
         expr: HirVrefExpr,
         target_call: HirCall,
     ) -> tuple[MirVar, HirType | None]:
-        """通过闭合 constructor table 构造由 vref 持有的动态对象。"""
+        """Construct a dynamic object held by a vref via the closed constructor table."""
 
         dispatch = target_call.runtime_dispatch
         cases = resolved_type_object_constructor_cases(
@@ -249,7 +249,7 @@ class ConstructorVariantReferenceMixin(_ConstructorExpressionHostBase, ABC):
         object_var: MirVar,
         actual_type: HirType | None,
     ) -> tuple[MirVar, HirType | None]:
-        """发出普通 vref 构造指令并记录实际 witness 类型。"""
+        """Emit regular vref construction instructions and record the concrete witness type."""
 
         vref_var = self._current_func.new_var("vref")
         vref_var.type = expr.resolved_type
@@ -275,7 +275,7 @@ class ConstructorVariantReferenceMixin(_ConstructorExpressionHostBase, ABC):
         self: ConstructorExpressionHost,
         expr: HirUnsafeCastExpr,
     ) -> tuple[MirVar, HirType | None]:
-        """降低已由 HIR 验证的 unsafe cast；vref 需要显式提取对象地址。"""
+        """Lower an HIR-validated unsafe cast; a vref requires explicit object address extraction."""
 
         source_var, _ = self._lower_expr(expr.value)
         if isinstance(expr.value.resolved_type, HirVrefType):

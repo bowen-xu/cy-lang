@@ -1,4 +1,4 @@
-"""提供 catch binding 分析共享的无状态 record 查询。"""
+"""Provide stateless record queries shared by catch binding analysis."""
 
 from __future__ import annotations
 
@@ -42,18 +42,18 @@ __all__: list[str] = ["ExceptionRecordBaseQueries"]
 
 @dataclass(slots=True)
 class ExceptionRecordBaseQueries:
-    """封装不依赖递归 flow 或 payload guard 的 record 查询。"""
+    """Encapsulate record queries that do not depend on recursive flow or payload guards."""
 
     host: ExceptionAnalysisHost
 
     def expr_is_exception_record_name(
         self, expr: HirExpression | None, record_names: set[str]
     ) -> bool:
-        """执行 exception record 基础查询“expr_is_exception_record_name”。"""
+        """Run basic exception record query `expr_is_exception_record_name`."""
         return isinstance(expr, HirNameRef) and expr.name in record_names
 
     def hir_type_user_exception_class_name(self, typ: HirType | None) -> str | None:
-        """执行 exception record 基础查询“hir_type_user_exception_class_name”。"""
+        """Run basic exception record query `hir_type_user_exception_class_name`."""
         if isinstance(typ, (HirRefType, HirCrefType)):
             return self.hir_type_user_exception_class_name(typ.inner)
         if isinstance(typ, HirUnresolvedType) and typ.name in self.host._class_fields:
@@ -63,7 +63,7 @@ class ExceptionRecordBaseQueries:
     def except_binding_container_literal_alias_name(
         self, stmt: HirStatement, container_names: set[str]
     ) -> str | None:
-        """执行 exception record 基础查询“except_binding_container_literal_alias_name”。"""
+        """Run basic exception record query `except_binding_container_literal_alias_name`."""
         if not container_names:
             return None
         if (
@@ -95,7 +95,7 @@ class ExceptionRecordBaseQueries:
     def expr_is_direct_exception_record_alias_payload_field(
         self, expr: HirExpression | None, aliases: set[str]
     ) -> bool:
-        """执行 exception record 基础查询“expr_is_direct_exception_record_alias_payload_field”。"""
+        """Run basic exception record query `expr_is_direct_exception_record_alias_payload_field`."""
         if isinstance(expr, HirUnsafeCastExpr):
             return self.expr_is_direct_exception_record_alias_payload_field(
                 expr.value, aliases
@@ -110,7 +110,7 @@ class ExceptionRecordBaseQueries:
     def merge_exception_record_identity_branch_flows(
         self, branch_flows: list[tuple[bool, set[str] | None]]
     ) -> tuple[bool, set[str] | None]:
-        """执行 exception record 基础查询“merge_exception_record_identity_branch_flows”。"""
+        """Run basic exception record query `merge_exception_record_identity_branch_flows`."""
         fallthrough_sets: list[set[str]] = []
         for all_return, fallthrough_names in branch_flows:
             if not all_return and fallthrough_names is None:
@@ -127,7 +127,7 @@ class ExceptionRecordBaseQueries:
     def merge_except_binding_use_kinds(
         self, lhs: ExceptBindingUseKind, rhs: ExceptBindingUseKind
     ) -> ExceptBindingUseKind:
-        """执行 exception record 基础查询“merge_except_binding_use_kinds”。"""
+        """Run basic exception record query `merge_except_binding_use_kinds`."""
         precedence = {
             ExceptBindingUseKind.UNUSED: 0,
             ExceptBindingUseKind.ZERO_COST_RECORD_VIEW: 1,
@@ -139,7 +139,7 @@ class ExceptionRecordBaseQueries:
     def stmt_is_except_binding_current_reraise(
         self, stmt: HirStatement, name: str, aliases: set[str] | None = None
     ) -> bool:
-        """执行 exception record 基础查询“stmt_is_except_binding_current_reraise”。"""
+        """Run basic exception record query `stmt_is_except_binding_current_reraise`."""
         if not isinstance(stmt, HirRaise):
             return False
         expr = stmt.expr
@@ -155,7 +155,7 @@ class ExceptionRecordBaseQueries:
     def expr_is_direct_exception_record_container_payload_field(
         self, expr: HirExpression | None, local_name: str
     ) -> bool:
-        """执行 exception record 基础查询“expr_is_direct_exception_record_container_payload_field”。"""
+        """Run basic exception record query `expr_is_direct_exception_record_container_payload_field`."""
         return isinstance(
             expr, HirUnsafeCastExpr
         ) and self.expr_is_exception_record_container_payload_view(
@@ -165,7 +165,7 @@ class ExceptionRecordBaseQueries:
     def expr_is_safe_exception_record_container_message_view(
         self, expr: HirExpression | None, local_name: str
     ) -> bool:
-        """执行 exception record 基础查询“expr_is_safe_exception_record_container_message_view”。"""
+        """Run basic exception record query `expr_is_safe_exception_record_container_message_view`."""
         return (
             isinstance(expr, HirAttr)
             and expr.name == "message"
@@ -177,7 +177,7 @@ class ExceptionRecordBaseQueries:
     def expr_is_safe_exception_record_container_field_view(
         self, expr: HirExpression | None, local_name: str
     ) -> bool:
-        """执行 exception record 基础查询“expr_is_safe_exception_record_container_field_view”。"""
+        """Run basic exception record query `expr_is_safe_exception_record_container_field_view`."""
         return (
             isinstance(expr, HirAttr)
             and expr.name in RECORD_ONLY_BINDING_FIELDS
@@ -189,7 +189,7 @@ class ExceptionRecordBaseQueries:
     def expr_is_exception_record_container_payload_view(
         self, expr: HirExpression | None, local_name: str
     ) -> bool:
-        """执行 exception record 基础查询“expr_is_exception_record_container_payload_view”。"""
+        """Run basic exception record query `expr_is_exception_record_container_payload_view`."""
         return (
             isinstance(expr, HirAttr)
             and expr.name == "payload"
@@ -201,7 +201,7 @@ class ExceptionRecordBaseQueries:
     def expr_is_exception_record_container_type_guard_view(
         self, expr: HirExpression | None, local_name: str
     ) -> bool:
-        """执行 exception record 基础查询“expr_is_exception_record_container_type_guard_view”。"""
+        """Run basic exception record query `expr_is_exception_record_container_type_guard_view`."""
         if isinstance(expr, HirIsinstance):
             return self.expr_is_exception_record_container_literal_index_path(
                 expr.expr, local_name
@@ -215,7 +215,7 @@ class ExceptionRecordBaseQueries:
     def expr_is_exception_record_container_literal_index_path(
         self, expr: HirExpression | None, local_name: str
     ) -> bool:
-        """执行 exception record 基础查询“expr_is_exception_record_container_literal_index_path”。"""
+        """Run basic exception record query `expr_is_exception_record_container_literal_index_path`."""
         if not isinstance(expr, HirSubscript) or not isinstance(expr.index, HirLiteral):
             return False
         obj = expr.obj
@@ -228,7 +228,7 @@ class ExceptionRecordBaseQueries:
     def expr_is_exception_record_container_literal(
         self, expr: HirExpression | None, record_names: set[str]
     ) -> bool:
-        """执行 exception record 基础查询“expr_is_exception_record_container_literal”。"""
+        """Run basic exception record query `expr_is_exception_record_container_literal`."""
         if isinstance(expr, HirNameRef):
             return expr.name in record_names
         if isinstance(expr, HirArrayConsExpr):
@@ -292,7 +292,7 @@ class ExceptionRecordBaseQueries:
     def expr_is_exception_record_container_aggregate_literal(
         self, expr: HirExpression | None, record_names: set[str]
     ) -> bool:
-        """执行 exception record 基础查询“expr_is_exception_record_container_aggregate_literal”。"""
+        """Run basic exception record query `expr_is_exception_record_container_aggregate_literal`."""
         if isinstance(
             expr,
             (
@@ -307,14 +307,14 @@ class ExceptionRecordBaseQueries:
         return False
 
     def is_exception_record_type(self, typ: HirType | None) -> bool:
-        """执行 exception record 基础查询“is_exception_record_type”。"""
+        """Run basic exception record query `is_exception_record_type`."""
         typ = self.host._canonical_type(typ)
         return isinstance(typ, HirUnresolvedType) and typ.name == "ExceptionRecord"
 
     def type_contains_exception_record_view(
         self, typ: HirType | None, visiting: set[int] | None = None
     ) -> bool:
-        """执行 exception record 基础查询“type_contains_exception_record_view”。"""
+        """Run basic exception record query `type_contains_exception_record_view`."""
         typ = self.host._canonical_type(typ)
         if typ is None:
             return False
@@ -347,7 +347,7 @@ class ExceptionRecordBaseQueries:
         *,
         container_names: set[str] | None = None,
     ) -> bool:
-        """执行 exception record 基础查询“expr_is_record_payload_none_check”。"""
+        """Run basic exception record query `expr_is_record_payload_none_check`."""
         if not isinstance(expr, HirBinOp) or expr.op not in {"==", "!="}:
             return False
         return (

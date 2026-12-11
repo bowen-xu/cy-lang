@@ -94,7 +94,7 @@ class MirCatchClause:
 
     @property
     def catches_all(self) -> bool:
-        """报告该 catch 是否接受所有异常类型。"""
+        """Report whether this catch accepts all exception types."""
 
         return self.type_name is None and self.type_id is None
 
@@ -110,7 +110,7 @@ class MirLandingPad:
     resume_label: str | None = None
 
     def catches_type(self, type_name: str | None, type_id: int | None = None) -> bool:
-        """报告 landing pad 是否包含匹配的 catch 子句。"""
+        """Report whether the landing pad contains matching catch clauses."""
 
         for clause in self.catches:
             if clause.catches_all:
@@ -134,7 +134,7 @@ class MirEHRegion:
 
     @property
     def landing_label(self) -> str:
-        """返回当前区域 landing pad 的基本块标签。"""
+        """Return the basic block label of the current region's landing pad."""
 
         return self.landing_pad.label
 
@@ -162,7 +162,7 @@ class MirHeapDeleteInvokeTerminator(MirTerminator):
 
 @dataclass(frozen=True)
 class MirHashQueryInvokeTerminator(MirTerminator):
-    """哈希查询借用容器，且用户回调可能沿异常边退出。"""
+    """Hash lookup borrows the container, and user callbacks may exit along an exception edge."""
 
     instruction: MirInstr
     normal_label: str
@@ -233,7 +233,7 @@ class MirCatchDispatchTerminator(MirTerminator):
 
     @property
     def catch_all_label(self) -> str | None:
-        """返回 catch-all 分支标签；不存在时返回 ``None``。"""
+        """Return the catch-all branch label, or ``None`` if absent."""
 
         for clause in self.catches:
             if clause.catches_all:
@@ -242,12 +242,12 @@ class MirCatchDispatchTerminator(MirTerminator):
 
     @property
     def default_label(self) -> str:
-        """返回 catch dispatch 的默认目标标签。"""
+        """Return the default target label for catch dispatch."""
 
         return self.catch_all_label or self.unmatched_label
 
     def exact_type_cases(self) -> tuple[tuple[int, str], ...]:
-        """返回具有稳定异常类型标识的精确分支表。"""
+        """Return the exact branch table with stable exception type IDs."""
 
         return tuple(
             (clause.type_id, clause.target_label)

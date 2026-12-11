@@ -1,4 +1,4 @@
-"""解析 loop、try、nonlocal、global 与局部函数作用域。"""
+"""Resolve loop, try, nonlocal, global, and local function scopes."""
 
 from __future__ import annotations
 
@@ -31,7 +31,7 @@ __all__: list[str] = ["StatementScopeNameResolutionMixin"]
 
 
 class StatementScopeNameResolutionMixin(StatementNameResolutionMixinBase):
-    """封装 loop_try_and_scope 相关的名称绑定规则。"""
+    """Encapsulate name-binding rules for loop_try_and_scope."""
 
     @override
     def _resolve_for_stmt(self, stmt: HirFor) -> None:
@@ -65,9 +65,9 @@ class StatementScopeNameResolutionMixin(StatementNameResolutionMixinBase):
         except_declarations: list[HirVarDecl | None] = []
         for exc_type, as_name, body in stmt.except_clauses:
             previous_scope = self._current_scope
-            # except 的 as 绑定属于子作用域，普通用户变量声明直接归属外层函数作用域。
+            # except as bindings belong to a sub-scope; regular user variable declarations belong directly to the outer function scope.
             except_scope = HirScope(parent=previous_scope, is_lexical_subscope=True)
-            self._current_scope = except_scope  # pyright: ignore[reportUnannotatedClassAttribute]  # 窄作用域解析宿主动态切换当前作用域
+            self._current_scope = except_scope  # pyright: ignore[reportUnannotatedClassAttribute]  # Narrow-scope resolution host dynamically switches current scope
             except_declaration: HirVarDecl | None = None
             if as_name:
                 except_declaration = HirVarDecl(

@@ -1,4 +1,4 @@
-"""解析并验证模块级 interface ABI manifest 与 descriptor。"""
+"""Parse and validate module-level interface ABI manifests and descriptors."""
 
 from __future__ import annotations
 
@@ -84,13 +84,13 @@ _MODULE_MANIFEST_RE = re.compile(
 
 
 def parse_interface_abi_manifests(ir: str) -> tuple[InterfaceAbiModuleManifest, ...]:
-    """解析 LLVM codegen 生成的模块 interface ABI manifest。
+    """Parse module interface ABI manifests emitted by LLVM codegen.
 
     Args:
-        ir: 包含零个或多个模块 manifest 的 LLVM IR 文本。
+        ir: LLVM IR text containing zero or more module manifests.
 
     Returns:
-        按 IR 出现顺序解析得到的 manifest。
+        Manifests parsed in the order they appear in the IR.
     """
 
     manifests: list[InterfaceAbiModuleManifest] = []

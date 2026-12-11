@@ -1,4 +1,4 @@
-"""Flow inference 的 state_and_if 职责分片。"""
+"""The state_and_if responsibility slice of flow inference."""
 
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ __all__: list[str] = ["FlowStateAndIfInferenceMixin"]
 
 
 class FlowStateAndIfInferenceMixin(_FlowInferenceMixinBase, ABC):
-    """封装控制流推导的 state_and_if 阶段。"""
+    """Encapsulate the state_and_if phase of flow inference."""
 
     @override
     def _flow_snapshot(self: FlowInferenceContext) -> FlowState:

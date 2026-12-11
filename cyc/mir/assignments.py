@@ -21,4 +21,4 @@ class AssignmentLoweringMixin(
     AssignmentDestructureAndReferenceMixin,
     ABC,
 ):
-    """组合赋值状态、目标存储、覆盖析构与解构 lowering。"""
+    """Compose assignment state, target storage, overwrite destruction, and destructuring lowering."""

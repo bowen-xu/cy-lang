@@ -17,16 +17,16 @@ type _Cache = dict[str, object]
 class GlobalCodegenMixin:
     """Declare and expose module-level storage slots to function codegen."""
 
-    # 该属性由 composition root 的 module-state property 提供。
+    # Provided by the module-state property at the composition root.
     @property
     def _global_var_cache(self) -> _Cache:
-        """返回 module global cache；具体存储由 composition root 提供。"""
+        """Return the module global cache; backing storage is provided by the composition root."""
 
         raise NotImplementedError("composition root must provide global cache")
 
     @_global_var_cache.setter
     def _global_var_cache(self, value: _Cache) -> None:
-        """更新 module global cache；具体存储由 composition root 提供。"""
+        """Update the module global cache; concrete storage is provided by the composition root."""
 
         del value
         raise NotImplementedError("composition root must provide global cache")
@@ -90,7 +90,7 @@ class GlobalCodegenMixin:
         self: GlobalCodegenHost,
         global_vars: list[MirGlobalVar],
     ) -> None:
-        """声明全部 module globals 并建立函数阶段缓存。"""
+        """Declare all module globals and initialize function-stage caches."""
 
         self._global_var_cache = {}
         for global_var in global_vars:

@@ -1,4 +1,4 @@
-"""组合 set container codegen 的公开职责模块。"""
+"""Compose public responsibility modules for set container codegen."""
 
 from __future__ import annotations
 
@@ -22,11 +22,11 @@ else:
 __all__: list[str] = ["SetContainerCodegenMixin"]
 
 
-# 组合 facade 的 host 由 composition root 提供。
+# Host composing the facade is provided by the composition root.
 class SetContainerCodegenMixin(  # pyright: ignore[reportImplicitAbstractClass]
     SetContainerInstructionDispatchMixin,
     SetContainerMetadataAndTypesMixin,
     SetContainerRetainAndCopyMixin,
     _SetContainerHostBase,
 ):
-    """组合 set instruction、metadata/type 与 retain/copy 职责。"""
+    """Compose set instruction, metadata/type, and retain/copy responsibilities."""

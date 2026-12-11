@@ -1,4 +1,4 @@
-"""泛型调用推断的 variadic 函数特化职责。"""
+"""Variadic function specialization responsibility for generic call inference."""
 
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ __all__: list[str] = ["VariadicSpecializationMixin"]
 
 
 class VariadicSpecializationMixin(GenericCallInferenceMixinBase):
-    """封装 variadic_rewrite 阶段的特化与替换规则。"""
+    """Encapsulate specialization and substitution rules for the variadic_rewrite phase."""
 
     def _function_has_varargs(
         self,

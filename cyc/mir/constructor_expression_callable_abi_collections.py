@@ -1,4 +1,4 @@
-"""构造表达式的 list/dict 递归 callable ABI 判定。"""
+"""Recursive list/dict callable ABI resolution for constructor expressions."""
 
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ __all__: list[str] = ["ConstructorCallableAbiCollectionMixin"]
 
 
 class ConstructorCallableAbiCollectionMixin(_ConstructorExpressionHostBase, ABC):
-    """判定 list/dict literal 的递归 tuple callable ABI。"""
+    """Resolve recursive tuple callable ABI for list/dict literals."""
 
     @override
     def _list_literal_elements_support_clean_tuple_tuple_elem_callable_abis(

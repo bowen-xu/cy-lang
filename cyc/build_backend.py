@@ -40,7 +40,7 @@ __all__: list[str] = [
 
 
 def _native_backend_failures() -> tuple[type[Exception], ...]:
-    """返回 capability 探测边界允许转换为报告的错误类型。"""
+    """Return error types allowed to be converted into reports at the capability probing boundary."""
 
     return (
         AttributeError,
@@ -54,19 +54,19 @@ def _native_backend_failures() -> tuple[type[Exception], ...]:
     )
 
 
-# 保持历史反射路径，实际模型定义独立于 backend 编排。
+# Keep historical reflection path; model definitions are independent of backend orchestration.
 CyBuildLinkCapabilityReport.__module__ = __name__
 
 
 class _BuildProfiler(Protocol):
-    """描述 build backend 使用的最小事件记录器。"""
+    """Describe the minimal event logger used by the build backend."""
 
     def event(self, name: str, **meta: object) -> None:
-        """记录一次 build capability 事件。"""
+        """Record a build capability event."""
 
 
 class _NativeLinkCapabilityReport(Protocol):
-    """声明 LLJIT linker capability report 的公开字段。"""
+    """Declare public fields of the LLJIT linker capability report."""
 
     available: bool
     backend: str
@@ -77,15 +77,15 @@ class _NativeLinkCapabilityReport(Protocol):
 
 
 class _LLJITBackend(Protocol):
-    """声明 build backend 使用的 LLJIT 顶层能力。"""
+    """Declare top-level LLJIT capabilities used by the build backend."""
 
     def executable_linker_capabilities(self) -> _NativeLinkCapabilityReport:
-        """探测 executable linker 能力。"""
+        """Probe executable linker capabilities."""
 
         ...
 
     def shared_library_linker_capabilities(self) -> _NativeLinkCapabilityReport:
-        """探测 shared-library linker 能力。"""
+        """Probe shared-library linker capabilities."""
 
         ...
 
@@ -96,7 +96,7 @@ class _LLJITBackend(Protocol):
         *,
         extra_objects: Sequence[str],
     ) -> Sequence[str]:
-        """规划 executable linker 参数。"""
+        """Plan executable linker arguments."""
 
         ...
 
@@ -107,19 +107,19 @@ class _LLJITBackend(Protocol):
         *,
         extra_objects: Sequence[str],
     ) -> Sequence[str]:
-        """规划 shared-library linker 参数。"""
+        """Plan shared-library linker arguments."""
 
         ...
 
     def create_static_archive(self, archive_path: str, object_paths: list[str]) -> int:
-        """创建静态 archive。"""
+        """Create a static archive."""
 
         ...
 
     def link_executable(
         self, obj_path: str, exe_path: str, *, extra_objects: Sequence[str]
     ) -> object:
-        """链接 executable artifact。"""
+        """Link an executable artifact."""
 
         ...
 
@@ -130,7 +130,7 @@ class _LLJITBackend(Protocol):
         *,
         extra_objects: Sequence[str],
     ) -> object:
-        """链接 shared-library artifact。"""
+        """Link a shared-library artifact."""
 
         ...
 
@@ -138,7 +138,7 @@ class _LLJITBackend(Protocol):
 def _native_report_strict_no_external_linker(
     report: _NativeLinkCapabilityReport,
 ) -> bool:
-    """读取 capability report 的可选 strict 字段，兼容旧 LLJIT report。"""
+    """Read the optional strict field from a capability report for legacy LLJIT report compatibility."""
     try:
         return bool(report.strict_no_external_linker)
     except AttributeError:
@@ -146,7 +146,7 @@ def _native_report_strict_no_external_linker(
 
 
 def _native_report_backend(report: _NativeLinkCapabilityReport) -> str:
-    """读取旧版 report 可缺省的 backend 字段。"""
+    """Read the backend field, which may be omitted in legacy reports."""
     try:
         return report.backend
     except AttributeError:
@@ -157,7 +157,7 @@ def _native_report_missing(
     report: _NativeLinkCapabilityReport,
     default: tuple[str, ...],
 ) -> tuple[str, ...]:
-    """读取旧版 report 可缺省的 missing 字段。"""
+    """Read the missing field, which may be omitted in legacy reports."""
     try:
         return tuple(report.missing or default)
     except AttributeError:
@@ -165,7 +165,7 @@ def _native_report_missing(
 
 
 def _native_report_message(report: _NativeLinkCapabilityReport, default: str) -> str:
-    """读取旧版 report 可缺省的 message 字段。"""
+    """Read the message field, which may be omitted in legacy reports."""
     try:
         return str(report.message or default)
     except AttributeError:
@@ -173,7 +173,7 @@ def _native_report_message(report: _NativeLinkCapabilityReport, default: str) ->
 
 
 def _native_report_details(report: _NativeLinkCapabilityReport) -> dict[str, object]:
-    """读取旧版 report 可缺省的 details 字段。"""
+    """Read the details field, which may be omitted in legacy reports."""
     try:
         return dict(report.details)
     except AttributeError:

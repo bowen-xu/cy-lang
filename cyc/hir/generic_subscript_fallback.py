@@ -1,4 +1,4 @@
-"""将有歧义的泛型类型参数还原为下标表达式。"""
+"""Recover ambiguous generic type arguments as subscript expressions."""
 
 from __future__ import annotations
 
@@ -23,14 +23,14 @@ def generic_subscript_fallback_index(
     index: HirType,
     scope: SemanticScopeView[HirNode, HirNode] | None,
 ) -> HirExpression | None:
-    """按当前名称绑定还原类型语法中可表示的值下标。
+    """Recover a value subscript expressible in type syntax under current name bindings.
 
     Args:
-        index: 原始泛型参数形式。
-        scope: 外层表达式的词法作用域。
+        index: Raw generic argument form.
+        scope: Lexical scope of the enclosing expression.
 
     Returns:
-        可以还原的表达式；不适合用作表达式时返回 ``None``。
+        The recovered expression, or ``None`` if not usable as an expression.
     """
     index_scope = index.scope or scope
     if isinstance(index, HirAssociatedTypeRef):

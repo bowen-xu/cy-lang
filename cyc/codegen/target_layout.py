@@ -1,4 +1,4 @@
-"""使用目标 LLVM 布局生成运行时对象大小。"""
+"""Compute runtime object sizes using the target LLVM layout."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ __all__: list[str] = ["target_storage_size"]
 
 
 class _TargetLayoutHost(Protocol):
-    """生成目标布局表达式所需的最小 provider 能力。"""
+    """Minimal provider capability required to emit target layout expressions."""
 
     _int64: object
 
@@ -29,20 +29,20 @@ class _TargetLayoutHost(Protocol):
 def target_storage_size(
     host: _TargetLayoutHost, value_type: object
 ) -> ContainerIRValueLike:
-    """生成目标类型一个元素的实际分配跨度。
+    """Emit the actual allocation stride for one element of the target type.
 
     Args:
-        host: 提供目标 LLVM 布局指令的 codegen 宿主。
-        value_type: 需要计算存储跨度的 LLVM 类型。
+        host: Codegen host providing target LLVM layout instructions.
+        value_type: LLVM type whose storage stride is computed.
 
     Returns:
-        以字节为单位的 LLVM 整数值。
+        LLVM integer value in bytes.
     """
-    # 通过窄宿主契约复用 LLVM provider 的布局操作。
-    pointer_type = host._ptr_to(value_type)  # pyright: ignore[reportPrivateUsage]  # 布局宿主契约
-    pointer = host._null(pointer_type)  # pyright: ignore[reportPrivateUsage]  # 布局宿主契约
-    one = host._const_i64(1)  # pyright: ignore[reportPrivateUsage]  # 布局宿主契约
-    end = host._gep(pointer, [one])  # pyright: ignore[reportPrivateUsage]  # 布局宿主契约
-    int_type = host._int64  # pyright: ignore[reportPrivateUsage]  # 布局宿主契约
-    size = host._ptrtoint(end, int_type)  # pyright: ignore[reportPrivateUsage]  # 布局宿主契约
+    # Reuse LLVM provider layout operations through a narrow host contract.
+    pointer_type = host._ptr_to(value_type)  # pyright: ignore[reportPrivateUsage]  # layout host contract
+    pointer = host._null(pointer_type)  # pyright: ignore[reportPrivateUsage]  # layout host contract
+    one = host._const_i64(1)  # pyright: ignore[reportPrivateUsage]  # layout host contract
+    end = host._gep(pointer, [one])  # pyright: ignore[reportPrivateUsage]  # layout host contract
+    int_type = host._int64  # pyright: ignore[reportPrivateUsage]  # layout host contract
+    size = host._ptrtoint(end, int_type)  # pyright: ignore[reportPrivateUsage]  # layout host contract
     return cast(ContainerIRValueLike, size)

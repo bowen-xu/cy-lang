@@ -52,7 +52,7 @@ __all__: list[str] = ["VariableInferenceMixin"]
 
 
 def _same_generic_class_template(first: HirClass, second: HirClass) -> bool:
-    """比较模板源声明；来源未知或具体实例不得按源声明合并。"""
+    """Compare template source declarations; unknown sources or concrete instances must not be merged by source declaration."""
 
     if first is second:
         return True

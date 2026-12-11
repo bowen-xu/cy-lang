@@ -1,4 +1,4 @@
-"""通过可替换 IR provider 将 MIR lower 为 LLVM IR。
+"""Lower MIR to LLVM IR through a pluggable IR provider.
 
 Reading guide: this is the backend dispatcher after ``MirLowerer``. Read
 ``cyc.mir.ir`` first, then map each MIR opcode to the codegen mixin that emits
@@ -78,8 +78,8 @@ from cyc.target_info import default_triple
 __all__: list[str] = ["LLVMCodeGen"]
 
 
-# 组合根提供 host；function-entry state 的属性由 session facade 暂存。
-# method override 诊断来自 feature host `.pyi` 的兼容交集。
+# Composition root provides the host; function-entry state attributes are staged by the session facade.
+# Method override diagnostics stem from the compatibility intersection of feature host `.pyi` stubs.
 class LLVMCodeGen(  # pyright: ignore[reportIncompatibleMethodOverride]
     CodegenSessionFacade,
     CallCodegenMixin,
@@ -144,7 +144,7 @@ class LLVMCodeGen(  # pyright: ignore[reportIncompatibleMethodOverride]
         source_path: str | None = None,
         is_optimized: bool = False,
     ) -> None:
-        # 第一步：固定 provider 与 module，所有 IR 对象必须来自同一 backend
+        # Step 1: Pin provider and module; all IR objects must originate from the same backend.
         # context。
         self._module_name = module_name
         self._ir_backend = ir_backend_provider
@@ -164,10 +164,10 @@ class LLVMCodeGen(  # pyright: ignore[reportIncompatibleMethodOverride]
             cast(LLVMInstructionDispatchHost, cast(object, self))
         )
 
-        # 第二步：先创建 primitive 类型作为 runtime ABI 叶节点。
+        # Step 2: Create primitive types first as runtime ABI leaf nodes.
         self._initialize_primitive_types()
 
-        # 第三步：按依赖顺序创建 runtime aggregate，并在类型闭合后声明 extern
+        # Step 3: Create runtime aggregates in dependency order, then declare externs once types close.
         # symbols。
         self._initialize_runtime_abi_types()
         cast(ExternDeclCodegenHost, cast(object, self))._declare_externs()
@@ -211,24 +211,24 @@ class LLVMCodeGen(  # pyright: ignore[reportIncompatibleMethodOverride]
             )
 
     def _declare_externs(self) -> None:
-        """通过 runtime extern collaborator 声明 ABI symbols。"""
+        """Declare ABI symbols via the runtime extern collaborator."""
 
         declare_externs(cast(ExternDeclCodegenHost, cast(object, self)))
 
     def _translate_instr(self, instr: MirInstr) -> None:
-        """通过显式 instruction-dispatch collaborator 翻译一条 MIR 指令。"""
+        """Translate a MIR instruction via an explicit instruction-dispatch collaborator."""
 
         self._instruction_dispatch_orchestrator.translate_instr(instr)
 
     def _llvm_type_name(self, name: str) -> object:
-        """返回 grounded type 对应的 LLVM 类型。"""
+        """Return the LLVM type corresponding to a grounded type."""
 
         return llvm_type_name(cast(ExternDeclCodegenHost, cast(object, self)), name)
 
     @property
     @override
     def _module_state(self) -> CodegenModuleState:
-        """返回当前 codegen session 的模块缓存。"""
+        """Return the module cache for the current codegen session."""
 
         return self._session.module_state
 
@@ -240,7 +240,7 @@ class LLVMCodeGen(  # pyright: ignore[reportIncompatibleMethodOverride]
     @property
     @override
     def _declaration_context(self) -> CodegenDeclarationContext:
-        """返回当前 codegen session 的 HIR 声明索引。"""
+        """Return the HIR declaration index for the current codegen session."""
 
         return self._session.declaration_context
 
@@ -262,7 +262,7 @@ class LLVMCodeGen(  # pyright: ignore[reportIncompatibleMethodOverride]
     @property
     @override
     def _grounding(self) -> GroundingSpace:
-        """返回当前 codegen session 的 grounding 空间。"""
+        """Return the grounding space for the current codegen session."""
 
         return self._session.grounding
 
@@ -273,17 +273,17 @@ class LLVMCodeGen(  # pyright: ignore[reportIncompatibleMethodOverride]
 
     @override
     def _set_codegen_builder(self, builder: object | None) -> None:
-        """切换当前 IR builder，并由 codegen session 维护状态所有权。"""
+        """Switch the current IR builder while keeping state ownership in the codegen session."""
 
-        self._builder = builder  # pyright: ignore[reportUnannotatedClassAttribute]  # 会话属性
+        self._builder = builder  # pyright: ignore[reportUnannotatedClassAttribute]  # session attribute
 
     def set_codegen_builder(self, builder: object | None) -> None:
-        """为外部 probe 或装配边界设置当前 IR builder。"""
+        """Set the current IR builder for an external probe or assembly boundary."""
 
         self._set_codegen_builder(builder)
 
     def _initialize_primitive_types(self) -> None:
-        """创建 codegen 全程复用的 primitive LLVM 类型。"""
+        """Create primitive LLVM types reused throughout codegen."""
         types = initialize_primitive_types(
             PrimitiveCodegenTypeCallbacks(
                 int_type=self._int_type,
@@ -304,7 +304,7 @@ class LLVMCodeGen(  # pyright: ignore[reportIncompatibleMethodOverride]
         self._ptr = types.ptr
 
     def _initialize_runtime_abi_types(self) -> None:
-        """按字段依赖顺序创建 runtime 与 interface ABI aggregate 类型。"""
+        """Create runtime and interface ABI aggregate types in field dependency order."""
         types = initialize_runtime_abi_types(
             RuntimeAbiTypeCallbacks(
                 ptr_to=self._ptr_to,
@@ -331,28 +331,28 @@ class LLVMCodeGen(  # pyright: ignore[reportIncompatibleMethodOverride]
         self._vref_type = types.vref_type
 
     def _set_str_llvm_type(self, value: object) -> None:
-        """设置字符串聚合类型，保持其写入位于 composition root。"""
+        """Set the string aggregate type, keeping its mutation inside the composition root."""
 
         self._str_llvm_type = value
 
     def _reset_global_var_cache(self) -> None:
-        """重置 module global cache，保持状态写入位于 composition root。"""
+        """Reset the module global cache while keeping state writes at the composition root."""
 
         self._module_state.global_var_cache = {}
 
     @property
     def module(self) -> object:
-        """返回当前 codegen 生命周期持有的 backend module。"""
+        """Return the backend module held by the current codegen lifecycle."""
 
         return self._llvm_module
 
     def generate(self, mir: MirModule) -> object:
-        """生成完整 MIR module 对应的 backend module。"""
+        """Generate the backend module corresponding to a complete MIR module."""
 
         return self._module_orchestrator.run(mir)
 
     def _declare_class_type(self, cls: HirClass) -> None:
-        """通过 class-layout collaborator 声明一个 LLVM class struct。"""
+        """Declare an LLVM class struct via the class-layout collaborator."""
 
         declare_class_type(cast(ClassCodegenHost, cast(object, self)), cls)
 
@@ -362,7 +362,7 @@ class LLVMCodeGen(  # pyright: ignore[reportIncompatibleMethodOverride]
         field_name: str,
         field_type: HirType | None,
     ) -> object:
-        """通过 class-layout collaborator 解析字段 LLVM 类型。"""
+        """Resolve the field LLVM type via the class-layout collaborator."""
 
         return llvm_class_field_type(
             cast(ClassCodegenHost, cast(object, self)),
@@ -376,7 +376,7 @@ class LLVMCodeGen(  # pyright: ignore[reportIncompatibleMethodOverride]
         cls: HirClass,
         field_name: str,
     ) -> CallableStorageAbi | None:
-        """返回字段的 callable-storage ABI metadata。"""
+        """Return the callable-storage ABI metadata for a field."""
 
         return class_field_clean_storage_abi(
             cast(ClassCodegenHost, cast(object, self)), cls, field_name
@@ -387,78 +387,78 @@ class LLVMCodeGen(  # pyright: ignore[reportIncompatibleMethodOverride]
         cls: HirClass,
         field_name: str,
     ) -> ClassCallableFieldStorageMetadata | None:
-        """返回字段沿继承链解析出的 callable-storage metadata。"""
+        """Return the callable-storage metadata for a field resolved along the inheritance chain."""
 
         return class_field_callable_storage_metadata(
             cast(ClassCodegenHost, cast(object, self)), cls, field_name
         )
 
     def _ordered_class_field_types(self, cls: HirClass) -> list[HirType | None]:
-        """返回 class layout 的有序字段类型。"""
+        """Return the ordered field types of the class layout."""
 
         return ordered_class_field_types_for_codegen(
             cast(ClassCodegenHost, cast(object, self)), cls
         )
 
     def _ordered_class_field_names(self, cls: HirClass) -> list[str]:
-        """返回 class layout 的有序字段名称。"""
+        """Return the ordered field names of the class layout."""
 
         return ordered_class_field_names_for_codegen(
             cast(ClassCodegenHost, cast(object, self)), cls
         )
 
     def _declare_global_var(self, global_var: MirGlobalVar) -> None:
-        """通过 global collaborator 声明单个 module global。"""
+        """Declare a single module global via the global collaborator."""
 
         declare_global_var(cast(GlobalCodegenHost, cast(object, self)), global_var)
 
     def _declare_global_vars(self, global_vars: list[MirGlobalVar]) -> None:
-        """通过 global collaborator 声明全部 module globals。"""
+        """Declare all module globals via the global collaborator."""
 
         declare_global_vars(cast(GlobalCodegenHost, cast(object, self)), global_vars)
 
     def _seed_function_globals(self) -> None:
-        """将 module globals 注入当前 function lookup cache。"""
+        """Inject module globals into the current function lookup cache."""
 
         seed_function_globals(cast(GlobalCodegenHost, cast(object, self)))
 
     def prepare_module_declarations(self, mir: MirModule) -> None:
-        """为 module orchestrator 准备类型、全局变量和函数声明。"""
+        """Prepare types, globals, and function declarations for the module orchestrator."""
 
         self._prepare_module_declarations(mir)
 
     def emit_module_abi_indexes(self) -> None:
-        """为 module orchestrator 发射 module-level ABI 索引与 manifest。"""
+        """Emit the module-level ABI index and manifest for the module orchestrator."""
 
         self._emit_module_abi_indexes()
 
     def _prepare_module_declarations(self, mir: MirModule) -> None:
-        """安装 MIR metadata，并声明模块级类型、全局量与函数壳。"""
+        """Install MIR metadata and declare module-level types, globals, and function stubs."""
 
         callable_abi_metadata = mir.callable_abi_metadata
-        # 会话 façade 属性由 composition root 的继承属性提供。
+        # Session facade properties are provided by inherited properties on the composition root.
         self._callable_abi_metadata = (  # pyright: ignore[reportUnannotatedClassAttribute]
             callable_abi_metadata
         )
         external_type_origins = dict(mir.external_dependency_value_type_origins)
         self._external_dependency_value_type_origins = external_type_origins
         mir_function_cache = {func.name: func for func in mir.functions}
-        # 会话 façade 属性由 composition root 的继承属性提供。
+        # Session facade properties are provided by inherited properties on the composition root.
         self._mir_function_cache = (  # pyright: ignore[reportUnannotatedClassAttribute]
             mir_function_cache
         )
-        # 第一步：先声明类型、全局存储和函数壳，建立 body 与 ABI table 的交叉引用。
+        # Step 1: Declare types, global storage, and function stubs to cross-reference bodies and ABI tables.
         for cls in self._hir_classes:
             cast(ClassCodegenHost, cast(object, self))._declare_class_type(cls)
         cast(GlobalCodegenHost, cast(object, self))._declare_global_vars(mir.global_vars)
         for func in mir.functions:
             cast(FunctionCodegenHost, cast(object, self))._declare_function(func)
         cast(EHCodegenHost, cast(object, self))._declare_eh_personalities(mir.functions)
-        # 每个 feature fragment 通过自己的窄 host view 消费 composition root。
+        # Each feature fragment consumes the composition root via its own narrow host view.
         cast(VrefTableCodegenHost, cast(object, self))._emit_type_object_dispatch_tables(mir)
 
     def _emit_module_abi_indexes(self) -> None:
-        """发射 module-level vref/type-object ABI 索引与 manifest。"""
+        """Emit the module-level vref/type-object ABI index and manifest."""
 
         vref_host = cast(VrefTableCodegenHost, cast(object, self))
         vref_host._emit_vref_witness_lookup_index()
@@ -466,7 +466,7 @@ class LLVMCodeGen(  # pyright: ignore[reportIncompatibleMethodOverride]
         vref_host._emit_interface_abi_module_manifest()
 
     def generate_ir(self, mir: MirModule) -> str:
-        """生成包含 EH 与可选 DWARF metadata 的 LLVM IR 文本。"""
+        """Generate LLVM IR text with EH and optional DWARF metadata."""
         _ = self.generate(mir)
         if self._debug_info_emitter is not None:
             self._debug_info_emitter.finalize()
@@ -478,7 +478,7 @@ class LLVMCodeGen(  # pyright: ignore[reportIncompatibleMethodOverride]
         *,
         entry_source_path: str | None = None,
     ) -> CyDebugManifest:
-        """为当前 module 构造供 Cy DAP 消费的 ``CyDebugManifest``。"""
+        """Construct a ``CyDebugManifest`` for the current module to be consumed by Cy DAP."""
 
         resolved_entry = entry_source_path or self._source_path or self._module_name
         return build_cy_debug_manifest(
@@ -491,7 +491,7 @@ class LLVMCodeGen(  # pyright: ignore[reportIncompatibleMethodOverride]
 
     @override
     def _on_builder_created(self, builder: object) -> None:
-        """在新建 IRBuilder 时将活跃 ``DISubprogram`` 的调试位置同步至 builder。"""
+        """Sync the active ``DISubprogram`` debug location to a newly created IRBuilder."""
 
         if self._debug_info_emitter is not None:
             self._debug_info_emitter.configure_new_builder(builder)
@@ -528,11 +528,11 @@ class LLVMCodeGen(  # pyright: ignore[reportIncompatibleMethodOverride]
             self._debug_info_emitter.end_function(function)
 
     def set_hir_classes(self, classes: list[HirClass]) -> None:
-        """设置 type layout 与 class ABI 生成所需的 HIR 类。"""
+        """Set the HIR classes required for type layout and class ABI generation."""
         self._declaration_context.set_classes(classes)
 
     def register_hir_classes(self, classes: list[HirClass]) -> None:
-        """为外部 probe 登记额外的 HIR class，并刷新名称索引。"""
+        """Register additional HIR classes for external probes and refresh the name index."""
 
         merged = list(self._hir_classes)
         positions = {hir_class.name: index for index, hir_class in enumerate(merged)}
@@ -549,10 +549,10 @@ class LLVMCodeGen(  # pyright: ignore[reportIncompatibleMethodOverride]
         self,
         probe: Callable[[HirType | None], object],
     ) -> None:
-        """为布局隔离 probe 注入临时 LLVM type 映射。"""
+        """Inject temporary LLVM type mappings for layout-isolation probes."""
 
         object.__setattr__(self, "_llvm_type", probe)
 
     def set_hir_protocols(self, protocols: list[HirProtocol]) -> None:
-        """设置 vref interface 生成所需的 HIR protocol。"""
+        """Set the HIR protocols required for vref interface generation."""
         self._declaration_context.set_protocols(protocols)

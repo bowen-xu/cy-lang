@@ -1,4 +1,4 @@
-"""生成 type-object constructor table scan 与 boxed result IR。"""
+"""Emit type-object constructor table scan and boxed result IR."""
 
 from __future__ import annotations
 
@@ -19,13 +19,13 @@ __all__: list[str] = ["VrefTableCodegenConstructorDispatchMixin"]
 
 
 class VrefTableCodegenConstructorDispatchMixin:
-    """按 runtime type id 调用 constructor helper 并写入结果。"""
+    """Invoke the constructor helper by runtime type id and store the result."""
 
     def _select_fresh_constructor(
         self: VrefTableCodegenHost, original: VrefTableIRValueLike,
         old_layout: VrefTableIRValueLike,
     ) -> tuple[VrefTableIRValueLike, VrefTableIRValueLike]:
-        """命中版本化能力索引时使用 fresh-storage helper，否则保留旧 helper。"""
+        """Use the fresh-storage helper on a versioned capability index hit; otherwise keep the legacy helper."""
         module = module_abi_symbol_component(self._module_name or "module")
         prefix = f"__cy_module_{module}_owned_fresh"
         pointer = self._find_global(f"{prefix}_lookup")
@@ -42,7 +42,7 @@ class VrefTableCodegenConstructorDispatchMixin:
         result = self._alloca(self._ptr_to(self._int8), name="fresh_ctor_selected")
         _ = self._store(self._const_i64(0), index)
         _ = self._store(original, result)
-        # 能力未命中时必须同时沿用旧 helper 与旧 drop descriptor。
+        # Must keep both the legacy helper and legacy drop descriptor on a capability miss.
         selected_layout = self._alloca(self._ptr_to(self._int8), name="fresh_layout_selected")
         _ = self._store(self._bitcast(old_layout, self._ptr_to(self._int8)), selected_layout)
         entries = self._load(pointer, name="fresh_ctor_entries")
@@ -63,7 +63,7 @@ class VrefTableCodegenConstructorDispatchMixin:
         entry = self._bitcast(
             self._load(entry_slot), self._ptr_to(pair_type), name="fresh_ctor_entry"
         )
-        # 从 provider 原始条目读取不可抢占的 alias；地址不同即使用旧路径。
+        # Read the non-preemptible alias from the raw provider entry; fall back to the legacy path if addresses differ.
         old_ptr = self._gep(
             entry, [self._const_i32(0), self._const_i32(1)], name="fresh_ctor_old_ptr"
         )
@@ -93,7 +93,7 @@ class VrefTableCodegenConstructorDispatchMixin:
     def _emit_type_object_constructor_call(
         self: VrefTableCodegenHost, instr: MirInstr
     ) -> None:
-        """生成 MIR type-object constructor call 指令。"""
+        """Emit a MIR type-object constructor call instruction."""
 
         type_id = self._get_operand(mir_instruction_lhs(instr))
         destination = mir_instruction_dest(instr)

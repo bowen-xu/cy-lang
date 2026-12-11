@@ -45,7 +45,7 @@ else:
 
 class _TextToken(Protocol):
     def getText(self) -> str:
-        """返回 token 的源码文本。"""
+        """Return the source text of a token."""
 
         ...
 

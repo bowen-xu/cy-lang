@@ -1,4 +1,4 @@
-"""组合 builtin container runtime callback 与 storage layout 能力。"""
+"""Compose builtin container runtime callback and storage layout capabilities."""
 
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ else:
 __all__: list[str] = ["ContainerRuntimeUtilsMixin"]
 
 
-# 组合 facade 的 host 由 composition root 提供。
+# Host composing the facade is provided by the composition root.
 class ContainerRuntimeUtilsMixin(  # pyright: ignore[reportImplicitAbstractClass]
     ContainerRuntimeStorageAndMetadataMixin,
     ContainerRuntimeVariantHashMixin,
@@ -37,4 +37,4 @@ class ContainerRuntimeUtilsMixin(  # pyright: ignore[reportImplicitAbstractClass
     ContainerRuntimeClassCallbacksMixin,
     _ContainerRuntimeHostBase,
 ):
-    """组合容器存储布局、variant 回调与 class 回调能力。"""
+    """Compose container storage layout, variant callback, and class callback capabilities."""

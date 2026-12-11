@@ -1,4 +1,4 @@
-"""提供 vref table codegen responsibilities 的运行时空宿主。"""
+"""Provide an empty runtime host for vref table codegen responsibilities."""
 
 from __future__ import annotations
 
@@ -6,4 +6,4 @@ __all__: list[str] = ["VrefTableCodegenHost"]
 
 
 class VrefTableCodegenHost:
-    """承载静态 capability；运行时不声明方法以免遮蔽 composite MRO。"""
+    """Carry static capability; declare no runtime methods to avoid shadowing the composite MRO."""

@@ -20,4 +20,4 @@ class MatchPatternLoweringMixin(
     MatchPatternSubpatternConditionsMixin,
     MatchPatternPatternBindingsMixin,
 ):
-    """组合 match 条件计算、子模式递归与局部绑定阶段。"""
+    """Compose match condition evaluation, sub-pattern recursion, and local binding phases."""

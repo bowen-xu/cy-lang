@@ -1,4 +1,4 @@
-"""组合 MIR expression lowering 的公开 facade。"""
+"""Public facade composing MIR expression lowering."""
 
 from __future__ import annotations
 
@@ -25,4 +25,4 @@ class ExpressionLoweringMixin(
     ExpressionTernaryAndSubscriptLoweringMixin,
     ABC,
 ):
-    """组合表达式分派、运算符、属性与条件表达式 lowering。"""
+    """Compose expression dispatch, operators, attributes, and conditional expression lowering."""

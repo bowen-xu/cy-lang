@@ -1,4 +1,4 @@
-"""析构函数语句级异常边界扫描。"""
+"""Statement-level exception boundary scan for destructors."""
 
 from __future__ import annotations
 
@@ -34,7 +34,7 @@ __all__: list[str] = ["CallDestructorStatementMixin"]
 
 
 class CallDestructorStatementMixin(CallExpressionInferenceMixinBase):
-    """扫描析构函数语句并维护接收者证明。"""
+    """Scan destructor statements and maintain receiver proofs."""
 
     @override
     def _destructor_stmt_uses_restricted_exception_boundary(

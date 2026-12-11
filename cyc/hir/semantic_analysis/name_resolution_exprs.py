@@ -196,7 +196,7 @@ class ExpressionNameResolutionMixin(_ExpressionNameResolutionHostBase):
             self._resolve_expr(expr.obj)
 
     def _resolve_generic_class_cons_expr(self, expr: HirGenericClassConsExpr) -> None:
-        """解析泛型 class constructor 的名称、类型参数和实参。"""
+        """Resolve the name, type arguments, and arguments of a generic class constructor."""
 
         target = self._current_scope.lookup(expr.class_name)
         if target:
@@ -213,7 +213,7 @@ class ExpressionNameResolutionMixin(_ExpressionNameResolutionHostBase):
     def _resolve_generic_class_type_object_expr(
         self, expr: HirGenericClassTypeObjectExpr
     ) -> None:
-        """解析泛型 class type-object 的名称和类型参数。"""
+        """Resolve the name and type arguments of a generic class type-object."""
 
         target = self._current_scope.lookup(expr.class_name)
         if target:
@@ -222,7 +222,7 @@ class ExpressionNameResolutionMixin(_ExpressionNameResolutionHostBase):
             self._resolve_type_exprs(type_arg)
 
     def _resolve_new_expr(self, expr: HirNewExpr) -> None:
-        """解析 new 表达式的目标类型、placement 和调用参数。"""
+        """Resolve the target type, placement, and call arguments of a new expression."""
 
         self._resolve_type_exprs(expr.target_type)
         if expr.placement is not None:

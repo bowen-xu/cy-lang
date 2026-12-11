@@ -1,4 +1,4 @@
-"""定义 exception catch binding 分析的显式递归状态。"""
+"""Define explicit recursion state for exception catch binding analysis."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ RecordIdentityVisitKey = tuple[int, str]
 
 @dataclass(slots=True)
 class ExceptionRecordAliasState:
-    """维护 record view 的名称别名、容器别名与无效别名。"""
+    """Maintain name aliases, container aliases, and invalid aliases for record views."""
 
     record_names: set[str] = field(default_factory=set)
     container_names: set[str] = field(default_factory=set)
@@ -25,7 +25,7 @@ class ExceptionRecordAliasState:
 
 @dataclass(slots=True)
 class ExceptionRecordIdentityState:
-    """维护 record identity 流的活动名称与递归访问集合。"""
+    """Maintain active names and recursion visited sets for record identity flow."""
 
     record_names: set[str] = field(default_factory=set)
     visiting: set[RecordIdentityVisitKey] = field(default_factory=set)

@@ -1,4 +1,4 @@
-"""沿函数体语句序列累计 zero-cost unwind 异常集合。"""
+"""Accumulate the zero-cost unwind exception set along a sequence of body statements."""
 
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ __all__: list[str] = ["ExceptionBodyUnwindAnalysisMixin"]
 
 
 class ExceptionBodyUnwindAnalysisMixin:
-    """维护 body 内 clean callable 证明并累计可能传播的异常。"""
+    """Maintain clean callable proofs within a body and accumulate potentially propagated exceptions."""
 
     def _update_clean_callable_context_from_for_stmt(
         self: ExceptionUnwindHost,
@@ -36,7 +36,7 @@ class ExceptionBodyUnwindAnalysisMixin:
         clean_callable_tuple_iterator_names: set[str],
         clean_callable_dict_view_iterator_names: set[str],
     ) -> None:
-        """从 for-loop 的来源容器向 clean callable 上下文传播目标类型。"""
+        """Propagate target types from a for-loop source container into the clean callable context."""
         clean_callable_names.update(
             self._clean_callable_targets_from_list_loop(
                 stmt,
@@ -162,7 +162,7 @@ class ExceptionBodyUnwindAnalysisMixin:
         clean_callable_tuple_iterator_names: set[str],
         clean_callable_dict_view_iterator_names: set[str],
     ) -> bool:
-        """更新单条语句后的 alias/container/callable 状态，并返回是否可继续落入下一条。"""
+        """Update alias/container/callable state after a single statement and return whether execution can fall through."""
         alias_name, source_name = self._except_binding_alias_pair(stmt)
         if alias_name is not None and source_name in record_view_reraise_names:
             record_view_reraise_names.add(alias_name)
@@ -435,7 +435,7 @@ class ExceptionBodyUnwindAnalysisMixin:
         record_view_reraise_names: set[str] | None = None,
         record_view_container_names: set[str] | None = None,
     ) -> ExceptionEffectSummary:
-        # 这三个参数属于既有 effect-summary API；当前 summary 只消费 callable 证明。
+        # These three parameters belong to the legacy effect-summary API; currently summary only consumes callable proofs.
         del bare_raise_exception_names
         del record_view_reraise_names
         del record_view_container_names

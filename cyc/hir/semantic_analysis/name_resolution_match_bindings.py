@@ -1,4 +1,4 @@
-"""解析 match pattern 绑定与分支局部变量合流。"""
+"""Resolve match pattern bindings and join branch-local variables."""
 
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ __all__: list[str] = ["MatchBindingNameResolutionMixin"]
 
 
 class MatchBindingNameResolutionMixin(StatementNameResolutionMixinBase):
-    """封装 match_and_join 相关的名称绑定规则。"""
+    """Encapsulate name-binding rules for match_and_join."""
 
     @override
     def _resolve_match_stmt(self, stmt: HirMatch) -> None:
@@ -41,9 +41,9 @@ class MatchBindingNameResolutionMixin(StatementNameResolutionMixinBase):
         self._prepare_match_joined_local_bindings(stmt)
         for case in stmt.cases:
             previous_scope = self._current_scope
-            # match 模式绑定属于 case 局部子作用域，普通用户变量声明直接归属外层函数作用域。
+            # match pattern bindings belong to a case-local sub-scope; regular user variable declarations belong directly to the outer function scope.
             case_scope = HirScope(parent=previous_scope, is_lexical_subscope=True)
-            # match case 解析期间暂存 case-local scope。
+            # Temporarily hold the case-local scope during match case resolution.
             self._current_scope = case_scope  # pyright: ignore[reportUnannotatedClassAttribute]
             self._define_match_case_subject_narrowing(stmt, case)
             if case.bind_name:

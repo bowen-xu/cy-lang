@@ -1,4 +1,4 @@
-"""在 list 元素值边界执行递归 retain。"""
+"""Recursively retain a value at a list element value boundary."""
 
 from __future__ import annotations
 
@@ -38,7 +38,7 @@ __all__: list[str] = ["ListContainerValueRetainMixin"]
 
 
 class ListContainerValueRetainMixin:
-    """根据 HIR 类型在 container value boundary 保留 owned value。"""
+    """Retain an owned value at a container value boundary based on its HIR type."""
 
     def _retain_value_for_container_boundary(
         self: ListContainerHost,
@@ -66,7 +66,7 @@ class ListContainerValueRetainMixin:
         dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...]
         | None = None,
     ) -> ContainerIRValueLike:
-        """按元素 HIR 类型保留跨 container boundary 的 owned value。"""
+        """Retain an owned value across a container boundary based on the element HIR type."""
 
         callable_storage_abi = callable_storage_abi or (
             source_var.callable_storage_abi if source_var else None
@@ -320,7 +320,7 @@ class ListContainerValueRetainMixin:
         *,
         callable_storage_abi: CallableStorageAbi | None = None,
     ) -> ContainerIRValueLike:
-        """逐元素 retain 一个 fixed-size array value。"""
+        """Retain a fixed-size array value element by element."""
 
         size = resolved_array_size(array_type)
         child_abi = array_element_storage_abi(array_type, callable_storage_abi)
@@ -359,7 +359,7 @@ class ListContainerValueRetainMixin:
     def _list_element_needs_value_retain(
         self: ListContainerHost, hir_type: HirType
     ) -> bool:
-        """判断 list element 是否拥有需要显式 retain 的资源。"""
+        """Check whether a list element owns resources that require explicit retaining."""
 
         if isinstance(hir_type, HirTupleType):
             return self._tuple_member_needs_owned_cleanup(hir_type)

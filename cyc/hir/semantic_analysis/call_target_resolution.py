@@ -1,4 +1,4 @@
-"""名称、函数与 type-object 调用目标解析。"""
+"""Call target resolution for names, functions, and type-objects."""
 
 from __future__ import annotations
 
@@ -36,7 +36,7 @@ __all__: list[str] = ["CallTargetResolutionMixin"]
 
 
 class CallTargetResolutionMixin(CallExpressionInferenceMixinBase):
-    """解析名称、函数值与 type-object 的调用目标。"""
+    """Resolve call targets for names, function values, and type-objects."""
 
     @override
     def _infer_name_call_expr(self, expr: HirCall) -> None:

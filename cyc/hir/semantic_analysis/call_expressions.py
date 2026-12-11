@@ -1,4 +1,4 @@
-"""组合 HIR 调用表达式推导职责。"""
+"""Compose HIR call expression inference responsibilities."""
 
 from cyc.hir.semantic_analysis.call_argument_dispatch import CallArgumentDispatchMixin
 from cyc.hir.semantic_analysis.call_closed_interface import ClosedInterfaceCallMixin
@@ -43,4 +43,4 @@ class CallExpressionInferenceMixin(
     CallDestructorReceiverMixin,
     CallDestructorUnwindMixin,
 ):
-    """组合调用分派、方法、构造、泛型与析构边界推导职责。"""
+    """Compose inference responsibilities for call dispatch, methods, constructors, generics, and destructor boundaries."""

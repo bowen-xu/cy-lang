@@ -1,4 +1,4 @@
-"""构造函数字段清理的跨 feature MIR 状态契约。"""
+"""Cross-feature MIR state contract for constructor field cleanup."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ __all__: list[str] = ["ConstructorCleanupContext"]
 
 
 class ConstructorCleanupContext(TypedDict):
-    """记录构造函数已初始化字段及其清理 guard。"""
+    """Track initialized constructor fields and their cleanup guards."""
 
     class_name: str
     self_var: MirVar | None

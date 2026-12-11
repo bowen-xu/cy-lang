@@ -1,4 +1,4 @@
-"""定义 vref、witness table 与 type-object ABI 的稳定符号命名。"""
+"""Define stable symbol naming for vref, witness table, and type-object ABIs."""
 
 from __future__ import annotations
 
@@ -96,32 +96,32 @@ TYPE_OBJECT_OWNED_RESULT_DESTROY_SYMBOL = "cy_type_object_owned_result_destroy"
 
 
 def is_vref_protocol_method_name(name: str | None) -> bool:
-    """判断名称是否属于 vref 协议保留方法。"""
+    """Return whether a name is a reserved method of the vref protocol."""
 
     return bool(name in VREF_PROTOCOL_METHOD_NAMES)
 
 
 def vref_symbol_component(text: str) -> str:
-    """将任意名称规整为可嵌入 ABI 符号的组成片段。"""
+    """Normalize an arbitrary name into a component suitable for embedding in an ABI symbol."""
 
     return "".join(ch if ch.isalnum() or ch == "_" else "_" for ch in text)
 
 
 def module_abi_symbol_component(module_name: str) -> str:
-    """返回模块名对应的 ABI 符号片段。"""
+    """Return the ABI symbol fragment for a module name."""
 
     return vref_symbol_component(module_name or "module")
 
 
 def abi_identity_hash(text: str) -> int:
-    """计算稳定的非负 ABI 身份哈希。"""
+    """Compute a stable non-negative ABI identity hash."""
 
     digest = hashlib.blake2b(text.encode("utf-8"), digest_size=8).digest()
     return int.from_bytes(digest, "little") & 0x7fff_ffff_ffff_ffff
 
 
 def vtable_symbol(actual_name: str, target_name: str) -> str:
-    """构造实际类型到目标接口的 vtable 符号。"""
+    """Build the vtable symbol for a concrete type implementing a target interface."""
 
     actual = vref_symbol_component(actual_name)
     target = vref_symbol_component(target_name)
@@ -129,19 +129,19 @@ def vtable_symbol(actual_name: str, target_name: str) -> str:
 
 
 def vtable_slots_symbol(vtable_name: str) -> str:
-    """构造 vtable 槽数组符号。"""
+    """Build the vtable slot array symbol."""
 
     return f"{vtable_name}_slots"
 
 
 def vtable_clean_slots_symbol(vtable_name: str) -> str:
-    """构造 clean-callable vtable 槽数组符号。"""
+    """Build the clean-callable vtable slot array symbol."""
 
     return f"{vtable_name}_clean_slots"
 
 
 def vtable_descriptor_symbol(vtable_name: str) -> str:
-    """构造 vtable 描述符符号。"""
+    """Build the vtable descriptor symbol."""
 
     return f"{vtable_name}_descriptor"
 
@@ -149,7 +149,7 @@ def vtable_descriptor_symbol(vtable_name: str) -> str:
 def vtable_handle_symbol(
     *, module_name: str, target_key_hash: int, actual_type_id: int
 ) -> str:
-    """构造模块内 vref witness vtable handle 符号。"""
+    """Build the module-local vref witness vtable handle symbol."""
 
     module = module_abi_symbol_component(module_name)
     return f"__cy_vref_witness_vtable_{module}_{target_key_hash}_{actual_type_id}"
@@ -158,7 +158,7 @@ def vtable_handle_symbol(
 def type_object_static_witness_table_symbol(
     *, target_name: str, method_name: str, ordinal: int
 ) -> str:
-    """构造 type-object 静态 witness 表符号。"""
+    """Build the type-object static witness table symbol."""
 
     target = vref_symbol_component(target_name)
     method = vref_symbol_component(method_name)
@@ -166,14 +166,14 @@ def type_object_static_witness_table_symbol(
 
 
 def type_object_constructor_table_symbol(*, target_name: str, ordinal: int) -> str:
-    """构造 type-object constructor witness 表符号。"""
+    """Build the type-object constructor witness table symbol."""
 
     target = vref_symbol_component(target_name)
     return f"__cy_type_object_constructor_witness_{target}_{ordinal}"
 
 
 def type_object_constructor_argument_key(arg_types: Sequence[object]) -> str:
-    """构造 type-object constructor overload 使用的稳定参数 ABI key。"""
+    """Build the stable parameter ABI key used by type-object constructor overloads."""
 
     arg_items = tuple(_constructor_argument_spelling(arg_type) for arg_type in arg_types)
     if not arg_items:
@@ -215,7 +215,7 @@ def _constructor_argument_spelling(value: object) -> str:
 def type_object_constructor_helper_symbol(
     *, module_name: str, actual_name: str, arg_key: str
 ) -> str:
-    """构造 type-object constructor 装箱辅助函数符号。"""
+    """Build the type-object constructor boxing helper symbol."""
 
     module = module_abi_symbol_component(module_name)
     actual = vref_symbol_component(actual_name)
@@ -224,7 +224,7 @@ def type_object_constructor_helper_symbol(
 
 
 def type_object_result_layout_symbol(*, module_name: str, actual_name: str) -> str:
-    """构造 type-object owned result layout 符号。"""
+    """Build the type-object owned result layout symbol."""
 
     module = module_abi_symbol_component(module_name)
     actual = vref_symbol_component(actual_name)
@@ -232,7 +232,7 @@ def type_object_result_layout_symbol(*, module_name: str, actual_name: str) -> s
 
 
 def type_object_result_drop_symbol(*, module_name: str, actual_name: str) -> str:
-    """构造 type-object owned result 析构符号。"""
+    """Build the type-object owned result destructor symbol."""
 
     module = module_abi_symbol_component(module_name)
     actual = vref_symbol_component(actual_name)
@@ -240,70 +240,70 @@ def type_object_result_drop_symbol(*, module_name: str, actual_name: str) -> str
 
 
 def module_vref_witness_descriptor_index_symbol(module_name: str) -> str:
-    """构造模块 vref witness descriptor 数组符号。"""
+    """Build the module vref witness descriptor array symbol."""
 
     return f"__cy_module_{module_abi_symbol_component(module_name)}_vref_witness_descriptors"
 
 
 def module_vref_witness_descriptor_count_symbol(module_name: str) -> str:
-    """构造模块 vref witness descriptor 数量符号。"""
+    """Build the module vref witness descriptor count symbol."""
 
     return f"__cy_module_{module_abi_symbol_component(module_name)}_vref_witness_descriptor_count"
 
 
 def module_type_object_static_witness_table_index_symbol(module_name: str) -> str:
-    """构造模块 type-object 静态 witness 表数组符号。"""
+    """Build the module type-object static witness table array symbol."""
 
     module = module_abi_symbol_component(module_name)
     return f"__cy_module_{module}_type_object_static_witness_tables"
 
 
 def module_type_object_static_witness_table_count_symbol(module_name: str) -> str:
-    """构造模块 type-object 静态 witness 表数量符号。"""
+    """Build the module type-object static witness table count symbol."""
 
     module = module_abi_symbol_component(module_name)
     return f"__cy_module_{module}_type_object_static_witness_table_count"
 
 
 def module_type_object_constructor_table_index_symbol(module_name: str) -> str:
-    """构造模块 type-object constructor 表数组符号。"""
+    """Build the module type-object constructor table array symbol."""
 
     return f"__cy_module_{module_abi_symbol_component(module_name)}_type_object_constructor_tables"
 
 
 def module_type_object_constructor_table_count_symbol(module_name: str) -> str:
-    """构造模块 type-object constructor 表数量符号。"""
+    """Build the module type-object constructor table count symbol."""
 
     module = module_abi_symbol_component(module_name)
     return f"__cy_module_{module}_type_object_constructor_table_count"
 
 
 def module_type_object_result_layout_index_symbol(module_name: str) -> str:
-    """构造模块 type-object result layout 数组符号。"""
+    """Build the module type-object result layout array symbol."""
 
     return f"__cy_module_{module_abi_symbol_component(module_name)}_type_object_result_layouts"
 
 
 def module_type_object_result_layout_count_symbol(module_name: str) -> str:
-    """构造模块 type-object result layout 数量符号。"""
+    """Build the module type-object result layout count symbol."""
 
     return f"__cy_module_{module_abi_symbol_component(module_name)}_type_object_result_layout_count"
 
 
 def module_interface_abi_manifest_symbol(module_name: str) -> str:
-    """构造模块 interface ABI manifest 符号。"""
+    """Build the module interface ABI manifest symbol."""
 
     return f"__cy_module_{module_abi_symbol_component(module_name)}_interface_abi_manifest"
 
 
 def module_interface_abi_manifest_index_symbol(module_name: str) -> str:
-    """构造模块 interface ABI manifest 数组符号。"""
+    """Build the module interface ABI manifest array symbol."""
 
     return f"__cy_module_{module_abi_symbol_component(module_name)}_interface_abi_manifests"
 
 
 def module_interface_abi_manifest_count_symbol(module_name: str) -> str:
-    """构造模块 interface ABI manifest 数量符号。"""
+    """Build the module interface ABI manifest count symbol."""
 
     return f"__cy_module_{module_abi_symbol_component(module_name)}_interface_abi_manifest_count"
 
@@ -316,7 +316,7 @@ def vref_wrapper_symbol(
     clean: bool,
     slot_key: VrefInterfaceSlotKey | None = None,
 ) -> str:
-    """构造 clean vref wrapper 符号。"""
+    """Build the clean vref wrapper symbol."""
 
     if not clean:
         raise ValueError("legacy vref wrapper symbols have been retired")
@@ -337,7 +337,7 @@ def vref_unimplemented_symbol(
     clean: bool,
     slot_key: VrefInterfaceSlotKey | None = None,
 ) -> str:
-    """构造 clean vref 未实现方法符号。"""
+    """Build the clean vref unimplemented method symbol."""
 
     if not clean:
         raise ValueError("legacy vref unimplemented symbols have been retired")

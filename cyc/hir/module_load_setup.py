@@ -1,8 +1,10 @@
-"""HIR 模块加载的初始设置步骤。
+"""Initial setup steps for HIR module loading.
 
-本模块只负责把当前源模块置于可解析的初始状态：记录声明来源、注入
-builtin 与入口声明，并预声明签名作用域。递归 import 和后续语义分析由
-``cyc.hir.modules`` 编排，避免这些准备步骤反向依赖编排根。
+This module only brings the current source module into a resolvable initial
+state: recording declaration provenance, injecting builtin and entry
+declarations, and pre-declaring signature scopes. Recursive imports and
+subsequent semantic analysis are orchestrated by ``cyc.hir.modules`` to avoid
+back-dependencies on the orchestration root.
 """
 
 from __future__ import annotations
@@ -39,14 +41,15 @@ def inject_builtin_declarations(
     hir_module: HirModule,
     builtins_hir: Mapping[str, Sequence[HirNode]],
 ) -> None:
-    """将目标 builtin 声明的独立副本注入模块。
+    """Inject independent copies of target builtin declarations into the module.
 
-    只有 ``print`` 是当前模块的隐式 builtin；深复制保持每个模块的声明、
-    provenance 和后续类型推导状态彼此隔离。
+    Only ``print`` is an implicit builtin for the current module; deep copying
+    keeps each module's declarations, provenance, and subsequent type inference
+    state isolated.
 
     Args:
-        hir_module: 待注入 builtin 的 HIR 模块。
-        builtins_hir: 由 builtin 编译阶段填充的声明缓存。
+        hir_module: HIR module to inject builtins into.
+        builtins_hir: Declaration cache populated during the builtin compilation stage.
     """
     builtins: list[HirNode] = []
     for name, decls in builtins_hir.items():
@@ -64,13 +67,13 @@ def inject_entry_declarations(
     runtime_name: str,
     builder: HirBuilder,
 ) -> None:
-    """注入 ``__name__`` 全局变量和 builder 收集的 lambda 辅助函数。
+    """Inject the ``__name__`` global variable and lambda helpers collected by the builder.
 
     Args:
-        hir_module: 当前正在加载的模块。
-        module_name: 模块的逻辑名称。
-        runtime_name: ``__name__`` 的运行时值。
-        builder: 当前模块使用的 HIR builder。
+        hir_module: Module currently being loaded.
+        module_name: Logical name of the module.
+        runtime_name: Runtime value of ``__name__``.
+        builder: HIR builder used for the current module.
     """
     name_decl = HirVarDecl(
         name="__name__",
@@ -90,7 +93,7 @@ def inject_entry_declarations(
 
 
 def tag_module_origin(hir_module: HirModule) -> None:
-    """记录顶层声明及类成员的来源模块和稳定顺序。"""
+    """Record the source module and stable ordering of top-level declarations and class members."""
     for index, decl in enumerate(hir_module.body):
         decl.provenance.origin_module_name = hir_module.name
         decl.provenance.origin_source_path = hir_module.source_path
@@ -106,7 +109,7 @@ def tag_module_origin(hir_module: HirModule) -> None:
 
 
 def predeclare_signature_scope(hir_module: HirModule) -> None:
-    """建立 import 解析所需的签名级作用域和 overload 元数据。"""
+    """Build signature-level scopes and overload metadata required for import resolution."""
     prepare_overload_metadata(hir_module)
     scope = HirScope(parent=None)
     hir_module.scope = scope

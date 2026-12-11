@@ -1,4 +1,4 @@
-"""分析 try body 与 catch body 的 zero-cost EH fast-path 条件。"""
+"""Analyze zero-cost EH fast-path conditions for try body and catch body."""
 
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ __all__: list[str] = ["ExceptionTryBodyCatchAnalysisMixin"]
 
 
 class ExceptionTryBodyCatchAnalysisMixin:
-    """封装 try/catch body 的递归 fast-path 判定。"""
+    """Encapsulate recursive fast-path determination for try/catch bodies."""
 
     def _try_body_supports_zero_cost_fast_path(
         self: ExceptionFinallyHost,
@@ -32,11 +32,11 @@ class ExceptionTryBodyCatchAnalysisMixin:
         visiting: set[int],
         context: TryCallableContext,
     ) -> bool:
-        """验证 try body 的 nested statement、cleanup 和 callable 边界。"""
+        """Validate nested statements, cleanup, and callable boundaries of a try body."""
 
         support_kwargs = context.as_mutable_support_kwargs()
-        # 未知 thrown type 仍可使用 zero-cost EH：runtime landing pad 会按实际 type id 匹配
-        # handler，并把未匹配异常继续 resume。它只影响静态 payload narrowing。
+        # Unknown thrown types can still use zero-cost EH: the runtime landing pad matches
+        # handlers by actual type id and resumes unmatched exceptions. It only affects static payload narrowing.
         for nested in self._walk_try_body_statements_skipping_zero_cost_nested_try(
             stmt.body,
             current_func,
@@ -62,7 +62,7 @@ class ExceptionTryBodyCatchAnalysisMixin:
         visiting: set[int],
         context: TryCallableContext,
     ) -> bool:
-        """验证单个 try-body 语句并推进当前 callable 证明上下文。"""
+        """Validate a single try-body statement and advance the current callable proof context."""
 
         support_kwargs = context.as_mutable_support_kwargs()
         if isinstance(nested, HirRaise):
@@ -135,7 +135,7 @@ class ExceptionTryBodyCatchAnalysisMixin:
         visiting: set[int],
         context: TryCallableContext,
     ) -> set[str] | None:
-        """汇总 try body 的静态 thrown type，并推进 callable 证明状态。"""
+        """Summarize static thrown types of the try body and advance callable proof state."""
 
         body_effect = self._zero_cost_try_body_effect_summary(
             stmt,
@@ -154,7 +154,7 @@ class ExceptionTryBodyCatchAnalysisMixin:
         current_func: HirFunction,
         visiting: set[int],
     ) -> bool:
-        """逐个验证 catch binding、payload view 和 body cleanup。"""
+        """Validate each catch binding, payload view, and body cleanup."""
 
         for caught_name, as_name, body in stmt.except_clauses:
             if (

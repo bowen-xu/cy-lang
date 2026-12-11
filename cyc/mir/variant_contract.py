@@ -1,4 +1,4 @@
-"""Variant lowering 的稳定数据契约。"""
+"""Stable data contracts for variant lowering."""
 
 from __future__ import annotations
 
@@ -57,26 +57,26 @@ VariantLoweringResult = tuple[MirVar, HirType | None]
 
 @dataclass(frozen=True, slots=True)
 class ConstructorDefaultArgumentKey:
-    """跨 constructor case 比较的无副作用默认实参键。"""
+    """Side-effect-free default argument key for comparison across constructor cases."""
 
     kind: str
     value: int | float | str | bool | None
 
     @classmethod
     def from_literal(cls, literal: HirLiteral) -> ConstructorDefaultArgumentKey:
-        """从 HIR literal 构造稳定比较键。"""
+        """Construct a stable comparison key from an HIR literal."""
 
         return cls(kind=literal.kind, value=literal.value)
 
 
 class VariantTypePayload(TypedDict):
-    """MIR variant tag 操作携带的静态类型。"""
+    """Static types carried by MIR variant tag operations."""
 
     variant_type: HirType | None
 
 
 class VariantNewPayload(TypedDict):
-    """MIR variant 构造指令的 member metadata。"""
+    """Member metadata for MIR variant construction instructions."""
 
     variant_type: HirType | None
     selected_index: int
@@ -84,7 +84,7 @@ class VariantNewPayload(TypedDict):
 
 
 class VariantMemberProjectionPayload(TypedDict):
-    """MIR variant member 投影 metadata。"""
+    """MIR variant member projection metadata."""
 
     variant_type: HirType | None
     member_index: int
@@ -101,7 +101,7 @@ class TypeObjectDispatchPayload(TypedDict):
 
 
 class TypeObjectStaticCallPayload(TypedDict):
-    """MIR type-object static call 的完整 ABI payload。"""
+    """Full ABI payload for an MIR type-object static call."""
 
     table_symbol: str
     case_count: int
@@ -113,7 +113,7 @@ class TypeObjectStaticCallPayload(TypedDict):
 
 
 class TypeObjectConstructorCallPayload(TypedDict):
-    """MIR type-object constructor call 的完整 ABI payload。"""
+    """Full ABI payload for an MIR type-object constructor call."""
 
     table_symbol: str | None
     case_count: int
@@ -128,7 +128,7 @@ class TypeObjectConstructorCallPayload(TypedDict):
 
 
 def variant_call_receiver(call: HirCall) -> HirExpression:
-    """返回已解析 member call 的 receiver。"""
+    """Return the receiver of a resolved member call."""
 
     if not isinstance(call.callee, HirAttr):
         raise TypeError("variant member call callee 必须是 HirAttr")
@@ -138,7 +138,7 @@ def variant_call_receiver(call: HirCall) -> HirExpression:
 def resolved_type_object_constructor_cases(
     cases: Sequence[HirTypeObjectConstructorCase[HirNode, HirNode, HirExpression]],
 ) -> tuple[TypeObjectConstructorCase, ...]:
-    """验证并收窄 HIR type-object constructor dispatch 分支。"""
+    """Validate and narrow HIR type-object constructor dispatch branches."""
 
     resolved: list[TypeObjectConstructorCase] = []
     for case in cases:
@@ -156,7 +156,7 @@ def resolved_type_object_constructor_cases(
 def resolved_type_object_static_cases(
     cases: Sequence[tuple[HirType, HirNode]],
 ) -> tuple[TypeObjectStaticCase, ...]:
-    """验证并收窄 HIR type-object static dispatch 分支。"""
+    """Validate and narrow HIR type-object static dispatch branches."""
 
     resolved: list[TypeObjectStaticCase] = []
     for actual_type, function in cases:
@@ -169,7 +169,7 @@ def resolved_type_object_static_cases(
 def resolved_variant_method_cases(
     cases: Sequence[HirVariantMethodCase[HirNode]],
 ) -> tuple[VariantMethodCase, ...]:
-    """验证并收窄 HIR variant method dispatch 分支。"""
+    """Validate and narrow HIR variant method dispatch branches."""
 
     resolved: list[VariantMethodCase] = []
     for case in cases:

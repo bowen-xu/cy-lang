@@ -1,4 +1,4 @@
-"""提供 memory fragments 共用且不遮蔽 composite MRO 的运行时基类。"""
+"""Provide a shared runtime base class for memory fragments without shadowing the composite MRO."""
 
 from __future__ import annotations
 
@@ -6,4 +6,4 @@ __all__: list[str] = ["MemoryCodegenMixinBase"]
 
 
 class MemoryCodegenMixinBase:
-    """承载静态 host contract；运行时不声明任何 lowering 方法。"""
+    """Hold the static host contract; declares no lowering methods at runtime."""

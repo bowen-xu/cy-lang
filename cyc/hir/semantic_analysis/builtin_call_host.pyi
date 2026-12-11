@@ -1,4 +1,4 @@
-"""声明 builtin-call inference fragment 消费的静态宿主能力。"""
+"""Declare static host capabilities consumed by the builtin-call inference fragment."""
 
 from cyc.grounding.grounded import GroundedFunction
 from cyc.hir.nodes import (
@@ -20,7 +20,7 @@ __all__: list[str] = ["BuiltinCallInferenceHost"]
 
 
 class BuiltinCallInferenceHost(SemanticInferenceHostBase):
-    """汇总 builtin-call inference 对完整 TypeInferrer 的窄能力需求。"""
+    """Aggregate narrow capability requirements of builtin-call inference on the full TypeInferrer."""
 
     _type_error_cls: type[Exception]
 

@@ -1,4 +1,4 @@
-"""HIR 声明节点定义。"""
+"""HIR declaration node definitions."""
 
 from __future__ import annotations
 
@@ -40,7 +40,7 @@ __all__: list[str] = [
 
 @dataclass
 class HirParam(HirNode):
-    """函数形参及其名称绑定声明。"""
+    """Function parameter and its name-binding declaration."""
 
     name: str
     type_annotation: HirType | None = None
@@ -72,7 +72,7 @@ class HirParam(HirNode):
         repr=False,
         compare=False,
     )
-    # 复制源由参数槽提供；这里只保存 hook 缺省实参。
+    # Copy source is provided by the parameter slot; only hook default arguments are stored here.
     class_assign_arguments: list[HirExpression] = field(
         default_factory=list,
         init=False,
@@ -88,7 +88,7 @@ class HirParam(HirNode):
 
 @dataclass
 class HirGenericParam(HirNode):
-    """泛型类型形参。"""
+    """Generic type parameter."""
 
     name: str
     source_identity: GenericParameterIdentity | None = field(
@@ -104,7 +104,7 @@ class HirGenericParam(HirNode):
 
 @dataclass
 class HirFunction(HirNode):
-    """表示源码函数及其 HIR 阶段显式元数据。"""
+    """Represent a source function and its explicit HIR-stage metadata."""
 
     name: str
     source_name: str = field(init=False)
@@ -272,7 +272,7 @@ class HirFunction(HirNode):
 
 @dataclass
 class HirDecorator(HirNode):
-    """已解析的装饰器调用元数据。"""
+    """Resolved decorator call metadata."""
 
     name: str
     args: list[HirExpression] = field(default_factory=list)
@@ -280,14 +280,14 @@ class HirDecorator(HirNode):
     called: bool = False
 
     def has_arguments(self) -> bool:
-        """判断装饰器调用是否携带实参。"""
+        """Return whether the decorator call carries arguments."""
 
         return bool(self.args or self.kwargs)
 
 
 @dataclass
 class HirClass(HirNode):
-    """类声明及其协议、布局与运行时表面元数据。"""
+    """Class declaration and its protocol, layout, and runtime surface metadata."""
 
     name: str
     generic_params: list[HirGenericParam] = field(default_factory=list)
@@ -402,7 +402,7 @@ class HirClass(HirNode):
 
 @dataclass
 class HirAssociatedTypeDecl(HirNode):
-    """associated type 约束或类绑定。"""
+    """Associated type constraint or class binding."""
 
     name: str
     type_annotation: HirType | None = None
@@ -445,7 +445,7 @@ class HirTypeAlias(HirStatement):
 
 @dataclass
 class HirProtocolMethod(HirNode):
-    """结构协议要求的一条方法签名。"""
+    """Method signature required by a structural protocol."""
 
     name: str
     generic_params: list[HirGenericParam] = field(default_factory=list)
@@ -474,7 +474,7 @@ class HirProtocolMethod(HirNode):
 
 @dataclass
 class HirProtocol(HirNode):
-    """编译期结构协议声明及其归一化运行时表面。"""
+    """Compile-time structural protocol declaration and its normalized runtime surface."""
 
     name: str
     generic_params: list[HirGenericParam] = field(default_factory=list)

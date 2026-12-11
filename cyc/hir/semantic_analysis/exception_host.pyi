@@ -1,4 +1,4 @@
-"""声明异常推导职责消费的静态宿主能力。"""
+"""Declare static host capabilities consumed by the exception inference responsibility."""
 
 from cyc.hir.nodes import HirCall, HirClass, HirExpression, HirFunction, HirNewExpr
 from cyc.hir.semantic_analysis.function_context_host import FunctionInferenceHost
@@ -7,7 +7,7 @@ __all__: list[str] = ["ExceptionInferenceHost"]
 
 
 class ExceptionInferenceHost(FunctionInferenceHost):
-    """汇总异常推导对函数上下文、构造器与删除标记的窄能力需求。"""
+    """Aggregate narrow capability requirements of exception inference on function context, constructors, and deletion markers."""
 
     _type_error_cls: type[Exception]
 

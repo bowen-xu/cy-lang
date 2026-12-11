@@ -1,11 +1,11 @@
-"""声明 payload 借用分析的运行时空宿主类型。"""
+"""Declare a runtime-empty host type for payload borrow analysis."""
 
 __all__: list[str] = ["PayloadAliasQueryHost", "PayloadBorrowHost"]
 
 
 class PayloadAliasQueryHost:
-    """作为 alias query 能力的运行时空类型。"""
+    """Serve as a runtime-empty type for alias query capabilities."""
 
 
 class PayloadBorrowHost:
-    """作为 payload 借用分析宿主能力的运行时空类型。"""
+    """Empty runtime type serving as the host capability for payload borrow analysis."""

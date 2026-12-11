@@ -1,4 +1,4 @@
-"""定义 zero-cost EH codegen 使用的窄 IR 与 MIR 契约。"""
+"""Define narrow IR and MIR contracts used by zero-cost EH codegen."""
 
 from __future__ import annotations
 
@@ -19,47 +19,48 @@ __all__: list[str] = [
 
 
 class EHIRValueLike(Protocol):
-    """声明 EH emitter 消费的 backend value 最小接口。"""
+    """Declare the minimal backend value interface consumed by EH emitters."""
 
     type: object
     name: str
 
 
 class EHIRSwitchLike(Protocol):
-    """声明 catch dispatch switch 的 case 注册能力。"""
+    """Declare case registration capability for a catch dispatch switch."""
 
     def add_case(self, value: object, block: object) -> None:
-        """登记一个 exact type-id 分支。"""
+        """Register an exact type-id branch."""
 
         ...
 
 
 class EHIRLandingPadLike(EHIRValueLike, Protocol):
-    """声明 landingpad instruction 的 clause 注册能力。"""
+    """Declare clause registration capability for a landingpad instruction."""
 
     def add_clause(self, clause: object) -> None:
-        """登记一个 runtime catch clause。"""
+        """Register a runtime catch clause."""
 
         ...
 
 
 class _EHIRPointerTypeLike(Protocol):
-    """声明带显式 pointee metadata 的 backend pointer type。"""
+    """Declare a backend pointer type with explicit pointee metadata."""
 
     pointee: object
 
 
 def ir_value_type(value: object) -> object:
-    """返回已由 backend capability 确认为 IR value 的类型。"""
+    """Return the type of a value verified as an IR value by backend capability."""
 
     return cast(EHIRValueLike, value).type
 
 
 def ir_pointer_pointee(typ: object) -> object:
-    """读取 invoke function pointer 必需的 pointee metadata。
+    """Read required pointee metadata for an invoke function pointer.
 
-    Clean callable 会由 ABI attachment 直接返回 function type；只有普通
-    function pointer 走此边界，因此 opaque pointer 缺少 metadata 时应明确失败。
+    Clean callables return the function type directly via the ABI attachment; only
+    plain function pointers cross this boundary, so an opaque pointer missing
+    metadata must fail explicitly.
     """
 
     try:
@@ -69,14 +70,14 @@ def ir_pointer_pointee(typ: object) -> object:
 
 
 def mir_var_type(variable: MirVar) -> HirType | None:
-    """把 MIR 兼容类型字段收窄为 HIR 类型。"""
+    """Narrow a MIR compatibility type field to an HIR type."""
 
     value = variable.type
     return value if isinstance(value, HirType) else None
 
 
 def constant_callee_name(operand: MirOperand) -> str:
-    """返回 invoke const operand 中经过校验的 symbol 名。"""
+    """Return the validated symbol name from an invoke const operand."""
 
     value = operand.value
     if isinstance(value, str):

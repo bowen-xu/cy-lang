@@ -1,4 +1,4 @@
-"""提供 tuple match pattern 的形状与 rest 索引查询。"""
+"""Provide shape and rest-index queries for tuple match patterns."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ __all__: list[str] = [
 
 
 def tuple_pattern_rest_index(case: HirMatchCase) -> int | None:
-    """返回 tuple pattern 中唯一 rest 元素的索引。"""
+    """Return the index of the unique rest element in a tuple pattern."""
 
     result = None
     for index, element in enumerate(case.pattern_elements):
@@ -29,14 +29,14 @@ def tuple_pattern_rest_index(case: HirMatchCase) -> int | None:
 
 
 def tuple_pattern_min_arity(case: HirMatchCase) -> int:
-    """返回 tuple pattern 能匹配的最小 tuple 长度。"""
+    """Return the minimum tuple length matched by a tuple pattern."""
 
     count = len(case.pattern_elements)
     return count - 1 if tuple_pattern_rest_index(case) is not None else count
 
 
 def tuple_pattern_matches_arity(case: HirMatchCase, arity: int) -> bool:
-    """判断 tuple pattern 是否能匹配给定长度。"""
+    """Return whether a tuple pattern can match the given length."""
 
     rest_index = tuple_pattern_rest_index(case)
     if rest_index is None:
@@ -48,7 +48,7 @@ def tuple_pattern_rest_type(
     case: HirMatchCase,
     tuple_type: HirTupleType,
 ) -> HirTupleType | None:
-    """返回 tuple pattern 中 rest 元素捕获的 tuple 类型。"""
+    """Return the tuple type captured by the rest element in a tuple pattern."""
 
     rest_index = tuple_pattern_rest_index(case)
     if rest_index is None:
@@ -62,7 +62,7 @@ def tuple_pattern_fixed_element_indexes(
     case: HirMatchCase,
     tuple_type: HirTupleType,
 ) -> list[tuple[int, HirMatchCase]]:
-    """把非 rest pattern 元素映射到具体 tuple 元素索引。"""
+    """Map a non-rest pattern element to its concrete tuple element index."""
 
     rest_index = tuple_pattern_rest_index(case)
     result: list[tuple[int, HirMatchCase]] = []
@@ -88,7 +88,7 @@ def tuple_pattern_matching_tuple_members(
     members: Sequence[HirType],
     resolve_type: Callable[[HirType], HirType],
 ) -> list[HirTupleType]:
-    """返回长度能够匹配 tuple pattern 的 tuple 成员类型。"""
+    """Return the tuple member types whose length can match the tuple pattern."""
 
     matches: list[HirTupleType] = []
     for member in members:

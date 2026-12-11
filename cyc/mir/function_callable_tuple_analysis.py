@@ -1,4 +1,4 @@
-"""函数元组 callable storage 分析。"""
+"""Tuple callable storage analysis for functions."""
 
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ from cyc.mir.function_host import FunctionLoweringHost
 
 
 class FunctionCallableTupleAnalysisMixin:
-    """封装 callable_storage_analysis 相关的 MIR lowering 行为。"""
+    """Encapsulate MIR lowering behavior related to callable_storage_analysis."""
 
     def _expr_is_clean_callable_dict_literal(
         self: FunctionLoweringHost,
@@ -32,7 +32,7 @@ class FunctionCallableTupleAnalysisMixin:
         clean_tuple_names: set[str] | None,
         clean_list_names: set[str] | None,
     ) -> bool:
-        """按 value 的递归 storage 形态证明 dict literal 的 callable ABI。"""
+        """Prove the callable ABI of a dict literal from the recursive storage shape of its values."""
 
         dict_type = self._canonical_type((expr).resolved_type)
         if not isinstance(dict_type, HirDictType):
@@ -252,7 +252,7 @@ class FunctionCallableTupleAnalysisMixin:
                 expr.name,
                 field_type,
             )
-        # 第一步：subscript 先证明来源容器，再确认结果 tuple 的递归 storage 形态。
+        # Step 1: For subscript, prove the source container first, then verify the recursive storage shape of the result tuple.
         if isinstance(expr, HirSubscript):
             return self._expr_is_clean_callable_tuple_subscript(
                 expr,
@@ -262,7 +262,7 @@ class FunctionCallableTupleAnalysisMixin:
                 clean_dict_names,
             )
 
-        # 第二步：literal 按声明的 element type 顺序验证每个实际元素。
+        # Step 2: For literal, validate each actual element in the order of declared element types.
         if not isinstance(expr, HirTupleLiteral):
             return False
         return self._expr_is_clean_callable_tuple_literal(
@@ -281,7 +281,7 @@ class FunctionCallableTupleAnalysisMixin:
         clean_list_names: set[str] | None,
         clean_dict_names: set[str] | None,
     ) -> bool:
-        """证明 tuple subscript 结果继承来源容器的 clean callable storage。"""
+        """Prove that a tuple subscript result inherits clean callable storage from its source container."""
 
         result_type = self._canonical_type((expr).resolved_type)
         result_storage_abi = self._callable_storage_abi_for_clean_signature(result_type)
@@ -310,8 +310,8 @@ class FunctionCallableTupleAnalysisMixin:
                 return True
             if expr.obj.name in (clean_dict_names or set()):
                 return True
-        # 优先按 recursive CallableStorageAbi 证明 container -> tuple child；
-        # fixed-depth helpers仅保留给迁移期旧 metadata。
+        # Prefer proving container -> tuple child via recursive CallableStorageAbi;
+        # fixed-depth helpers are retained only for legacy metadata during migration.
         source_storage_abi = self._callable_storage_abi_for_clean_signature(obj_type)
         if isinstance(obj_type, HirListType):
             child_storage_abi = self._list_element_callable_storage_abi(

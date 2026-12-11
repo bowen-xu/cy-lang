@@ -1,4 +1,4 @@
-"""LLVM module generation 的阶段编排协作者。"""
+"""Phase orchestration collaborator for LLVM module generation."""
 
 from __future__ import annotations
 
@@ -12,31 +12,31 @@ __all__: list[str] = ["CodegenModuleHost", "CodegenModuleOrchestrator"]
 
 
 class CodegenModuleHost(Protocol):
-    """声明 module-level codegen 编排所需的最小 root 能力。"""
+    """Declare the minimal root capabilities required for module-level codegen orchestration."""
 
     @property
     def module(self) -> object:
-        """返回当前 backend module。"""
+        """Return the current backend module."""
         ...
 
     def prepare_module_declarations(self, mir: MirModule) -> None:
-        """准备类型、全局变量和函数声明。"""
+        """Prepare type, global variable, and function declarations."""
         ...
 
     def emit_module_abi_indexes(self) -> None:
-        """发射 module-level ABI 索引和 manifest。"""
+        """Emit the module-level ABI index and manifest."""
         ...
 
 
 @dataclass(slots=True)
 class CodegenModuleOrchestrator:
-    """拥有 LLVM module generation 的稳定阶段顺序。"""
+    """Own the stable phase order for LLVM module generation."""
 
     root: CodegenModuleHost
     function_host: FunctionCodegenHost
 
     def run(self, mir: MirModule) -> object:
-        """按声明、函数体和 ABI 索引顺序生成 backend module。"""
+        """Generate the backend module in order: declarations, function bodies, and ABI index."""
 
         self.root.prepare_module_declarations(mir)
         for func in mir.functions:

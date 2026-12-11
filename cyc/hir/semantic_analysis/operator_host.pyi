@@ -1,4 +1,4 @@
-"""声明 operator overload inference 的静态宿主能力。"""
+"""Declare static host capabilities for operator overload inference."""
 
 from typing import override
 
@@ -15,7 +15,7 @@ __all__: list[str] = ["OperatorInferenceHost"]
 
 
 class OperatorInferenceHost(TypeCheckMixinBase):
-    """汇总 operator inference 对完整 TypeInferrer 的窄能力需求。"""
+    """Summarize narrow capability requirements of operator inference on the full TypeInferrer."""
 
     @property
     @override

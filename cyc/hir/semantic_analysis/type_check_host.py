@@ -1,4 +1,4 @@
-"""提供类型检查职责共用且不遮蔽 MRO 的运行时基类。"""
+"""Provide a runtime base class for shared type-checking responsibilities without shadowing the MRO."""
 
 from __future__ import annotations
 
@@ -10,4 +10,4 @@ __all__: list[str] = ["TypeCheckMixinBase"]
 
 
 class TypeCheckMixinBase(SemanticInferenceHostBase):
-    """承载静态宿主契约；运行时不声明任何类型检查方法。"""
+    """Carries the static host contract; declares no type-checking methods at runtime."""

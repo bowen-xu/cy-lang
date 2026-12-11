@@ -1,4 +1,4 @@
-"""HIR 类型节点定义。"""
+"""HIR type node definitions."""
 
 from __future__ import annotations
 
@@ -41,7 +41,7 @@ __all__: list[str] = [
 
 @dataclass
 class HirNode:
-    """所有 HIR 节点的共同基类。"""
+    """Common base class for all HIR nodes."""
 
     provenance: HirProvenance = field(
         default_factory=HirProvenance,
@@ -52,19 +52,19 @@ class HirNode:
 
     @property
     def span(self) -> SourceSpan | None:
-        """返回该节点在源码中的覆盖区间。"""
+        """Return the source span covered by this node."""
 
         return self.provenance.span
 
     @property
     def name_span(self) -> SourceSpan | None:
-        """返回该节点主标识符（若存在）在源码中的精确区间。"""
+        """Return the exact source span of this node's primary identifier, if present."""
 
         return self.provenance.name_span
 
 
 class PrimitiveKind(Enum):
-    """HIR 原始类型种类。"""
+    """HIR primitive type kinds."""
 
     INT8 = auto()
     INT16 = auto()
@@ -84,7 +84,7 @@ class PrimitiveKind(Enum):
 
 @dataclass
 class HirType(HirNode):
-    """所有 HIR 类型节点的共同基类。"""
+    """Common base class for all HIR type nodes."""
 
     scope: SemanticScopeView[HirNode, HirNode] | None = field(
         default=None,
@@ -102,7 +102,7 @@ class HirType(HirNode):
 
 @dataclass(slots=True)
 class HirDictViewTypeMetadata:
-    """保存 dict view 类型的键和值类型。"""
+    """Store the key and value types of a dict view type."""
 
     key: HirType | None = None
     value: HirType | None = None
@@ -110,7 +110,7 @@ class HirDictViewTypeMetadata:
 
 @dataclass(slots=True)
 class HirIteratorTypeMetadata:
-    """保存内建 iterator 类型的已解析元素与容器形状。"""
+    """Store the resolved element type and container shape of a built-in iterator type."""
 
     inner: HirType | None = None
     array_size: int | None = None
@@ -122,7 +122,7 @@ class HirIteratorTypeMetadata:
 
 @dataclass
 class HirUnresolvedType(HirType):
-    """表示尚未绑定到命名声明的类型名称。"""
+    """Represent a type name not yet bound to a named declaration."""
 
     name: str
     dict_view_metadata: HirDictViewTypeMetadata = field(
@@ -228,7 +228,7 @@ class HirFuncType(HirType):
 
 @dataclass
 class HirListType(HirType):
-    """可变列表类型。"""
+    """Mutable list type."""
 
     inner: HirType
 
@@ -250,7 +250,7 @@ class HirIListType(HirType):
 
 @dataclass
 class HirDictType(HirType):
-    """键值映射类型。"""
+    """Key-value map type."""
 
     key: HirType
     value: HirType
@@ -262,7 +262,7 @@ class HirDictType(HirType):
 
 @dataclass
 class HirSetType(HirType):
-    """集合类型。"""
+    """Set type."""
 
     inner: HirType
 
@@ -273,7 +273,7 @@ class HirSetType(HirType):
 
 @dataclass
 class HirTupleType(HirType):
-    """定长异构元组类型。"""
+    """Fixed-length heterogeneous tuple type."""
 
     elements: list[HirType] = field(default_factory=list)
 
@@ -284,7 +284,7 @@ class HirTupleType(HirType):
 
 @dataclass
 class HirArrayType(HirType):
-    """固定长度数组类型。"""
+    """Fixed-length array type."""
 
     inner: HirType
     size: HirNode | int | str | None = None
@@ -296,7 +296,7 @@ class HirArrayType(HirType):
 
 @dataclass
 class HirVariantType(HirType):
-    """保留成员 tag 顺序的 variant 类型。"""
+    """Variant type preserving member tag order."""
 
     members: list[HirType] = field(default_factory=list)
 

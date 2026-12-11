@@ -64,7 +64,7 @@ __all__: list[str] = [
 
 
 class Opcode(Enum):
-    """定义 MIR lowering 与 LLVM codegen 之间的稳定操作码。"""
+    """Defines stable opcodes between MIR lowering and LLVM codegen."""
 
     # These opcodes are the contract between MIR lowering and LLVM codegen.
     # When adding a user-visible feature, prefer carrying resolved HIR metadata
@@ -108,7 +108,7 @@ class Opcode(Enum):
     RET_VOID = auto()
     TRAP = auto()
     THROW = auto()
-    # 活动异常清理期间析构再次抛出：绑定二次异常后调用 std::terminate。
+    # Destructor re-threw during active exception cleanup: bind secondary exception and call std::terminate.
     EH_TERMINATE = auto()
     # Call
     CALL = auto()
@@ -203,7 +203,7 @@ class Opcode(Enum):
 
 @dataclass(slots=True)
 class CallClassSnapshotGuard:
-    """记录调用实参求值点创建的按值 class 快照及其待移交 cleanup 守卫。"""
+    """Records a by-value class snapshot created at a call-argument evaluation site and its pending-transfer cleanup guard."""
 
     snap_alloc: MirVar
     flag_var: MirVar | None
@@ -212,7 +212,7 @@ class CallClassSnapshotGuard:
 
 @dataclass
 class MirVar:
-    """表示 MIR 虚拟寄存器或栈槽，并持有值所有权状态。"""
+    """Represents a MIR virtual register or stack slot and holds value ownership state."""
 
     name: str
     type: object | None = None  # HIR type during MIR; LLVM handle at codegen boundary
@@ -367,38 +367,38 @@ class MirVar:
 
     @property
     def is_address_value(self) -> bool:
-        """报告该 MIR value 是否表示 aggregate storage 地址。"""
+        """Reports whether this MIR value represents an aggregate storage address."""
 
         return self._address_value
 
     def mark_as_address_value(self) -> None:
-        """将该 MIR value 标记为 aggregate storage 地址。"""
+        """Marks this MIR value as an aggregate storage address."""
 
         self._address_value = True
 
     @property
     def owns_callable_environment(self) -> bool:
-        """报告该 MIR value 是否拥有 callable environment。"""
+        """Reports whether this MIR value owns a callable environment."""
 
         return self._callable_env_owned
 
     def mark_callable_environment_owned(self, owned: bool = True) -> None:
-        """记录该 MIR value 是否拥有 callable environment。"""
+        """Records whether this MIR value owns a callable environment."""
 
         self._callable_env_owned = owned
         self._callable_env_moved = False
 
     @property
     def callable_environment_was_moved(self) -> bool:
-        """报告 callable environment 所有权是否已经转移。"""
+        """Reports whether callable environment ownership has been transferred."""
 
         return self._callable_env_moved
 
     def consume_callable_environment_ownership(self) -> bool:
-        """至多一次转移 callable environment 所有权。
+        """Transfers callable environment ownership at most once.
 
         Returns:
-            本次调用实际完成所有权转移时返回 ``True``。
+            ``True`` if this call actually completed the ownership transfer.
         """
 
         if not self._callable_env_owned or self._callable_env_moved:
@@ -408,27 +408,27 @@ class MirVar:
 
     @property
     def owns_tuple_environment(self) -> bool:
-        """报告该 MIR value 是否拥有 tuple 中的递归资源。"""
+        """Reports whether this MIR value owns recursive resources within a tuple."""
 
         return self._tuple_env_owned
 
     def mark_tuple_environment_owned(self, owned: bool = True) -> None:
-        """记录该 MIR value 是否拥有 tuple 中的递归资源。"""
+        """Records whether this MIR value owns recursive resources within a tuple."""
 
         self._tuple_env_owned = owned
         self._tuple_env_moved = False
 
     @property
     def tuple_environment_was_moved(self) -> bool:
-        """报告 tuple 递归资源所有权是否已经转移。"""
+        """Reports whether ownership of recursive tuple resources has been transferred."""
 
         return self._tuple_env_moved
 
     def consume_tuple_environment_ownership(self) -> bool:
-        """至多一次转移 tuple 递归资源所有权。
+        """Transfers ownership of recursive tuple resources at most once.
 
         Returns:
-            本次调用实际完成所有权转移时返回 ``True``。
+            ``True`` if this call actually completed the ownership transfer.
         """
 
         if not self._tuple_env_owned or self._tuple_env_moved:
@@ -437,13 +437,13 @@ class MirVar:
         return True
 
     def reset_environment_ownership_transfers(self) -> None:
-        """在 storage 重新初始化后复位 callable 与 tuple 转移状态。"""
+        """Resets callable and tuple transfer states after storage reinitialization."""
 
         self._callable_env_moved = False
         self._tuple_env_moved = False
 
     def cleanup_ownership_was_moved(self, kind: CleanupOwnershipKind) -> bool:
-        """报告指定 aggregate/container cleanup ownership 是否已转移。"""
+        """Reports whether the specified aggregate/container cleanup ownership has been transferred."""
 
         if kind == "list":
             return self._list_moved
@@ -460,7 +460,7 @@ class MirVar:
         return self._variant_moved
 
     def owns_cleanup_resource(self, kind: CleanupOwnershipKind) -> bool:
-        """报告该 MIR value 是否拥有指定 cleanup 资源。"""
+        """Reports whether this MIR value owns the specified cleanup resource."""
 
         if kind == "list":
             return self._list_owned
@@ -481,7 +481,7 @@ class MirVar:
         kind: CleanupOwnershipKind,
         owned: bool = True,
     ) -> None:
-        """记录该 MIR value 是否拥有指定 cleanup 资源。"""
+        """Records whether this MIR value owns the specified cleanup resource."""
 
         if kind == "list":
             self._list_owned = owned
@@ -503,7 +503,7 @@ class MirVar:
         kind: CleanupOwnershipKind,
         moved: bool = True,
     ) -> None:
-        """记录 aggregate/container cleanup ownership 转移状态。"""
+        """Records aggregate/container cleanup ownership transfer state."""
 
         if kind == "list":
             self._list_moved = moved
@@ -521,7 +521,7 @@ class MirVar:
             self._variant_moved = moved
 
     def reset_cleanup_ownership_transfers(self) -> None:
-        """在 storage 重新初始化后复位全部 cleanup ownership 状态。"""
+        """Resets all cleanup ownership states after storage reinitialization."""
 
         self.reset_environment_ownership_transfers()
         self._list_moved = False
@@ -543,7 +543,7 @@ class MirOperand:
 
 
 class MirInstruction:
-    """所有可出现在 basic block 指令序列中的 MIR 指令基类。"""
+    """Base class for all MIR instructions that can appear in a basic block instruction sequence."""
 
     debug_span: SourceSpan | None = None
 
@@ -559,7 +559,7 @@ class MirInstr(MirInstruction):
 
 
 class MirTerminator:
-    """所有非普通指令终结符共享的 MIR 领域基类。"""
+    """Shared MIR domain base class for all non-ordinary-instruction terminators."""
 
     debug_span: SourceSpan | None = None
 
@@ -610,18 +610,18 @@ class MirBasicBlock:
 
     @property
     def terminator(self) -> MirInstr | MirTerminator | None:
-        """返回基本块的终结符指令。"""
+        """Returns the terminator instruction of the basic block."""
         return self._terminator
 
     @terminator.setter
     def terminator(self, value: MirInstr | MirTerminator | None) -> None:
-        """更新基本块终结符并在未指定位置时标记当前函数的调试位置。"""
+        """Updates the basic block terminator and tags the current function's debug location if unspecified."""
         if value is not None and self._debug_tracker is not None:
             self._debug_tracker.stamp(value)
         self._terminator = value
 
     def bind_debug_tracker(self, tracker: MirDebugLocationTracker) -> None:
-        """将当前块及其指令列表关联到所属函数的调试位置追踪器。"""
+        """Associates the current block and its instruction list with the owning function's debug location tracker."""
         self._debug_tracker = tracker
         if isinstance(self.instructions, MirInstructionList):
             self.instructions.bind_tracker(tracker)
@@ -683,19 +683,19 @@ class MirFunction:
     def push_debug_span(
         self, span: SourceSpan | None
     ) -> AbstractContextManager[None]:
-        """在当前函数降低指定源码语法单元期间压入其源码区间。"""
+        """Pushes the source span of the specified syntax unit while lowering it in the current function."""
         return self.debug_location_tracker.push_span(span)
 
     def push_synthetic_debug_span(self) -> AbstractContextManager[None]:
-        """在当前函数发射编译器合成析构或 cleanup 期间压入合成区间。"""
+        """Pushes a synthetic span while emitting compiler-synthesized destruction or cleanup in the current function."""
         return self.debug_location_tracker.push_synthetic()
 
     def debug_span_for(self, item: object | None) -> SourceSpan | None:
-        """查询当前函数中任意普通指令或冻结终结符对应的调试位置。"""
+        """Queries the debug location corresponding to any ordinary instruction or frozen terminator in the current function."""
         return self.debug_location_tracker.span_for(item)
 
     def new_block(self, label: str) -> MirBasicBlock:
-        """创建具有稳定唯一标签的基本块并登记到当前函数。"""
+        """Creates a basic block with a stable unique label and registers it in the current function."""
 
         if label in self.blocks:
             base = label
@@ -708,7 +708,7 @@ class MirFunction:
         return bb
 
     def new_var(self, prefix: str = "t") -> MirVar:
-        """创建并登记一个具有稳定序号的 MIR 虚拟变量。"""
+        """Creates and registers a MIR virtual variable with a stable index."""
 
         v = MirVar(name=f"%{prefix}{len(self.locals)}")
         self.locals.append(v)

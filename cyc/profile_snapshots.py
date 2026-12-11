@@ -1,4 +1,4 @@
-"""Compiler pipeline 的 HIR、MIR 与 LLVM snapshot 序列化。"""
+"""HIR, MIR, and LLVM snapshot serialization for the compiler pipeline."""
 
 from __future__ import annotations
 
@@ -30,10 +30,12 @@ SCHEMA_VERSION = 1
 
 
 def _optional_attribute(node: object, name: str, default: object = None) -> object:
-    """读取 profile snapshot 外部节点的可选字段。
+    """Read an optional field from an external profile snapshot node.
 
-    HIR/MIR snapshot 同时服务于多个语义阶段；字段集合可能随阶段或兼容
-    版本变化。动态读取集中在此序列化边界，避免把兼容探测散落到快照逻辑。
+    HIR/MIR snapshots serve multiple semantic phases whose field sets may
+    vary across phases or compatibility versions. Centralize dynamic lookups
+    at this serialization boundary instead of scattering compatibility probes
+    across snapshot logic.
     """
 
     try:
@@ -43,7 +45,7 @@ def _optional_attribute(node: object, name: str, default: object = None) -> obje
 
 
 def _as_list(value: object) -> list[object]:
-    """把外部 HIR/MIR 容器收窄为可遍历列表。"""
+    """Narrow an external HIR/MIR container to an iterable list."""
 
     if value is None:
         return []
@@ -51,7 +53,7 @@ def _as_list(value: object) -> list[object]:
 
 
 def _as_mapping(value: object) -> Mapping[object, object]:
-    """把外部 HIR/MIR 映射收窄为只读 mapping 视图。"""
+    """Narrow an external HIR/MIR map to a read-only mapping view."""
 
     if value is None:
         return {}
@@ -59,20 +61,20 @@ def _as_mapping(value: object) -> Mapping[object, object]:
 
 
 def _safe_len(value: object, *, fallback: int = 0) -> int:
-    """读取兼容对象长度；非 sized 外部字段使用稳定 fallback。"""
+    """Read the length of a compatibility object, using a stable fallback for non-sized external fields."""
 
     return len(value) if isinstance(value, Sized) else fallback
 
 
 def _optional_text(node: object, name: str, default: str | None = None) -> str | None:
-    """读取应为文本的兼容字段，并保留缺失值语义。"""
+    """Read a text-like compatibility field while preserving missing-value semantics."""
 
     value = _optional_attribute(node, name, default)
     return value if isinstance(value, str) else default
 
 
 class _SnapshotArtifactWriter(Protocol):
-    """描述 LLVM snapshot 写入 artifact 时依赖的最小边界。"""
+    """Describe the minimal boundary required when writing an LLVM snapshot artifact."""
 
     def artifact(
         self,
@@ -82,7 +84,7 @@ class _SnapshotArtifactWriter(Protocol):
         suffix: str = ".txt",
         meta: dict[str, object] | None = None,
     ) -> dict[str, object]:
-        """写入 snapshot 关联的文本或二进制 artifact。"""
+        """Write a text or binary artifact associated with a snapshot."""
 
         ...
 
@@ -96,7 +98,7 @@ def build_snapshot(
     meta: dict[str, object],
     profiler: _SnapshotArtifactWriter,
 ) -> dict[str, object]:
-    """序列化 HIR、MIR 或 LLVM IR snapshot，并附带结构化摘要。"""
+    """Serialize an HIR, MIR, or LLVM IR snapshot with a structured summary."""
     if kind == "hir":
         data = _snapshot_hir(name, obj, level=level)
     elif kind == "mir":
@@ -599,7 +601,7 @@ def _now_iso() -> str:
     return datetime.now(UTC).isoformat(timespec="milliseconds")
 
 
-# 公开 snapshot serialization contract；旧私有 helper 保留给兼容 shim 使用。
+# Public snapshot serialization contract; keep legacy private helpers for compatibility shims.
 file_sha256 = _file_sha256
 json_safe = _json_safe
 now_iso = _now_iso

@@ -1,4 +1,4 @@
-"""生成 zero-cost EH personality、typeinfo 与 landingpad IR。"""
+"""Emit zero-cost EH personality, typeinfo, and landingpad IR."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ __all__: list[str] = ["EHPersonalityAndLandingPadMixin"]
 
 
 class EHPersonalityAndLandingPadMixin:
-    """维护 personality metadata，并生成 landingpad 与 typeinfo。"""
+    """Maintain personality metadata and emit landingpads and typeinfo."""
 
     def _eh_landingpad_type(self: EHCodegenHost) -> object:
         return self._struct_type([self._ptr_to(self._int8), self._int32])
@@ -61,7 +61,7 @@ class EHPersonalityAndLandingPadMixin:
     def _emit_eh_terminate(
         self: EHCodegenHost, landing_pad_value: EHIRValueLike
     ) -> None:
-        """以 landing pad 捕获的二次异常调用 runtime terminate。"""
+        """Call runtime terminate with a secondary exception caught by a landing pad."""
 
         exception_pointer = self._extract_value(
             landing_pad_value, 0, name="active_unwind_terminate_ptr"
@@ -83,7 +83,7 @@ class EHPersonalityAndLandingPadMixin:
     def _declare_eh_personalities(
         self: EHCodegenHost, functions: list[MirFunction]
     ) -> None:
-        # 该状态由 personalities 声明阶段初始化。
+        # Initialized during the personalities declaration phase.
         object.__setattr__(self, "_native_personality_functions", set())
         for function in functions:
             if function.personality is None:

@@ -1,4 +1,4 @@
-"""调用表达式推导的稳定常量契约。"""
+"""Stable constant contracts for call expression inference."""
 
 from cyc.hir.type_identity import CanonicalTypeKey
 

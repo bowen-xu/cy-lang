@@ -36,7 +36,7 @@ __all__: list[str] = [
 
 @dataclass(frozen=True)
 class CompilerProfileConfig:
-    """描述 compiler profiler 是否启用及其输出位置和 snapshot 级别。"""
+    """Describe whether the compiler profiler is enabled, its output location, and its snapshot level."""
 
     enabled: bool = False
     output_dir: str = ".cy-profile"
@@ -44,19 +44,19 @@ class CompilerProfileConfig:
 
 
 class NullCompilerProfiler:
-    """未启用 profiling 时使用的无副作用 profiler 实现。"""
+    """No-op profiler implementation used when profiling is disabled."""
 
     enabled: bool = False
 
     @contextmanager
     def stage(self, name: str, **meta: object) -> Generator[None, None, None]:
-        """提供与真实 profiler 兼容的空阶段上下文。"""
+        """Provide a no-op phase context compatible with the real profiler."""
 
         _ = name, meta
         yield
 
     def event(self, name: str, **meta: object) -> None:
-        """忽略 profiling 事件。"""
+        """Ignore a profiling event."""
 
         _ = name, meta
 
@@ -68,7 +68,7 @@ class NullCompilerProfiler:
         kind: str,
         meta: dict[str, object] | None = None,
     ) -> None:
-        """忽略 snapshot 请求。"""
+        """Ignore a snapshot request."""
 
         _ = name, obj, kind, meta
 
@@ -80,12 +80,12 @@ class NullCompilerProfiler:
         suffix: str = ".txt",
         meta: dict[str, object] | None = None,
     ) -> None:
-        """忽略 artifact 写入并返回空结果。"""
+        """Ignore an artifact write and return an empty result."""
 
         _ = name, content, suffix, meta
 
     def finish(self, *, status: str = "ok", error: str | None = None) -> None:
-        """忽略 profiling 完成事件。"""
+        """Ignore profiling completion."""
 
         _ = status, error
 
@@ -100,7 +100,7 @@ def create_compiler_profiler(
     opt_level: int,
     config: CompilerProfileConfig | None = None,
 ) -> CompilerProfiler | NullCompilerProfiler:
-    """按配置创建真实或空 profiler。"""
+    """Create a real or no-op profiler based on configuration."""
 
     config = config or CompilerProfileConfig()
     if not config.enabled:
@@ -114,7 +114,7 @@ def create_compiler_profiler(
 
 
 class CompilerProfiler:
-    """记录编译阶段、事件、snapshot 与 artifact 的 JSON-first profiler。"""
+    """JSON-first profiler that records compiler phases, events, snapshots, and artifacts."""
 
     enabled: bool = True
     command: str
@@ -138,7 +138,7 @@ class CompilerProfiler:
         opt_level: int,
         config: CompilerProfileConfig,
     ) -> None:
-        """初始化一次 compiler profiling run 的输出目录和计数器。"""
+        """Initialize the output directory and counters for a compiler profiling run."""
 
         self.command = command
         self.filepath = os.path.abspath(filepath)
@@ -170,7 +170,7 @@ class CompilerProfiler:
 
     @contextmanager
     def stage(self, name: str, **meta: object) -> Generator[None, None, None]:
-        """记录一个可嵌套的编译阶段及其耗时和错误状态。"""
+        """Record a nestable compiler phase along with its duration and error status."""
 
         stage_id = self._stage_counter
         self._stage_counter += 1
@@ -203,7 +203,7 @@ class CompilerProfiler:
             _ = self._stage_stack.pop()
 
     def event(self, name: str, **meta: object) -> None:
-        """记录当前阶段中的结构化 profiler 事件。"""
+        """Record a structured profiler event in the current phase."""
 
         self.events.append(
             {
@@ -222,7 +222,7 @@ class CompilerProfiler:
         kind: str,
         meta: dict[str, object] | None = None,
     ) -> None:
-        """序列化并登记一个 HIR、MIR 或 LLVM snapshot。"""
+        """Serialize and register an HIR, MIR, or LLVM snapshot."""
 
         if self.config.snapshots == "off":
             return
@@ -258,7 +258,7 @@ class CompilerProfiler:
         suffix: str = ".txt",
         meta: dict[str, object] | None = None,
     ) -> dict[str, object]:
-        """写入一个 profiler artifact 并返回其稳定元数据。"""
+        """Write a profiler artifact and return its stable metadata."""
 
         self._artifact_counter += 1
         path = (
@@ -281,7 +281,7 @@ class CompilerProfiler:
         return entry
 
     def finish(self, *, status: str = "ok", error: str | None = None) -> None:
-        """写入本次 profiling run 的 JSON 与文本摘要。"""
+        """Write the JSON and text summaries for this profiling run."""
 
         finished_at = now_iso()
         profile = {

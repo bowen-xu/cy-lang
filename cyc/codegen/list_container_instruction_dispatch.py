@@ -1,4 +1,4 @@
-"""分派 list runtime MIR 指令并维护值边界 metadata。"""
+"""Dispatch list runtime MIR instructions and maintain value-boundary metadata."""
 
 from __future__ import annotations
 
@@ -32,7 +32,7 @@ __all__: list[str] = ["ListContainerInstructionDispatchMixin"]
 
 
 class ListContainerInstructionDispatchMixin:
-    """分派 list 指令，并传播 list 元素的递归 callable ABI。"""
+    """Dispatch list instructions and propagate the recursive callable ABI for list elements."""
 
     def _emit_list_container_instr(
         self: ListContainerHost,
@@ -61,7 +61,7 @@ class ListContainerInstructionDispatchMixin:
     def _emit_list_slice_invoke(
         self: ListContainerHost, terminator: MirListSliceInvokeTerminator
     ) -> None:
-        """生成可传播旧元素析构异常的切片替换及其控制流。"""
+        """Emit slice replacement and its control flow with exception propagation for old-element destruction."""
         instr = terminator.instruction
         meta = list_container_instruction_metadata(instr)
         name = f"__cy_slice_{self._current_function().name}_{terminator.normal_label}"
@@ -363,7 +363,7 @@ def _emit_list_elem_begin_destroy(
     instr: MirInstr,
     meta: ListContainerMetadata,
 ) -> bool:
-    """标记 list 元素槽位进入析构态，并返回其此前是否处于完整初始化态。"""
+    """Mark a list element slot as destroying and return whether it was previously fully initialized."""
 
     dest = required_destination(instr)
     list_ptr = host._get_operand(required_lhs(instr))
@@ -384,7 +384,7 @@ def _emit_list_elem_set_initialized(
     instr: MirInstr,
     meta: ListContainerMetadata,
 ) -> bool:
-    """更新 list 元素槽位的完整初始化态标记。"""
+    """Update the fully-initialized flag of a list element slot."""
 
     list_ptr = host._get_operand(required_lhs(instr))
     idx = host._coerce_index_to_i64(
@@ -573,13 +573,13 @@ def _emit_list_set_slice(
     step = host._coerce_index_to_i64(
         host._get_operand(MirOperand(kind="var", value=meta.get("step")))
     )
-    # 右侧可能与目标共享元素，必须先保留其值再销毁被替换元素。
+    # RHS may alias target elements; retain its values before destroying replaced elements.
     replacement, replacement_clone = _prepare_list_set_slice_replacement(
         host, elem_type, meta
     )
     retired = None
     if meta.get("transactional"):
-        # 快照只转移被替换元素的所有权；逆序后复用容器的逆序析构，保持切片原有清理次序。
+        # Snapshot transfers ownership of replaced elements; reverse to reuse container reverse destruction and preserve slice cleanup order.
         snapshot_args = [
             list_ptr,
             start,
@@ -633,7 +633,7 @@ def _emit_list_set_slice(
             )
         _ = host._call(free_fn, [raw_clone])
     if retired is not None:
-        # 新值已安装，异常或析构回调观察到的目标始终是有效容器。
+        # New values are installed; exceptions or destructors always observe a valid target container.
         cleanup_host = cast(ContainerCleanupHost, cast(object, host))
         cleanup_host._emit_container_free_value(
             retired,

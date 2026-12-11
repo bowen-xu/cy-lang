@@ -11,7 +11,7 @@ __all__: list[str] = ["IteratorStateLoweringMixin"]
 
 
 class _IteratorStateHost(Protocol):
-    """声明 iterator cursor 更新所需的最小宿主能力。"""
+    """Declare minimal host capabilities required for iterator cursor updates."""
 
     _current_func: MirFunction
     @property
@@ -29,14 +29,14 @@ class IteratorStateLoweringMixin:
         self: _IteratorStateHost, addr: MirVar, name: str
     ) -> None:
         int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         current = self._load_int64(  # pyright: ignore[reportPrivateUsage]
             addr, name
         )
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         one = self._current_func.new_var("one")  # pyright: ignore[reportPrivateUsage]
         one.type = int64_type
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]
             MirInstr(
                 opcode=Opcode.ADD,
@@ -45,12 +45,12 @@ class IteratorStateLoweringMixin:
                 rhs=MirOperand(kind="const", value=0, type=int64_type),
             )
         )
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         next_value = self._current_func.new_var(  # pyright: ignore[reportPrivateUsage]
             f"{name}_next"
         )
         next_value.type = int64_type
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]
             MirInstr(
                 opcode=Opcode.ADD,
@@ -59,7 +59,7 @@ class IteratorStateLoweringMixin:
                 rhs=MirOperand(kind="var", value=one),
             )
         )
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]
             MirInstr(
                 opcode=Opcode.STORE,

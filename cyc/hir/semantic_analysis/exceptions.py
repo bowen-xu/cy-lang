@@ -1,4 +1,4 @@
-"""异常语句类型推断辅助能力。"""
+"""Helper capability for exception statement type inference."""
 
 from __future__ import annotations
 
@@ -39,14 +39,14 @@ def _set_exception_constructor_flags(
     allow_builtin: bool,
     allow_destructor: bool,
 ) -> None:
-    """通过异常 host contract 更新临时构造器许可状态。"""
+    """Update the temporary constructor permission state via the exception host contract."""
 
     self._allow_builtin_exception_constructor_call = allow_builtin
     self._allow_destructor_exception_constructor_call = allow_destructor
 
 
 class ExceptionInferenceMixin(_ExceptionInferenceHostBase):
-    """校验当前异常 ABI 支持的 raise 表达式形态。"""
+    """Validate the raise expression forms supported by the current exception ABI."""
 
     def _infer_raise_stmt(self, stmt: HirRaise) -> None:
         if stmt.expr is None:

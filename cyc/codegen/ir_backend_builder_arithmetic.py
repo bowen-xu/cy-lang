@@ -1,4 +1,4 @@
-"""LLVM IR builder arithmetic、comparison 与 cast contract。"""
+"""LLVM IR builder arithmetic, comparison, and cast contract."""
 
 from __future__ import annotations
 
@@ -9,214 +9,214 @@ __all__: list[str] = ["IRBackendBuilderArithmeticProvider"]
 
 @runtime_checkable
 class IRBackendBuilderArithmeticProvider(Protocol):
-    """声明 builder 的算术、比较、位运算与数值转换能力。"""
+    """Declare arithmetic, comparison, bitwise, and numeric cast capabilities of the builder."""
 
     def builder_add(
         self, builder: object, lhs: object, rhs: object, name: str = ""
     ) -> object:
-        """生成整数加法。"""
+        """Emit integer addition."""
 
         ...
 
     def builder_sub(
         self, builder: object, lhs: object, rhs: object, name: str = ""
     ) -> object:
-        """生成整数减法。"""
+        """Emit integer subtraction."""
 
         ...
 
     def builder_mul(
         self, builder: object, lhs: object, rhs: object, name: str = ""
     ) -> object:
-        """生成整数乘法。"""
+        """Emit integer multiplication."""
 
         ...
 
     def builder_sdiv(
         self, builder: object, lhs: object, rhs: object, name: str = ""
     ) -> object:
-        """生成有符号除法。"""
+        """Emit signed division."""
 
         ...
 
     def builder_udiv(
         self, builder: object, lhs: object, rhs: object, name: str = ""
     ) -> object:
-        """生成无符号除法。"""
+        """Emit unsigned division."""
 
         ...
 
     def builder_srem(
         self, builder: object, lhs: object, rhs: object, name: str = ""
     ) -> object:
-        """生成有符号余数。"""
+        """Emit signed remainder."""
 
         ...
 
     def builder_urem(
         self, builder: object, lhs: object, rhs: object, name: str = ""
     ) -> object:
-        """生成无符号余数。"""
+        """Emit unsigned remainder."""
 
         ...
 
     def builder_fadd(
         self, builder: object, lhs: object, rhs: object, name: str = ""
     ) -> object:
-        """生成浮点加法。"""
+        """Emit floating-point addition."""
 
         ...
 
     def builder_fsub(
         self, builder: object, lhs: object, rhs: object, name: str = ""
     ) -> object:
-        """生成浮点减法。"""
+        """Emit floating-point subtraction."""
 
         ...
 
     def builder_fmul(
         self, builder: object, lhs: object, rhs: object, name: str = ""
     ) -> object:
-        """生成浮点乘法。"""
+        """Emit floating-point multiplication."""
 
         ...
 
     def builder_fdiv(
         self, builder: object, lhs: object, rhs: object, name: str = ""
     ) -> object:
-        """生成浮点除法。"""
+        """Emit floating-point division."""
 
         ...
 
     def builder_and_(
         self, builder: object, lhs: object, rhs: object, name: str = ""
     ) -> object:
-        """生成按位与。"""
+        """Emit bitwise AND."""
 
         ...
 
     def builder_or_(
         self, builder: object, lhs: object, rhs: object, name: str = ""
     ) -> object:
-        """生成按位或。"""
+        """Emit bitwise OR."""
 
         ...
 
     def builder_xor(
         self, builder: object, lhs: object, rhs: object, name: str = ""
     ) -> object:
-        """生成按位异或。"""
+        """Emit bitwise XOR."""
 
         ...
 
     def builder_shl(
         self, builder: object, lhs: object, rhs: object, name: str = ""
     ) -> object:
-        """生成左移。"""
+        """Emit left shift."""
 
         ...
 
     def builder_lshr(
         self, builder: object, lhs: object, rhs: object, name: str = ""
     ) -> object:
-        """生成逻辑右移。"""
+        """Emit logical right shift."""
 
         ...
 
     def builder_ashr(
         self, builder: object, lhs: object, rhs: object, name: str = ""
     ) -> object:
-        """生成算术右移。"""
+        """Emit arithmetic right shift."""
 
         ...
 
     def builder_not_(
         self, builder: object, value: object, name: str = ""
     ) -> object:
-        """生成按位取反。"""
+        """Emit bitwise NOT."""
 
         ...
 
     def builder_icmp_signed(
         self, builder: object, op: str, lhs: object, rhs: object, name: str = ""
     ) -> object:
-        """生成有符号整数比较。"""
+        """Emit signed integer comparison."""
 
         ...
 
     def builder_icmp_unsigned(
         self, builder: object, op: str, lhs: object, rhs: object, name: str = ""
     ) -> object:
-        """生成无符号整数比较。"""
+        """Emit an unsigned integer comparison."""
 
         ...
 
     def builder_fcmp_ordered(
         self, builder: object, op: str, lhs: object, rhs: object, name: str = ""
     ) -> object:
-        """生成 ordered 浮点比较。"""
+        """Emit an ordered floating-point comparison."""
 
         ...
 
     def builder_inttoptr(
         self, builder: object, value: object, target_type: object, name: str = ""
     ) -> object:
-        """生成 integer-to-pointer cast。"""
+        """Emit an integer-to-pointer cast."""
 
         ...
 
     def builder_ptrtoint(
         self, builder: object, value: object, target_type: object, name: str = ""
     ) -> object:
-        """生成 pointer-to-integer cast。"""
+        """Emit a pointer-to-integer cast."""
 
         ...
 
     def builder_zext(
         self, builder: object, value: object, target_type: object, name: str = ""
     ) -> object:
-        """生成 zero extension。"""
+        """Emit a zero extension."""
 
         ...
 
     def builder_sext(
         self, builder: object, value: object, target_type: object, name: str = ""
     ) -> object:
-        """生成 sign extension。"""
+        """Emit a sign extension."""
 
         ...
 
     def builder_trunc(
         self, builder: object, value: object, target_type: object, name: str = ""
     ) -> object:
-        """生成 integer truncation。"""
+        """Emit an integer truncation."""
 
         ...
 
     def builder_sitofp(
         self, builder: object, value: object, target_type: object, name: str = ""
     ) -> object:
-        """生成 signed-integer-to-float cast。"""
+        """Emit a signed-integer-to-float cast."""
 
         ...
 
     def builder_uitofp(
         self, builder: object, value: object, target_type: object, name: str = ""
     ) -> object:
-        """生成 unsigned-integer-to-float cast。"""
+        """Emit an unsigned-integer-to-float cast."""
 
         ...
 
     def builder_fptrunc(
         self, builder: object, value: object, target_type: object, name: str = ""
     ) -> object:
-        """生成 float truncation。"""
+        """Emit a float truncation."""
 
         ...
 
     def builder_fpext(
         self, builder: object, value: object, target_type: object, name: str = ""
     ) -> object:
-        """生成 float extension。"""
+        """Emit a float extension."""
 
         ...

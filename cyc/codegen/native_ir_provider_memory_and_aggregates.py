@@ -1,4 +1,4 @@
-"""实现 native IR provider 的 memory 与 aggregate builder 职责。"""
+"""Implement memory and aggregate builder responsibilities for the native IR provider."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ __all__: list[str] = ["NativeIRProviderMemoryAndAggregatesMixin"]
 
 
 def _pointer_array(values: Sequence[object]) -> object | None:
-    """把 handle 序列转换为 C ABI 指针数组。"""
+    """Convert a sequence of handles into a C ABI pointer array."""
 
     if not values:
         return None
@@ -22,7 +22,7 @@ def _pointer_array(values: Sequence[object]) -> object | None:
 
 
 class NativeIRProviderMemoryAndAggregatesMixin(NativeIRProviderHost):
-    """提供 alloca、load/store、GEP 与 aggregate value capability。"""
+    """Provide alloca, load/store, GEP, and aggregate value capabilities."""
 
     def builder_alloca(
         self,
@@ -30,7 +30,7 @@ class NativeIRProviderMemoryAndAggregatesMixin(NativeIRProviderHost):
         typ: object,
         name: str = "",
     ) -> NativeIRHandle:
-        """生成 stack allocation。"""
+        """Emit a stack allocation."""
 
         return self._named_instruction(
             "lljit_cy_ir_builder_alloca",
@@ -45,7 +45,7 @@ class NativeIRProviderMemoryAndAggregatesMixin(NativeIRProviderHost):
         pointer: object,
         name: str = "",
     ) -> NativeIRHandle:
-        """生成保留 pointee metadata 的 load。"""
+        """Emit a load preserving pointee metadata."""
 
         return self._named_instruction(
             "lljit_cy_ir_builder_load",
@@ -60,7 +60,7 @@ class NativeIRProviderMemoryAndAggregatesMixin(NativeIRProviderHost):
         value: object,
         pointer: object,
     ) -> NativeIRHandle:
-        """生成 store instruction。"""
+        """Emit a store instruction."""
 
         return self.native_call_handle(
             "lljit_cy_ir_builder_store",
@@ -78,7 +78,7 @@ class NativeIRProviderMemoryAndAggregatesMixin(NativeIRProviderHost):
         target_type: object,
         name: str = "",
     ) -> NativeIRHandle:
-        """生成保留 pointer metadata 的 bitcast。"""
+        """Emit a bitcast preserving pointer metadata."""
 
         return self._named_instruction(
             "lljit_cy_ir_builder_bitcast",
@@ -95,7 +95,7 @@ class NativeIRProviderMemoryAndAggregatesMixin(NativeIRProviderHost):
         indices: Sequence[object],
         name: str = "",
     ) -> NativeIRHandle:
-        """生成保留 aggregate/pointee metadata 的 GEP。"""
+        """Emit a GEP preserving aggregate/pointee metadata."""
 
         index_values = tuple(indices)
         return self.native_call_handle(
@@ -116,7 +116,7 @@ class NativeIRProviderMemoryAndAggregatesMixin(NativeIRProviderHost):
         index: int,
         name: str = "",
     ) -> NativeIRHandle:
-        """生成 aggregate extractvalue。"""
+        """Emit an aggregate extractvalue."""
 
         return self._named_instruction(
             "lljit_cy_ir_builder_extract_value",
@@ -134,7 +134,7 @@ class NativeIRProviderMemoryAndAggregatesMixin(NativeIRProviderHost):
         index: int,
         name: str = "",
     ) -> NativeIRHandle:
-        """生成 aggregate insertvalue。"""
+        """Emit an aggregate insertvalue."""
 
         return self._named_instruction(
             "lljit_cy_ir_builder_insert_value",

@@ -27,7 +27,7 @@ __all__: list[str] = [
 
 
 class LLVMInstructionDispatchHost(Protocol):
-    """声明 instruction dispatch 直接消费的 composition-root 能力。"""
+    """Declare the composition-root capabilities consumed directly by instruction dispatch."""
 
     def _emit_container_instr(self, instr: MirInstr) -> bool: ...
     def _get_global(self, name: str) -> object: ...
@@ -45,7 +45,7 @@ class LLVMInstructionDispatchHost(Protocol):
 
 
 class _VrefInstructionHost(Protocol):
-    """声明 vref instruction emitter 的单一窄边界。"""
+    """Declare a single narrow boundary for the vref instruction emitter."""
 
     def _emit_vref_instr(self, instr: MirInstr) -> bool: ...
 
@@ -54,10 +54,10 @@ def _try_emit_vref_instr(
     host: LLVMInstructionDispatchHost,
     instr: MirInstr,
 ) -> bool:
-    """通过窄 vref host contract 尝试消费 instruction。"""
+    """Attempt to consume an instruction via the narrow vref host contract."""
 
     vref_host = cast(_VrefInstructionHost, cast(object, host))
-    # vref dispatch 通过显式宿主契约。
+    # vref dispatch goes through an explicit host contract.
     return vref_host._emit_vref_instr(  # pyright: ignore[reportPrivateUsage]
         instr
     )
@@ -65,12 +65,12 @@ def _try_emit_vref_instr(
 
 @dataclass(slots=True)
 class LLVMInstructionDispatchOrchestrator:
-    """拥有 MIR instruction 到 codegen feature host 的分派。"""
+    """Own the dispatch of MIR instructions to codegen feature hosts."""
 
     host: LLVMInstructionDispatchHost
 
     def translate_instr(self, instr: MirInstr) -> None:
-        """按 MIR opcode 委派到对应 feature host。"""
+        """Delegate to the corresponding feature host by MIR opcode."""
 
         LLVMInstructionDispatchOrchestrator._translate_with_host(self.host, instr)
 
@@ -79,7 +79,7 @@ class LLVMInstructionDispatchOrchestrator:
         host: LLVMInstructionDispatchHost,
         instr: MirInstr,
     ) -> None:
-        """在显式 host 参数上执行无状态 instruction dispatch。"""
+        """Perform stateless instruction dispatch on an explicit host parameter."""
 
         if (
             cast(MemoryCodegenMixinBase, cast(object, host))._emit_memory_instr(instr)
@@ -131,7 +131,7 @@ class LLVMInstructionDispatchOrchestrator:
         elif instr.opcode == Opcode.DELETE_ARRAY:
             cast(ObjectLifecycleCodegenHost, cast(object, host))._emit_delete_array(instr)
 
-        # dispatch 使用显式 host contract。
+        # dispatch uses an explicit host contract.
         elif host._emit_container_instr(  # pyright: ignore[reportPrivateUsage]
             instr
         ):
@@ -177,22 +177,22 @@ class LLVMInstructionDispatchOrchestrator:
             cast(VariantCodegenHost, cast(object, host))._emit_tuple_destroy(instr)
 
         elif instr.opcode == Opcode.TRAP:
-            # dispatch 使用显式 host contract。
+            # dispatch uses an explicit host contract.
             panic = host._get_global(  # pyright: ignore[reportPrivateUsage]
                 "cy_panic_null_ref"
             )
-            # dispatch 使用显式 host contract。
+            # dispatch uses an explicit host contract.
             _ = host._call(  # pyright: ignore[reportPrivateUsage]
                 panic, []
             )
-            # dispatch 使用显式 host contract。
+            # dispatch uses an explicit host contract.
             _ = host._unreachable()  # pyright: ignore[reportPrivateUsage]
 
         elif instr.opcode == Opcode.THROW:
             exception_object = (
                 cast(
                     EHIRValueLike,
-                    # dispatch 使用显式 host contract。
+                    # dispatch uses an explicit host contract.
                     host._get_operand(  # pyright: ignore[reportPrivateUsage]
                         instr.lhs
                     ),
@@ -209,11 +209,11 @@ class LLVMInstructionDispatchOrchestrator:
             target_hir_type = instr.rhs.value
             if target_hir_type is not None and not isinstance(target_hir_type, HirType):
                 raise TypeError("BITCAST target type must be HIR type metadata")
-            # dispatch 使用显式 host contract。
+            # dispatch uses an explicit host contract.
             target_type = host._llvm_type(  # pyright: ignore[reportPrivateUsage]
                 target_hir_type
             )
-            # dispatch 使用显式 host contract。
+            # Use an explicit host contract for dispatch.
             result = host._coerce_value_to_type(  # pyright: ignore[reportPrivateUsage]
                 value,
                 target_type,

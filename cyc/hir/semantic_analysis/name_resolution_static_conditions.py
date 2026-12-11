@@ -1,4 +1,4 @@
-"""名称解析控制流的静态条件求值与类型关系判断。"""
+"""Static condition evaluation and type-relation checks for control-flow name resolution."""
 
 from __future__ import annotations
 
@@ -43,7 +43,7 @@ __all__: list[str] = ["StaticConditionNameResolutionMixin"]
 
 
 class StaticConditionNameResolutionMixin(_FlowNameResolutionMixinBase, ABC):
-    """在名称解析阶段计算可证明的条件与名义类型关系。"""
+    """Evaluate provable conditions and nominal type relations during name resolution."""
 
     @override
     def _const_bool(

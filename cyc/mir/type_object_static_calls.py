@@ -1,4 +1,4 @@
-"""运行时 type-object static method 调用。"""
+"""Runtime type-object static method invocation."""
 
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ from cyc.mir.variant_host import VariantLoweringHost
 
 
 class TypeObjectStaticCallLoweringMixin:
-    """封装 static_method 相关的 MIR tag dispatch。"""
+    """Encapsulates MIR tag dispatch for static_method."""
 
     if TYPE_CHECKING:
 

@@ -46,7 +46,7 @@ __all__: list[str] = [
 
 @dataclass
 class HirDirectInitArgs:
-    """保存声明点直接初始化的普通参数和关键字参数。"""
+    """Holds positional and keyword arguments for declaration-site direct initialization."""
 
     args: list[HirExpression] = field(default_factory=list)
     kwargs: dict[str, HirExpression] = field(default_factory=dict)
@@ -55,7 +55,7 @@ class HirDirectInitArgs:
 
 
 def direct_init_args_from_call(call: HirCall) -> HirDirectInitArgs:
-    """从已构造的调用表达式提取直接初始化参数。"""
+    """Extracts direct-initialization arguments from a constructed call expression."""
 
     return HirDirectInitArgs(
         args=call.args,
@@ -68,7 +68,7 @@ def direct_init_args_from_call(call: HirCall) -> HirDirectInitArgs:
 def build_typed_direct_init(
     type_ann: HirType, arglist: HirDirectInitArgs
 ) -> HirExpression:
-    """根据声明类型构造等价的直接初始化 HIR 表达式。"""
+    """Constructs an equivalent direct-initialization HIR expression from a declaration type."""
 
     args = arglist.args
     kwargs = arglist.kwargs
@@ -95,7 +95,7 @@ def _build_collection_direct_init(
     kwargs: dict[str, HirExpression],
     kw_unpack_args: list[HirKwStarArg],
 ) -> HirExpression:
-    """构造数组和容器的声明点直接初始化表达式。"""
+    """Constructs declaration-site direct-initialization expressions for arrays and containers."""
 
     if isinstance(type_ann, HirArrayType):
         if kw_unpack_args:
@@ -177,7 +177,7 @@ def _build_scalar_direct_init(
     kwargs: dict[str, HirExpression],
     kw_unpack_args: list[HirKwStarArg],
 ) -> HirExpression:
-    """构造 primitive、引用和 const 声明的直接初始化表达式。"""
+    """Constructs direct-initialization expressions for primitive, reference, and const declarations."""
 
     if isinstance(type_ann, HirPrimitiveType):
         if kw_unpack_args:
@@ -255,7 +255,7 @@ def _build_named_direct_init(
     kw_unpack_args: list[HirKwStarArg],
     source_entries: list[HirCallSourceEntry] | None = None,
 ) -> HirExpression:
-    """构造泛型类和未解析名称的直接初始化表达式。"""
+    """Constructs direct-initialization expressions for generic classes and unresolved names."""
 
     entries = list(source_entries) if source_entries else []
     if isinstance(type_ann, HirGenericClassType):
@@ -282,7 +282,7 @@ def _build_variant_direct_init(
     kwargs: dict[str, HirExpression],
     kw_unpack_args: list[HirKwStarArg],
 ) -> HirExpression:
-    """构造 variant/union 声明的直接初始化表达式。"""
+    """Constructs direct-initialization expressions for variant and union declarations."""
 
     if kw_unpack_args:
         raise ValueError(

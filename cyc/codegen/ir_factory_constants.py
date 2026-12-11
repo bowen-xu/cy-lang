@@ -1,4 +1,4 @@
-"""提供 LLVM IR constant 与 constant expression 构造适配。"""
+"""Provide LLVM IR constant and constant expression construction adapters."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ __all__: list[str] = ["LLVMIRConstantFactoryMixin"]
 
 
 class LLVMIRConstantFactoryMixin(IRFactoryCapabilityHost):
-    """在 producer 边界构造 LLVM constant。"""
+    """Construct LLVM constants at the producer boundary."""
 
     def _bitcast_value(
         self, value: object, target_type: object

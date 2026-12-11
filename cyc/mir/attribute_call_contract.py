@@ -1,4 +1,4 @@
-"""MIR attribute-call fragments 共享的数据模型与纯 helper。"""
+"""Shared data models and pure helpers for MIR attribute-call fragments."""
 
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ AttributeCallResult = tuple[MirVar, HirType | None]
 
 @dataclass(frozen=True, slots=True)
 class CollectionElementMutationPayload:
-    """封装 list/set 元素修改指令的类型与 callable metadata。"""
+    """Encapsulate element type and callable metadata for list/set mutation instructions."""
 
     element_type: HirType
     value: MirVar
@@ -37,10 +37,10 @@ class CollectionElementMutationPayload:
     callable_metadata: Mapping[str, object]
 
     def as_metadata(self) -> dict[str, object]:
-        """返回现有 MIR 指令消费的稳定 metadata 字典。
+        """Return the stable metadata dict consumed by existing MIR instructions.
 
         Returns:
-            同时包含固定字段与过渡期 callable 投影的 metadata。
+            Metadata containing both fixed fields and transitional callable projections.
         """
 
         return {
@@ -53,7 +53,7 @@ class CollectionElementMutationPayload:
 
 @dataclass(frozen=True, slots=True)
 class DictRemovePayload:
-    """封装 dict.remove 的 key/value 类型与 value callable ABI。"""
+    """Encapsulate key/value types and value callable ABI for dict.remove."""
 
     key_type: HirType
     value_type: HirType
@@ -61,10 +61,10 @@ class DictRemovePayload:
     value_callable_abi: str | None
 
     def as_metadata(self) -> dict[str, object]:
-        """返回 DICT_REMOVE 指令消费的 metadata。
+        """Return metadata consumed by the DICT_REMOVE instruction.
 
         Returns:
-            仅包含 dict.remove 稳定字段的 metadata。
+            Metadata containing only the stable fields for dict.remove.
         """
 
         return {
@@ -76,14 +76,14 @@ class DictRemovePayload:
 
 
 class StringByteSlicePayload(TypedDict):
-    """描述 UTF-8 byte slice 的起止 MIR 值。"""
+    """Describe start and end MIR values for a UTF-8 byte slice."""
 
     start: MirVar
     stop: MirVar
 
 
 class VrefCallPayload(TypedDict):
-    """描述 vref 方法调用的已解析目标与实参。"""
+    """Describe the resolved target and arguments for a vref method call."""
 
     method: HirFunction
     args: list[MirVar]
@@ -92,13 +92,13 @@ class VrefCallPayload(TypedDict):
 
 
 class VrefRawObjectPayload(TypedDict):
-    """描述从 vref 中提取 raw object 的 MIR 操作。"""
+    """Describe the MIR operation that extracts the raw object from a vref."""
 
     extract_raw_object: Literal[True]
 
 
 class VrefMethodPointerPayload(TypedDict):
-    """描述从 vref 中提取 clean method pointer 的 MIR 操作。"""
+    """Describe the MIR operation that extracts the clean method pointer from a vref."""
 
     extract_method_ptr: Literal[True]
     method: HirFunction
@@ -107,13 +107,13 @@ class VrefMethodPointerPayload(TypedDict):
 
 
 def resolved_call_function(expression: HirCall) -> HirFunction | None:
-    """收窄 HirCall 上过渡期的 resolved function 字段。
+    """Narrow the transitional resolved function field on HirCall.
 
     Args:
-        expression: 已经过 HIR 语义决议的调用表达式。
+        expression: Call expression already resolved by HIR semantics.
 
     Returns:
-        已解析函数；不存在函数目标时返回 ``None``。
+        The resolved function, or ``None`` if there is no function target.
     """
 
     resolved = cast(object, expression.resolved_func)
@@ -121,16 +121,16 @@ def resolved_call_function(expression: HirCall) -> HirFunction | None:
 
 
 def mir_callable_storage_abi(variable: MirVar) -> CallableStorageAbi | None:
-    """校验 MIR 变量携带的递归 callable storage ABI。
+    """Validate the recursive callable storage ABI carried by a MIR variable.
 
     Args:
-        variable: 携带容器存储 ABI 的 MIR 变量。
+        variable: MIR variable carrying container storage ABI.
 
     Returns:
-        有效的递归 ABI；未标记 clean callable 存储时返回 ``None``。
+        Valid recursive ABI, or ``None`` if clean callable storage is not marked.
 
     Raises:
-        TypeError: 字段值不是约定的 ABI 模型。
+        TypeError: If the field value is not an expected ABI model.
     """
 
     value = cast(object, variable.callable_storage_abi)
@@ -140,13 +140,13 @@ def mir_callable_storage_abi(variable: MirVar) -> CallableStorageAbi | None:
 
 
 def mir_hir_type(variable: MirVar) -> HirType | None:
-    """收窄 MIR 变量上过渡期的 HIR 类型字段。
+    """Narrow the transitional HIR type field on a MIR variable.
 
     Args:
-        variable: 待读取静态类型的 MIR 变量。
+        variable: MIR variable whose static type is being read.
 
     Returns:
-        经过运行时收窄的 HIR 类型；非 HIR 类型时返回 ``None``。
+        Runtime-narrowed HIR type, or ``None`` if it is not an HIR type.
     """
 
     value = cast(object, variable.type)

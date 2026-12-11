@@ -1,4 +1,4 @@
-"""HIR raise 与异常对象检查的 session-owned 职责闭包。"""
+"""Session-owned responsibility closure for HIR raise and exception object checks."""
 
 from __future__ import annotations
 
@@ -29,85 +29,85 @@ __all__: list[str] = ["ExceptionInferenceAnalyzer", "ExceptionInferenceHost"]
 
 
 class ExceptionInferenceHost(Protocol):
-    """声明 raise analyzer 所需的最小语义能力。"""
+    """Declare the minimal semantic capabilities required by the raise analyzer."""
 
     @property
     def type_error_cls(self) -> type[Exception]:
-        """返回类型错误异常类。"""
+        """Return the type error exception class."""
         ...
 
     @property
     def exception_classes(self) -> dict[str, HirClass]:
-        """返回当前模块的异常 class 索引。"""
+        """Return the exception class index of the current module."""
         ...
 
     @property
     def current_function(self) -> HirFunction | None:
-        """返回当前函数。"""
+        """Return the current function."""
         ...
 
     @property
     def except_depth(self) -> int:
-        """返回当前 except 嵌套深度。"""
+        """Return the current except nesting depth."""
         ...
 
     @property
     def allow_builtin_exception_constructor_call(self) -> bool:
-        """返回是否允许内建异常构造调用。"""
+        """Return whether built-in exception constructor calls are allowed."""
         ...
 
     @allow_builtin_exception_constructor_call.setter
     def allow_builtin_exception_constructor_call(self, value: bool) -> None:
-        """设置是否允许内建异常构造调用。"""
+        """Set whether built-in exception constructor calls are allowed."""
         ...
 
     @property
     def allow_destructor_exception_constructor_call(self) -> bool:
-        """返回是否允许析构函数异常构造调用。"""
+        """Return whether destructor exception constructor calls are allowed."""
         ...
 
     @allow_destructor_exception_constructor_call.setter
     def allow_destructor_exception_constructor_call(self, value: bool) -> None:
-        """设置是否允许析构函数异常构造调用。"""
+        """Set whether destructor exception constructor calls are allowed."""
         ...
 
     def infer_exception_expr(self, expr: HirExpression) -> None:
-        """推断异常表达式。"""
+        """Infer an exception expression."""
         ...
 
     def resolve_exception_type(self, typ: HirType | None) -> HirType | None:
-        """解析异常相关类型。"""
+        """Resolve exception-related types."""
         ...
 
     def resolve_exception_constructor(
         self, cls: HirClass, class_name: str, expr: HirCall | HirNewExpr
     ) -> HirFunction | None:
-        """解析异常构造器。"""
+        """Resolve an exception constructor."""
         ...
 
     def check_exception_assignable(
         self, declared: HirType, inferred: HirType
     ) -> None:
-        """检查异常参数的可赋值性。"""
+        """Check assignability of an exception argument."""
         ...
 
     def mark_deleted_exception_ref(self, target: HirExpression) -> None:
-        """标记已删除的异常引用。"""
+        """Mark a deleted exception reference."""
         ...
 
     def destructor_allows_direct_raise(self) -> bool:
-        """返回析构函数是否允许直接 raise。"""
+        """Return whether a destructor allows direct raise."""
         ...
 
 
 @dataclass(slots=True)
 class ExceptionInferenceAnalyzer:
-    """拥有 raise 形态校验与异常对象 metadata 写入。"""
+    """Own raise form validation and exception object metadata emission."""
 
     host: ExceptionInferenceHost
 
     def infer_raise_stmt(self, stmt: HirRaise) -> None:
-        """推断 raise 语句并写入异常 ABI metadata。"""
+        """Infer a raise statement and write exception ABI metadata."""
 
         if stmt.expr is None:
             if not self.host.except_depth:
@@ -156,7 +156,7 @@ class ExceptionInferenceAnalyzer:
     def is_builtin_exception_constructor(
         self, expr: HirExpression
     ) -> TypeIs[HirCall]:
-        """判断表达式是否为内建异常构造调用。"""
+        """Check whether an expression is a built-in exception constructor call."""
 
         return (
             isinstance(expr, HirCall)
@@ -165,7 +165,7 @@ class ExceptionInferenceAnalyzer:
         )
 
     def is_user_exception_constructor(self, expr: HirExpression) -> bool:
-        """判断表达式是否为用户异常类构造调用。"""
+        """Check whether an expression is a user exception class constructor call."""
 
         if not (
             isinstance(expr, HirCall)
@@ -180,7 +180,7 @@ class ExceptionInferenceAnalyzer:
         return expr.resolved_ctor is not None or (not expr.args and not expr.kwargs)
 
     def is_user_exception_name(self, expr: HirExpression) -> bool:
-        """判断异常类名称并附加其构造器 metadata。"""
+        """Check an exception class name and attach its constructor metadata."""
 
         if not isinstance(expr, HirNameRef) or not isinstance(
             expr.resolved_def, HirClass
@@ -200,7 +200,7 @@ class ExceptionInferenceAnalyzer:
         return True
 
     def is_except_exception_binding_raise(self, expr: HirExpression) -> bool:
-        """判断表达式是否为 except 绑定名称。"""
+        """Check whether an expression is an except binding name."""
 
         return (
             isinstance(expr, HirNameRef)
@@ -209,7 +209,7 @@ class ExceptionInferenceAnalyzer:
         )
 
     def is_exception_record_raise(self, stmt: HirRaise) -> bool:
-        """判断并标记 ExceptionRecord raise。"""
+        """Determine and mark an ExceptionRecord raise."""
 
         if stmt.expr is None:
             return False
@@ -220,7 +220,7 @@ class ExceptionInferenceAnalyzer:
         return False
 
     def is_user_exception_object_raise(self, stmt: HirRaise) -> bool:
-        """判断并标记用户异常对象的引用模式和类名。"""
+        """Determine and mark the reference mode and class name of a user exception object."""
 
         if stmt.expr is None:
             return False
@@ -256,12 +256,12 @@ class ExceptionInferenceAnalyzer:
         return True
 
     def is_exception_class(self, cls: HirClass) -> bool:
-        """判断 class 是否继承 BaseException。"""
+        """Check whether a class inherits from BaseException."""
 
         return self.is_exception_class_name(cls.name)
 
     def is_exception_class_name(self, cls_name: str) -> bool:
-        """按当前模块 class 索引判断异常类名。"""
+        """Determine the exception class name from the current module's class index."""
 
         return exception_class_matches(
             cls_name,
@@ -271,7 +271,7 @@ class ExceptionInferenceAnalyzer:
         )
 
     def check_builtin_exception_constructor(self, expr: HirCall) -> None:
-        """验证内建异常构造器的消息参数。"""
+        """Validate the message argument of a built-in exception constructor."""
 
         if expr.kwargs:
             raise self.host.type_error_cls("built-in exception messages must be positional")
@@ -290,7 +290,7 @@ class ExceptionInferenceAnalyzer:
             )
 
     def current_function_is_destructor(self) -> bool:
-        """判断当前函数是否为析构函数。"""
+        """Check whether the current function is a destructor."""
 
         func = self.host.current_function
         if func is None:

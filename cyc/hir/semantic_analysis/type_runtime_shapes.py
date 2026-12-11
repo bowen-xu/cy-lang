@@ -1,4 +1,4 @@
-"""验证 HIR 类型的运行时容器形状约束。"""
+"""Validate runtime container shape constraints for HIR types."""
 
 from __future__ import annotations
 
@@ -30,7 +30,7 @@ type _ArraySize = int | str | HirNode | None
 
 
 class _MethodOverloadResolver(Protocol):
-    """声明 runtime shape 检查使用的 overload 查询能力。"""
+    """Declare the overload lookup capability used by runtime shape checks."""
 
     def resolve(
         self,
@@ -41,12 +41,12 @@ class _MethodOverloadResolver(Protocol):
         check_assignable: Callable[[HirType, HirType], None],
         skip_self: bool = False,
     ) -> HirFunction | None:
-        """返回满足参数约束的 overload。"""
+        """Return the overload satisfying the argument constraints."""
         ...
 
 
 class RuntimeShapeTypeCheckMixin(TypeCheckMixinBase):
-    """验证容器元素、数组长度与 nominal subclass 的运行时形状。"""
+    """Validate the runtime shape of container elements, array lengths, and nominal subclasses."""
 
     @override
     def _is_none_type(self, typ: HirType) -> bool:

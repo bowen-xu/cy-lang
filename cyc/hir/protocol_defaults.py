@@ -1,4 +1,4 @@
-"""协议默认方法的 HIR 函数实体化。"""
+"""HIR function materialization for protocol default methods."""
 
 from __future__ import annotations
 
@@ -18,14 +18,14 @@ __all__: list[str] = ["protocol_default_function"]
 def protocol_default_function(
     protocol: HirProtocol, method: HirProtocolMethod
 ) -> HirFunction | None:
-    """返回承载协议默认方法体的内部函数。
+    """Return the internal function hosting a protocol default method body.
 
     Args:
-        protocol: 声明默认方法的协议。
-        method: 待实体化的协议方法。
+        protocol: Protocol declaring the default method.
+        method: Protocol method to materialize.
 
     Returns:
-        默认方法函数；无方法体时返回 ``None``。
+        Default method function, or ``None`` if it has no body.
     """
     if not method.body:
         return None

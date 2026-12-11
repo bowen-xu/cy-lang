@@ -1,4 +1,4 @@
-"""分派 container free，并释放 runtime-backed container。"""
+"""Dispatch container free and release the runtime-backed container."""
 
 from __future__ import annotations
 
@@ -25,12 +25,12 @@ __all__: list[str] = ["ContainerCleanupFreeDispatchMixin"]
 
 
 class ContainerCleanupFreeDispatchMixin:
-    """分派 container cleanup，并在析构元素后释放 runtime storage。"""
+    """Dispatch container cleanup and free runtime storage after destroying elements."""
 
     def _container_free_slot_wrapper(
         self: ContainerCleanupHost, metadata: ContainerCleanupMetadata
     ) -> ContainerIRFunctionLike:
-        """取得撤销槽所有权后释放容器的专用清理函数。"""
+        """Dedicated cleanup function that takes ownership of the revoke slot and frees the container."""
         hir_type = container_type(metadata)
         if self._is_heap_iterator_type(hir_type):
             return self._iterator_dtor_for_type(hir_type, metadata=metadata)
@@ -64,7 +64,7 @@ class ContainerCleanupFreeDispatchMixin:
         done_block = self._append_basic_block(wrapper, "done")
         _ = self._cbranch(active, cleanup_block, done_block)
         self._position_at_end(cleanup_block)
-        # 一旦开始析构，外围 unwind 不能再次取得同一容器的所有权。
+        # Once destruction starts, outer unwind must not reclaim ownership of the same container.
         _ = self._store(self._null(self._llvm_type(hir_type)), slot)
         self._emit_container_free_value(
             ptr,
@@ -94,7 +94,7 @@ class ContainerCleanupFreeDispatchMixin:
         operand: MirOperand,
         metadata: ContainerCleanupMetadata,
     ) -> None:
-        """降低一个 MIR ``CONTAINER_FREE`` instruction。"""
+        """Lower a MIR ``CONTAINER_FREE`` instruction."""
 
         kind = container_kind(metadata)
         hir_type = container_type(metadata)
@@ -110,7 +110,7 @@ class ContainerCleanupFreeDispatchMixin:
         self: ContainerCleanupHost,
         metadata: ContainerCleanupMetadata,
     ) -> ContainerFreeKeywordArguments:
-        """返回 free emitter 的完整强类型 callable metadata 参数。"""
+        """Return the full strongly typed callable metadata arguments for the free emitter."""
 
         return container_free_keyword_arguments(metadata)
 
@@ -152,7 +152,7 @@ class ContainerCleanupFreeDispatchMixin:
         value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
         callable_storage_abi: CallableStorageAbi | None = None,
     ) -> None:
-        """先析构 container 拥有的元素，再释放 runtime storage。"""
+        """Destroy elements owned by the container before freeing runtime storage."""
 
         if kind == "list":
             elem_storage_abi = container_child_callable_storage_abi(

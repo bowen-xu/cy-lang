@@ -1,4 +1,4 @@
-"""提供 LLVM operand、value coercion 与 trap 辅助能力。"""
+"""Provide LLVM operand, value coercion, and trap helper capabilities."""
 
 from __future__ import annotations
 
@@ -279,7 +279,7 @@ class LLVMValueCodegenMixin(_ValueCodegenHostBase):
         actual_name: str | None,
         target_name: str | None,
     ) -> int:
-        """返回 base-view 首字段索引；零表示无需调整。"""
+        """Return the first field index of the base-view; zero means no adjustment is needed."""
 
         if not actual_name or not target_name or actual_name == target_name:
             return 0

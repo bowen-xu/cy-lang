@@ -21,114 +21,114 @@ __all__ = ["VariableInferenceAnalyzer", "VariableInferenceHost"]
 
 
 class VariableInferenceHost(Protocol):
-    """声明 variable inference 所需的最小外部语义能力。"""
+    """Declare the minimal external semantic capabilities required by variable inference."""
 
     def variable_inference_assigned(self) -> set[str]:
-        """返回确定赋值集合。"""
+        """Return the definite assignment set."""
         ...
 
     def variable_inference_replace_assigned(self, value: set[str]) -> None:
-        """替换确定赋值集合。"""
+        """Replace the definite assignment set."""
         ...
 
     def variable_inference_deleted_refs(self) -> set[str]:
-        """返回已删除引用集合。"""
+        """Return the deleted reference set."""
         ...
 
     def variable_inference_replace_deleted_refs(self, value: set[str]) -> None:
-        """替换已删除引用集合。"""
+        """Replace the deleted reference set."""
         ...
 
     def variable_inference_destructor_local_receivers(self) -> set[str]:
-        """返回局部析构 receiver 集合。"""
+        """Return the local destructor receiver set."""
         ...
 
     def variable_inference_replace_destructor_local_receivers(
         self, value: set[str]
     ) -> None:
-        """替换局部析构 receiver 集合。"""
+        """Replace the local destructor receiver set."""
         ...
 
     def variable_inference_destructor_self_receivers(self) -> set[str]:
-        """返回 self-ref 析构 receiver 集合。"""
+        """Return the self-ref destructor receiver set."""
         ...
 
     def variable_inference_replace_destructor_self_receivers(
         self, value: set[str]
     ) -> None:
-        """替换 self-ref 析构 receiver 集合。"""
+        """Replace the self-ref destructor receiver set."""
         ...
 
     def variable_inference_match_narrowing_stack(
         self,
     ) -> list[dict[str, HirType]]:
-        """返回 match narrowing stack。"""
+        """Return the match narrowing stack."""
         ...
 
     def variable_inference_replace_match_narrowing_stack(
         self, value: list[dict[str, HirType]]
     ) -> None:
-        """替换 match narrowing stack。"""
+        """Replace the match narrowing stack."""
         ...
 
     def variable_inference_classes(self) -> dict[str, HirClass]:
-        """返回 class 索引。"""
+        """Return the class index."""
         ...
 
     def variable_inference_replace_classes(self, value: dict[str, HirClass]) -> None:
-        """替换 class 索引。"""
+        """Replace the class index."""
         ...
 
     def variable_inference_class_aliases(self) -> dict[str, HirClass]:
-        """返回 class alias 索引。"""
+        """Return the class alias index."""
         ...
 
     def variable_inference_replace_class_aliases(
         self, value: dict[str, HirClass]
     ) -> None:
-        """替换 class alias 索引。"""
+        """Replace the class alias index."""
         ...
 
     def variable_inference_type_aliases(self) -> dict[str, HirType]:
-        """返回 type alias 索引。"""
+        """Return the type alias index."""
         ...
 
     def variable_inference_replace_type_aliases(
         self, value: dict[str, HirType]
     ) -> None:
-        """替换 type alias 索引。"""
+        """Replace the type alias index."""
         ...
 
     def variable_inference_type_error_cls(self) -> type[Exception]:
-        """返回 variable inference 类型错误类。"""
+        """Return the variable inference type error class."""
         ...
 
     def variable_inference_attach_type_alias_metadata(self, alias: HirTypeAlias) -> None:
-        """附加 type alias constructor metadata。"""
+        """Attach type alias constructor metadata."""
         ...
 
     def variable_inference_bind_cref_argument(
         self, expr: HirExpression, expected_type: HirCrefType
     ) -> HirExpression:
-        """绑定 cref 参数。"""
+        """Bind a cref parameter."""
         ...
 
     def variable_inference_box_variant_expr(
         self, target_type: HirType, value: HirExpression
     ) -> HirVariantConsExpr:
-        """将值装箱为 variant。"""
+        """Box a value into a variant."""
         ...
 
     def variable_inference_check_assignable(
         self, declared: HirType, inferred: HirType
     ) -> None:
-        """检查赋值性。"""
+        """Check assignability."""
         ...
 
     def variable_inference_check_numeric_assignable(
         self, declared: HirType, inferred: HirType
     ) -> None:
-        """检查显式数值转换赋值性。"""
+        """Check assignability for explicit numeric conversion."""
         ...
 
     def variable_inference_check_function_value_escape(
@@ -138,29 +138,29 @@ class VariableInferenceHost(Protocol):
         *,
         context: str = "assignment",
     ) -> None:
-        """检查 callable value 的 runtime escape。"""
+        """Check runtime escape of a callable value."""
         ...
 
     def variable_inference_coerce_protocol_value(
         self, expected_type: HirType, expr: HirExpression
     ) -> HirExpression:
-        """转换 protocol storage 值。"""
+        """Convert a protocol storage value."""
         ...
 
     def variable_inference_coerce_storage_value(
         self, expr: HirExpression, expected_type: HirType
     ) -> HirExpression:
-        """转换 storage 值。"""
+        """Convert a storage value."""
         ...
 
     def variable_inference_current_function_is_destructor(self) -> bool:
-        """判断当前函数是否为 destructor。"""
+        """Return whether the current function is a destructor."""
         ...
 
     def variable_inference_destructor_class_has_cleanup_risk(
         self, cls: HirClass, visiting: set[int]
     ) -> bool:
-        """判断 destructor class 是否有 cleanup 风险。"""
+        """Return whether the destructor class has cleanup risk."""
         ...
 
     def variable_inference_destructor_constructor_call_is_static_no_unwind(
@@ -170,70 +170,70 @@ class VariableInferenceHost(Protocol):
         *,
         require_current_destructor: bool = True,
     ) -> bool:
-        """判断 constructor call 是否 static 且不 unwind。"""
+        """Return whether a constructor call is static and does not unwind."""
         ...
 
     def variable_inference_destructor_constructor_expr_class(
         self, expr: HirCall
     ) -> HirClass | None:
-        """返回 constructor expression 的 class。"""
+        """Return the class of a constructor expression."""
         ...
 
     def variable_inference_destructor_expr_is_safe_local_constructor_field_receiver(
         self, expr: HirExpression | None, local_receivers: set[str]
     ) -> bool:
-        """判断 destructor receiver 是否为安全局部构造字段。"""
+        """Return whether a destructor receiver is a safely locally constructed field."""
         ...
 
     def variable_inference_ensure_function_inferred(self, func: HirFunction) -> None:
-        """确保函数已完成推断。"""
+        """Ensure that the function has completed inference."""
         ...
 
     def variable_inference_infer_expr(self, expr: HirExpression) -> None:
-        """推断变量初始化表达式。"""
+        """Infer a variable initializer expression."""
         ...
 
     def variable_inference_infer_storage_expr(
         self, expr: HirExpression, expected_type: HirType
     ) -> HirExpression:
-        """按 storage 类型推断表达式。"""
+        """Infer an expression according to the storage type."""
         ...
 
     def variable_inference_is_protocol_type(self, typ: HirType) -> bool:
-        """判断类型是否为 protocol。"""
+        """Return whether the type is a protocol."""
         ...
 
     def variable_inference_is_variant_target(self, typ: HirType) -> bool:
-        """判断类型是否为 variant target。"""
+        """Return whether the type is a variant target."""
         ...
 
     def variable_inference_protocol_storage_type(self, typ: HirType) -> HirType:
-        """返回 protocol storage 类型。"""
+        """Return the protocol storage type."""
         ...
 
     def variable_inference_resolve_class_assign_initializer(
         self, decl: HirVarDecl
     ) -> None:
-        """解析 class assignment initializer。"""
+        """Resolve a class assignment initializer."""
         ...
 
     def variable_inference_specialize_function_value(
         self, target: HirFunction, declared: HirType
     ) -> HirFunction:
-        """按 callable 类型特化函数值。"""
+        """Specialize a function value by callable type."""
         ...
 
     def variable_inference_storage_type_context(self, typ: HirType) -> HirType:
-        """返回 storage context 类型。"""
+        """Return the storage context type."""
         ...
 
     def variable_inference_resolve_type(self, typ: HirType | None) -> HirType | None:
-        """解析变量类型。"""
+        """Resolve a variable type."""
         ...
 
 
 class VariableInferenceAnalyzer(VariableInferenceMixin):
-    """拥有变量声明、初始化、赋值与 destructor receiver 分析的职责闭包。"""
+    """Responsibility closure owning variable declaration, initialization, assignment, and destructor receiver analysis."""
 
     _host: VariableInferenceHost
     _type_error_cls: type[Exception]
@@ -453,23 +453,23 @@ class VariableInferenceAnalyzer(VariableInferenceMixin):
         return self._host.variable_inference_storage_type_context(typ)
 
     def infer_var_decl(self, decl: HirVarDecl) -> None:
-        """推断变量声明。"""
+        """Infer a variable declaration."""
 
         self._infer_var_decl(decl)
 
     def coerce_type_object_value(
         self, expr: HirExpression, expected_type: HirType
     ) -> HirExpression:
-        """转换 type-object 变量值。"""
+        """Convert a type-object variable value."""
 
         return self._coerce_type_object_value(expr, expected_type)
 
     def mark_ref_reassigned(self, name: str) -> None:
-        """标记 ref 变量已重新赋值。"""
+        """Mark a ref variable as reassigned."""
 
         self._mark_ref_reassigned(name)
 
     def mark_deleted_ref_name(self, target: HirExpression) -> None:
-        """标记变量引用已删除。"""
+        """Mark a variable reference as deleted."""
 
         self._mark_deleted_ref_name(target)

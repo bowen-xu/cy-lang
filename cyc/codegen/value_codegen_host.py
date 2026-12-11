@@ -1,7 +1,7 @@
-"""提供 value codegen fragment 的运行时空宿主。"""
+"""Provide a runtime empty host for value codegen fragments."""
 
 __all__: list[str] = ["ValueCodegenHost"]
 
 
 class ValueCodegenHost:
-    """作为静态 capability 声明的运行时空基类。"""
+    """Serve as a runtime empty base class for static capability declarations."""

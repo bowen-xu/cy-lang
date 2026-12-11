@@ -1,4 +1,4 @@
-"""动态调用异常效果分析。"""
+"""Dynamic call exception effect analysis."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ from cyc.mir.function_host import FunctionLoweringHost
 
 
 class FunctionDynamicCallEffectMixin:
-    """封装 zero_cost_support 相关的 MIR lowering 行为。"""
+    """Encapsulate MIR lowering behavior for zero_cost_support."""
 
     def _function_signature_supports_no_unwind_container_fast_path(
         self: FunctionLoweringHost, func: HirFunction

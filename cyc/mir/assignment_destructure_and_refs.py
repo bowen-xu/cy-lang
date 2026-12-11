@@ -1,4 +1,4 @@
-"""Assignment lowering 的 tuple 解构与引用算术职责分片。"""
+"""Tuple destructuring and reference arithmetic slice for assignment lowering."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ __all__: list[str] = ["AssignmentDestructureAndReferenceMixin"]
 
 
 class AssignmentDestructureAndReferenceMixin:
-    """降低 tuple 解构赋值和 ref 指针运算。"""
+    """Lower tuple destructuring assignments and ref pointer arithmetic."""
 
     def _lower_tuple_destructure(
         self: AssignmentLoweringHost,
@@ -33,19 +33,19 @@ class AssignmentDestructureAndReferenceMixin:
             raise TypeError("Cannot destructure non-tuple value")
 
         tuple_ptr = val
-        # tuple literal 已降低为 alloca 指针；
-        # 其他 tuple 值需先落栈再取元素地址。
+        # Tuple literals are already lowered to alloca pointers;
+        # other tuple values must spill to the stack before taking element addresses.
         if not isinstance(stmt.value, HirTupleLiteral):
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             tuple_ptr = self._current_func.new_var(  # pyright: ignore[reportPrivateUsage]
                 "tuple_tmp"
             )
             tuple_ptr.type = val_type or tuple_type
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]
                 MirInstr(opcode=Opcode.ALLOCA, dest=tuple_ptr)
             )
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]
                 MirInstr(
                     opcode=Opcode.STORE,
@@ -56,15 +56,15 @@ class AssignmentDestructureAndReferenceMixin:
 
         for index, target in enumerate(stmt.target.elements):
             elem_type = tuple_type.elements[index]
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._ensure_destructure_target_storage(  # pyright: ignore[reportPrivateUsage]
                 target, elem_type
             )
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             gep_var = self._current_func.new_var(  # pyright: ignore[reportPrivateUsage]
                 "tup_gep"
             )
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]
                 MirInstr(
                     opcode=Opcode.GEP,
@@ -73,12 +73,12 @@ class AssignmentDestructureAndReferenceMixin:
                     rhs=MirOperand(kind="const", value=index),
                 )
             )
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             elem_var = self._current_func.new_var(  # pyright: ignore[reportPrivateUsage]
                 "tup_elem"
             )
             elem_var.type = elem_type
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]
                 MirInstr(
                     opcode=Opcode.LOAD,
@@ -86,7 +86,7 @@ class AssignmentDestructureAndReferenceMixin:
                     lhs=MirOperand(kind="var", value=gep_var),
                 )
             )
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._store_destructured_value(  # pyright: ignore[reportPrivateUsage]
                 target, elem_var
             )
@@ -96,7 +96,7 @@ class AssignmentDestructureAndReferenceMixin:
         target: HirExpression,
         elem_type: HirType,
     ) -> None:
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         var_map = self._var_map  # pyright: ignore[reportPrivateUsage]
         if not isinstance(target, HirNameRef) or target.name in var_map:
             return
@@ -104,18 +104,18 @@ class AssignmentDestructureAndReferenceMixin:
         if not isinstance(resolved, HirVarDecl) or resolved.is_global:
             return
 
-        # 普通显式局部变量在声明阶段已分配；
-        # 缺席的是解构赋值隐式引入的局部槽。
+        # Regular explicit local variables are allocated at declaration time;
+        # missing slots are locals implicitly introduced by destructuring assignment.
         alloc_var = MirVar(name=f"%{target.name}_addr", type=elem_type)
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         self._current_func.locals.append(  # pyright: ignore[reportPrivateUsage]
             alloc_var
         )
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]
             MirInstr(opcode=Opcode.ALLOCA, dest=alloc_var)
         )
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         self._var_map[target.name] = alloc_var  # pyright: ignore[reportPrivateUsage]
 
     def _store_destructured_value(
@@ -123,7 +123,7 @@ class AssignmentDestructureAndReferenceMixin:
         target: HirExpression,
         val: MirVar,
     ) -> None:
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         self._store_to_existing_target(  # pyright: ignore[reportPrivateUsage]
             target, val
         )
@@ -134,14 +134,14 @@ class AssignmentDestructureAndReferenceMixin:
         alloc: MirVar,
         val: MirVar,
     ) -> None:
-        """降低 ref 指针算术，并将 GEP 结果写回原槽位。"""
+        """Lower ref pointer arithmetic and store the GEP result back into the original slot."""
 
         del stmt, val
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         gep_var = self._current_func.new_var(  # pyright: ignore[reportPrivateUsage]
             "gep"
         )
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]
             MirInstr(
                 opcode=Opcode.GEP,
@@ -150,7 +150,7 @@ class AssignmentDestructureAndReferenceMixin:
                 rhs=MirOperand(kind="const", value=1),
             )
         )
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]
             MirInstr(
                 opcode=Opcode.STORE,

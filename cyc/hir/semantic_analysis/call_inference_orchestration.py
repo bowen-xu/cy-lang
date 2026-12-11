@@ -27,68 +27,68 @@ _TransformNodeT = TypeVar("_TransformNodeT", HirExpression, HirStatement)
 
 
 class CallInferenceHost(Protocol):
-    """声明 call inference 所需的最小外部语义能力。"""
+    """Declare the minimal external semantic capabilities required for call inference."""
 
     def call_inference_classes(self) -> dict[str, HirClass]:
-        """返回 class 索引。"""
+        """Return the class index."""
         ...
 
     def call_inference_replace_classes(self, value: dict[str, HirClass]) -> None:
-        """替换 class 索引。"""
+        """Replace the class index."""
         ...
 
     def call_inference_current_generic_params(self) -> list[HirGenericParam]:
-        """返回当前 generic 参数。"""
+        """Return the current generic parameters."""
         ...
 
     def call_inference_replace_current_generic_params(
         self, value: list[HirGenericParam]
     ) -> None:
-        """替换当前 generic 参数。"""
+        """Replace the current generic parameters."""
         ...
 
     def call_inference_current_class(self) -> HirClass | None:
-        """返回当前 class。"""
+        """Return the current class."""
         ...
 
     def call_inference_replace_current_class(self, value: HirClass | None) -> None:
-        """替换当前 class。"""
+        """Replace the current class."""
         ...
 
     def call_inference_mono_instances(self) -> list[HirFunction]:
-        """返回已生成的函数特化实例。"""
+        """Return generated function specialization instances."""
         ...
 
     def call_inference_replace_mono_instances(
         self, value: list[HirFunction]
     ) -> None:
-        """替换函数特化实例列表。"""
+        """Replace the list of function specialization instances."""
         ...
 
     def call_inference_type_error_cls(self) -> type[Exception]:
-        """返回 call inference 类型错误类。"""
+        """Return the call inference type error class."""
         ...
 
     def call_inference_check_assignable(
         self, declared: HirType, inferred: HirType
     ) -> None:
-        """检查函数特化中的类型赋值性。"""
+        """Check type assignability during function specialization."""
         ...
 
     def call_inference_infer_expr(self, expr: HirExpression) -> None:
-        """推断函数特化所需的表达式。"""
+        """Infer expressions required for function specialization."""
         ...
 
     def call_inference_bind_cref_argument(
         self, expr: HirExpression, expected_type: HirType
     ) -> HirExpression:
-        """绑定 cref 参数。"""
+        """Bind a cref argument."""
         ...
 
     def call_inference_box_variant_expr(
         self, target_type: HirType, value: HirExpression
     ) -> HirVariantConsExpr:
-        """装箱 variant 参数。"""
+        """Box a variant argument."""
         ...
 
     def call_inference_check_destructor_call_boundary(
@@ -99,13 +99,13 @@ class CallInferenceHost(Protocol):
         allow_self_field_method: bool = False,
         allow_local_constructor_method: bool = False,
     ) -> None:
-        """检查 destructor call 边界。"""
+        """Check destructor call boundaries."""
         ...
 
     def call_inference_check_numeric_assignable(
         self, declared: HirType, inferred: HirType
     ) -> None:
-        """检查显式数值转换赋值性。"""
+        """Check assignability for explicit numeric conversions."""
         ...
 
     def call_inference_coerce_closed_interface_argument(
@@ -117,35 +117,35 @@ class CallInferenceHost(Protocol):
         source_name: str,
         source_label: str,
     ) -> HirExpression:
-        """转换 closed interface 参数。"""
+        """Convert a closed interface argument."""
         ...
 
     def call_inference_coerce_cref_rvalue(
         self, expr: HirExpression, expected_type: HirType | None = None
     ) -> HirExpression:
-        """转换 cref rvalue。"""
+        """Convert a cref rvalue."""
         ...
 
     def call_inference_coerce_protocol_value(
         self, expected_type: HirType, expr: HirExpression
     ) -> HirExpression:
-        """转换 protocol 参数值。"""
+        """Convert a protocol argument value."""
         ...
 
     def call_inference_coerce_type_object_value(
         self, expr: HirExpression, expected_type: HirType
     ) -> HirExpression:
-        """转换 type-object 参数值。"""
+        """Convert a type-object argument value."""
         ...
 
     def call_inference_current_function_is_destructor(self) -> bool:
-        """判断当前函数是否为 destructor。"""
+        """Return whether the current function is a destructor."""
         ...
 
     def call_inference_function_effective_return_type(
         self, func: HirFunction
     ) -> HirType | None:
-        """返回函数的有效返回类型。"""
+        """Return the effective return type of a function."""
         ...
 
     def call_inference_check_function_value_escape(
@@ -155,47 +155,47 @@ class CallInferenceHost(Protocol):
         *,
         context: str = "assignment",
     ) -> None:
-        """检查 callable value 的 runtime escape。"""
+        """Check runtime escape of a callable value."""
         ...
 
     def call_inference_class_interface_target_has_surface(
         self, interface_type: HirType
     ) -> bool:
-        """判断 class interface 是否具有可用 surface。"""
+        """Return whether a class interface has an available surface."""
         ...
 
     def call_inference_infer_function(self, func: HirFunction) -> None:
-        """推断函数。"""
+        """Infer a function."""
         ...
 
     def call_inference_infer_storage_expr(
         self, expr: HirExpression, expected_type: HirType
     ) -> HirExpression:
-        """按 storage 类型推断表达式。"""
+        """Infer an expression by storage type."""
         ...
 
     def call_inference_interface_callable_label(
         self, func: HirFunction | None
     ) -> str:
-        """返回 interface callable 标签。"""
+        """Return the interface callable tag."""
         ...
 
     def call_inference_is_protocol_type(self, typ: HirType) -> bool:
-        """判断类型是否为 protocol。"""
+        """Return whether a type is a protocol."""
         ...
 
     def call_inference_is_variant_target(self, typ: HirType) -> bool:
-        """判断类型是否为 variant target。"""
+        """Return whether a type is a variant target."""
         ...
 
     def call_inference_mark_deleted_ref_name(self, target: HirExpression) -> None:
-        """标记已删除引用。"""
+        """Mark a deleted reference."""
         ...
 
     def call_inference_resolve_constructor(
         self, cls: HirClass, class_name: str, expr: HirCall | HirNewExpr
     ) -> HirFunction | None:
-        """解析 constructor。"""
+        """Resolve a constructor."""
         ...
 
     def call_inference_runtime_kw_unpack_overload_target(
@@ -204,22 +204,22 @@ class CallInferenceHost(Protocol):
         overloads: OverloadSetView[HirFunction] | OverloadSetView[HirNode] | None,
         display_name: str,
     ) -> HirFunction | None:
-        """解析 runtime keyword unpack overload target。"""
+        """Resolve a runtime keyword unpack overload target."""
         ...
 
     def call_inference_expand_runtime_kw_star_call_args(
         self, expr: HirCall, target: HirFunction, *, skip_self: bool = False
     ) -> None:
-        """展开 runtime keyword-star 参数。"""
+        """Unpack runtime keyword-star arguments."""
         ...
 
     def call_inference_resolve_type(self, typ: HirType | None) -> HirType | None:
-        """解析调用类型。"""
+        """Resolve call type."""
         ...
 
 
 class CallInferenceAnalyzer(CallInferenceMixin):
-    """拥有函数调用解析、参数补全与 coercion 的职责闭包。"""
+    """Responsibility closure for function call resolution, argument completion, and coercion."""
 
     _host: CallInferenceHost
     _type_error_cls: type[Exception]
@@ -374,7 +374,7 @@ class CallInferenceAnalyzer(CallInferenceMixin):
 
     @override
     def _class_interface_target_has_surface(self, interface_type: HirType) -> bool:
-        """委托宿主判断 class interface surface。"""
+        """Delegate to the host to determine the class interface surface."""
 
         return self._host.call_inference_class_interface_target_has_surface(
             interface_type
@@ -432,31 +432,31 @@ class CallInferenceAnalyzer(CallInferenceMixin):
         )
 
     def resolve_function_call(self, expr: HirCall) -> HirFunction | None:
-        """解析名称调用。"""
+        """Resolve a name call."""
 
         return self._resolve_function_call(expr)
 
     def resolve_module_attr_call(self, expr: HirCall) -> bool:
-        """解析模块属性调用。"""
+        """Resolve a module attribute call."""
 
         return self._resolve_module_attr_call(expr)
 
     def resolve_method_by_call(
         self, cls: HirClass, method_name: str, call: HirCall
     ) -> HirFunction | None:
-        """解析普通成员方法调用。"""
+        """Resolve a regular member method call."""
 
         return self._resolve_method_by_call(cls, method_name, call)
 
     def check_call_kwargs(self, func: HirFunction, call: HirCall) -> None:
-        """检查调用关键字参数。"""
+        """Check call keyword arguments."""
 
         self._check_call_kwargs(func, call)
 
     def coerce_call_args(
         self, call: HirCall, func: HirFunction, *, skip_self: bool = False
     ) -> None:
-        """转换调用位置参数。"""
+        """Convert call positional arguments."""
 
         self._coerce_call_args(call, func, skip_self=skip_self)
 
@@ -468,7 +468,7 @@ class CallInferenceAnalyzer(CallInferenceMixin):
         skip_self: bool = False,
         closed_interface: bool = False,
     ) -> None:
-        """补全并转换调用参数。"""
+        """Complete and convert call arguments."""
 
         self._complete_and_coerce_call_args(
             call, func, skip_self=skip_self, closed_interface=closed_interface
@@ -477,7 +477,7 @@ class CallInferenceAnalyzer(CallInferenceMixin):
     def callable_params(
         self, func: HirFunction, *, param_offset: int = 0
     ) -> list[HirParam]:
-        """返回 callable 的有效参数。"""
+        """Return the effective parameters of a callable."""
 
         return self._callable_params(func, param_offset=param_offset)
 
@@ -488,7 +488,7 @@ class CallInferenceAnalyzer(CallInferenceMixin):
         *,
         generic_params: list[HirGenericParam] | None = None,
     ) -> HirExpression:
-        """转换单个 callable 参数。"""
+        """Convert a single callable argument."""
 
         return self._coerce_argument_for_param(
             arg, param, generic_params=generic_params
@@ -497,21 +497,21 @@ class CallInferenceAnalyzer(CallInferenceMixin):
     def coerce_argument_expr(
         self, expr: HirExpression, expected_type: HirType
     ) -> HirExpression:
-        """转换通用调用参数表达式。"""
+        """Convert a generic call argument expression."""
 
         return self._coerce_argument_expr(expr, expected_type)
 
     def function_has_duck_params(
         self, func: HirFunction, *, skip_self: bool = False
     ) -> bool:
-        """判断函数是否含 duck 参数。"""
+        """Check whether a function has duck parameters."""
 
         return self._function_has_duck_params(func, skip_self=skip_self)
 
     def function_has_class_constraint_params(
         self, func: HirFunction, *, skip_self: bool = False
     ) -> bool:
-        """判断函数是否含 class constraint 参数。"""
+        """Check whether a function has class constraint parameters."""
 
         return self._function_has_class_constraint_params(func, skip_self=skip_self)
 
@@ -524,7 +524,7 @@ class CallInferenceAnalyzer(CallInferenceMixin):
         skip_self: bool = False,
         owner_class: HirClass | None = None,
     ) -> HirFunction | None:
-        """按 class constraint 参数特化函数。"""
+        """Specialize a function by class constraint parameters."""
 
         return self._monomorphize_class_constraint_params(
             func,
@@ -543,7 +543,7 @@ class CallInferenceAnalyzer(CallInferenceMixin):
         skip_self: bool = False,
         owner_class: HirClass | None = None,
     ) -> HirFunction | None:
-        """按 duck 参数特化函数。"""
+        """Specialize a function by duck parameters."""
 
         return self._monomorphize_duck_params(
             func,
@@ -562,7 +562,7 @@ class CallInferenceAnalyzer(CallInferenceMixin):
         skip_self: bool = False,
         owner_class: HirClass | None = None,
     ) -> HirFunction | None:
-        """按 union 参数特化函数。"""
+        """Specialize a function by union parameters."""
 
         return self._monomorphize_union_params(
             func,
@@ -582,7 +582,7 @@ class CallInferenceAnalyzer(CallInferenceMixin):
         owner_class: HirClass | None = None,
         call_expr: HirCall | None = None,
     ) -> HirFunction | None:
-        """按 varargs 参数特化函数。"""
+        """Specialize a function by varargs parameters."""
 
         return self._monomorphize_varargs(
             func,
@@ -603,7 +603,7 @@ class CallInferenceAnalyzer(CallInferenceMixin):
         owner_class: HirClass | None = None,
         call_expr: HirCall | None = None,
     ) -> HirFunction | None:
-        """按 kwargs 参数特化函数。"""
+        """Specialize a function by kwargs parameters."""
 
         return self._monomorphize_kwargs(
             func,
@@ -617,14 +617,14 @@ class CallInferenceAnalyzer(CallInferenceMixin):
     def infer_function_with_owner_class(
         self, func: HirFunction, owner_class: HirClass | None = None
     ) -> None:
-        """在可选 class owner 上推断函数实例。"""
+        """Infer a function instance on an optional class owner."""
 
         self._infer_function_with_owner_class(func, owner_class)
 
     def substitute_type_args(
         self, typ: HirType, type_args: Mapping[str, HirType]
     ) -> HirType:
-        """替换类型中的泛型参数。"""
+        """Substitute generic parameters in a type."""
 
         return self._substitute_type_args(typ, type_args)
 
@@ -635,7 +635,7 @@ class CallInferenceAnalyzer(CallInferenceMixin):
         generic_names: set[str],
         type_args: dict[str, HirType],
     ) -> None:
-        """从实际类型绑定泛型参数。"""
+        """Bind generic parameters from actual types."""
 
         self._bind_generic_arg_types(
             annotation, actual, generic_names, type_args
@@ -649,7 +649,7 @@ class CallInferenceAnalyzer(CallInferenceMixin):
         *,
         skip_self: bool = False,
     ) -> dict[str, HirType] | None:
-        """从调用参数推断泛型实参。"""
+        """Infer generic type arguments from call arguments."""
 
         return self._infer_generic_args(
             func, args, kwargs, skip_self=skip_self
@@ -658,41 +658,41 @@ class CallInferenceAnalyzer(CallInferenceMixin):
     def monomorphize(
         self, func: HirFunction, type_args: Mapping[str, HirType]
     ) -> HirFunction | None:
-        """按泛型实参创建函数单态化副本。"""
+        """Create a monomorphized copy of a function from generic type arguments."""
 
         return self._monomorphize(func, type_args)
 
     def substitute_type_object_exprs(
         self, node: _TransformNodeT, type_args: Mapping[str, HirType]
     ) -> _TransformNodeT:
-        """替换节点中的 type-object 泛型表达式。"""
+        """Substitute type-object generic expressions in a node."""
 
         return self._substitute_type_object_exprs(node, type_args)
 
     def function_has_kwargs(
         self, func: HirFunction, *, skip_self: bool = False
     ) -> bool:
-        """判断函数是否含 kwargs 参数。"""
+        """Check whether a function has kwargs parameters."""
 
         return self._function_has_kwargs(func, skip_self=skip_self)
 
     def function_has_union_params(
         self, func: HirFunction, *, skip_self: bool = False
     ) -> bool:
-        """判断函数是否含 union 参数。"""
+        """Check whether a function has union parameters."""
 
         return self._function_has_union_params(func, skip_self=skip_self)
 
     def function_has_varargs(
         self, func: HirFunction, *, skip_self: bool = False
     ) -> bool:
-        """判断函数是否含 varargs 参数。"""
+        """Check whether a function has varargs parameters."""
 
         return self._function_has_varargs(func, skip_self=skip_self)
 
     def clear_inference_state(
         self, node: HirNode | Sequence[HirNode] | None
     ) -> None:
-        """清理调用特化产生的推断状态。"""
+        """Clean up inference state produced by call specialization."""
 
         self._clear_inference_state(node)

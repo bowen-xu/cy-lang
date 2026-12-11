@@ -96,7 +96,7 @@ class MatchFlowInferenceMixin(_MatchFlowInferenceMixinBase, ABC):
                     if decl.resolved_type is not None:
                         joined_branch_types[id(decl)].append(decl.resolved_type)
                         decl.resolved_type = None
-            # match 模式绑定仅限于当前 case，不向 match 之后的确定赋值集合泄漏。
+            # Match pattern bindings are scoped to the current case and do not leak into the post-match definitely-assigned set.
             case_local_names = set(case_bind_names)
             if isinstance(narrowed_subject, HirVarDecl):
                 case_local_names.add(narrowed_subject.name)
@@ -145,7 +145,7 @@ class MatchFlowInferenceMixin(_MatchFlowInferenceMixinBase, ABC):
         decls: list[HirVarDecl],
         joined_branch_types: dict[int, list[HirType]],
     ) -> None:
-        # 仅当各写入分支推导为同一规范类型时才定型无标注合流声明，否则留给 TypeFlow 桥接处理。
+        # Finalize unannotated join declarations only when all writing branches infer the same canonical type; otherwise defer to TypeFlow bridging.
         for decl in decls:
             branch_types = joined_branch_types[id(decl)]
             if not branch_types:

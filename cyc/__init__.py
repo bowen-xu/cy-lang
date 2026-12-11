@@ -1,3 +1,3 @@
-"""Cy 编译器 Python 包的命名空间入口。"""
+"""Namespace entry point for the Cy compiler Python package."""
 
 __all__: list[str] = []

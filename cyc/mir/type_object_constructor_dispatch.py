@@ -1,4 +1,4 @@
-"""Interface type-object constructor table 与 tag dispatch。"""
+"""Interface type-object constructor table and tag dispatch."""
 
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ from cyc.mir.variant_host import VariantLoweringHost
 
 
 class TypeObjectConstructorDispatchLoweringMixin:
-    """封装 type_object_constructor 相关的 MIR tag dispatch。"""
+    """Encapsulates MIR tag dispatch for type_object_constructor."""
 
     if TYPE_CHECKING:
 

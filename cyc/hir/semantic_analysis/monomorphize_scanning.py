@@ -1,4 +1,4 @@
-"""提供单态化阶段的 HIR 调用点扫描职责。"""
+"""Provide HIR call-site scanning responsibilities during monomorphization."""
 
 from __future__ import annotations
 
@@ -47,7 +47,7 @@ def _queue_instance(
     existing_names: set[str],
     pending_names: set[str],
 ) -> None:
-    """按首次发现顺序登记尚未进入模块的 specialization。"""
+    """Register specializations not yet in the module in first-discovery order."""
 
     if instance.name in existing_names or instance.name in pending_names:
         return
@@ -62,7 +62,7 @@ def _bind_call_to_instance(
     *,
     consume_kwargs: bool,
 ) -> None:
-    """让调用点的名称与解析结果共同指向生成实例。"""
+    """Point both the call site name and its resolution result to the generated instance."""
 
     expression.resolved_func = instance
     callee.resolved_def = instance
@@ -75,7 +75,7 @@ def _bind_call_to_instance(
 
 @final
 class MonomorphizationCallScanner:
-    """按源码顺序扫描函数，并登记需要生成的具体函数实例。"""
+    """Scan functions in source order and register concrete function instances to generate."""
 
     def __init__(
         self,
@@ -94,10 +94,10 @@ class MonomorphizationCallScanner:
         self._pending_names = pending_names
 
     def scan_function(self, function: HirFunction) -> None:
-        """按源码顺序扫描函数体中的所有语句。
+        """Scan all statements in the function body in source order.
 
         Args:
-            function: 待扫描的 HIR 函数。
+            function: HIR function to scan.
         """
 
         for statement in function.body:

@@ -1,4 +1,4 @@
-"""声明 constructor-expression fragments 消费的完整 lowerer 能力。"""
+"""Declare full lowerer capabilities consumed by constructor-expression fragments."""
 
 from collections.abc import Mapping, Sequence
 from typing import Protocol, override
@@ -41,7 +41,7 @@ from cyc.mir.variant_contract import TypeObjectConstructorCase
 __all__: list[str] = ["ConstructorExpressionHost"]
 
 class ConstructorExpressionHost(ExpressionHelperHost, Protocol):
-    """声明 constructor-expression fragments 从宿主 lowerer 消费的能力。"""
+    """Declare capabilities consumed by constructor-expression fragments from the host lowerer."""
 
     def _lower_expr_with_callable_abi_context(
         self,

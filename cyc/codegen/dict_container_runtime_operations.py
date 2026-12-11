@@ -1,4 +1,4 @@
-"""封装 dict runtime set 调用所需的临时 storage。"""
+"""Encapsulate the temporary storage required for dict runtime set calls."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ __all__: list[str] = ["DictContainerRuntimeOperationsMixin"]
 
 
 class DictContainerRuntimeOperationsMixin(_DictContainerHostBase):
-    """把 retained key/value 写入 dict runtime storage。"""
+    """Write a retained key/value into dict runtime storage."""
 
     def _emit_dict_set(
         self: DictContainerHost,
@@ -27,7 +27,7 @@ class DictContainerRuntimeOperationsMixin(_DictContainerHostBase):
         key_type: object,
         value_type: object,
     ) -> None:
-        """为 key 建立临时地址并写入一个 dict entry。"""
+        """Stage a temporary address for the key and write a dict entry."""
 
         key_pointer = self._emit_temp_ptr(key, key_type, "dict_set_key")
         self._emit_dict_set_with_key_ptr(
@@ -44,7 +44,7 @@ class DictContainerRuntimeOperationsMixin(_DictContainerHostBase):
         value: ContainerIRValueLike,
         value_type: object,
     ) -> None:
-        """复用现有 key 地址并写入一个 dict entry。"""
+        """Reuse an existing key address and write a dict entry."""
 
         value_pointer = self._emit_temp_ptr(value, value_type, "dict_set_value")
         function = self._get_global("cy_dict_set")

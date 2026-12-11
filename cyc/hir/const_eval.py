@@ -1,7 +1,8 @@
-"""``const[T]`` 编译期求值。
+"""Compile-time evaluation for ``const[T]``.
 
-只有 ``const`` 初始化表达式必须能在编译期求值。普通全局变量在函数和类签名加载后初始化，
-因此仍可包含函数调用等运行时表达式。
+Only ``const`` initializers must be evaluable at compile time. Regular global variables
+are initialized after function and class signatures are loaded, so they may still contain
+runtime expressions such as function calls.
 """
 
 import operator
@@ -59,33 +60,33 @@ _UNARY_OPERATORS: Final[dict[str, _UnaryOperator]] = {
 
 
 class ConstEvalError(Exception):
-    """常量表达式无法在编译期求值。"""
+    """Raised when a constant expression cannot be evaluated at compile time."""
 
     def __init__(self, message: str) -> None:
         super().__init__(f"const eval error: {message}")
 
 
 def eval_const_expr(expr: HirExpression) -> _ConstValue:
-    """计算一个已经完成名称绑定的常量表达式。
+    """Evaluate a name-bound constant expression.
 
     Args:
-        expr: 待求值的 HIR 表达式。
+        expr: HIR expression to evaluate.
 
     Returns:
-        常量表达式对应的 Python 值。
+        Python value corresponding to the constant expression.
 
     Raises:
-        ConstEvalError: 表达式依赖运行时状态或使用了不支持的运算。
+        ConstEvalError: If the expression depends on runtime state or uses unsupported operations.
     """
 
     return _ConstExprEvaluator().eval(expr)
 
 
 class _ConstExprEvaluator:
-    """递归计算单个常量表达式，并缓存 const 名称引用。"""
+    """Recursively evaluate a single constant expression and cache const name references."""
 
     def eval(self, expr: HirExpression) -> _ConstValue:
-        """递归计算表达式并复用声明上的显式常量缓存。"""
+        """Recursively evaluate an expression and reuse explicit constant caches on declarations."""
 
         if isinstance(expr, HirLiteral):
             return expr.value
@@ -125,20 +126,21 @@ class _ConstExprEvaluator:
 
 
 class ConstEvaluator:
-    """遍历模块并计算所有 ``const[T]`` 初始化表达式。"""
+    """Traverse the module and evaluate all ``const[T]`` initializer expressions."""
 
     def evaluate(self, module: HirModule) -> HirModule:
-        """计算模块内的常量声明。
+        """Evaluate constant declarations within a module.
 
-        本 pass 假定常量表达式已经完成名称绑定。对于没有发生 HIR 改写的模块，
-        重复调用只会重新计算相同的初始化表达式，并复用名称引用目标上的
-        显式常量缓存；传入的模块对象不会被替换。
+        This pass assumes constant expressions are already name-bound. For modules without
+        HIR rewrites, repeated invocations simply recompute the same initializers and reuse
+        explicit constant caches on name-reference targets; the passed module object is not
+        replaced.
 
         Args:
-            module: 已完成名称绑定和类型推导的 HIR 模块。
+            module: Name-bound and type-inferred HIR module.
 
         Returns:
-            写入常量缓存后的同一个 HIR 模块。
+            The same HIR module populated with constant caches.
         """
 
         for decl in module.declarations:

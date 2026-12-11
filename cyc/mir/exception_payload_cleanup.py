@@ -1,4 +1,4 @@
-"""清理异常 payload 并构建用户异常对象。"""
+"""Clean up the exception payload and construct the user exception object."""
 
 from __future__ import annotations
 
@@ -30,7 +30,7 @@ __all__: list[str] = ["ExceptionPayloadCleanupMixin"]
 
 
 def _raise_expression(stmt: HirRaise) -> HirExpression:
-    """返回 raise 表达式，并拒绝错误进入此 lowering 路径的裸 raise。"""
+    """Return the raise expression and reject bare raises that erroneously enter this lowering path."""
 
     expr = stmt.expr
     if expr is None:
@@ -39,7 +39,7 @@ def _raise_expression(stmt: HirRaise) -> HirExpression:
 
 
 class ExceptionPayloadCleanupMixin:
-    """负责 payload 析构、raise 值转移与异常默认返回。"""
+    """Handle payload destruction, raise value transfer, and exception default returns."""
 
     def _emit_exception_payload_dynamic_value_cleanup(
         self: ExceptionLoweringHost, payload_value: MirVar, type_value: MirVar

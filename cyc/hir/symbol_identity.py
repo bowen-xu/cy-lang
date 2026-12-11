@@ -1,4 +1,4 @@
-"""编译器函数身份、实例化种类与 capability 元数据。"""
+"""Compiler function identity, instantiation kind, and capability metadata."""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ __all__: list[str] = [
 
 
 class FunctionSymbolOwner(Protocol):
-    """符号身份 helper 所需的最小函数节点契约。"""
+    """Minimal function-node contract required by symbol identity helpers."""
 
     name: str
     source_name: str
@@ -27,7 +27,7 @@ class FunctionSymbolOwner(Protocol):
 
 
 class FunctionCapability(Enum):
-    """不依赖最终符号拼写的函数语义 capability。"""
+    """Semantic function capability independent of final symbol spelling."""
 
     ENTRYPOINT = auto()
     VARIADIC_PRINT = auto()
@@ -36,7 +36,7 @@ class FunctionCapability(Enum):
 
 
 class FunctionInstanceKind(Enum):
-    """函数定义或编译期实例化来源。"""
+    """Origin of a function definition or compile-time instantiation."""
 
     SOURCE = auto()
     OVERLOAD = auto()
@@ -49,7 +49,7 @@ class FunctionInstanceKind(Enum):
 
 @dataclass(slots=True)
 class FunctionSymbolIdentity:
-    """跨 HIR/MIR/codegen 传播的显式函数身份。"""
+    """Explicit function identity propagated across HIR/MIR/codegen."""
 
     source_name: str
     owner_name: str | None = None
@@ -62,12 +62,12 @@ class FunctionSymbolIdentity:
     capabilities: set[FunctionCapability] = field(default_factory=set)
 
     def has(self, capability: FunctionCapability) -> bool:
-        """判断函数是否显式声明 capability。"""
+        """Return whether the function explicitly declares a capability."""
 
         return capability in self.capabilities
 
     def add(self, capability: FunctionCapability) -> None:
-        """在身份构建阶段增加 capability。"""
+        """Add a capability during identity construction."""
 
         self.capabilities.add(capability)
 
@@ -76,7 +76,7 @@ def set_function_source_name(
     function: FunctionSymbolOwner,
     source_name: str,
 ) -> None:
-    """同步更新函数的源码名称及其稳定身份。"""
+    """Update both the function's source name and its stable identity."""
 
     function.source_name = source_name
     function.symbol_identity.source_name = source_name
@@ -88,7 +88,7 @@ def set_function_owner(
     *,
     owner_qualified_name: str | None = None,
 ) -> None:
-    """登记 owner，并可显式指定已经确定的 owner-qualified 名称。"""
+    """Register the owner, optionally specifying an already-resolved owner-qualified name."""
 
     function.symbol_identity.owner_name = owner_name
     function.symbol_identity.emitted_name_override = owner_qualified_name
@@ -99,7 +99,7 @@ def function_owner_symbol_name(
     *,
     fallback_owner_name: str | None = None,
 ) -> str:
-    """根据显式身份编码类成员符号，不反向解析现有字符串。"""
+    """Encode a class member symbol from explicit identity without reverse-parsing existing strings."""
 
     identity = function.symbol_identity
     if identity.emitted_name_override is not None:
@@ -118,7 +118,7 @@ def function_abi_symbol_name(
     current_module: str | None = None,
     externalize_imported: bool = False,
 ) -> str:
-    """编码函数 ABI 名称；origin 前缀只由 provenance 决定。"""
+    """Encode the function ABI name; the origin prefix is determined solely by provenance."""
 
     if function.symbol_identity.abi_name_override is not None:
         return function.symbol_identity.abi_name_override

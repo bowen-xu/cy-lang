@@ -1,4 +1,4 @@
-"""协调 exception catch binding 的 record、alias 与 payload guard 分析。"""
+"""Coordinate record, alias, and payload guard analysis for exception catch bindings."""
 
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ __all__: list[str] = [
 
 @dataclass(slots=True)
 class ExceptionCatchBindingAnalyzer:
-    """组合单向依赖的 catch binding 分析服务。"""
+    """Compose catch binding analysis services with unidirectional dependencies."""
 
     host: ExceptionAnalysisHost
     queries: ExceptionRecordBaseQueries = field(init=False)
@@ -31,7 +31,7 @@ class ExceptionCatchBindingAnalyzer:
     guard: ExceptionPayloadGuardAnalyzer = field(init=False)
 
     def __post_init__(self) -> None:
-        """按 queries、flow、alias、guard 的单向顺序建立协作者。"""
+        """Construct collaborators in unidirectional order: queries, flow, alias, and guard."""
 
         self.queries = ExceptionRecordBaseQueries(self.host)
         self.flow = ExceptionRecordFlowAnalyzer(self.host, self.queries)
@@ -48,7 +48,7 @@ class ExceptionCatchBindingAnalyzer:
         caught_name: str | None,
         thrown_names: set[str] | None,
     ) -> bool:
-        """判断 catch 覆盖的用户异常 payload 类型是否唯一。"""
+        """Determine whether the user exception payload type covered by a catch is unique."""
 
         if self.thrown_names_have_unknown_user_payload(caught_name, thrown_names):
             return False
@@ -66,7 +66,7 @@ class ExceptionCatchBindingAnalyzer:
         body: list[HirStatement],
         thrown_names: set[str] | None,
     ) -> bool:
-        """判断 record payload field 的所有使用是否受准确类型保护。"""
+        """Determine whether all uses of a record payload field are guarded by exact types."""
 
         if self.thrown_names_have_unknown_user_payload(None, thrown_names):
             return False
@@ -91,7 +91,7 @@ class ExceptionCatchBindingAnalyzer:
         body: list[HirStatement],
         thrown_names: set[str] | None,
     ) -> bool:
-        """判断 catch binding 是否可静态读取 payload field。"""
+        """Determine whether a catch binding can statically read the payload field."""
 
         if self.zero_cost_payload_field_has_unique_user_exception(
             caught_name,
@@ -109,7 +109,7 @@ class ExceptionCatchBindingAnalyzer:
         caught_name: str | None = None,
         thrown_names: set[str] | None = None,
     ) -> ExceptBindingUseKind:
-        """分类 catch binding 对 record view 与 payload 的使用方式。"""
+        """Classify how a catch binding uses the record view and payload."""
 
         payload_field_allowed = self.payload_field_allowed_for_catch_binding(
             caught_name,
@@ -130,7 +130,7 @@ class ExceptionCatchBindingAnalyzer:
         body: list[HirStatement],
         thrown_names: set[str] | None = None,
     ) -> bool:
-        """判断 catch binding 是否必须使用动态 payload 路径。"""
+        """Determine whether a catch binding must use the dynamic payload path."""
 
         if not as_name:
             return False
@@ -149,7 +149,7 @@ class ExceptionCatchBindingAnalyzer:
         return self.thrown_names_may_include_user_payload(caught_name, thrown_names)
 
     def caught_name_can_match_user_exception(self, caught_name: str | None) -> bool:
-        """判断捕获类型是否可能匹配用户异常。"""
+        """Determine whether a caught type may match a user exception."""
 
         if caught_name is None:
             return True
@@ -165,7 +165,7 @@ class ExceptionCatchBindingAnalyzer:
         caught_name: str | None,
         thrown_names: set[str] | None,
     ) -> bool:
-        """判断异常名称集合是否包含未知用户 payload。"""
+        """Determine whether an exception name set contains an unknown user payload."""
 
         return (
             thrown_names is None or "BaseException" in thrown_names
@@ -176,7 +176,7 @@ class ExceptionCatchBindingAnalyzer:
         caught_name: str | None,
         thrown_names: set[str] | None,
     ) -> bool:
-        """判断异常名称集合是否可能包含用户 payload。"""
+        """Determine whether an exception name set may contain a user payload."""
 
         if self.thrown_names_have_unknown_user_payload(caught_name, thrown_names):
             return True
@@ -190,13 +190,13 @@ class ExceptionCatchBindingAnalyzer:
 def _catch_binding_analyzer(
     host: ExceptionAnalysisHost,
 ) -> ExceptionCatchBindingAnalyzer:
-    """为一次 catch binding 查询建立显式协作对象图。"""
+    """Build an explicit collaborator object graph for a catch binding query."""
 
     return ExceptionCatchBindingAnalyzer(host)
 
 
 class ExceptionCatchBindingAnalysisMixin:
-    """向 MIR exception facade 暴露兼容的 catch binding 查询入口。"""
+    """Expose a compatible catch binding query entry point to the MIR exception facade."""
 
     def _except_binding_use_kind(
         self: ExceptionAnalysisHost,
@@ -205,7 +205,7 @@ class ExceptionCatchBindingAnalysisMixin:
         caught_name: str | None = None,
         thrown_names: set[str] | None = None,
     ) -> ExceptBindingUseKind:
-        """分类 catch binding 的 record 与 payload 使用。"""
+        """Classify record and payload usage for a catch binding."""
 
         return _catch_binding_analyzer(self).binding_use_kind(
             name,
@@ -218,7 +218,7 @@ class ExceptionCatchBindingAnalysisMixin:
         self: ExceptionAnalysisHost,
         statement: HirStatement,
     ) -> tuple[str | None, str | None]:
-        """提取 record identity alias 声明中的名称对。"""
+        """Extract name pairs from a record identity alias declaration."""
 
         return _catch_binding_analyzer(self).flow.except_binding_alias_pair(statement)
 
@@ -230,7 +230,7 @@ class ExceptionCatchBindingAnalysisMixin:
         payload_field_allowed: bool = False,
         direct_alias_payload_field_allowed: bool = False,
     ) -> tuple[set[str], set[str]]:
-        """计算 record view 的有效与无效 alias 集合。"""
+        """Compute the valid and invalid alias sets for a record view."""
 
         return _catch_binding_analyzer(
             self
@@ -247,7 +247,7 @@ class ExceptionCatchBindingAnalysisMixin:
         parameter: HirParam,
         visiting: set[tuple[int, str]] | None = None,
     ) -> ExceptBindingUseKind:
-        """分类函数参数中的 exception record 使用。"""
+        """Classify exception record usage in function arguments."""
 
         return _catch_binding_analyzer(self).flow.exception_record_param_use_kind(
             function,
@@ -261,7 +261,7 @@ class ExceptionCatchBindingAnalysisMixin:
         expression: HirExpression,
         visiting: set[tuple[int, str]] | None = None,
     ) -> ExceptBindingUseKind:
-        """分类调用表达式对 exception record view 的使用。"""
+        """Classify exception record view usage in a call expression."""
 
         return _catch_binding_analyzer(
             self
@@ -276,7 +276,7 @@ class ExceptionCatchBindingAnalysisMixin:
         expression: HirExpression | None,
         record_names: set[str],
     ) -> bool:
-        """判断表达式是否为只含 record view 的容器 literal。"""
+        """Determine whether an expression is a container literal containing only record views."""
 
         return _catch_binding_analyzer(
             self
@@ -291,7 +291,7 @@ class ExceptionCatchBindingAnalysisMixin:
         record_names: set[str],
         container_names: set[str] | None = None,
     ) -> bool:
-        """判断表达式是否保持 exception record view 身份。"""
+        """Determine whether an expression preserves exception record view identity."""
 
         return _catch_binding_analyzer(self).flow.expr_is_exception_record_view_expr(
             expression,
@@ -305,7 +305,7 @@ class ExceptionCatchBindingAnalysisMixin:
         parameter_name: str,
         visiting: set[tuple[int, str]] | None = None,
     ) -> bool:
-        """判断函数是否保持参数的 exception record identity 返回。"""
+        """Determine whether a function returns an argument while preserving its exception record identity."""
 
         return _catch_binding_analyzer(
             self
@@ -319,7 +319,7 @@ class ExceptionCatchBindingAnalysisMixin:
         self: ExceptionAnalysisHost,
         value_type: HirType | None,
     ) -> bool:
-        """判断类型是否为权威 ExceptionRecord 类型。"""
+        """Determine whether a type is the canonical ExceptionRecord type."""
 
         return _catch_binding_analyzer(self).queries.is_exception_record_type(
             value_type
@@ -331,7 +331,7 @@ class ExceptionCatchBindingAnalysisMixin:
         record_names: set[str],
         container_names: set[str] | None = None,
     ) -> bool:
-        """判断语句是否重新抛出当前 exception record view。"""
+        """Determine whether a statement rethrows the current exception record view."""
 
         return _catch_binding_analyzer(self).flow.stmt_is_exception_record_view_reraise(
             statement,
@@ -344,7 +344,7 @@ class ExceptionCatchBindingAnalysisMixin:
         statement: HirStatement,
         name: str,
     ) -> bool:
-        """判断语句是否重定义指定 record 名称。"""
+        """Determine whether a statement redefines the specified record name."""
 
         return _catch_binding_analyzer(self).flow.stmt_redefines_name(statement, name)
 
@@ -353,7 +353,7 @@ class ExceptionCatchBindingAnalysisMixin:
         caught_name: str | None,
         thrown_names: set[str] | None,
     ) -> bool:
-        """判断异常名称集合是否可能包含用户 payload。"""
+        """Determine whether an exception name set may contain a user payload."""
 
         return _catch_binding_analyzer(self).thrown_names_may_include_user_payload(
             caught_name,
@@ -367,7 +367,7 @@ class ExceptionCatchBindingAnalysisMixin:
         body: list[HirStatement],
         thrown_names: set[str] | None = None,
     ) -> bool:
-        """判断 catch binding 是否必须进入动态 payload 路径。"""
+        """Determine whether a catch binding must take the dynamic payload path."""
 
         return _catch_binding_analyzer(self).binding_needs_dynamic_payload(
             caught_name,
@@ -383,7 +383,7 @@ class ExceptionCatchBindingAnalysisMixin:
         body: list[HirStatement],
         thrown_names: set[str] | None,
     ) -> bool:
-        """判断 catch binding 是否可沿 zero-cost 路径读取 payload。"""
+        """Determine whether a catch binding can read the payload along the zero-cost path."""
 
         return _catch_binding_analyzer(self).payload_field_allowed_for_catch_binding(
             caught_name,

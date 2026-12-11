@@ -1,4 +1,4 @@
-"""实现 callable 类型的 HIR 特化与 union 分派准备。"""
+"""Implement HIR specialization and union dispatch preparation for callable types."""
 
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ __all__: list[str] = ["CallableSpecializationTypeCheckMixin"]
 
 
 class CallableSpecializationTypeCheckMixin(TypeCheckMixinBase):
-    """准备 callable 类型所需的函数特化与 union 分派。"""
+    """Prepare function specializations and union dispatch required for callable types."""
 
     @override
     def _prepare_callable_union_dispatch(

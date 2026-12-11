@@ -1,4 +1,4 @@
-"""函数 zero-cost EH 资格判断。"""
+"""Function zero-cost EH eligibility determination."""
 
 from __future__ import annotations
 
@@ -44,7 +44,7 @@ from cyc.mir.ir import MirFunction
 
 
 class FunctionZeroCostEligibilityMixin:
-    """封装 declaration_lowering 相关的 MIR lowering 行为。"""
+    """Encapsulate MIR lowering behavior for declaration_lowering."""
 
     def _annotate_exception_abi_fallback_reason(
         self: FunctionLoweringHost, mf: MirFunction, func: HirFunction
@@ -283,7 +283,7 @@ class FunctionZeroCostEligibilityMixin:
         support_stack = self._zero_cost_support_stack
         class_key = id(cls)
         if class_key in support_stack:
-            # 递归字段（如 list[Node] / dict[str, TrieNode]）已在当前分析栈上验证中。
+            # Recursive fields (e.g., list[Node] / dict[str, TrieNode]) are already being verified on the current analysis stack.
             return True
         support_stack.add(class_key)
         try:

@@ -1,4 +1,4 @@
-"""为 MIR 动态 cleanup stack 与堆临时对象指令生成 LLVM IR。"""
+"""Generate LLVM IR for MIR dynamic cleanup stack and heap temporary instructions."""
 
 from __future__ import annotations
 
@@ -26,13 +26,13 @@ __all__: list[str] = ["DynamicCleanupCodegenMixin"]
 
 
 class DynamicCleanupCodegenMixin:
-    """生成动态 cleanup stack 的初始化、mark、push、deactivate 与堆临时对象管理 IR。"""
+    """Emit IR for dynamic cleanup stack initialization, mark, push, deactivate, and heap temporary management."""
 
     def _emit_cleanup_stack_init(
         self: ContainerCleanupHost,
         instr: MirInstr,
     ) -> None:
-        """在函数入口栈上分配并初始化 ``cy_cleanup_stack`` 缓冲。"""
+        """Allocate and initialize the ``cy_cleanup_stack`` buffer on the function entry stack."""
 
         if instr.dest is None:
             raise TypeError("CLEANUP_STACK_INIT requires destination variable")
@@ -47,7 +47,7 @@ class DynamicCleanupCodegenMixin:
         self: ContainerCleanupHost,
         instr: MirInstr,
     ) -> None:
-        """读取当前 ``cy_cleanup_stack`` 水位并绑定到目标变量。"""
+        """Read the current ``cy_cleanup_stack`` watermark and bind it to the target variable."""
 
         if instr.dest is None or instr.lhs is None:
             raise TypeError("CLEANUP_STACK_MARK requires stack operand and destination")
@@ -65,7 +65,7 @@ class DynamicCleanupCodegenMixin:
         self: ContainerCleanupHost,
         payload: DynamicCleanupPushPayload,
     ) -> ContainerIRFunctionLike | None:
-        """为动态栈上的 iterator 或 dict_view 槽生成缓存的 ``void(i8*)`` 释放包装器。"""
+        """Generate a cached ``void(i8*)`` release wrapper for an iterator or dict_view slot on the dynamic stack."""
 
         if payload.hir_type is None:
             return None
@@ -114,7 +114,7 @@ class DynamicCleanupCodegenMixin:
         self: ContainerCleanupHost,
         payload: DynamicCleanupPushPayload,
     ) -> tuple[ContainerIRFunctionLike | None, ContainerIRFunctionLike | None]:
-        """解析动态注册项的唯一非终止析构函数，并按 runtime ABI 复制为双参数对。"""
+        """Resolve the single non-terminating destructor for a dynamic registration and duplicate it as a two-argument pair per the runtime ABI."""
 
         if payload.kind == "type_object_owned_result":
             dtor = self._get_global("cy_type_object_owned_result_destroy")
@@ -163,7 +163,7 @@ class DynamicCleanupCodegenMixin:
         self: ContainerCleanupHost,
         instr: MirInstr,
     ) -> None:
-        """将一个运行期 owner 注册到 ``cy_cleanup_stack`` 并返回其 slot ID。"""
+        """Register a runtime owner onto ``cy_cleanup_stack`` and return its slot ID."""
 
         if instr.lhs is None or instr.rhs is None:
             raise TypeError("CLEANUP_STACK_PUSH requires stack and push payload")
@@ -205,7 +205,7 @@ class DynamicCleanupCodegenMixin:
         self: ContainerCleanupHost,
         instr: MirInstr,
     ) -> None:
-        """撤销动态 cleanup 槽的所有权并将保存该槽 ID 的栈变量置为 -1。"""
+        """Revoke ownership of a dynamic cleanup slot and reset the stack variable holding its slot ID to -1."""
 
         if instr.lhs is None or instr.rhs is None:
             raise TypeError("CLEANUP_STACK_DEACTIVATE requires stack and slot_id ptr")
@@ -224,7 +224,7 @@ class DynamicCleanupCodegenMixin:
         self: ContainerCleanupHost,
         instr: MirInstr,
     ) -> None:
-        """为循环/短路临时对象在堆上分配稳定地址的原始存储。"""
+        """Allocate raw heap storage with a stable address for loop or short-circuit temporaries."""
 
         if instr.dest is None or instr.rhs is None:
             raise TypeError("HEAP_ALLOC_TEMP requires destination and HIR type")
@@ -245,7 +245,7 @@ class DynamicCleanupCodegenMixin:
         self: ContainerCleanupHost,
         instr: MirInstr,
     ) -> None:
-        """在堆临时对象构造失败回滚路径上释放尚未构造完成的原始内存。"""
+        """Free partially constructed raw memory on the heap-temporary construction failure rollback path."""
 
         if instr.lhs is None:
             raise TypeError("HEAP_DEALLOC_TEMP requires pointer operand")

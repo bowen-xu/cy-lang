@@ -1,4 +1,4 @@
-"""Build backend 的稳定 capability report 模型。"""
+"""Stable capability report model for the build backend."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ __all__: list[str] = ["CyBuildLinkCapabilityReport"]
 
 @dataclass(frozen=True)
 class CyBuildLinkCapabilityReport:
-    """描述 native build/link backend 的能力、缺失项和诊断信息。"""
+    """Describe capabilities, missing items, and diagnostics for a native build/link backend."""
 
     available: bool
     backend: str

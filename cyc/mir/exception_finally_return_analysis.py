@@ -1,4 +1,4 @@
-"""Exception lowering 的 finally_fast_path 职责分片 5。"""
+"""Responsibility slice 5 of finally_fast_path for exception lowering."""
 
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ from cyc.mir.exception_contract import TryCallableContext
 
 
 class ExceptionFinallyReturnAnalysisMixin:
-    """封装 finally_fast_path 相关的 zero-cost EH 行为。"""
+    """Encapsulate zero-cost EH behavior for finally_fast_path."""
 
     def _try_finally_return_nested_branches(
         self: ExceptionFinallyHost,
@@ -36,7 +36,7 @@ class ExceptionFinallyReturnAnalysisMixin:
         context: TryCallableContext,
         saw_return: bool,
     ) -> tuple[bool, bool]:
-        """递归扫描 if/match 分支并合并 return 事实。"""
+        """Recursively scan if/match branches and merge return facts."""
         branch_bodies = (
             [nested.then_body, *(body for _, body in nested.elif_clauses)]
             if isinstance(nested, HirIf)
@@ -65,7 +65,7 @@ class ExceptionFinallyReturnAnalysisMixin:
         context: TryCallableContext,
         saw_return: bool,
     ) -> tuple[bool, bool]:
-        """验证 finally-return 扫描中的 for-loop 调用与 body。"""
+        """Validate for-loop calls and body during finally-return scanning."""
         if self._statement_dynamic_call_effect_summary(
             loop,
             current_func=current_func,
@@ -274,7 +274,7 @@ class ExceptionFinallyReturnAnalysisMixin:
         stmt: HirFor,
         context: TryCallableContext,
     ) -> None:
-        """将 finally-return 扫描所需的 for target 证明加入循环体路径。"""
+        """Add for-target proofs required by finally-return scanning into the loop-body path."""
 
         names = context.clean_callable_names
         names.update(

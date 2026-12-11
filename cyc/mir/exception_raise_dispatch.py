@@ -1,4 +1,4 @@
-"""调度 raise lowering，并维护异常控制流状态。"""
+"""Dispatch raise lowering and maintain exception control-flow state."""
 
 from __future__ import annotations
 
@@ -33,7 +33,7 @@ from cyc.mir.ir import (
 
 
 class ExceptionRaiseDispatchMixin:
-    """按权威异常 metadata 选择 raise lowering 路径。"""
+    """Select the raise lowering path from authoritative exception metadata."""
 
     _dynamic_cleanup_stack: MirVar | None = None
 
@@ -177,7 +177,7 @@ class ExceptionRaiseDispatchMixin:
     def _is_function_exit_unwind_label(
         self: ExceptionLoweringHost, unwind_label: str | None
     ) -> bool:
-        """判断 unwind 目标是否代表异常即将离开当前函数（含 main_uncaught）。"""
+        """Determine whether an unwind target represents an exception leaving the current function (including main_uncaught)."""
 
         if unwind_label is None:
             return True
@@ -313,7 +313,7 @@ class ExceptionRaiseDispatchMixin:
     def _zero_cost_cleanup_target(
         self: ExceptionLoweringHost, current_index: int, fallback: int
     ) -> tuple[str | None, int]:
-        """按正在析构的值选择仍然包围该值的异常区域。"""
+        """Select the exception region that still encloses the value currently being destroyed."""
 
         catch_label = self._active_zero_cost_catch_cleanup_label()
         if catch_label is not None:
@@ -336,7 +336,7 @@ class ExceptionRaiseDispatchMixin:
     def _active_zero_cost_cleanup_start(
         self: ExceptionLoweringHost, fallback: int
     ) -> int:
-        """返回异常传播至当前接收区域前应清理的最早局部值。"""
+        """Return the earliest local value to clean up before the exception propagates to the current receiving region."""
 
         if self._active_zero_cost_catch_cleanup_label() is not None:
             region = self._zero_cost_catch_cleanup_stack[-1].region

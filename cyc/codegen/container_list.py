@@ -1,4 +1,4 @@
-"""组合 list runtime lowering 的公开 facade。"""
+"""Public facade composing list runtime lowering."""
 
 from __future__ import annotations
 
@@ -35,7 +35,7 @@ class ListContainerCodegenMixin(
     ListContainerCloneLoopMixin,
     _ListContainerHostBase,
 ):
-    """组合 list/array 指令、metadata、retain、copy 与循环生成。"""
+    """Compose list/array instructions, metadata, retain, copy, and loop emission."""
 
     _LIST_CONTAINER_OPS: ClassVar[set[Opcode]] = {
         Opcode.LIST_NEW,

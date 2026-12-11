@@ -1,4 +1,4 @@
-"""跨函数调用递归传播 exception payload type guard。"""
+"""Recursively propagate exception payload type guards across function calls."""
 
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ __all__: list[str] = ["ExceptionPayloadGuardCallAnalyzer"]
 
 
 class _PayloadGuardOwner(Protocol):
-    """声明调用递归回到主 guard analyzer 所需的最小能力。"""
+    """Declare the minimal capability required for call recursion back into the main guard analyzer."""
 
     def statements_payload_field_uses_are_type_guarded(
         self,
@@ -34,14 +34,14 @@ class _PayloadGuardOwner(Protocol):
         container_names: set[str],
         guarded_classes: set[str],
     ) -> tuple[bool, bool, bool]:
-        """扫描被调函数体中的 payload field 使用。"""
+        """Scan payload field uses in the callee body."""
 
         ...
 
 
 @dataclass(slots=True)
 class ExceptionPayloadGuardCallAnalyzer:
-    """封装 payload guard 在函数调用边界上的递归传播。"""
+    """Encapsulate recursive propagation of payload guards across function call boundaries."""
 
     host: ExceptionAnalysisHost
     queries: ExceptionRecordBaseQueries
@@ -50,12 +50,12 @@ class ExceptionPayloadGuardCallAnalyzer:
     owner: _PayloadGuardOwner | None = None
 
     def bind_owner(self, owner: _PayloadGuardOwner) -> None:
-        """绑定回主 guard analyzer，用于扫描被调函数体。"""
+        """Bind back to the main guard analyzer to scan callee bodies."""
 
         self.owner = owner
 
     def _owner(self) -> _PayloadGuardOwner:
-        """返回已绑定的主 guard analyzer。"""
+        """Return the bound main guard analyzer."""
 
         if self.owner is None:
             raise RuntimeError("payload guard call analyzer is not attached")
@@ -69,7 +69,7 @@ class ExceptionPayloadGuardCallAnalyzer:
         container_names: set[str] | None = None,
         visiting: set[tuple[int, str, tuple[str, ...]]] | None = None,
     ) -> bool:
-        """执行 exception payload guard 分析“expr_payload_field_uses_match_type_guard”。"""
+        """Run the exception payload guard analysis "expr_payload_field_uses_match_type_guard"."""
         if not isinstance(expr, HirExpression):
             return True
         if visiting is None:
@@ -121,7 +121,7 @@ class ExceptionPayloadGuardCallAnalyzer:
         container_names: set[str] | None,
         visiting: set[tuple[int, str, tuple[str, ...]]],
     ) -> bool:
-        """执行 exception payload guard 分析“exception_record_call_payload_uses_match_type_guard”。"""
+        """Run the exception payload guard analysis "exception_record_call_payload_uses_match_type_guard"."""
         if expr.kw_unpack_args or expr.runtime_kwarg_sources:
             return False
         targets = self.host._call_target_functions(expr)
@@ -148,7 +148,7 @@ class ExceptionPayloadGuardCallAnalyzer:
         container_names: set[str] | None,
         visiting: set[tuple[int, str, tuple[str, ...]]],
     ) -> bool:
-        """执行 exception payload guard 递归子步骤。"""
+        """Execute a recursive substep of exception payload guard analysis."""
         params = [
             param
             for param in resolved.params
@@ -213,7 +213,7 @@ class ExceptionPayloadGuardCallAnalyzer:
         guarded_classes: set[str],
         visiting: set[tuple[int, str, tuple[str, ...]]],
     ) -> bool:
-        """执行 exception payload guard 分析“exception_record_param_payload_uses_match_type_guard”。"""
+        """Run the exception payload guard analysis "exception_record_param_payload_uses_match_type_guard"."""
         if not self.queries.is_exception_record_type(
             param.type_annotation or param.resolved_type
         ):

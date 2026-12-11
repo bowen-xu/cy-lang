@@ -1,4 +1,4 @@
-"""协议运行时形参与默认方法映射。"""
+"""Protocol runtime parameter and default method mapping."""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ __all__: list[str] = ["ProtocolRuntimeDefaultMixin"]
 
 
 class ProtocolRuntimeDefaultMixin(ProtocolInferenceMixinBase):
-    """构建协议运行时形参并解析默认方法目标。"""
+    """Build protocol runtime parameters and resolve default method targets."""
 
     @override
     def _protocol_runtime_interface_param(

@@ -1,4 +1,4 @@
-"""组合 LLVM type mapping、layout 与 callable ABI codegen capability。"""
+"""Combine LLVM type mapping, layout, and callable ABI codegen capability."""
 
 from __future__ import annotations
 
@@ -38,4 +38,4 @@ class LLVMTypeCodegenMixin(
     LLVMIRFactoryMixin,
     LLVMValueCodegenMixin,
 ):
-    """组合 callable ABI、递归 metadata 与通用 LLVM 类型映射。"""
+    """Combine callable ABI, recursive metadata, and general LLVM type mapping."""

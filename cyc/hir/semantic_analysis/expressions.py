@@ -85,12 +85,12 @@ class ExpressionInferenceMixin(_ExpressionInferenceHostBase):
 
     @override
     def _infer_expr(self, expr: HirExpression) -> None:
-        # resolved_type 是跨 flow 分支复用的类型缓存，不能绕过当前路径的
-        # definite-assignment 检查；同一个 NameRef 可能已在另一条路径推导过。
+        # resolved_type is a type cache reused across flow branches and must not bypass
+        # the current path's definite-assignment check; a NameRef may be inferred on another path.
         self._check_name_ref_definite_assignment(expr)
         narrowed_type = self._match_narrowed_expr_type(expr)
         if narrowed_type is not None:
-            # 对成员/下标写入后的收窄只覆盖结果类型；MIR 仍需完整的地址链类型。
+            # Post-write narrowing on member/subscript writes only overrides result type; MIR still needs the full address-chain type.
             if isinstance(expr, HirAttr):
                 self._infer_expr(expr.obj)
             elif isinstance(expr, HirSubscript):
@@ -177,7 +177,7 @@ class ExpressionInferenceMixin(_ExpressionInferenceHostBase):
     def _infer_reflection_expr(
         self, expr: HirIsinstance | HirTypeExpr | HirHasattr
     ) -> None:
-        """推导 isinstance/type/hasattr 的反射语义和结果类型。"""
+        """Infer reflection semantics and result types for isinstance/type/hasattr."""
 
         subject = expr.expr if isinstance(expr, (HirIsinstance, HirTypeExpr)) else expr.obj
         self._infer_expr(subject)
@@ -200,7 +200,7 @@ class ExpressionInferenceMixin(_ExpressionInferenceHostBase):
         expr.resolved_type = result_type
 
     def _infer_name_ref_expr(self, expr: HirNameRef) -> None:
-        """推导 name reference 的变量、函数、类型对象和 builtin 语义。"""
+        """Infer variable, function, type-object, and builtin semantics for a name reference."""
 
         generic_type_object = expr.generic_type_object_type
         if generic_type_object is not None:
@@ -374,7 +374,7 @@ class ExpressionInferenceMixin(_ExpressionInferenceHostBase):
     def _pointer_binop_type(
         self, expr: HirBinOp, left_type: HirType, right_type: HirType
     ) -> HirType | None:
-        """解析 ref/cref/vref 二元运算并隔离指针错误边界。"""
+        """Resolve ref/cref/vref binary operations and isolate pointer error boundaries."""
 
         if isinstance(left_type, HirRefType) or isinstance(right_type, HirRefType):
             if (

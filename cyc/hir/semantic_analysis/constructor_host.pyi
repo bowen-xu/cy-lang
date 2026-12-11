@@ -1,4 +1,4 @@
-"""声明 constructor inference fragment 消费的静态宿主能力。"""
+"""Declare static host capabilities consumed by the constructor inference fragment."""
 
 from typing import override
 
@@ -22,7 +22,7 @@ __all__: list[str] = ["ConstructorInferenceHost"]
 
 
 class ConstructorInferenceHost(TypeCheckMixinBase):
-    """汇总 constructor inference 对完整 TypeInferrer 的窄能力需求。"""
+    """Aggregate narrow capability requirements of constructor inference on the full TypeInferrer."""
 
     _type_error_cls: type[Exception]
 

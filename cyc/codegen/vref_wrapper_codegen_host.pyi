@@ -1,4 +1,4 @@
-"""声明 vref wrapper codegen 职责模块消费的静态宿主能力。"""
+"""Declare static host capabilities consumed by the vref wrapper codegen responsibility module."""
 
 from collections.abc import Iterable, Sequence
 from typing import Protocol
@@ -24,7 +24,7 @@ from cyc.mir.module_abi import MirCallableAbiMetadata
 __all__: list[str] = ["VrefWrapperCodegenHost"]
 
 class VrefWrapperCodegenHost(Protocol):
-    """声明 vref wrapper fragments 从 composite codegen 消费的能力。"""
+    """Declare capabilities consumed by vref wrapper fragments from composite codegen."""
 
     _builder: object
     _callable_abi_metadata: MirCallableAbiMetadata

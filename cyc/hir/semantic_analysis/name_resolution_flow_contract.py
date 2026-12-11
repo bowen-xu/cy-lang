@@ -1,4 +1,4 @@
-"""名称解析控制流职责共享的宿主能力契约。"""
+"""Shared host capability contract for name-resolution control-flow responsibilities."""
 
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ __all__: list[str] = ["FlowNameResolutionContext"]
 
 
 class FlowNameResolutionContext(Protocol):
-    """声明控制流名称解析职责从组合宿主消费的能力。"""
+    """Declare capabilities consumed from the composed host by control-flow name-resolution responsibilities."""
 
     @property
     def _classes(self) -> dict[str, HirClass]: ...

@@ -1,4 +1,4 @@
-"""汇总 MIR exception lowering 消费的结构化 effect。"""
+"""Aggregate structured effects consumed by MIR exception lowering."""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ __all__: list[str] = ["ExceptionEffectSummaryMixin"]
 
 
 def _is_destructor_method(function: HirFunction) -> bool:
-    """报告 HIR 函数是否为类的 ``__del__`` 析构方法。"""
+    """Report whether an HIR function is a class ``__del__`` destructor."""
 
     name = (
         function.symbol_identity.source_name
@@ -39,7 +39,7 @@ def _is_destructor_method(function: HirFunction) -> bool:
 
 
 class ExceptionEffectSummaryMixin:
-    """将 unwind oracles 收敛为 MIR exception lowering 的结构化摘要。"""
+    """Converge unwind oracles into a structured summary for MIR exception lowering."""
 
     def _function_exception_effect_summary(
         self: ExceptionAnalysisHost,
@@ -47,7 +47,7 @@ class ExceptionEffectSummaryMixin:
         visiting: set[int] | None = None,
     ) -> ExceptionEffectSummary:
         if _is_destructor_method(function):
-            # Python 风格 __del__ 在自身边界捕获并报告未捕获异常，对外严格不传播异常。
+            # Python-style __del__ catches and reports uncaught exceptions at its boundary and never propagates them.
             return ExceptionEffectSummary.no_effect()
         active: set[int] = set() if visiting is None else visiting
         is_root_query = not active

@@ -69,9 +69,9 @@ class MatchLoweringMixin(
                 if index + 1 < len(dispatch_blocks)
                 else unmatched_block.label
             )
-            # 组合根按 match case 生命周期切换当前 block。
+            # Composition root switches the current block along the match case lifecycle.
             current_block = dispatch_blocks[index]
-            # 当前 block 是组合根的流程状态。
+            # The current block is flow state owned by the composition root.
             self._current_block = current_block  # pyright: ignore[reportUnannotatedClassAttribute]
             statically_unreachable = self._match_case_is_statically_unreachable(
                 subject_type, case
@@ -138,7 +138,7 @@ class MatchLoweringMixin(
         subject_slot: MirVar,
         subject_type: HirType,
     ) -> None:
-        """绑定一个 match case 的局部状态、lower body 并恢复所有入口状态。"""
+        """Bind local state for a match case, lower its body, and restore all entry state."""
 
         self._enter_scope()
         old_binding = self._var_map.get(case.bind_name) if case.bind_name else None

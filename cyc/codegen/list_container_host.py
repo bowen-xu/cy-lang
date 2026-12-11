@@ -1,4 +1,4 @@
-"""提供 list container fragments 的运行时空宿主。"""
+"""Provide an empty runtime host for list container fragments."""
 
 from __future__ import annotations
 
@@ -6,4 +6,4 @@ __all__: list[str] = ["ListContainerHost"]
 
 
 class ListContainerHost:
-    """承载静态 capability；运行时不声明方法以免遮蔽 composite MRO。"""
+    """Carry static capabilities; declare no methods at runtime to avoid shadowing the composite MRO."""

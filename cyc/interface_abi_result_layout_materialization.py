@@ -1,4 +1,4 @@
-"""物化 type-object result layout 并报告 UR-004 受控跳过项。"""
+"""Materialize type-object result layouts and report controlled UR-004 skips."""
 
 from __future__ import annotations
 
@@ -57,20 +57,21 @@ def materialize_linked_type_object_result_layout_index(
     linkable_collection: InterfaceAbiManifestCollection,
     dependency_drop_exports: dict[tuple[int, str], tuple[str, ...]] | None = None,
 ) -> str:
-    """把依赖模块的 result layout 合并到主模块 lookup index。
+    """Merge dependency module result layouts into the main module lookup index.
 
-    owned-erased type-object constructor 通过主程序的 result layout index 查询
-    descriptor。依赖模块中的 descriptor 对其原模块是 internal，因此这里用稳定
-    符号克隆 ABI metadata，使最终程序只有一个覆盖所有 actual type 的索引。
+    The owned-erased type-object constructor looks up descriptors through the
+    main program's result layout index. Because descriptors in dependency
+    modules are internal to their source modules, ABI metadata is cloned under
+    stable symbols so the final program has one index covering all actual types.
 
     Args:
-        main_ir: 待改写的主模块 LLVM IR。
-        main_collection: 主模块已有的 interface ABI 视图。
-        linkable_collection: 将参与最终链接的模块 interface ABI 视图。
-        dependency_drop_exports: 按 actual type 和原始符号索引的 provider 符号。
+        main_ir: Main module LLVM IR to rewrite.
+        main_collection: Existing interface ABI view of the main module.
+        linkable_collection: Interface ABI view of modules participating in final linking.
+        dependency_drop_exports: Provider symbols indexed by actual type and original symbol.
 
     Returns:
-        已扩展 result layout lookup index 的 LLVM IR。
+        LLVM IR with an extended result layout lookup index.
     """
 
     main_by_actual = {
@@ -170,17 +171,18 @@ def skipped_linked_type_object_constructor_entries(
     main_collection: InterfaceAbiManifestCollection,
     linkable_collection: InterfaceAbiManifestCollection,
 ) -> tuple[SkippedTypeObjectConstructorEntry, ...]:
-    """返回因 UR-004 而不能装入主 result layout 的 constructor entry。
+    """Return constructor entries that cannot fit into the main result layout due to UR-004.
 
-    这些 entry 是有效 ABI 摘要，但当前程序无法物化：`type[Interface]()` 返回
-    按值 `variant[...]`，其 storage 在主模块编译时已固定。
+    These entries are valid ABI summaries, but cannot be materialized in the
+    current program: `type[Interface]()` returns a by-value `variant[...]`
+    whose storage is fixed when the main module is compiled.
 
     Args:
-        main_collection: 主模块已有的 interface ABI 视图。
-        linkable_collection: 包含待判断 constructor entry 的链接视图。
+        main_collection: Existing interface ABI view of the main module.
+        linkable_collection: Linkable view containing constructor entries to evaluate.
 
     Returns:
-        按 target 和 actual type 排序的受控跳过记录。
+        Controlled skip records sorted by target and actual type.
     """
 
     main_result_indices = _constructor_result_indices_by_target(main_collection)

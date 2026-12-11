@@ -1,4 +1,4 @@
-"""定义 list container lowering 的 metadata 与 IR layout 契约。"""
+"""Define metadata and IR layout contracts for list container lowering."""
 
 from __future__ import annotations
 
@@ -47,7 +47,7 @@ _NestedCallableAbis = tuple[tuple[str | None, ...] | None, ...]
 
 
 class ListContainerMetadata(TypedDict, total=False):
-    """描述 list MIR 指令携带的固定 payload 与 callable ABI 字段。"""
+    """Describe fixed payload and callable ABI fields carried by list MIR instructions."""
 
     type: HirType
     elem_type: HirType
@@ -87,7 +87,7 @@ class ListContainerMetadata(TypedDict, total=False):
 
 
 class ListContainerElementTypeMetadata(TypedDict):
-    """描述 list element LLVM layout 的完整 keyword 参数。"""
+    """Describe the full keyword arguments for list element LLVM layout."""
 
     callable_storage_abi: CallableStorageAbi | None
     clean_callable: bool
@@ -97,14 +97,14 @@ class ListContainerElementTypeMetadata(TypedDict):
 
 
 class _ArrayLLVMTypeLike(Protocol):
-    """声明 backend array type 的元素类型接口。"""
+    """Declare the element type interface for a backend array type."""
 
     element: object
 
 
 @dataclass(frozen=True, slots=True)
 class ListElementCallableProjection:
-    """保存 list element 固定深度 callable ABI 投影。"""
+    """Store the fixed-depth callable ABI projection for a list element."""
 
     elem_callable_abi: str | None = None
     elem_list_elem_callable_abi: str | None = None
@@ -123,7 +123,7 @@ class ListElementCallableProjection:
 def projected_list_container_metadata(
     metadata: ListContainerMetadata,
 ) -> ListContainerMetadata:
-    """以 recursive callable ABI 补齐 list 固定字段投影。"""
+    """Augment fixed list field projection with the recursive callable ABI."""
 
     abi = metadata.get("callable_storage_abi")
     if abi is None:
@@ -136,7 +136,7 @@ def projected_list_container_metadata(
 
 
 def list_container_instruction_metadata(instr: MirInstr) -> ListContainerMetadata:
-    """解析 MIR instruction 的 list payload 并应用 recursive ABI 投影。"""
+    """Parse the list payload of a MIR instruction and apply recursive ABI projection."""
 
     raw = instr.rhs.value if instr.rhs is not None else None
     if not isinstance(raw, dict):
@@ -146,7 +146,7 @@ def list_container_instruction_metadata(instr: MirInstr) -> ListContainerMetadat
 
 
 def mir_var_operand_value(operand: MirOperand | None) -> MirVar | None:
-    """返回 ``var`` operand 携带的 MIR variable。"""
+    """Return the MIR variable carried by the ``var`` operand."""
 
     if operand is None or operand.kind != "var":
         return None
@@ -157,7 +157,7 @@ def mir_var_operand_value(operand: MirOperand | None) -> MirVar | None:
 
 
 def required_destination(instr: MirInstr) -> MirVar:
-    """返回 list instruction 必需的目标 MIR variable。"""
+    """Return the required destination MIR variable for a list instruction."""
 
     if instr.dest is None:
         raise TypeError(f"{instr.opcode.name} requires a destination")
@@ -165,7 +165,7 @@ def required_destination(instr: MirInstr) -> MirVar:
 
 
 def required_lhs(instr: MirInstr) -> MirOperand:
-    """返回 list instruction 必需的左操作数。"""
+    """Return the required left operand for a list instruction."""
 
     if instr.lhs is None:
         raise TypeError(f"{instr.opcode.name} requires a left operand")
@@ -173,7 +173,7 @@ def required_lhs(instr: MirInstr) -> MirOperand:
 
 
 def required_element_type(metadata: ListContainerMetadata) -> HirType:
-    """返回 list payload 必需的元素 HIR 类型。"""
+    """Return the required element HIR type from the list payload."""
 
     elem_type = metadata.get("elem_type")
     if elem_type is None:
@@ -182,7 +182,7 @@ def required_element_type(metadata: ListContainerMetadata) -> HirType:
 
 
 def resolved_array_size(array_type: HirArrayType) -> int:
-    """返回 codegen 阶段已经解析的 array 长度。"""
+    """Return the array length already resolved during codegen."""
 
     size = array_type.size
     if isinstance(size, int):
@@ -193,7 +193,7 @@ def resolved_array_size(array_type: HirArrayType) -> int:
 
 
 def array_element_llvm_type(array_type: object) -> object:
-    """返回 provider array type 的元素 LLVM 类型。"""
+    """Return the element LLVM type of a provider array type."""
 
     return cast(_ArrayLLVMTypeLike, array_type).element
 
@@ -202,7 +202,7 @@ def projected_list_element_metadata(
     storage_abi: CallableStorageAbi | None,
     source_var: MirVar | None,
 ) -> ListElementCallableProjection:
-    """合并 recursive ABI 投影与 MIR value 的 list element metadata。"""
+    """Merge the recursive ABI projection with the list element metadata of a MIR value."""
 
     projected_abi = CallableStorageAbi.list(storage_abi) if storage_abi is not None else None
     projected = cast(
@@ -268,7 +268,7 @@ def projected_list_element_metadata(
 def list_element_storage_abi(
     storage_abi: CallableStorageAbi | None,
 ) -> CallableStorageAbi | None:
-    """返回 list storage 的元素 callable ABI。"""
+    """Return the element callable ABI of list storage."""
 
     return storage_abi.child("list") if storage_abi is not None else None
 
@@ -276,7 +276,7 @@ def list_element_storage_abi(
 def dict_value_storage_abi(
     storage_abi: CallableStorageAbi | None,
 ) -> CallableStorageAbi | None:
-    """返回 dict storage 的 value callable ABI。"""
+    """Return the value callable ABI of dict storage."""
 
     return storage_abi.child("dict_value") if storage_abi is not None else None
 
@@ -285,7 +285,7 @@ def array_element_storage_abi(
     array_type: HirArrayType,
     storage_abi: CallableStorageAbi | None,
 ) -> CallableStorageAbi | None:
-    """返回 array storage 的元素 callable ABI。"""
+    """Return the element callable ABI of array storage."""
 
     resolved_abi = storage_abi or clean_callable_storage_abi_for_type(array_type)
     return resolved_abi.child("array") if resolved_abi is not None else None
@@ -295,7 +295,7 @@ def bind_list_variable_metadata(
     var: MirVar,
     metadata: ListContainerMetadata,
 ) -> None:
-    """把 list-level recursive callable metadata 绑定到 MIR variable。"""
+    """Bind list-level recursive callable metadata to a MIR variable."""
 
     projected = projected_list_container_metadata(metadata)
     var.callable_storage_abi = projected.get("callable_storage_abi")
@@ -333,7 +333,7 @@ def bind_list_element_variable_metadata(
     var: MirVar,
     metadata: ListContainerMetadata,
 ) -> None:
-    """把 list element recursive callable metadata 绑定到 MIR variable。"""
+    """Bind list element recursive callable metadata to a MIR variable."""
 
     projected = projected_list_container_metadata(metadata)
     element_abi = list_element_storage_abi(projected.get("callable_storage_abi"))

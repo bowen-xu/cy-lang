@@ -1,4 +1,4 @@
-"""函数 zero-cost 语句分析。"""
+"""Function zero-cost statement analysis."""
 
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ from cyc.mir.function_host import FunctionLoweringHost
 
 @dataclass(slots=True)
 class FunctionZeroCostStatementOrchestrator:
-    """拥有函数语句级 zero-cost context 推进与证明。"""
+    """Own function statement-level zero-cost context propagation and proving."""
 
     host: FunctionLoweringHost
 
@@ -32,7 +32,7 @@ class FunctionZeroCostStatementOrchestrator:
         case: HirMatchCase,
         clean_context: dict[str, set[str]],
     ) -> None:
-        """根据 match binding 更新 clean callable context。"""
+        """Update the clean callable context based on match binding."""
 
         host = self.host
         bind_name = (case).bind_name
@@ -63,7 +63,7 @@ class FunctionZeroCostStatementOrchestrator:
         func: HirFunction,
         clean_context: dict[str, set[str]],
     ) -> bool:
-        """判断语句表达式是否满足 zero-cost fast path。"""
+        """Determine whether a statement expression satisfies the zero-cost fast path."""
 
         host = self.host
         if host._statement_dynamic_call_effect_summary(
@@ -118,7 +118,7 @@ class FunctionZeroCostStatementOrchestrator:
         stmt: HirFor,
         clean_context: dict[str, set[str]],
     ) -> None:
-        """根据 for-loop 目标传播 clean callable context。"""
+        """Propagate the clean callable context based on the for-loop target."""
 
         host = self.host
         clean_context["callable"].update(
@@ -243,7 +243,7 @@ class FunctionZeroCostStatementOrchestrator:
         func: HirFunction,
         clean_context: dict[str, set[str]],
     ) -> None:
-        """根据线性语句更新 clean callable context。"""
+        """Update the clean callable context based on linear statements."""
 
         host = self.host
         if isinstance(stmt, HirFor):
@@ -277,7 +277,7 @@ class FunctionZeroCostStatementOrchestrator:
 
 
 class FunctionZeroCostStatementMixin:
-    """兼容 façade，委托语句级 zero-cost 协作者。"""
+    """Compatibility facade delegating to the statement-level zero-cost collaborator."""
 
     def _update_zero_cost_support_context_from_match_case(
         self: FunctionLoweringHost,

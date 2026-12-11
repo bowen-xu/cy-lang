@@ -1,4 +1,4 @@
-"""生成 variant 共享的 tuple 复制与销毁 LLVM IR。"""
+"""Emit shared tuple copy and destruction LLVM IR for variants."""
 
 from __future__ import annotations
 
@@ -27,10 +27,10 @@ _NestedCallableAbis = tuple[tuple[str | None, ...] | None, ...]
 
 
 class VariantCodegenTupleLifecycleMixin:
-    """实现 variant cleanup 路径共享的 tuple 生命周期。"""
+    """Implement tuple lifecycle shared across variant cleanup paths."""
 
     def _emit_tuple_copy(self: VariantCodegenHost, instr: MirInstr) -> None:
-        """复制 tuple value 并传播 recursive callable metadata。"""
+        """Copy a tuple value and propagate recursive callable metadata."""
 
         destination = required_destination(instr)
         tuple_value = self._get_operand(required_lhs(instr))
@@ -59,7 +59,7 @@ class VariantCodegenTupleLifecycleMixin:
         bind_variant_tuple_metadata(destination, metadata)
 
     def _emit_tuple_destroy(self: VariantCodegenHost, instr: MirInstr) -> None:
-        """销毁可能以值或地址形式传入的 tuple。"""
+        """Destroy a tuple passed either by value or by address."""
 
         tuple_ptr = self._get_operand(required_lhs(instr))
         metadata = variant_instruction_metadata(instr)
@@ -108,7 +108,7 @@ class VariantCodegenTupleLifecycleMixin:
         tuple_elem_tuple_elem_callable_abis: _NestedCallableAbis | None = None,
         tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
     ) -> None:
-        """按逆序销毁 tuple 中需要 cleanup 的成员。"""
+        """Destroy tuple members requiring cleanup in reverse order."""
 
         for index, element_type in reversed(list(enumerate(tuple_type.elements))):
             element_metadata = tuple_child_cleanup_metadata(
@@ -141,7 +141,7 @@ class VariantCodegenTupleLifecycleMixin:
     def _tuple_member_needs_callable_cleanup(
         self: VariantCodegenHost, member_type: HirType
     ) -> bool:
-        """判断 tuple 成员是否递归包含 callable cleanup。"""
+        """Check whether a tuple member recursively contains callable cleanup."""
 
         if isinstance(member_type, HirFuncType):
             return True
@@ -155,6 +155,6 @@ class VariantCodegenTupleLifecycleMixin:
     def _tuple_member_needs_owned_cleanup(
         self: VariantCodegenHost, member_type: HirType
     ) -> bool:
-        """判断 tuple 成员是否拥有需要销毁的递归资源。"""
+        """Check whether a tuple member owns recursive resources requiring destruction."""
 
         return self._variant_member_type_needs_cleanup(member_type)

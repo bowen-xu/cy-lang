@@ -1,4 +1,4 @@
-"""Assignment lowering 的赋值编排与构造状态职责分片。"""
+"""Assignment orchestration and construction-state responsibility slice for assignment lowering."""
 
 from __future__ import annotations
 
@@ -54,56 +54,56 @@ __all__: list[str] = [
 
 @dataclass(slots=True)
 class AssignmentLoweringOrchestrator:
-    """拥有赋值语法单元入口，并隔离 assignment host contract。"""
+    """Own the assignment syntax unit entry point and isolate the assignment host contract."""
 
     host: AssignmentLoweringHost
 
     @property
     def _orchestration_host(self) -> AssignmentOrchestrationMixin:
-        """返回 assignment 编排 mixin 使用的显式 host 视图。"""
+        """Return the explicit host view used by the assignment orchestration mixin."""
 
         return cast(AssignmentOrchestrationMixin, cast(object, self.host))
 
     @property
     def _target_storage_host(self) -> AssignmentTargetStorageMixin:
-        """返回 assignment target-storage mixin 使用的显式 host 视图。"""
+        """Return the explicit host view used by the assignment target-storage mixin."""
 
         return cast(AssignmentTargetStorageMixin, cast(object, self.host))
 
     @property
     def _overwrite_cleanup_host(self) -> AssignmentOverwriteCleanupMixin:
-        """返回 assignment overwrite-cleanup mixin 使用的显式 host 视图。"""
+        """Return the explicit host view used by the assignment overwrite-cleanup mixin."""
 
         return cast(AssignmentOverwriteCleanupMixin, cast(object, self.host))
 
     @property
     def _destructure_host(self) -> AssignmentDestructureAndReferenceMixin:
-        """返回 assignment destructure mixin 使用的显式 host 视图。"""
+        """Return the explicit host view used by the assignment destructure mixin."""
 
         return cast(AssignmentDestructureAndReferenceMixin, cast(object, self.host))
 
     def lower_assign(self, stmt: HirAssign) -> None:
-        """降低赋值并保留目标存储、覆盖析构与解构语义。"""
+        """Lower an assignment while preserving target storage, overwrite destruction, and destructuring semantics."""
 
-        AssignmentOrchestrationMixin._lower_assign(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportPrivateUsage]  # 兼容 assignment mixin 的窄 host contract
+        AssignmentOrchestrationMixin._lower_assign(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportPrivateUsage]  # Compatible with narrow assignment mixin host contract
             self._orchestration_host, stmt
         )
 
     def lower_assignment_value(
         self, stmt: HirAssign
     ) -> tuple[MirVar, HirType | None]:
-        """降低赋值右值并保留目标类型与 callable ABI 上下文。"""
+        """Lower an assignment RHS while preserving target type and callable ABI context."""
 
-        return AssignmentOrchestrationMixin._lower_assignment_value(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType, reportUnknownVariableType]  # 将显式 host 绑定到保留实现
+        return AssignmentOrchestrationMixin._lower_assignment_value(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType, reportUnknownVariableType]  # Bind explicit host to preserved implementation
             self._orchestration_host, stmt
         )
 
     def assignment_storage_type(
         self, target: HirExpression, target_alloc: MirVar | None
     ) -> HirType | None:
-        """返回赋值目标的 canonical 存储类型。"""
+        """Return the canonical storage type of the assignment target."""
 
-        return AssignmentOrchestrationMixin._assignment_storage_type(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType, reportUnknownVariableType]  # 将显式 host 绑定到保留实现
+        return AssignmentOrchestrationMixin._assignment_storage_type(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType, reportUnknownVariableType]  # Bind explicit host to preserved implementation
             self._orchestration_host, target, target_alloc
         )
 
@@ -114,9 +114,9 @@ class AssignmentLoweringOrchestrator:
         *,
         is_constructor_field_initializer: bool,
     ) -> None:
-        """写入构造函数成员目标并同步 cleanup 标记。"""
+        """Write a constructor member target and synchronize cleanup flags."""
 
-        AssignmentOrchestrationMixin._store_constructor_member_target(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType]  # 将显式 host 绑定到保留实现
+        AssignmentOrchestrationMixin._store_constructor_member_target(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType]  # Bind explicit host to preserved implementation
             self._orchestration_host,
             stmt,
             val,
@@ -124,59 +124,59 @@ class AssignmentLoweringOrchestrator:
         )
 
     def store_name_target(self, stmt: HirAssign, val: MirVar) -> None:
-        """写入名称目标并同步 callable/cleanup metadata。"""
+        """Write a name target and synchronize callable/cleanup metadata."""
 
-        AssignmentOrchestrationMixin._store_name_target(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType]  # 将显式 host 绑定到保留实现
+        AssignmentOrchestrationMixin._store_name_target(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType]  # Bind explicit host to preserved implementation
             self._orchestration_host, stmt, val
         )
 
     def invalidate_match_narrowing_for_name_assignment(
         self, target: HirNameRef, alloc: MirVar
     ) -> None:
-        """清理名称重定义后的 match narrowing。"""
+        """Clear match narrowing after name redefinition."""
 
-        AssignmentOrchestrationMixin._invalidate_match_narrowing_for_name_assignment(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType]  # 将显式 host 绑定到保留实现
+        AssignmentOrchestrationMixin._invalidate_match_narrowing_for_name_assignment(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType]  # Bind explicit host to preserved implementation
             self._orchestration_host, target, alloc
         )
 
     def invalidate_match_narrowing_for_assignment_target(
         self, target: HirExpression, addr: MirVar
     ) -> None:
-        """清理目标写入后的 match narrowing。"""
+        """Clear match narrowing after target write."""
 
-        AssignmentOrchestrationMixin._invalidate_match_narrowing_for_assignment_target(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType]  # 将显式 host 绑定到保留实现
+        AssignmentOrchestrationMixin._invalidate_match_narrowing_for_assignment_target(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType]  # Bind explicit host to preserved implementation
             self._orchestration_host, target, addr
         )
 
     def mark_constructor_self_field_initializer(self, stmt: HirAssign) -> bool:
-        """登记构造函数 self 字段的初始化状态。"""
+        """Record initialization state of constructor self fields."""
 
-        return AssignmentOrchestrationMixin._mark_constructor_self_field_initializer(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType, reportUnknownVariableType]  # 将显式 host 绑定到保留实现
+        return AssignmentOrchestrationMixin._mark_constructor_self_field_initializer(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType, reportUnknownVariableType]  # Bind explicit host to preserved implementation
             self._orchestration_host, stmt
         )
 
     def mark_constructor_self_field_runtime_initialized(
         self, stmt: HirAssign
     ) -> None:
-        """登记构造函数 self 字段已经完成运行时初始化。"""
+        """Record that constructor self field has completed runtime initialization."""
 
-        AssignmentOrchestrationMixin._mark_constructor_self_field_runtime_initialized(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType]  # 将显式 host 绑定到保留实现
+        AssignmentOrchestrationMixin._mark_constructor_self_field_runtime_initialized(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType]  # Bind explicit host to preserved implementation
             self._orchestration_host, stmt
         )
 
     def emit_constructor_self_field_overwrite_cleanup_if_needed(
         self, stmt: HirAssign
     ) -> None:
-        """在构造函数字段覆盖前发射必要的字段 cleanup。"""
+        """Emit necessary field cleanup before overwriting a constructor field."""
 
-        AssignmentOrchestrationMixin._emit_constructor_self_field_overwrite_cleanup_if_needed(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType]  # 将显式 host 绑定到保留实现
+        AssignmentOrchestrationMixin._emit_constructor_self_field_overwrite_cleanup_if_needed(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType]  # Bind explicit host to preserved implementation
             self._orchestration_host, stmt
         )
 
     def is_constructor_self_field_assign(self, stmt: HirAssign) -> bool:
-        """判断赋值是否为构造函数 self 字段赋值。"""
+        """Check whether an assignment targets a constructor self field."""
 
-        return AssignmentOrchestrationMixin._is_constructor_self_field_assign(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType, reportUnknownVariableType]  # 将显式 host 绑定到保留实现
+        return AssignmentOrchestrationMixin._is_constructor_self_field_assign(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType, reportUnknownVariableType]  # Bind explicit host to preserved implementation
             self._orchestration_host, stmt
         )
 
@@ -187,9 +187,9 @@ class AssignmentLoweringOrchestrator:
         is_constructor_field_initializer: bool,
         target_type_hint: HirType | None = None,
     ) -> bool:
-        """将构造函数结果直接写入 class/局部目标。"""
+        """Write constructor result directly to a class or local target."""
 
-        return AssignmentTargetStorageMixin._emit_constructor_assignment_to_target(  # pyright: ignore[reportPrivateUsage]  # 将显式 host 绑定到保留实现
+        return AssignmentTargetStorageMixin._emit_constructor_assignment_to_target(  # pyright: ignore[reportPrivateUsage]  # Bind explicit host to preserved implementation
             self._target_storage_host,
             stmt,
             is_constructor_field_initializer=is_constructor_field_initializer,
@@ -197,9 +197,9 @@ class AssignmentLoweringOrchestrator:
         )
 
     def assignment_target_addr(self, target: HirExpression) -> MirVar | None:
-        """获取赋值目标的可写地址。"""
+        """Get the writable address of an assignment target."""
 
-        return AssignmentTargetStorageMixin._assignment_target_addr(  # pyright: ignore[reportPrivateUsage]  # 将显式 host 绑定到保留实现
+        return AssignmentTargetStorageMixin._assignment_target_addr(  # pyright: ignore[reportPrivateUsage]  # Bind explicit host to preserved implementation
             self._target_storage_host, target
         )
 
@@ -210,9 +210,9 @@ class AssignmentLoweringOrchestrator:
         *,
         cleanup_existing: bool = True,
     ) -> None:
-        """写入已有目标并按目标类型执行覆盖 cleanup。"""
+        """Write to an existing target and run overwrite cleanup based on target type."""
 
-        AssignmentTargetStorageMixin._store_to_existing_target(  # pyright: ignore[reportPrivateUsage]  # 将显式 host 绑定到保留实现
+        AssignmentTargetStorageMixin._store_to_existing_target(  # pyright: ignore[reportPrivateUsage]  # Bind explicit host to preserved implementation
             self._target_storage_host, target, val, cleanup_existing=cleanup_existing
         )
 
@@ -223,43 +223,43 @@ class AssignmentLoweringOrchestrator:
         *,
         cleanup_existing: bool,
     ) -> None:
-        """写入下标目标并选择 sequence/dict/address 路径。"""
+        """Write to a subscript target and select the sequence, dict, or address path."""
 
-        AssignmentTargetStorageMixin._store_to_subscript_target(  # pyright: ignore[reportPrivateUsage]  # 将显式 host 绑定到保留实现
+        AssignmentTargetStorageMixin._store_to_subscript_target(  # pyright: ignore[reportPrivateUsage]  # Bind explicit host to preserved implementation
             self._target_storage_host, target, val, cleanup_existing=cleanup_existing
         )
 
     def emit_dict_set(
         self, target: HirSubscript, val: MirVar, dict_type: HirDictType
     ) -> None:
-        """发射 dict 下标写入。"""
+        """Emit a dict subscript write."""
 
-        AssignmentTargetStorageMixin._emit_dict_set(  # pyright: ignore[reportPrivateUsage]  # 将显式 host 绑定到保留实现
+        AssignmentTargetStorageMixin._emit_dict_set(  # pyright: ignore[reportPrivateUsage]  # Bind explicit host to preserved implementation
             self._target_storage_host, target, val, dict_type
         )
 
     def sync_assignment_callable_storage_metadata(
         self, target: MirVar, value: MirVar
     ) -> None:
-        """同步赋值目标与值的 callable storage metadata。"""
+        """Synchronize callable storage metadata between the assignment target and value."""
 
-        AssignmentTargetStorageMixin._sync_assignment_callable_storage_metadata(  # pyright: ignore[reportPrivateUsage]  # 将显式 host 绑定到保留实现
+        AssignmentTargetStorageMixin._sync_assignment_callable_storage_metadata(  # pyright: ignore[reportPrivateUsage]  # Bind explicit host to preserved implementation
             self._target_storage_host, target, value
         )
 
     def is_slice_assignment_target(self, target: HirSubscript) -> bool:
-        """判断下标目标是否为 slice assignment。"""
+        """Check whether a subscript target is a slice assignment."""
 
-        return AssignmentTargetStorageMixin._is_slice_assignment_target(  # pyright: ignore[reportPrivateUsage]  # 将显式 host 绑定到保留实现
+        return AssignmentTargetStorageMixin._is_slice_assignment_target(  # pyright: ignore[reportPrivateUsage]  # Bind explicit host to preserved implementation
             self._target_storage_host, target
         )
 
     def emit_sequence_protocol_setitem(
         self, target: HirSubscript, val: MirVar
     ) -> None:
-        """发射解析后的 sequence protocol setitem 调用。"""
+        """Emit the resolved sequence protocol setitem call."""
 
-        AssignmentTargetStorageMixin._emit_sequence_protocol_setitem(  # pyright: ignore[reportPrivateUsage]  # 将显式 host 绑定到保留实现
+        AssignmentTargetStorageMixin._emit_sequence_protocol_setitem(  # pyright: ignore[reportPrivateUsage]  # Bind explicit host to preserved implementation
             self._target_storage_host, target, val
         )
 
@@ -271,9 +271,9 @@ class AssignmentLoweringOrchestrator:
         *,
         cleanup_existing: bool = True,
     ) -> None:
-        """按目标类型向地址写入并执行旧值 cleanup。"""
+        """Write to an address according to target type and run old-value cleanup."""
 
-        AssignmentTargetStorageMixin._store_to_addr(  # pyright: ignore[reportPrivateUsage]  # 将显式 host 绑定到保留实现
+        AssignmentTargetStorageMixin._store_to_addr(  # pyright: ignore[reportPrivateUsage]  # Bind explicit host to preserved implementation
             self._target_storage_host,
             address,
             val,
@@ -282,43 +282,43 @@ class AssignmentLoweringOrchestrator:
         )
 
     def assign_target_alloc(self, target: HirNameRef) -> MirVar | None:
-        """读取名称目标的已分配 MIR 槽位。"""
+        """Read the allocated MIR slot for a name target."""
 
-        return AssignmentTargetStorageMixin._assign_target_alloc(  # pyright: ignore[reportPrivateUsage]  # 将显式 host 绑定到保留实现
+        return AssignmentTargetStorageMixin._assign_target_alloc(  # pyright: ignore[reportPrivateUsage]  # Bind explicit host to preserved implementation
             self._target_storage_host, target
         )
 
     def required_target_type(self, target: HirExpression) -> HirType:
-        """返回赋值目标要求的非空类型。"""
+        """Return the required non-null type of an assignment target."""
 
-        return AssignmentTargetStorageMixin._required_target_type(  # pyright: ignore[reportPrivateUsage]  # 将显式 host 绑定到保留实现
+        return AssignmentTargetStorageMixin._required_target_type(  # pyright: ignore[reportPrivateUsage]  # Bind explicit host to preserved implementation
             self._target_storage_host, target
         )
 
     def emit_destructor_for_address(
         self, addr: MirVar, typ: HirType | None
     ) -> None:
-        """按 HIR 类型发射覆盖写入前析构。"""
+        """Emit pre-overwrite destruction based on the HIR type."""
 
-        AssignmentOverwriteCleanupMixin._emit_destructor_for_address(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType]  # 将显式 host 绑定到保留实现
+        AssignmentOverwriteCleanupMixin._emit_destructor_for_address(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType]  # Bind explicit host to preserved implementation
             self._overwrite_cleanup_host, addr, typ
         )
 
     def emit_assignment_tuple_destructor(
         self, addr: MirVar, tuple_type: HirTupleType
     ) -> None:
-        """发射 tuple 覆盖析构。"""
+        """Emit tuple overwrite destruction."""
 
-        AssignmentOverwriteCleanupMixin._emit_assignment_tuple_destructor(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType]  # 将显式 host 绑定到保留实现
+        AssignmentOverwriteCleanupMixin._emit_assignment_tuple_destructor(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType]  # Bind explicit host to preserved implementation
             self._overwrite_cleanup_host, addr, tuple_type
         )
 
     def emit_assignment_array_destructor(
         self, addr: MirVar, array_type: HirArrayType
     ) -> None:
-        """发射 array 覆盖析构。"""
+        """Emit array overwrite destruction."""
 
-        AssignmentOverwriteCleanupMixin._emit_assignment_array_destructor(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType]  # 将显式 host 绑定到保留实现
+        AssignmentOverwriteCleanupMixin._emit_assignment_array_destructor(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType]  # Bind explicit host to preserved implementation
             self._overwrite_cleanup_host, addr, array_type
         )
 
@@ -329,9 +329,9 @@ class AssignmentLoweringOrchestrator:
         container_type: HirListType | HirDictType | HirSetType,
         kind: Literal["list", "dict", "set"],
     ) -> None:
-        """发射 list/dict/set 覆盖析构。"""
+        """Emit overwrite destruction for list/dict/set."""
 
-        AssignmentOverwriteCleanupMixin._emit_assignment_container_destructor(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType]  # 将显式 host 绑定到保留实现
+        AssignmentOverwriteCleanupMixin._emit_assignment_container_destructor(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType]  # Bind explicit host to preserved implementation
             self._overwrite_cleanup_host, addr, storage_type, container_type, kind
         )
 
@@ -341,53 +341,53 @@ class AssignmentLoweringOrchestrator:
         storage_type: HirType,
         callable_type: HirFuncType,
     ) -> None:
-        """发射 callable 覆盖析构。"""
+        """Emit overwrite destruction for callable."""
 
-        AssignmentOverwriteCleanupMixin._emit_assignment_callable_destructor(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType]  # 将显式 host 绑定到保留实现
+        AssignmentOverwriteCleanupMixin._emit_assignment_callable_destructor(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType]  # Bind explicit host to preserved implementation
             self._overwrite_cleanup_host, addr, storage_type, callable_type
         )
 
     def lower_tuple_destructure(
         self, stmt: HirAssign, val: MirVar, val_type: HirType | None
     ) -> None:
-        """降低 tuple 解构赋值。"""
+        """Lower tuple destructuring assignment."""
 
-        AssignmentDestructureAndReferenceMixin._lower_tuple_destructure(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType]  # 将显式 host 绑定到保留实现
+        AssignmentDestructureAndReferenceMixin._lower_tuple_destructure(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType]  # Bind explicit host to preserved implementation
             self._destructure_host, stmt, val, val_type
         )
 
     def ensure_destructure_target_storage(
         self, target: HirExpression, elem_type: HirType
     ) -> None:
-        """为隐式解构目标建立局部存储槽。"""
+        """Create local storage slots for implicit destructuring targets."""
 
-        AssignmentDestructureAndReferenceMixin._ensure_destructure_target_storage(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType]  # 将显式 host 绑定到保留实现
+        AssignmentDestructureAndReferenceMixin._ensure_destructure_target_storage(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType]  # Bind explicit host to preserved implementation
             self._destructure_host, target, elem_type
         )
 
     def store_destructured_value(self, target: HirExpression, val: MirVar) -> None:
-        """将解构出的元素写入目标。"""
+        """Store destructured elements into targets."""
 
-        AssignmentDestructureAndReferenceMixin._store_destructured_value(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType]  # 将显式 host 绑定到保留实现
+        AssignmentDestructureAndReferenceMixin._store_destructured_value(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType]  # Bind explicit host to preserved implementation
             self._destructure_host, target, val
         )
 
     def lower_ref_ptr_arith(
         self, stmt: HirAssign, alloc: MirVar, val: MirVar
     ) -> None:
-        """降低 ref 指针算术并写回原槽位。"""
+        """Lower ref pointer arithmetic and write back to original slot."""
 
-        AssignmentDestructureAndReferenceMixin._lower_ref_ptr_arith(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType]  # 将显式 host 绑定到保留实现
+        AssignmentDestructureAndReferenceMixin._lower_ref_ptr_arith(  # pyright: ignore[reportAttributeAccessIssue, reportPrivateUsage, reportUnknownMemberType]  # Bind explicit host to preserved implementation
             self._destructure_host, stmt, alloc, val
         )
 
 
 class AssignmentOrchestrationMixin:
-    """编排 assignment 降低，并维护构造函数字段清理状态。"""
+    """Orchestrate assignment lowering and maintain constructor field cleanup state."""
 
     def _lower_assign(self: AssignmentLoweringHost, stmt: HirAssign) -> None:
         is_constructor_field_initializer = (
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             self._mark_constructor_self_field_initializer(  # pyright: ignore[reportPrivateUsage]
                 stmt
             )
@@ -396,43 +396,43 @@ class AssignmentOrchestrationMixin:
             isinstance(stmt.target, HirSubscript)
             and resolved_sequence_setitem(stmt.target) is not None
         ) and resolved_class_assign_function(stmt) is not None:
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             target_addr = self._assignment_target_addr(  # pyright: ignore[reportPrivateUsage]
                 stmt.target
             )
-            # 跨职责 host contract。
+            # Cross-responsibility host contract.
             if target_addr is not None:
-                # 跨职责 host contract。
+                # Cross-responsibility host contract.
                 emit_class_assign = self._emit_class_assign  # pyright: ignore[reportPrivateUsage]
                 if emit_class_assign(stmt, target_addr):
                     return
 
-        if self._emit_constructor_assignment_to_target(  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
+        if self._emit_constructor_assignment_to_target(  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment invokes shared lowering via narrow host contract
             stmt,
             is_constructor_field_initializer=is_constructor_field_initializer,
         ):
             return
 
-        val, val_type = self._lower_assignment_value(stmt)  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
+        val, val_type = self._lower_assignment_value(stmt)  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment invokes shared lowering via narrow host contract
         if isinstance(stmt.target, HirTupleLiteral):
-            self._lower_tuple_destructure(stmt, val, val_type)  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
+            self._lower_tuple_destructure(stmt, val, val_type)  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment invokes shared lowering via narrow host contract
             return
         if isinstance(stmt.target, HirSubscript):
-            self._store_to_existing_target(  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
+            self._store_to_existing_target(  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment invokes shared lowering via narrow host contract
                 stmt.target,
                 val,
                 cleanup_existing=not is_constructor_field_initializer,
             )
             return
         if isinstance(stmt.target, (HirAttr, HirCall)):
-            self._store_constructor_member_target(  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
+            self._store_constructor_member_target(  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment invokes shared lowering via narrow host contract
                 stmt,
                 val,
                 is_constructor_field_initializer=is_constructor_field_initializer,
             )
             return
         if isinstance(stmt.target, HirNameRef):
-            self._store_name_target(stmt, val)  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
+            self._store_name_target(stmt, val)  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment invokes shared lowering via narrow host contract
 
     def _lower_assignment_value(
         self: AssignmentLoweringHost,
@@ -441,10 +441,10 @@ class AssignmentOrchestrationMixin:
         value_expected_type: HirType | None = None
         value_allow_clean_callable = True
         if isinstance(stmt.target, HirSubscript) and not (
-            self._is_slice_assignment_target(stmt.target)  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
+            self._is_slice_assignment_target(stmt.target)  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment invokes shared lowering via narrow host contract
         ):
-            target_obj_type = self._canonical_type(  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
-                self._expr_storage_type_hint(stmt.target.obj)  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
+            target_obj_type = self._canonical_type(  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment invokes shared lowering via narrow host contract
+                self._expr_storage_type_hint(stmt.target.obj)  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment invokes shared lowering via narrow host contract
             )
             if isinstance(target_obj_type, (HirListType, HirArrayType)):
                 value_expected_type = target_obj_type.inner
@@ -452,35 +452,35 @@ class AssignmentOrchestrationMixin:
                 value_expected_type = target_obj_type.value
             if value_expected_type is not None:
                 value_allow_clean_callable = (
-                    self._type_can_use_clean_callable_storage_context(  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
+                    self._type_can_use_clean_callable_storage_context(  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment invokes shared lowering via narrow host contract
                         value_expected_type
                     )
                 )
 
         if value_expected_type is not None:
-            return self._lower_expr_with_callable_abi_context(  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
+            return self._lower_expr_with_callable_abi_context(  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment invokes shared lowering via narrow host contract
                 stmt.value,
                 expected_type=value_expected_type,
                 allow_clean_callable=value_allow_clean_callable,
             )
 
         target_alloc = (
-            self._assign_target_alloc(stmt.target)  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
+            self._assign_target_alloc(stmt.target)  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment invokes shared lowering via narrow host contract
             if isinstance(stmt.target, HirNameRef)
             else None
         )
-        target_type = self._assignment_storage_type(stmt.target, target_alloc)  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
+        target_type = self._assignment_storage_type(stmt.target, target_alloc)  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment invokes shared lowering via narrow host contract
         if (
             target_alloc is not None
             and isinstance(target_type, HirFuncType)
             and target_alloc.callable_abi != "clean"
         ):
-            return self._lower_expr_with_callable_abi_context(  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
+            return self._lower_expr_with_callable_abi_context(  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment invokes shared lowering via narrow host contract
                 stmt.value,
                 expected_type=target_type,
                 allow_clean_callable=False,
             )
-        return self._lower_expr(stmt.value)  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
+        return self._lower_expr(stmt.value)  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment invokes shared lowering via narrow host contract
 
     def _assignment_storage_type(
         self: AssignmentLoweringHost,
@@ -492,7 +492,7 @@ class AssignmentOrchestrationMixin:
             alloc_type = cast(object, target_alloc.type)
             if isinstance(alloc_type, HirType):
                 target_type = alloc_type
-        return self._canonical_type(target_type)  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
+        return self._canonical_type(target_type)  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment invokes shared lowering via narrow host contract
 
     def _store_constructor_member_target(
         self: AssignmentLoweringHost,
@@ -505,19 +505,19 @@ class AssignmentOrchestrationMixin:
         if isinstance(target, HirCall) and target.args:
             return
         if is_constructor_field_initializer:
-            self._emit_constructor_self_field_overwrite_cleanup_if_needed(stmt)  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
-        self._store_to_existing_target(  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
+            self._emit_constructor_self_field_overwrite_cleanup_if_needed(stmt)  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment invokes shared lowering via narrow host contract
+        self._store_to_existing_target(  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment invokes shared lowering via narrow host contract
             target,
             val,
             cleanup_existing=not is_constructor_field_initializer,
         )
-        self._mark_constructor_self_field_runtime_initialized(stmt)  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
+        self._mark_constructor_self_field_runtime_initialized(stmt)  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment invokes shared lowering via narrow host contract
 
     def _store_name_target(
         self: AssignmentLoweringHost, stmt: HirAssign, val: MirVar
     ) -> None:
         target = cast(HirNameRef, stmt.target)
-        alloc = self._assign_target_alloc(target)  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
+        alloc = self._assign_target_alloc(target)  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment invokes shared lowering via narrow host contract
         if alloc is None:
             return
 
@@ -526,25 +526,25 @@ class AssignmentOrchestrationMixin:
             and stmt.value.op in ("+", "-")
             and alloc.type_hint == "ref"
         ):
-            self._lower_ref_ptr_arith(stmt, alloc, val)  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
+            self._lower_ref_ptr_arith(stmt, alloc, val)  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment invokes shared lowering via narrow host contract
             return
 
-        stored_value = self._reject_clean_callable_to_legacy_slot_if_needed(  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
+        stored_value = self._reject_clean_callable_to_legacy_slot_if_needed(  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment invokes shared lowering via narrow host contract
             alloc,
             val,
             stmt.value,
-            force_legacy_slot=self._has_registered_cleanup_owner(target.name),  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
+            force_legacy_slot=self._has_registered_cleanup_owner(target.name),  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment calls shared lowering via narrow host contract
         )
         target_type = (
-            self._assignment_storage_type(target, alloc)  # pyright: ignore[reportPrivateUsage]  # 窄 assignment host contract
-            if self._has_registered_cleanup_owner(target.name)  # pyright: ignore[reportPrivateUsage]  # 窄 assignment host contract
+            self._assignment_storage_type(target, alloc)  # pyright: ignore[reportPrivateUsage]  # narrow assignment host contract
+            if self._has_registered_cleanup_owner(target.name)  # pyright: ignore[reportPrivateUsage]  # narrow assignment host contract
             else None
         )
         staging_host = cast(OwnedAssignmentStagingHost, cast(object, self))
         dynamic_host = cast(DynamicSlotOwnedReplacementHost, cast(object, self))
         uses_dynamic_slot = (
-            self._dynamic_cleanup_stack is not None  # pyright: ignore[reportPrivateUsage]  # 窄 assignment host contract
-            and alloc.name in self._dynamic_slot_vars  # pyright: ignore[reportPrivateUsage]  # 窄 assignment host contract
+            self._dynamic_cleanup_stack is not None  # pyright: ignore[reportPrivateUsage]  # narrow assignment host contract
+            and alloc.name in self._dynamic_slot_vars  # pyright: ignore[reportPrivateUsage]  # narrow assignment host contract
         )
         retired = None
         dynamic_retired: tuple[MirVar, MirVar] | None = None
@@ -552,7 +552,7 @@ class AssignmentOrchestrationMixin:
         with staged_owned_assignment(
             staging_host, stored_value, target_type
         ) as stored_value:
-            if uses_dynamic_slot and self._has_registered_cleanup_owner(target.name):  # pyright: ignore[reportPrivateUsage]  # 赋值通过窄宿主契约协作
+            if uses_dynamic_slot and self._has_registered_cleanup_owner(target.name):  # pyright: ignore[reportPrivateUsage]  # assignment collaborates via narrow host contract
                 dynamic_retired = replace_dynamic_slot_throwing_owned_value(
                     dynamic_host, target.name, alloc, stored_value, target_type
                 )
@@ -561,13 +561,13 @@ class AssignmentOrchestrationMixin:
                     staging_host, alloc, stored_value, target_type
                 )
             if dynamic_retired is None and retired is None:
-                initialized_flag = self._emit_registered_cleanup_before_store(  # pyright: ignore[reportPrivateUsage]  # 赋值通过窄宿主契约协作
+                initialized_flag = self._emit_registered_cleanup_before_store(  # pyright: ignore[reportPrivateUsage]  # assignment collaborates via narrow host contract
                     target.name
                 )
             if dynamic_retired is None:
-                self._sync_assignment_callable_storage_metadata(alloc, stored_value)  # pyright: ignore[reportPrivateUsage]  # 赋值通过窄宿主契约协作
+                self._sync_assignment_callable_storage_metadata(alloc, stored_value)  # pyright: ignore[reportPrivateUsage]  # assignment collaborates via narrow host contract
             if dynamic_retired is None and retired is None:
-                self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 赋值通过窄宿主契约协作
+                self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # assignment collaborates via narrow host contract
                     MirInstr(
                         opcode=Opcode.STORE,
                         lhs=MirOperand(kind="var", value=stored_value),
@@ -575,22 +575,22 @@ class AssignmentOrchestrationMixin:
                     )
                 )
         if dynamic_retired is None:
-            self._mark_cleanup_owner_reinitialized(target.name)  # pyright: ignore[reportPrivateUsage]  # 赋值通过窄宿主契约协作
-        self._store_class_cleanup_initialized_flag(initialized_flag, True)  # pyright: ignore[reportPrivateUsage]  # 赋值通过窄宿主契约协作
+            self._mark_cleanup_owner_reinitialized(target.name)  # pyright: ignore[reportPrivateUsage]  # assignment collaborates via narrow host contract
+        self._store_class_cleanup_initialized_flag(initialized_flag, True)  # pyright: ignore[reportPrivateUsage]  # assignment collaborates via narrow host contract
         if dynamic_retired is not None:
             retired_slot, was_active = dynamic_retired
             emit_conditional_retired_destructor(
                 dynamic_host, retired_slot, was_active, target_type
             )
         elif retired is not None:
-            self._emit_destructor_for_address(retired, target_type)  # pyright: ignore[reportPrivateUsage]  # 赋值通过窄宿主契约协作
+            self._emit_destructor_for_address(retired, target_type)  # pyright: ignore[reportPrivateUsage]  # assignment collaborates via narrow host contract
         sync_ref_var_owner(
             cast(RefOwnerTrackingHost, cast(object, self)),
             alloc,
             stmt.value,
             stored_value,
         )
-        self._invalidate_match_narrowing_for_name_assignment(target, alloc)  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
+        self._invalidate_match_narrowing_for_name_assignment(target, alloc)  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment calls shared lowering via narrow host contract
 
     def _invalidate_match_narrowing_for_name_assignment(
         self: AssignmentLoweringHost,
@@ -599,7 +599,7 @@ class AssignmentOrchestrationMixin:
     ) -> None:
         key = match_expr_key(target)
         if key is not None:
-            self._match_narrowing_stack.append({key: alloc})  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
+            self._match_narrowing_stack.append({key: alloc})  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment calls shared lowering via narrow host contract
 
     def _invalidate_match_narrowing_for_assignment_target(
         self: AssignmentLoweringHost,
@@ -608,13 +608,13 @@ class AssignmentOrchestrationMixin:
     ) -> None:
         key = match_expr_key(target)
         if key is not None:
-            self._match_narrowing_stack.append({key: None})  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
+            self._match_narrowing_stack.append({key: None})  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment calls shared lowering via narrow host contract
 
     def _mark_constructor_self_field_initializer(
         self: AssignmentLoweringHost, stmt: HirAssign
     ) -> bool:
-        initialized_stack = self._constructor_initialized_fields_stack  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
-        if not initialized_stack or not self._is_constructor_self_field_assign(stmt):  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
+        initialized_stack = self._constructor_initialized_fields_stack  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment calls shared lowering via narrow host contract
+        if not initialized_stack or not self._is_constructor_self_field_assign(stmt):  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment calls shared lowering via narrow host contract
             return False
         target = cast(HirAttr, stmt.target)
         initialized_stack[-1].add(target.name)
@@ -624,8 +624,8 @@ class AssignmentOrchestrationMixin:
         self: AssignmentLoweringHost,
         stmt: HirAssign,
     ) -> None:
-        context_stack = self._constructor_cleanup_context_stack  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
-        if not context_stack or not self._is_constructor_self_field_assign(stmt):  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
+        context_stack = self._constructor_cleanup_context_stack  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment calls shared lowering via narrow host contract
+        if not context_stack or not self._is_constructor_self_field_assign(stmt):  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment calls shared lowering via narrow host contract
             return
         context = context_stack[-1]
         target = cast(HirAttr, stmt.target)
@@ -634,7 +634,7 @@ class AssignmentOrchestrationMixin:
             return
 
         bool_type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
-        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment calls shared lowering via narrow host contract
             MirInstr(
                 opcode=Opcode.STORE,
                 lhs=MirOperand(kind="const", value=True, type=bool_type),
@@ -647,8 +647,8 @@ class AssignmentOrchestrationMixin:
         self: AssignmentLoweringHost,
         stmt: HirAssign,
     ) -> None:
-        context_stack = self._constructor_cleanup_context_stack  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
-        if not context_stack or not self._is_constructor_self_field_assign(stmt):  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
+        context_stack = self._constructor_cleanup_context_stack  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment calls shared lowering via narrow host contract
+        if not context_stack or not self._is_constructor_self_field_assign(stmt):  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment calls shared lowering via narrow host contract
             return
         context = context_stack[-1]
         target = cast(HirAttr, stmt.target)
@@ -661,22 +661,22 @@ class AssignmentOrchestrationMixin:
             return
 
         bool_type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
-        flag_value = self._current_func.new_var(  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
+        flag_value = self._current_func.new_var(  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment calls shared lowering via narrow host contract
             f"{field_name}_overwrite_initialized"
         )
         flag_value.type = bool_type
-        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment calls shared lowering via narrow host contract
             MirInstr(
                 opcode=Opcode.LOAD,
                 dest=flag_value,
                 lhs=MirOperand(kind="var", value=flag),
             )
         )
-        cleanup_block = self._current_func.new_block(  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
+        cleanup_block = self._current_func.new_block(  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment calls shared lowering via narrow host contract
             f"{field_name}_overwrite_cleanup"
         )
-        next_block = self._current_func.new_block("constructor_overwrite_next")  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
-        self._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
+        next_block = self._current_func.new_block("constructor_overwrite_next")  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment calls shared lowering via narrow host contract
+        self._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment calls shared lowering via narrow host contract
             opcode=Opcode.BR_COND,
             lhs=MirOperand(kind="var", value=flag_value),
             rhs=MirOperand(
@@ -684,26 +684,26 @@ class AssignmentOrchestrationMixin:
                 value=(cleanup_block.label, next_block.label),
             ),
         )
-        self._set_current_block(cleanup_block)  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
-        # 析构开始后旧字段即不再拥有；异常 cleanup 不得再次析构该槽。
-        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
+        self._set_current_block(cleanup_block)  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment calls shared lowering via narrow host contract
+        # Old field is unowned once destruction starts; exception cleanup must not destroy this slot again.
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment calls shared lowering via narrow host contract
             MirInstr(
                 opcode=Opcode.STORE,
                 lhs=MirOperand(kind="const", value=False, type=bool_type),
                 rhs=MirOperand(kind="var", value=flag),
             )
         )
-        self._emit_class_fields_cleanup_for_addr(  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
+        self._emit_class_fields_cleanup_for_addr(  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment calls shared lowering via narrow host contract
             self_var,
             context["class_name"],
             [field_name],
         )
-        # cleanup 可能通过 invoke 切换到正常后继块，不能覆盖原块的 unwind 边。
-        self._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
+        # Cleanup may switch to the normal successor via invoke; do not overwrite the original block's unwind edge.
+        self._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment calls shared lowering via narrow host contract
             opcode=Opcode.BR,
             lhs=MirOperand(kind="const", value=next_block.label),
         )
-        self._set_current_block(next_block)  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment 通过窄 host contract 调用共享 lowering 能力
+        self._set_current_block(next_block)  # pyright: ignore[reportPrivateUsage]  # assignment lowering fragment calls shared lowering via narrow host contract
 
     def _is_constructor_self_field_assign(self: AssignmentLoweringHost, stmt: HirAssign) -> bool:
         target = stmt.target

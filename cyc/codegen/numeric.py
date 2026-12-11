@@ -198,7 +198,7 @@ class NumericCodegenMixin:
 
         left_type = self._mir_operand_hir_type(instr.lhs)
         right_type = self._mir_operand_hir_type(instr.rhs)
-        # 虚引用的空状态由对象地址决定；None 表达式仍须先完成求值。
+        # The null state of a phantom reference is determined by the object address; a None expression must still be evaluated first.
         if instr.opcode in {Opcode.CMP_EQ, Opcode.CMP_NE}:
             if isinstance(left_type, HirVrefType) and (
                 isinstance(right_type, HirPrimitiveType)

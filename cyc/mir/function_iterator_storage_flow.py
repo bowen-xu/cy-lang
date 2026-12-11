@@ -1,4 +1,4 @@
-"""迭代器 storage 数据流分析。"""
+"""Iterator storage dataflow analysis."""
 
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ from cyc.mir.function_host import FunctionLoweringHost
 
 
 class FunctionIteratorStorageFlowMixin:
-    """封装 iterator_storage_analysis 相关的 MIR lowering 行为。"""
+    """Encapsulates MIR lowering behavior related to iterator_storage_analysis."""
 
     def _set_iterator_decl_uses_clean_callable_storage(
         self: FunctionLoweringHost,

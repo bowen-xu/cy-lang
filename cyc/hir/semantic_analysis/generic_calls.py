@@ -1,4 +1,4 @@
-"""组合泛型调用推断与编译期特化能力。"""
+"""Compose generic call inference and compile-time specialization capabilities."""
 
 from __future__ import annotations
 
@@ -36,4 +36,4 @@ class GenericCallInferenceMixin(
     GenericSubstitutionMixin,
     GenericTypeSubstitutionMixin,
 ):
-    """组合参数特化、variadic 重写与泛型类型替换职责。"""
+    """Compose parameter specialization, variadic rewriting, and generic type substitution responsibilities."""

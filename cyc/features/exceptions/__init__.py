@@ -1,4 +1,4 @@
-"""异常语法特性的跨阶段 HIR 契约。"""
+"""Cross-phase HIR contract for the exception language feature."""
 
 from cyc.features.exceptions.contract import (
     EXCEPTION_OBJECT_FIELDS,

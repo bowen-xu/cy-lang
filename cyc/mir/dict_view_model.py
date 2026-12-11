@@ -1,4 +1,4 @@
-"""提供 dict view 的类型、来源表达式和迭代元素模型。"""
+"""Provide the type, source expression, and iteration-element model for a dict view."""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ __all__: list[str] = [
 
 
 def is_dict_view_type(typ: HirType | None) -> TypeGuard[HirUnresolvedType]:
-    """判断类型是否为 `dict.values` 或 `dict.items` view。"""
+    """Return whether a type is a `dict.values` or `dict.items` view."""
 
     return isinstance(typ, HirUnresolvedType) and typ.name in {
         "dict.values",
@@ -33,7 +33,7 @@ def is_dict_view_type(typ: HirType | None) -> TypeGuard[HirUnresolvedType]:
 
 
 def dict_view_source_expr(expr: HirExpression) -> HirExpression:
-    """提取 dict view 调用对应的源 dict 表达式。"""
+    """Extract the source dict expression corresponding to a dict view call."""
 
     if not (
         isinstance(expr, HirCall)
@@ -47,7 +47,7 @@ def dict_view_source_expr(expr: HirExpression) -> HirExpression:
 
 
 def dict_view_storage_type(typ: HirType) -> HirType:
-    """由 canonical view type 构造 MIR storage type。"""
+    """Construct a MIR storage type from a canonical view type."""
 
     if not is_dict_view_type(typ):
         return typ
@@ -58,7 +58,7 @@ def dict_view_storage_type(typ: HirType) -> HirType:
 
 
 def dict_view_key_type(view_type: HirUnresolvedType) -> HirType:
-    """返回 dict view 的 key type，并检查 metadata 完整性。"""
+    """Return the key type of a dict view and verify metadata completeness."""
 
     key = view_type.dict_view_metadata.key
     if key is None:
@@ -67,7 +67,7 @@ def dict_view_key_type(view_type: HirUnresolvedType) -> HirType:
 
 
 def dict_view_value_type(view_type: HirUnresolvedType) -> HirType:
-    """返回 dict view 的 value type，并检查 metadata 完整性。"""
+    """Return the value type of a dict view and verify metadata completeness."""
 
     value = view_type.dict_view_metadata.value
     if value is None:
@@ -76,7 +76,7 @@ def dict_view_value_type(view_type: HirUnresolvedType) -> HirType:
 
 
 def dict_view_iter_type(view_type: HirUnresolvedType) -> HirType:
-    """返回 `values` 的元素类型或 `items` 的二元 tuple 类型。"""
+    """Return the element type for `values` or the 2-tuple type for `items`."""
 
     if view_type.name == "dict.values":
         return dict_view_value_type(view_type)

@@ -1,4 +1,4 @@
-"""拥有 raise 与 zero-cost cleanup lowering 的运行时状态。"""
+"""Own the runtime state for raise and zero-cost cleanup lowering."""
 
 from __future__ import annotations
 
@@ -31,7 +31,7 @@ __all__: list[str] = [
 
 @dataclass(slots=True)
 class MirExceptionLoweringState:
-    """拥有异常 lowering 的显式状态，供 session facade 统一转接。"""
+    """Own explicit exception lowering state for unified delegation via the session facade."""
 
     exception_binding_slots: ExceptionBindingSlotsRegistry = field(
         default_factory=ExceptionBindingSlotsRegistry
@@ -75,7 +75,7 @@ class MirExceptionLoweringState:
 
 
 class ExceptionLoweringStateMixin:
-    """集中拥有一次 lowerer 生命周期内的异常控制流状态。"""
+    """Centrally own exception control-flow state for a single lowerer lifecycle."""
 
     if TYPE_CHECKING:
 
@@ -116,7 +116,7 @@ class ExceptionLoweringStateMixin:
 
     @property
     def _cleanup_vars(self) -> list[CleanupEntry]:
-        """返回当前函数 cleanup ownership 的共享列表。"""
+        """Return the shared cleanup ownership list for the current function."""
 
         return self._cleanup_state.entries
 
@@ -126,7 +126,7 @@ class ExceptionLoweringStateMixin:
 
     @property
     def _scope_stack(self) -> list[int]:
-        """返回当前函数 cleanup scope 的共享栈。"""
+        """Return the shared cleanup scope stack for the current function."""
 
         return self._cleanup_state.scope_stack
 
@@ -337,7 +337,7 @@ class ExceptionLoweringStateMixin:
         self._cleanup_state.propagating_exception_cleanup = value
 
     def __init__(self) -> None:
-        # 组合根会在委托 MRO 前安装 context；独立 EH probe 也需要最小 context。
+        # Composition root installs context before delegating MRO; standalone EH probes also require a minimal context.
         self._function_context = MirFunctionContextState.create()
         self._cleanup_state = MirCleanupLoweringState.create()
         self._current_block = cast(MirBasicBlock, cast(object, None))
@@ -347,17 +347,17 @@ class ExceptionLoweringStateMixin:
         self._reset_exception_lowering_state()
 
     def _init_exception_lowering_state(self) -> None:
-        """初始化一次 lowerer 生命周期内的异常状态。"""
+        """Initialize exception state for a single lowerer lifecycle."""
 
         self._reset_exception_lowering_state()
 
     def activate_mir_block(self, block: MirBasicBlock) -> None:
-        """把后续异常 lowering 输出切换到指定 basic block。"""
+        """Switch subsequent exception lowering output to the specified basic block."""
 
         self._current_block = block
 
     def replace_cleanup_entries(self, entries: list[CleanupEntry]) -> None:
-        """原子替换当前函数的 cleanup ownership 列表。"""
+        """Atomically replace the cleanup ownership list of the current function."""
 
         self._cleanup_vars = entries
 
@@ -365,31 +365,31 @@ class ExceptionLoweringStateMixin:
         self,
         replacement: list[MirCatchCleanupLayout],
     ) -> list[MirCatchCleanupLayout]:
-        """替换 active catch cleanup 栈并返回旧栈。"""
+        """Replace the active catch cleanup stack and return the previous stack."""
 
         previous = self._zero_cost_catch_cleanup_stack
         self._zero_cost_catch_cleanup_stack = replacement
         return previous
 
     def set_catch_body_consumption_suppressed(self, suppressed: bool) -> None:
-        """设置 catch body consumption 的临时抑制状态。"""
+        """Set the temporary suppression state for catch body consumption."""
 
         self._suppress_zero_cost_catch_body_consumption = suppressed
 
     def set_zero_cost_cleanup_landing(self, active: bool) -> bool:
-        """切换 cleanup landing 状态并返回旧值。"""
+        """Toggle the cleanup landing state and return the previous value."""
 
         previous = self._emitting_zero_cost_cleanup_landing
         self._emitting_zero_cost_cleanup_landing = active
         return previous
 
     def set_field_cleanup_unwind_label(self, value: str | None) -> None:
-        """设置嵌套字段清理的异常传播目标。"""
+        """Set the exception propagation target for nested field cleanup."""
 
         self._field_cleanup_unwind_label = value
 
     def set_propagating_exception_cleanup(self, active: bool) -> bool:
-        """切换异常已在传播的清理状态，并返回原状态。"""
+        """Toggle the cleanup state indicating an exception is already propagating and return the previous state."""
 
         previous = self._propagating_exception_cleanup
         self._propagating_exception_cleanup = active
@@ -404,7 +404,7 @@ class ExceptionLoweringStateMixin:
         self,
         declaration: HirVarDecl,
     ) -> HirType | None:
-        """返回 catch 绑定的 MIR-owned 类型事实，不写回 HIR。"""
+        """Return MIR-owned type facts for catch bindings without writing back to HIR."""
 
         return self._except_binding_resolved_types.get(
             id(declaration), declaration.resolved_type

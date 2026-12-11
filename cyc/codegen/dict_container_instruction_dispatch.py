@@ -1,4 +1,4 @@
-"""派发 dict MIR 指令并维护目标 value metadata。"""
+"""Dispatch dict MIR instructions and maintain target value metadata."""
 
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ __all__: list[str] = ["DictContainerInstructionDispatchMixin"]
 
 
 class DictContainerInstructionDispatchMixin:
-    """把 dict MIR opcode 映射到 runtime create/copy/query 操作。"""
+    """Map dict MIR opcodes to runtime create/copy/query operations."""
 
     _DICT_CONTAINER_OPS: ClassVar[set[Opcode]] = {
         Opcode.DICT_NEW,
@@ -48,7 +48,7 @@ class DictContainerInstructionDispatchMixin:
         instr: MirInstr,
         metadata: DictContainerMetadata,
     ) -> bool:
-        """若 instruction 属于 dict family，则发射对应 IR。"""
+        """Emit the corresponding IR if the instruction belongs to the dict family."""
 
         if instr.opcode not in self._DICT_CONTAINER_OPS:
             return False
@@ -92,7 +92,7 @@ class DictContainerInstructionDispatchMixin:
         instr: MirInstr,
         metadata: DictContainerMetadata,
     ) -> None:
-        """创建 dict storage，并 retain 初始 key/value entries。"""
+        """Create dict storage and retain initial key/value entries."""
 
         destination = required_destination(instr)
         key_hir_type = required_key_type(metadata)
@@ -110,7 +110,7 @@ class DictContainerInstructionDispatchMixin:
         hash_function, equality_function, destructor_function = (
             lifecycle_callbacks()
         )
-        # 活动异常清理使用不续清理兄弟成员的析构变体，由 runtime 在 free 时选择。
+        # Active exception cleanup uses the destructor variant that skips sibling cleanup, selected by the runtime at free.
         active_destructor_function = cast(
             ContainerCleanupHost, cast(object, self)
         )._active_cleanup_variant(lambda: lifecycle_callbacks()[2])
@@ -155,7 +155,7 @@ class DictContainerInstructionDispatchMixin:
         instr: MirInstr,
         metadata: DictContainerMetadata,
     ) -> None:
-        """复制一个 dict value，并绑定目标 ownership 与 ABI metadata。"""
+        """Copy a dict value and bind target ownership and ABI metadata."""
 
         destination = required_destination(instr)
         copied = self._emit_dict_copy_value(
@@ -187,7 +187,7 @@ class DictContainerInstructionDispatchMixin:
         instr: MirInstr,
         metadata: DictContainerMetadata,
     ) -> None:
-        """retain DICT_SET 的 key/value，并清理被替换的旧 value。"""
+        """Retain the key/value for DICT_SET and clean up the replaced old value."""
 
         dict_pointer = self._get_operand(required_lhs(instr))
         key_var = metadata.get("key")
@@ -229,7 +229,7 @@ class DictContainerInstructionDispatchMixin:
         value_var: MirVar | None,
         metadata: DictContainerMetadata,
     ) -> ContainerIRValueLike:
-        """按 dict value metadata retain 一个待写入值。"""
+        """Retain a value to be written according to dict value metadata."""
 
         return self._retain_value_for_container_boundary(
             value,
@@ -255,7 +255,7 @@ class DictContainerInstructionDispatchMixin:
         instr: MirInstr,
         metadata: DictContainerMetadata,
     ) -> None:
-        """按 key 查询 dict value 地址并绑定 value metadata。"""
+        """Look up the dict value address by key and bind value metadata."""
 
         destination = required_destination(instr)
         dict_pointer = self._get_operand(required_lhs(instr))
@@ -285,7 +285,7 @@ class DictContainerInstructionDispatchMixin:
         *,
         is_key: bool,
     ) -> None:
-        """按稳定 iteration index 投影 dict key 或 value 地址。"""
+        """Project a dict key or value address by stable iteration index."""
 
         destination = required_destination(instr)
         dict_pointer = self._get_operand(required_lhs(instr))
@@ -314,7 +314,7 @@ class DictContainerInstructionDispatchMixin:
         instr: MirInstr,
         metadata: DictContainerMetadata,
     ) -> None:
-        """发射 contains/remove 共用的临时 key pointer 调用。"""
+        """Emit the shared temporary key pointer call for contains/remove."""
 
         destination = required_destination(instr)
         dict_pointer = self._get_operand(required_lhs(instr))
@@ -357,7 +357,7 @@ class DictContainerInstructionDispatchMixin:
         name: str,
         metadata: DictContainerMetadata,
     ) -> None:
-        """按 recursive/fixed metadata 清理将被替换或删除的 value。"""
+        """Clean up a value to be replaced or removed according to recursive/fixed metadata."""
 
         self._emit_dict_value_dtor_if_present(
             dict_pointer,

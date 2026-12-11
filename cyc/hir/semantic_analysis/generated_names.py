@@ -1,4 +1,4 @@
-"""按 HIR 语法作用域分配不与用户名称冲突的内部名称。"""
+"""Allocate internal names within an HIR lexical scope without colliding with user names."""
 
 from __future__ import annotations
 
@@ -26,14 +26,14 @@ __all__: list[str] = ["GeneratedNameAllocator"]
 
 
 class GeneratedNameAllocator:
-    """为一个语法范围内的新内部声明维护确定性的占用集合。"""
+    """Maintain a deterministic occupied-name set for new internal declarations within a lexical scope."""
 
     def __init__(self, function: HirFunction, reserved: Iterable[str] = ()) -> None:
         self._occupied: set[str] = set(reserved)
         self._record_function(function)
 
     def allocate(self, preferred: str) -> str:
-        """返回未被占用的名称，并将其加入当前分配范围。"""
+        """Return an unoccupied name and add it to the current allocation scope."""
         result = preferred
         suffix = 0
         while result in self._occupied:

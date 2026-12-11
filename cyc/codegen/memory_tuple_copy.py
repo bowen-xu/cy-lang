@@ -1,4 +1,4 @@
-"""复制 tuple 中需要 retain 的 callable、container 与 variant 元素。"""
+"""Copy callable, container, and variant elements in a tuple that require retain."""
 
 from __future__ import annotations
 
@@ -49,7 +49,7 @@ _set_element_storage_abi = cast(
 
 
 class MemoryCodegenTupleCopyMixin:
-    """负责 tuple value boundary 的递归元素 copy/retain。"""
+    """Handle recursive element copy/retain at a tuple value boundary."""
 
     def _emit_tuple_copy_value(
         self: MemoryCodegenMixinBase,
@@ -90,7 +90,7 @@ class MemoryCodegenTupleCopyMixin:
             )
             child_storage_abi = element_metadata["callable_storage_abi"]
             if child_storage_abi is not None:
-                # 递归 ABI 是权威来源，不向 child 继续传播兼容投影字段。
+                # Recursive ABI is authoritative; do not propagate compatibility projection fields to children.
                 copied = self._emit_tuple_element_copy(
                     copied,
                     index,
@@ -317,7 +317,7 @@ class MemoryCodegenTupleCopyMixin:
         callable_storage_abi: CallableStorageAbi | None,
         dict_value_callable_abi: str | None,
     ) -> IRValueLike:
-        """复制 tuple 内 dict，并传播其 value 的递归 callable metadata。"""
+        """Copy a dict inside a tuple and propagate its value's recursive callable metadata."""
 
         value_type = dict_type.value
         tuple_metadata_enabled = dict_value_callable_abi == "clean" and isinstance(

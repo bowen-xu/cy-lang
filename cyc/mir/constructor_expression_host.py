@@ -1,4 +1,4 @@
-"""提供 constructor-expression fragments 的运行时空宿主边界。"""
+"""Provide a runtime-empty host boundary for constructor-expression fragments."""
 
 from __future__ import annotations
 
@@ -6,4 +6,4 @@ __all__: list[str] = ["ConstructorExpressionHost"]
 
 
 class ConstructorExpressionHost:
-    """承载仅供静态检查使用的 lowerer 能力声明。"""
+    """Carry lowerer capability declarations used solely for static checking."""

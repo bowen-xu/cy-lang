@@ -1,4 +1,4 @@
-"""前端词法、语法与语义分析共享的结构化诊断收集模型。"""
+"""Structured diagnostic collection model shared across frontend lexing, parsing, and semantic analysis."""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ __all__: list[str] = [
 
 
 class SemanticDiagnosticError(Exception):
-    """表示携带可选源码区间与路径的前端名称或类型语义错误基类。"""
+    """Base class for frontend name or type semantic errors carrying an optional source span and path."""
 
     span: SourceSpan | None
     source_path: str | None
@@ -48,7 +48,7 @@ type DiagnosticStage = Literal[
 
 @runtime_checkable
 class _SpannedException(Protocol):
-    """声明携带可选源码区间与路径的前端异常最小协议。"""
+    """Minimal protocol for frontend exceptions carrying an optional source span and path."""
 
     span: SourceSpan | None
     source_path: str | None
@@ -56,7 +56,7 @@ class _SpannedException(Protocol):
 
 @dataclass(frozen=True, slots=True)
 class CompilerDiagnostic:
-    """表示编译器前端产出的单条结构化诊断信息。"""
+    """Represent a single structured diagnostic emitted by the compiler frontend."""
 
     message: str
     stage: DiagnosticStage
@@ -67,7 +67,7 @@ class CompilerDiagnostic:
 
 @dataclass(slots=True)
 class DiagnosticSink:
-    """按源码遍历顺序收集多条编译诊断，并维护当前活跃语法节点的区间栈。"""
+    """Collect compiler diagnostics in source traversal order and maintain a span stack for active syntax nodes."""
 
     default_source_path: str | None = None
     _items: list[CompilerDiagnostic] = field(default_factory=list)
@@ -78,25 +78,25 @@ class DiagnosticSink:
 
     @property
     def diagnostics(self) -> tuple[CompilerDiagnostic, ...]:
-        """返回已收集且去重后的只读诊断序列。"""
+        """Return the read-only sequence of collected and deduplicated diagnostics."""
         return tuple(self._items)
 
     @property
     def has_errors(self) -> bool:
-        """报告当前是否已记录至少一条 error 级别诊断。"""
+        """Report whether at least one error-level diagnostic has been recorded."""
         return any(item.severity == "error" for item in self._items)
 
     @property
     def current_span(self) -> SourceSpan | None:
-        """返回当前正在分析的最内层有效非合成源码区间。"""
+        """Return the innermost valid non-synthetic source span currently being analyzed."""
         return self._span_stack[-1] if self._span_stack else None
 
     @contextmanager
     def push_span(self, span: SourceSpan | None) -> Generator[None]:
-        """在分析子树期间压入当前节点的源码区间。
+        """Push the current node's source span while analyzing a subtree.
 
         Args:
-            span: 节点携带的源码区间；为 ``None`` 或合成区间时不压栈。
+            span: Source span attached to the node; skipped if ``None`` or synthetic.
         """
         pushed = span is not None and not span.is_synthetic
         if pushed and span is not None:
@@ -116,14 +116,14 @@ class DiagnosticSink:
         source_path: str | None = None,
         span: SourceSpan | None = None,
     ) -> None:
-        """记录一条结构化诊断并避免同一位置与消息重复追加。
+        """Record a structured diagnostic while avoiding duplicates at the same location with the same message.
 
         Args:
-            message: 用户可读的错误或提示文本。
-            stage: 产生该诊断的编译阶段。
-            severity: 诊断严重级别。
-            source_path: 关联的源文件路径；省略时使用 ``default_source_path``。
-            span: 关联的源码区间；省略时回退至 ``current_span``。
+            message: User-readable error or note text.
+            stage: Compiler stage that produced the diagnostic.
+            severity: Diagnostic severity level.
+            source_path: Associated source file path; defaults to ``default_source_path`` when omitted.
+            span: Associated source span; falls back to ``current_span`` when omitted.
         """
         effective_path = (
             source_path if source_path is not None else self.default_source_path
@@ -151,13 +151,13 @@ class DiagnosticSink:
         source_path: str | None = None,
         fallback_span: SourceSpan | None = None,
     ) -> None:
-        """从前端异常对象提取可读消息与区间并写入当前收集器。
+        """Extract a readable message and span from a frontend exception and record them in this collector.
 
         Args:
-            error: 捕获到的词法、语法或语义异常。
-            stage: 产生该异常的编译阶段。
-            source_path: 显式源文件路径。
-            fallback_span: 当异常与活跃栈均无区间时使用的兜底声明/语句区间。
+            error: Caught lexical, syntax, or semantic exception.
+            stage: Compiler stage where the exception occurred.
+            source_path: Explicit source file path.
+            fallback_span: Fallback declaration/statement span when neither the exception nor the active stack provides one.
         """
         err_span: SourceSpan | None = None
         err_path: str | None = None
@@ -177,7 +177,7 @@ class DiagnosticSink:
 
 
 def _strip_stage_prefix(message: str) -> str:
-    """剥离内部异常类名附带的固定前缀，保留简洁的编辑器诊断文本。"""
+    """Strip fixed prefixes from internal exception class names to preserve concise editor diagnostic text."""
     for prefix in (
         "Name resolution error: ",
         "Type error: ",

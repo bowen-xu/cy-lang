@@ -1,4 +1,4 @@
-"""声明 LLVM function signatures 并选择 callable-aware ABI layout。"""
+"""Declare LLVM function signatures and select callable-aware ABI layouts."""
 
 from __future__ import annotations
 
@@ -21,12 +21,12 @@ __all__: list[str] = ["FunctionCodegenDeclarationsMixin"]
 
 
 class FunctionCodegenDeclarationsMixin:
-    """把 MIR function/parameter metadata 映射为 backend function signatures。"""
+    """Map MIR function and parameter metadata to backend function signatures."""
 
     def _llvm_return_type_for_function(
         self: FunctionCodegenHost, function: MirFunction
     ) -> object:
-        """返回 MIR function 的 callable-aware LLVM return type。"""
+        """Return the callable-aware LLVM return type of a MIR function."""
 
         return_hir_type = function.return_type
         if return_hir_type is None:
@@ -45,7 +45,7 @@ class FunctionCodegenDeclarationsMixin:
         function: MirFunction,
         return_hir_type: HirType,
     ) -> object:
-        """按 function return metadata 选择具体 backend storage type。"""
+        """Select the concrete backend storage type from function return metadata."""
 
         if function.return_callable_abi == "clean" and isinstance(
             return_hir_type,
@@ -85,7 +85,7 @@ class FunctionCodegenDeclarationsMixin:
         function: MirFunction,
         return_hir_type: HirRefType | HirCrefType,
     ) -> object | None:
-        """选择 ref/cref return 指向的 callable-aware storage layout。"""
+        """Select the callable-aware storage layout referenced by a ref/cref return."""
 
         if (
             isinstance(return_hir_type.inner, HirFuncType)
@@ -104,7 +104,7 @@ class FunctionCodegenDeclarationsMixin:
         return self._ptr_to(inner_type)
 
     def _declare_function(self: FunctionCodegenHost, function: MirFunction) -> None:
-        """声明供 forward references 使用的 backend function stub。"""
+        """Declare a backend function stub for forward references."""
 
         receiver_type = self._method_receiver_type(function)
         return_type = self._llvm_return_type_for_function(function)
@@ -127,7 +127,7 @@ class FunctionCodegenDeclarationsMixin:
     def _method_receiver_type(
         self: FunctionCodegenHost, function: MirFunction
     ) -> object | None:
-        """返回绑定 method receiver 的 class backend type。"""
+        """Return the class backend type of a bound method receiver."""
 
         if not function.is_method or not function.binds_receiver:
             return None
@@ -145,7 +145,7 @@ class FunctionCodegenDeclarationsMixin:
         index: int,
         receiver_type: object | None,
     ) -> object:
-        """选择单个 MIR parameter 的 backend ABI type。"""
+        """Select the backend ABI type for a single MIR parameter."""
 
         if (
             index == 0
@@ -169,7 +169,7 @@ class FunctionCodegenDeclarationsMixin:
         parameter: MirVar,
         parameter_type: HirType,
     ) -> object:
-        """按 callable/ref/tuple metadata 选择一个 HIR parameter layout。"""
+        """Select an HIR parameter layout based on callable/ref/tuple metadata."""
 
         if isinstance(parameter_type, (HirRefType, HirCrefType)):
             reference_type = self._reference_parameter_type(parameter, parameter_type)
@@ -205,7 +205,7 @@ class FunctionCodegenDeclarationsMixin:
         parameter: MirVar,
         parameter_type: HirRefType | HirCrefType,
     ) -> object | None:
-        """返回 ref/cref parameter 的特殊 callable-aware layout。"""
+        """Return the specialized callable-aware layout for a ref/cref parameter."""
 
         if (
             isinstance(parameter_type.inner, HirFuncType)

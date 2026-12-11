@@ -1,4 +1,4 @@
-"""绑定 list callable metadata 并选择 list/array LLVM layout。"""
+"""Bind list callable metadata and select the list/array LLVM layout."""
 
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ __all__: list[str] = ["ListContainerMetadataAndTypesMixin"]
 
 
 class _ListElementTypeHost(Protocol):
-    """声明 list element layout 选择所需的通用 container mapper。"""
+    """Declare the shared container mapper required for list element layout selection."""
 
     def _llvm_container_storage_type(
         self,
@@ -44,10 +44,10 @@ class _ListElementTypeHost(Protocol):
 
 
 class ListContainerMetadataAndTypesMixin:
-    """维护 list MIR metadata 与 list/array backend 类型选择。"""
+    """Maintain list MIR metadata and list/array backend type selection."""
 
     def _emit_array_copy(self: ListContainerHost, instr: MirInstr) -> None:
-        """按 MIR metadata 复制一个 owned array value。"""
+        """Copy an owned array value according to MIR metadata."""
 
         meta = list_container_instruction_metadata(instr)
         lhs = required_lhs(instr)
@@ -70,7 +70,7 @@ class ListContainerMetadataAndTypesMixin:
         var: MirVar,
         meta: ListContainerMetadata,
     ) -> None:
-        """把 list-level callable ABI metadata 绑定到 MIR value。"""
+        """Bind list-level callable ABI metadata to a MIR value."""
 
         bind_list_variable_metadata(var, meta)
 
@@ -79,7 +79,7 @@ class ListContainerMetadataAndTypesMixin:
         var: MirVar,
         meta: ListContainerMetadata,
     ) -> None:
-        """把 list element callable ABI metadata 绑定到 MIR value。"""
+        """Bind list element callable ABI metadata to a MIR value."""
 
         bind_list_element_variable_metadata(var, meta)
 
@@ -88,7 +88,7 @@ class ListContainerMetadataAndTypesMixin:
         value: bool | MirVar | None,
         name: str,
     ) -> ContainerIRValueLike:
-        """把 slice flag 规范化为 i1。"""
+        """Normalize a slice flag to i1."""
 
         if isinstance(value, bool):
             return self._const_i1(value)
@@ -102,7 +102,7 @@ class ListContainerMetadataAndTypesMixin:
         value: bool | MirVar | None,
         name: str,
     ) -> ContainerIRValueLike:
-        """把 slice flag 规范化为 runtime 使用的 i64。"""
+        """Normalize a slice flag to i64 for runtime use."""
 
         flag = self._slice_flag_i1(value, name)
         return self._zext(flag, self._int64, name=f"{name}_i64")
@@ -113,7 +113,7 @@ class ListContainerMetadataAndTypesMixin:
         value: ContainerIRValueLike,
         elem_type: object,
     ) -> None:
-        """调用 runtime append，并按元素 LLVM 类型擦除指针。"""
+        """Invoke runtime append with the element pointer erased by its LLVM type."""
 
         erased = self._emit_temp_ptr(value, elem_type, "list_append_elem")
         fn = self._get_global("cy_list_append")
@@ -143,7 +143,7 @@ class ListContainerMetadataAndTypesMixin:
         self: ListContainerHost,
         meta: ListContainerMetadata,
     ) -> ListContainerElementTypeMetadata:
-        """返回 list element layout 所需的固定 metadata。"""
+        """Return the fixed metadata required for list element layout."""
 
         return ListContainerElementTypeMetadata(
             callable_storage_abi=list_element_storage_abi(
@@ -161,7 +161,7 @@ class ListContainerMetadataAndTypesMixin:
         self: ListContainerHost,
         meta: ListContainerMetadata,
     ) -> object:
-        """按 list MIR metadata 生成元素 LLVM 类型。"""
+        """Generate the element LLVM type from list MIR metadata."""
 
         return self._llvm_list_elem_type(
             required_element_type(meta),

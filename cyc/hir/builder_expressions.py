@@ -61,7 +61,7 @@ def _many(value: _T | list[_T] | None) -> tuple[_T, ...]:
 
 @dataclass
 class HirArgList:
-    """保存调用的三类参数并支持旧的二元解包接口。"""
+    """Store the three call argument categories and support the legacy two-element unpacking interface."""
 
     args: list[HirExpression] = field(default_factory=list)
     kwargs: dict[str, HirExpression] = field(default_factory=dict)
@@ -129,13 +129,13 @@ class ExpressionBuilderMixin(
         return cast(HirExpression, node)
 
     def visitExpr(self, ctx: CyParser.ExprContext) -> HirExpression | None:
-        """构造表达式规则的 HIR 根节点。"""
+        """Construct the HIR root node for an expression rule."""
 
         t = ctx.ternary()
         return self._visit_expression(t, "expression") if t else None
 
     def visitTernary(self, ctx: CyParser.TernaryContext) -> HirExpression:
-        """构造条件表达式或其非条件子表达式。"""
+        """Construct a conditional expression or its non-conditional subexpression."""
 
         or_exprs = cast(
             CyParser.Or_exprContext | list[CyParser.Or_exprContext],
@@ -154,17 +154,17 @@ class ExpressionBuilderMixin(
         return cast(HirExpression, self.visitChildren(ctx))
 
     def visitOr_expr(self, ctx: CyParser.Or_exprContext) -> HirExpression:
-        """按源码顺序构造逻辑或表达式。"""
+        """Construct a logical-OR expression in source order."""
 
         return self._fold_left_binops(_many(ctx.and_expr()), "or")
 
     def visitAnd_expr(self, ctx: CyParser.And_exprContext) -> HirExpression:
-        """按源码顺序构造逻辑与表达式。"""
+        """Construct a logical-AND expression in source order."""
 
         return self._fold_left_binops(_many(ctx.not_expr()), "and")
 
     def visitNot_expr(self, ctx: CyParser.Not_exprContext) -> HirExpression:
-        """构造逻辑非或下一级比较表达式。"""
+        """Construct a logical-NOT or next-precedence comparison expression."""
 
         if ctx.NOT() is not None:
             return HirUnaryOp(
@@ -174,22 +174,22 @@ class ExpressionBuilderMixin(
         return self._visit_expression(ctx.comparison(), "comparison")
 
     def visitComparison(self, ctx: CyParser.ComparisonContext) -> HirExpression:
-        """按运算符顺序折叠比较表达式。"""
+        """Fold comparison expressions in operator order."""
 
         return self._fold_context_ops(_many(ctx.bitwise()), _many(ctx.comp_op()))
 
     def visitBitwise(self, ctx: CyParser.BitwiseContext) -> HirExpression:
-        """按运算符顺序折叠位运算表达式。"""
+        """Fold bitwise expressions in operator order."""
 
         return self._fold_context_ops(_many(ctx.arith()), _many(ctx.bit_op()))
 
     def visitArith(self, ctx: CyParser.ArithContext) -> HirExpression:
-        """按运算符顺序折叠加减表达式。"""
+        """Fold additive expressions in operator order."""
 
         return self._fold_context_ops(_many(ctx.term()), _many(ctx.add_op()))
 
     def visitTerm(self, ctx: CyParser.TermContext) -> HirExpression:
-        """按运算符顺序折叠乘除表达式。"""
+        """Fold multiplicative expressions in operator order."""
 
         return self._fold_context_ops(_many(ctx.unary()), _many(ctx.mul_op()))
 
@@ -222,7 +222,7 @@ class ExpressionBuilderMixin(
         return result
 
     def visitUnary(self, ctx: CyParser.UnaryContext) -> HirExpression:
-        """构造一元表达式并折叠带符号数值字面量。"""
+        """Construct a unary expression and fold signed numeric literals."""
 
         if ctx.unary_op():
             op = _text(ctx.unary_op())
@@ -241,7 +241,7 @@ class ExpressionBuilderMixin(
         return self._visit_expression(ctx.exponent(), "exponent")
 
     def visitExponent(self, ctx: CyParser.ExponentContext) -> HirExpression:
-        """构造右结合的幂表达式。"""
+        """Construct a right-associative power expression."""
 
         base = self._visit_expression(ctx.primary(), "exponent base")
         if ctx.exponent():
@@ -250,7 +250,7 @@ class ExpressionBuilderMixin(
         return base
 
     def visitPrimary(self, ctx: CyParser.PrimaryContext) -> HirExpression:
-        """依次把调用、下标和属性 trailer 应用到原子表达式。"""
+        """Apply call, subscript, and attribute trailers sequentially to an atom expression."""
 
         atom = self._visit_expression(ctx.atom(), "atom")
         trailers = cast(
@@ -263,38 +263,38 @@ class ExpressionBuilderMixin(
         return atom
 
     def visitAtom(self, ctx: CyParser.AtomContext) -> HirExpression:
-        """分派原子表达式的具体语法形态。"""
+        """Dispatch on the concrete syntactic form of an atom expression."""
 
         return cast(HirExpression, self.visitChildren(ctx))
 
     def visitNameExpr(self, ctx: CyParser.NameExprContext) -> HirNameRef:
-        """构造名称引用表达式。"""
+        """Construct a name-reference expression."""
 
         ref = HirNameRef(name=_text(ctx.NAME()))
         _ = attach_name_span_from_terminal(ref, ctx.NAME())
         return attach_span_from_context(ref, ctx)
 
     def visitLitExpr(self, ctx: CyParser.LitExprContext) -> HirLiteral:
-        """构造字面量表达式。"""
+        """Construct a literal expression."""
 
         return self.visitLiteral(
             self._required_context(ctx.literal(), "literal expression")
         )
 
     def visitParenExpr(self, ctx: CyParser.ParenExprContext) -> HirExpression:
-        """返回括号包裹的内部表达式。"""
+        """Return the inner expression wrapped in parentheses."""
 
         return self._visit_expression(ctx.expr(), "parenthesized expression")
 
     def visitSelfExpr(self, ctx: CyParser.SelfExprContext) -> HirNameRef:
-        """构造 ``self`` 名称引用。"""
+        """Construct a ``self`` name reference."""
 
         ref = HirNameRef(name="self")
         _ = attach_name_span_from_terminal(ref, ctx.SELF())
         return attach_span_from_context(ref, ctx)
 
     def visitListLitExpr(self, ctx: CyParser.ListLitExprContext) -> HirListLiteral:
-        """构造列表字面量表达式。"""
+        """Construct a list literal expression."""
 
         return cast(
             HirListLiteral,
@@ -307,7 +307,7 @@ class ExpressionBuilderMixin(
         self,
         ctx: CyParser.TupleLitExprContext,
     ) -> HirTupleLiteral:
-        """构造元组字面量表达式。"""
+        """Construct a tuple literal expression."""
 
         return cast(
             HirTupleLiteral,
@@ -317,7 +317,7 @@ class ExpressionBuilderMixin(
         )
 
     def visitDictLitExpr(self, ctx: CyParser.DictLitExprContext) -> HirDictLiteral:
-        """构造字典字面量表达式。"""
+        """Construct a dict literal expression."""
 
         if ctx.dict_literal():
             exprs = self._expr_list(
@@ -336,7 +336,7 @@ class ExpressionBuilderMixin(
         return HirDictLiteral(entries=[])
 
     def visitSetLitExpr(self, ctx: CyParser.SetLitExprContext) -> HirSetLiteral:
-        """构造集合字面量表达式。"""
+        """Construct a set literal expression."""
 
         if ctx.set_literal():
             elements = [
@@ -352,14 +352,14 @@ class ExpressionBuilderMixin(
         self,
         ctx: CyParser.EmptySetConsExprContext,
     ) -> HirSetLiteral:
-        """构造具有显式元素类型的空集合。"""
+        """Construct an empty set with an explicit element type."""
 
         expr = HirSetLiteral(elements=[])
         expr.resolved_type = HirSetType(inner=self._visit_type(ctx.type_expr()))
         return expr
 
     def visitLambdaExpr(self, ctx: CyParser.LambdaExprContext) -> HirNameRef:
-        """构造 lambda 并返回其合成函数名称引用。"""
+        """Construct a lambda and return its synthetic function name reference."""
 
         return self._visit_lambda(
             self._required_context(ctx.lambda_expr(), "lambda expression")
@@ -401,12 +401,12 @@ class ExpressionBuilderMixin(
         return attach_span_from_context(HirNameRef(name=func_name), ctx)
 
     def visitLambda_expr(self, ctx: CyParser.Lambda_exprContext) -> HirNameRef:
-        """处理 grammar 中的 lambda 子规则。"""
+        """Handle the lambda subrule in the grammar."""
 
         return self._visit_lambda(ctx)
 
     def visitSliceConsExpr(self, ctx: CyParser.SliceConsExprContext) -> HirSlice:
-        """构造显式 ``slice(...)`` 值。"""
+        """Construct an explicit ``slice(...)`` value."""
 
         arglist = self._visit_arglist(ctx.arglist())
         args, kwargs = arglist.args, arglist.kwargs
@@ -564,7 +564,7 @@ class ExpressionBuilderMixin(
 
     @override
     def visitAssignment(self, ctx: CyParser.AssignmentContext) -> HirAssign:
-        """构造普通或解构赋值。"""
+        """Construct a regular or destructuring assignment."""
 
         value = self._visit_expression(ctx.expr(), "assignment value")
         target_list = self._required_context(ctx.target_list(), "assignment target list")
@@ -579,7 +579,7 @@ class ExpressionBuilderMixin(
         self,
         ctx: CyParser.Typed_assignmentContext,
     ) -> HirAssign:
-        """构造携带显式目标类型的赋值。"""
+        """Construct an assignment with an explicit target type."""
 
         target = self._target_to_expr(
             cast(CyParser.Typed_targetContext, ctx.typed_target())

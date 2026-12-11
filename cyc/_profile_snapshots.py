@@ -28,7 +28,7 @@ __all__: list[str] = [
 
 
 def __getattr__(name: str) -> object:
-    """按需转发旧私有 snapshot helper，保持历史测试路径。"""
+    """Forward legacy private snapshot helpers on demand to preserve historical test paths."""
 
     compatibility = {
         "_file_sha256": file_sha256,

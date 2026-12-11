@@ -1,4 +1,4 @@
-"""HIR 异常 effect 的结构化值模型与组合规则。"""
+"""Structured value model and composition rules for HIR exception effects."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ __all__: list[str] = [
 
 
 class CatchExitEffect(Enum):
-    """可能离开当前 catch/finally region 的控制流。"""
+    """Control flow that may exit the current catch/finally region."""
 
     BREAK = auto()
     CONTINUE = auto()
@@ -26,7 +26,7 @@ class CatchExitEffect(Enum):
 
 
 class CleanupEffect(Enum):
-    """异常路径需要覆盖的 ownership cleanup 类别。"""
+    """Ownership cleanup categories required along exception paths."""
 
     TEMPORARY = auto()
     LOCAL = auto()
@@ -36,14 +36,14 @@ class CleanupEffect(Enum):
 
 
 class PayloadBorrowEffect(Enum):
-    """catch payload 的借用与逃逸行为。"""
+    """Borrowing and escape behavior of a catch payload."""
 
     BORROW = auto()
     ESCAPE = auto()
 
 
 class ExceptionEffectReason(Enum):
-    """effect 为保守或不支持状态的稳定原因码。"""
+    """Stable reason codes for conservative or unsupported effect states."""
 
     UNKNOWN_HIR_NODE = auto()
     UNKNOWN_THROWN_TYPE = auto()
@@ -56,25 +56,25 @@ class ExceptionEffectReason(Enum):
 
 @dataclass(frozen=True, slots=True)
 class ExceptionTypeSet:
-    """可能抛出的异常类型集合；``includes_unknown`` 不用 ``None`` 隐式表达。"""
+    """Set of exception types that may be thrown; ``includes_unknown`` is not implicitly represented by ``None``."""
 
     known: frozenset[str] = frozenset()
     includes_unknown: bool = False
 
     @classmethod
     def of(cls, *names: str) -> ExceptionTypeSet:
-        """由已知异常类型名构造集合。"""
+        """Construct a set from known exception type names."""
 
         return cls(frozenset(names))
 
     @classmethod
     def unknown(cls) -> ExceptionTypeSet:
-        """构造包含未知异常类型的集合。"""
+        """Construct a set containing unknown exception types."""
 
         return cls(includes_unknown=True)
 
     def union(self, *others: ExceptionTypeSet) -> ExceptionTypeSet:
-        """合并分支或顺序执行可能产生的异常类型。"""
+        """Merge exception types that may arise from branches or sequential execution."""
 
         known = set(self.known)
         includes_unknown = self.includes_unknown
@@ -89,7 +89,7 @@ class ExceptionTypeSet:
         *,
         catches_all: bool,
     ) -> ExceptionTypeSet:
-        """移除被当前 try handler 消费的异常类型。"""
+        """Remove exception types consumed by the current try handler."""
 
         if catches_all:
             return ExceptionTypeSet()
@@ -100,14 +100,14 @@ class ExceptionTypeSet:
 
     @property
     def may_unwind(self) -> bool:
-        """集合是否包含任意已知或未知异常。"""
+        """Check whether the set contains any known or unknown exception."""
 
         return self.includes_unknown or bool(self.known)
 
 
 @dataclass(frozen=True, slots=True)
 class ExceptionEffectSummary:
-    """语义分析后供 EH eligibility 与 lowering 共同消费的 effect 摘要。"""
+    """Post-semantic-analysis effect summary consumed by both EH eligibility and lowering."""
 
     may_unwind: bool = False
     thrown_types: ExceptionTypeSet = ExceptionTypeSet()
@@ -126,20 +126,20 @@ class ExceptionEffectSummary:
 
     @classmethod
     def no_effect(cls) -> ExceptionEffectSummary:
-        """构造无异常、无 cleanup、无控制流退出的摘要。"""
+        """Construct a summary with no exceptions, no cleanup, and no control-flow exits."""
 
         return cls()
 
     @classmethod
     def throwing(cls, *type_names: str) -> ExceptionEffectSummary:
-        """构造抛出一组已知异常类型的摘要。"""
+        """Construct a summary that throws a set of known exception types."""
 
         thrown_types = ExceptionTypeSet.of(*type_names)
         return cls(may_unwind=True, thrown_types=thrown_types)
 
     @classmethod
     def unknown_node(cls, node: object) -> ExceptionEffectSummary:
-        """未知节点必须 fail-closed，不能被当作 no-unwind。"""
+        """Unknown nodes must fail-closed and cannot be treated as no-unwind."""
 
         return cls(
             may_unwind=True,
@@ -155,7 +155,7 @@ class ExceptionEffectSummary:
 
     @classmethod
     def dynamic_call(cls) -> ExceptionEffectSummary:
-        """构造无法静态解析目标的动态调用边界摘要。"""
+        """Construct a summary for a dynamic call boundary whose target cannot be resolved statically."""
 
         return cls(
             may_unwind=True,
@@ -171,7 +171,7 @@ class ExceptionEffectSummary:
 
     @classmethod
     def exit(cls, effect: CatchExitEffect) -> ExceptionEffectSummary:
-        """构造 break、continue、return 或 rethrow 控制流摘要。"""
+        """Construct a control-flow summary for break, continue, return, or rethrow."""
 
         if effect is CatchExitEffect.RETHROW:
             return cls(
@@ -184,7 +184,7 @@ class ExceptionEffectSummary:
 
     @classmethod
     def join(cls, *summaries: ExceptionEffectSummary) -> ExceptionEffectSummary:
-        """保守合并 branch 或 sequence 中出现的全部 effect。"""
+        """Conservatively merge all effects occurring in a branch or sequence."""
 
         if not summaries:
             return cls.no_effect()
@@ -216,7 +216,7 @@ class ExceptionEffectSummary:
 
     @classmethod
     def sequence(cls, *summaries: ExceptionEffectSummary) -> ExceptionEffectSummary:
-        """顺序组合 effect；当前采用保守并集，不忽略不可达尾部。"""
+        """Sequentially compose effects; currently uses a conservative union without ignoring unreachable tails."""
 
         return cls.join(*summaries)
 
@@ -226,12 +226,12 @@ class ExceptionEffectSummary:
         condition: ExceptionEffectSummary,
         *branches: ExceptionEffectSummary,
     ) -> ExceptionEffectSummary:
-        """组合条件表达式和所有可达分支。"""
+        """Compose a condition expression and all reachable branches."""
 
         return cls.join(condition, *branches)
 
     def within_loop(self) -> ExceptionEffectSummary:
-        """循环消费本层 break/continue，但向外保留 return/rethrow。"""
+        """A loop consumes local break/continue while propagating return/rethrow outward."""
 
         return ExceptionEffectSummary(
             may_unwind=self.may_unwind,
@@ -256,7 +256,7 @@ class ExceptionEffectSummary:
         caught_names: Iterable[str] = (),
         catches_all: bool = False,
     ) -> ExceptionEffectSummary:
-        """组合 try/except/finally，并只让未捕获异常离开当前 region。"""
+        """Compose try/except/finally, allowing only uncaught exceptions to exit the current region."""
 
         handler_summary = cls.branch(cls.no_effect(), *tuple(handlers))
         combined = cls.join(body, handler_summary, finally_body)

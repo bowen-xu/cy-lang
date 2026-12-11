@@ -29,7 +29,7 @@ __all__ = ["ExpressionInferenceAnalyzer", "ExpressionInferenceHost"]
 
 
 class ExpressionInferenceHost(Protocol):
-    """声明 expression inference 所需的最小外部语义能力。"""
+    """Declare the minimal external semantic capabilities required for expression inference."""
 
     _INTEGER_PRIMITIVE_WIDTHS: ClassVar[dict[PrimitiveKind, int]]
     _SIGNED_INTEGER_BY_WIDTH: ClassVar[dict[int, PrimitiveKind]]
@@ -37,242 +37,242 @@ class ExpressionInferenceHost(Protocol):
 
     @property
     def expression_inference_assigned(self) -> set[str]:
-        """声明 expression inference 所需的 assigned 宿主能力。"""
+        """Declare the assigned host capability required for expression inference."""
 
         ...
 
     @expression_inference_assigned.setter
     def expression_inference_assigned(self, value: set[str]) -> None:
-        """声明 expression inference 所需的 assigned 宿主能力。"""
+        """Declare the assigned host capability required for expression inference."""
 
         ...
 
     @property
     def expression_inference_current_class(self) -> HirClass | None:
-        """声明 expression inference 所需的 current class 宿主能力。"""
+        """Declare the current class host capability required for expression inference."""
 
         ...
 
     @expression_inference_current_class.setter
     def expression_inference_current_class(self, value: HirClass | None) -> None:
-        """声明 expression inference 所需的 current class 宿主能力。"""
+        """Declare the current class host capability required for expression inference."""
 
         ...
 
     @property
     def expression_inference_grounding(self) -> GroundingSpace:
-        """声明 expression inference 所需的 grounding 宿主能力。"""
+        """Declare the grounding host capability required for expression inference."""
 
         ...
 
     @expression_inference_grounding.setter
     def expression_inference_grounding(self, value: GroundingSpace) -> None:
-        """声明 expression inference 所需的 grounding 宿主能力。"""
+        """Declare the grounding host capability required for expression inference."""
 
         ...
 
     def expression_inference_type_error_cls(self) -> type[Exception]:
-        """声明 expression inference 所需的 type error cls 宿主能力。"""
+        """Declare the type error cls host capability required for expression inference."""
 
         ...
 
     def expression_inference_check_assignable(
         self, declared: HirType, inferred: HirType
     ) -> None:
-        """声明 expression inference 所需的 check assignable 宿主能力。"""
+        """Declare the check assignable host capability required for expression inference."""
 
         ...
 
     def expression_inference_check_hashable_runtime_type(
         self, typ: HirType, role: str
     ) -> None:
-        """声明 expression inference 所需的 check hashable runtime type 宿主能力。"""
+        """Declare the check hashable runtime type host capability required for expression inference."""
 
         ...
 
     def expression_inference_coerce_cref_rvalue(
         self, expr: HirExpression, expected_type: HirType | None = None
     ) -> HirExpression:
-        """声明 expression inference 所需的 coerce cref rvalue 宿主能力。"""
+        """Declare the coerce cref rvalue host capability required for expression inference."""
 
         ...
 
     def expression_inference_coerce_storage_value(
         self, expr: HirExpression, expected_type: HirType
     ) -> HirExpression:
-        """声明 expression inference 所需的 coerce storage value 宿主能力。"""
+        """Declare the coerce storage value host capability required for expression inference."""
 
         ...
 
     def expression_inference_infer_expr(self, expr: HirExpression) -> None:
-        """声明 expression inference 所需的 infer expr 宿主能力。"""
+        """Declare the infer expr host capability required for expression inference."""
 
         ...
 
     def expression_inference_infer_call_expr(self, expr: HirExpression) -> None:
-        """声明 expression inference 所需的 infer call expr 宿主能力。"""
+        """Declare the infer call expr host capability required for expression inference."""
 
         ...
 
     def expression_inference_infer_array_cons_expr(self, expr: HirExpression) -> None:
-        """声明 expression inference 所需的 infer array cons expr 宿主能力。"""
+        """Declare the infer array cons expr host capability required for expression inference."""
 
         ...
 
     def expression_inference_infer_attr_expr(self, expr: HirExpression) -> None:
-        """声明 expression inference 所需的 infer attr expr 宿主能力。"""
+        """Declare the infer attr expr host capability required for expression inference."""
 
         ...
 
     def expression_inference_infer_cref_expr(self, expr: HirExpression) -> None:
-        """声明 expression inference 所需的 infer cref expr 宿主能力。"""
+        """Declare the infer cref expr host capability required for expression inference."""
 
         ...
 
     def expression_inference_infer_cref_load_expr(self, expr: HirExpression) -> None:
-        """声明 expression inference 所需的 infer cref load expr 宿主能力。"""
+        """Declare the infer cref load expr host capability required for expression inference."""
 
         ...
 
     def expression_inference_infer_dict_literal(self, expr: HirExpression) -> None:
-        """声明 expression inference 所需的 infer dict literal 宿主能力。"""
+        """Declare the infer dict literal host capability required for expression inference."""
 
         ...
 
     def expression_inference_infer_generic_class_cons_expr(
         self, expr: HirExpression
     ) -> None:
-        """声明 expression inference 所需的 infer generic class cons expr 宿主能力。"""
+        """Declare the infer generic class cons expr host capability required for expression inference."""
 
         ...
 
     def expression_inference_infer_generic_class_type_object_expr(
         self, expr: HirExpression
     ) -> None:
-        """声明 expression inference 所需的 infer generic class type object expr 宿主能力。"""
+        """Declare the infer generic class type object expr host capability required for expression inference."""
 
         ...
 
     def expression_inference_infer_list_literal(self, expr: HirExpression) -> None:
-        """声明 expression inference 所需的 infer list literal 宿主能力。"""
+        """Declare the infer list literal host capability required for expression inference."""
 
         ...
 
     def expression_inference_infer_new_expr(self, expr: HirExpression) -> None:
-        """声明 expression inference 所需的 infer new expr 宿主能力。"""
+        """Declare the infer new expr host capability required for expression inference."""
 
         ...
 
     def expression_inference_infer_ref_expr(self, expr: HirExpression) -> None:
-        """声明 expression inference 所需的 infer ref expr 宿主能力。"""
+        """Declare the infer ref expr host capability required for expression inference."""
 
         ...
 
     def expression_inference_infer_set_literal(self, expr: HirExpression) -> None:
-        """声明 expression inference 所需的 infer set literal 宿主能力。"""
+        """Declare the infer set literal host capability required for expression inference."""
 
         ...
 
     def expression_inference_infer_subscript_expr(self, expr: HirExpression) -> None:
-        """声明 expression inference 所需的 infer subscript expr 宿主能力。"""
+        """Declare the infer subscript expr host capability required for expression inference."""
 
         ...
 
     def expression_inference_infer_tuple_literal(self, expr: HirExpression) -> None:
-        """声明 expression inference 所需的 infer tuple literal 宿主能力。"""
+        """Declare the infer tuple literal host capability required for expression inference."""
 
         ...
 
     def expression_inference_infer_unsafe_cast_expr(self, expr: HirExpression) -> None:
-        """声明 expression inference 所需的 infer unsafe cast expr 宿主能力。"""
+        """Declare the infer unsafe cast expr host capability required for expression inference."""
 
         ...
 
     def expression_inference_infer_var_decl(self, expr: HirExpression) -> None:
-        """声明 expression inference 所需的 infer var decl 宿主能力。"""
+        """Declare the infer var decl host capability required for expression inference."""
 
         ...
 
     def expression_inference_infer_variant_cons_expr(self, expr: HirExpression) -> None:
-        """声明 expression inference 所需的 infer variant cons expr 宿主能力。"""
+        """Declare the infer variant cons expr host capability required for expression inference."""
 
         ...
 
     def expression_inference_infer_vref_expr(self, expr: HirExpression) -> None:
-        """声明 expression inference 所需的 infer vref expr 宿主能力。"""
+        """Declare the infer vref expr host capability required for expression inference."""
 
         ...
 
     def expression_inference_ensure_function_inferred(self, func: HirFunction) -> None:
-        """声明 expression inference 所需的 ensure function inferred 宿主能力。"""
+        """Declare the ensure function inferred host capability required for expression inference."""
 
         ...
 
     def expression_inference_function_effective_return_type(
         self, func: HirFunction
     ) -> HirType | None:
-        """声明 expression inference 所需的 function effective return type 宿主能力。"""
+        """Declare the function effective return type host capability required for expression inference."""
 
         ...
 
     def expression_inference_is_class_interface_type(self, typ: HirType | None) -> bool:
-        """声明 expression inference 所需的 is class interface type 宿主能力。"""
+        """Declare the is class interface type host capability required for expression inference."""
 
         ...
 
     def expression_inference_is_dict_view_type(self, typ: HirType | None) -> bool:
-        """声明 expression inference 所需的 is dict view type 宿主能力。"""
+        """Declare the is dict view type host capability required for expression inference."""
 
         ...
 
     def expression_inference_match_narrowed_expr_type(
         self, expr: HirExpression
     ) -> HirType | None:
-        """声明 expression inference 所需的 match narrowed expr type 宿主能力。"""
+        """Declare the match narrowed expr type host capability required for expression inference."""
 
         ...
 
     def expression_inference_record_class_interface_runtime_target(
         self, interface_type: HirType
     ) -> None:
-        """声明 expression inference 所需的 record class interface runtime target 宿主能力。"""
+        """Declare the record class interface runtime target host capability required for expression inference."""
 
         ...
 
     def expression_inference_resolve_operator_overload(
         self, expr: HirBinOp
     ) -> HirFunction | None:
-        """声明 expression inference 所需的 resolve operator overload 宿主能力。"""
+        """Declare the resolve operator overload host capability required for expression inference."""
 
         ...
 
     def expression_inference_sequence_item_type(
         self, return_type: HirType | None
     ) -> HirType:
-        """声明 expression inference 所需的 sequence item type 宿主能力。"""
+        """Declare the sequence item type host capability required for expression inference."""
 
         ...
 
     def expression_inference_sequence_protocol_methods(
         self, typ: HirType
     ) -> tuple[HirFunction, HirFunction] | None:
-        """声明 expression inference 所需的 sequence protocol methods 宿主能力。"""
+        """Declare the sequence protocol methods host capability required for expression inference."""
 
         ...
 
     def expression_inference_resolve_type(self, typ: HirType | None) -> HirType | None:
-        """声明 expression inference 所需的 resolve type 宿主能力。"""
+        """Declare the resolve type host capability required for expression inference."""
 
         ...
 
     def expression_inference_operator_method_name(self, op: str) -> str | None:
-        """声明 expression inference 所需的 operator method name 宿主能力。"""
+        """Declare the operator method name host capability required for expression inference."""
 
         ...
 
 
 class ExpressionInferenceAnalyzer(ExpressionInferenceMixin):
-    """拥有名称、literal、operator、reflection 与 slice 推断职责闭包。"""
+    """Own the responsibility closure for name, literal, operator, reflection, and slice inference."""
 
     _BINOP_RESULT: ClassVar[dict[tuple[str, str], PrimitiveKind]] = {
         ("int64", "int64"): PrimitiveKind.INT64,
@@ -478,41 +478,41 @@ class ExpressionInferenceAnalyzer(ExpressionInferenceMixin):
         return self._host.expression_inference_operator_method_name(op)
 
     def infer_expr(self, expr: HirExpression) -> None:
-        """推断表达式。"""
+        """Infer an expression."""
 
         self._infer_expr(expr)
 
     def infer_reflection_expr(
         self, expr: HirIsinstance | HirTypeExpr | HirHasattr
     ) -> None:
-        """推断反射表达式。"""
+        """Infer a reflection expression."""
 
         self._infer_reflection_expr(expr)
 
     def infer_name_ref_expr(self, expr: HirNameRef) -> None:
-        """推断名称引用。"""
+        """Infer a name reference."""
 
         self._infer_name_ref_expr(expr)
 
     def literal_type(self, expr: HirLiteral) -> HirType:
-        """返回 literal 类型。"""
+        """Return the literal type."""
 
         return self._literal_type(expr)
 
     def unary_type(self, expr: HirUnaryOp) -> HirType:
-        """返回 unary 类型。"""
+        """Return the unary type."""
 
         return self._unary_type(expr)
 
     def binop_type(self, expr: HirBinOp) -> HirType:
-        """返回 binary operator 类型。"""
+        """Return the binary operator type."""
 
         return self._binop_type(expr)
 
     def pointer_binop_type(
         self, expr: HirBinOp, left_type: HirType, right_type: HirType
     ) -> HirType | None:
-        """返回 pointer binary operator 类型。"""
+        """Return the pointer binary operator type."""
 
         return self._pointer_binop_type(expr, left_type, right_type)
 
@@ -524,52 +524,52 @@ class ExpressionInferenceAnalyzer(ExpressionInferenceMixin):
         left_kind: str,
         right_kind: str,
     ) -> HirType | None:
-        """返回 comparison binary operator 类型。"""
+        """Return the comparison binary operator type."""
 
         return self._comparison_binop_type(
             expr, left_type, right_type, left_kind, right_kind
         )
 
     def check_tuple_comparable(self, left: HirType, right: HirType) -> None:
-        """检查 tuple 比较兼容性。"""
+        """Check tuple comparison compatibility."""
 
         self._check_tuple_comparable(left, right)
 
     def check_tuple_membership_comparable(
         self, value_type: HirType, tuple_type: HirTupleType
     ) -> None:
-        """检查 tuple membership 兼容性。"""
+        """Check tuple membership compatibility."""
 
         self._check_tuple_membership_comparable(value_type, tuple_type)
 
     def primitive_mod_result_kind(
         self, left: PrimitiveKind, right: PrimitiveKind
     ) -> PrimitiveKind | None:
-        """返回 primitive 取模结果类型。"""
+        """Return the primitive modulo result type."""
 
         return self._primitive_mod_result_kind(left, right)
 
     def is_exception_record_type(self, typ: HirType | None) -> bool:
-        """判断 exception record 类型。"""
+        """Check whether a type is an exception record."""
 
         return self._is_exception_record_type(typ)
 
     def kind_name(self, typ: HirType) -> str:
-        """返回类型 kind 名称。"""
+        """Return the type kind name."""
 
         return self._kind_name(typ)
 
     def redefined_var_type(self, decl: HirVarDecl) -> HirType | None:
-        """解析重定义变量类型。"""
+        """Resolve the type of a redefined variable."""
 
         return self._redefined_var_type(decl)
 
     def infer_slice(self, expr: HirSlice) -> None:
-        """推断 slice。"""
+        """Infer a slice."""
 
         self._infer_slice(expr)
 
     def check_simple_slice_assignment(self, expr: HirSlice) -> None:
-        """检查简单 slice assignment。"""
+        """Check a simple slice assignment."""
 
         self._check_simple_slice_assignment(expr)

@@ -1,4 +1,4 @@
-"""泛型调用推断的关键字参数重写职责。"""
+"""Keyword argument rewriting responsibility for generic call inference."""
 
 from __future__ import annotations
 
@@ -43,7 +43,7 @@ __all__: list[str] = ["KeywordArgumentRewriteMixin"]
 
 
 class KeywordArgumentRewriteMixin(GenericCallInferenceMixinBase):
-    """封装 variadic_rewrite 阶段的特化与替换规则。"""
+    """Encapsulate specialization and substitution rules for the variadic_rewrite phase."""
 
     @overload
     def _substitute_kwargs_access(

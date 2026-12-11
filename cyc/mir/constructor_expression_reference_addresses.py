@@ -1,4 +1,4 @@
-"""ref/cref/vref 构造需要的地址与类型调整。"""
+"""Address and type adjustments required for ref/cref/vref construction."""
 
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ __all__: list[str] = ["ConstructorReferenceAddressMixin"]
 
 
 class ConstructorReferenceAddressMixin(_ConstructorExpressionHostBase, ABC):
-    """调整 ref/cref 基类地址并构造引用地址 value。"""
+    """Adjust the ref/cref base class address and construct the reference address value."""
 
     @override
     def _adjust_reference_base_addr(

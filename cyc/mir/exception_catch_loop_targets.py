@@ -14,7 +14,7 @@ def _register_catch_collection_targets(
     statement: HirFor,
     context: TryCallableContext,
 ) -> None:
-    """从 list/dict-view/tuple/array loop 推进 callable 证明。"""
+    """Advance callable proofs from list/dict-view/tuple/array loops."""
 
     context.clean_callable_names.update(
         host._clean_callable_targets_from_list_loop(
@@ -77,7 +77,7 @@ def _register_catch_iterator_targets(
     statement: HirFor,
     context: TryCallableContext,
 ) -> None:
-    """从 iterator loop 推进 callable 证明。"""
+    """Advance callable proofs from iterator loops."""
 
     context.clean_callable_names.update(
         host._clean_callable_targets_from_list_iterator_loop(
@@ -148,7 +148,7 @@ def register_catch_loop_targets(
     statement: HirFor,
     context: TryCallableContext,
 ) -> None:
-    """从各类容器和 iterator loop 推进 callable storage 证明。"""
+    """Advance callable storage proofs from container and iterator loops."""
 
     _register_catch_collection_targets(host, statement, context)
     _register_catch_iterator_targets(host, statement, context)

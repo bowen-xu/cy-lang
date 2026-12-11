@@ -1,4 +1,4 @@
-"""生成 vref wrapper clean signature、默认实现与缺失实现 stub。"""
+"""Emit vref wrapper clean signatures, default implementations, and missing-implementation stubs."""
 
 from __future__ import annotations
 
@@ -15,16 +15,16 @@ __all__: list[str] = ["VrefWrapperCodegenDefaultsAndSignaturesMixin"]
 
 
 class VrefWrapperCodegenDefaultsAndSignaturesMixin:
-    """实现 clean wrapper signature、协议默认实现与未实现 stub。"""
+    """Implement clean wrapper signatures, protocol default implementations, and unimplemented stubs."""
 
-    _builder: object  # pyright: ignore[reportUninitializedInstanceVariable]  # 由组合根 host 初始化
+    _builder: object  # pyright: ignore[reportUninitializedInstanceVariable]  # Initialized by the composition root host
 
     def _vref_unimplemented_stub(
         self: VrefWrapperCodegenHost,
         actual_name: str,
         interface_method: HirFunction,
     ) -> VrefIRValueLike:
-        """生成调用 null-ref panic 的缺失 witness stub。"""
+        """Emit a missing witness stub that invokes null-ref panic."""
 
         owner = self._method_owner_name(interface_method)
         source_name = interface_method.source_name or interface_method.name
@@ -58,7 +58,7 @@ class VrefWrapperCodegenDefaultsAndSignaturesMixin:
         self: VrefWrapperCodegenHost,
         interface_method: HirFunction,
     ) -> HirFunction | None:
-        """返回 interface method 对应的 resolved protocol default function。"""
+        """Return the resolved protocol default function corresponding to an interface method."""
 
         protocol_name = (
             interface_method.owner_protocol_base_name
@@ -81,7 +81,7 @@ class VrefWrapperCodegenDefaultsAndSignaturesMixin:
         actual_name: str,
         object_pointer: VrefIRValueLike,
     ) -> VrefIRValueLike:
-        """构造协议默认方法接收的 vref self aggregate。"""
+        """Build the vref self aggregate received by a protocol default method."""
 
         target_name = (
             default_method.owner_protocol_base_name
@@ -105,7 +105,7 @@ class VrefWrapperCodegenDefaultsAndSignaturesMixin:
     def _vref_clean_wrapper_function_type(
         self: VrefWrapperCodegenHost, method: HirFunction
     ) -> object:
-        """构造 witness table clean slot 的精确 function type。"""
+        """Build the exact function type for a witness table clean slot."""
 
         return_type = (
             self._void
@@ -132,7 +132,7 @@ class VrefWrapperCodegenDefaultsAndSignaturesMixin:
         clean: bool,
         param_index: int,
     ) -> object:
-        """返回 wrapper parameter 在目标 clean ABI 中的 LLVM 类型。"""
+        """Return the LLVM type of a wrapper parameter in the target clean ABI."""
 
         clean_indices = self._callable_abi_metadata.vref_clean_callable_param_indices
         if (
@@ -153,7 +153,7 @@ class VrefWrapperCodegenDefaultsAndSignaturesMixin:
     def _vref_wrapper_value_param_count(
         self: VrefWrapperCodegenHost, method: HirFunction
     ) -> int:
-        """返回 wrapper signature 中除 self 外的 value parameter 数。"""
+        """Return the number of value parameters excluding self in the wrapper signature."""
 
         if method.params and method.params[0].name == "self":
             return len(method.params) - 1

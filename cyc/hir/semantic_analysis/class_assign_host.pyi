@@ -1,4 +1,4 @@
-"""声明 class value assignment inference 的静态宿主能力。"""
+"""Declare static host capabilities for class value assignment inference."""
 
 from typing import override
 
@@ -11,7 +11,7 @@ __all__: list[str] = ["ClassAssignInferenceHost"]
 
 
 class ClassAssignInferenceHost(CallExpressionInferenceMixinBase):
-    """汇总 class assignment 对完整 TypeInferrer 的窄能力需求。"""
+    """Aggregate narrow capability requirements of class assignment on the full TypeInferrer."""
 
     @property
     @override

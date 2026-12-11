@@ -1,4 +1,4 @@
-"""Variant method call 的 tag dispatch 与 cleanup。"""
+"""Tag dispatch and cleanup for variant method calls."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ from cyc.mir.variant_host import VariantLoweringHost
 
 
 class VariantMethodCallLoweringMixin:
-    """封装 variant_method 相关的 MIR tag dispatch。"""
+    """Encapsulate MIR tag dispatch for variant_method."""
 
     if TYPE_CHECKING:
 

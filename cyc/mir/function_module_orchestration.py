@@ -1,4 +1,4 @@
-"""模块 lowering 编排。"""
+"""Module lowering orchestration."""
 
 from __future__ import annotations
 
@@ -34,12 +34,12 @@ from cyc.mir.module_abi import MirCallableAbiMetadata
 
 @dataclass(slots=True)
 class MirModuleLoweringOrchestrator:
-    """拥有 MIR 模块 lowering 的稳定阶段顺序。"""
+    """Owns the stable phase ordering for MIR module lowering."""
 
     host: FunctionLoweringHost
 
     def run(self, hir_module: HirModule) -> MirModule:
-        """按准备、声明、function-value 补集和收尾顺序生成 MIR。"""
+        """Generate MIR in order of preparation, declarations, function-value completion, and finalization."""
 
         self.host._prepare_module_lowering(hir_module)
         mir = MirModule(
@@ -67,7 +67,7 @@ class MirModuleLoweringOrchestrator:
 
 
 class FunctionModuleOrchestrationMixin:
-    """封装 module_surface 相关的 MIR lowering 行为。"""
+    """Encapsulates MIR lowering behavior related to module_surface."""
 
     def _function_effective_return_type(
         self: FunctionLoweringHost,
@@ -123,7 +123,7 @@ class FunctionModuleOrchestrationMixin:
         self: FunctionLoweringHost,
         hir_module: HirModule,
     ) -> None:
-        """安装模块级 class、dependency、lifecycle 与 vref lowering 状态。"""
+        """Install module-level class, dependency, lifecycle, and vref lowering state."""
 
         module_state = self.capture_function_module_state()
         self.apply_function_module_state(
@@ -188,13 +188,13 @@ class FunctionModuleOrchestrationMixin:
         )
 
     def lower_module(self: FunctionLoweringHost, hir_module: HirModule) -> MirModule:
-        """把完成语义分析的 HIR 模块降低为 MIR。
+        """Lower a semantically analyzed HIR module to MIR.
 
         Args:
-            hir_module: 待降低的 HIR 模块。
+            hir_module: The HIR module to lower.
 
         Returns:
-            保持函数、生命周期与 ABI 元数据的 MIR 模块。
+            The lowered MIR module preserving function, lifecycle, and ABI metadata.
         """
 
         return MirModuleLoweringOrchestrator(self).run(hir_module)
@@ -204,11 +204,11 @@ class FunctionModuleOrchestrationMixin:
         hir_module: HirModule,
         mir: MirModule,
     ) -> None:
-        """补齐逃逸 function-value 目标并避免重复 lowering。"""
+        """Complete escaping function-value targets while avoiding duplicate lowering."""
 
-        # Step 1: 普通声明在 mir.functions，本地函数在遍历外层函数时先进入
-        # _nested_functions。function-value 补集必须同时看见两者，否则逃逸的
-        # 本地函数会被再次 lowering，并产生同名 ABI 定义。
+        # Step 1: Regular declarations live in mir.functions; local functions enter
+        # _nested_functions while lowering outer functions. Function-value completion must see both,
+        # or escaping local functions get re-lowered and emit duplicate ABI symbols.
         lowered_function_names = {
             func.name for func in (*mir.functions, *self._nested_functions)
         }
@@ -228,7 +228,7 @@ class FunctionModuleOrchestrationMixin:
         self: FunctionLoweringHost,
         mir: MirModule,
     ) -> None:
-        """追加 module lifecycle、nested functions 与 type-object ABI 表。"""
+        """Append module lifecycle, nested functions, and type-object ABI tables."""
 
         if self._needs_module_lifecycle_functions():
             mir.functions.append(self._lower_module_init_function())
@@ -243,7 +243,7 @@ class FunctionModuleOrchestrationMixin:
         hir_module: HirModule,
         mir: MirModule,
     ) -> None:
-        """降低顶层 function/class/protocol 与 namespace class 声明。"""
+        """Lower top-level function/class/protocol and namespace class declarations."""
 
         for decl in hir_module.declarations:
             if isinstance(decl, HirFunction):

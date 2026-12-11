@@ -1,4 +1,4 @@
-"""TypeInferrer 的模块级输入与当前模块生命周期状态。"""
+"""Module-level inputs and current module lifecycle state for TypeInferrer."""
 
 from __future__ import annotations
 
@@ -81,12 +81,12 @@ class TypeInferenceSemanticHost(
     ConstructorInferenceHost,
     Protocol,
 ):
-    """semantic session 所需的模块与声明编排能力。"""
+    """Module and declaration orchestration capabilities required by the semantic session."""
 
 
 @dataclass(slots=True)
 class TypeInferenceState:
-    """拥有函数级语义推断的可变状态，避免由 composition root 散落持有。"""
+    """Own mutable state for function-level semantic inference instead of scattering it across the composition root."""
 
     assigned: set[str] = field(default_factory=set)
     deleted_refs: set[str] = field(default_factory=set)
@@ -118,7 +118,7 @@ class TypeInferenceState:
     unpack_temp_counter: int = 0
 
     def reset(self) -> None:
-        """清空一次模块推断后残留的函数级状态。"""
+        """Clear residual function-level state after a module inference pass."""
 
         self.assigned = set()
         self.deleted_refs = set()
@@ -150,7 +150,7 @@ class TypeInferenceState:
 
 @dataclass(slots=True)
 class TypeInferenceModuleSession:
-    """拥有一次 HIR 类型推断的模块绑定索引和生命周期状态。"""
+    """Own the module binding index and lifecycle state for a HIR type inference pass."""
 
     module: HirModule | None = None
     classes: dict[str, HirClass] = field(default_factory=dict)
@@ -162,7 +162,7 @@ class TypeInferenceModuleSession:
     grounding: GroundingSpace = field(default_factory=lambda: grounding_for_module(None))
 
     def reset(self, module: HirModule) -> None:
-        """开始新的模块推断，清除上一次模块的绑定缓存。"""
+        """Start a new module inference pass and clear the binding cache from the previous module."""
 
         self.module = module
         self.classes = {}
@@ -181,7 +181,7 @@ class TypeInferenceModuleSession:
         grounding: GroundingSpace,
         module_assigned: set[str],
     ) -> None:
-        """安装模块级类型索引和初始赋值集合。"""
+        """Install module-level type indices and initial assignment sets."""
 
         self.classes = classes
         self.class_aliases = {}
@@ -194,7 +194,7 @@ class TypeInferenceModuleSession:
 
 @dataclass(slots=True)
 class TypeInferenceSession:
-    """统一拥有一次类型推断的模块输入与函数级可变状态。"""
+    """Own the module inputs and function-level mutable state for a single type inference pass."""
 
     module: TypeInferenceModuleSession = field(
         default_factory=TypeInferenceModuleSession
@@ -202,14 +202,14 @@ class TypeInferenceSession:
     state: TypeInferenceState = field(default_factory=TypeInferenceState)
 
     def reset(self, module: HirModule) -> None:
-        """开始新的模块推断并清空上一轮状态。"""
+        """Start a new module inference pass and clear state from the previous round."""
 
         self.state.reset()
         self.module.reset(module)
 
 
 class TypeInferenceSemanticSession:
-    """统一拥有 TypeInferrer 的 session 与职责编排器。"""
+    """Own the TypeInferrer session and responsibility orchestrator together."""
 
     inference: TypeInferenceSession
     module_orchestrator: ModuleInferenceOrchestrator
@@ -242,16 +242,16 @@ class TypeInferenceSemanticSession:
         self.constructor_analyzer = ConstructorInferenceAnalyzer(host)
 
     def reset(self, module: HirModule) -> None:
-        """重置当前模块，同时保留 session 与编排器身份。"""
+        """Reset the current module while preserving session and orchestrator identity."""
 
         self.inference.reset(module)
 
     def run(self, module: HirModule) -> HirModule:
-        """运行一次模块级语义推断。"""
+        """Run a module-level semantic inference pass."""
 
         return self.module_orchestrator.run(module)
 
     def run_declaration(self, node: HirNode) -> None:
-        """运行一个声明级语义分派。"""
+        """Run a declaration-level semantic dispatch."""
 
         self.declaration_orchestrator.run(node)

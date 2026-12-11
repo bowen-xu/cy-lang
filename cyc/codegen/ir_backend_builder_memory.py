@@ -1,4 +1,4 @@
-"""LLVM IR builder memory、aggregate 与 call contract。"""
+"""LLVM IR builder memory, aggregate, and call contract."""
 
 from __future__ import annotations
 
@@ -10,27 +10,27 @@ __all__: list[str] = ["IRBackendBuilderMemoryProvider"]
 
 @runtime_checkable
 class IRBackendBuilderMemoryProvider(Protocol):
-    """声明 builder 的 memory、aggregate、selection 与 call 能力。"""
+    """Declare builder memory, aggregate, selection, and call capabilities."""
 
     def builder_alloca(self, builder: object, typ: object, name: str = "") -> object:
-        """生成 alloca。"""
+        """Emit an alloca instruction."""
 
         ...
 
     def builder_load(self, builder: object, pointer: object, name: str = "") -> object:
-        """生成 load。"""
+        """Emit a load instruction."""
 
         ...
 
     def builder_store(self, builder: object, value: object, pointer: object) -> object:
-        """生成 store。"""
+        """Emit a store instruction."""
 
         ...
 
     def builder_extract_value(
         self, builder: object, aggregate: object, index: int, name: str = ""
     ) -> object:
-        """生成 extractvalue。"""
+        """Emit an extractvalue instruction."""
 
         ...
 
@@ -42,7 +42,7 @@ class IRBackendBuilderMemoryProvider(Protocol):
         index: int,
         name: str = "",
     ) -> object:
-        """生成 insertvalue。"""
+        """Emit an insertvalue instruction."""
 
         ...
 
@@ -54,12 +54,12 @@ class IRBackendBuilderMemoryProvider(Protocol):
         false_value: object,
         name: str = "",
     ) -> object:
-        """生成 select。"""
+        """Emit a select instruction."""
 
         ...
 
     def builder_phi(self, builder: object, typ: object, name: str = "") -> object:
-        """生成 PHI。"""
+        """Emit a PHI node."""
 
         ...
 
@@ -70,14 +70,14 @@ class IRBackendBuilderMemoryProvider(Protocol):
         arguments: Sequence[object],
         name: str = "",
     ) -> object:
-        """生成 call。"""
+        """Emit a call instruction."""
 
         ...
 
     def builder_bitcast(
         self, builder: object, value: object, target_type: object, name: str = ""
     ) -> object:
-        """生成 bitcast。"""
+        """Emit a bitcast instruction."""
 
         ...
 
@@ -88,6 +88,6 @@ class IRBackendBuilderMemoryProvider(Protocol):
         indices: Sequence[object],
         name: str = "",
     ) -> object:
-        """生成 GEP。"""
+        """Emit a GEP instruction."""
 
         ...

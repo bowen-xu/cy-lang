@@ -1,4 +1,4 @@
-"""组合 try/finally 快路径分析的真实递归闭包。"""
+"""Compose the true recursive closure for try/finally fast-path analysis."""
 
 from cyc.mir.exception_finally_body_analysis import ExceptionFinallyBodyAnalysisMixin
 from cyc.mir.exception_finally_cleanup_lowering import (
@@ -48,4 +48,4 @@ class ExceptionTryFinallyFastPathAnalyzer(
     ExceptionFinallyCleanupLoweringMixin,
     ExceptionFinallyCleanupRegionsMixin,
 ):
-    """在单一分析对象上解析 try/finally 快路径的互递归判断。"""
+    """Resolve mutually recursive try/finally fast-path predicates on a single analyzer."""

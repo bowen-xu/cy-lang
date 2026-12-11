@@ -1,4 +1,4 @@
-"""list/dict literal callable metadata 候选建模。"""
+"""Model callable metadata candidates for list/dict literals."""
 
 from __future__ import annotations
 
@@ -30,7 +30,7 @@ __all__: list[str] = ["ConstructorContainerMetadataCandidateMixin"]
 
 
 class ConstructorContainerMetadataCandidateMixin(_ConstructorExpressionHostBase, ABC):
-    """建立 list/dict literal callable metadata 候选。"""
+    """Build callable metadata candidates for list/dict literals."""
 
     @override
     def _reconcile_dict_literal_metadata(
@@ -39,7 +39,7 @@ class ConstructorContainerMetadataCandidateMixin(_ConstructorExpressionHostBase,
         entries: list[tuple[MirVar, MirVar]],
         dict_type: HirDictType,
     ) -> None:
-        """用已降低 value 的实际 metadata 完成共识推导并撤销不兼容候选。"""
+        """Finalize consensus inference from the actual metadata of lowered values and revoke incompatible candidates."""
 
         values = [value for _, value in entries]
         if metadata.allows_direct_callable and (
@@ -93,7 +93,7 @@ class ConstructorContainerMetadataCandidateMixin(_ConstructorExpressionHostBase,
         *,
         force_legacy_callable: bool,
     ) -> ListLiteralMetadata:
-        """从静态 element type 建立候选，并按 literal 实际形态裁剪。"""
+        """Build candidates from the static element type and prune them based on the actual literal shape."""
 
         metadata = ListLiteralMetadata(
             allows_direct_callable=(

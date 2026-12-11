@@ -177,7 +177,7 @@ class TopLevelNameBindingMixin(_TopLevelNameBindingHostBase):
         prepare_overload_metadata(module)
 
     def prepare_overload_metadata(self, module: HirModule) -> None:
-        """准备模块级重载元数据，供独立依赖分析复用。"""
+        """Prepare module-level overload metadata for reuse by standalone dependency analysis."""
 
         self._prepare_overload_metadata(module)
 

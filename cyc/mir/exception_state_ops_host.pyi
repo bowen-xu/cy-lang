@@ -1,4 +1,4 @@
-"""声明显式异常状态读写职责依赖的 lowerer 能力。"""
+"""Declare lowerer capabilities required by explicit exception state read/write roles."""
 
 from typing import Protocol
 
@@ -13,7 +13,7 @@ from cyc.mir.ir import MirBasicBlock, MirFunction, MirVar
 __all__: list[str] = ["ExplicitExceptionOpsHost"]
 
 class ExplicitExceptionOpsHost(Protocol):
-    """声明异常状态 slot load/store 所需能力。"""
+    """Declare capabilities required for exception state slot load/store."""
 
     @property
     def _current_block(self) -> MirBasicBlock: ...

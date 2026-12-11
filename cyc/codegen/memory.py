@@ -1,4 +1,4 @@
-"""组合 LLVM memory opcode、存储所有权与 aggregate copy 能力。"""
+"""Compose LLVM memory opcodes, storage ownership, and aggregate copy capabilities."""
 
 from __future__ import annotations
 
@@ -16,11 +16,11 @@ from cyc.codegen.memory_tuple_copy import MemoryCodegenTupleCopyMixin
 __all__: list[str] = ["MemoryCodegenMixin"]
 
 
-# 组合 facade 的 host 由 composition root 提供。
+# Host for the composed facade is provided by the composition root.
 class MemoryCodegenMixin(  # pyright: ignore[reportImplicitAbstractClass]
     MemoryCodegenDispatchAndAllocaMixin,
     MemoryCodegenStoreAndRetainMixin,
     MemoryCodegenTupleCopyMixin,
     MemoryCodegenLoadAndPointersMixin,
 ):
-    """按稳定 MRO 组合 memory codegen 的四项职责。"""
+    """Compose the four memory codegen responsibilities in a stable MRO."""

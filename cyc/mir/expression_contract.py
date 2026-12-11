@@ -1,4 +1,4 @@
-"""MIR expression lowering 共享的数据模型与纯计算。"""
+"""Shared data models and pure computations for MIR expression lowering."""
 
 from __future__ import annotations
 
@@ -43,7 +43,7 @@ INLINE_PRIMITIVE_OPERATOR_KINDS: frozenset[PrimitiveKind] = frozenset(
 
 @dataclass(frozen=True, slots=True)
 class SliceConstructionPayload:
-    """描述 slice 值的边界、步长与显式提供状态。"""
+    """Describe the bounds, step, and explicit-presence flags of a slice value."""
 
     start: MirVar
     stop: MirVar
@@ -53,10 +53,10 @@ class SliceConstructionPayload:
     has_step: bool
 
     def as_metadata(self) -> dict[str, object]:
-        """返回 MIR 指令消费的 slice metadata。
+        """Return slice metadata consumed by MIR instructions.
 
         Returns:
-            包含三个 lowered 值及其显式提供状态的固定字段字典。
+            A fixed-field dict containing the three lowered values and their explicit-presence flags.
         """
 
         return {
@@ -71,7 +71,7 @@ class SliceConstructionPayload:
 
 @dataclass(frozen=True, slots=True)
 class ListConcatPayload:
-    """描述 list 拼接的右值、元素类型与递归 callable ABI。"""
+    """Describe the RHS value, element type, and recursive callable ABI for list concatenation."""
 
     right: MirVar
     element_type: HirType
@@ -79,10 +79,10 @@ class ListConcatPayload:
     callable_metadata: Mapping[str, object]
 
     def as_metadata(self) -> dict[str, object]:
-        """返回 LIST_CONCAT 指令消费的稳定 metadata。
+        """Return stable metadata consumed by the LIST_CONCAT instruction.
 
         Returns:
-            包含拼接右值、元素类型和 callable ABI 投影的字典。
+            A dict containing the concatenated RHS value, element type, and callable ABI projection.
         """
 
         return {
@@ -94,29 +94,29 @@ class ListConcatPayload:
 
 
 def grounded_function_symbol(function: GroundedFunction) -> str:
-    """返回 grounded function 的可调用符号。
+    """Return the callable symbol of a grounded function.
 
     Args:
-        function: 已解析的 primitive grounded function。
+        function: Resolved primitive grounded function.
 
     Returns:
-        优先使用 C symbol，否则使用 registry name。
+        The C symbol if available, otherwise the registry name.
     """
 
     return function.c_symbol or function.name
 
 
 def mir_callable_storage_abi(variable: MirVar) -> CallableStorageAbi | None:
-    """校验 MIR 变量携带的递归 callable storage ABI。
+    """Validate the recursive callable storage ABI carried by a MIR variable.
 
     Args:
-        variable: 携带容器存储 ABI 的 MIR 变量。
+        variable: MIR variable carrying container storage ABI.
 
     Returns:
-        有效递归 ABI；变量未标记 clean callable 存储时返回 ``None``。
+        The valid recursive ABI, or ``None`` if the variable is not marked with clean callable storage.
 
     Raises:
-        TypeError: 字段值不是约定的 ABI 数据模型。
+        TypeError: If the field value is not the expected ABI data model.
     """
 
     value = cast(object, variable.callable_storage_abi)
@@ -126,13 +126,13 @@ def mir_callable_storage_abi(variable: MirVar) -> CallableStorageAbi | None:
 
 
 def mir_hir_type(variable: MirVar) -> HirType | None:
-    """收窄 MIR 变量携带的 HIR 静态类型。
+    """Narrow the HIR static type carried by a MIR variable.
 
     Args:
-        variable: 待读取静态类型的 MIR 变量。
+        variable: MIR variable whose static type is to be read.
 
     Returns:
-        HIR 类型；字段尚未写入或不是 HIR 类型时返回 ``None``。
+        The HIR type, or ``None`` if the field is unset or not an HIR type.
     """
 
     value = cast(object, variable.type)

@@ -1,4 +1,4 @@
-"""实现 set value boundary ownership 与逐元素复制。"""
+"""Implement set value boundary ownership and element-wise copying."""
 
 from __future__ import annotations
 
@@ -24,10 +24,10 @@ __all__: list[str] = ["SetContainerRetainAndCopyMixin"]
 type _NestedCallableAbis = tuple[tuple[str | None, ...] | None, ...]
 
 
-class SetContainerRetainAndCopyMixin(  # pyright: ignore[reportImplicitAbstractClass]  # 宿主
+class SetContainerRetainAndCopyMixin(  # pyright: ignore[reportImplicitAbstractClass]  # host
     SetContainerHost,
 ):
-    """转移 owned set，或按 element lifecycle callback 创建 retained copy。"""
+    """Transfer an owned set, or create a retained copy via element lifecycle callbacks."""
 
     @override
     def _retain_set_for_value_boundary(
@@ -53,7 +53,7 @@ class SetContainerRetainAndCopyMixin(  # pyright: ignore[reportImplicitAbstractC
         elem_dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...]
         | None = None,
     ) -> ContainerIRValueLike:
-        """转移 owned set，或生成逐元素 retained copy。"""
+        """Transfer an owned set, or generate an element-wise retained copy."""
 
         if source_var is not None and source_var.owns_cleanup_resource("set"):
             source_var.mark_cleanup_ownership_moved("set")
@@ -136,7 +136,7 @@ class SetContainerRetainAndCopyMixin(  # pyright: ignore[reportImplicitAbstractC
         elem_dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...]
         | None = None,
     ) -> ContainerIRValueLike:
-        """遍历源 set，retain 每个元素并构造等价的新 set。"""
+        """Iterate over the source set, retain each element, and construct an equivalent new set."""
 
         projected = projected_set_element_metadata(callable_storage_abi, None)
         elem_callable_abi = projected.elem_callable_abi or elem_callable_abi
@@ -215,7 +215,7 @@ class SetContainerRetainAndCopyMixin(  # pyright: ignore[reportImplicitAbstractC
         hash_function, equality_function, destructor_function = (
             lifecycle_callbacks()
         )
-        # 复制出的 set 与源 set 使用同一对普通/活动元素析构。
+        # Copied set shares the same plain/active element destructor pair as the source set.
         active_destructor_function = cast(
             ContainerCleanupHost, cast(object, self)
         )._active_cleanup_variant(lambda: lifecycle_callbacks()[2])

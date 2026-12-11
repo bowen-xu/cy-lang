@@ -1,4 +1,4 @@
-"""声明 raise 与 zero-cost cleanup lowering 消费的宿主能力。"""
+"""Declare host capabilities consumed by raise and zero-cost cleanup lowering."""
 
 from collections.abc import Iterator, Sequence
 from contextlib import AbstractContextManager
@@ -47,7 +47,7 @@ from cyc.mir.lower_contract import FinallyBody, FinallyFrame
 __all__: list[str] = ["ExceptionLoweringHost"]
 
 class ExceptionLoweringHost(FunctionLoweringHost, Protocol):
-    """汇总异常 lowering 对完整 MIR lowerer 的静态能力需求。"""
+    """Summarize static capability requirements of exception lowering on the full MIR lowerer."""
 
     @property
     @override

@@ -1,4 +1,4 @@
-"""协议运行时 interface 表面与 ABI 元数据。"""
+"""Protocol runtime interface surface and ABI metadata."""
 
 from __future__ import annotations
 
@@ -30,7 +30,7 @@ __all__: list[str] = ["ProtocolRuntimeSurfaceMixin"]
 
 
 class ProtocolRuntimeSurfaceMixin(ProtocolInferenceMixinBase):
-    """构建协议运行时 interface 表面并缓存 ABI 元数据。"""
+    """Build the protocol runtime interface surface and cache ABI metadata."""
 
     @override
     def _cache_protocol_runtime_classes(self) -> None:

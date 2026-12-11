@@ -1,4 +1,4 @@
-"""声明 zero-cost EH codegen fragments 消费的静态宿主能力。"""
+"""Declare static host capabilities consumed by zero-cost EH codegen fragments."""
 
 from collections.abc import Iterable
 from typing import Protocol, TypeGuard
@@ -32,7 +32,7 @@ from cyc.mir.ir import MirFunction, MirOperand, MirVar
 __all__: list[str] = ["EHCodegenHost"]
 
 class EHCodegenHost(Protocol):
-    """声明 EH fragments 从 composite codegen 消费的 provider 与 ABI 能力。"""
+    """Declare provider and ABI capabilities consumed by EH fragments from composite codegen."""
 
     @property
     def _block_cache(self) -> dict[str, object]: ...

@@ -1,3 +1,3 @@
-"""提供 Cy 高层中间表示及其语义分析实现。"""
+"""Provide Cy's high-level intermediate representation and semantic analysis implementation."""
 
 __all__: list[str] = []

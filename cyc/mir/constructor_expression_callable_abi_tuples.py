@@ -1,4 +1,4 @@
-"""构造表达式的 tuple 与递归 callable ABI 判定。"""
+"""Tuple and recursive callable ABI resolution for constructor expressions."""
 
 from __future__ import annotations
 
@@ -37,7 +37,7 @@ __all__: list[str] = ["ConstructorCallableAbiTupleMixin"]
 
 
 class ConstructorCallableAbiTupleMixin(_ConstructorExpressionHostBase, ABC):
-    """判定 tuple literal 及其递归元素能否使用 clean callable ABI。"""
+    """Determine whether a tuple literal and its recursive elements can use the clean callable ABI."""
 
     @override
     def _literal_callable_storage_abi(

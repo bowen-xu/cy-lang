@@ -14,12 +14,12 @@ from typing import Protocol, cast
 __all__: list[str] = ["JIT_ENGINES", "reset_jit_state"]
 
 class _LegacyEngine(Protocol):
-    """描述旧测试/开发状态中保留的 engine-like 对象。"""
+    """Describe an engine-like object retained from legacy test/dev state."""
 
     closed: bool
 
     def close(self) -> None:
-        """释放旧 engine-like 对象持有的资源。"""
+        """Release resources held by the legacy engine-like object."""
 
         ...
 

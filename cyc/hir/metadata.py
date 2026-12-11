@@ -1,4 +1,4 @@
-"""HIR 跨阶段稳定 metadata 模型。"""
+"""Stable cross-stage HIR metadata models."""
 
 from __future__ import annotations
 
@@ -26,39 +26,39 @@ __all__: list[str] = [
 
 
 class TypeFlowReturnBootstrapDecisionView(Protocol):
-    """HIR 模块记录 TypeFlow 决策所需的最小只读契约。"""
+    """Minimal read-only contract for HIR modules to record TypeFlow decisions."""
 
     @property
     def label(self) -> str:
-        """返回决策的稳定标签。"""
+        """Return the stable label of the decision."""
 
         ...
 
 
 class TypeFlowReturnBootstrapResultView(Protocol):
-    """HIR 模块跨阶段保留 TypeFlow 结果所需的只读契约。"""
+    """Read-only contract required for HIR modules to preserve TypeFlow results across stages."""
 
     @property
     def decisions(self) -> Sequence[TypeFlowReturnBootstrapDecisionView]:
-        """返回逐函数的 bootstrap 决策。"""
+        """Return the per-function bootstrap decisions."""
 
         ...
 
     @property
     def failed_count(self) -> int:
-        """返回失败决策数量。"""
+        """Return the count of failed decisions."""
 
         ...
 
     def counts(self) -> dict[str, int]:
-        """按决策状态统计数量。"""
+        """Count decisions by decision status."""
 
         ...
 
 
 @dataclass(slots=True)
 class HirImportMetadata[ModuleT: HirNode, ResolvedImportT]:
-    """单条 import 在解析阶段产出的模块与名称绑定。"""
+    """Module and name binding produced by a single import during resolution."""
 
     resolved_modules: tuple[ModuleT, ...] = ()
     resolved_imports: tuple[ResolvedImportT, ...] = ()
@@ -66,7 +66,7 @@ class HirImportMetadata[ModuleT: HirNode, ResolvedImportT]:
 
 @dataclass(slots=True)
 class HirModuleMetadata[ModuleT: HirNode]:
-    """模块图与可选 TypeFlow bridge 的跨阶段结果。"""
+    """Cross-stage result of the module graph and optional TypeFlow bridge."""
 
     resolved_import_modules: tuple[ModuleT, ...] = ()
     typeflow_report_modules: tuple[ModuleT, ...] = ()
@@ -78,14 +78,14 @@ class HirModuleMetadata[ModuleT: HirNode]:
 
 @dataclass(slots=True)
 class HirResolvedCallMetadata[CallT: HirNode]:
-    """表达式在语义阶段解析出的替代调用。"""
+    """Replacement call resolved for an expression during the semantic phase."""
 
     fallback: CallT | None = None
 
 
 @dataclass(slots=True)
 class HirRaiseMetadata:
-    """raise 语句在语义阶段解析出的异常值形态。"""
+    """Exception value form resolved for a raise statement during the semantic phase."""
 
     is_exception_record: bool = False
     object_class_name: str | None = None
@@ -97,7 +97,7 @@ class HirLoopDispatchMetadata[
     FunctionT: HirNode,
     ExpressionT: HirNode,
 ]:
-    """for 循环在语义阶段解析出的协议 dispatch 结果。"""
+    """Protocol dispatch result resolved for a for loop during the semantic phase."""
 
     sequence_len_function: FunctionT | None = None
     sequence_getitem_function: FunctionT | None = None
@@ -111,7 +111,7 @@ class HirMembershipDispatchMetadata[
     FunctionT: HirNode,
     ExpressionT: HirNode,
 ]:
-    """成员运算在语义阶段解析出的序列协议 dispatch 结果。"""
+    """Sequence protocol dispatch result resolved for a membership operation during the semantic phase."""
 
     sequence_len_function: FunctionT | None = None
     sequence_getitem_function: FunctionT | None = None
@@ -120,7 +120,7 @@ class HirMembershipDispatchMetadata[
 
 @dataclass(frozen=True, slots=True)
 class HirVariantMethodCase[FunctionT: HirNode]:
-    """variant method dispatch 的一个已解析 tag/method 分支。"""
+    """A resolved tag/method branch for variant method dispatch."""
 
     member_index: int
     member_type: HirType
@@ -133,7 +133,7 @@ class HirTypeObjectConstructorCase[
     FunctionT: HirNode,
     ExpressionT: HirNode,
 ]:
-    """运行时 type-object constructor 的一个已解析分支。"""
+    """A resolved branch for a runtime type-object constructor."""
 
     class_definition: DefinitionT
     constructor: FunctionT | None
@@ -151,7 +151,7 @@ class HirRuntimeDispatchMetadata[
     DefinitionT: HirNode,
     ExpressionT: HirNode,
 ]:
-    """调用表达式供 MIR 消费的运行时 dispatch 结果。"""
+    """Runtime dispatch result of a call expression for MIR consumption."""
 
     variant_method_cases: tuple[HirVariantMethodCase[FunctionT], ...] = ()
     class_static_method_call: bool = False

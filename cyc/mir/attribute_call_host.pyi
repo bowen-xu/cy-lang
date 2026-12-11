@@ -1,4 +1,4 @@
-"""声明 attribute-call fragments 消费的静态宿主能力。"""
+"""Declare static host capabilities consumed by attribute-call fragments."""
 
 from collections.abc import Sequence
 from typing import Literal, Protocol, overload
@@ -22,7 +22,7 @@ from cyc.mir.ir import MirBasicBlock, MirFunction, MirOperand, MirVar, Opcode
 __all__: list[str] = ["AttributeCallLoweringContext"]
 
 class AttributeCallLoweringContext(Protocol):
-    """声明 attribute-call fragments 从宿主 lowerer 消费的能力。"""
+    """Declare capabilities consumed by attribute-call fragments from the host lowerer."""
 
     @property
     def _current_func(self) -> MirFunction: ...

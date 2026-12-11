@@ -1,4 +1,4 @@
-"""Exception lowering 的 try_fast_path 职责分片 1。"""
+"""Responsibility slice 1 of try_fast_path for exception lowering."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from cyc.hir.nodes import HirTry
 
 
 class ExceptionTryOrchestrationMixin:
-    """封装 try_fast_path 相关的 zero-cost EH 行为。"""
+    """Encapsulate zero-cost EH behavior for try_fast_path."""
 
     def _lower_try(self: ExceptionFinallyHost, stmt: HirTry) -> None:
         self._preallocate_variant_union_locals(stmt)
@@ -41,7 +41,7 @@ class ExceptionTryOrchestrationMixin:
                 "legacy_callable_boundary_names"
             ],
         ):
-            ExceptionTryOrchestrationMixin._lower_try(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType]  # 兼容异常 mixin 的窄 host contract
+            ExceptionTryOrchestrationMixin._lower_try(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType]  # Match narrow exception mixin host contract
                 self, self._desugar_try_except_finally(stmt)
             )
             return

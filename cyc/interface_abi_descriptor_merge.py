@@ -1,4 +1,4 @@
-"""合并来自多个模块的 interface ABI descriptor。"""
+"""Merge interface ABI descriptors from multiple modules."""
 
 from __future__ import annotations
 
@@ -40,7 +40,7 @@ def _single_pointer_ir_or_none(values: set[str | None]) -> str | None:
 
 @final
 class InterfaceAbiDescriptorMerger:
-    """拥有一次 collection 生命周期内的 descriptor 合并状态。"""
+    """Own the descriptor merge state over a collection lifecycle."""
 
     def __init__(self) -> None:
         self._state = InterfaceAbiMergeState()
@@ -50,7 +50,7 @@ class InterfaceAbiDescriptorMerger:
         header: TypeObjectDispatchTableDescriptor,
         entries: tuple[TypeObjectStaticWitnessEntry, ...],
     ) -> None:
-        """合并一个 static witness table，并拒绝冲突 entry。"""
+        """Merge a static witness table and reject conflicting entries."""
 
         key = (header.target_key_hash, header.member_key_hash)
         group = self._state.static_groups.setdefault(key, StaticDispatchMergeGroup())
@@ -73,7 +73,7 @@ class InterfaceAbiDescriptorMerger:
         header: TypeObjectDispatchTableDescriptor,
         entries: tuple[TypeObjectConstructorEntry, ...],
     ) -> None:
-        """合并一个 constructor dispatch table，并汇总 result index。"""
+        """Merge a constructor dispatch table and aggregate result indices."""
 
         key = header.target_key_hash
         group = self._state.constructor_groups.setdefault(
@@ -101,7 +101,7 @@ class InterfaceAbiDescriptorMerger:
             )
 
     def add_result_layout(self, descriptor: TypeObjectResultLayoutDescriptor) -> None:
-        """合并一个 result layout，并拒绝同 actual type 的 ABI 冲突。"""
+        """Merge a result layout and reject ABI conflicts for the same actual type."""
 
         existing = self._state.result_layout_groups.get(descriptor.actual_type_id)
         if existing is not None:
@@ -130,7 +130,7 @@ class InterfaceAbiDescriptorMerger:
         )
 
     def add_vref_descriptor(self, descriptor: VrefWitnessDescriptor) -> None:
-        """合并一个 vref witness descriptor；旧 ABI 缺 target 时保持只收集。"""
+        """Merge a vref witness descriptor; keep collect-only when legacy ABI lacks target."""
 
         if descriptor.target_key_hash is None:
             return
@@ -180,7 +180,7 @@ class InterfaceAbiDescriptorMerger:
         existing.descriptor_symbols.add(descriptor.symbol)
 
     def merged_vref_descriptors(self) -> tuple[MergedVrefWitnessDescriptor, ...]:
-        """返回按 target/actual type 排序的 vref 合并结果。"""
+        """Return merged vref results sorted by target/actual type."""
 
         merged = (
             MergedVrefWitnessDescriptor(
@@ -222,7 +222,7 @@ class InterfaceAbiDescriptorMerger:
         )
 
     def merged_result_layouts(self) -> tuple[MergedTypeObjectResultLayout, ...]:
-        """返回按 actual type 排序的 result layout 合并结果。"""
+        """Return merged result layouts sorted by actual type."""
 
         return tuple(
             MergedTypeObjectResultLayout(
@@ -239,7 +239,7 @@ class InterfaceAbiDescriptorMerger:
         )
 
     def merged_static_tables(self) -> tuple[MergedTypeObjectStaticWitnessTable, ...]:
-        """返回按 target/member key 排序的 static table 合并结果。"""
+        """Return merged static tables sorted by target/member key."""
 
         return tuple(
             MergedTypeObjectStaticWitnessTable(
@@ -261,7 +261,7 @@ class InterfaceAbiDescriptorMerger:
     def merged_constructor_tables(
         self,
     ) -> tuple[MergedTypeObjectConstructorTable, ...]:
-        """返回按 target key 排序的 constructor table 合并结果。"""
+        """Return merged constructor tables sorted by target key."""
 
         return tuple(
             MergedTypeObjectConstructorTable(

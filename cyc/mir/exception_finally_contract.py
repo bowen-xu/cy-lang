@@ -1,4 +1,4 @@
-"""定义 try/finally 快路径分析的一次查询状态。"""
+"""Define single-query state for try/finally fast-path analysis."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ __all__: list[str] = ["ExceptionFinallyAnalysisState"]
 
 @dataclass(slots=True)
 class ExceptionFinallyAnalysisState:
-    """保存一次 try/finally 快路径分析的显式递归状态。"""
+    """Hold explicit recursion state for a single try/finally fast-path analysis."""
 
     current_function: HirFunction | None
     callable_context: TryCallableContext

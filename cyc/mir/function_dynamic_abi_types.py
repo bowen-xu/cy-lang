@@ -1,4 +1,4 @@
-"""函数动态 ABI 类型分析。"""
+"""Function dynamic ABI type analysis."""
 
 from __future__ import annotations
 
@@ -32,7 +32,7 @@ from cyc.mir.function_host import FunctionLoweringHost
 
 
 class FunctionDynamicAbiTypeAnalysisMixin:
-    """封装 dynamic_abi_analysis 相关的 MIR lowering 行为。"""
+    """Encapsulate MIR lowering behavior for dynamic_abi_analysis."""
 
     def _type_supports_zero_cost_fast_path(
         self: FunctionLoweringHost,
@@ -346,7 +346,7 @@ class FunctionDynamicAbiTypeAnalysisMixin:
             cls = self._classes.get(current.name)
             if cls is None:
                 return False
-            # 只跳过当前 DFS 路径中的回边，仍需检查同一 class 的其余字段。
+            # Skip only back-edges on the current DFS path; remaining fields of the same class must still be checked.
             active_classes.add(current.name)
             try:
                 fields = cls.field_types or cls.direct_field_types or {}

@@ -23,7 +23,7 @@ __all__: list[str] = ["NameResolutionError", "NameResolver"]
 
 
 class NameResolutionError(SemanticDiagnosticError):
-    """表示 HIR 名称绑定失败。"""
+    """Represent an HIR name binding failure."""
 
     def __init__(
         self,
@@ -112,28 +112,27 @@ class NameResolver(
         self._current_function_value = value
 
     def prepare_signature_scope(self, module: HirModule) -> None:
-        """预处理 import 解析所需的函数重载签名。"""
+        """Preprocess function overload signatures required for import resolution."""
 
         self._prepare_overload_metadata(module)
 
     def resolve(self, module: HirModule) -> HirModule:
-        """
-        import 解析完成后，`load_semantic_hir` 才运行完整的 `NameResolver().resolve(hir_module)`。
+        """Only after import resolution finishes does `load_semantic_hir` run the full `NameResolver().resolve(hir_module)`.
 
-        这个阶段会做更完整的绑定工作，包括：
-        - 构建模块、类、函数、块级作用域。
-        - 把 import 解析结果注册到当前模块 scope。
-        - 把 `HirNameRef` 绑定到实际定义。
-        - 处理函数重载/重写的最终可见集合。
-        - 解析类型名、类名、全局变量、函数调用等语义引用。
+        This phase performs more complete binding work, including:
+        - Building module, class, function, and block-level scopes.
+        - Registering resolved imports into the current module scope.
+        - Binding `HirNameRef` to actual definitions.
+        - Resolving the final visible set for function overloads/overrides.
+        - Resolving semantic references such as type names, class names, globals, and function calls.
 
-        import 绑定进入作用域的关键逻辑在 `name_resolution_bindings.py`：
-        - namespace import 会把 `HirModule` 放入当前作用域。
-        - `from module import name` 会根据 `HirResolvedImport.mode` 走 replace 或 append。
-        - 函数 import 会生成延迟 materialize 的 import binding，真正 lookup overload
-          时再 clone/export overload set。
+        Key logic for binding imports into scope lives in `name_resolution_bindings.py`:
+        - Namespace imports place `HirModule` into the current scope.
+        - `from module import name` performs replace or append based on `HirResolvedImport.mode`.
+        - Function imports create lazily materialized import bindings that clone/export the
+          overload set only upon actual overload lookup.
 
-        这个设计让“普通 import 覆盖当前可见函数集”和“`@overload import` 追加候选”走同一套 binding 机制。
+        This design lets regular imports override the visible function set and `@overload import` append candidates through the same binding mechanism.
         """
         self._prepare_overload_metadata(module)
         global_scope = module.global_scope

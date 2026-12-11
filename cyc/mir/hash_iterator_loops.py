@@ -30,7 +30,7 @@ __all__: list[str] = ["HashIteratorLoopLoweringMixin"]
 if TYPE_CHECKING:
 
     class _HashIteratorLoopHost(LoweringHost, Protocol):
-        """声明 hash iterator fragment 消费的循环与 callable 能力。"""
+        """Declare loop and callable capabilities consumed by hash iterator fragments."""
 
         _current_func: MirFunction
         @property
@@ -158,7 +158,7 @@ if TYPE_CHECKING:
 else:
 
     class _HashIteratorLoopHost:
-        """运行时空基类；静态检查阶段由 loop contract 替代。"""
+        """Empty runtime base class; replaced by loop contract during static checking."""
 
 
 class HashIteratorLoopLoweringMixin:
@@ -168,18 +168,18 @@ class HashIteratorLoopLoweringMixin:
         @property
         def _current_block(self) -> MirBasicBlock: ...
         @_current_block.setter
-        def _current_block(self, value: MirBasicBlock) -> None: ...  # pyright: ignore[reportUnusedParameter]  # 兼容属性 setter contract 的参数名
+        def _current_block(self, value: MirBasicBlock) -> None: ...  # pyright: ignore[reportUnusedParameter]  # Match parameter name for property setter contract
 
     def _lower_for_hash_iterator(
         self: _HashIteratorLoopHost, stmt: HirFor, iterator_type: HirType
     ) -> None:
-        iter_var, _ = self._lower_expr(stmt.iterable)  # pyright: ignore[reportPrivateUsage]  # 窄 hash-iterator host contract
-        value_type = self._hash_iterator_value_type(iterator_type)  # pyright: ignore[reportPrivateUsage]  # 窄 hash-iterator host contract
-        self._lower_hash_iterator_loop(  # pyright: ignore[reportPrivateUsage]  # 窄 hash-iterator host contract
+        iter_var, _ = self._lower_expr(stmt.iterable)  # pyright: ignore[reportPrivateUsage]  # Narrow hash-iterator host contract
+        value_type = self._hash_iterator_value_type(iterator_type)  # pyright: ignore[reportPrivateUsage]  # Narrow hash-iterator host contract
+        self._lower_hash_iterator_loop(  # pyright: ignore[reportPrivateUsage]  # Narrow hash-iterator host contract
             stmt=stmt,
             iterator_type=iterator_type,
             iter_var=iter_var,
-            target_specs=self._loop_value_target_specs(  # pyright: ignore[reportPrivateUsage]  # 窄 hash-iterator host contract
+            target_specs=self._loop_value_target_specs(  # pyright: ignore[reportPrivateUsage]  # Narrow hash-iterator host contract
                 stmt.targets,
                 value_type,
                 "for over hash iterator expects one target or tuple-arity targets",
@@ -193,10 +193,10 @@ class HashIteratorLoopLoweringMixin:
             raise TypeError("enumerate(hash iterator) expects two targets")
         if not isinstance(stmt.iterable, HirCall) or not stmt.iterable.args:
             raise TypeError("enumerate(hash iterator) requires a call source")
-        iter_var, _ = self._lower_expr(stmt.iterable.args[0])  # pyright: ignore[reportPrivateUsage]  # 窄 hash-iterator host contract
+        iter_var, _ = self._lower_expr(stmt.iterable.args[0])  # pyright: ignore[reportPrivateUsage]  # Narrow hash-iterator host contract
         int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
-        value_type = self._hash_iterator_value_type(iterator_type)  # pyright: ignore[reportPrivateUsage]  # 窄 hash-iterator host contract
-        self._lower_hash_iterator_loop(  # pyright: ignore[reportPrivateUsage]  # 窄 hash-iterator host contract
+        value_type = self._hash_iterator_value_type(iterator_type)  # pyright: ignore[reportPrivateUsage]  # narrow hash-iterator host contract
+        self._lower_hash_iterator_loop(  # pyright: ignore[reportPrivateUsage]  # narrow hash-iterator host contract
             stmt=stmt,
             iterator_type=iterator_type,
             iter_var=iter_var,
@@ -213,8 +213,8 @@ class HashIteratorLoopLoweringMixin:
         iter_var: MirVar,
         target_specs: list[tuple[str, HirType, str]],
     ) -> None:
-        spec = self._hash_iterator_spec(iterator_type)  # pyright: ignore[reportPrivateUsage]  # 窄 hash-iterator host contract
-        mf = self._current_func  # pyright: ignore[reportPrivateUsage]  # 窄 hash-iterator host contract
+        spec = self._hash_iterator_spec(iterator_type)  # pyright: ignore[reportPrivateUsage]  # narrow hash-iterator host contract
+        mf = self._current_func  # pyright: ignore[reportPrivateUsage]  # narrow hash-iterator host contract
         owns_temp_iter = (
             iter_var.owns_cleanup_resource("iterator")
             and not iter_var.cleanup_ownership_was_moved("iterator")
@@ -223,10 +223,10 @@ class HashIteratorLoopLoweringMixin:
         if owns_temp_iter:
             temp_slot = mf.new_var(f"temp_{spec.prefix}_iter_slot")
             temp_slot.type = iterator_type
-            self._copy_callable_storage_abi(temp_slot, iter_var)  # pyright: ignore[reportPrivateUsage]  # 窄 hash-iterator host contract
-            entry = mf.entry_block or self._current_block  # pyright: ignore[reportPrivateUsage]  # 窄 hash-iterator host contract
+            self._copy_callable_storage_abi(temp_slot, iter_var)  # pyright: ignore[reportPrivateUsage]  # narrow hash-iterator host contract
+            entry = mf.entry_block or self._current_block  # pyright: ignore[reportPrivateUsage]  # narrow hash-iterator host contract
             entry.instructions.insert(0, MirInstr(opcode=Opcode.ALLOCA, dest=temp_slot))
-            self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 hash-iterator host contract
+            self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # narrow hash-iterator host contract
                 MirInstr(
                     opcode=Opcode.STORE,
                     lhs=MirOperand(kind="var", value=iter_var),
@@ -237,7 +237,7 @@ class HashIteratorLoopLoweringMixin:
         int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
 
         old_bindings, target_allocs, loop_index_alloc = (
-            self._prepare_hash_iterator_targets(  # pyright: ignore[reportPrivateUsage]  # 窄 hash-iterator host contract
+            self._prepare_hash_iterator_targets(  # pyright: ignore[reportPrivateUsage]  # narrow hash-iterator host contract
                 target_specs, spec, mf, int64_type
             )
         )
@@ -246,21 +246,21 @@ class HashIteratorLoopLoweringMixin:
         body_block = mf.new_block(f"for_{spec.prefix}_iter_body")
         step_block = mf.new_block(f"for_{spec.prefix}_iter_step")
         merge_block = mf.new_block(f"for_{spec.prefix}_iter_merge")
-        self._loop_stack.append(self._loop_info(merge_block.label, step_block.label))  # pyright: ignore[reportPrivateUsage]  # 窄 hash-iterator host contract
+        self._loop_stack.append(self._loop_info(merge_block.label, step_block.label))  # pyright: ignore[reportPrivateUsage]  # narrow hash-iterator host contract
 
-        self._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # 窄 hash-iterator host contract
+        self._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # narrow hash-iterator host contract
             opcode=Opcode.BR,
             lhs=MirOperand(kind="const", value=cond_block.label),
         )
 
-        self._current_block = cond_block  # pyright: ignore[reportPrivateUsage]  # 窄 hash-iterator host contract
+        self._current_block = cond_block  # pyright: ignore[reportPrivateUsage]  # narrow hash-iterator host contract
         (
             collection_var,
             idx_addr,
             idx_val,
             collection_callable_storage_abi,
             elem_metadata,
-        ) = self._lower_hash_iterator_condition(  # pyright: ignore[reportPrivateUsage]  # 窄 hash-iterator host contract
+        ) = self._lower_hash_iterator_condition(  # pyright: ignore[reportPrivateUsage]  # narrow hash-iterator host contract
             iterator_type=iterator_type,
             iter_var=iter_var,
             spec=spec,
@@ -270,8 +270,8 @@ class HashIteratorLoopLoweringMixin:
             merge_block=merge_block,
         )
 
-        self._current_block = body_block  # pyright: ignore[reportPrivateUsage]  # 窄 hash-iterator host contract
-        self._lower_hash_iterator_body(  # pyright: ignore[reportPrivateUsage]  # 窄 hash-iterator host contract
+        self._current_block = body_block  # pyright: ignore[reportPrivateUsage]  # narrow hash-iterator host contract
+        self._lower_hash_iterator_body(  # pyright: ignore[reportPrivateUsage]  # narrow hash-iterator host contract
             stmt=stmt,
             spec=spec,
             mf=mf,
@@ -285,24 +285,24 @@ class HashIteratorLoopLoweringMixin:
             target_allocs=target_allocs,
             loop_index_alloc=loop_index_alloc,
         )
-        if self._current_block.terminator is None:  # pyright: ignore[reportPrivateUsage]  # 窄 hash-iterator host contract
-            self._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # 窄 hash-iterator host contract
+        if self._current_block.terminator is None:  # pyright: ignore[reportPrivateUsage]  # narrow hash-iterator host contract
+            self._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # narrow hash-iterator host contract
                 opcode=Opcode.BR,
                 lhs=MirOperand(kind="const", value=step_block.label),
             )
 
-        self._current_block = step_block  # pyright: ignore[reportPrivateUsage]  # 窄 hash-iterator host contract
+        self._current_block = step_block  # pyright: ignore[reportPrivateUsage]  # narrow hash-iterator host contract
         if loop_index_alloc is not None:
-            self._increment_int64_slot(loop_index_alloc, f"{spec.prefix}_iter_enum_idx")  # pyright: ignore[reportPrivateUsage]  # 窄 hash-iterator host contract
-        self._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # 窄 hash-iterator host contract
+            self._increment_int64_slot(loop_index_alloc, f"{spec.prefix}_iter_enum_idx")  # pyright: ignore[reportPrivateUsage]  # narrow hash-iterator host contract
+        self._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # narrow hash-iterator host contract
             opcode=Opcode.BR,
             lhs=MirOperand(kind="const", value=cond_block.label),
         )
 
-        self._current_block = merge_block  # pyright: ignore[reportPrivateUsage]  # 窄 hash-iterator host contract
-        _ = self._loop_stack.pop()  # pyright: ignore[reportPrivateUsage]  # 窄 hash-iterator host contract
+        self._current_block = merge_block  # pyright: ignore[reportPrivateUsage]  # narrow hash-iterator host contract
+        _ = self._loop_stack.pop()  # pyright: ignore[reportPrivateUsage]  # narrow hash-iterator host contract
         for target_name, old_binding in reversed(old_bindings):
-            self._restore_loop_target(target_name, old_binding)  # pyright: ignore[reportPrivateUsage]  # 窄 hash-iterator host contract
+            self._restore_loop_target(target_name, old_binding)  # pyright: ignore[reportPrivateUsage]  # narrow hash-iterator host contract
         if temp_slot is not None:
             self._emit_single_temp_cleanup(temp_slot.name)
 
@@ -323,7 +323,7 @@ class HashIteratorLoopLoweringMixin:
         CallableStorageAbi | None,
         CallableStorageMetadata,
     ]:
-        collection_addr = self._hash_iterator_collection_slot(  # pyright: ignore[reportPrivateUsage]  # 窄 hash-iterator host contract
+        collection_addr = self._hash_iterator_collection_slot(  # pyright: ignore[reportPrivateUsage]  # narrow hash-iterator host contract
             iter_var, iterator_type, spec
         )
         collection_callable_storage_abi = iter_var.callable_storage_abi
@@ -334,7 +334,7 @@ class HashIteratorLoopLoweringMixin:
             and collection_callable_storage_abi is None
         ):
             collection_callable_storage_abi = (
-                self._callable_storage_abi_for_clean_signature(spec.collection_type)  # pyright: ignore[reportPrivateUsage]  # 窄 hash-iterator host contract
+                self._callable_storage_abi_for_clean_signature(spec.collection_type)  # pyright: ignore[reportPrivateUsage]  # narrow hash-iterator host contract
             )
         collection_var.callable_storage_abi = collection_callable_storage_abi
         elem_metadata: CallableStorageMetadata = (
@@ -342,7 +342,7 @@ class HashIteratorLoopLoweringMixin:
                 CallableStorageMetadata,
                 cast(
                     object,
-                    self._project_set_element_callable_metadata(  # pyright: ignore[reportPrivateUsage]  # 窄 hash-iterator host contract
+                    self._project_set_element_callable_metadata(  # pyright: ignore[reportPrivateUsage]  # narrow hash-iterator host contract
                         iter_var, collection_callable_storage_abi
                     ),
                 ),
@@ -350,17 +350,17 @@ class HashIteratorLoopLoweringMixin:
             if spec.addr_opcode == Opcode.SET_ELEM_ADDR
             else {}
         )
-        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 hash-iterator host contract
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # narrow hash-iterator host contract
             MirInstr(
                 opcode=Opcode.LOAD,
                 dest=collection_var,
                 lhs=MirOperand(kind="var", value=collection_addr),
             )
         )
-        idx_addr = self._hash_iterator_index_slot(iter_var, spec)  # pyright: ignore[reportPrivateUsage]  # 窄 hash-iterator host contract
+        idx_addr = self._hash_iterator_index_slot(iter_var, spec)  # pyright: ignore[reportPrivateUsage]  # narrow hash-iterator host contract
         idx_val = mf.new_var(f"{spec.prefix}_iter_idx")
         idx_val.type = int64_type
-        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 hash-iterator host contract
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # narrow hash-iterator host contract
             MirInstr(
                 opcode=Opcode.LOAD,
                 dest=idx_val,
@@ -369,7 +369,7 @@ class HashIteratorLoopLoweringMixin:
         )
         len_var = mf.new_var(f"{spec.prefix}_iter_len")
         len_var.type = int64_type
-        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 hash-iterator host contract
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # narrow hash-iterator host contract
             MirInstr(
                 opcode=spec.len_opcode,
                 dest=len_var,
@@ -378,7 +378,7 @@ class HashIteratorLoopLoweringMixin:
         )
         cond_val = mf.new_var(f"{spec.prefix}_iter_has_next")
         cond_val.type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
-        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 hash-iterator host contract
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # narrow hash-iterator host contract
             MirInstr(
                 opcode=Opcode.CMP_LT,
                 dest=cond_val,
@@ -386,7 +386,7 @@ class HashIteratorLoopLoweringMixin:
                 rhs=MirOperand(kind="var", value=len_var),
             )
         )
-        self._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # 窄 hash-iterator host contract
+        self._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # narrow hash-iterator host contract
             opcode=Opcode.BR_COND,
             lhs=MirOperand(kind="var", value=cond_val),
             rhs=MirOperand(kind="const", value=(body_block.label, merge_block.label)),
@@ -413,7 +413,7 @@ class HashIteratorLoopLoweringMixin:
         old_bindings: list[tuple[str, MirVar | None]] = []
         target_allocs: dict[str, MirVar] = {}
         for target_name, target_type, _ in target_specs:
-            old_binding, alloc = self._bind_loop_target(target_name, target_type)  # pyright: ignore[reportPrivateUsage]  # 窄 hash-iterator host contract
+            old_binding, alloc = self._bind_loop_target(target_name, target_type)  # pyright: ignore[reportPrivateUsage]  # narrow hash-iterator host contract
             old_bindings.append((target_name, old_binding))
             target_allocs[target_name] = alloc
 
@@ -421,11 +421,11 @@ class HashIteratorLoopLoweringMixin:
         if any(source == "index" for _, _, source in target_specs):
             loop_index_alloc = mf.new_var(f"{spec.prefix}_iter_enum_idx_addr")
             loop_index_alloc.type = int64_type
-            self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 hash-iterator host contract
+            self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # narrow hash-iterator host contract
                 MirInstr(opcode=Opcode.ALLOCA, dest=loop_index_alloc)
             )
-            zero = self._zero_value(mf, int64_type)  # pyright: ignore[reportPrivateUsage]  # 窄 hash-iterator host contract
-            self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 hash-iterator host contract
+            zero = self._zero_value(mf, int64_type)  # pyright: ignore[reportPrivateUsage]  # narrow hash-iterator host contract
+            self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # narrow hash-iterator host contract
                 MirInstr(
                     opcode=Opcode.STORE,
                     lhs=MirOperand(kind="var", value=zero),
@@ -451,12 +451,12 @@ class HashIteratorLoopLoweringMixin:
         loop_index_alloc: MirVar | None,
     ) -> None:
         if loop_index_alloc is not None:
-            enum_idx = self._load_int64(  # pyright: ignore[reportPrivateUsage]  # 窄 hash-iterator host contract
+            enum_idx = self._load_int64(  # pyright: ignore[reportPrivateUsage]  # narrow hash-iterator host contract
                 loop_index_alloc, f"{spec.prefix}_iter_enum_idx"
             )
             for target_name, _, source in target_specs:
                 if source == "index":
-                    self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 hash-iterator host contract
+                    self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # narrow hash-iterator host contract
                         MirInstr(
                             opcode=Opcode.STORE,
                             lhs=MirOperand(kind="var", value=enum_idx),
@@ -469,7 +469,7 @@ class HashIteratorLoopLoweringMixin:
         value_addr = mf.new_var(f"{spec.prefix}_iter_addr")
         value_addr.type = spec.value_type
         value_callable_storage_abi = (
-            self._set_element_callable_storage_abi(  # pyright: ignore[reportPrivateUsage]  # 窄 hash-iterator host contract
+            self._set_element_callable_storage_abi(  # pyright: ignore[reportPrivateUsage]  # narrow hash-iterator host contract
                 iter_var, collection_callable_storage_abi
             )
             if spec.addr_opcode == Opcode.SET_ELEM_ADDR
@@ -477,7 +477,7 @@ class HashIteratorLoopLoweringMixin:
         )
         value_addr.callable_storage_abi = value_callable_storage_abi
         if spec.addr_opcode == Opcode.SET_ELEM_ADDR:
-            self._apply_list_element_callable_metadata(  # pyright: ignore[reportPrivateUsage]  # 窄 hash-iterator host contract
+            self._apply_list_element_callable_metadata(  # pyright: ignore[reportPrivateUsage]  # narrow hash-iterator host contract
                 value_addr, spec.value_type, **elem_metadata
             )
         addr_meta: dict[str, object] = {
@@ -487,7 +487,7 @@ class HashIteratorLoopLoweringMixin:
         if collection_callable_storage_abi is not None:
             addr_meta.update(elem_metadata)
             addr_meta["callable_storage_abi"] = collection_callable_storage_abi
-        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 hash-iterator host contract
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # narrow hash-iterator host contract
             MirInstr(
                 opcode=spec.addr_opcode,
                 dest=value_addr,
@@ -499,25 +499,25 @@ class HashIteratorLoopLoweringMixin:
         value_var.type = spec.value_type
         value_var.callable_storage_abi = value_callable_storage_abi
         if spec.addr_opcode == Opcode.SET_ELEM_ADDR:
-            self._apply_list_element_callable_metadata(  # pyright: ignore[reportPrivateUsage]  # 窄 hash-iterator host contract
+            self._apply_list_element_callable_metadata(  # pyright: ignore[reportPrivateUsage]  # Narrow hash-iterator host contract
                 value_var, spec.value_type, **elem_metadata
             )
-        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 hash-iterator host contract
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # Narrow hash-iterator host contract
             MirInstr(
                 opcode=Opcode.LOAD,
                 dest=value_var,
                 lhs=MirOperand(kind="var", value=value_addr),
             )
         )
-        self._increment_int64_slot(idx_addr, f"{spec.prefix}_iter_idx")  # pyright: ignore[reportPrivateUsage]  # 窄 hash-iterator host contract
-        self._store_loop_value_targets(  # pyright: ignore[reportPrivateUsage]  # 窄 hash-iterator host contract
+        self._increment_int64_slot(idx_addr, f"{spec.prefix}_iter_idx")  # pyright: ignore[reportPrivateUsage]  # Narrow hash-iterator host contract
+        self._store_loop_value_targets(  # pyright: ignore[reportPrivateUsage]  # Narrow hash-iterator host contract
             target_specs, target_allocs, value_var, spec.value_type
         )
 
-        self._enter_scope()  # pyright: ignore[reportPrivateUsage]  # 窄 hash-iterator host contract
+        self._enter_scope()  # pyright: ignore[reportPrivateUsage]  # Narrow hash-iterator host contract
         for body_stmt in stmt.body:
-            self._lower_stmt(body_stmt)  # pyright: ignore[reportPrivateUsage]  # 窄 hash-iterator host contract
-        self._leave_scope()  # pyright: ignore[reportPrivateUsage]  # 窄 hash-iterator host contract
+            self._lower_stmt(body_stmt)  # pyright: ignore[reportPrivateUsage]  # Narrow hash-iterator host contract
+        self._leave_scope()  # pyright: ignore[reportPrivateUsage]  # Narrow hash-iterator host contract
 
     def _hash_iterator_collection_slot(
         self: _HashIteratorLoopHost,
@@ -525,9 +525,9 @@ class HashIteratorLoopLoweringMixin:
         _iterator_type: HirType,
         spec: HashIteratorSpec,
     ) -> MirVar:
-        slot = self._current_func.new_var(f"{spec.prefix}_iter_collection_slot")  # pyright: ignore[reportPrivateUsage]  # 窄 hash-iterator host contract
+        slot = self._current_func.new_var(f"{spec.prefix}_iter_collection_slot")  # pyright: ignore[reportPrivateUsage]  # Narrow hash-iterator host contract
         slot.type = spec.collection_type
-        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 hash-iterator host contract
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # Narrow hash-iterator host contract
             MirInstr(
                 opcode=Opcode.GEP,
                 dest=slot,
@@ -542,9 +542,9 @@ class HashIteratorLoopLoweringMixin:
         iter_var: MirVar,
         spec: HashIteratorSpec,
     ) -> MirVar:
-        slot = self._current_func.new_var(f"{spec.prefix}_iter_index_slot")  # pyright: ignore[reportPrivateUsage]  # 窄 hash-iterator host contract
+        slot = self._current_func.new_var(f"{spec.prefix}_iter_index_slot")  # pyright: ignore[reportPrivateUsage]  # Narrow hash-iterator host contract
         slot.type = HirPrimitiveType(kind=PrimitiveKind.INT64)
-        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 hash-iterator host contract
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # Narrow hash-iterator host contract
             MirInstr(
                 opcode=Opcode.GEP,
                 dest=slot,
@@ -559,9 +559,9 @@ class HashIteratorLoopLoweringMixin:
         iter_var: MirVar,
         spec: HashIteratorSpec,
     ) -> MirVar:
-        slot = self._current_func.new_var(f"{spec.prefix}_iter_owned_slot")  # pyright: ignore[reportPrivateUsage]  # 窄 hash-iterator host contract
+        slot = self._current_func.new_var(f"{spec.prefix}_iter_owned_slot")  # pyright: ignore[reportPrivateUsage]  # Narrow hash-iterator host contract
         slot.type = HirPrimitiveType(kind=PrimitiveKind.INT64)
-        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 hash-iterator host contract
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # Narrow hash-iterator host contract
             MirInstr(
                 opcode=Opcode.GEP,
                 dest=slot,
@@ -574,14 +574,14 @@ class HashIteratorLoopLoweringMixin:
     def _hash_iterator_spec(
         self: _HashIteratorLoopHost, iterator_type: HirType
     ) -> HashIteratorSpec:
-        if self._is_dict_iterator_type(iterator_type):  # pyright: ignore[reportPrivateUsage]  # 窄 hash-iterator host contract
-            value_type = self._dict_iterator_value_type(iterator_type)  # pyright: ignore[reportPrivateUsage]  # 窄 hash-iterator host contract
+        if self._is_dict_iterator_type(iterator_type):  # pyright: ignore[reportPrivateUsage]  # Narrow hash-iterator host contract
+            value_type = self._dict_iterator_value_type(iterator_type)  # pyright: ignore[reportPrivateUsage]  # Narrow hash-iterator host contract
             return HashIteratorSpec(
                 prefix="dict",
                 collection_type=HirDictType(
                     key=value_type,
                     value=cast(
-                        HirType, self._iterator_type_metadata(iterator_type).value  # pyright: ignore[reportPrivateUsage]  # 窄 hash-iterator host contract
+                        HirType, self._iterator_type_metadata(iterator_type).value  # pyright: ignore[reportPrivateUsage]  # Narrow hash-iterator host contract
                     ),
                 ),
                 value_type=value_type,
@@ -589,8 +589,8 @@ class HashIteratorLoopLoweringMixin:
                 addr_opcode=Opcode.DICT_KEY_ADDR,
                 addr_meta_key="key_type",
             )
-        if self._is_set_iterator_type(iterator_type):  # pyright: ignore[reportPrivateUsage]  # 窄 hash-iterator host contract
-            value_type = self._set_iterator_value_type(iterator_type)  # pyright: ignore[reportPrivateUsage]  # 窄 hash-iterator host contract
+        if self._is_set_iterator_type(iterator_type):  # pyright: ignore[reportPrivateUsage]  # Narrow hash-iterator host contract
+            value_type = self._set_iterator_value_type(iterator_type)  # pyright: ignore[reportPrivateUsage]  # Narrow hash-iterator host contract
             return HashIteratorSpec(
                 prefix="set",
                 collection_type=HirSetType(inner=value_type),
@@ -604,8 +604,8 @@ class HashIteratorLoopLoweringMixin:
     def _hash_iterator_value_type(
         self: _HashIteratorLoopHost, iterator_type: HirType
     ) -> HirType:
-        if self._is_dict_iterator_type(iterator_type):  # pyright: ignore[reportPrivateUsage]  # 窄 hash-iterator host contract
-            return self._dict_iterator_value_type(iterator_type)  # pyright: ignore[reportPrivateUsage]  # 窄 hash-iterator host contract
-        if self._is_set_iterator_type(iterator_type):  # pyright: ignore[reportPrivateUsage]  # 窄 hash-iterator host contract
-            return self._set_iterator_value_type(iterator_type)  # pyright: ignore[reportPrivateUsage]  # 窄 hash-iterator host contract
+        if self._is_dict_iterator_type(iterator_type):  # pyright: ignore[reportPrivateUsage]  # Narrow hash-iterator host contract
+            return self._dict_iterator_value_type(iterator_type)  # pyright: ignore[reportPrivateUsage]  # Narrow hash-iterator host contract
+        if self._is_set_iterator_type(iterator_type):  # pyright: ignore[reportPrivateUsage]  # Narrow hash-iterator host contract
+            return self._set_iterator_value_type(iterator_type)  # pyright: ignore[reportPrivateUsage]  # Narrow hash-iterator host contract
         raise TypeError(f"Unsupported hash iterator type {iterator_type}")

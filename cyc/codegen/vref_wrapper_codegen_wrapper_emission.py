@@ -1,4 +1,4 @@
-"""生成 vref witness table 的 clean wrapper functions。"""
+"""Emit clean wrapper functions for vref witness tables."""
 
 from __future__ import annotations
 
@@ -27,16 +27,16 @@ __all__: list[str] = ["VrefWrapperCodegenWrapperEmissionMixin"]
 
 
 class VrefWrapperCodegenWrapperEmissionMixin:
-    """生成实际方法、协议默认方法或缺失实现对应的 clean wrapper。"""
+    """Emit a clean wrapper for a concrete method, protocol default method, or missing implementation."""
 
-    _builder: object  # pyright: ignore[reportUninitializedInstanceVariable]  # 由组合根 host 初始化
+    _builder: object  # pyright: ignore[reportUninitializedInstanceVariable]  # Initialized by composition root host
 
     def _vref_clean_wrapper(
         self: VrefWrapperCodegenHost,
         actual_name: str,
         interface_method: HirFunction,
     ) -> VrefIRValueLike:
-        """返回实际 class 与 interface method 对应的 clean wrapper pointer。"""
+        """Return the clean wrapper pointer for a concrete class and interface method."""
 
         return self._vref_wrapper_for_abi(actual_name, interface_method)
 
@@ -45,7 +45,7 @@ class VrefWrapperCodegenWrapperEmissionMixin:
         actual_name: str,
         interface_method: HirFunction,
     ) -> VrefIRValueLike:
-        """解析实际 target 并生成保持 witness slot ABI 的 wrapper。"""
+        """Resolve the concrete target and emit a wrapper preserving the witness slot ABI."""
 
         actual_method = interface_method.interface_implementations_by_actual_class.get(
             actual_name
@@ -107,8 +107,8 @@ class VrefWrapperCodegenWrapperEmissionMixin:
         if real_function is None:
             raise TypeError(f"Cannot build vref wrapper for missing method {real_name}")
 
-        # 兼容既有 wrapper ABI：有函数体的 class-interface 方法使用
-        # owner-qualified symbol identity，不依赖 MIR 改写 HIR 名称。
+        # Preserve legacy wrapper ABI: class-interface methods with bodies use
+        # owner-qualified symbol identity without relying on MIR renaming HIR names.
         interface_symbol_name = interface_method.name
         if not interface_method.is_ellipsis_body:
             interface_symbol_name = function_owner_symbol_name(interface_method)
@@ -226,7 +226,7 @@ class VrefWrapperCodegenWrapperEmissionMixin:
         wrapper_type: object,
         return_type: HirType | None,
     ) -> None:
-        """调用 clean target，并按 wrapper return ABI 转换结果。"""
+        """Call the clean target and convert the result to the wrapper return ABI."""
 
         del wrapper
         result_name = (
@@ -254,7 +254,7 @@ class VrefWrapperCodegenWrapperEmissionMixin:
         target_type: object,
         name: str,
     ) -> VrefIRValueLike:
-        """将实际方法返回值转换为 witness slot return ABI。"""
+        """Convert the concrete method return value to the witness slot return ABI."""
 
         del name
         if ir_value_type(result) == target_type:
@@ -278,7 +278,7 @@ class VrefWrapperCodegenWrapperEmissionMixin:
         target_type: object,
         name: str,
     ) -> VrefIRValueLike:
-        """将 witness slot 实参转换为实际方法 parameter ABI。"""
+        """Convert a witness slot argument to the concrete method parameter ABI."""
 
         if ir_value_type(argument) == target_type:
             return argument
@@ -324,7 +324,7 @@ class VrefWrapperCodegenWrapperEmissionMixin:
         target_type: object,
         name: str,
     ) -> VrefIRValueLike | None:
-        """递归转换 tuple 中 legacy 与 clean callable 元素布局。"""
+        """Recursively convert legacy and clean callable element layouts in a tuple."""
 
         argument_type = ir_value_type(argument)
         if not self._is_literal_struct_type(
@@ -389,7 +389,7 @@ class VrefWrapperCodegenWrapperEmissionMixin:
         hir_type: HirType | None,
         target_type: object,
     ) -> bool:
-        """判断转换是否跨越禁止的 legacy-to-clean callable 边界。"""
+        """Determine whether a conversion crosses a forbidden legacy-to-clean callable boundary."""
 
         if not isinstance(hir_type, HirFuncType):
             return False
@@ -404,6 +404,6 @@ class VrefWrapperCodegenWrapperEmissionMixin:
         self: VrefWrapperCodegenHost,
         hir_type: HirFuncType,
     ) -> object:
-        """返回仅用于拒绝隐式 ABI bridge 的 legacy callable layout。"""
+        """Return the legacy callable layout used solely to reject implicit ABI bridges."""
 
         return self._llvm_legacy_callable_type(hir_type)

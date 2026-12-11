@@ -27,7 +27,7 @@ __all__: list[str] = ["HashLoopLoweringMixin"]
 if TYPE_CHECKING:
 
     class _HashLoopHost(LoweringHost, Protocol):
-        """声明 hash-backed loop fragment 消费的循环与 callable 能力。"""
+        """Declare loop and callable capabilities consumed by hash-backed loop fragments."""
 
         _loop_stack: list[object]
 
@@ -81,7 +81,7 @@ if TYPE_CHECKING:
 else:
 
     class _HashLoopHost:
-        """运行时空基类；静态检查阶段由 loop contract 替代。"""
+        """Empty runtime base class; replaced by loop contract during static checking."""
 
 
 class HashLoopLoweringMixin:
@@ -91,18 +91,18 @@ class HashLoopLoweringMixin:
         @property
         def _current_block(self) -> MirBasicBlock: ...
         @_current_block.setter
-        def _current_block(self, value: MirBasicBlock) -> None: ...  # pyright: ignore[reportUnusedParameter]  # 兼容属性 setter contract 的参数名
+        def _current_block(self, value: MirBasicBlock) -> None: ...  # pyright: ignore[reportUnusedParameter]  # Match parameter name of property setter contract
 
     def _lower_for_dict(
         self: _HashLoopHost, stmt: HirFor, dict_type: HirDictType
     ) -> None:
         """Lower `for key in dict[K, V]` to an index loop over occupied key slots."""
         dict_var, _ = self._lower_expr(stmt.iterable)
-        self._lower_hash_index_loop(  # pyright: ignore[reportPrivateUsage]  # 窄 hash-loop host contract
+        self._lower_hash_index_loop(  # pyright: ignore[reportPrivateUsage]  # Narrow hash-loop host contract
             stmt=stmt,
             collection_var=dict_var,
             value_type=dict_type.key,
-            target_specs=self._loop_value_target_specs(  # pyright: ignore[reportPrivateUsage]  # 窄 hash-loop host contract
+            target_specs=self._loop_value_target_specs(  # pyright: ignore[reportPrivateUsage]  # Narrow hash-loop host contract
                 stmt.targets,
                 dict_type.key,
                 "for over dict expects one key target or tuple-arity key targets",
@@ -122,7 +122,7 @@ class HashLoopLoweringMixin:
             raise TypeError("enumerate(dict) requires a call source")
         dict_var, _ = self._lower_expr(stmt.iterable.args[0])
         int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
-        self._lower_hash_index_loop(  # pyright: ignore[reportPrivateUsage]  # 窄 hash-loop host contract
+        self._lower_hash_index_loop(  # pyright: ignore[reportPrivateUsage]  # Narrow hash-loop host contract
             stmt=stmt,
             collection_var=dict_var,
             value_type=dict_type.key,
@@ -141,11 +141,11 @@ class HashLoopLoweringMixin:
     ) -> None:
         """Lower `for item in set[T]` to an index loop over occupied element slots."""
         set_var, _ = self._lower_expr(stmt.iterable)
-        self._lower_hash_index_loop(  # pyright: ignore[reportPrivateUsage]  # 窄 hash-loop host contract
+        self._lower_hash_index_loop(  # pyright: ignore[reportPrivateUsage]  # Narrow hash-loop host contract
             stmt=stmt,
             collection_var=set_var,
             value_type=set_type.inner,
-            target_specs=self._loop_value_target_specs(  # pyright: ignore[reportPrivateUsage]  # 窄 hash-loop host contract
+            target_specs=self._loop_value_target_specs(  # pyright: ignore[reportPrivateUsage]  # Narrow hash-loop host contract
                 stmt.targets,
                 set_type.inner,
                 "for over set expects one element target or tuple-arity element targets",
@@ -165,7 +165,7 @@ class HashLoopLoweringMixin:
             raise TypeError("enumerate(set) requires a call source")
         set_var, _ = self._lower_expr(stmt.iterable.args[0])
         int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
-        self._lower_hash_index_loop(  # pyright: ignore[reportPrivateUsage]  # 窄 hash-loop host contract
+        self._lower_hash_index_loop(  # pyright: ignore[reportPrivateUsage]  # Narrow hash-loop host contract
             stmt=stmt,
             collection_var=set_var,
             value_type=set_type.inner,
@@ -211,11 +211,11 @@ class HashLoopLoweringMixin:
             else {}
         )
         value_callable_abi = elem_metadata.get("elem_callable_abi")
-        value_callable_storage_abi = self._set_element_callable_storage_abi(  # pyright: ignore[reportPrivateUsage]  # 窄 hash-loop host contract
+        value_callable_storage_abi = self._set_element_callable_storage_abi(  # pyright: ignore[reportPrivateUsage]  # Narrow hash-loop host contract
             collection_var, collection_callable_storage_abi
         )
 
-        old_bindings, target_allocs = self._prepare_hash_index_targets(  # pyright: ignore[reportPrivateUsage]  # 窄 hash-loop host contract
+        old_bindings, target_allocs = self._prepare_hash_index_targets(  # pyright: ignore[reportPrivateUsage]  # Narrow hash-loop host contract
             target_specs=target_specs,
             value_callable_abi=value_callable_abi,
             value_callable_storage_abi=value_callable_storage_abi,
@@ -229,7 +229,7 @@ class HashLoopLoweringMixin:
             body_block,
             step_block,
             merge_block,
-        ) = self._build_hash_index_cfg(  # pyright: ignore[reportPrivateUsage]  # 窄 hash-loop host contract
+        ) = self._build_hash_index_cfg(  # pyright: ignore[reportPrivateUsage]  # Narrow hash-loop host contract
             mf=mf,
             collection_var=collection_var,
             len_opcode=len_opcode,
@@ -238,7 +238,7 @@ class HashLoopLoweringMixin:
         )
 
         self._current_block = body_block
-        self._lower_hash_index_body(  # pyright: ignore[reportPrivateUsage]  # 窄 hash-loop host contract
+        self._lower_hash_index_body(  # pyright: ignore[reportPrivateUsage]  # Narrow hash-loop host contract
             stmt=stmt,
             mf=mf,
             value_prefix=value_prefix,
@@ -261,7 +261,7 @@ class HashLoopLoweringMixin:
             )
 
         self._current_block = step_block
-        _ = self._advance_hash_index(  # pyright: ignore[reportPrivateUsage]  # 窄 hash-loop host contract
+        _ = self._advance_hash_index(  # pyright: ignore[reportPrivateUsage]  # Narrow hash-loop host contract
             mf=mf,
             value_prefix=value_prefix,
             int64_type=int64_type,
@@ -273,9 +273,9 @@ class HashLoopLoweringMixin:
         )
 
         self._current_block = merge_block
-        _ = self._loop_stack.pop()  # pyright: ignore[reportPrivateUsage]  # 窄 hash-loop host contract
+        _ = self._loop_stack.pop()  # pyright: ignore[reportPrivateUsage]  # Narrow hash-loop host contract
         for target_name, old_binding in reversed(old_bindings):
-            self._restore_loop_target(  # pyright: ignore[reportPrivateUsage]  # 窄 hash-loop host contract
+            self._restore_loop_target(  # pyright: ignore[reportPrivateUsage]  # Narrow hash-loop host contract
                 target_name, old_binding
             )
 
@@ -309,7 +309,7 @@ class HashLoopLoweringMixin:
         self._current_block.instructions.append(
             MirInstr(opcode=Opcode.ALLOCA, dest=idx_alloc)
         )
-        zero = self._zero_value(mf, int64_type)  # pyright: ignore[reportPrivateUsage]  # 窄 hash-loop host contract
+        zero = self._zero_value(mf, int64_type)  # pyright: ignore[reportPrivateUsage]  # Narrow hash-loop host contract
         self._current_block.instructions.append(
             MirInstr(
                 opcode=Opcode.STORE,
@@ -321,8 +321,8 @@ class HashLoopLoweringMixin:
         body_block = mf.new_block(f"for_{value_prefix}_body")
         step_block = mf.new_block(f"for_{value_prefix}_step")
         merge_block = mf.new_block(f"for_{value_prefix}_merge")
-        self._loop_stack.append(  # pyright: ignore[reportPrivateUsage]  # 窄 hash-loop host contract
-            self._loop_info(merge_block.label, step_block.label)  # pyright: ignore[reportPrivateUsage]  # 窄 hash-loop host contract
+        self._loop_stack.append(  # pyright: ignore[reportPrivateUsage]  # Narrow hash-loop host contract
+            self._loop_info(merge_block.label, step_block.label)  # pyright: ignore[reportPrivateUsage]  # Narrow hash-loop host contract
         )
         self._current_block.terminator = MirInstr(
             opcode=Opcode.BR,
@@ -366,7 +366,7 @@ class HashLoopLoweringMixin:
         old_bindings: list[tuple[str, MirVar | None]] = []
         target_allocs: dict[str, MirVar] = {}
         for target_name, target_type, source in target_specs:
-            old_binding, alloc = self._bind_loop_target(  # pyright: ignore[reportPrivateUsage]  # 窄 hash-loop host contract
+            old_binding, alloc = self._bind_loop_target(  # pyright: ignore[reportPrivateUsage]  # Narrow hash-loop host contract
                 target_name, target_type
             )
             if source == "value" and (
@@ -381,7 +381,7 @@ class HashLoopLoweringMixin:
                 ):
                     alloc.callable_abi = "clean"
                 alloc.callable_storage_abi = value_callable_storage_abi
-                self._apply_list_element_callable_metadata(  # pyright: ignore[reportPrivateUsage]  # 窄 hash-loop host contract
+                self._apply_list_element_callable_metadata(  # pyright: ignore[reportPrivateUsage]  # Narrow hash-loop host contract
                     alloc, target_type, **elem_metadata
                 )
             old_bindings.append((target_name, old_binding))
@@ -420,7 +420,7 @@ class HashLoopLoweringMixin:
         value_addr.callable_abi = value_callable_abi
         value_addr.callable_storage_abi = value_callable_storage_abi
         if addr_opcode == Opcode.SET_ELEM_ADDR:
-            self._apply_list_element_callable_metadata(  # pyright: ignore[reportPrivateUsage]  # 窄 hash-loop host contract
+            self._apply_list_element_callable_metadata(  # pyright: ignore[reportPrivateUsage]  # Narrow hash-loop host contract
                 value_addr, value_type, **elem_metadata
             )
         addr_meta: dict[str, object] = {
@@ -443,7 +443,7 @@ class HashLoopLoweringMixin:
         value_var.callable_abi = value_callable_abi
         value_var.callable_storage_abi = value_callable_storage_abi
         if addr_opcode == Opcode.SET_ELEM_ADDR:
-            self._apply_list_element_callable_metadata(  # pyright: ignore[reportPrivateUsage]  # 窄 hash-loop host contract
+            self._apply_list_element_callable_metadata(  # pyright: ignore[reportPrivateUsage]  # Narrow hash-loop host contract
                 value_var, value_type, **elem_metadata
             )
         self._current_block.instructions.append(
@@ -453,7 +453,7 @@ class HashLoopLoweringMixin:
                 lhs=MirOperand(kind="var", value=value_addr),
             )
         )
-        self._store_loop_value_targets(  # pyright: ignore[reportPrivateUsage]  # 窄 hash-loop host contract
+        self._store_loop_value_targets(  # pyright: ignore[reportPrivateUsage]  # Narrow hash-loop host contract
             target_specs, target_allocs, value_var, value_type
         )
 

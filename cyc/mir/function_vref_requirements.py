@@ -1,4 +1,4 @@
-"""模块 vref 需求分析。"""
+"""Module vref requirement analysis."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from cyc.mir.function_host import FunctionLoweringHost
 
 
 class FunctionVrefRequirementMixin:
-    """封装 module_surface 相关的 MIR lowering 行为。"""
+    """Encapsulate MIR lowering behavior for module_surface."""
 
     def _runtime_vref_requirement_method(
         self: FunctionLoweringHost,
@@ -24,6 +24,6 @@ class FunctionVrefRequirementMixin:
         method: HirProtocolMethod,
         protocol_type: HirType,
     ) -> HirFunction | None:
-        # HIR 负责解析 protocol requirement；MIR 不在 lowering 阶段重新推导。
+        # HIR resolves protocol requirements; MIR does not re-infer them during lowering.
         _ = (cls, protocol, method, protocol_type)
         return None

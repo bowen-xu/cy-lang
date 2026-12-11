@@ -1,4 +1,4 @@
-"""解析 HIR 类型引用与嵌套类型结构。"""
+"""Resolve HIR type references and nested type structures."""
 
 from __future__ import annotations
 
@@ -40,7 +40,7 @@ __all__: list[str] = ["TypeResolutionSupportMixin"]
 
 
 class TypeResolutionSupportMixin(TypeCheckMixinBase):
-    """解析 primitive、alias、reference 与容器内部类型。"""
+    """Resolve primitive, alias, reference, and inner container types."""
 
     def _is_slice_type(self, typ: HirType | None) -> bool:
         typ = self._resolve_type(typ) if typ is not None else None
@@ -54,7 +54,7 @@ class TypeResolutionSupportMixin(TypeCheckMixinBase):
 
     @override
     def _resolve_type(self, typ: HirType | None) -> HirType | None:
-        """把类型节点解析为当前语义环境中的具体类型。"""
+        """Resolve a type node to a concrete type in the current semantic environment."""
         if typ is None:
             return None
         t = typ

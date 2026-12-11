@@ -1,4 +1,4 @@
-"""函数容器 callable storage 分析。"""
+"""Function container callable storage analysis."""
 
 from __future__ import annotations
 
@@ -37,7 +37,7 @@ from cyc.mir.function_host import FunctionLoweringHost
 
 
 class FunctionCallableContainerAnalysisMixin:
-    """封装 callable_storage_analysis 相关的 MIR lowering 行为。"""
+    """Encapsulate MIR lowering behavior related to callable_storage_analysis."""
 
     def _expr_is_clean_callable_tuple_literal(
         self: FunctionLoweringHost,
@@ -47,7 +47,7 @@ class FunctionCallableContainerAnalysisMixin:
         clean_list_names: set[str] | None,
         clean_dict_names: set[str] | None,
     ) -> bool:
-        """按声明顺序证明 tuple literal 各元素的 callable storage ABI。"""
+        """Prove callable storage ABI for each element of a tuple literal in declaration order."""
 
         tuple_type = self._canonical_type((expr).resolved_type)
         if not isinstance(tuple_type, HirTupleType):

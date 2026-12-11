@@ -1,4 +1,4 @@
-"""声明 class inference fragment 消费的静态宿主能力。"""
+"""Declare static host capabilities consumed by the class inference fragment."""
 
 from typing import override
 
@@ -18,7 +18,7 @@ __all__: list[str] = ["ClassInferenceHost"]
 
 
 class ClassInferenceHost(TypeCheckMixinBase):
-    """汇总 class inference 对完整 TypeInferrer 的窄能力需求。"""
+    """Aggregate narrow capability requirements of class inference on the full TypeInferrer."""
 
     @property
     def _state(self) -> TypeInferenceState: ...

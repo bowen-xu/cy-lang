@@ -1,4 +1,4 @@
-"""在 list value boundary 转移所有权或创建 retained copy。"""
+"""Transfer ownership or create a retained copy at a list value boundary."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ __all__: list[str] = ["ListContainerListRetainMixin"]
 
 
 class ListContainerListRetainMixin:
-    """处理 list 自身的 move-once ownership 与 retained copy。"""
+    """Handle move-once ownership and retained copying for a list itself."""
 
     def _retain_list_for_value_boundary(
         self: ListContainerHost,
@@ -46,7 +46,7 @@ class ListContainerListRetainMixin:
         elem_dict_value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...]
         | None = None,
     ) -> ContainerIRValueLike:
-        """转移 owned list 或生成逐元素 retained copy。"""
+        """Transfer an owned list or produce an element-wise retained copy."""
 
         if source_var is not None and source_var.owns_cleanup_resource("list"):
             source_var.mark_cleanup_ownership_moved("list")

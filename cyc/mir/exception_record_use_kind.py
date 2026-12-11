@@ -1,4 +1,4 @@
-"""Exception record view/use-kind 的递归分析闭包。"""
+"""Recursive analysis closure for exception record view/use-kind."""
 
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ __all__: list[str] = ["ExceptionRecordUseKindMixin"]
 
 
 class ExceptionRecordUseKindMixin:
-    """封装 exception record 参数、调用和表达式的递归 use-kind 判定。"""
+    """Encapsulate recursive use-kind determination for exception record parameters, calls, and expressions."""
 
     host: ExceptionAnalysisHost = cast(ExceptionAnalysisHost, object())
     queries: ExceptionRecordBaseQueries = cast(ExceptionRecordBaseQueries, object())
@@ -40,7 +40,7 @@ class ExceptionRecordUseKindMixin:
         expr: HirNode | None,
         record_view_aliases: set[str] | None = None,
     ) -> ExceptBindingUseKind:
-        """分析单个 except binding 表达式的用途。"""
+        """Analyze the usage of a single except binding expression."""
 
         if not isinstance(expr, HirExpression):
             return ExceptBindingUseKind.UNUSED
@@ -98,7 +98,7 @@ class ExceptionRecordUseKindMixin:
         expr: HirExpression | None,
         visiting: set[RecordIdentityVisitKey] | None = None,
     ) -> ExceptBindingUseKind:
-        """分析 exception record view 作为调用参数时的用途。"""
+        """Analyze the usage of an exception record view when passed as a call argument."""
 
         if not isinstance(expr, HirCall):
             return ExceptBindingUseKind.UNUSED
@@ -126,7 +126,7 @@ class ExceptionRecordUseKindMixin:
         resolved: HirFunction,
         visiting: set[RecordIdentityVisitKey],
     ) -> ExceptBindingUseKind:
-        """分析单个调用目标的 exception record 参数用途。"""
+        """Analyze exception record parameter usage for a single call target."""
 
         params = [
             param
@@ -181,7 +181,7 @@ class ExceptionRecordUseKindMixin:
         param: HirParam,
         visiting: set[tuple[int, str]] | None = None,
     ) -> ExceptBindingUseKind:
-        """分析函数参数是否只以 zero-cost exception record view 使用。"""
+        """Analyze whether a function parameter is used solely as a zero-cost exception record view."""
 
         if not self.queries.is_exception_record_type(
             param.type_annotation or param.resolved_type
@@ -243,7 +243,7 @@ class ExceptionRecordUseKindMixin:
         expr: HirNode | None,
         visiting: set[tuple[int, str]] | None = None,
     ) -> ExceptBindingUseKind:
-        """分析表达式中 exception record 参数的递归用途。"""
+        """Analyze recursive usage of an exception record parameter within an expression."""
 
         if expr is None or not isinstance(expr, HirExpression):
             return ExceptBindingUseKind.UNUSED
@@ -287,13 +287,13 @@ class ExceptionRecordUseKindMixin:
             record_names: set[str],
             container_names: set[str] | None = None,
         ) -> bool:
-            """判断表达式是否保持 exception record view 身份。"""
+            """Determine whether an expression preserves exception record view identity."""
             _ = (expr, record_names, container_names)
             raise NotImplementedError
         def except_binding_alias_pair(
             self, stmt: HirStatement
         ) -> tuple[str | None, str | None]:
-            """提取 except binding 的别名和来源名称。"""
+            """Extract the alias and source name of an except binding."""
             _ = stmt
             raise NotImplementedError
         def stmt_is_exception_record_view_reraise(
@@ -302,7 +302,7 @@ class ExceptionRecordUseKindMixin:
             record_names: set[str],
             container_names: set[str] | None = None,
         ) -> bool:
-            """判断语句是否重新抛出 exception record view。"""
+            """Determine whether a statement rethrows an exception record view."""
             _ = (stmt, record_names, container_names)
             raise NotImplementedError
         def stmt_is_safe_exception_record_container_view_literal(
@@ -311,6 +311,6 @@ class ExceptionRecordUseKindMixin:
             record_names: set[str],
             remaining_statements: list[HirStatement],
         ) -> bool:
-            """判断容器 literal 是否只安全地携带 exception record view。"""
+            """Determine whether a container literal only safely carries an exception record view."""
             _ = (stmt, record_names, remaining_statements)
             raise NotImplementedError

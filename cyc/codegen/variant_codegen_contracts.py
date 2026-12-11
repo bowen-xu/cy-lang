@@ -1,4 +1,4 @@
-"""定义 variant lowering 的 metadata、类型与 IR value 契约。"""
+"""Define metadata, type, and IR value contracts for variant lowering."""
 
 from __future__ import annotations
 
@@ -42,7 +42,7 @@ _NestedCallableAbis = tuple[tuple[str | None, ...] | None, ...]
 
 
 class VariantInstructionMetadata(TypedDict, total=False):
-    """描述 variant/tuple MIR 指令携带的固定 payload 与 callable ABI。"""
+    """Describe the fixed payload and callable ABI carried by variant/tuple MIR instructions."""
 
     type: HirType
     variant_type: HirType
@@ -66,7 +66,7 @@ class VariantInstructionMetadata(TypedDict, total=False):
 
 
 class VariantCleanupMetadata(TypedDict):
-    """描述递归 owned-value cleanup 的完整关键字参数。"""
+    """Describe the full keyword arguments for recursive owned-value cleanup."""
 
     callable_storage_abi: CallableStorageAbi | None
     callable_abi: str | None
@@ -76,7 +76,7 @@ class VariantCleanupMetadata(TypedDict):
 
 
 def variant_instruction_metadata(instr: MirInstr) -> VariantInstructionMetadata:
-    """解析 MIR instruction metadata，并投影 recursive callable ABI 字段。"""
+    """Parse MIR instruction metadata and project recursive callable ABI fields."""
 
     raw = instr.rhs.value if instr.rhs is not None else None
     if not isinstance(raw, dict):
@@ -93,7 +93,7 @@ def variant_instruction_metadata(instr: MirInstr) -> VariantInstructionMetadata:
 
 
 def required_destination(instr: MirInstr) -> MirVar:
-    """返回 variant instruction 必需的目标 MIR variable。"""
+    """Return the required destination MIR variable for a variant instruction."""
 
     if instr.dest is None:
         raise TypeError(f"{instr.opcode.name} requires a destination")
@@ -101,7 +101,7 @@ def required_destination(instr: MirInstr) -> MirVar:
 
 
 def required_lhs(instr: MirInstr) -> MirOperand:
-    """返回 variant instruction 必需的左操作数。"""
+    """Return the required left operand for a variant instruction."""
 
     if instr.lhs is None:
         raise TypeError(f"{instr.opcode.name} requires a left operand")
@@ -109,7 +109,7 @@ def required_lhs(instr: MirInstr) -> MirOperand:
 
 
 def mir_var_operand_value(operand: MirOperand | None) -> MirVar | None:
-    """返回 ``var`` operand 携带的 MIR variable。"""
+    """Return the MIR variable carried by the ``var`` operand."""
 
     if operand is None or operand.kind != "var":
         return None
@@ -120,7 +120,7 @@ def mir_var_operand_value(operand: MirOperand | None) -> MirVar | None:
 
 
 def normalize_variant_type(hir_type: HirType) -> HirVariantType:
-    """将 variant-family HIR 类型规范化为稳定 tag 顺序的 variant 类型。"""
+    """Canonicalize a variant-family HIR type into a variant type with a stable tag order."""
 
     if not isinstance(hir_type, (HirVariantType, HirUnionType)):
         raise TypeError(f"expected variant-family type, got {hir_type!r}")
@@ -128,7 +128,7 @@ def normalize_variant_type(hir_type: HirType) -> HirVariantType:
 
 
 def variant_members(hir_type: HirType) -> tuple[HirType, ...]:
-    """返回 variant-family 规范化前的成员序列。"""
+    """Return the member sequence before variant-family normalization."""
 
     if not isinstance(hir_type, (HirVariantType, HirUnionType)):
         raise TypeError(f"expected variant-family type, got {hir_type!r}")
@@ -138,7 +138,7 @@ def variant_members(hir_type: HirType) -> tuple[HirType, ...]:
 def variant_member_callable_storage_abis(
     abi: CallableStorageAbi | None,
 ) -> tuple[CallableStorageAbi | None, ...] | None:
-    """返回 variant-family 各成员的 recursive callable storage ABI。"""
+    """Return the recursive callable storage ABI for each variant-family member."""
 
     if abi is None or abi.kind != "variant":
         return None
@@ -149,7 +149,7 @@ def variant_member_callable_storage_abi(
     member_abis: tuple[CallableStorageAbi | None, ...] | None,
     index: int,
 ) -> CallableStorageAbi | None:
-    """返回指定 variant 成员的 callable storage ABI。"""
+    """Return the callable storage ABI of the specified variant member."""
 
     if member_abis is None or index < 0 or index >= len(member_abis):
         return None
@@ -160,7 +160,7 @@ def normalize_variant_member_callable_storage_abis(
     members: tuple[HirType, ...],
     member_callable_storage_abis: tuple[CallableStorageAbi | None, ...] | None,
 ) -> tuple[CallableStorageAbi | None, ...] | None:
-    """把嵌套 variant ABI 展平到规范化、去重后的成员顺序。"""
+    """Flatten nested variant ABIs into a normalized, deduplicated member order."""
 
     if member_callable_storage_abis is None:
         return None
@@ -205,13 +205,13 @@ def normalize_variant_member_callable_storage_abis(
 
 
 def ir_value_type(value: ContainerIRValueLike) -> object:
-    """返回 backend IR value 的 LLVM 类型句柄。"""
+    """Return the LLVM type handle of a backend IR value."""
 
     return value.type
 
 
 def mir_var_hir_type(var: MirVar) -> HirType | None:
-    """返回 codegen 阶段 MIR variable 携带的 HIR 类型。"""
+    """Return the HIR type carried by a MIR variable during codegen."""
 
     value = cast(object, var.type)
     return value if isinstance(value, HirType) else None
@@ -226,7 +226,7 @@ def tuple_child_cleanup_metadata(
     elem_tuple_elem_callable_abis: _NestedCallableAbis | None = None,
     elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
 ) -> VariantInstructionMetadata:
-    """构造 tuple 指定成员的递归 cleanup metadata。"""
+    """Construct recursive cleanup metadata for the specified tuple member."""
 
     def at[T](values: tuple[T, ...] | None) -> T | None:
         return values[index] if values is not None and index < len(values) else None
@@ -259,7 +259,7 @@ def bind_variant_storage_metadata(
     value_type: HirType,
     metadata: VariantInstructionMetadata,
 ) -> None:
-    """把 variant 成员的 callable storage metadata 绑定到目标 MIR variable。"""
+    """Bind callable storage metadata of a variant member to the target MIR variable."""
 
     binder = cast(
         Callable[[MirVar, HirType, dict[str, object]], None],
@@ -272,7 +272,7 @@ def bind_variant_tuple_metadata(
     var: MirVar,
     metadata: VariantInstructionMetadata,
 ) -> None:
-    """把 tuple callable storage metadata 绑定到目标 MIR variable。"""
+    """Bind tuple callable storage metadata to the target MIR variable."""
 
     binder = cast(
         Callable[[MirVar, dict[str, object]], None],

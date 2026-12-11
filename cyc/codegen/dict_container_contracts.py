@@ -1,4 +1,4 @@
-"""定义 dict container lowering 的 MIR payload 与 callable ABI 契约。"""
+"""Defines the MIR payload and callable ABI contracts for dict container lowering."""
 
 from __future__ import annotations
 
@@ -37,7 +37,7 @@ type _NestedCallableAbis = tuple[tuple[str | None, ...] | None, ...]
 
 
 class DictContainerMetadata(TypedDict, total=False):
-    """描述 dict MIR 指令的固定 payload 与 value callable ABI 字段。"""
+    """Describes the fixed payload and value callable ABI fields of dict MIR instructions."""
 
     type: HirType
     key_type: HirType
@@ -57,7 +57,7 @@ class DictContainerMetadata(TypedDict, total=False):
 
 
 class DictValueTypeMetadata(TypedDict):
-    """描述 dict value LLVM layout 所需的完整 keyword 参数。"""
+    """Describes the complete keyword arguments required for the dict value LLVM layout."""
 
     callable_storage_abi: CallableStorageAbi | None
     clean_callable: bool
@@ -68,7 +68,7 @@ class DictValueTypeMetadata(TypedDict):
 
 @dataclass(frozen=True, slots=True)
 class DictValueCallableProjection:
-    """保存 dict value 固定深度 callable ABI 投影。"""
+    """Holds the fixed-depth callable ABI projection for a dict value."""
 
     value_callable_abi: str | None = None
     value_list_elem_callable_abi: str | None = None
@@ -81,7 +81,7 @@ class DictValueCallableProjection:
 def projected_dict_container_metadata(
     metadata: DictContainerMetadata,
 ) -> DictContainerMetadata:
-    """以 recursive callable ABI 补齐 dict value 固定字段投影。"""
+    """Augments the dict value fixed-field projection with recursive callable ABI metadata."""
 
     abi = metadata.get("callable_storage_abi")
     if abi is None:
@@ -96,7 +96,7 @@ def projected_dict_container_metadata(
 def dict_value_storage_abi(
     source: DictContainerMetadata | CallableStorageAbi | None,
 ) -> CallableStorageAbi | None:
-    """返回 dict storage 的 value callable ABI 子树。"""
+    """Returns the value callable ABI subtree for dict storage."""
 
     abi = source.get("callable_storage_abi") if isinstance(source, dict) else source
     return abi.child("dict_value") if abi is not None else None
@@ -106,7 +106,7 @@ def projected_dict_value_metadata(
     value_storage_abi: CallableStorageAbi | None,
     source_var: MirVar | None,
 ) -> DictValueCallableProjection:
-    """合并 recursive ABI 投影与 MIR value 的 dict value metadata。"""
+    """Merges the recursive ABI projection with the dict value metadata of a MIR value."""
 
     projected_abi = (
         CallableStorageAbi.dict_value(value_storage_abi)
@@ -152,7 +152,7 @@ def projected_dict_value_metadata(
 
 
 def required_destination(instr: MirInstr) -> MirVar:
-    """返回 dict instruction 必需的目标 MIR variable。"""
+    """Returns the required destination MIR variable for a dict instruction."""
 
     if instr.dest is None:
         raise TypeError(f"{instr.opcode.name} requires a destination")
@@ -160,7 +160,7 @@ def required_destination(instr: MirInstr) -> MirVar:
 
 
 def required_lhs(instr: MirInstr) -> MirOperand:
-    """返回 dict instruction 必需的左操作数。"""
+    """Returns the required left operand for a dict instruction."""
 
     if instr.lhs is None:
         raise TypeError(f"{instr.opcode.name} requires a left operand")
@@ -168,7 +168,7 @@ def required_lhs(instr: MirInstr) -> MirOperand:
 
 
 def required_key_type(metadata: DictContainerMetadata) -> HirType:
-    """返回 dict payload 必需的 key HIR 类型。"""
+    """Returns the required key HIR type for a dict payload."""
 
     key_type = metadata.get("key_type")
     if key_type is None:
@@ -177,7 +177,7 @@ def required_key_type(metadata: DictContainerMetadata) -> HirType:
 
 
 def required_value_type(metadata: DictContainerMetadata) -> HirType:
-    """返回 dict payload 必需的 value HIR 类型。"""
+    """Returns the required value HIR type for a dict payload."""
 
     value_type = metadata.get("value_type")
     if value_type is None:
@@ -186,7 +186,7 @@ def required_value_type(metadata: DictContainerMetadata) -> HirType:
 
 
 def required_dict_type(metadata: DictContainerMetadata) -> HirDictType:
-    """返回 DICT_COPY payload 必需的 dict HIR 类型。"""
+    """Returns the required dict HIR type for a DICT_COPY payload."""
 
     dict_type = metadata.get("type")
     if not isinstance(dict_type, HirDictType):
@@ -195,7 +195,7 @@ def required_dict_type(metadata: DictContainerMetadata) -> HirDictType:
 
 
 def mir_variable_operand(variable: MirVar | None, role: str) -> MirOperand:
-    """构造 dict payload 中必需 MIR variable 的 operand。"""
+    """Constructs the operand for a required MIR variable in a dict payload."""
 
     if variable is None:
         raise TypeError(f"dict instruction requires {role} variable metadata")
@@ -206,7 +206,7 @@ def bind_dict_variable_metadata(
     var: MirVar,
     metadata: DictContainerMetadata,
 ) -> None:
-    """把 dict-level callable metadata 绑定到 MIR variable。"""
+    """Binds dict-level callable metadata to a MIR variable."""
 
     raw_metadata = cast(dict[str, object], cast(object, metadata))
     bind_dict_metadata_from_meta(var, raw_metadata)
@@ -216,7 +216,7 @@ def bind_dict_value_variable_metadata(
     var: MirVar,
     metadata: DictContainerMetadata,
 ) -> None:
-    """把 dict value callable metadata 绑定到 MIR variable。"""
+    """Binds dict value callable metadata to a MIR variable."""
 
     raw_metadata = cast(dict[str, object], cast(object, metadata))
     bind_dict_value_metadata_from_meta(var, raw_metadata)

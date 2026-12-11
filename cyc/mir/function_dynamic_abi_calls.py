@@ -1,4 +1,4 @@
-"""函数动态 ABI 调用分析。"""
+"""Function dynamic ABI call analysis."""
 
 from __future__ import annotations
 
@@ -41,7 +41,7 @@ def _resolved_function(node: HirNode | None) -> HirFunction | None:
 
 
 class FunctionDynamicAbiCallAnalysisMixin:
-    """封装 dynamic_abi_analysis 相关的 MIR lowering 行为。"""
+    """Encapsulate MIR lowering behavior for dynamic_abi_analysis."""
 
     def _expr_is_legacy_callable_storage_element(
         self: FunctionLoweringHost, expr: HirExpression | None

@@ -156,12 +156,12 @@ def _usage_error(message: str) -> NoReturn:
 
 
 def parse_common_args(args: list[str]) -> tuple[list[str], CommonCompilerOptions]:
-    """解析所有 CLI 子命令共用的选项。"""
+    """Parse options common to all CLI subcommands."""
 
     return _parse_common_args(args)
 
 
 def usage_error(message: str) -> NoReturn:
-    """输出 CLI 用法错误并终止当前命令。"""
+    """Print a CLI usage error and terminate the current command."""
 
     _usage_error(message)

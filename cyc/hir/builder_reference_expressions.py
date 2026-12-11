@@ -27,7 +27,7 @@ __all__: list[str] = ["ReferenceExpressionBuilderMixin"]
 
 
 class ReferenceExpressionBuilderMixin(_ReferenceExpressionBuilderHostBase):
-    """构造可变引用、只读引用、接口引用和 unsafe 引用转换。"""
+    """Construct mutable references, read-only references, interface references, and unsafe reference casts."""
 
     @staticmethod
     def _required_expr(ctx: CyParser.ExprContext | None) -> CyParser.ExprContext:
@@ -36,21 +36,21 @@ class ReferenceExpressionBuilderMixin(_ReferenceExpressionBuilderHostBase):
         return ctx
 
     def visitRefExpr(self, ctx: CyParser.RefExprContext) -> HirRefExpr:
-        """构造可变引用表达式。"""
+        """Construct a mutable reference expression."""
 
         return HirRefExpr(
             target=cast(HirExpression, self.visit(self._required_expr(ctx.expr())))
         )
 
     def visitCrefExpr(self, ctx: CyParser.CrefExprContext) -> HirCrefExpr:
-        """构造只读引用表达式。"""
+        """Construct a read-only reference expression."""
 
         return HirCrefExpr(
             target=cast(HirExpression, self.visit(self._required_expr(ctx.expr())))
         )
 
     def visitVrefExpr(self, ctx: CyParser.VrefExprContext) -> HirVrefExpr:
-        """构造接口值引用表达式。"""
+        """Construct an interface-value reference expression."""
 
         return HirVrefExpr(
             target_type=self._visit_type(ctx.type_expr()),
@@ -61,7 +61,7 @@ class ReferenceExpressionBuilderMixin(_ReferenceExpressionBuilderHostBase):
         self,
         ctx: CyParser.UnsafeCastExprContext,
     ) -> HirUnsafeCastExpr:
-        """构造显式 unsafe 引用转换。"""
+        """Construct an explicit unsafe reference cast."""
 
         return HirUnsafeCastExpr(
             target_type=HirRefType(inner=self._visit_type(ctx.type_expr())),

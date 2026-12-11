@@ -1,4 +1,4 @@
-"""声明 object/array lifecycle fragments 消费的静态宿主能力。"""
+"""Declare static host capabilities consumed by object/array lifecycle fragments."""
 
 from collections.abc import Iterable
 from typing import Protocol, override
@@ -16,7 +16,7 @@ __all__: list[str] = ["ObjectLifecycleCodegenHost"]
 
 
 class ObjectLifecycleCodegenHost(ContainerRuntimeHost, Protocol):
-    """声明 class object 与 fixed-array lifetime lowering 所需的协作能力。"""
+    """Declare collaborating capabilities required for class object and fixed-array lifetime lowering."""
 
     @property
     @override

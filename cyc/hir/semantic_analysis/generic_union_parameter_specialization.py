@@ -1,4 +1,4 @@
-"""泛型调用推断的联合参数特化职责。"""
+"""Union parameter specialization responsibility for generic call inference."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ __all__: list[str] = ["UnionParameterSpecializationMixin"]
 
 
 class UnionParameterSpecializationMixin(GenericCallInferenceMixinBase):
-    """封装 union 参数识别与静态特化规则。"""
+    """Encapsulate union parameter recognition and static specialization rules."""
 
     def _function_has_union_params(
         self,

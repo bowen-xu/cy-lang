@@ -1,4 +1,4 @@
-"""HIR 节点来源与源码顺序模型。"""
+"""HIR node provenance and source-order model."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ __all__: list[str] = [
 
 @dataclass(frozen=True, slots=True)
 class SourceDeclarationIdentity:
-    """当前编译图中源文件内声明的位置，不用于外部 ABI。"""
+    """Declaration position within a source file in the current compilation graph; not used for external ABI."""
 
     source_path: str
     source_digest: str
@@ -27,7 +27,7 @@ class SourceDeclarationIdentity:
 
 @dataclass(frozen=True, slots=True)
 class GenericParameterIdentity:
-    """源码声明及序号，区分同名类型形参；不编码外部 ABI。"""
+    """Source declaration and ordinal distinguishing same-named type parameters; does not encode external ABI."""
 
     owner: SourceDeclarationIdentity
     owner_kind: Literal["function", "class"]
@@ -36,7 +36,7 @@ class GenericParameterIdentity:
 
 @dataclass(slots=True)
 class HirProvenance:
-    """记录节点来源、源码顺序与导入身份。"""
+    """Record node provenance, source order, and import identity."""
 
     origin_module_name: str | None = None
     module_order: int | None = None
@@ -51,7 +51,7 @@ class HirProvenance:
     instantiation_span: SourceSpan | None = None
 
     def source_declaration_identity(self) -> SourceDeclarationIdentity | None:
-        """返回可证明的源声明身份；该身份不区分同一模板的不同实例。"""
+        """Return a provable source declaration identity; does not distinguish different instantiations of the same template."""
 
         if (
             self.origin_source_path is None

@@ -1,4 +1,4 @@
-"""vref callable storage 分析。"""
+"""Storage analysis for vref callables."""
 
 from __future__ import annotations
 
@@ -33,7 +33,7 @@ from cyc.mir.function_host import FunctionLoweringHost
 
 
 class FunctionVrefCallableAnalysisMixin:
-    """封装 iterator_storage_analysis 相关的 MIR lowering 行为。"""
+    """Encapsulate MIR lowering behavior for iterator_storage_analysis."""
 
     def _vref_receiver_is_clean_function_call_result(
         self: FunctionLoweringHost, expr: HirExpression
@@ -314,8 +314,8 @@ class FunctionVrefCallableAnalysisMixin:
                 continue
             callee = (node).callee
             # vref method dispatch has its own clean/legacy decision above this
-            # runtime-call scanner。即使 interface slot 没有静态 actual target，
-            # 也不能再次把已解析 vref callee 当作普通 indirect callable。
+            # runtime-call scanner. Even when an interface slot has no static actual target,
+            # do not re-treat a resolved vref callee as a regular indirect callable.
             if isinstance(callee, HirAttr):
                 receiver = self._effective_vref_receiver_expr(callee.obj)
                 receiver_type = self._canonical_type((receiver).resolved_type)

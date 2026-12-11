@@ -1,4 +1,4 @@
-"""字典与列表迭代器 storage 分析。"""
+"""Dict and list iterator storage analysis."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ from cyc.mir.function_host import FunctionLoweringHost
 
 
 class FunctionIteratorDictListAnalysisMixin:
-    """封装 iterator_storage_analysis 相关的 MIR lowering 行为。"""
+    """Encapsulate MIR lowering behavior for iterator_storage_analysis."""
 
     def _clean_callable_targets_from_dict_view_loop(
         self: FunctionLoweringHost,

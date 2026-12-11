@@ -1,4 +1,4 @@
-"""定义 set container lowering 的 MIR metadata 与 callable ABI 契约。"""
+"""Define MIR metadata and callable ABI contracts for set container lowering."""
 
 from __future__ import annotations
 
@@ -35,7 +35,7 @@ type _NestedCallableAbis = tuple[tuple[str | None, ...] | None, ...]
 
 
 class SetContainerMetadata(TypedDict, total=False):
-    """描述 set MIR 指令的固定 payload 与 callable ABI 字段。"""
+    """Describe fixed payload and callable ABI fields of set MIR instructions."""
 
     type: HirType
     elem_type: HirType
@@ -58,7 +58,7 @@ class SetContainerMetadata(TypedDict, total=False):
 
 
 class SetContainerElementTypeMetadata(TypedDict):
-    """描述 set element LLVM layout 所需的完整 keyword 参数。"""
+    """Describe full keyword arguments required for set element LLVM layout."""
 
     callable_storage_abi: CallableStorageAbi | None
     clean_callable: bool
@@ -68,7 +68,7 @@ class SetContainerElementTypeMetadata(TypedDict):
 
 @dataclass(frozen=True, slots=True)
 class SetElementCallableProjection:
-    """保存 set element 固定深度 callable ABI 投影。"""
+    """Hold fixed-depth callable ABI projections for a set element."""
 
     elem_callable_abi: str | None = None
     elem_list_elem_callable_abi: str | None = None
@@ -93,7 +93,7 @@ class SetElementCallableProjection:
 def projected_set_container_metadata(
     metadata: SetContainerMetadata,
 ) -> SetContainerMetadata:
-    """以 recursive callable ABI 补齐 set 固定字段投影。"""
+    """Complete set fixed-field projections with recursive callable ABI."""
 
     abi = metadata.get("callable_storage_abi")
     if abi is None:
@@ -108,14 +108,14 @@ def projected_set_container_metadata(
 def set_element_storage_abi(
     source: SetContainerMetadata | CallableStorageAbi | None,
 ) -> CallableStorageAbi | None:
-    """返回 set storage 的 element callable ABI 子树。"""
+    """Return the element callable ABI subtree of set storage."""
 
     abi = source.get("callable_storage_abi") if isinstance(source, dict) else source
     return abi.child("set") if abi is not None else None
 
 
 def required_destination(instr: MirInstr) -> MirVar:
-    """返回 set instruction 必需的目标 MIR variable。"""
+    """Return the required target MIR variable of a set instruction."""
 
     if instr.dest is None:
         raise TypeError(f"{instr.opcode.name} requires a destination")
@@ -123,7 +123,7 @@ def required_destination(instr: MirInstr) -> MirVar:
 
 
 def required_lhs(instr: MirInstr) -> MirOperand:
-    """返回 set instruction 必需的左操作数。"""
+    """Return the required left operand of a set instruction."""
 
     if instr.lhs is None:
         raise TypeError(f"{instr.opcode.name} requires a left operand")
@@ -131,7 +131,7 @@ def required_lhs(instr: MirInstr) -> MirOperand:
 
 
 def required_element_type(metadata: SetContainerMetadata) -> HirType:
-    """返回 set payload 必需的元素 HIR 类型。"""
+    """Return the required element HIR type of a set payload."""
 
     element_type = metadata.get("elem_type")
     if element_type is None:
@@ -140,7 +140,7 @@ def required_element_type(metadata: SetContainerMetadata) -> HirType:
 
 
 def bind_set_variable_metadata(var: MirVar, metadata: SetContainerMetadata) -> None:
-    """把 set-level callable metadata 绑定到 MIR variable。"""
+    """Bind set-level callable metadata to a MIR variable."""
 
     raw_metadata = cast(dict[str, object], cast(object, metadata))
     bind_set_metadata_from_meta(var, raw_metadata)
@@ -151,7 +151,7 @@ def bind_set_element_variable_metadata(
     metadata: SetContainerMetadata,
     element_storage_abi: CallableStorageAbi | None,
 ) -> None:
-    """把 set element callable metadata 绑定到 MIR variable。"""
+    """Bind set element callable metadata to a MIR variable."""
 
     raw_metadata = cast(dict[str, object], cast(object, metadata))
     bind_set_element_metadata_from_meta(
@@ -165,7 +165,7 @@ def projected_set_element_metadata(
     storage_abi: CallableStorageAbi | None,
     source_var: MirVar | None,
 ) -> SetElementCallableProjection:
-    """合并 recursive ABI 投影与 MIR value 的 set element metadata。"""
+    """Merge recursive ABI projections with set element metadata of a MIR value."""
 
     projected_abi = (
         CallableStorageAbi.set(storage_abi) if storage_abi is not None else None

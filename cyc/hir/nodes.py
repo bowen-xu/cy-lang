@@ -192,7 +192,7 @@ __all__: list[str] = [
     "PrimitiveKind",
 ]
 
-# 保持公开类的历史反射与 pickle 路径；定义模块仅承担依赖分层。
+# Preserve legacy reflection and pickle paths for public classes; defining module only handles dependency layering.
 for _node_type in (
     HirNode,
     PrimitiveKind,

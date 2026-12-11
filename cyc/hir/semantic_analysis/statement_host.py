@@ -1,8 +1,8 @@
-"""运行时为空的 statement inference 静态宿主边界。"""
+"""Static host boundary for statement inference that is empty at runtime."""
 
 __all__: list[str] = ["StatementInferenceHost"]
 
 
 class StatementInferenceHost:
-    """仅提供类型检查时的 statement inference 能力声明。"""
+    """Provide type-checking-only capability declarations for statement inference."""
 

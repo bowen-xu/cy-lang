@@ -1,4 +1,4 @@
-"""class sequence protocol for-loop 的 MIR lowering。"""
+"""MIR lowering for class sequence protocol for-loops."""
 
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ if TYPE_CHECKING:
 else:
 
     class ExceptionLoweringHost:
-        """运行时空宿主；静态 contract 仅在类型检查阶段生效。"""
+        """No-op runtime host; the static contract applies only during type checking."""
 
 __all__: list[str] = ["SequenceLoopLoweringMixin"]
 
@@ -37,7 +37,7 @@ __all__: list[str] = ["SequenceLoopLoweringMixin"]
 if TYPE_CHECKING:
 
     class _SequenceLoopHost(ExceptionLoweringHost, Protocol):
-        """声明 sequence protocol fragment 消费的 host contract。"""
+        """Declare the host contract consumed by the sequence protocol fragment."""
 
         @property
         @override
@@ -127,17 +127,17 @@ if TYPE_CHECKING:
 else:
 
     class _SequenceLoopHost:
-        """运行时空基类；静态检查阶段由 sequence contract 替代。"""
+        """No-op runtime base class; substituted by the sequence contract during static type checking."""
 
 
 class SequenceLoopLoweringMixin(CleanVrefInvokeMixin):
-    """Lower 使用 `__len__`/`__getitem__` 的 sequence protocol 循环。"""
+    """Lower sequence protocol loops using `__len__`/`__getitem__`."""
 
     if TYPE_CHECKING:
         @property
         def _current_block(self) -> MirBasicBlock: ...
         @_current_block.setter
-        def _current_block(self, value: MirBasicBlock) -> None: ...  # pyright: ignore[reportUnusedParameter]  # 兼容属性 setter contract 的参数名
+        def _current_block(self, value: MirBasicBlock) -> None: ...  # pyright: ignore[reportUnusedParameter]  # match property setter contract parameter name
 
     def _lower_for_sequence_protocol(
         self: _SequenceLoopHost,
@@ -154,14 +154,14 @@ class SequenceLoopLoweringMixin(CleanVrefInvokeMixin):
             raise TypeError("sequence protocol loop is missing resolved methods")
         receiver = stmt.loop_dispatch.cref_receiver or stmt.iterable
         obj_var, _ = self._lower_expr(receiver)
-        len_var = self._emit_sequence_protocol_len(obj_var, len_method)  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment 通过宿主契约调用共享 lowering 能力
-        value_type = self._sequence_protocol_item_type(getitem_method)  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment 通过宿主契约调用共享 lowering 能力
-        self._lower_sequence_protocol_index_loop(  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment 通过宿主契约调用共享 lowering 能力
+        len_var = self._emit_sequence_protocol_len(obj_var, len_method)  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment invokes shared lowering helpers via host contract
+        value_type = self._sequence_protocol_item_type(getitem_method)  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment invokes shared lowering helpers via host contract
+        self._lower_sequence_protocol_index_loop(  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment invokes shared lowering helpers via host contract
             stmt,
             obj_var,
             len_var,
             getitem_method,
-            self._loop_value_target_specs(  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment 通过宿主契约调用共享 lowering 能力
+            self._loop_value_target_specs(  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment invokes shared lowering helpers via host contract
                 stmt.targets,
                 value_type,
                 "for over sequence protocol expects one target or tuple-arity targets",
@@ -187,10 +187,10 @@ class SequenceLoopLoweringMixin(CleanVrefInvokeMixin):
             raise TypeError("sequence protocol loop is missing resolved methods")
         receiver = stmt.loop_dispatch.cref_receiver or stmt.iterable.args[0]
         obj_var, _ = self._lower_expr(receiver)
-        len_var = self._emit_sequence_protocol_len(obj_var, len_method)  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment 通过宿主契约调用共享 lowering 能力
-        value_type = self._sequence_protocol_item_type(getitem_method)  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment 通过宿主契约调用共享 lowering 能力
+        len_var = self._emit_sequence_protocol_len(obj_var, len_method)  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment invokes shared lowering helpers via host contract
+        value_type = self._sequence_protocol_item_type(getitem_method)  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment invokes shared lowering helpers via host contract
         int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
-        self._lower_sequence_protocol_index_loop(  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment 通过宿主契约调用共享 lowering 能力
+        self._lower_sequence_protocol_index_loop(  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment invokes shared lowering helpers via host contract
             stmt,
             obj_var,
             len_var,
@@ -209,22 +209,22 @@ class SequenceLoopLoweringMixin(CleanVrefInvokeMixin):
         getitem_method: HirFunction,
         target_specs: list[tuple[str, HirType, str]],
     ) -> None:
-        mf = self._current_func  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment 通过宿主契约调用共享 lowering 能力
+        mf = self._current_func  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment invokes shared lowering helpers via host contract
         int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
         old_bindings: list[tuple[str, MirVar | None]] = []
         target_allocs: dict[str, MirVar] = {}
         for target_name, target_type, _ in target_specs:
-            old_binding, alloc = self._bind_loop_target(target_name, target_type)  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment 通过宿主契约调用共享 lowering 能力
+            old_binding, alloc = self._bind_loop_target(target_name, target_type)  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment invokes shared lowering helpers via host contract
             old_bindings.append((target_name, old_binding))
             target_allocs[target_name] = alloc
 
         idx_alloc = mf.new_var("seq_idx_addr")
         idx_alloc.type = int64_type
-        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment 通过宿主契约调用共享 lowering 能力
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment invokes shared lowering helpers via host contract
             MirInstr(opcode=Opcode.ALLOCA, dest=idx_alloc)
         )
-        zero = self._zero_value(mf, int64_type)  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment 通过宿主契约调用共享 lowering 能力
-        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment 通过宿主契约调用共享 lowering 能力
+        zero = self._zero_value(mf, int64_type)  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment invokes shared lowering helpers via host contract
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment invokes shared lowering helpers via host contract
             MirInstr(
                 opcode=Opcode.STORE,
                 lhs=MirOperand(kind="var", value=zero),
@@ -236,16 +236,16 @@ class SequenceLoopLoweringMixin(CleanVrefInvokeMixin):
         body_block = mf.new_block("for_seq_body")
         step_block = mf.new_block("for_seq_step")
         merge_block = mf.new_block("for_seq_merge")
-        self._loop_stack.append(self._loop_info(merge_block.label, step_block.label))  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment 通过宿主契约调用共享 lowering 能力
-        self._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment 通过宿主契约调用共享 lowering 能力
+        self._loop_stack.append(self._loop_info(merge_block.label, step_block.label))  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment invokes shared lowering helpers via host contract
+        self._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment invokes shared lowering helpers via host contract
             opcode=Opcode.BR,
             lhs=MirOperand(kind="const", value=cond_block.label),
         )
 
-        self._current_block = cond_block  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment 通过宿主契约调用共享 lowering 能力
+        self._current_block = cond_block  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment invokes shared lowering helpers via host contract
         idx_val = mf.new_var("seq_idx")
         idx_val.type = int64_type
-        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment 通过宿主契约调用共享 lowering 能力
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment invokes shared lowering helpers via host contract
             MirInstr(
                 opcode=Opcode.LOAD,
                 dest=idx_val,
@@ -254,7 +254,7 @@ class SequenceLoopLoweringMixin(CleanVrefInvokeMixin):
         )
         cond_val = mf.new_var("seq_has_next")
         cond_val.type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
-        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment 通过宿主契约调用共享 lowering 能力
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment invokes shared lowering helpers via host contract
             MirInstr(
                 opcode=Opcode.CMP_LT,
                 dest=cond_val,
@@ -262,43 +262,43 @@ class SequenceLoopLoweringMixin(CleanVrefInvokeMixin):
                 rhs=MirOperand(kind="var", value=len_var),
             )
         )
-        self._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment 通过宿主契约调用共享 lowering 能力
+        self._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment invokes shared lowering helpers via host contract
             opcode=Opcode.BR_COND,
             lhs=MirOperand(kind="var", value=cond_val),
             rhs=MirOperand(kind="const", value=(body_block.label, merge_block.label)),
         )
 
-        self._current_block = body_block  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment 通过宿主契约调用共享 lowering 能力
+        self._current_block = body_block  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment invokes shared lowering via host contract
         for target_name, _, source in target_specs:
             if source == "index":
-                self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment 通过宿主契约调用共享 lowering 能力
+                self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment invokes shared lowering via host contract
                     MirInstr(
                         opcode=Opcode.STORE,
                         lhs=MirOperand(kind="var", value=idx_val),
                         rhs=MirOperand(kind="var", value=target_allocs[target_name]),
                     )
                 )
-        value_type = self._sequence_protocol_item_type(getitem_method)  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment 通过宿主契约调用共享 lowering 能力
-        value_var = self._emit_sequence_protocol_getitem(  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment 通过宿主契约调用共享 lowering 能力
+        value_type = self._sequence_protocol_item_type(getitem_method)  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment invokes shared lowering via host contract
+        value_var = self._emit_sequence_protocol_getitem(  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment invokes shared lowering via host contract
             obj_var, idx_val, getitem_method, value_type
         )
-        self._store_loop_value_targets(  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment 通过宿主契约调用共享 lowering 能力
+        self._store_loop_value_targets(  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment invokes shared lowering via host contract
             target_specs, target_allocs, value_var, value_type
         )
         self._enter_scope()
         for s in stmt.body:
             self._lower_stmt(s)
         self._leave_scope()
-        if self._current_block.terminator is None:  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment 通过宿主契约调用共享 lowering 能力
-            self._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment 通过宿主契约调用共享 lowering 能力
+        if self._current_block.terminator is None:  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment invokes shared lowering via host contract
+            self._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment invokes shared lowering via host contract
                 opcode=Opcode.BR,
                 lhs=MirOperand(kind="const", value=step_block.label),
             )
 
-        self._current_block = step_block  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment 通过宿主契约调用共享 lowering 能力
+        self._current_block = step_block  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment invokes shared lowering via host contract
         step_idx = mf.new_var("seq_idx")
         step_idx.type = int64_type
-        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment 通过宿主契约调用共享 lowering 能力
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment invokes shared lowering via host contract
             MirInstr(
                 opcode=Opcode.LOAD,
                 dest=step_idx,
@@ -307,7 +307,7 @@ class SequenceLoopLoweringMixin(CleanVrefInvokeMixin):
         )
         one = mf.new_var("one")
         one.type = int64_type
-        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment 通过宿主契约调用共享 lowering 能力
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment invokes shared lowering via host contract
             MirInstr(
                 opcode=Opcode.ADD,
                 dest=one,
@@ -317,7 +317,7 @@ class SequenceLoopLoweringMixin(CleanVrefInvokeMixin):
         )
         next_idx = mf.new_var("seq_next_idx")
         next_idx.type = int64_type
-        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment 通过宿主契约调用共享 lowering 能力
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment invokes shared lowering via host contract
             MirInstr(
                 opcode=Opcode.ADD,
                 dest=next_idx,
@@ -325,31 +325,31 @@ class SequenceLoopLoweringMixin(CleanVrefInvokeMixin):
                 rhs=MirOperand(kind="var", value=one),
             )
         )
-        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment 通过宿主契约调用共享 lowering 能力
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment invokes shared lowering via host contract
             MirInstr(
                 opcode=Opcode.STORE,
                 lhs=MirOperand(kind="var", value=next_idx),
                 rhs=MirOperand(kind="var", value=idx_alloc),
             )
         )
-        self._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment 通过宿主契约调用共享 lowering 能力
+        self._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment invokes shared lowering via host contract
             opcode=Opcode.BR,
             lhs=MirOperand(kind="const", value=cond_block.label),
         )
 
-        self._current_block = merge_block  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment 通过宿主契约调用共享 lowering 能力
-        _ = self._loop_stack.pop()  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment 通过宿主契约调用共享 lowering 能力
+        self._current_block = merge_block  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment invokes shared lowering via host contract
+        _ = self._loop_stack.pop()  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment invokes shared lowering via host contract
         for target_name, old_binding in reversed(old_bindings):
-            self._restore_loop_target(target_name, old_binding)  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment 通过宿主契约调用共享 lowering 能力
+            self._restore_loop_target(target_name, old_binding)  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment invokes shared lowering via host contract
 
     def _emit_sequence_protocol_len(
         self: _SequenceLoopHost,
         obj_var: MirVar,
         len_method: HirFunction,
     ) -> MirVar:
-        result = self._current_func.new_var("seq_len")  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment 通过宿主契约调用共享 lowering 能力
+        result = self._current_func.new_var("seq_len")  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment invokes shared lowering via host contract
         result.type = HirPrimitiveType(kind=PrimitiveKind.INT64)
-        self._emit_sequence_protocol_method_call(obj_var, len_method, [], result)  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment 通过宿主契约调用共享 lowering 能力
+        self._emit_sequence_protocol_method_call(obj_var, len_method, [], result)  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment invokes shared lowering via host contract
         return result
 
     def _emit_sequence_protocol_getitem(
@@ -364,15 +364,15 @@ class SequenceLoopLoweringMixin(CleanVrefInvokeMixin):
             if getitem_method.return_type
             else HirPrimitiveType(kind=PrimitiveKind.NONETYPE)
         )
-        result = self._current_func.new_var("seq_item")  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment 通过宿主契约调用共享 lowering 能力
+        result = self._current_func.new_var("seq_item")  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment invokes shared lowering via host contract
         result.type = raw_type
-        self._emit_sequence_protocol_method_call(  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment 通过宿主契约调用共享 lowering 能力
+        self._emit_sequence_protocol_method_call(  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment invokes shared lowering via host contract
             obj_var, getitem_method, [idx_var], result
         )
         if isinstance(raw_type, (HirRefType, HirCrefType)):
-            loaded = self._current_func.new_var("seq_item_load")  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment 通过宿主契约调用共享 lowering 能力
+            loaded = self._current_func.new_var("seq_item_load")  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment invokes shared lowering via host contract
             loaded.type = value_type or raw_type
-            self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment 通过宿主契约调用共享 lowering 能力
+            self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment invokes shared lowering via host contract
                 MirInstr(
                     opcode=Opcode.LOAD,
                     dest=loaded,
@@ -395,9 +395,9 @@ class SequenceLoopLoweringMixin(CleanVrefInvokeMixin):
         )
         if not isinstance(raw_type, (HirRefType, HirCrefType)):
             return None
-        result = self._current_func.new_var("seq_item_ref")  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment 通过宿主契约调用共享 lowering 能力
+        result = self._current_func.new_var("seq_item_ref")  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment invokes shared lowering via host contract
         result.type = raw_type
-        self._emit_sequence_protocol_method_call(  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment 通过宿主契约调用共享 lowering 能力
+        self._emit_sequence_protocol_method_call(  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment invokes shared lowering via host contract
             obj_var, getitem_method, [idx_var], result
         )
         return result
@@ -450,11 +450,11 @@ class SequenceLoopLoweringMixin(CleanVrefInvokeMixin):
                 is_lvalue_arg=False,
             )
             if is_vref_receiver and snapped is not arg_var:
-                loaded = self._current_func.new_var("seq_class_arg")  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment 通过宿主契约调用共享 lowering 能力
+                loaded = self._current_func.new_var("seq_class_arg")  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment invokes shared lowering via host contract
                 loaded.type = expected_type
                 loaded.mark_cleanup_resource_owned("class")
                 loaded.call_class_snapshot_guard = snapped.call_class_snapshot_guard
-                self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment 通过宿主契约调用共享 lowering 能力
+                self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment invokes shared lowering via host contract
                     MirInstr(
                         opcode=Opcode.LOAD,
                         dest=loaded,
@@ -465,9 +465,9 @@ class SequenceLoopLoweringMixin(CleanVrefInvokeMixin):
             snapshotted_args.append(snapped)
         args = snapshotted_args
         if isinstance(canonical_obj_type, HirVrefType):
-            if self._sequence_vref_call_uses_clean_abi(method):  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment 通过宿主契约调用共享 lowering 能力
+            if self._sequence_vref_call_uses_clean_abi(method):  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment invokes shared lowering via host contract
                 release_call_class_arg_snapshots(snapshot_host, args)
-                if self._emit_clean_vref_method_invoke(obj_var, method, args, result):  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment 通过宿主契约调用共享 lowering 能力
+                if self._emit_clean_vref_method_invoke(obj_var, method, args, result):  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment invokes shared lowering via host contract
                     return
                 meta = {
                     "method": method,
@@ -475,7 +475,7 @@ class SequenceLoopLoweringMixin(CleanVrefInvokeMixin):
                     "target_type": canonical_obj_type.inner,
                     "vref_abi": "clean",
                 }
-                self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment 通过宿主契约调用共享 lowering 能力
+                self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment invokes shared lowering via host contract
                     MirInstr(
                         opcode=Opcode.VREF_CALL,
                         dest=result,
@@ -489,19 +489,19 @@ class SequenceLoopLoweringMixin(CleanVrefInvokeMixin):
                 f"{name}: unsupported legacy vref sequence protocol call; use clean vref ABI"
             )
         lowered_args = [obj_var, *args]
-        mangled = self._mangle_method_name(method)  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment 通过宿主契约调用共享 lowering 能力
+        mangled = self._mangle_method_name(method)  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment invokes shared lowering via host contract
         _ = self._emit_call_or_invoke(
             callee=MirOperand(kind="const", value=mangled),
             args=lowered_args,
             dest=result,
             return_type=cast(HirType | None, result.type),
-            may_unwind_for_cleanup=self._call_may_unwind_for_function_cleanup(method),  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment 通过宿主契约调用共享 lowering 能力
+            may_unwind_for_cleanup=self._call_may_unwind_for_function_cleanup(method),  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment invokes shared lowering via host contract
         )
 
     def _sequence_vref_call_uses_clean_abi(
         self: _SequenceLoopHost, _method: HirFunction
     ) -> bool:
-        if not self._current_function_can_use_clean_dynamic_dispatch():  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment 通过宿主契约调用共享 lowering 能力
+        if not self._current_function_can_use_clean_dynamic_dispatch():  # pyright: ignore[reportPrivateUsage]  # sequence iterator fragment invokes shared lowering via host contract
             return False
         return self._uses_zero_cost_exceptions()
 

@@ -73,7 +73,7 @@ CleanupRangeContext = tuple[int, int]
 
 @dataclass(frozen=True, slots=True)
 class ClassCleanupMetadata:
-    """记录 class cleanup 的类型名与可选初始化 guard。"""
+    """Record the type name and optional initialization guard for class cleanup."""
 
     class_name: str | None
     initialized_flag: MirVar | None = None
@@ -81,7 +81,7 @@ class ClassCleanupMetadata:
 
 @dataclass(frozen=True, slots=True)
 class AggregateCleanupMetadata:
-    """记录聚合类型和运行期所有权状态。"""
+    """Record aggregate type and runtime ownership state."""
 
     value_type: HirType
     initialized_flag: MirVar
@@ -91,14 +91,14 @@ CleanupMetadata = HirType | str | ClassCleanupMetadata | AggregateCleanupMetadat
 
 
 class CleanupEntry(NamedTuple):
-    """记录一个按逆序执行的 scoped cleanup 项。"""
+    """Record a scoped cleanup entry executed in reverse order."""
 
     kind: CleanupKind
     variable_name: str
     metadata: CleanupMetadata
 
 
-# ``continue`` 是既有 loop-info ABI 键，functional TypedDict 保留该关键字字段。
+# ``continue`` is an existing loop-info ABI key; functional TypedDict retains this keyword field.
 CleanupLoopInfo = TypedDict(
     "CleanupLoopInfo",
     {
@@ -112,7 +112,7 @@ CleanupLoopInfo = TypedDict(
 
 
 def required_class_cleanup_metadata(entry: CleanupEntry) -> ClassCleanupMetadata:
-    """把 class cleanup 项收窄为统一 metadata 模型。"""
+    """Narrow class cleanup entries into a unified metadata model."""
 
     if isinstance(entry.metadata, ClassCleanupMetadata):
         return entry.metadata
@@ -123,7 +123,7 @@ def required_class_cleanup_metadata(entry: CleanupEntry) -> ClassCleanupMetadata
 
 @dataclass(frozen=True, slots=True)
 class ContainerFreePayload:
-    """封装 container free 的稳定类型与 callable metadata。"""
+    """Encapsulate stable type and callable metadata for container free."""
 
     kind: CleanupContainerKind
     container_type: HirType
@@ -131,7 +131,7 @@ class ContainerFreePayload:
     active_unwind: bool = False
 
     def as_metadata(self) -> dict[str, object]:
-        """生成现有 MIR/Codegen 边界消费的 metadata。"""
+        """Build metadata consumed at the existing MIR/Codegen boundary."""
 
         metadata: dict[str, object] = {
             "kind": self.kind,
@@ -139,20 +139,20 @@ class ContainerFreePayload:
             **self.callable_metadata,
         }
         if self.active_unwind:
-            # 仅活动异常清理携带该键，普通 cleanup wrapper 的身份保持不变。
+            # Only active-exception cleanups carry this key; regular cleanup wrapper identity stays unchanged.
             metadata["active_unwind"] = True
         return metadata
 
 
 @dataclass(frozen=True, slots=True)
 class IteratorFreePayload:
-    """封装 iterator/dict-view free 的类型与容器 callable metadata。"""
+    """Bundle type and container callable metadata for iterator/dict-view free."""
 
     value_type: HirType
     callable_metadata: Mapping[str, object]
 
     def as_metadata(self) -> dict[str, object]:
-        """生成现有 MIR/Codegen 边界消费的 metadata。"""
+        """Build metadata consumed at the existing MIR/Codegen boundary."""
 
         return {
             "type": self.value_type,
@@ -161,14 +161,14 @@ class IteratorFreePayload:
 
 
 class CallableCleanupPayload(TypedDict):
-    """描述 callable cleanup 的静态函数类型。"""
+    """Describe the static function type for callable cleanup."""
 
     type: HirFuncType
     active_unwind: NotRequired[bool]
 
 
 class VariantCleanupPayload(TypedDict):
-    """描述 variant cleanup 的成员递归 callable ABI。"""
+    """Describe the member recursive callable ABI for variant cleanup."""
 
     variant_type: HirVariantType | HirUnionType
     member_callable_storage_abis: tuple[CallableStorageAbi | None, ...]
@@ -176,7 +176,7 @@ class VariantCleanupPayload(TypedDict):
 
 
 class ArrayCleanupPayload(TypedDict):
-    """描述已构造 array 元素的 cleanup 边界。"""
+    """Describe the cleanup boundary for constructed array elements."""
 
     array_type: HirArrayType
     callable_storage_abi: CallableStorageAbi | None
@@ -187,7 +187,7 @@ class ArrayCleanupPayload(TypedDict):
 
 
 class TupleCleanupPayload(TypedDict):
-    """描述 tuple cleanup 的递归 callable ABI。"""
+    """Describe the recursive callable ABI for tuple cleanup."""
 
     tuple_type: HirTupleType
     callable_storage_abi: CallableStorageAbi | None
@@ -201,7 +201,7 @@ class TupleCleanupPayload(TypedDict):
 
 
 def mir_callable_storage_abi(variable: MirVar) -> CallableStorageAbi | None:
-    """校验 MIR 变量携带的递归 callable storage ABI。"""
+    """Validate the recursive callable storage ABI carried by a MIR variable."""
 
     value = cast(object, variable.callable_storage_abi)
     if value is None or isinstance(value, CallableStorageAbi):
@@ -210,14 +210,14 @@ def mir_callable_storage_abi(variable: MirVar) -> CallableStorageAbi | None:
 
 
 def mir_hir_type(variable: MirVar) -> HirType | None:
-    """把 MIR 变量的兼容类型字段收窄为 HIR 类型。"""
+    """Narrow the compatibility type field of a MIR variable to an HIR type."""
 
     value = cast(object, variable.type)
     return value if isinstance(value, HirType) else None
 
 
 def required_current_function(function: MirFunction | None) -> MirFunction:
-    """返回当前活动 MIR 函数。"""
+    """Return the currently active MIR function."""
 
     if function is None:
         raise RuntimeError("cleanup lowering requires an active MIR function")
@@ -225,7 +225,7 @@ def required_current_function(function: MirFunction | None) -> MirFunction:
 
 
 def required_current_block(block: MirBasicBlock | None) -> MirBasicBlock:
-    """返回当前活动 MIR basic block。"""
+    """Return the currently active MIR basic block."""
 
     if block is None:
         raise RuntimeError("cleanup lowering requires an active MIR basic block")
@@ -241,7 +241,7 @@ def init_array_elem_guard_flags(
     array_type: HirArrayType,
     count: int,
 ) -> None:
-    """将固定长度数组的逐元素初始化位图与清理描述符重置为全部已初始化。"""
+    """Reset the per-element init bitmap and cleanup descriptor of a fixed-length array to fully initialized."""
 
     bool_type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
     flags_type = HirArrayType(
@@ -306,7 +306,7 @@ def init_class_field_guard_flags(
     class_type: HirType,
     field_count: int,
 ) -> None:
-    """将局部 class 实例的逐字段初始化位图与清理描述符重置为全部已初始化。"""
+    """Reset the per-field init bitmap and cleanup descriptor of a local class instance to fully initialized."""
 
     bool_type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
     flags_type = HirArrayType(

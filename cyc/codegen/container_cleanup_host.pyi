@@ -1,4 +1,4 @@
-"""声明 container cleanup fragments 消费的静态宿主能力。"""
+"""Declare static host capabilities consumed by container cleanup fragments."""
 
 from collections.abc import Callable, Iterable, Sequence
 from contextlib import AbstractContextManager
@@ -41,7 +41,7 @@ __all__: list[str] = ["ContainerCleanupHost"]
 _CleanupResult = TypeVar("_CleanupResult")
 
 class ContainerCleanupHost(Protocol):
-    """声明 fragments 从 composite codegen 消费的 provider 与 lifecycle capability。"""
+    """Declare provider and lifecycle capabilities consumed by fragments from composite codegen."""
 
     @property
     def _builder(self) -> object: ...

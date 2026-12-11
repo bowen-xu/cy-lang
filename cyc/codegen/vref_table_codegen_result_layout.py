@@ -1,4 +1,4 @@
-"""生成 type-object owned result layout 的查询与销毁 IR。"""
+"""Emit IR for querying and destroying type-object owned result layouts."""
 
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ __all__: list[str] = ["VrefTableCodegenResultLayoutMixin"]
 
 
 class VrefTableCodegenResultLayoutMixin:
-    """生成 owned result layout 查找、字段投影与销毁。"""
+    """Emit owned result layout lookup, field projection, and destruction."""
 
     def _emit_type_object_result_layout_lookup_value(
         self: VrefTableCodegenHost,
@@ -31,7 +31,7 @@ class VrefTableCodegenResultLayoutMixin:
         *,
         name: str,
     ) -> VrefTableIRValueLike:
-        """按 runtime type id 查询 owned result layout descriptor。"""
+        """Look up the owned result layout descriptor by runtime type id."""
 
         index_global = self._find_global(TYPE_OBJECT_RESULT_LAYOUT_INDEX_SYMBOL)
         count_global = self._find_global(TYPE_OBJECT_RESULT_LAYOUT_COUNT_SYMBOL)
@@ -131,7 +131,7 @@ class VrefTableCodegenResultLayoutMixin:
     def _emit_type_object_result_layout_lookup(
         self: VrefTableCodegenHost, instr: MirInstr
     ) -> None:
-        """生成 MIR result-layout lookup 指令。"""
+        """Emit a MIR result-layout lookup instruction."""
 
         destination = mir_instruction_dest(instr)
         type_id = self._get_operand(mir_instruction_lhs(instr))
@@ -144,7 +144,7 @@ class VrefTableCodegenResultLayoutMixin:
     def _emit_type_object_owned_result_field(
         self: VrefTableCodegenHost, instr: MirInstr
     ) -> None:
-        """生成 MIR owned-result 字段投影指令。"""
+        """Emit a MIR owned-result field projection instruction."""
 
         destination = mir_instruction_dest(instr)
         value = self._get_operand(mir_instruction_lhs(instr))
@@ -163,7 +163,7 @@ class VrefTableCodegenResultLayoutMixin:
         *,
         name: str,
     ) -> VrefTableIRValueLike:
-        """从 owned-result value 或 storage 地址读取指定字段。"""
+        """Load the specified field from an owned-result value or storage address."""
 
         field_indexes = {
             "actual_type_id": 0,
@@ -190,7 +190,7 @@ class VrefTableCodegenResultLayoutMixin:
     def _emit_type_object_owned_result_destroy(
         self: VrefTableCodegenHost, instr: MirInstr
     ) -> None:
-        """生成 MIR owned-result 销毁指令。"""
+        """Emit a MIR owned-result destroy instruction."""
 
         value = self._get_operand(mir_instruction_lhs(instr))
         if not self._is_pointer_type(value.type):

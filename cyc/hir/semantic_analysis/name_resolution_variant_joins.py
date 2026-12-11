@@ -1,4 +1,4 @@
-"""解析分支中的显式 variant/union 合流。"""
+"""Resolves explicit variant/union joins in branches."""
 
 from __future__ import annotations
 
@@ -40,7 +40,7 @@ __all__: list[str] = ["VariantJoinNameResolutionMixin"]
 
 
 class VariantJoinNameResolutionMixin(StatementNameResolutionMixinBase):
-    """封装 variant_union 相关的名称绑定规则。"""
+    """Encapsulates name-binding rules related to variant_union."""
 
     @override
     def _prepare_if_variant_union_bindings(self, stmt: HirIf) -> None:

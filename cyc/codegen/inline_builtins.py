@@ -22,14 +22,14 @@ __all__: list[str] = ["InlineBuiltinCodegenMixin"]
 
 
 class _InlineIRValue(Protocol):
-    """声明 inline primitive emitter 使用的最小 IR value 表面。"""
+    """Declare the minimal IR value surface used by the inline primitive emitter."""
 
     type: object
     name: str
 
 
 class _InlineIRIntegerType(Protocol):
-    """声明整数转换所需的最小 IR 类型表面。"""
+    """Declare the minimal IR type surface required for integer conversions."""
 
     width: int
 

@@ -1,4 +1,4 @@
-"""组合 Python codegen 使用的 LLVM IR factory capability。"""
+"""Compose LLVM IR factory capabilities used by Python codegen."""
 
 from __future__ import annotations
 
@@ -238,26 +238,26 @@ IR_FACTORY_METHOD_MIGRATION_GROUPS: Mapping[str, str] = MappingProxyType(
 
 
 class LLVMIRTypeFactoryMixin(_LLVMIRTypeFactoryImplementation):
-    """提供 LLVM 类型及 backend provider 构造能力。"""
+    """Provide LLVM type and backend provider construction capabilities."""
 
 
 class LLVMIRModuleFactoryMixin(_LLVMIRModuleFactoryImplementation):
-    """提供 module、function 与 global 构造能力。"""
+    """Provide module, function, and global construction capabilities."""
 
 
 class LLVMIRBuilderFactoryMixin(
     _LLVMIRBuilderFactoryImplementation,
     _LLVMIRNumericBuilderFactoryImplementation,
 ):
-    """提供插入点相关的 LLVM instruction 构造能力。"""
+    """Provide insertion-point-relative LLVM instruction construction capabilities."""
 
 
 class LLVMIRConstantFactoryMixin(_LLVMIRConstantFactoryImplementation):
-    """提供 LLVM constant 构造能力。"""
+    """Provide LLVM constant construction capabilities."""
 
 
 class LLVMIREHFactoryMixin(_LLVMIREHFactoryImplementation):
-    """提供 LLVM EH clause 构造能力。"""
+    """Provide LLVM EH clause construction capabilities."""
 
 
 class LLVMIRFactoryMixin(
@@ -267,4 +267,4 @@ class LLVMIRFactoryMixin(
     LLVMIRConstantFactoryMixin,
     LLVMIREHFactoryMixin,
 ):
-    """组合 codegen 所需的 LLVM producer factory surface。"""
+    """Compose the LLVM producer factory surface required by codegen."""

@@ -1,4 +1,4 @@
-"""生成 callable union thunk 的 tag dispatch LLVM IR。"""
+"""Emit tag-dispatch LLVM IR for callable union thunks."""
 
 from __future__ import annotations
 
@@ -26,10 +26,10 @@ from cyc.hir.callable_dispatch import CallableUnionDispatch, CallableUnionDispat
 __all__: list[str] = ["CallCodegenUnionThunkDispatchMixin"]
 
 
-class CallCodegenUnionThunkDispatchMixin(  # pyright: ignore[reportImplicitAbstractClass]  # 宿主
+class CallCodegenUnionThunkDispatchMixin(  # pyright: ignore[reportImplicitAbstractClass]  # host
     CallCodegenHost,
 ):
-    """封装 callable_thunks 相关的 LLVM 调用生成。"""
+    """Encapsulate LLVM call emission for callable_thunks."""
 
     @override
     def _emit_callable_union_dispatch_thunk(
@@ -40,7 +40,7 @@ class CallCodegenUnionThunkDispatchMixin(  # pyright: ignore[reportImplicitAbstr
         hir_func: HirFunction | None,
         metadata: ClosureCaptureMetadata,
     ) -> None:
-        """生成 callable union dispatch thunk 的 tag decision tree。"""
+        """Emit a tag decision tree for a callable union dispatch thunk."""
 
         positions = dispatch["positions"]
         cases = dispatch["cases"]
@@ -133,7 +133,7 @@ class CallCodegenUnionThunkDispatchMixin(  # pyright: ignore[reportImplicitAbstr
         positions: tuple[int, ...],
         metadata: ClosureCaptureMetadata,
     ) -> ContainerIRValueLike:
-        """生成一个 union tag case 对应的 specialized function 调用。"""
+        """Emit the specialized function call for a union tag case."""
 
         target_name = case["function"].name
         real_fn = self._func_cache.get(target_name)
@@ -208,7 +208,7 @@ class CallCodegenUnionThunkDispatchMixin(  # pyright: ignore[reportImplicitAbstr
         arg: ContainerIRValueLike,
         target_type: object,
     ) -> ContainerIRValueLike:
-        """在 union case 边界适配 class value address 与普通值。"""
+        """Adapt between a class value address and a plain value at a union case boundary."""
 
         target_pointee = optional_ir_pointer_pointee(target_type)
         arg_type = ir_value_type(arg)
@@ -228,7 +228,7 @@ class CallCodegenUnionThunkDispatchMixin(  # pyright: ignore[reportImplicitAbstr
         variant_value: ContainerIRValueLike,
         member_type: HirType,
     ) -> ContainerIRValueLike:
-        """从 variant payload 提取 union case 所需的 concrete 参数。"""
+        """Extract concrete arguments required by a union case from a variant payload."""
 
         if (
             isinstance(member_type, HirPrimitiveType)

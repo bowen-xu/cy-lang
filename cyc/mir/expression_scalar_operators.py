@@ -1,4 +1,4 @@
-"""Expression helper 的标量构造、range 与运算符映射。"""
+"""Scalar construction, range, and operator mapping for expression helpers."""
 
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ from cyc.mir.ir import (
 
 
 class ExpressionScalarOperatorMixin:
-    """封装 scalar_and_operator 相关的 MIR helper。"""
+    """Encapsulate MIR helpers related to scalar_and_operator."""
 
     def _make_const_0(self: ExpressionHelperHost, function: MirFunction) -> MirVar:
         value = function.new_var("zero")

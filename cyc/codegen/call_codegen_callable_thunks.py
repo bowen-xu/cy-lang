@@ -1,4 +1,4 @@
-"""生成 clean callable thunk 与 closure callable value 的 LLVM IR。"""
+"""Generate LLVM IR for clean callable thunks and closure callable values."""
 
 from __future__ import annotations
 
@@ -39,14 +39,14 @@ __all__: list[str] = ["CallCodegenCallableThunksMixin"]
 
 
 class CallCodegenCallableThunksMixin:
-    """封装 callable_thunks 相关的 LLVM 调用生成。"""
+    """Encapsulate LLVM call emission for callable_thunks."""
 
     def _call_arg_mixes_legacy_callable_value_with_clean_param(
         self: CallCodegenHost,
         arg: MirVar,
         target_type: object | None,
     ) -> bool:
-        """检查 legacy callable value 是否越过 clean parameter 边界。"""
+        """Check whether a legacy callable value crosses a clean parameter boundary."""
 
         hir_type = mir_var_hir_type(arg)
         if target_type is None or not isinstance(hir_type, HirFuncType):
@@ -61,7 +61,7 @@ class CallCodegenCallableThunksMixin:
         instr: MirInstr,
         args_raw: list[CallArgument],
     ) -> None:
-        """为无 capture function 生成 clean callable value。"""
+        """Generate a clean callable value for a captureless function."""
 
         if not args_raw:
             raise TypeError("_function_ptr expects a HirFunction target")
@@ -101,7 +101,7 @@ class CallCodegenCallableThunksMixin:
         instr: MirInstr,
         args_raw: list[CallArgument],
     ) -> None:
-        """为显式 captures 分配 environment 并构造 clean callable value。"""
+        """Allocate an environment for explicit captures and build a clean callable value."""
 
         if len(args_raw) < 2:
             raise TypeError(
@@ -148,7 +148,7 @@ class CallCodegenCallableThunksMixin:
         func_type: HirFuncType,
         metadata: ClosureCaptureMetadata,
     ) -> ContainerIRFunctionLike:
-        """返回或创建 direct target 的 clean callable thunk。"""
+        """Return or create the clean callable thunk for a direct target."""
 
         return self._callable_clean_thunk_for_target(
             fn_name,
@@ -164,7 +164,7 @@ class CallCodegenCallableThunksMixin:
         func_type: HirFuncType,
         metadata: ClosureCaptureMetadata,
     ) -> ContainerIRFunctionLike:
-        """生成 direct/union dispatch clean thunk，并加载显式 captures。"""
+        """Generate a direct or union dispatch clean thunk and load explicit captures."""
 
         type_key = abi_identity_hash(storage_abi_type_key(func_type).stable_text())
         capture_types = self._closure_capture_types(hir_func, metadata)
@@ -287,7 +287,7 @@ class CallCodegenCallableThunksMixin:
         hir_func: HirFunction | None,
         func_type: HirFuncType,
     ) -> ContainerIRValueLike:
-        """把 concrete return 包装成 callable 声明要求的 variant value。"""
+        """Wrap a concrete return into the variant value required by the callable declaration."""
 
         target_return = func_type.return_type
         source_return = hir_func.return_type if hir_func is not None else None
@@ -377,7 +377,7 @@ class CallCodegenCallableThunksMixin:
         by_ref_ids: set[int],
         name: str,
     ) -> ContainerIRValueLike:
-        """按 by-ref/class ABI 选择 capture address 或已加载值。"""
+        """Select the capture address or loaded value according to the by-ref/class ABI."""
 
         target_pointee = optional_ir_pointer_pointee(target_arg_type)
         if (
@@ -400,7 +400,7 @@ class CallCodegenCallableThunksMixin:
         hir_func: HirFunction | None,
         func_type: HirFuncType,
     ) -> CallableUnionDispatch[HirFunction, HirType] | None:
-        """读取语义阶段固定的 callable union dispatch table。"""
+        """Read the callable union dispatch table fixed during the semantic phase."""
 
         if hir_func is None:
             return None

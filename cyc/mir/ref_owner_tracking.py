@@ -1,4 +1,4 @@
-"""同函数已知 owner 的 ``ref[T]`` 与局部字段/元素原地替换状态追踪。"""
+"""Intra-procedural tracking of known-owner ``ref[T]`` and in-place local field/element replacement state."""
 
 from __future__ import annotations
 
@@ -54,7 +54,7 @@ __all__: list[str] = [
 
 
 class RefOwnerTrackingHost(Protocol):
-    """描述 ref owner 追踪与原地替换辅助函数所需的窄 MIR host 契约。"""
+    """Narrow MIR host contract required by ref owner tracking and in-place replacement helpers."""
 
     _current_func: MirFunction
     _current_block: MirBasicBlock
@@ -100,7 +100,7 @@ class RefOwnerTrackingHost(Protocol):
 
 @dataclass(frozen=True, slots=True)
 class RefOwnerSnapshot:
-    """在目标求值点捕获的 ``ref`` 已知 owner 快照。"""
+    """Snapshot of known ``ref`` owner captured at the target evaluation point."""
 
     kind_val: MirVar | None
     ptr_val: MirVar
@@ -208,7 +208,7 @@ def list_elem_origin(
     block: MirBasicBlock,
     addr: MirVar,
 ) -> tuple[MirVar, MirVar] | None:
-    """从最近生成的 ``LIST_GET_ADDR`` 指令提取所属 list 与索引变量。"""
+    """Extract the owning list and index variable from the most recently emitted ``LIST_GET_ADDR`` instruction."""
 
     for instr in reversed(block.instructions):
         if not isinstance(instr, MirInstr):
@@ -230,7 +230,7 @@ def array_elem_origin(
     block: MirBasicBlock,
     addr: MirVar,
 ) -> tuple[MirVar, MirOperand] | None:
-    """从最近生成的 ``GEP`` 指令提取所属固定数组与下标操作数。"""
+    """Extract the owning fixed array and index operand from the most recently emitted ``GEP`` instruction."""
 
     for instr in reversed(block.instructions):
         if not isinstance(instr, MirInstr):
@@ -250,7 +250,7 @@ def emit_list_elem_begin_destroy(
     list_var: MirVar,
     index_var: MirVar,
 ) -> MirVar:
-    """将 list 元素槽位原子标记为退出完整态，返回此前是否已初始化。"""
+    """Atomically mark a list element slot as leaving the complete state, returning whether it was previously initialized."""
 
     was_init = host._current_func.new_var("list_elem_was_init")
     was_init.type = _bool_type()
@@ -271,7 +271,7 @@ def emit_list_elem_set_initialized(
     index_var: MirVar,
     initialized: bool,
 ) -> None:
-    """在当前块未终结时更新 list 元素槽位的初始化状态。"""
+    """Update the initialization state of a list element slot if the current block is not terminated."""
 
     if host._current_block.terminator is not None:
         return
@@ -294,7 +294,7 @@ def emit_list_elem_guarded_destroy(
     elem_addr: MirVar,
     elem_type: HirType,
 ) -> None:
-    """仅当 list 元素槽位处于完整态时先标记失效再调用旧析构器。"""
+    """Invalidate the list element slot and invoke the previous destructor only when it is in the complete state."""
 
     was_init = emit_list_elem_begin_destroy(host, list_var, index_var)
     destroy_block = host._current_func.new_block("list_elem_destroy_old")
@@ -323,7 +323,7 @@ def emit_flag_guarded_destroy(
     elem_addr: MirVar,
     elem_type: HirType,
 ) -> None:
-    """仅当 bool 标记为 ``True`` 时先清除标记再调用旧析构器。"""
+    """Clear the flag and invoke the previous destructor only when the bool flag is ``True``."""
 
     bool_type = _bool_type()
     was_init = host._current_func.new_var("guarded_slot_was_init")
@@ -367,7 +367,7 @@ def emit_flag_set_initialized(
     flag_ptr: MirVar,
     initialized: bool,
 ) -> None:
-    """在当前块未终结时更新 bool 初始化标记。"""
+    """Update the bool initialization flag if the current block is not terminated."""
 
     if host._current_block.terminator is not None:
         return
@@ -388,7 +388,7 @@ def store_to_flag_guarded_addr(
     val: MirVar,
     target_type: HirType,
 ) -> None:
-    """带 bool 初始化标记保护的值覆盖写入（供数组元素与局部字段复用）。"""
+    """Overwrite a value guarded by a bool initialization flag (reused for array elements and local fields)."""
 
     bool_type = _bool_type()
     staging_host = cast(OwnedAssignmentStagingHost, cast(object, host))
@@ -496,7 +496,7 @@ def record_ref_expr_owner(
     raw_addr: MirVar,
     result_var: MirVar,
 ) -> None:
-    """在降低 ``ref(target)`` 时登记同函数已知 owner 元数据（不改变 ``ref`` ABI）。"""
+    """Register intra-function known owner metadata when lowering ``ref(target)`` (without changing the ``ref`` ABI)."""
 
     if not host._has_ref_deref_assignment:
         return
@@ -605,7 +605,7 @@ def sync_ref_var_owner(
     rhs_expr: HirExpression | None,
     rhs_val: MirVar,
 ) -> None:
-    """在局部 ``ref[T]`` 声明或重绑定时同步其伴随 owner 元数据槽。"""
+    """Synchronize the companion owner metadata slot upon local ``ref[T]`` declaration or rebinding."""
 
     if not host._has_ref_deref_assignment:
         return
@@ -715,7 +715,7 @@ def snapshot_ref_target_owner(
     target: HirCall,
     target_addr: MirVar,
 ) -> RefOwnerSnapshot | None:
-    """在目标求值点快照 ``ref`` 解引用目标的已知 owner 状态。"""
+    """Snapshot the known owner state of a ``ref`` dereference target at its evaluation point."""
 
     direct = host._ref_expr_owners.get(target_addr.name)
     if direct is not None:
@@ -803,7 +803,7 @@ def emit_ref_owner_guarded_destroy(
     target_addr: MirVar,
     target_type: HirType,
 ) -> None:
-    """按 ``RefOwnerSnapshot`` 在旧析构前先同步 owner 初始化状态。"""
+    """Synchronize the owner initialization state according to ``RefOwnerSnapshot`` before destroying the previous value."""
 
     if snapshot.static_kind is not None:
         if snapshot.static_kind == REF_OWNER_BOOL_FLAG:
@@ -896,7 +896,7 @@ def emit_ref_owner_mark_initialized(
     class_name: str | None = None,
     cleanup_kind: CleanupKind = "class",
 ) -> None:
-    """在原地构造或写入成功后恢复已知 owner 的已初始化状态。"""
+    """Restore the initialized state of a known owner after successful in-place construction or write."""
 
     if host._current_block.terminator is not None:
         return
@@ -996,7 +996,7 @@ def store_to_ref_owner_addr(
     class_name: str | None = None,
     cleanup_kind: CleanupKind = "class",
 ) -> None:
-    """带同函数已知 owner 状态保护的 ``r() = val`` 覆盖写入。"""
+    """Overwrite ``r() = val`` guarded by intra-function known owner state."""
 
     staging_host = cast(OwnedAssignmentStagingHost, cast(object, host))
     replacement_kind = throwing_owned_replacement_kind(staging_host, target_type)
@@ -1026,7 +1026,7 @@ def store_to_ref_owner_addr(
     entry = function.entry_block or host._current_block
     retired = function.new_var("ref_retired_owner")
     retired.type = resolved_type
-    staging_host._copy_callable_storage_abi(retired, target_addr)  # pyright: ignore[reportPrivateUsage]  # 窄赋值暂存宿主
+    staging_host._copy_callable_storage_abi(retired, target_addr)  # pyright: ignore[reportPrivateUsage]  # narrow assignment staging host
     entry.instructions.insert(0, MirInstr(opcode=Opcode.ALLOCA, dest=retired))
     retire_needed = function.new_var("ref_retire_needed")
     retire_needed.type = _bool_type()
@@ -1149,7 +1149,7 @@ def store_to_ref_owner_addr(
                 ),
             )
             host._set_current_block(active_block)
-            # 动态槽位仍处于活动状态，原位提交新值即可沿用既有槽位，不重复压栈。
+            # Dynamic slot is still active; committing the new value in place reuses it without pushing again.
             _emit_retire_old_and_store()
             _branch_if_open(host, done_block.label)
             host._set_current_block(uninit_block)

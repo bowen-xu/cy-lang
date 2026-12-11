@@ -1,4 +1,4 @@
-"""生成 type-object witness/constructor table 与 result layout globals。"""
+"""Emit type-object witness/constructor tables and result layout globals."""
 
 from __future__ import annotations
 
@@ -44,12 +44,12 @@ __all__: list[str] = ["VrefTableCodegenTypeObjectTablesMixin"]
 
 
 class VrefTableCodegenTypeObjectTablesMixin:
-    """生成 type-object table globals 与 constructor helper。"""
+    """Emit type-object table globals and constructor helpers."""
 
     def _emit_type_object_dispatch_tables(
         self: VrefTableCodegenHost, mir: MirModule
     ) -> None:
-        """生成 MIR module 声明的全部 type-object dispatch tables。"""
+        """Emit all type-object dispatch tables declared by the MIR module."""
 
         module_name = self._module_name or "module"
         for table in mir.type_object_static_witness_tables:
@@ -102,7 +102,7 @@ class VrefTableCodegenTypeObjectTablesMixin:
         self: VrefTableCodegenHost,
         table: MirTypeObjectStaticWitnessTable,
     ) -> None:
-        """生成单个 static witness dispatch table。"""
+        """Emit a single static witness dispatch table."""
 
         existing = self._find_global(table.symbol)
         if self._is_global_variable_value(existing):
@@ -136,7 +136,7 @@ class VrefTableCodegenTypeObjectTablesMixin:
         self: VrefTableCodegenHost,
         table: MirTypeObjectConstructorTable,
     ) -> None:
-        """生成单个 constructor dispatch table 及其 result layout。"""
+        """Emit a single constructor dispatch table and its result layout."""
 
         existing = self._find_global(table.symbol)
         if self._is_global_variable_value(existing):
@@ -183,7 +183,7 @@ class VrefTableCodegenTypeObjectTablesMixin:
         *,
         fresh: bool = False,
     ) -> VrefTableIRFunctionLike | None:
-        """生成旧 boxed 或 fresh-storage constructor helper。"""
+        """Emit a legacy boxed or fresh-storage constructor helper."""
 
         helper_name = entry.helper_name
         if helper_name is not None and fresh:
@@ -236,7 +236,7 @@ class VrefTableCodegenTypeObjectTablesMixin:
         saved_builder = self._builder
         entry_block = self._append_basic_block(helper, "entry")
         builder = self._ir_builder_at(entry_block)
-        # 该 mixin 由组合宿主初始化 builder。
+        # This mixin has its builder initialized by the composing host.
         self._builder: object = builder  # pyright: ignore[reportUninitializedInstanceVariable]
         tag_ptr, data_ptr, result_index, *constructor_args = self._function_args(helper)
         _ = self._store(result_index, tag_ptr)
@@ -277,7 +277,7 @@ class VrefTableCodegenTypeObjectTablesMixin:
     def _emit_fresh_constructor_index(
         self: VrefTableCodegenHost, mir: MirModule
     ) -> None:
-        """生成 optional boxed-helper 到 fresh-helper 的模块索引。"""
+        """Emit the module index mapping optional boxed helpers to fresh helpers."""
         ptr = self._ptr_to(self._int8)
         pair_type = self._struct_type([ptr, ptr, ptr, ptr])
         pairs: list[VrefTableIRValueLike] = []
@@ -293,7 +293,7 @@ class VrefTableCodegenTypeObjectTablesMixin:
                     layout = self._emit_type_object_result_layout(entry.class_name, fresh=True)
                     if layout is None:
                         continue
-                    # 第二个旧指针是占位；优化后绑定到 provider 内部 alias。
+                    # The second legacy pointer is a placeholder; bound to an internal provider alias after optimization.
                     pairs.append(
                         self._const(
                             pair_type,
@@ -319,7 +319,7 @@ class VrefTableCodegenTypeObjectTablesMixin:
         self._set_global_constant(module_count, True)
         self._set_initializer(module_count, self._const_i64(len(pairs)))
 
-        # 运行期读取 provider 原始条目；链接前不能折叠这组可变索引。
+        # Runtime reads raw provider entries; this mutable index set cannot be folded before linking.
         pointer_array = self._array_type(ptr, len(pairs))
         pointers = [
             self._bitcast_value(
@@ -349,7 +349,7 @@ class VrefTableCodegenTypeObjectTablesMixin:
         *,
         fresh: bool = False,
     ) -> VrefTableIRValueLike | None:
-        """生成 concrete class 的 owned-result layout descriptor。"""
+        """Emit the owned-result layout descriptor for a concrete class."""
 
         actual_cls = self._hir_class_map.get(class_name)
         module_name = (
@@ -391,7 +391,7 @@ class VrefTableCodegenTypeObjectTablesMixin:
         self._set_linkage(descriptor, "internal")
         self._set_global_constant(descriptor, True)
         if fresh:
-            # 目标布局决定完整步长和对齐；null GEP 会折叠为常量表达式。
+            # Target layout determines full stride and alignment; null GEP folds into a constant expression.
             size_fn = self._create_function_from_type(
                 symbol + "_sizeexpr", self._fn_type(self._void, [])
             )
@@ -435,7 +435,7 @@ class VrefTableCodegenTypeObjectTablesMixin:
         class_name: str,
         fresh: bool = False,
     ) -> VrefTableIRFunctionLike:
-        """生成 owned-result storage 的 concrete class destructor helper。"""
+        """Emit the concrete class destructor helper for owned-result storage."""
 
         helper_name = type_object_result_drop_symbol(
             module_name=module_name,
@@ -486,7 +486,7 @@ class VrefTableCodegenTypeObjectTablesMixin:
         entry_type: object,
         entries: Sequence[VrefTableIRValueLike],
     ) -> VrefTableIRValueLike:
-        """生成 dispatch entries array 与固定 ABI descriptor。"""
+        """Emit the dispatch entries array and fixed ABI descriptor."""
 
         entry_count = len(entries)
         array_type = self._array_type(entry_type, entry_count or 1)
@@ -533,7 +533,7 @@ class VrefTableCodegenTypeObjectTablesMixin:
         count_symbol: str,
         linkage: str,
     ) -> None:
-        """生成 type-object dispatch descriptor 的模块索引。"""
+        """Emit the module index of type-object dispatch descriptors."""
 
         descriptor_values = [descriptors[name] for name in sorted(descriptors)]
         if not descriptor_values:

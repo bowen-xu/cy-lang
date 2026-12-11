@@ -1,4 +1,4 @@
-"""提供协议推导职责共用且不遮蔽 MRO 的运行时基类。"""
+"""Provide a shared runtime base class for protocol inference responsibilities without shadowing MRO."""
 
 from __future__ import annotations
 
@@ -10,4 +10,4 @@ __all__: list[str] = ["ProtocolInferenceMixinBase"]
 
 
 class ProtocolInferenceMixinBase(SemanticInferenceHostBase):
-    """承载静态宿主契约；运行时不声明任何协议推导方法。"""
+    """Hold the static host contract; declare no protocol inference methods at runtime."""

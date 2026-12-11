@@ -1,4 +1,4 @@
-"""MIR 异常 lowering 模式、运行时值与 slot helper。"""
+"""MIR exception lowering modes, runtime values, and slot helpers."""
 
 from __future__ import annotations
 
@@ -55,15 +55,15 @@ __all__: list[str] = [
     "is_exception_record_type",
 ]
 
-# 保留原有 MIR 公共导入名称；字段模型的权威定义已归属
-# 异常语法特性契约。
+# Preserve legacy MIR public import names; the authoritative field model belongs to
+# the exception syntax feature contract.
 ExceptionAbiField = ExceptionValueField
 ALLOWED_LEGACY_EXCEPTION_ABI_BOUNDARY_REASONS: frozenset[
     ExceptionAbiFallbackCode
 ] = frozenset()
 
 
-# zero-cost 是默认策略；只有已登记的兼容边界才可显式选择 legacy state。
+# zero-cost is the default strategy; only registered compatibility boundaries may explicitly select legacy state.
 DEFAULT_EXCEPTION_LOWERING_MODE = ExceptionLoweringMode.ZERO_COST
 
 
@@ -73,7 +73,7 @@ def _exception_object_slot_suffix(field_name: str) -> str:
 
 @dataclass(frozen=True, slots=True)
 class ExceptionObjectSlots:
-    """一份 MIR ``ExceptionObject`` 聚合值的全部 slot。"""
+    """All slots of a MIR ``ExceptionObject`` aggregate value."""
 
     object: MirVar
     type_id: MirVar
@@ -82,7 +82,7 @@ class ExceptionObjectSlots:
     payload_class_name: str | None = None
 
     def as_meta(self) -> dict[str, MirVar]:
-        """返回供 MIR 指令 metadata 使用的稳定 slot 映射。"""
+        """Return a stable slot mapping for MIR instruction metadata."""
 
         return {
             "object": self.object,
@@ -94,7 +94,7 @@ class ExceptionObjectSlots:
 
 @dataclass(frozen=True, slots=True)
 class ExceptionObjectValues:
-    """当前异常对象在 MIR 中携带的运行时值。"""
+    """Runtime values carried by the current exception object in MIR."""
 
     type_id: int | MirVar
     message: MirVar | None
@@ -109,7 +109,7 @@ def exception_object_values(
     payload: MirVar | None,
     payload_class_name: str | None = None,
 ) -> ExceptionObjectValues:
-    """构造一组完整的异常对象运行时值。"""
+    """Construct a complete set of exception object runtime values."""
 
     return ExceptionObjectValues(
         type_id=type_id,
@@ -123,17 +123,17 @@ def exception_object_value_field(
     values: ExceptionObjectValues,
     field_name: str,
 ) -> int | str | MirVar | None:
-    """按名称读取异常对象运行时值。
+    """Read an exception object runtime value by name.
 
     Args:
-        values: 已分组的异常对象运行时值。
-        field_name: 稳定字段名，或 MIR 附加的 ``payload_class_name``。
+        values: Grouped exception object runtime values.
+        field_name: Stable field name, or MIR-attached ``payload_class_name``.
 
     Returns:
-        对应字段值。
+        The corresponding field value.
 
     Raises:
-        KeyError: 字段名称不属于异常对象值模型。
+        KeyError: If the field name does not belong to the exception object value model.
     """
 
     if field_name == "payload_class_name":
@@ -153,17 +153,17 @@ def builtin_exception_type_id(
     type_id_fn: Callable[[HirType], int],
     name: str,
 ) -> int:
-    """返回当前受支持内建异常的稳定类型编号。
+    """Return the stable type ID for a supported built-in exception.
 
     Args:
-        type_id_fn: 从 HIR 类型生成稳定编号的调用边界。
-        name: 内建异常类型名称。
+        type_id_fn: Callable boundary that generates a stable ID from an HIR type.
+        name: Built-in exception type name.
 
     Returns:
-        异常类型的稳定整数编号。
+        Stable integer ID of the exception type.
 
     Raises:
-        NotImplementedError: 名称不是当前支持的内建异常。
+        NotImplementedError: If the name is not a currently supported built-in exception.
     """
 
     if name not in BUILTIN_EXCEPTIONS:
@@ -174,7 +174,7 @@ def builtin_exception_type_id(
 
 
 def exception_object_slot(slots: ExceptionObjectSlots, field_name: str) -> MirVar | None:
-    """按语义字段名读取异常对象 slot；未知字段返回 ``None``。"""
+    """Read an exception object slot by semantic field name, or ``None`` if unknown."""
 
     if field_name == "object":
         return slots.object
@@ -190,10 +190,11 @@ def exception_object_slot(slots: ExceptionObjectSlots, field_name: str) -> MirVa
 
 
 class ExceptionBindingSlotsRegistry:
-    """保存一次 MIR lowering 生命周期内的 except 绑定 slot。
+    """Store except binding slots for a single MIR lowering lifetime.
 
-    Registry 显式拥有 HIR 声明到 MIR slot 的映射，避免把后端状态写入
-    HIR 节点。条目同时保留声明对象的强引用，以防对象编号复用导致误命中。
+    The registry explicitly owns the mapping from HIR declarations to MIR slots,
+    avoiding writing backend state onto HIR nodes. Entries retain strong references
+    to declaration objects to prevent false hits from object ID reuse.
     """
 
     def __init__(self) -> None:
@@ -206,12 +207,12 @@ class ExceptionBindingSlotsRegistry:
         *,
         payload_class_name: str | None,
     ) -> None:
-        """记录 except 绑定对应的 MIR 对象 slot。
+        """Record the MIR object slots for an except binding.
 
         Args:
-            declaration: HIR except 绑定声明。
-            slots: lowering 生成的异常对象 slot。
-            payload_class_name: 用户异常 payload 的静态类名。
+            declaration: HIR except binding declaration.
+            slots: Exception object slots produced by lowering.
+            payload_class_name: Static class name of the user exception payload.
         """
 
         bound_slots = ExceptionObjectSlots(
@@ -224,13 +225,13 @@ class ExceptionBindingSlotsRegistry:
         self._entries[id(declaration)] = (declaration, bound_slots)
 
     def get(self, declaration: HirVarDecl | None) -> ExceptionObjectSlots | None:
-        """读取 except 绑定的 MIR 对象 slot。
+        """Read the MIR object slots for an except binding.
 
         Args:
-            declaration: 待查询的 HIR except 绑定声明。
+            declaration: HIR except binding declaration to look up.
 
         Returns:
-            已绑定的 MIR slot；声明为空或尚未绑定时返回 ``None``。
+            Bound MIR slots, or ``None`` if the declaration is empty or unbound.
         """
 
         if declaration is None:
@@ -246,7 +247,7 @@ def exception_object_slots(
     *,
     payload_class_name: str | None = None,
 ) -> ExceptionObjectSlots:
-    """按照稳定字段模型构造一组 MIR 异常对象 slot。"""
+    """Construct a set of MIR exception object slots according to the stable field model."""
 
     name = prefix.name.lstrip("%") if isinstance(prefix, MirVar) else prefix
     object_var = (

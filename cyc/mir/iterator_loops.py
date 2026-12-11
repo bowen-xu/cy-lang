@@ -1,4 +1,4 @@
-"""class iterator protocol for-loop 的 MIR lowering。"""
+"""MIR lowering for class iterator protocol for-loops."""
 
 from __future__ import annotations
 
@@ -31,7 +31,7 @@ if TYPE_CHECKING:
 else:
 
     class ExceptionLoweringHost:
-        """运行时空宿主；静态 contract 仅在类型检查阶段生效。"""
+        """Runtime no-op host; static contract takes effect only during type checking."""
 
 __all__: list[str] = ["IteratorLoopLoweringMixin"]
 
@@ -39,7 +39,7 @@ __all__: list[str] = ["IteratorLoopLoweringMixin"]
 if TYPE_CHECKING:
 
     class _IteratorLoopHost(ExceptionLoweringHost, Protocol):
-        """声明 iterator protocol fragment 消费的 loop/EH 能力。"""
+        """Declare loop/EH capabilities consumed by the iterator protocol fragment."""
 
         @property
         @override
@@ -175,29 +175,29 @@ if TYPE_CHECKING:
 else:
 
     class _IteratorLoopHost:
-        """运行时空基类；静态检查阶段由 iterator contract 替代。"""
+        """Empty runtime base class; replaced by the iterator contract during static checking."""
 
 
 class IteratorLoopLoweringMixin(CleanVrefInvokeMixin):
-    """Lower 使用 `__iter__`/`__next__` 且以 StopIteration 结束的循环。"""
+    """Lower loops using `__iter__`/`__next__` that terminate with StopIteration."""
 
     if TYPE_CHECKING:
         @property
         def _current_block(self) -> MirBasicBlock: ...
         @_current_block.setter
-        def _current_block(self, value: MirBasicBlock) -> None: ...  # pyright: ignore[reportUnusedParameter]  # 兼容属性 setter contract 的参数名
+        def _current_block(self, value: MirBasicBlock) -> None: ...  # pyright: ignore[reportUnusedParameter]  # Match parameter name of property setter contract
 
     def _lower_for_iterator_protocol(
         self: _IteratorLoopHost, stmt: HirFor, _iterable_type: HirType
     ) -> None:
-        iter_method, next_method = self._resolved_iterator_methods(stmt)  # pyright: ignore[reportPrivateUsage]  # 窄 iterator-loop host contract
-        iter_obj = self._lower_iterator_object(stmt.iterable, iter_method)  # pyright: ignore[reportPrivateUsage]  # 窄 iterator-loop host contract
-        value_type = self._iterator_next_value_type(next_method)  # pyright: ignore[reportPrivateUsage]  # 窄 iterator-loop host contract
-        self._lower_iterator_loop(  # pyright: ignore[reportPrivateUsage]  # 窄 iterator-loop host contract
+        iter_method, next_method = self._resolved_iterator_methods(stmt)  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
+        iter_obj = self._lower_iterator_object(stmt.iterable, iter_method)  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
+        value_type = self._iterator_next_value_type(next_method)  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
+        self._lower_iterator_loop(  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
             stmt,
             iter_obj,
             next_method,
-            self._loop_value_target_specs(  # pyright: ignore[reportPrivateUsage]  # 窄 iterator-loop host contract
+            self._loop_value_target_specs(  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
                 stmt.targets,
                 value_type,
                 "for over iterator protocol expects one target or tuple-arity targets",
@@ -211,11 +211,11 @@ class IteratorLoopLoweringMixin(CleanVrefInvokeMixin):
             raise TypeError("enumerate(iterator protocol) expects two targets")
         if not isinstance(stmt.iterable, HirCall) or not stmt.iterable.args:
             raise TypeError("enumerate(iterator protocol) requires a call source")
-        iter_method, next_method = self._resolved_iterator_methods(stmt)  # pyright: ignore[reportPrivateUsage]  # 窄 iterator-loop host contract
-        iter_obj = self._lower_iterator_object(stmt.iterable.args[0], iter_method)  # pyright: ignore[reportPrivateUsage]  # 窄 iterator-loop host contract
-        value_type = self._iterator_next_value_type(next_method)  # pyright: ignore[reportPrivateUsage]  # 窄 iterator-loop host contract
+        iter_method, next_method = self._resolved_iterator_methods(stmt)  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
+        iter_obj = self._lower_iterator_object(stmt.iterable.args[0], iter_method)  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
+        value_type = self._iterator_next_value_type(next_method)  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
         int64_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
-        self._lower_iterator_loop(  # pyright: ignore[reportPrivateUsage]  # 窄 iterator-loop host contract
+        self._lower_iterator_loop(  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
             stmt,
             iter_obj,
             next_method,
@@ -243,11 +243,11 @@ class IteratorLoopLoweringMixin(CleanVrefInvokeMixin):
         iterable_expr: HirExpression,
         iter_method: HirFunction,
     ) -> MirVar:
-        self._reject_unsupported_iterator_protocol_helper(iter_method, "__iter__")  # pyright: ignore[reportPrivateUsage]  # 窄 iterator-loop host contract
-        obj_var = self._lower_iterator_receiver(iterable_expr)  # pyright: ignore[reportPrivateUsage]  # 窄 iterator-loop host contract
-        result = self._current_func.new_var("iter_obj")  # pyright: ignore[reportPrivateUsage]  # 窄 iterator-loop host contract
+        self._reject_unsupported_iterator_protocol_helper(iter_method, "__iter__")  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
+        obj_var = self._lower_iterator_receiver(iterable_expr)  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
+        result = self._current_func.new_var("iter_obj")  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
         result.type = iter_method.return_type
-        self._emit_iterator_method_call(  # pyright: ignore[reportPrivateUsage]  # 窄 iterator-loop host contract
+        self._emit_iterator_method_call(  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
             obj_var, iter_method, [], result, check_after=True
         )
         return result
@@ -255,7 +255,7 @@ class IteratorLoopLoweringMixin(CleanVrefInvokeMixin):
     def _lower_iterator_receiver(
         self: _IteratorLoopHost, iterable_expr: HirExpression
     ) -> MirVar:
-        if isinstance(iterable_expr, HirCrefLoadExpr) and self._is_class_value_type(  # pyright: ignore[reportPrivateUsage]  # 窄 iterator-loop host contract
+        if isinstance(iterable_expr, HirCrefLoadExpr) and self._is_class_value_type(  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
             iterable_expr.resolved_type
         ):
             ref_var, _ = self._lower_expr(iterable_expr.source)
@@ -265,7 +265,7 @@ class IteratorLoopLoweringMixin(CleanVrefInvokeMixin):
 
     def _is_class_value_type(self: _IteratorLoopHost, typ: HirType | None) -> bool:
         typ = self._canonical_type(typ)
-        return isinstance(typ, HirUnresolvedType) and typ.name in self._class_fields  # pyright: ignore[reportPrivateUsage]  # 窄 iterator-loop host contract
+        return isinstance(typ, HirUnresolvedType) and typ.name in self._class_fields  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
 
     def _lower_iterator_loop(
         self: _IteratorLoopHost,
@@ -274,12 +274,12 @@ class IteratorLoopLoweringMixin(CleanVrefInvokeMixin):
         next_method: HirFunction,
         target_specs: list[tuple[str, HirType, str]],
     ) -> None:
-        self._reject_unsupported_iterator_protocol_helper(next_method, "__next__")  # pyright: ignore[reportPrivateUsage]  # 窄 iterator-loop host contract
-        mf = self._current_func  # pyright: ignore[reportPrivateUsage]  # 窄 iterator-loop host contract
+        self._reject_unsupported_iterator_protocol_helper(next_method, "__next__")  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
+        mf = self._current_func  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
         old_bindings: list[tuple[str, MirVar | None]] = []
         target_allocs: dict[str, MirVar] = {}
         for target_name, target_type, _ in target_specs:
-            old_binding, alloc = self._bind_loop_target(target_name, target_type)  # pyright: ignore[reportPrivateUsage]  # 窄 iterator-loop host contract
+            old_binding, alloc = self._bind_loop_target(target_name, target_type)  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
             old_bindings.append((target_name, old_binding))
             target_allocs[target_name] = alloc
 
@@ -288,11 +288,11 @@ class IteratorLoopLoweringMixin(CleanVrefInvokeMixin):
         if any(source == "index" for _, _, source in target_specs):
             idx_alloc = mf.new_var("iter_idx_addr")
             idx_alloc.type = int64_type
-            self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 iterator-loop host contract
+            self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
                 MirInstr(opcode=Opcode.ALLOCA, dest=idx_alloc)
             )
-            zero = self._zero_value(mf, int64_type)  # pyright: ignore[reportPrivateUsage]  # 窄 iterator-loop host contract
-            self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 iterator-loop host contract
+            zero = self._zero_value(mf, int64_type)  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
+            self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
                 MirInstr(
                     opcode=Opcode.STORE,
                     lhs=MirOperand(kind="var", value=zero),
@@ -304,17 +304,17 @@ class IteratorLoopLoweringMixin(CleanVrefInvokeMixin):
         body_block = mf.new_block("for_iter_body")
         step_block = mf.new_block("for_iter_step")
         merge_block = mf.new_block("for_iter_merge")
-        self._loop_stack.append(self._loop_info(merge_block.label, step_block.label))  # pyright: ignore[reportPrivateUsage]  # 窄 iterator-loop host contract
-        self._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # 窄 iterator-loop host contract
+        self._loop_stack.append(self._loop_info(merge_block.label, step_block.label))  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
+        self._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
             opcode=Opcode.BR,
             lhs=MirOperand(kind="const", value=loop_block.label),
         )
 
-        self._current_block = loop_block  # pyright: ignore[reportPrivateUsage]  # 窄 iterator-loop host contract
-        value_var = self._current_func.new_var("iter_next")  # pyright: ignore[reportPrivateUsage]  # 窄 iterator-loop host contract
-        value_var.type = self._iterator_next_value_type(next_method)  # pyright: ignore[reportPrivateUsage]  # 窄 iterator-loop host contract
-        if self._iterator_next_uses_zero_cost(iter_obj, next_method):  # pyright: ignore[reportPrivateUsage]  # 窄 iterator-loop host contract
-            self._emit_zero_cost_iterator_next(  # pyright: ignore[reportPrivateUsage]  # 窄 iterator-loop host contract
+        self._current_block = loop_block  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
+        value_var = self._current_func.new_var("iter_next")  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
+        value_var.type = self._iterator_next_value_type(next_method)  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
+        if self._iterator_next_uses_zero_cost(iter_obj, next_method):  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
+            self._emit_zero_cost_iterator_next(  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
                 iter_obj, next_method, value_var, body_block, merge_block
             )
         else:
@@ -324,12 +324,12 @@ class IteratorLoopLoweringMixin(CleanVrefInvokeMixin):
                 + "use zero-cost iterator EH layout"
             )
 
-        self._current_block = body_block  # pyright: ignore[reportPrivateUsage]  # 窄 iterator-loop host contract
+        self._current_block = body_block  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
         if idx_alloc is not None:
-            idx_val = self._load_int64(idx_alloc, "iter_idx")  # pyright: ignore[reportPrivateUsage]  # 窄 iterator-loop host contract
+            idx_val = self._load_int64(idx_alloc, "iter_idx")  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
             for target_name, _, source in target_specs:
                 if source == "index":
-                    self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 iterator-loop host contract
+                    self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
                         MirInstr(
                             opcode=Opcode.STORE,
                             lhs=MirOperand(kind="var", value=idx_val),
@@ -338,28 +338,28 @@ class IteratorLoopLoweringMixin(CleanVrefInvokeMixin):
                             ),
                         )
                     )
-        self._store_loop_value_targets(  # pyright: ignore[reportPrivateUsage]  # 窄 iterator-loop host contract
+        self._store_loop_value_targets(  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
             target_specs,
             target_allocs,
             value_var,
-            self._iterator_next_value_type(next_method),  # pyright: ignore[reportPrivateUsage]  # 窄 iterator-loop host contract
+            self._iterator_next_value_type(next_method),  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
         )
-        self._enter_scope()  # pyright: ignore[reportPrivateUsage]  # 窄 iterator-loop host contract
+        self._enter_scope()  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
         for s in stmt.body:
-            self._lower_stmt(s)  # pyright: ignore[reportPrivateUsage]  # 窄 iterator-loop host contract
-        self._leave_scope()  # pyright: ignore[reportPrivateUsage]  # 窄 iterator-loop host contract
-        if self._current_block.terminator is None:  # pyright: ignore[reportPrivateUsage]  # 窄 iterator-loop host contract
-            self._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # 窄 iterator-loop host contract
+            self._lower_stmt(s)  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
+        self._leave_scope()  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
+        if self._current_block.terminator is None:  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
+            self._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
                 opcode=Opcode.BR,
                 lhs=MirOperand(kind="const", value=step_block.label),
             )
 
-        self._current_block = step_block  # pyright: ignore[reportPrivateUsage]  # 窄 iterator-loop host contract
+        self._current_block = step_block  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
         if idx_alloc is not None:
-            idx_val = self._load_int64(idx_alloc, "iter_idx")  # pyright: ignore[reportPrivateUsage]  # 窄 iterator-loop host contract
-            one = self._current_func.new_var("one")  # pyright: ignore[reportPrivateUsage]  # 窄 iterator-loop host contract
+            idx_val = self._load_int64(idx_alloc, "iter_idx")  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
+            one = self._current_func.new_var("one")  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
             one.type = int64_type
-            self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 iterator-loop host contract
+            self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
                 MirInstr(
                     opcode=Opcode.ADD,
                     dest=one,
@@ -367,9 +367,9 @@ class IteratorLoopLoweringMixin(CleanVrefInvokeMixin):
                     rhs=MirOperand(kind="const", value=0, type=int64_type),
                 )
             )
-            next_idx = self._current_func.new_var("iter_next_idx")  # pyright: ignore[reportPrivateUsage]  # 窄 iterator-loop host contract
+            next_idx = self._current_func.new_var("iter_next_idx")  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
             next_idx.type = int64_type
-            self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 iterator-loop host contract
+            self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
                 MirInstr(
                     opcode=Opcode.ADD,
                     dest=next_idx,
@@ -377,22 +377,22 @@ class IteratorLoopLoweringMixin(CleanVrefInvokeMixin):
                     rhs=MirOperand(kind="var", value=one),
                 )
             )
-            self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 iterator-loop host contract
+            self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
                 MirInstr(
                     opcode=Opcode.STORE,
                     lhs=MirOperand(kind="var", value=next_idx),
                     rhs=MirOperand(kind="var", value=idx_alloc),
                 )
             )
-        self._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # 窄 iterator-loop host contract
+        self._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
             opcode=Opcode.BR,
             lhs=MirOperand(kind="const", value=loop_block.label),
         )
 
-        self._current_block = merge_block  # pyright: ignore[reportPrivateUsage]  # 窄 iterator-loop host contract
-        _ = self._loop_stack.pop()  # pyright: ignore[reportPrivateUsage]  # 窄 iterator-loop host contract
+        self._current_block = merge_block  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
+        _ = self._loop_stack.pop()  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
         for target_name, old_binding in reversed(old_bindings):
-            self._restore_loop_target(target_name, old_binding)  # pyright: ignore[reportPrivateUsage]  # 窄 iterator-loop host contract
+            self._restore_loop_target(target_name, old_binding)  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
 
     def _reject_unsupported_iterator_protocol_helper(
         self: _IteratorLoopHost,
@@ -424,7 +424,7 @@ class IteratorLoopLoweringMixin(CleanVrefInvokeMixin):
         body_block: MirBasicBlock,
         merge_block: MirBasicBlock,
     ) -> None:
-        mf = self._current_func  # pyright: ignore[reportPrivateUsage]  # 窄 iterator-loop host contract
+        mf = self._current_func  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
         layout = build_iterator_next_eh_layout(
             mf,
             name_prefix="for_iter_next_eh",
@@ -432,33 +432,33 @@ class IteratorLoopLoweringMixin(CleanVrefInvokeMixin):
         )
         unmatched_unwind = self._active_zero_cost_unwind_label()
         if unmatched_unwind is not None:
-            unmatched_unwind = self._zero_cost_scope_cleanup_rethrow_unwind_label(  # pyright: ignore[reportPrivateUsage]  # 窄 iterator-loop host contract
+            unmatched_unwind = self._zero_cost_scope_cleanup_rethrow_unwind_label(  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
                 unmatched_unwind
             )
-        elif self._zero_cost_function_needs_cleanup():  # pyright: ignore[reportPrivateUsage]  # 窄 iterator-loop host contract
-            unmatched_unwind = self._zero_cost_function_cleanup_unwind_label(force=True)  # pyright: ignore[reportPrivateUsage]  # 窄 iterator-loop host contract
+        elif self._zero_cost_function_needs_cleanup():  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
+            unmatched_unwind = self._zero_cost_function_cleanup_unwind_label(force=True)  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
         with self._zero_cost_eh_region(layout.region):
-            self._emit_zero_cost_iterator_next_call(  # pyright: ignore[reportPrivateUsage]  # 窄 iterator-loop host contract
+            self._emit_zero_cost_iterator_next_call(  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
                 iter_obj,
                 next_method,
                 value_var,
                 unwind_label=layout.region.landing_label,
             )
-        if self._current_block.terminator is None:  # pyright: ignore[reportPrivateUsage]  # 窄 iterator-loop host contract
-            self._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # 窄 iterator-loop host contract
+        if self._current_block.terminator is None:  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
+            self._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
                 opcode=Opcode.BR,
                 lhs=MirOperand(kind="const", value=body_block.label),
             )
 
-        self._current_block = layout.stop_block  # pyright: ignore[reportPrivateUsage]  # 窄 iterator-loop host contract
-        self._current_block.instructions.append(MirEndCatchInstr())  # pyright: ignore[reportPrivateUsage]  # 窄 iterator-loop host contract
-        self._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # 窄 iterator-loop host contract
+        self._current_block = layout.stop_block  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
+        self._current_block.instructions.append(MirEndCatchInstr())  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
+        self._current_block.terminator = MirInstr(  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
             opcode=Opcode.BR,
             lhs=MirOperand(kind="const", value=merge_block.label),
         )
 
-        self._current_block = layout.unmatched_block  # pyright: ignore[reportPrivateUsage]  # 窄 iterator-loop host contract
-        self._current_block.terminator = MirRethrowTerminator(  # pyright: ignore[reportPrivateUsage]  # 窄 iterator-loop host contract
+        self._current_block = layout.unmatched_block  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
+        self._current_block.terminator = MirRethrowTerminator(  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
             caught_exception=layout.landing_sequence.caught_exception,
             unwind_label=unmatched_unwind,
         )
@@ -471,8 +471,8 @@ class IteratorLoopLoweringMixin(CleanVrefInvokeMixin):
         *,
         unwind_label: str,
     ) -> None:
-        if self._is_vref_type(cast(HirType | None, iter_obj.type)):  # pyright: ignore[reportPrivateUsage]  # 窄 iterator-loop host contract
-            self._emit_zero_cost_vref_iterator_next_call(  # pyright: ignore[reportPrivateUsage]  # 窄 iterator-loop host contract
+        if self._is_vref_type(cast(HirType | None, iter_obj.type)):  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
+            self._emit_zero_cost_vref_iterator_next_call(  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
                 iter_obj,
                 next_method,
                 value_var,
@@ -480,7 +480,7 @@ class IteratorLoopLoweringMixin(CleanVrefInvokeMixin):
             )
             return
         lowered_args = [iter_obj]
-        mangled = self._mangle_method_name(next_method)  # pyright: ignore[reportPrivateUsage]  # 窄 iterator-loop host contract
+        mangled = self._mangle_method_name(next_method)  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
         _ = self._emit_call_or_invoke(
             callee=MirOperand(kind="const", value=mangled),
             args=lowered_args,
@@ -501,9 +501,9 @@ class IteratorLoopLoweringMixin(CleanVrefInvokeMixin):
         if not isinstance(iter_type, HirVrefType):
             raise TypeError("clean vref iterator call requires a vref receiver")
         target_type = iter_type.inner
-        raw_obj = self._current_func.new_var("vref_obj")  # pyright: ignore[reportPrivateUsage]  # 窄 iterator-loop host contract
+        raw_obj = self._current_func.new_var("vref_obj")  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
         raw_obj.type = HirUrefType()
-        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 iterator-loop host contract
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
             MirInstr(
                 opcode=Opcode.VREF_CALL,
                 dest=raw_obj,
@@ -511,8 +511,8 @@ class IteratorLoopLoweringMixin(CleanVrefInvokeMixin):
                 rhs=MirOperand(kind="const", value={"extract_raw_object": True}),
             )
         )
-        fn_var = self._current_func.new_var("vref_fn")  # pyright: ignore[reportPrivateUsage]  # 窄 iterator-loop host contract
-        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 iterator-loop host contract
+        fn_var = self._current_func.new_var("vref_fn")  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
             MirInstr(
                 opcode=Opcode.VREF_CALL,
                 dest=fn_var,
@@ -528,7 +528,7 @@ class IteratorLoopLoweringMixin(CleanVrefInvokeMixin):
                 ),
             )
         )
-        _ = self._emit_zero_cost_invoke_call(  # pyright: ignore[reportPrivateUsage]  # 窄 iterator-loop host contract
+        _ = self._emit_zero_cost_invoke_call(  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
             callee=MirOperand(kind="var", value=fn_var),
             args=[raw_obj],
             dest=value_var,
@@ -548,10 +548,10 @@ class IteratorLoopLoweringMixin(CleanVrefInvokeMixin):
         obj_type = cast(HirType | None, obj_var.type)
         canonical_obj_type = self._canonical_type(obj_type)
         if isinstance(canonical_obj_type, HirVrefType):
-            if self._iterator_vref_call_uses_clean_abi(method):  # pyright: ignore[reportPrivateUsage]  # 窄 iterator-loop host contract
-                if self._emit_clean_vref_method_invoke(obj_var, method, args, result):  # pyright: ignore[reportPrivateUsage]  # 窄 iterator-loop host contract
+            if self._iterator_vref_call_uses_clean_abi(method):  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
+                if self._emit_clean_vref_method_invoke(obj_var, method, args, result):  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
                     return
-                self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 iterator-loop host contract
+                self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
                     MirInstr(
                         opcode=Opcode.VREF_CALL,
                         dest=result,
@@ -574,7 +574,7 @@ class IteratorLoopLoweringMixin(CleanVrefInvokeMixin):
             )
 
         lowered_args = [obj_var, *args]
-        mangled = self._mangle_method_name(method)  # pyright: ignore[reportPrivateUsage]  # 窄 iterator-loop host contract
+        mangled = self._mangle_method_name(method)  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
         if (
             not self._current_function_uses_zero_cost_exception_abi()
             and check_after
@@ -593,13 +593,13 @@ class IteratorLoopLoweringMixin(CleanVrefInvokeMixin):
             args=lowered_args,
             dest=result,
             return_type=cast(HirType | None, result.type),
-            may_unwind_for_cleanup=self._call_may_unwind_for_function_cleanup(method),  # pyright: ignore[reportPrivateUsage]  # 窄 iterator-loop host contract
+            may_unwind_for_cleanup=self._call_may_unwind_for_function_cleanup(method),  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
         )
 
     def _iterator_vref_call_uses_clean_abi(
         self: _IteratorLoopHost, _method: HirFunction
     ) -> bool:
-        if not self._current_function_can_use_clean_dynamic_dispatch():  # pyright: ignore[reportPrivateUsage]  # 窄 iterator-loop host contract
+        if not self._current_function_can_use_clean_dynamic_dispatch():  # pyright: ignore[reportPrivateUsage]  # Narrow iterator-loop host contract
             return False
         return self._uses_zero_cost_exceptions()
 

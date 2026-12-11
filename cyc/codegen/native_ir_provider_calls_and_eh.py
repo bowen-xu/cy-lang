@@ -1,4 +1,4 @@
-"""实现 native IR provider 的 call、invoke 与 zero-cost EH builder 职责。"""
+"""Implement call, invoke, and zero-cost EH builder responsibilities for the native IR provider."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ __all__: list[str] = ["NativeIRProviderCallsAndEHMixin"]
 
 
 def _pointer_array(values: Sequence[object]) -> object | None:
-    """把 call argument handles 转换为 C ABI 指针数组。"""
+    """Convert call argument handles into a C ABI pointer array."""
 
     if not values:
         return None
@@ -25,7 +25,7 @@ def _pointer_array(values: Sequence[object]) -> object | None:
 
 
 class NativeIRProviderCallsAndEHMixin(NativeIRProviderHost):
-    """提供 direct call、invoke、landingpad 与 resume capability。"""
+    """Provide direct call, invoke, landingpad, and resume capabilities."""
 
     def builder_call(
         self,
@@ -34,7 +34,7 @@ class NativeIRProviderCallsAndEHMixin(NativeIRProviderHost):
         arguments: Sequence[object],
         name: str = "",
     ) -> NativeIRHandle:
-        """生成 direct 或 function-pointer call。"""
+        """Emit a direct or function-pointer call."""
 
         argument_values = tuple(arguments)
         return self.native_call_handle(
@@ -57,7 +57,7 @@ class NativeIRProviderCallsAndEHMixin(NativeIRProviderHost):
         unwind_block: object,
         name: str = "",
     ) -> NativeIRHandle:
-        """生成带 normal/unwind successors 的 invoke。"""
+        """Emit an invoke with normal/unwind successors."""
 
         argument_values = tuple(arguments)
         return self.native_call_handle(
@@ -80,7 +80,7 @@ class NativeIRProviderCallsAndEHMixin(NativeIRProviderHost):
         name: str = "",
         cleanup: bool = False,
     ) -> NativeIRHandle:
-        """生成可继续添加 catch clause 的 landingpad。"""
+        """Emit a landingpad to which catch clauses can still be added."""
 
         return self.native_call_handle(
             "lljit_cy_ir_builder_landingpad",
@@ -94,7 +94,7 @@ class NativeIRProviderCallsAndEHMixin(NativeIRProviderHost):
         )
 
     def builder_resume(self, builder: object, value: object) -> NativeIRHandle:
-        """生成 zero-cost EH resume terminator。"""
+        """Emit a zero-cost EH resume terminator."""
 
         return self.native_call_handle(
             "lljit_cy_ir_builder_resume",
@@ -109,7 +109,7 @@ class NativeIRProviderCallsAndEHMixin(NativeIRProviderHost):
         landingpad: NativeIRHandle,
         clause: NativeIRCatchClause,
     ) -> None:
-        """向 landingpad 添加类型安全的 native catch clause。"""
+        """Add a type-safe native catch clause to a landingpad."""
 
         self.native_call_status(
             "lljit_cy_ir_landingpad_add_catch_clause",

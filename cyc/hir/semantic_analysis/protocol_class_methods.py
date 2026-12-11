@@ -1,4 +1,4 @@
-"""class interface 方法槽构建与实现解析。"""
+"""Class interface method slot construction and implementation resolution."""
 
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ __all__: list[str] = ["ProtocolClassMethodMixin"]
 
 
 class ProtocolClassMethodMixin(ProtocolInferenceMixinBase):
-    """构建 class interface 方法槽并解析具体实现。"""
+    """Builds class interface method slots and resolves concrete implementations."""
 
     @override
     def _class_interface_type_for_actual_bindings(

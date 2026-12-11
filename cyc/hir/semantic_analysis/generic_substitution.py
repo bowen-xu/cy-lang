@@ -1,4 +1,4 @@
-"""泛型调用推断的函数体泛型替换职责。"""
+"""Function-body generic substitution responsibility for generic call inference."""
 
 from __future__ import annotations
 
@@ -88,7 +88,7 @@ _TransformNodeT = TypeVar("_TransformNodeT", HirExpression, HirStatement)
 
 
 class GenericSubstitutionMixin(GenericCallInferenceMixinBase):
-    """封装 generic_substitution 阶段的特化与替换规则。"""
+    """Encapsulate specialization and substitution rules for the generic_substitution phase."""
 
     @override
     def _clear_inferred_function(
@@ -110,7 +110,7 @@ class GenericSubstitutionMixin(GenericCallInferenceMixinBase):
             self._infer_function(func)
             return
         prev_class: HirClass | None = self._current_class
-        # 组合根在 generic substitution 期间暂存当前 class。
+        # Composition root temporarily stores the current class during generic substitution.
         self._current_class = owner_class  # pyright: ignore[reportUnannotatedClassAttribute]
         try:
             self._infer_function(func)
@@ -144,7 +144,7 @@ class GenericSubstitutionMixin(GenericCallInferenceMixinBase):
         *,
         skip_self: bool = False,
     ) -> dict[str, HirType] | None:
-        """从调用参数推断泛型形参的具体类型。"""
+        """Infer concrete types for generic type parameters from call arguments."""
         if len(func.generic_params) == 0:
             return None
         kwargs = kwargs or {}
@@ -244,7 +244,7 @@ class GenericSubstitutionMixin(GenericCallInferenceMixinBase):
         func: HirFunction,
         type_args: Mapping[str, HirType],
     ) -> HirFunction | None:
-        """创建泛型函数的单态化副本。"""
+        """Create a monomorphized copy of a generic function."""
         key = (
             func.name
             + "_"

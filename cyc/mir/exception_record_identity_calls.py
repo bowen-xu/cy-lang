@@ -33,21 +33,21 @@ class ExceptionRecordIdentityCallsMixin:
 
         def statements_return_exception_record_identity(
             self,
-            # Protocol seam 保留完整递归参数以匹配 runtime implementation。
-            # body 参数由递归实现消费。
+            # Protocol seam preserves full recursion parameters to match the runtime implementation.
+            # The body parameter is consumed by the recursive implementation.
             body: list[HirStatement],  # pyright: ignore[reportUnusedParameter]
-            # record_names 参数由递归实现消费。
+            # The record_names parameter is consumed by the recursive implementation.
             record_names: set[str],  # pyright: ignore[reportUnusedParameter]
-            # visiting 参数由递归实现消费。
+            # The visiting parameter is consumed by the recursive implementation.
             visiting: set[RecordIdentityVisitKey],  # pyright: ignore[reportUnusedParameter]
         ) -> bool:
-            """判断函数体是否 identity-preserving 地返回 exception record。"""
+            """Determine whether a function body returns an exception record in an identity-preserving manner."""
             ...
 
     def except_binding_alias_pair(
         self, stmt: HirStatement
     ) -> tuple[str | None, str | None]:
-        """返回 catch body 中直接绑定的 alias pair。"""
+        """Return alias pairs directly bound in the catch body."""
 
         if (
             isinstance(stmt, HirVarDecl)
@@ -74,7 +74,7 @@ class ExceptionRecordIdentityCallsMixin:
         expr: HirExpression | None,
         visiting: set[RecordIdentityVisitKey] | None = None,
     ) -> str | None:
-        """返回 identity-preserving call 的源变量名。"""
+        """Return the source variable name for an identity-preserving call."""
 
         if not isinstance(expr, HirCall):
             return None
@@ -106,7 +106,7 @@ class ExceptionRecordIdentityCallsMixin:
         resolved: HirFunction,
         visiting: set[RecordIdentityVisitKey],
     ) -> str | None:
-        """解析单个 identity call target 的参数来源。"""
+        """Resolve the argument source for a single identity call target."""
 
         params = [
             param
@@ -153,7 +153,7 @@ class ExceptionRecordIdentityCallsMixin:
         expr: HirExpression | None,
         visiting: set[RecordIdentityVisitKey],
     ) -> str | None:
-        """解析 identity call 参数的直接来源。"""
+        """Resolve the direct source of an identity call argument."""
 
         if isinstance(expr, HirNameRef):
             return expr.name
@@ -165,7 +165,7 @@ class ExceptionRecordIdentityCallsMixin:
         param_name: str,
         visiting: set[RecordIdentityVisitKey] | None = None,
     ) -> bool:
-        """判断函数是否仅 identity-preserving 地返回目标参数。"""
+        """Determine whether a function returns only the target parameter in an identity-preserving manner."""
 
         if not self.queries.is_exception_record_type(func.return_type):
             return False

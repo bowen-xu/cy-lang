@@ -1,4 +1,4 @@
-"""Exception lowering 的 try_fast_path 職责分片 5。"""
+"""Responsibility slice 5 of try_fast_path for exception lowering."""
 
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ def _catch_stmt_options(
     visiting: set[int],
     context: TryCallableContext,
 ) -> bool:
-    """使用统一的 callable context 检查 catch 语句。"""
+    """Check a catch statement using a unified callable context."""
 
     return host._zero_cost_catch_stmt_supports_fast_path(
         statement,
@@ -50,7 +50,7 @@ def _catch_loop_supports(
     visiting: set[int],
     context: TryCallableContext,
 ) -> bool:
-    """验证 loop catch 分支并隔离其 callable 证明状态。"""
+    """Verify a loop catch branch and isolate its callable proof state."""
 
     if isinstance(statement, HirFor):
         register_catch_loop_targets(host, statement, context)
@@ -81,7 +81,7 @@ def _catch_branch_body_supports(
     visiting: set[int],
     context: TryCallableContext,
 ) -> bool:
-    """在一条分支路径中复用 catch body 分析。"""
+    """Reuse catch body analysis along a single branch path."""
 
     return host._zero_cost_catch_body_supports_fast_path(
         body,
@@ -108,7 +108,7 @@ def _catch_conditional_supports(
     visiting: set[int],
     context: TryCallableContext,
 ) -> bool:
-    """分析 if 的每条路径并合并所有后续都成立的证明。"""
+    """Analyze each path of an if statement and merge proofs that hold across all continuations."""
 
     if not _catch_stmt_options(
         host,
@@ -162,7 +162,7 @@ def _catch_match_supports(
     visiting: set[int],
     context: TryCallableContext,
 ) -> bool:
-    """分析 match 的各个 case，不将 case 内证明泄漏到 match 之后。"""
+    """Analyze each match case without leaking intra-case proofs past the match."""
 
     if not _catch_stmt_options(
         host,
@@ -206,7 +206,7 @@ def _catch_statement_supports(
     visiting: set[int],
     context: TryCallableContext,
 ) -> bool:
-    """处理 catch body 中的一般语句并推进命名证明。"""
+    """Process general statements in a catch body and advance named proofs."""
 
     if not _catch_stmt_options(
         host,
@@ -257,7 +257,7 @@ def _catch_nested_statement_supports(
     visiting: set[int],
     context: TryCallableContext,
 ) -> bool:
-    """按语法单元分派 catch body 中的一条嵌套语句。"""
+    """Dispatch a nested statement in a catch body by syntactic construct."""
 
     if isinstance(nested, (HirFor, HirWhile)):
         return _catch_loop_supports(
@@ -312,7 +312,7 @@ def _catch_nested_statement_supports(
 
 
 class ExceptionCatchBodyAnalysisMixin:
-    """封装 try_fast_path 相关的 zero-cost EH 行为。"""
+    """Encapsulate zero-cost EH behavior related to try_fast_path."""
 
     @staticmethod
     def _new_catch_callable_context(
@@ -330,7 +330,7 @@ class ExceptionCatchBodyAnalysisMixin:
         clean_callable_dict_view_iterator_names: set[str],
         legacy_callable_boundary_names: set[str] | None,
     ) -> TryCallableContext:
-        """从 catch 入口参数建立可独立推进的 callable 证明上下文。"""
+        """Build an independently advanceable callable proof context from catch entry parameters."""
 
         return TryCallableContext(
             clean_callable_names=clean_callable_names,

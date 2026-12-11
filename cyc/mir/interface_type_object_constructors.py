@@ -1,4 +1,4 @@
-"""Interface type-object constructor 解析结果的 MIR lowering。"""
+"""MIR lowering for resolved interface type-object constructors."""
 
 from __future__ import annotations
 
@@ -33,7 +33,7 @@ from cyc.mir.variant_host import VariantLoweringHost
 
 
 class InterfaceTypeObjectConstructorLoweringMixin:
-    """封装 type_object_constructor 相关的 MIR tag dispatch。"""
+    """Encapsulates MIR tag dispatch for type_object_constructor."""
 
     if TYPE_CHECKING:
 

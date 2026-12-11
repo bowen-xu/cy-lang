@@ -1,4 +1,4 @@
-"""Flow inference 的 for_and_try 职责分片。"""
+"""The for_and_try responsibility slice for flow inference."""
 
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ __all__: list[str] = ["ForTryFlowInferenceMixin"]
 
 
 class ForTryFlowInferenceMixin(_FlowInferenceMixinBase, ABC):
-    """封装控制流推导的 for_and_try 阶段。"""
+    """Encapsulate the for_and_try phase of control-flow inference."""
 
     @override
     def _infer_for_stmt_flow(
@@ -36,7 +36,7 @@ class ForTryFlowInferenceMixin(_FlowInferenceMixinBase, ABC):
     ) -> None:
         incoming = self._flow_snapshot()
         self._infer_for_stmt(stmt)
-        # 函数作用域下 for 目标可能覆盖外层同名变量，退出后需撤销其析构本地构造/self-ref 特权。
+        # A function-scoped for target may shadow an outer variable; revoke its local-ctor/self-ref destructor privileges on exit.
         target_names = set(stmt.targets)
         self._flow_restore(
             FlowState(
@@ -92,7 +92,7 @@ class ForTryFlowInferenceMixin(_FlowInferenceMixinBase, ABC):
                 self._assigned.add(as_name)
             for decl in unannotated_joined:
                 decl.resolved_type = None
-            # 流程宿主在进入 except 分支时更新嵌套深度。
+            # The flow host updates the nesting depth when entering an except branch.
             self._except_depth += 1  # pyright: ignore[reportUnannotatedClassAttribute]
             try:
                 except_state = self._infer_flow_body(body)
@@ -110,7 +110,7 @@ class ForTryFlowInferenceMixin(_FlowInferenceMixinBase, ABC):
             if self._block_can_fallthrough(body):
                 fallthrough_states.append(except_state)
 
-        # 仅当 try 与各 except 分支推导为同一规范类型时才定型无标注合流声明，否则留给 TypeFlow 桥接处理。
+        # Only finalize unannotated merged declarations if try and all except branches infer the same canonical type; otherwise defer to TypeFlow.
         for decl in unannotated_joined:
             branch_types = joined_branch_types[id(decl)]
             if not branch_types:

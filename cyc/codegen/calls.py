@@ -1,4 +1,4 @@
-"""组合 Cy function call、callable 与 string builtin 的 LLVM lowering 能力。"""
+"""Compose LLVM lowering capabilities for Cy function calls, callables, and string builtins."""
 
 from __future__ import annotations
 
@@ -43,7 +43,7 @@ else:
 __all__: list[str] = ["CallCodegenMixin"]
 
 
-# 组合 facade 的 host 由 composition root 提供。
+# Host for the composed facade is provided by the composition root.
 class CallCodegenMixin(  # pyright: ignore[reportImplicitAbstractClass]
     CallCodegenDispatchAndStringBuiltinsMixin,
     CallCodegenUtf8OperationsMixin,
@@ -59,4 +59,4 @@ class CallCodegenMixin(  # pyright: ignore[reportImplicitAbstractClass]
     CallCodegenClosureCaptureLifecycleMixin,
     _CallCodegenHostBase,
 ):
-    """组合调用分派、thunk、closure metadata 与生命周期生成职责。"""
+    """Compose call dispatch, thunk, closure metadata, and lifetime generation responsibilities."""

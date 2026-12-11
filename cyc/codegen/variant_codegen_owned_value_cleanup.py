@@ -1,4 +1,4 @@
-"""生成 variant 成员所拥有递归值的 cleanup LLVM IR。"""
+"""Emit cleanup LLVM IR for recursive values owned by a variant member."""
 
 from __future__ import annotations
 
@@ -30,14 +30,14 @@ from cyc.mir.callable_storage_abi import CallableStorageAbi
 __all__: list[str] = ["VariantCodegenOwnedValueCleanupMixin"]
 
 
-class VariantCodegenOwnedValueCleanupMixin(  # pyright: ignore[reportImplicitAbstractClass]  # 宿主
+class VariantCodegenOwnedValueCleanupMixin(  # pyright: ignore[reportImplicitAbstractClass]  # host
     VariantCodegenHost,
 ):
-    """实现 variant/tuple 成员的递归 ownership cleanup。"""
+    """Implement recursive ownership cleanup for variant/tuple members."""
 
     @override
     def _variant_member_type_needs_cleanup(self, member_type: HirType) -> bool:
-        """判断成员类型是否拥有需要销毁的运行时资源。"""
+        """Check whether a member type owns runtime resources requiring destruction."""
 
         if isinstance(member_type, HirUnresolvedType) and (
             member_type.name in self._class_types
@@ -75,7 +75,7 @@ class VariantCodegenOwnedValueCleanupMixin(  # pyright: ignore[reportImplicitAbs
         tuple_elem_callable_abis: tuple[str | None, ...] | None = None,
         dict_value_callable_abi: str | None = None,
     ) -> None:
-        """从成员地址按 HIR 类型发射对应的 ownership cleanup。"""
+        """Emit ownership cleanup for a member address according to its HIR type."""
 
         if callable_only and not self._tuple_member_needs_callable_cleanup(member_type):
             return
@@ -202,7 +202,7 @@ class VariantCodegenOwnedValueCleanupMixin(  # pyright: ignore[reportImplicitAbs
         callable_storage_abi: CallableStorageAbi | None,
         dict_value_callable_abi: str | None,
     ) -> None:
-        """生成 dict variant member 的递归 value cleanup metadata。"""
+        """Generate recursive value cleanup metadata for a dict variant member."""
 
         value_type = member_type.value
         self._emit_container_free_value(
@@ -260,7 +260,7 @@ class VariantCodegenOwnedValueCleanupMixin(  # pyright: ignore[reportImplicitAbs
         self,
         metadata: VariantInstructionMetadata,
     ) -> VariantCleanupMetadata:
-        """裁剪 owned-value cleanup 所消费的固定 metadata 字段。"""
+        """Trim the fixed metadata fields consumed by owned-value cleanup."""
 
         return VariantCleanupMetadata(
             callable_storage_abi=metadata.get("callable_storage_abi"),
@@ -279,7 +279,7 @@ class VariantCodegenOwnedValueCleanupMixin(  # pyright: ignore[reportImplicitAbs
         *,
         callable_only: bool = False,
     ) -> None:
-        """从固定 metadata 生成成员地址 cleanup。"""
+        """Generate member-address cleanup from fixed metadata."""
 
         cleanup = self._owned_value_cleanup_metadata(metadata)
         self._emit_owned_value_cleanup_from_ptr(

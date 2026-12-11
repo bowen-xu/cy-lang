@@ -26,7 +26,7 @@ __all__: list[str] = [
 
 
 def __getattr__(name: str) -> object:
-    """按需转发旧私有 helper，保持历史导入路径。"""
+    """Forward legacy private helpers on demand to preserve historical import paths."""
 
     compatibility = {
         "_emit_capability_event": emit_capability_event,

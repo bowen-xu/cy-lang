@@ -1,4 +1,4 @@
-"""声明 payload 借用分析的最小静态宿主能力。"""
+"""Declare minimal static host capabilities for payload borrow analysis."""
 
 from collections.abc import Iterator
 from typing import Protocol, overload
@@ -15,7 +15,7 @@ from cyc.hir.nodes import (
 __all__: list[str] = ["PayloadAliasQueryHost", "PayloadBorrowHost"]
 
 class PayloadAliasQueryHost(Protocol):
-    """声明 solver 消费的 payload alias 查询能力。"""
+    """Declare payload alias query capabilities consumed by the solver."""
 
     @property
     def class_fields(self) -> dict[str, dict[str, int]]: ...
@@ -86,7 +86,7 @@ class PayloadAliasQueryHost(Protocol):
     ) -> bool: ...
 
 class PayloadBorrowHost(Protocol):
-    """声明 alias query 与 coordinator 消费的 lowerer 能力。"""
+    """Declare lowerer capabilities consumed by the alias query and coordinator."""
 
     _class_fields: dict[str, dict[str, int]]
 

@@ -1,4 +1,4 @@
-"""声明 globals codegen fragments 消费的静态宿主能力。"""
+"""Declare static host capabilities consumed by globals codegen fragments."""
 
 from typing import Protocol
 
@@ -10,7 +10,7 @@ __all__: list[str] = ["GlobalCodegenHost"]
 
 
 class GlobalCodegenHost(Protocol):
-    """声明 module global declaration 所需的 provider 能力。"""
+    """Declare provider capabilities required for module global declaration."""
 
     _global_var_cache: dict[str, object]
     @property

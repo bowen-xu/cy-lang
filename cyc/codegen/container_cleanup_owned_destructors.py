@@ -1,4 +1,4 @@
-"""生成 callable、tuple、array 与 dict value 的 owned destructor。"""
+"""Emit owned destructors for callable, tuple, array, and dict values."""
 
 from __future__ import annotations
 
@@ -32,12 +32,12 @@ __all__: list[str] = ["ContainerCleanupOwnedDestructorsMixin"]
 
 
 class ContainerCleanupOwnedDestructorsMixin:
-    """生成 callable、tuple、array 与 dict value 的 owned destructor。"""
+    """Emit owned destructors for callable, tuple, array, and dict values."""
 
     def _aggregate_cleanup_address(
         self: ContainerCleanupHost, operand: MirOperand
     ) -> ContainerIRValueLike:
-        """将聚合 SSA 值物化为可销毁的槽，已有地址则直接复用。"""
+        """Materialize an aggregate SSA value into a destructible slot, reusing an existing address if available."""
         value = self._get_operand(operand)
         if not self._is_pointer_type(ir_value_type(value)):
             slot = self._alloca(ir_value_type(value), name="aggregate_cleanup_value")
@@ -49,14 +49,14 @@ class ContainerCleanupOwnedDestructorsMixin:
         self: ContainerCleanupHost,
         payload: TupleCleanupPayload | ArrayCleanupPayload | VariantCleanupPayload,
     ) -> ContainerIRFunctionLike:
-        """按 MIR 聚合类型与 callable ABI 选择复用的析构函数。"""
+        """Select a reusable destructor function by MIR aggregate type and callable ABI."""
         return self._aggregate_dtor_for_payload_mode(payload)
 
     def _aggregate_dtor_for_payload_mode(
         self: ContainerCleanupHost,
         payload: TupleCleanupPayload | ArrayCleanupPayload | VariantCleanupPayload,
     ) -> ContainerIRFunctionLike:
-        """在已设定的清理模式下返回聚合 payload 的析构 wrapper。"""
+        """Return the destructor wrapper for an aggregate payload under the configured cleanup mode."""
         if "tuple_type" in payload:
             return self._tuple_owned_dtor_for_type(
                 payload["tuple_type"],
@@ -89,7 +89,7 @@ class ContainerCleanupOwnedDestructorsMixin:
         *,
         clean: bool,
     ) -> ContainerIRFunctionLike:
-        """返回 zero-cost callable storage 的 destructor wrapper。"""
+        """Return the destructor wrapper for zero-cost callable storage."""
 
         if not clean:
             reject_legacy_callable_value_generation("callable destructor wrapper")
@@ -134,7 +134,7 @@ class ContainerCleanupOwnedDestructorsMixin:
         tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
         callable_storage_abi: CallableStorageAbi | None = None,
     ) -> ContainerIRFunctionLike:
-        """返回与 tuple recursive callable ABI 匹配的 destructor wrapper。"""
+        """Return the destructor wrapper matching the tuple recursive callable ABI."""
 
         if callable_storage_abi is not None:
             abi_parts = [callable_storage_abi.describe()]
@@ -240,7 +240,7 @@ class ContainerCleanupOwnedDestructorsMixin:
         callable_storage_abi: CallableStorageAbi | None = None,
         guarded_elements: bool = False,
     ) -> ContainerIRFunctionLike:
-        """返回与 fixed-size array storage ABI 匹配的 destructor wrapper。"""
+        """Return the destructor wrapper matching the fixed-size array storage ABI."""
 
         abi_key = (
             callable_storage_abi.describe() if callable_storage_abi is not None else ""
@@ -384,10 +384,11 @@ class ContainerCleanupOwnedDestructorsMixin:
         *,
         guard_flags: list[ContainerIRValueLike | None] | None = None,
     ) -> None:
-        """按序直接析构聚合成员。
+        """Destroy aggregate members directly in order.
 
-        所有子析构均在自身出口处理异常，不向外传播；提供 ``guard_flags`` 时，
-        每个非空标记都会在析构前原子清零并按其旧值决定是否跳过该成员。
+        All sub-destructors handle exceptions at their own exits without propagating them;
+        when ``guard_flags`` is provided, each non-null flag is atomically cleared before
+        destruction, and its previous value determines whether to skip the member.
         """
         if not actions:
             return
@@ -427,7 +428,7 @@ class ContainerCleanupOwnedDestructorsMixin:
         value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
         callable_storage_abi: CallableStorageAbi | None = None,
     ) -> None:
-        """仅在 key 已存在时析构即将被覆盖或删除的 dict value。"""
+        """Destroy a dict value about to be overwritten or deleted only when the key already exists."""
 
         dtor = self._cleanup_fn_for_type(
             value_hir_type,

@@ -1,4 +1,4 @@
-"""绑定 set callable metadata 并选择 set element LLVM layout。"""
+"""Bind set callable metadata and select the set element LLVM layout."""
 
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ __all__: list[str] = ["SetContainerMetadataAndTypesMixin"]
 
 
 class _SetElementTypeHost(Protocol):
-    """声明 set element layout 选择所需的类型映射能力。"""
+    """Declare type-mapping capabilities required for set element layout selection."""
 
     def _callable_metadata_uses_clean_abi(
         self,
@@ -51,7 +51,7 @@ class _SetElementTypeHost(Protocol):
 
 
 class SetContainerMetadataAndTypesMixin:
-    """维护 set MIR metadata 与 element backend 类型选择。"""
+    """Maintain set MIR metadata and element backend type selection."""
 
     def _bind_set_element_metadata_from_meta(
         self: _SetElementTypeHost,
@@ -59,7 +59,7 @@ class SetContainerMetadataAndTypesMixin:
         metadata: SetContainerMetadata,
         element_storage_abi: CallableStorageAbi | None,
     ) -> None:
-        """把 set element callable ABI metadata 绑定到 MIR value。"""
+        """Bind set element callable ABI metadata to a MIR value."""
 
         bind_set_element_variable_metadata(var, metadata, element_storage_abi)
 
@@ -68,7 +68,7 @@ class SetContainerMetadataAndTypesMixin:
         var: MirVar,
         metadata: SetContainerMetadata,
     ) -> None:
-        """把 set-level callable ABI metadata 绑定到 MIR value。"""
+        """Bind set-level callable ABI metadata to an MIR value."""
 
         bind_set_variable_metadata(var, metadata)
 
@@ -82,7 +82,7 @@ class SetContainerMetadataAndTypesMixin:
         tuple_elem_tuple_elem_callable_abis: tuple[tuple[str | None, ...] | None, ...]
         | None = None,
     ) -> object:
-        """按 HIR type 与 recursive callable ABI 返回 set element LLVM 类型。"""
+        """Return the set element LLVM type from the HIR type and recursive callable ABI."""
 
         if isinstance(hir_type, HirFuncType) and (
             clean_callable
@@ -126,7 +126,7 @@ class SetContainerMetadataAndTypesMixin:
         self: SetContainerHost,
         metadata: SetContainerMetadata,
     ) -> SetContainerElementTypeMetadata:
-        """返回 set element layout 所需的固定 metadata。"""
+        """Return the fixed metadata required for set element layout."""
 
         return SetContainerElementTypeMetadata(
             callable_storage_abi=set_element_storage_abi(metadata),
@@ -141,7 +141,7 @@ class SetContainerMetadataAndTypesMixin:
         self: SetContainerHost,
         metadata: SetContainerMetadata,
     ) -> object:
-        """按 set MIR metadata 生成元素 LLVM 类型。"""
+        """Generate the element LLVM type from set MIR metadata."""
 
         return self._llvm_set_elem_type(
             required_element_type(metadata),
@@ -154,7 +154,7 @@ class SetContainerMetadataAndTypesMixin:
         value: ContainerIRValueLike,
         element_type: object,
     ) -> None:
-        """把一个已经完成 boundary retain 的元素插入 set。"""
+        """Insert an element that has undergone boundary retain into the set."""
 
         value_pointer = self._emit_temp_ptr(value, element_type, "set_add_value")
         function = self._get_global("cy_set_add")

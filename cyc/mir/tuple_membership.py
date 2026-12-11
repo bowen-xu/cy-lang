@@ -24,7 +24,7 @@ __all__: list[str] = [
 
 
 class TupleMembershipLoweringHost(TupleLoweringHost, Protocol):
-    """声明 tuple membership 的比较类型查询能力。"""
+    """Declare comparison type lookup capability for tuple membership."""
 
     def _type_matches(self, actual: HirType, expected: HirType) -> bool: ...
 
@@ -37,18 +37,18 @@ def lower_tuple_membership(
 ) -> MirVar:
     """Lower ``value in tuple`` by statically scanning tuple slots."""
 
-    # 跨职责 host contract。
+    # Cross-responsibility host contract.
     tuple_ptr = host._lower_tuple_operand_addr(tuple_expr)  # pyright: ignore[reportPrivateUsage]
-    # 跨职责 host contract。
+    # Cross-responsibility host contract.
     needle_var, _ = host._lower_expr(  # pyright: ignore[reportPrivateUsage]
         needle_expr
     )
-    # 跨职责 host contract。
+    # Cross-responsibility host contract.
     result = host._const_bool_var(False, "tuple_contains")  # pyright: ignore[reportPrivateUsage]
     for index, elem_type in enumerate(tuple_type.elements):
         if not tuple_membership_elem_comparable(host, needle_expr.resolved_type, elem_type):
             continue
-        # 跨职责 host contract。
+        # Cross-responsibility host contract.
         result = host._or_bool_vars(  # pyright: ignore[reportPrivateUsage]
             result,
             lower_tuple_membership_elem(host, tuple_ptr, needle_var, elem_type, index),
@@ -66,20 +66,20 @@ def lower_tuple_membership_elem(
 ) -> MirVar:
     """Lower one tuple membership comparison while preserving tuple metadata."""
 
-    # 跨职责 host contract。
+    # Cross-responsibility host contract.
     elem_addr = host._tuple_elem_addr(  # pyright: ignore[reportPrivateUsage]
         tuple_ptr, elem_type, index, "tuple_contains_elem_addr"
     )
-    # 跨职责 host contract。
+    # Cross-responsibility host contract.
     elem_value = host._load_tuple_equality_elem(  # pyright: ignore[reportPrivateUsage]
         elem_addr, elem_type, "tuple_contains_elem"
     )
-    # 跨职责 host contract。
+    # Cross-responsibility host contract.
     matches = host._current_func.new_var(  # pyright: ignore[reportPrivateUsage]
         "tuple_contains_match"
     )
     matches.type = HirPrimitiveType(kind=PrimitiveKind.BOOL)
-    # 跨职责 host contract。
+    # Cross-responsibility host contract.
     host._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]
         MirInstr(
             opcode=Opcode.CMP_EQ,
@@ -100,7 +100,7 @@ def tuple_membership_elem_comparable(
 
     if value_type is None:
         return False
-    # 跨职责 host contract。
+    # Cross-responsibility host contract.
     type_matches = host._type_matches  # pyright: ignore[reportPrivateUsage]
     return type_matches(value_type, elem_type) or type_matches(elem_type, value_type)
 

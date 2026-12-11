@@ -1,4 +1,4 @@
-"""MIR cleanup fragments 共享的宿主协作契约。"""
+"""Shared host collaboration contract for MIR cleanup fragments."""
 
 from __future__ import annotations
 
@@ -36,7 +36,7 @@ CleanupRangeContext = tuple[int, int]
 if TYPE_CHECKING:
 
     class CleanupLoweringContext(Protocol):
-        """声明 cleanup fragments 从宿主 lowerer 消费的稳定能力。"""
+        """Declare the stable capabilities consumed by cleanup fragments from the host lowerer."""
 
         _current_func: MirFunction = cast(MirFunction, object())
         @property
@@ -106,17 +106,17 @@ if TYPE_CHECKING:
         def _canonical_type(self, _typ: HirType) -> HirType: ...
 
         def _canonical_type(self, _typ: HirType | None) -> HirType | None:
-            """返回 lowerer 的 canonical HIR 类型。"""
+            """Return the lowerer's canonical HIR type."""
 
             raise NotImplementedError
 
         def _alloc_bool(self, _prefix: str) -> MirVar:
-            """分配 bool guard slot。"""
+            """Allocate a bool guard slot."""
 
             raise NotImplementedError
 
         def _lowered_function_name(self, _function: HirFunction) -> str:
-            """返回函数的 MIR 符号名。"""
+            """Return the function's MIR symbol name."""
 
             raise NotImplementedError
 
@@ -130,7 +130,7 @@ if TYPE_CHECKING:
             unwind_label: str | None = None,
             may_unwind_for_cleanup: bool = False,
         ) -> bool:
-            """按异常上下文发出 call 或 invoke。"""
+            """Emit a call or invoke according to the exception context."""
 
             _ = (
                 callee,
@@ -146,7 +146,7 @@ if TYPE_CHECKING:
             self,
             _function: HirFunction | None = None,
         ) -> bool:
-            """报告当前函数是否使用 zero-cost EH。"""
+            """Report whether the current function uses zero-cost EH."""
 
             raise NotImplementedError
 
@@ -155,7 +155,7 @@ if TYPE_CHECKING:
             _function: HirFunction,
             _visiting: set[int] | None = None,
         ) -> ExceptionEffectSummary:
-            """返回函数的权威异常 effect 摘要。"""
+            """Return the authoritative exception effect summary of a function."""
 
             raise NotImplementedError
 
@@ -164,7 +164,7 @@ if TYPE_CHECKING:
             _start: int,
             _end: int,
         ) -> str | None:
-            """返回剩余 cleanup 的 EH landing label。"""
+            """Return the EH landing label for remaining cleanup."""
 
             raise NotImplementedError
 
@@ -189,7 +189,7 @@ if TYPE_CHECKING:
             *,
             field_flags_alloc: MirVar | None = None,
         ) -> None:
-            """清理 class value 已初始化字段。"""
+            """Clean up initialized fields of a class value."""
 
             raise NotImplementedError
 
@@ -231,7 +231,7 @@ if TYPE_CHECKING:
             _container: MirVar,
             _kind: str,
         ) -> dict[str, object]:
-            """返回容器 cleanup 的递归 callable ABI 投影。"""
+            """Return the recursive callable ABI projection for container cleanup."""
 
             raise NotImplementedError
 
@@ -239,47 +239,47 @@ if TYPE_CHECKING:
             self,
             _value_type: HirType | None,
         ) -> CallableStorageAbi | None:
-            """返回类型的递归 clean callable ABI。"""
+            """Return the recursive clean callable ABI for a type."""
 
             raise NotImplementedError
 
         def _array_static_size_value(self, _array_type: HirArrayType) -> int:
-            """返回静态 array 元素数。"""
+            """Return the static array element count."""
 
             raise NotImplementedError
 
         def _is_list_iterator_type(self, _value_type: HirType | None) -> bool:
-            """报告类型是否为 list iterator。"""
+            """Report whether a type is a list iterator."""
 
             raise NotImplementedError
 
         def _is_dict_iterator_type(self, _value_type: HirType | None) -> bool:
-            """报告类型是否为 dict iterator。"""
+            """Report whether a type is a dict iterator."""
 
             raise NotImplementedError
 
         def _is_set_iterator_type(self, _value_type: HirType | None) -> bool:
-            """报告类型是否为 set iterator。"""
+            """Report whether a type is a set iterator."""
 
             raise NotImplementedError
 
         def _is_hash_iterator_type(self, _value_type: HirType | None) -> bool:
-            """报告类型是否为 hash-container iterator。"""
+            """Report whether a type is a hash-container iterator."""
 
             raise NotImplementedError
 
         def _is_dict_view_iterator_type(self, _value_type: HirType | None) -> bool:
-            """报告类型是否为 dict-view iterator。"""
+            """Report whether a type is a dict-view iterator."""
 
             raise NotImplementedError
 
         def _is_dict_view_type(self, _value_type: HirType | None) -> bool:
-            """报告类型是否为 borrowed dict view。"""
+            """Report whether a type is a borrowed dict view."""
 
             raise NotImplementedError
 
         def _alloc_for_name(self, _name: str) -> MirVar | None:
-            """按 cleanup 名称查找 storage。"""
+            """Look up storage by cleanup name."""
 
             raise NotImplementedError
 
@@ -288,7 +288,7 @@ if TYPE_CHECKING:
             _name: str,
             _expected_type: HirType | None,
         ) -> MirVar | None:
-            """按名称与类型查找 cleanup storage。"""
+            """Look up cleanup storage by name and type."""
 
             raise NotImplementedError
 
@@ -297,7 +297,7 @@ if TYPE_CHECKING:
             _allocation: MirVar | None,
             _expected_type: HirType | None,
         ) -> bool:
-            """报告 storage 是否匹配 cleanup 静态类型。"""
+            """Report whether storage matches the static cleanup type."""
 
             raise NotImplementedError
 
@@ -308,7 +308,7 @@ if TYPE_CHECKING:
             *,
             initialized: bool = True,
         ) -> None:
-            """登记 owned 容器。"""
+            """Register an owned container."""
 
             raise NotImplementedError
 
@@ -319,7 +319,7 @@ if TYPE_CHECKING:
             *,
             initialized: bool = True,
         ) -> None:
-            """登记 owned array。"""
+            """Register an owned array."""
 
             raise NotImplementedError
 
@@ -330,7 +330,7 @@ if TYPE_CHECKING:
             *,
             initialized: bool = True,
         ) -> None:
-            """登记 owned variant。"""
+            """Register an owned variant."""
 
             raise NotImplementedError
 
@@ -341,7 +341,7 @@ if TYPE_CHECKING:
             *,
             initialized: bool = True,
         ) -> None:
-            """登记 owned tuple。"""
+            """Register an owned tuple."""
 
             raise NotImplementedError
 
@@ -352,7 +352,7 @@ if TYPE_CHECKING:
             *,
             initialized: bool = True,
         ) -> None:
-            """登记 owned callable。"""
+            """Register an owned callable."""
 
             raise NotImplementedError
 
@@ -363,7 +363,7 @@ if TYPE_CHECKING:
             *,
             initialized: bool = True,
         ) -> None:
-            """登记 owned iterator。"""
+            """Register an owned iterator."""
 
             raise NotImplementedError
 
@@ -374,7 +374,7 @@ if TYPE_CHECKING:
             *,
             initialized: bool = True,
         ) -> None:
-            """登记 borrowed dict view storage。"""
+            """Register borrowed dict view storage."""
 
             raise NotImplementedError
 
@@ -383,7 +383,7 @@ if TYPE_CHECKING:
             _name: str,
             _value_type: HirType | None,
         ) -> None:
-            """为跨分支预分配的合流局部变量登记未初始化清理元数据。"""
+            """Register uninitialized cleanup metadata for a merge local pre-allocated across branches."""
 
             raise NotImplementedError
 
@@ -392,7 +392,7 @@ if TYPE_CHECKING:
             _name: str,
             _value_type: HirType,
         ) -> None:
-            """登记 type-object owned result。"""
+            """Register a type-object owned result."""
 
             raise NotImplementedError
 
@@ -400,62 +400,62 @@ if TYPE_CHECKING:
             self,
             _value_type: HirType | None,
         ) -> bool:
-            """报告类型是否为 type-object owned result。"""
+            """Report whether a type is a type-object owned result."""
 
             raise NotImplementedError
 
         def _variant_has_class_value_member(self, _value_type: HirType) -> bool:
-            """报告 variant 是否含 class value。"""
+            """Report whether a variant contains a class value."""
 
             raise NotImplementedError
 
         def _variant_needs_cleanup(self, _value_type: HirType | None) -> bool:
-            """报告 variant 是否需要 cleanup。"""
+            """Report whether a variant requires cleanup."""
 
             raise NotImplementedError
 
         def _type_needs_cleanup(self, _value_type: HirType | None) -> bool:
-            """报告 HIR 类型是否拥有需释放资源。"""
+            """Report whether an HIR type owns resources requiring release."""
 
             raise NotImplementedError
 
         def _tuple_needs_cleanup(self, _value_type: HirType | None) -> bool:
-            """报告 tuple 是否需要 cleanup。"""
+            """Return whether the tuple requires cleanup."""
 
             raise NotImplementedError
 
         def _tuple_member_needs_cleanup(self, _value_type: HirType | None) -> bool:
-            """报告 tuple member 是否需要 cleanup。"""
+            """Return whether the tuple member requires cleanup."""
 
             raise NotImplementedError
 
         def _discard_class_cleanup_for_var(self, _variable: MirVar) -> None:
-            """移除 MIR variable 对应的 class cleanup。"""
+            """Remove the class cleanup associated with the MIR variable."""
 
             raise NotImplementedError
 
         def _discard_class_cleanup_for_name(self, _variable_name: str) -> None:
-            """移除名称对应的 class cleanup。"""
+            """Remove the class cleanup associated with the name."""
 
             raise NotImplementedError
 
         def _emit_cleanup_range(self, _start: int, _end: int) -> None:
-            """逆序发出指定区间的 cleanup。"""
+            """Emit cleanups in reverse order for the specified range."""
 
             raise NotImplementedError
 
         def _emit_pending_destructors(self) -> None:
-            """发出当前函数全部 pending cleanup。"""
+            """Emit all pending cleanups for the current function."""
 
             raise NotImplementedError
 
         def _enter_scope(self) -> None:
-            """记录新作用域 cleanup 起点。"""
+            """Record the cleanup start marker for a new scope."""
 
             raise NotImplementedError
 
         def _leave_scope(self) -> None:
-            """发出并弹出当前作用域 cleanup。"""
+            """Emit and pop cleanups for the current scope."""
 
             raise NotImplementedError
 
@@ -464,7 +464,7 @@ if TYPE_CHECKING:
             _merge_label: str,
             _continue_label: str,
         ) -> CleanupLoopInfo:
-            """建立循环 cleanup context。"""
+            """Create a loop cleanup context."""
 
             raise NotImplementedError
 
@@ -472,7 +472,7 @@ if TYPE_CHECKING:
             self,
             _loop_info: CleanupLoopInfo,
         ) -> None:
-            """发出 break/continue 路径 cleanup。"""
+            """Emit cleanups for a break/continue path."""
 
             raise NotImplementedError
 
@@ -482,7 +482,7 @@ if TYPE_CHECKING:
             *,
             active_unwind: bool = False,
         ) -> None:
-            """逆序清理给定条目中的编译器临时值。"""
+            """Clean up compiler temporaries in the given entries in reverse order."""
 
             raise NotImplementedError
 
@@ -490,22 +490,22 @@ if TYPE_CHECKING:
             self,
             _temp_name: str,
         ) -> None:
-            """清理并移除单个编译器临时值。"""
+            """Clean up and remove a single compiler temporary."""
 
             raise NotImplementedError
 
         def _cleanup_range_has_effect(self, _start: int, _end: int) -> bool:
-            """报告 cleanup 区间是否有可观察效果。"""
+            """Return whether a cleanup range has observable effects."""
 
             raise NotImplementedError
 
         def _emit_cleanup_entry(self, _entry: CleanupEntry) -> None:
-            """发出单个 cleanup 项。"""
+            """Emit a single cleanup entry."""
 
             raise NotImplementedError
 
         def _cleanup_entry_has_effect(self, _entry: CleanupEntry) -> bool:
-            """报告单个 cleanup 项是否有可观察效果。"""
+            """Return whether a single cleanup entry has observable effects."""
 
             raise NotImplementedError
 
@@ -514,7 +514,7 @@ if TYPE_CHECKING:
             _kind: CleanupKind,
             _allocation: MirVar | None,
         ) -> bool:
-            """报告 cleanup owner 是否已转移。"""
+            """Return whether the cleanup owner has been transferred."""
 
             raise NotImplementedError
 
@@ -523,7 +523,7 @@ if TYPE_CHECKING:
             _variable_name: str,
             _class_name: str | None,
         ) -> None:
-            """发出 class storage 析构。"""
+            """Emit destruction for class storage."""
 
             raise NotImplementedError
 
@@ -532,7 +532,7 @@ if TYPE_CHECKING:
             _address: MirVar,
             _class_name: str | None,
         ) -> None:
-            """发出指定地址的 class 析构。"""
+            """Emit class destruction at the specified address."""
 
             raise NotImplementedError
 
@@ -541,7 +541,7 @@ if TYPE_CHECKING:
             _class_name: str,
             _visiting: set[str] | None = None,
         ) -> bool:
-            """报告 class 析构或字段 cleanup 是否有作用。"""
+            """Return whether class destruction or field cleanup has any effect."""
 
             raise NotImplementedError
 
@@ -551,7 +551,7 @@ if TYPE_CHECKING:
             _kind: CleanupContainerKind,
             _container_type: HirType,
         ) -> None:
-            """发出 owned container free。"""
+            """Emit an owned container free."""
 
             raise NotImplementedError
 
@@ -560,7 +560,7 @@ if TYPE_CHECKING:
             _variable_name: str,
             _callable_type: HirFuncType,
         ) -> None:
-            """发出 callable environment free。"""
+            """Emit a callable environment free."""
 
             raise NotImplementedError
 
@@ -569,7 +569,7 @@ if TYPE_CHECKING:
             _variable_name: str,
             _iterator_type: HirType,
         ) -> None:
-            """发出 iterator free。"""
+            """Emit an iterator free."""
 
             raise NotImplementedError
 
@@ -578,7 +578,7 @@ if TYPE_CHECKING:
             _variable_name: str,
             _view_type: HirType,
         ) -> None:
-            """发出 dict view free。"""
+            """Emit a dict view free."""
 
             raise NotImplementedError
 
@@ -587,7 +587,7 @@ if TYPE_CHECKING:
             _variable_name: str,
             _variant_type: HirType | None,
         ) -> None:
-            """发出 variant destructor。"""
+            """Emit a variant destructor."""
 
             raise NotImplementedError
 
@@ -596,7 +596,7 @@ if TYPE_CHECKING:
             _address: MirVar,
             _variant_type: HirType | None,
         ) -> None:
-            """发出指定地址的 variant destructor。"""
+            """Emit a variant destructor at the specified address."""
 
             raise NotImplementedError
 
@@ -605,7 +605,7 @@ if TYPE_CHECKING:
             _variable_name: str,
             _array_type: HirArrayType,
         ) -> None:
-            """发出 array destructor。"""
+            """Emit an array destructor."""
 
             raise NotImplementedError
 
@@ -614,7 +614,7 @@ if TYPE_CHECKING:
             _variable_name: str,
             _tuple_type: HirTupleType,
         ) -> None:
-            """发出 tuple destructor。"""
+            """Emit a tuple destructor."""
 
             raise NotImplementedError
 
@@ -622,7 +622,7 @@ if TYPE_CHECKING:
             self,
             _variable_name: str,
         ) -> None:
-            """释放 type-object owned result。"""
+            """Release a type-object owned result."""
 
             raise NotImplementedError
 
@@ -633,7 +633,7 @@ if TYPE_CHECKING:
             self,
             _variable_name: str,
         ) -> MirVar | None:
-            """为 class cleanup 建立初始化 guard。"""
+            """Create an initialization guard for class cleanup."""
 
             raise NotImplementedError
 
@@ -641,7 +641,7 @@ if TYPE_CHECKING:
             self,
             _variable_name: str,
         ) -> MirVar | None:
-            """在覆盖 storage 前执行已登记 cleanup。"""
+            """Run registered cleanup before overwriting storage."""
 
             raise NotImplementedError
 
@@ -651,7 +651,7 @@ if TYPE_CHECKING:
             *,
             push_dynamic_slot: bool = True,
         ) -> None:
-            """复位重新初始化 storage 的 ownership transfer。"""
+            """Reset ownership transfer for reinitialized storage."""
 
             raise NotImplementedError
 
@@ -660,7 +660,7 @@ if TYPE_CHECKING:
             _flag: MirVar | None,
             _value: bool,
         ) -> None:
-            """写入 class cleanup 初始化 guard。"""
+            """Store the class cleanup initialization guard."""
 
             raise NotImplementedError
 
@@ -670,7 +670,7 @@ if TYPE_CHECKING:
             _class_name: str | None,
             _initialized_flag: MirVar,
         ) -> None:
-            """仅在 guard 为真时发出 class destructor。"""
+            """Emit the class destructor only when the guard is true."""
 
             raise NotImplementedError
 
@@ -788,4 +788,4 @@ if TYPE_CHECKING:
 else:
 
     class CleanupLoweringContext:
-        """提供不影响 lowerer MRO 的运行时空基类。"""
+        """Provide an empty runtime base class without affecting the lowerer MRO."""

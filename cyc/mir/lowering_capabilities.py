@@ -1,4 +1,4 @@
-"""MIR lowering 组合根的必需 capability 契约。"""
+"""Required capability contract for the MIR lowering composition root."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ __all__: list[str] = [
 
 @runtime_checkable
 class MirLoweringCapabilities(Protocol):
-    """声明 MIR 组合根必须提供的安全关键能力。"""
+    """Declare safety-critical capabilities that the MIR composition root must provide."""
 
     def _active_zero_cost_catch_cleanup_label(self) -> object: ...
     def _active_zero_cost_region_handles_scope_cleanup(self) -> object: ...
@@ -37,11 +37,11 @@ class MirLoweringCapabilities(Protocol):
 
 
 class MirLoweringCapabilityError(RuntimeError):
-    """表示 MIR lowering 组合缺少 ownership、ABI 或 unwind 必需能力。"""
+    """Indicate that the MIR lowering composition lacks required ownership, ABI, or unwind capabilities."""
 
 
 def validate_mir_lowering_capabilities(lowerer: object) -> None:
-    """在 lowering 启动前验证所有安全关键 capability 均可调用。"""
+    """Verify that all safety-critical capabilities are callable before lowering starts."""
 
     if not isinstance(lowerer, MirLoweringCapabilities):
         message = (

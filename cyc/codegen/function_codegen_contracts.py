@@ -1,4 +1,4 @@
-"""定义 function codegen 消费的 MIR 类型与控制流 payload 契约。"""
+"""Define MIR type and control-flow payload contracts consumed by function codegen."""
 
 from __future__ import annotations
 
@@ -23,24 +23,24 @@ __all__: list[str] = [
 
 
 class FunctionIRValueLike(Protocol):
-    """声明 function lowering 消费的 backend value 最小接口。"""
+    """Declare the minimal backend value interface consumed by function lowering."""
 
     type: object
     name: str
 
 
 class FunctionIRFunctionLike(FunctionIRValueLike, Protocol):
-    """声明 function lowering 消费的 backend function 最小接口。"""
+    """Declare the minimal backend function interface consumed by function lowering."""
 
 
 def mir_variable_type(variable: MirVar) -> object | None:
-    """返回 MIR variable 上可能为 HIR 或 backend type 的兼容字段。"""
+    """Return the compatibility field on a MIR variable that may hold an HIR or backend type."""
 
     return cast(object, variable.type)
 
 
 def function_landing_blocks(function: MirFunction) -> dict[str, MirLandingPad]:
-    """把 MIR function 的兼容 landing-pad 字典收窄为 EH metadata。"""
+    """Narrow the compatibility landing-pad dictionary on a MIR function to EH metadata."""
 
     return cast(dict[str, MirLandingPad], cast(object, function.landing_blocks))
 
@@ -48,7 +48,7 @@ def function_landing_blocks(function: MirFunction) -> dict[str, MirLandingPad]:
 def tuple_callable_storage_abi(
     storage_abi: CallableStorageAbi | None,
 ) -> CallableStorageAbi | None:
-    """仅在 recursive ABI 描述 tuple storage 时返回该节点。"""
+    """Return this node only when the recursive ABI describes tuple storage."""
 
     if storage_abi is None or storage_abi.kind != "tuple":
         return None
@@ -56,7 +56,7 @@ def tuple_callable_storage_abi(
 
 
 def required_lhs(instruction: MirInstr) -> MirOperand:
-    """返回 terminator 必需的左操作数。"""
+    """Return the required left operand of the terminator."""
 
     if instruction.lhs is None:
         raise TypeError(f"{instruction.opcode.name} requires a left operand")
@@ -64,7 +64,7 @@ def required_lhs(instruction: MirInstr) -> MirOperand:
 
 
 def branch_target_label(instruction: MirInstr) -> str:
-    """返回 BR terminator 的目标 block label。"""
+    """Return the target block label of a BR terminator."""
 
     if instruction.lhs is None:
         return "entry"
@@ -75,7 +75,7 @@ def branch_target_label(instruction: MirInstr) -> str:
 
 
 def conditional_branch_labels(instruction: MirInstr) -> tuple[str, str]:
-    """返回 BR_COND terminator 的 true/false block labels。"""
+    """Return the true/false block labels of a BR_COND terminator."""
 
     if instruction.rhs is None:
         return "entry", "entry"
@@ -91,7 +91,7 @@ def conditional_branch_labels(instruction: MirInstr) -> tuple[str, str]:
 
 
 def noreturn_callee_name(instruction: MirInstr) -> str | None:
-    """返回 CALL_NORETURN terminator 的可选 symbol 名。"""
+    """Return the optional symbol name of a CALL_NORETURN terminator."""
 
     if instruction.lhs is None:
         return None
@@ -100,7 +100,7 @@ def noreturn_callee_name(instruction: MirInstr) -> str | None:
 
 
 def noreturn_argument_values(instruction: MirInstr) -> list[object]:
-    """返回 CALL_NORETURN terminator 已验证的实参数组。"""
+    """Return the validated argument list of a CALL_NORETURN terminator."""
 
     if instruction.rhs is None:
         return []

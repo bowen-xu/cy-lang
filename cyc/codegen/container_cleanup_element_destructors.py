@@ -1,4 +1,4 @@
-"""生成 list element 与 dict value 的 destructor loop。"""
+"""Generate destructor loops for list elements and dict values."""
 
 from __future__ import annotations
 
@@ -32,7 +32,7 @@ __all__: list[str] = ["ContainerCleanupElementDestructorsMixin"]
 
 
 class ContainerCleanupElementDestructorsMixin:
-    """生成 list element 与 dict value 的逆序 destructor loop。"""
+    """Generate reverse-order destructor loops for list elements and dict values."""
 
     def _emit_list_element_dtors(
         self: ContainerCleanupHost,
@@ -62,7 +62,7 @@ class ContainerCleanupElementDestructorsMixin:
         | None = None,
         callable_storage_abi: CallableStorageAbi | None = None,
     ) -> None:
-        """析构 list runtime storage 当前拥有的全部元素。"""
+        """Destroy all elements currently owned by list runtime storage."""
 
         if not isinstance(list_type, HirListType):
             return
@@ -144,7 +144,7 @@ class ContainerCleanupElementDestructorsMixin:
         value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
         callable_storage_abi: CallableStorageAbi | None = None,
     ) -> None:
-        """析构 dict runtime storage 当前拥有的全部 value。"""
+        """Destroy all values currently owned by dict runtime storage."""
 
         if not isinstance(dict_type, HirDictType):
             return
@@ -204,9 +204,9 @@ class ContainerCleanupElementDestructorsMixin:
         check_initialized: Callable[[ContainerIRValueLike], ContainerIRValueLike]
         | None = None,
     ) -> None:
-        """生成按逆序索引逐项调用 destructor 的控制流。
+        """Generate control flow to invoke the destructor per element in reverse index order.
 
-        所有元素析构均在自身出口处理异常，循环直接顺序调用每个元素的 destructor。
+        All element destructors handle exceptions at their own exits, so the loop invokes each element's destructor directly in order.
         """
 
         _ = (release_storage, active_dtor, may_unwind)
@@ -244,7 +244,7 @@ class ContainerCleanupElementDestructorsMixin:
         self._position_at_end(done_block)
 
     def _release_list_storage(self: ContainerCleanupHost, list_ptr: object) -> None:
-        """释放 list runtime storage；元素所有权已由调用方处理。"""
+        """Free list runtime storage; element ownership is already handled by the caller."""
 
         free = self._get_global("cy_list_free")
         _ = self._call(
@@ -258,7 +258,7 @@ class ContainerCleanupElementDestructorsMixin:
         *,
         active: bool,
     ) -> None:
-        """释放 dict/set storage，并由 runtime 析构持有的 key/元素。"""
+        """Free dict/set storage and let the runtime destroy held keys/elements."""
 
         _ = active
         raw_ptr = self._coerce_value_to_type(container_ptr, self._ptr_to(self._int8))
@@ -269,9 +269,9 @@ class ContainerCleanupElementDestructorsMixin:
         self: ContainerCleanupHost,
         hir_type: HirType,
     ) -> ContainerIRFunctionLike | None:
-        """返回当前或外部 module class value 的 destructor。"""
+        """Return the destructor for a current or external module class value."""
 
-        # 引用和 vref 只借用目标；类型名称解包不能转化为析构所有权。
+        # References and vref only borrow targets; unwrapping type names must not grant destruction ownership.
         if isinstance(hir_type, (HirRefType, HirCrefType, HirUrefType, HirVrefType)):
             return None
         class_name = self._type_name(hir_type)
@@ -291,7 +291,7 @@ class ContainerCleanupElementDestructorsMixin:
         if class_has_unhandled_custom_assign(
             self, HirUnresolvedType(name=class_name), set()
         ):
-            # 仅对含多参数等无法自动调用的自定义 __assign__ 保留跳过字段清理的安全边界。
+            # Keep the skip-field-cleanup safety boundary only for custom __assign__ methods that cannot be auto-invoked (e.g., multi-parameter).
             return own_destructor
         if all(
             typ is None
@@ -303,7 +303,7 @@ class ContainerCleanupElementDestructorsMixin:
         ):
             return own_destructor
 
-        # 先缓存函数壳，使 list[同一 class] 等递归字段引用同一个 wrapper。
+        # Cache the function stub first so recursive fields such as list[same class] reference the same wrapper.
         name = (
             f"__cy_class_dtor_{abi_identity_hash(class_name):016x}"
             + self._cleanup_variant_suffix()
@@ -332,7 +332,7 @@ class ContainerCleanupElementDestructorsMixin:
                 arg = self._coerce_value_to_type(
                     pointer, self._function_arg_types(own_destructor)[0]
                 )
-                # 用户 __del__ 自身没有续清理逻辑，普通与活动模式共用同一函数。
+                # User __del__ has no continuation cleanup logic, so normal and active modes share the same function.
                 actions.append((own_destructor, own_destructor, arg))
             fields = list(zip(field_names, field_types, strict=True))
             for index in range(len(fields) - 1, -1, -1):
@@ -392,7 +392,7 @@ class ContainerCleanupElementDestructorsMixin:
         self: ContainerCleanupHost,
         hir_type: HirType,
     ) -> ContainerIRFunctionLike | None:
-        """返回按逐字段初始化位图清理局部 class 实例的 destructor wrapper。"""
+        """Return a destructor wrapper that cleans up a local class instance using a per-field initialization bitmap."""
 
         if isinstance(hir_type, (HirRefType, HirCrefType, HirUrefType, HirVrefType)):
             return None
@@ -539,7 +539,7 @@ class ContainerCleanupElementDestructorsMixin:
         class_name: str,
         hir_type: HirType,
     ) -> ContainerIRFunctionLike | None:
-        """声明并返回外部 module class value 的 destructor function。"""
+        """Declare and return the destructor function for an external module class value."""
 
         origin = self._external_dependency_value_type_origins.get(class_name)
         if not origin:

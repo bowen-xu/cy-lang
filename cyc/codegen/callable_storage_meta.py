@@ -1,4 +1,4 @@
-"""在 codegen 边界绑定递归 callable storage ABI metadata。"""
+"""Bind recursive callable storage ABI metadata at the codegen boundary."""
 
 from __future__ import annotations
 
@@ -65,7 +65,7 @@ _ValueT = TypeVar("_ValueT")
 
 @dataclass(frozen=True, slots=True)
 class _TupleProjection:
-    """保存一组固定深度 tuple callable ABI 投影。"""
+    """Store a fixed-depth set of tuple callable ABI projections."""
 
     callable_abis: tuple[str | None, ...] | None
     list_elem_callable_abis: tuple[str | None, ...] | None
@@ -75,7 +75,7 @@ class _TupleProjection:
 
 
 def _at(values: tuple[_ValueT, ...] | None, index: int) -> _ValueT | None:
-    """返回 tuple 中存在的指定元素。"""
+    """Return the specified element present in the tuple."""
 
     return values[index] if values is not None and index < len(values) else None
 
@@ -84,13 +84,13 @@ def _storage_abi(
     metadata: _CallableStorageMetadata,
     key: str = "callable_storage_abi",
 ) -> CallableStorageAbi | None:
-    """读取已经由 MIR lowering 验证的 recursive callable ABI。"""
+    """Read the recursive callable ABI already validated by MIR lowering."""
 
     return cast(CallableStorageAbi | None, metadata.get(key))
 
 
 def _text(metadata: _CallableStorageMetadata, key: str) -> str | None:
-    """读取一个可选 legacy callable ABI 标签。"""
+    """Read an optional legacy callable ABI tag."""
 
     return cast(str | None, metadata.get(key))
 
@@ -99,7 +99,7 @@ def _string_tuple(
     metadata: _CallableStorageMetadata,
     key: str,
 ) -> tuple[str | None, ...] | None:
-    """读取一层 tuple callable ABI 投影。"""
+    """Read one-level tuple callable ABI projections."""
 
     return cast(tuple[str | None, ...] | None, metadata.get(key))
 
@@ -108,13 +108,13 @@ def _nested_string_tuple(
     metadata: _CallableStorageMetadata,
     key: str,
 ) -> _NestedCallableAbis | None:
-    """读取两层 tuple callable ABI 投影。"""
+    """Read two-level tuple callable ABI projections."""
 
     return cast(_NestedCallableAbis | None, metadata.get(key))
 
 
 def _hir_type(metadata: _CallableStorageMetadata, key: str) -> HirType | None:
-    """读取一个已经由 MIR payload 验证的 HIR type。"""
+    """Read an HIR type already validated by the MIR payload."""
 
     return cast(HirType | None, metadata.get(key))
 
@@ -123,7 +123,7 @@ def _read_tuple_projection(
     metadata: _CallableStorageMetadata,
     source_root: str,
 ) -> _TupleProjection:
-    """从 MIR metadata 读取一组 tuple 投影。"""
+    """Read a set of tuple projections from MIR metadata."""
 
     return _TupleProjection(
         callable_abis=_string_tuple(metadata, f"{source_root}_callable_abis"),
@@ -156,7 +156,7 @@ def tuple_child_callable_storage_metadata(
     elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
     elem_ref_inner_callable_abis: tuple[str | None, ...] | None = None,
 ) -> _CallableStorageMetadata:
-    """返回一个 tuple child 的 cleanup/copy callable metadata。"""
+    """Return cleanup/copy callable metadata for a tuple child."""
 
     return {
         "callable_storage_abi": (
@@ -177,7 +177,7 @@ def _bind_list_element_tuple_projection(
     metadata: _CallableStorageMetadata,
     source_root: str,
 ) -> None:
-    """绑定 list element 中的 tuple 投影。"""
+    """Bind tuple projections in a list element."""
 
     projection = _read_tuple_projection(metadata, source_root)
     var.list_elem_tuple_elem_callable_abis = projection.callable_abis
@@ -197,7 +197,7 @@ def _bind_list_element_dict_value_tuple_projection(
     metadata: _CallableStorageMetadata,
     source_root: str,
 ) -> None:
-    """绑定 list element 内 dict value 的 tuple 投影。"""
+    """Bind tuple projections for a dict value inside a list element."""
 
     projection = _read_tuple_projection(metadata, source_root)
     var.list_elem_dict_value_tuple_elem_callable_abis = projection.callable_abis
@@ -217,7 +217,7 @@ def _bind_set_element_tuple_projection(
     metadata: _CallableStorageMetadata,
     source_root: str,
 ) -> None:
-    """绑定 set element 中的 tuple 投影。"""
+    """Bind tuple projections in a set element."""
 
     projection = _read_tuple_projection(metadata, source_root)
     var.set_elem_tuple_elem_callable_abis = projection.callable_abis
@@ -235,7 +235,7 @@ def _bind_set_element_dict_value_tuple_projection(
     metadata: _CallableStorageMetadata,
     source_root: str,
 ) -> None:
-    """绑定 set element 内 dict value 的 tuple 投影。"""
+    """Bind tuple projections for a dict value inside a set element."""
 
     projection = _read_tuple_projection(metadata, source_root)
     var.set_elem_dict_value_tuple_elem_callable_abis = projection.callable_abis
@@ -255,7 +255,7 @@ def _bind_dict_value_tuple_projection(
     metadata: _CallableStorageMetadata,
     source_root: str,
 ) -> None:
-    """绑定 dict value 中的 tuple 投影。"""
+    """Bind tuple projections in a dict value."""
 
     projection = _read_tuple_projection(metadata, source_root)
     var.dict_value_tuple_elem_callable_abis = projection.callable_abis
@@ -275,7 +275,7 @@ def _bind_tuple_value_projection(
     metadata: _CallableStorageMetadata,
     source_root: str,
 ) -> None:
-    """绑定当前 value 自身的 tuple 投影。"""
+    """Bind tuple projections on the current value itself."""
 
     projection = _read_tuple_projection(metadata, source_root)
     var.tuple_elem_callable_abis = projection.callable_abis
@@ -289,7 +289,7 @@ def bind_list_metadata_from_meta(
     var: MirVar,
     metadata: _CallableStorageMetadata,
 ) -> None:
-    """把 list-level callable metadata 绑定到 MIR variable。"""
+    """Bind list-level callable metadata to a MIR variable."""
 
     projected = with_projected_callable_storage_fields(metadata)
     var.callable_storage_abi = _storage_abi(projected)
@@ -318,7 +318,7 @@ def bind_list_element_metadata_from_meta(
     var: MirVar,
     metadata: _CallableStorageMetadata,
 ) -> None:
-    """把 list element callable metadata 绑定到 MIR variable。"""
+    """Bind list element callable metadata to a MIR variable."""
 
     projected = with_projected_callable_storage_fields(metadata)
     var.callable_storage_abi = list_element_callable_storage_abi(projected)
@@ -355,7 +355,7 @@ def bind_dict_value_metadata_from_meta(
     var: MirVar,
     metadata: _CallableStorageMetadata,
 ) -> None:
-    """把 dict value callable metadata 绑定到 MIR variable。"""
+    """Bind dict value callable metadata to a MIR variable."""
 
     projected = with_projected_callable_storage_fields(metadata)
     var.callable_storage_abi = dict_value_callable_storage_abi(projected)
@@ -386,7 +386,7 @@ def bind_dict_metadata_from_meta(
     var: MirVar,
     metadata: _CallableStorageMetadata,
 ) -> None:
-    """把 dict-level callable metadata 绑定到 MIR variable。"""
+    """Bind dict-level callable metadata to a MIR variable."""
 
     projected = with_projected_callable_storage_fields(metadata)
     var.callable_storage_abi = _storage_abi(projected)
@@ -402,7 +402,7 @@ def bind_tuple_metadata_from_meta(
     var: MirVar,
     metadata: _CallableStorageMetadata,
 ) -> None:
-    """把 tuple-level callable metadata 绑定到 MIR variable。"""
+    """Bind tuple-level callable metadata to a MIR variable."""
 
     projected = with_projected_callable_storage_fields(metadata)
     var.callable_storage_abi = _storage_abi(projected)
@@ -414,7 +414,7 @@ def bind_storage_value_metadata_from_meta(
     value_type: HirType,
     metadata: _CallableStorageMetadata,
 ) -> None:
-    """按 HIR storage 类型绑定对应 callable metadata。"""
+    """Bind the corresponding callable metadata by HIR storage type."""
 
     projected = with_projected_callable_storage_fields(metadata)
     if isinstance(value_type, HirFuncType):
@@ -444,7 +444,7 @@ def bind_set_metadata_from_meta(
     var: MirVar,
     metadata: _CallableStorageMetadata,
 ) -> None:
-    """把 set-level callable metadata 绑定到 MIR variable。"""
+    """Bind set-level callable metadata to a MIR variable."""
 
     projected = with_projected_callable_storage_fields(metadata)
     var.callable_storage_abi = _storage_abi(projected)
@@ -474,7 +474,7 @@ def bind_set_element_metadata_from_meta(
     metadata: _CallableStorageMetadata,
     element_storage_abi: CallableStorageAbi | None = None,
 ) -> None:
-    """把 set element callable metadata 绑定到 MIR variable。"""
+    """Bind set element callable metadata to a MIR variable."""
 
     if element_storage_abi is not None and _storage_abi(metadata) is None:
         metadata = {
@@ -516,7 +516,7 @@ def _bind_list_value_metadata(
     source_prefix: str,
     metadata: _CallableStorageMetadata,
 ) -> None:
-    """绑定作为当前 value 的 list 所携带的 legacy callable metadata。"""
+    """Bind legacy callable metadata carried by the list as the current value."""
 
     if not isinstance(value_type, HirListType):
         return
@@ -547,7 +547,7 @@ def _bind_ref_inner_callable_metadata(
     ref_inner_callable_abi: str | None,
     callable_storage_abi: CallableStorageAbi | None,
 ) -> None:
-    """绑定 ref[callable] 的 clean ABI 标记。"""
+    """Bind the clean ABI flag for ref[callable]."""
 
     if not isinstance(value_type, (HirRefType, HirCrefType)) or not isinstance(
         value_type.inner,

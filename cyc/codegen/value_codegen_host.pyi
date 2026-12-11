@@ -1,4 +1,4 @@
-"""声明 value codegen fragment 使用的宿主能力。"""
+"""Declare host capabilities used by value codegen fragments."""
 
 from collections.abc import Iterable, Sequence
 from typing import Protocol, TypeGuard

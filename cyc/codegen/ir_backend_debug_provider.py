@@ -1,4 +1,4 @@
-"""声明 LLVM IR backend 可选支持的 DWARF 调试信息构造协议。"""
+"""Declare optional DWARF debug info construction protocol supported by LLVM IR backends."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ __all__: list[str] = ["IRBackendDebugInfoProvider"]
 
 @runtime_checkable
 class IRBackendDebugInfoProvider(Protocol):
-    """声明封装 ``llvm::DIBuilder`` 的窄 opaque DWARF 元数据能力。"""
+    """Declare narrow opaque DWARF metadata capability wrapping ``llvm::DIBuilder``."""
 
     def debug_builder_create(
         self,
@@ -21,17 +21,17 @@ class IRBackendDebugInfoProvider(Protocol):
         *,
         is_optimized: bool = False,
     ) -> object:
-        """为目标 module 创建 DWARF 调试构造器与根编译单元。"""
+        """Create a DWARF debug builder and root compile unit for the target module."""
 
         ...
 
     def debug_builder_finalize(self, debug_builder: object) -> None:
-        """在序列化或编译 module 前封口 DIBuilder 元数据图。"""
+        """Finalize the DIBuilder metadata graph before serializing or compiling the module."""
 
         ...
 
     def debug_default_file(self, debug_builder: object) -> object:
-        """返回编译单元默认源文件对应的 ``DIFile`` scope。"""
+        """Return the ``DIFile`` scope corresponding to the compile unit's default source file."""
 
         ...
 
@@ -41,7 +41,7 @@ class IRBackendDebugInfoProvider(Protocol):
         filename: str,
         directory: str,
     ) -> object:
-        """为指定源文件路径创建 ``DIFile`` scope。"""
+        """Create a ``DIFile`` scope for the specified source file path."""
 
         ...
 
@@ -52,7 +52,7 @@ class IRBackendDebugInfoProvider(Protocol):
         size_in_bits: int,
         dwarf_encoding: int,
     ) -> object:
-        """创建基础标量 ``DIBasicType``。"""
+        """Create a basic scalar ``DIBasicType``."""
 
         ...
 
@@ -62,7 +62,7 @@ class IRBackendDebugInfoProvider(Protocol):
         pointee_type: object | None,
         name: str = "",
     ) -> object:
-        """创建指针 ``DIDerivedType``；pointee 为空时表示 ``void*``。"""
+        """Create a pointer ``DIDerivedType``; represents ``void*`` when pointee is None."""
 
         ...
 
@@ -73,7 +73,7 @@ class IRBackendDebugInfoProvider(Protocol):
         element_count: int,
         ir_array_type: object,
     ) -> object:
-        """按照 LLVM DataLayout 创建定长数组 ``DICompositeType``。"""
+        """Create a fixed-length array ``DICompositeType`` according to LLVM DataLayout."""
 
         ...
 
@@ -87,7 +87,7 @@ class IRBackendDebugInfoProvider(Protocol):
         member_names: Sequence[str],
         member_types: Sequence[object],
     ) -> object:
-        """按照 LLVM StructLayout 精确偏移创建结构体 ``DICompositeType``。"""
+        """Create a struct ``DICompositeType`` with exact offsets according to LLVM StructLayout."""
 
         ...
 
@@ -106,7 +106,7 @@ class IRBackendDebugInfoProvider(Protocol):
         is_local_to_unit: bool = False,
         is_optimized: bool = False,
     ) -> object:
-        """创建并挂载函数 ``DISubprogram``，返回其局部词法 scope。"""
+        """Create and attach a function ``DISubprogram``, returning its local lexical scope."""
 
         ...
 
@@ -117,12 +117,12 @@ class IRBackendDebugInfoProvider(Protocol):
         line: int,
         column: int,
     ) -> None:
-        """设置 IRBuilder 当前指令源码位置；``line=0`` 表示编译器合成指令。"""
+        """Set the current IRBuilder instruction source location; ``line=0`` indicates a compiler-synthesized instruction."""
 
         ...
 
     def builder_clear_debug_location(self, builder: object) -> None:
-        """清空 IRBuilder 当前挂载的调试位置。"""
+        """Clear the debug location currently attached to IRBuilder."""
 
         ...
 
@@ -139,6 +139,6 @@ class IRBackendDebugInfoProvider(Protocol):
         *,
         arg_index_1based: int = 0,
     ) -> None:
-        """在指定基本块末尾为局部或参数栈槽插入 DWARF 变量位置声明。"""
+        """Insert a DWARF variable location declaration for a local or parameter stack slot at the end of the specified basic block."""
 
         ...

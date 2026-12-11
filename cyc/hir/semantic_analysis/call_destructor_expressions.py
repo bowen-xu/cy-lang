@@ -1,4 +1,4 @@
-"""析构函数表达式的受限异常边界扫描。"""
+"""Restricted exception boundary scan for destructor expressions."""
 
 from __future__ import annotations
 
@@ -42,7 +42,7 @@ __all__: list[str] = ["CallDestructorExpressionMixin"]
 
 
 class CallDestructorExpressionMixin(CallExpressionInferenceMixinBase):
-    """递归扫描析构函数表达式中的受限异常边界。"""
+    """Recursively scan destructor expressions for restricted exception boundaries."""
 
     @override
     def _destructor_expr_uses_restricted_exception_boundary(

@@ -1,4 +1,4 @@
-"""tuple literal 的 MIR lowering 与 callable metadata 传播。"""
+"""MIR lowering and callable metadata propagation for tuple literals."""
 
 from __future__ import annotations
 
@@ -25,14 +25,14 @@ __all__: list[str] = ["ConstructorTupleLiteralMixin"]
 
 
 class ConstructorTupleLiteralMixin(_ConstructorExpressionHostBase, ABC):
-    """降低 tuple literal 并按元素位置传播递归 callable metadata。"""
+    """Lower tuple literals and propagate recursive callable metadata by element position."""
 
     @override
     def _lower_tuple_literal(
         self: ConstructorExpressionHost,
         expr: HirTupleLiteral,
     ) -> tuple[MirVar, HirType | None]:
-        """降低 tuple literal，并按元素位置传播递归 callable metadata。"""
+        """Lower a tuple literal and propagate recursive callable metadata by element position."""
 
         mir_function = self._current_func
         tuple_type = self._canonical_type(expr.resolved_type)
@@ -52,7 +52,7 @@ class ConstructorTupleLiteralMixin(_ConstructorExpressionHostBase, ABC):
             force_legacy_callable,
         )
 
-        # 2. tuple 本体是 address value；需要析构的元素由该临时值承担所有权。
+        # 2. The tuple itself is an address value; this temporary assumes ownership of elements requiring destruction.
         tuple_var = mir_function.new_var("tuple")
         tuple_var.type = expr.resolved_type
         tuple_var.callable_storage_abi = tuple_storage_abi
@@ -82,8 +82,8 @@ class ConstructorTupleLiteralMixin(_ConstructorExpressionHostBase, ABC):
         tuple_type: HirType | None,
         force_legacy_callable: bool,
     ) -> tuple[CallableStorageAbi | None, CallableStorageMetadata]:
-        """投影 tuple literal 的 callable ABI，并按实际元素能力收窄。"""
-        # 1. 从静态 tuple type 投影各层 callable ABI，再用 literal 实际形态收窄。
+        """Project the callable ABI of a tuple literal and narrow it by actual element capabilities."""
+        # 1. Project each layer of callable ABI from the static tuple type, then narrow with the actual literal shape.
         tuple_element_callable_abis = (
             self._tuple_literal_callable_abis(expr, tuple_type)
             if isinstance(tuple_type, HirTupleType) and not force_legacy_callable
@@ -181,7 +181,7 @@ class ConstructorTupleLiteralMixin(_ConstructorExpressionHostBase, ABC):
         tuple_storage_abi: CallableStorageAbi | None,
         tuple_metadata: CallableStorageMetadata,
     ) -> None:
-        """在稳定的 tuple field 中 lowering 并写入每个 literal 元素。"""
+        """Lower and write each literal element into a stable tuple field."""
         tuple_element_callable_abis = tuple_metadata.get("tuple_elem_callable_abis")
         tuple_element_list_element_callable_abis = tuple_metadata.get(
             "tuple_elem_list_elem_callable_abis"

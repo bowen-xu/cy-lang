@@ -1,4 +1,4 @@
-"""生成 vref witness vtable、descriptor 与 runtime lookup indexes。"""
+"""Emit vref witness vtables, descriptors, and runtime lookup indexes."""
 
 from __future__ import annotations
 
@@ -26,14 +26,14 @@ __all__: list[str] = ["VrefTableCodegenVrefWitnessMixin"]
 
 
 class VrefTableCodegenVrefWitnessMixin:
-    """生成 vref witness vtable、descriptor 与 lookup globals。"""
+    """Emit vref witness vtables, descriptors, and lookup globals."""
 
     def _vtable_pointer(
         self: VrefTableCodegenHost,
         target_name: str,
         actual_name: str,
     ) -> VrefTableIRValueLike:
-        """返回或生成 concrete type 到 interface 的 vtable global。"""
+        """Return or emit the vtable global from a concrete type to an interface."""
 
         target = self._hir_class_map.get(target_name)
         if (
@@ -52,8 +52,8 @@ class VrefTableCodegenVrefWitnessMixin:
             self._set_linkage(existing, "internal")
             self._set_global_constant(existing, True)
         elif self._is_global_variable_value(self._find_global(descriptor_name)):
-            # Descriptor 只会在 vtable initializer 完成后生成；用 provider 的
-            # symbol table 判定，避免依赖 backend handle 的动态 Python 字段。
+            # Descriptors are emitted only after the vtable initializer completes; check via the provider's
+            # symbol table to avoid relying on dynamic Python attributes on the backend handle.
             return existing
 
         entries = [self._null(self._vfn_ptr_type) for _ in methods]
@@ -126,7 +126,7 @@ class VrefTableCodegenVrefWitnessMixin:
         slots_ptr: VrefTableIRValueLike,
         clean_slots_ptr: VrefTableIRValueLike,
     ) -> VrefTableIRValueLike:
-        """生成供 runtime 持有的稳定 vtable handle。"""
+        """Emit a stable vtable handle held by the runtime."""
 
         handle_name = vtable_handle_symbol(
             module_name=self._module_name or "module",
@@ -163,7 +163,7 @@ class VrefTableCodegenVrefWitnessMixin:
         clean_slots_ptr: VrefTableIRValueLike,
         vtable_handle: VrefTableIRValueLike,
     ) -> VrefTableIRValueLike:
-        """生成带 ABI version 与 identity hash 的 witness descriptor。"""
+        """Emit a witness descriptor with ABI version and identity hash."""
 
         descriptor_name = vtable_descriptor_symbol(vtable_name)
         existing = self._find_global(descriptor_name)
@@ -196,7 +196,7 @@ class VrefTableCodegenVrefWitnessMixin:
         return descriptor
 
     def _emit_vref_witness_descriptor_index(self: VrefTableCodegenHost) -> None:
-        """生成当前 module 的 vref witness descriptor indexes。"""
+        """Emit vref witness descriptor indexes for the current module."""
 
         module_name = self._module_name or "module"
         descriptors = [
@@ -222,7 +222,7 @@ class VrefTableCodegenVrefWitnessMixin:
         )
 
     def _emit_vref_witness_lookup_index(self: VrefTableCodegenHost) -> None:
-        """生成 runtime 按 interface/type id 查询 vtable 的索引。"""
+        """Emit the index for runtime vtable lookup by interface/type id."""
 
         entries: list[VrefTableIRValueLike] = []
         for target_key_hash, actual_type_id in sorted(
@@ -276,7 +276,7 @@ class VrefTableCodegenVrefWitnessMixin:
     def _ensure_vref_witness_lookup_globals(
         self: VrefTableCodegenHost,
     ) -> tuple[VrefTableIRValueLike, VrefTableIRValueLike]:
-        """返回或创建 runtime vref witness lookup pointer/count globals。"""
+        """Return or create runtime vref witness lookup pointer/count globals."""
 
         pointer_type = self._ptr_to(self._vref_witness_lookup_entry_type)
         pointer_global = self._find_global(VREF_WITNESS_LOOKUP_INDEX_SYMBOL)

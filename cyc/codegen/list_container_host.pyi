@@ -1,4 +1,4 @@
-"""声明 list container fragments 消费的静态宿主能力。"""
+"""Declare static host capabilities consumed by list container fragments."""
 
 from collections.abc import Iterable
 from typing import ClassVar, Protocol
@@ -27,7 +27,7 @@ from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 __all__: list[str] = ["ListContainerHost"]
 
 class ListContainerHost(Protocol):
-    """声明 fragments 从 composite codegen 消费的 provider 与 lifecycle 能力。"""
+    """Declare provider and lifecycle capabilities consumed by fragments from composite codegen."""
 
     _LIST_CONTAINER_OPS: ClassVar[set[Opcode]]
     _int1: object

@@ -28,23 +28,26 @@ __all__ = [
 def new_name_resolver(
     *, diagnostic_sink: DiagnosticSink | None = None
 ) -> NameResolver:
-    """构造完整的名称解析 root。
+    """Construct the complete name-resolution root.
 
-    ``NameResolver`` 由多个语义 feature fragment 组合而成；各 fragment
-    通过 Protocol/ABC 暴露静态 contract，因此类型检查器无法从单个类声明
-    推断运行时组合已经补齐全部抽象方法。该工厂是唯一的 root 构造边界。
+    ``NameResolver`` is composed of multiple semantic feature fragments; each
+    fragment exposes a static contract via Protocol/ABC, so the type checker
+    cannot infer from a single class declaration that runtime composition
+    supplies all abstract methods. This factory is the sole root construction
+    boundary.
     """
 
-    return NameResolver(diagnostic_sink=diagnostic_sink)  # pyright: ignore[reportAbstractUsage] fragment root 提供完整实现
+    return NameResolver(diagnostic_sink=diagnostic_sink)  # pyright: ignore[reportAbstractUsage] fragment root provides full implementation
 
 
 def new_type_inferrer(
     *, diagnostic_sink: DiagnosticSink | None = None
 ) -> TypeInferrer:
-    """构造完整的类型推断 root。
+    """Construct the complete type-inference root.
 
-    类型推断 root 由显式 analyzer/session 协作者组合；调用方通过该工厂保持
-    稳定构造入口，不直接了解内部装配顺序。
+    The type-inference root is composed of explicit analyzer/session
+    collaborators; callers use this factory as a stable construction entry
+    point without knowing the internal assembly order.
     """
 
     return TypeInferrer(diagnostic_sink=diagnostic_sink)

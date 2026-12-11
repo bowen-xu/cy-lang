@@ -1,4 +1,4 @@
-"""求解 catch payload field 的递归 type-guard 闭包。"""
+"""Solve the recursive type-guard closure for catch payload fields."""
 
 from __future__ import annotations
 
@@ -34,7 +34,7 @@ __all__: list[str] = ["ExceptionPayloadGuardAnalyzer"]
 
 @dataclass(slots=True)
 class ExceptionPayloadGuardAnalyzer:
-    """封装跨调用、分支与 match 的 payload guard 递归分析。"""
+    """Encapsulate recursive payload guard analysis across calls, branches, and match statements."""
 
     host: ExceptionAnalysisHost
     queries: ExceptionRecordBaseQueries
@@ -43,7 +43,7 @@ class ExceptionPayloadGuardAnalyzer:
     calls: ExceptionPayloadGuardCallAnalyzer = field(init=False)
 
     def __post_init__(self) -> None:
-        """绑定跨函数 payload guard 协作者。"""
+        """Bind the interprocedural payload guard collaborator."""
 
         self.calls = ExceptionPayloadGuardCallAnalyzer(
             self.host,
@@ -62,7 +62,7 @@ class ExceptionPayloadGuardAnalyzer:
         container_names: set[str],
         guarded_classes: set[str],
     ) -> tuple[bool, bool, bool]:
-        """执行 exception payload guard 分析“statements_payload_field_uses_are_type_guarded”。"""
+        """Run the exception payload guard analysis "statements_payload_field_uses_are_type_guarded"."""
         has_payload = False
         for stmt in statements:
             ok, stmt_has_payload, stmt_terminates = (
@@ -86,7 +86,7 @@ class ExceptionPayloadGuardAnalyzer:
         container_names: set[str],
         guarded_classes: set[str],
     ) -> tuple[bool, bool, bool]:
-        """执行 exception payload guard 分析“stmt_payload_field_uses_are_type_guarded”。"""
+        """Run the exception payload guard analysis "stmt_payload_field_uses_are_type_guarded"."""
         if self.aliases.stmt_is_record_view_alias_binding(stmt, record_names):
             return (True, False, False)
         if self.aliases.stmt_is_record_view_container_alias_binding(
@@ -162,7 +162,7 @@ class ExceptionPayloadGuardAnalyzer:
         container_names: set[str],
         guarded_classes: set[str],
     ) -> tuple[bool, bool, bool]:
-        """执行 exception payload guard 分析“if_payload_field_uses_are_type_guarded”。"""
+        """Run the exception payload guard analysis "if_payload_field_uses_are_type_guarded"."""
         branch_results: list[tuple[bool, bool, bool]] = []
         then_guards = guarded_classes | self.expr_exception_record_type_guard_classes(
             stmt.cond, record_names, container_names=container_names
@@ -229,7 +229,7 @@ class ExceptionPayloadGuardAnalyzer:
         container_names: set[str],
         guarded_classes: set[str],
     ) -> tuple[bool, bool, bool]:
-        """执行 exception payload guard 分析“match_payload_field_uses_are_type_guarded”。"""
+        """Run the exception payload guard analysis "match_payload_field_uses_are_type_guarded"."""
         if (
             self.flow.expr_except_binding_use_kind(name, stmt.subject, aliases)
             is ExceptBindingUseKind.DYNAMIC_PAYLOAD
@@ -294,7 +294,7 @@ class ExceptionPayloadGuardAnalyzer:
         *,
         container_names: set[str] | None = None,
     ) -> set[str]:
-        """执行 exception payload guard 分析“expr_exception_record_type_guard_classes”。"""
+        """Run the exception payload guard analysis "expr_exception_record_type_guard_classes"."""
         if not isinstance(expr, HirExpression):
             return set()
         if isinstance(
@@ -328,7 +328,7 @@ class ExceptionPayloadGuardAnalyzer:
         record_names: set[str],
         container_names: set[str] | None = None,
     ) -> str | None:
-        """执行 exception payload guard 分析“type_expr_equality_record_guard_class”。"""
+        """Run the exception payload guard analysis "type_expr_equality_record_guard_class"."""
         if not (
             isinstance(lhs, HirTypeExpr)
             and self.flow.expr_is_exception_record_view_expr(
@@ -351,7 +351,7 @@ class ExceptionPayloadGuardAnalyzer:
         container_names: set[str] | None = None,
         visiting: set[tuple[int, str, tuple[str, ...]]] | None = None,
     ) -> bool:
-        """判断表达式中的 payload field 是否经过类型保护。"""
+        """Determine whether payload fields in an expression are type-guarded."""
 
         return self.calls.expr_payload_field_uses_match_type_guard(
             expr,
@@ -369,7 +369,7 @@ class ExceptionPayloadGuardAnalyzer:
         container_names: set[str] | None,
         visiting: set[tuple[int, str, tuple[str, ...]]],
     ) -> bool:
-        """判断调用边界上的 payload field 是否经过类型保护。"""
+        """Determine whether payload fields across a call boundary are type-guarded."""
 
         return self.calls.exception_record_call_payload_uses_match_type_guard(
             expr,
@@ -388,7 +388,7 @@ class ExceptionPayloadGuardAnalyzer:
         container_names: set[str] | None,
         visiting: set[tuple[int, str, tuple[str, ...]]],
     ) -> bool:
-        """判断单个解析目标的 payload field 是否经过类型保护。"""
+        """Determine whether payload fields of a single resolved target are type-guarded."""
 
         return self.calls.exception_record_call_target_payload_uses_match_type_guard(
             expr,
@@ -406,7 +406,7 @@ class ExceptionPayloadGuardAnalyzer:
         guarded_classes: set[str],
         visiting: set[tuple[int, str, tuple[str, ...]]],
     ) -> bool:
-        """判断函数参数的 payload field 是否经过类型保护。"""
+        """Determine whether payload fields of a function parameter are type-guarded."""
 
         return self.calls.exception_record_param_payload_uses_match_type_guard(
             func,

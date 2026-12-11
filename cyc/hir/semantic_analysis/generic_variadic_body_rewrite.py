@@ -1,4 +1,4 @@
-"""泛型调用推断的 variadic 函数体重写职责。"""
+"""Variadic function-body rewriting responsibility for generic call inference."""
 
 from __future__ import annotations
 
@@ -54,7 +54,7 @@ _TransformNodeT = TypeVar("_TransformNodeT", HirExpression, HirStatement)
 
 
 class VariadicBodyRewriteMixin(GenericCallInferenceMixinBase):
-    """封装 variadic 函数体的名称替换、展开与局部重绑定规则。"""
+    """Encapsulate name substitution, expansion, and local rebinding rules for variadic function bodies."""
 
     @override
     def _substitute_vararg_names(
@@ -397,7 +397,7 @@ class VariadicBodyRewriteMixin(GenericCallInferenceMixinBase):
         self,
         node: _TransformNodeT,
     ) -> _TransformNodeT:
-        """复制变参模板，并保持名称绑定和作用域对象的身份。"""
+        """Clone a variadic template while preserving name bindings and scope object identities."""
         memo: dict[int, object] = {}
         for item in walk_hir([node]):
             if isinstance(item, HirNameRef) and item.resolved_def is not None:

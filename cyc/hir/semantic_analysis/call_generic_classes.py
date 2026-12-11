@@ -1,4 +1,4 @@
-"""泛型类调用、实例化与类型替换。"""
+"""Generic class calls, instantiation, and type substitution."""
 
 from __future__ import annotations
 
@@ -36,7 +36,7 @@ __all__: list[str] = ["CallGenericClassResolutionMixin"]
 
 
 class CallGenericClassResolutionMixin(CallExpressionInferenceMixinBase):
-    """实例化泛型类并替换其 HIR 类型。"""
+    """Instantiate a generic class and substitute its HIR types."""
 
     def _infer_generic_class_cons_expr(self, expr: HirGenericClassConsExpr) -> None:
         target = expr.resolved_def
@@ -276,7 +276,7 @@ class CallGenericClassResolutionMixin(CallExpressionInferenceMixinBase):
         )
         for member in cls.members:
             if isinstance(member, HirFunction):
-                # 不同泛型实例使用各自的类名编码方法符号。
+                # Different generic instances encode method symbols using their own class names.
                 if member.symbol_identity.owner_name == template.name:
                     member.symbol_identity.owner_name = cls.name
                 source_name = member.source_name or member.name

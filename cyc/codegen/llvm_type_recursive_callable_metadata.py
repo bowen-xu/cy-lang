@@ -1,4 +1,4 @@
-"""推导 nested container 中 clean callable 的固定深度兼容 metadata。"""
+"""Infer fixed-depth compatibility metadata for clean callables in nested containers."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ __all__: list[str] = ["LLVMTypeCodegenRecursiveCallableMetadataMixin"]
 
 
 class LLVMTypeCodegenRecursiveCallableMetadataMixin:
-    """推导 legacy metadata 字段仍需表达的 nested callable 位置。"""
+    """Derive nested callable positions that legacy metadata fields still need to represent."""
 
     def _dict_value_callable_abi_for_clean_signature(
         self: LLVMTypeCodegenHost,

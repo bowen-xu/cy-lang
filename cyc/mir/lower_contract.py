@@ -1,4 +1,4 @@
-"""MIR lower composition root 共享的强类型返回与 finally 契约。"""
+"""Strongly typed return and finally contracts shared across the MIR lowering composition root."""
 
 from __future__ import annotations
 
@@ -27,24 +27,24 @@ FinallyBody = Sequence[HirStatement]
 
 @dataclass(frozen=True, slots=True)
 class FinallyFrame:
-    """记录 active finally body。"""
+    """Record an active finally body."""
 
     body: FinallyBody
 
 
 @dataclass(frozen=True, slots=True)
 class ReturnCopyPayload:
-    """描述 callable、容器、array 或 tuple 返回复制 metadata。"""
+    """Describe return copy metadata for a callable, container, array, or tuple."""
 
     value_type: HirType
     callable_storage_abi: CallableStorageAbi | None
     callable_metadata: Mapping[str, object]
 
     def as_metadata(self) -> dict[str, object]:
-        """生成现有 MIR/codegen 边界消费的固定字段字典。
+        """Generate the fixed-field dictionary consumed by the existing MIR/codegen boundary.
 
         Returns:
-            包含返回类型、递归 callable ABI 与兼容投影字段的字典。
+            Dictionary containing the return type, recursive callable ABI, and compatibility projection fields.
         """
 
         return {
@@ -56,7 +56,7 @@ class ReturnCopyPayload:
 
 @dataclass(frozen=True, slots=True)
 class TupleReturnCallableMetadata:
-    """保存 tuple 返回值固定深度兼容字段的准确类型。"""
+    """Store exact types for fixed-depth compatibility fields of a tuple return value."""
 
     direct_elements: tuple[str | None, ...] | None
     list_elements: tuple[str | None, ...] | None
@@ -74,18 +74,18 @@ class TupleReturnCallableMetadata:
         value_tuple_elements: tuple[tuple[str | None, ...] | None, ...] | None,
         value_dict_values: tuple[str | None, ...] | None,
     ) -> TupleReturnCallableMetadata:
-        """合并 MIR value、function ABI 与递归 ABI 投影。
+        """Merge MIR value, function ABI, and recursive ABI projections.
 
         Args:
-            value_direct_elements: value 已携带的直接 callable ABI。
-            function_direct_elements: 函数签名声明的直接 callable ABI。
-            projected_fields: 递归 callable ABI 产生的兼容字段。
-            value_list_elements: value 已携带的 tuple-list ABI。
-            value_tuple_elements: value 已携带的 tuple-tuple ABI。
-            value_dict_values: value 已携带的 tuple-dict ABI。
+            value_direct_elements: Direct callable ABI already carried by the value.
+            function_direct_elements: Direct callable ABI declared by the function signature.
+            projected_fields: Compatibility fields produced by the recursive callable ABI.
+            value_list_elements: Tuple-list ABI already carried by the value.
+            value_tuple_elements: Tuple-tuple ABI already carried by the value.
+            value_dict_values: Tuple-dict ABI already carried by the value.
 
         Returns:
-            字段均已校验并完成优先级合并的 metadata。
+            Validated metadata merged according to precedence.
         """
 
         direct_elements = value_direct_elements or function_direct_elements
@@ -110,10 +110,10 @@ class TupleReturnCallableMetadata:
         )
 
     def as_metadata(self) -> dict[str, object]:
-        """生成 TUPLE_COPY 指令消费的固定字段字典。
+        """Build the fixed-field dictionary consumed by the TUPLE_COPY instruction.
 
         Returns:
-            四类 tuple callable ABI 兼容字段。
+            Four categories of tuple callable ABI compatibility fields.
         """
 
         return {
@@ -126,17 +126,17 @@ class TupleReturnCallableMetadata:
 
 @dataclass(frozen=True, slots=True)
 class VariantReturnCopyPayload:
-    """描述 variant 返回复制所需的类型与递归 callable metadata。"""
+    """Describe the type and recursive callable metadata required for variant return copying."""
 
     variant_type: HirType
     callable_storage_abi: CallableStorageAbi | None
     callable_metadata: Mapping[str, object]
 
     def as_metadata(self) -> dict[str, object]:
-        """生成 VARIANT_COPY 指令消费的固定字段字典。
+        """Build the fixed-field dictionary consumed by the VARIANT_COPY instruction.
 
         Returns:
-            包含 variant 类型、递归 callable ABI 与兼容投影字段的字典。
+            Dictionary containing the variant type, recursive callable ABI, and compatibility projection fields.
         """
 
         return {
@@ -147,16 +147,16 @@ class VariantReturnCopyPayload:
 
 
 def required_mir_function_return_type(function: MirFunction) -> HirType:
-    """返回函数已解析的 HIR 返回类型。
+    """Return the resolved HIR return type of the function.
 
     Args:
-        function: 当前正在 lowering 的 MIR 函数。
+        function: MIR function currently being lowered.
 
     Returns:
-        已完成 HIR 语义解析的返回类型。
+        Semantically resolved HIR return type.
 
     Raises:
-        TypeError: MIR 函数没有携带合法 HIR 返回类型。
+        TypeError: If the MIR function does not carry a valid HIR return type.
     """
 
     value = mir_function_return_type(function)
@@ -166,16 +166,16 @@ def required_mir_function_return_type(function: MirFunction) -> HirType:
 
 
 def mir_function_return_type(function: MirFunction) -> HirType | None:
-    """读取函数可为空的 HIR 返回类型。
+    """Read the optional HIR return type of the function.
 
     Args:
-        function: 当前正在 lowering 的 MIR 函数。
+        function: MIR function currently being lowered.
 
     Returns:
-        已解析 HIR 返回类型；尚未推导出显式返回值类型时返回 ``None``。
+        Resolved HIR return type, or ``None`` if no explicit return type has been inferred.
 
     Raises:
-        TypeError: 非空返回类型不是 HIR 类型。
+        TypeError: If a non-null return type is not an HIR type.
     """
 
     value = cast(object, function.return_type)
@@ -187,16 +187,16 @@ def mir_function_return_type(function: MirFunction) -> HirType | None:
 def mir_function_return_callable_storage_abi(
     function: MirFunction,
 ) -> CallableStorageAbi | None:
-    """读取并校验函数返回值的递归 callable storage ABI。
+    """Read and validate the recursive callable storage ABI for the function return value.
 
     Args:
-        function: 携带返回 ABI metadata 的 MIR 函数。
+        function: MIR function carrying return ABI metadata.
 
     Returns:
-        递归 callable storage ABI；没有 clean callable 时返回 ``None``。
+        Recursive callable storage ABI, or ``None`` if no clean callable is present.
 
     Raises:
-        TypeError: metadata 不是权威 ``CallableStorageAbi`` 模型。
+        TypeError: If the metadata is not an authoritative ``CallableStorageAbi`` model.
     """
 
     value = cast(object, function.return_callable_storage_abi)
@@ -206,7 +206,7 @@ def mir_function_return_callable_storage_abi(
 
 
 def _optional_string_tuple(value: object | None) -> tuple[str | None, ...] | None:
-    """校验固定深度 callable ABI 字符串 tuple。"""
+    """Validate a fixed-depth tuple of callable ABI strings."""
 
     if value is None:
         return None
@@ -220,7 +220,7 @@ def _optional_string_tuple(value: object | None) -> tuple[str | None, ...] | Non
 def _optional_nested_string_tuple(
     value: object | None,
 ) -> tuple[tuple[str | None, ...] | None, ...] | None:
-    """校验 tuple 元素内嵌 tuple 的 callable ABI 字段。"""
+    """Validate callable ABI fields for tuples nested inside tuple elements."""
 
     if value is None:
         return None
@@ -235,7 +235,7 @@ def _optional_nested_string_tuple(
 
 
 def _is_optional_string_tuple(value: object) -> bool:
-    """报告值是否为只含字符串或 ``None`` 的 tuple。"""
+    """Report whether a value is a tuple containing only strings or ``None``."""
 
     if not isinstance(value, tuple):
         return False

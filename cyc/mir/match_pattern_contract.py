@@ -1,4 +1,4 @@
-"""MIR match pattern fragments 共享的强类型协作契约。"""
+"""Strongly typed collaboration contract shared by MIR match pattern fragments."""
 
 from __future__ import annotations
 
@@ -39,13 +39,13 @@ __all__: list[str] = [
 
 
 class VariantTagMetadata(TypedDict):
-    """描述读取 variant tag 所需的 MIR metadata。"""
+    """Describe MIR metadata required to read a variant tag."""
 
     variant_type: HirVariantType
 
 
 class VariantMemberMetadata(TypedDict):
-    """描述访问 variant member 所需的 MIR metadata。"""
+    """Describe MIR metadata required to access a variant member."""
 
     variant_type: HirVariantType
     member_index: int
@@ -53,7 +53,7 @@ class VariantMemberMetadata(TypedDict):
 
 
 class ClassBaseAddressMetadata(TypedDict):
-    """描述 class value 调整到 base subobject 的 metadata。"""
+    """Describe metadata for adjusting a class value to a base subobject."""
 
     actual_type: HirUnresolvedType
     target_type: HirUnresolvedType
@@ -61,13 +61,13 @@ class ClassBaseAddressMetadata(TypedDict):
 
 
 class VrefExtractTypeCheckMetadata(TypedDict):
-    """描述 vref object 提取时可选的 runtime type check。"""
+    """Describe optional runtime type check during vref object extraction."""
 
     target_type_id: NotRequired[int]
 
 
 class VrefExtractMetadata(TypedDict):
-    """描述从 vref 提取 object address 的 metadata。"""
+    """Describe metadata for extracting an object address from a vref."""
 
     extract_object: bool
     target_type: HirUnresolvedType
@@ -75,25 +75,25 @@ class VrefExtractMetadata(TypedDict):
 
 
 class VrefTypeCheckMetadata(TypedDict):
-    """描述独立 vref runtime type check 的 metadata。"""
+    """Describe metadata for a standalone vref runtime type check."""
 
     check_type_id: int
 
 
 def match_pattern_elements(case: HirMatchCase) -> tuple[HirMatchCase, ...]:
-    """返回已由 builder 约束为 match case 的 tuple pattern 元素。"""
+    """Return tuple pattern elements already constrained as match cases by the builder."""
 
     return tuple(case.pattern_elements)
 
 
 def match_pattern_fields(case: HirMatchCase) -> tuple[HirMatchCase, ...]:
-    """返回已由 builder 约束为 match case 的 class pattern 字段。"""
+    """Return class pattern fields already constrained as match cases by the builder."""
 
     return tuple(case.pattern_fields)
 
 
 def match_pattern_rest_index(case: HirMatchCase) -> int | None:
-    """返回 tuple pattern 中唯一 rest 元素的索引。"""
+    """Return the index of the unique rest element in a tuple pattern."""
 
     result: int | None = None
     for index, element in enumerate(match_pattern_elements(case)):
@@ -106,7 +106,7 @@ def match_pattern_rest_index(case: HirMatchCase) -> int | None:
 
 
 def match_pattern_matches_arity(case: HirMatchCase, arity: int) -> bool:
-    """判断 tuple pattern 的固定/rest 结构能否接受目标 arity。"""
+    """Check whether a tuple pattern's fixed/rest structure accepts the target arity."""
 
     elements = match_pattern_elements(case)
     rest_index = match_pattern_rest_index(case)
@@ -119,7 +119,7 @@ def match_pattern_rest_type(
     case: HirMatchCase,
     tuple_type: HirTupleType,
 ) -> HirTupleType | None:
-    """构造 tuple rest 绑定对应的 tuple 类型。"""
+    """Construct the tuple type for a tuple rest binding."""
 
     rest_index = match_pattern_rest_index(case)
     if rest_index is None:
@@ -131,7 +131,7 @@ def match_pattern_rest_type(
 
 
 def required_pattern_expr(case: HirMatchCase) -> HirExpression:
-    """返回 literal pattern 必须携带的表达式。"""
+    """Return the expression required by a literal pattern."""
 
     if case.pattern_expr is None:
         raise TypeError("literal match pattern requires pattern_expr metadata")
@@ -139,7 +139,7 @@ def required_pattern_expr(case: HirMatchCase) -> HirExpression:
 
 
 def required_pattern_type(case: HirMatchCase) -> HirType:
-    """返回 type/class pattern 必须携带的类型。"""
+    """Return the type required by a type/class pattern."""
 
     if case.pattern_type is None:
         raise TypeError(f"{case.kind} match pattern requires pattern_type metadata")
@@ -147,7 +147,7 @@ def required_pattern_type(case: HirMatchCase) -> HirType:
 
 
 def required_pattern_field_name(case: HirMatchCase) -> str:
-    """返回 class field pattern 必须携带的字段名。"""
+    """Return the field name required by a class field pattern."""
 
     if case.field_name is None:
         raise TypeError("class field match pattern requires field_name metadata")
@@ -158,7 +158,7 @@ def resolved_class_field_types(
     cls: HirClass,
     classes: dict[str, HirClass],
 ) -> dict[str, HirType]:
-    """读取语义分析已经解析完成的 class field 类型表。"""
+    """Read the class field type table resolved by semantic analysis."""
 
     result: dict[str, HirType] = {}
     for field_name, field_type in ordered_class_field_types(cls, classes).items():
@@ -170,7 +170,7 @@ def typed_tuple_pattern_fixed_element_indexes(
     case: HirMatchCase,
     tuple_type: HirTupleType,
 ) -> tuple[tuple[int, HirMatchCase], ...]:
-    """返回具有具体 match-case 类型的固定 tuple pattern 索引。"""
+    """Return fixed tuple pattern indices with concrete match-case types."""
 
     elements = match_pattern_elements(case)
     rest_index = match_pattern_rest_index(case)
@@ -195,7 +195,7 @@ def typed_tuple_pattern_fixed_element_indexes(
 if TYPE_CHECKING:
 
     class MatchPatternLoweringContext(Protocol):
-        """声明 match pattern fragments 从宿主 lowerer 消费的强类型能力。"""
+        """Declare strongly typed capabilities consumed by match pattern fragments from the host lowerer."""
 
         _current_func: MirFunction = cast(MirFunction, object())
 
@@ -538,4 +538,4 @@ if TYPE_CHECKING:
 else:
 
     class MatchPatternLoweringContext:
-        """提供不影响 lowerer MRO 的运行时空基类。"""
+        """Provide an empty runtime base class that does not affect the lowerer MRO."""

@@ -1,4 +1,4 @@
-"""HIR 声明节点消费的中性作用域只读契约。"""
+"""Neutral read-only scope contract consumed by HIR declaration nodes."""
 
 from __future__ import annotations
 
@@ -8,44 +8,44 @@ __all__: list[str] = ["OverloadSetView", "ScopeOverloadView", "SemanticScopeView
 
 
 class OverloadSetView[FunctionT](Protocol):
-    """声明作用域 overload 集合的最小只读表面。"""
+    """Minimal read-only surface of a declaration-scope overload set."""
 
     funcs: list[FunctionT]
 
 
 class ScopeOverloadView[FunctionT](Protocol):
-    """声明 HIR 节点引用作用域所需的 overload 表面。"""
+    """Overload surface required by HIR nodes referencing a scope."""
 
     overloads: dict[str, OverloadSetView[FunctionT]]
 
 
 class SemanticScopeView[NodeT, FunctionT](ScopeOverloadView[FunctionT], Protocol):
-    """语义节点执行名称与 overload 查询所需的作用域表面。"""
+    """Scope surface required by semantic nodes to perform name and overload lookups."""
 
     parent: SemanticScopeView[NodeT, FunctionT] | None
     symbols: dict[str, NodeT]
 
     def lookup(self, name: str) -> NodeT | None:
-        """沿父作用域查询名称。"""
+        """Look up a name along parent scopes."""
 
         ...
 
     def lookup_local(self, name: str) -> NodeT | None:
-        """只查询当前作用域的名称绑定。"""
+        """Look up a name binding only in the current scope."""
 
         ...
 
     def define(self, name: str, node: NodeT) -> None:
-        """在当前作用域绑定名称。"""
+        """Bind a name in the current scope."""
 
         ...
 
     def add_definition(self, func: FunctionT) -> OverloadSetView[FunctionT]:
-        """在当前作用域登记函数 overload。"""
+        """Register a function overload in the current scope."""
 
         ...
 
     def lookup_overloads(self, name: str) -> OverloadSetView[FunctionT] | None:
-        """沿作用域链查询 overload 集合。"""
+        """Look up an overload set along the scope chain."""
 
         ...

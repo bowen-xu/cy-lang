@@ -1,4 +1,4 @@
-"""声明 HIR builder fragment 共享的 visitor 能力。"""
+"""Declare visitor capabilities shared across HIR builder fragments."""
 
 from antlr4 import ParserRuleContext
 from antlr4.tree.Tree import TerminalNode
@@ -11,7 +11,7 @@ __all__: list[str] = ["BuilderVisitorHost"]
 
 
 class BuilderVisitorHost:
-    """汇总 expression/type/constructor fragment 的静态 visitor 协作。"""
+    """Aggregate static visitor collaborations for expression/type/constructor fragments."""
 
     def visit(self, tree: ParserRuleContext) -> HirNode | None: ...
     def visitChildren(self, node: ParserRuleContext) -> HirNode | None: ...

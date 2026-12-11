@@ -1,4 +1,4 @@
-"""异常对象与捕获记录在 HIR 层的稳定值模型。"""
+"""Stable value model for exception objects and catch records at the HIR layer."""
 
 from __future__ import annotations
 
@@ -36,12 +36,12 @@ EXCEPTION_RECORD_TYPE_NAME = "ExceptionRecord"
 
 @dataclass(frozen=True, slots=True)
 class ExceptionValueField:
-    """描述异常 HIR 聚合值中的一个稳定字段。
+    """Describe a stable field in an exception HIR aggregate value.
 
     Attributes:
-        name: 字段在 Cy 语义层使用的名称。
-        index: 字段在对应聚合值中的稳定顺序。
-        type: 字段完成语义决议后的 HIR 类型。
+        name: Field name used at the Cy semantic layer.
+        index: Stable ordinal index of the field in the corresponding aggregate value.
+        type: Resolved HIR type of the field after semantic analysis.
     """
 
     name: str
@@ -71,19 +71,19 @@ _EXCEPTION_RECORD_FIELDS_BY_NAME: dict[str, ExceptionValueField] = {
 
 
 def exception_object_value_type() -> HirUnresolvedType:
-    """返回异常对象在 HIR 中使用的名义值类型。"""
+    """Return the nominal value type used for exception objects in HIR."""
 
     return HirUnresolvedType(name=EXCEPTION_OBJECT_TYPE_NAME)
 
 
 def exception_record_value_type() -> HirUnresolvedType:
-    """返回 except 绑定记录在 HIR 中使用的名义值类型。"""
+    """Return the nominal value type used for except binding records in HIR."""
 
     return HirUnresolvedType(name=EXCEPTION_RECORD_TYPE_NAME)
 
 
 def is_exception_object_type(value_type: HirType | None) -> bool:
-    """判断 HIR 类型是否为异常对象名义类型。"""
+    """Determine whether an HIR type is the nominal type of an exception object."""
 
     return (
         isinstance(value_type, HirUnresolvedType)
@@ -92,7 +92,7 @@ def is_exception_object_type(value_type: HirType | None) -> bool:
 
 
 def is_exception_record_type(value_type: HirType | None) -> bool:
-    """判断 HIR 类型是否为 except 绑定记录名义类型。"""
+    """Determine whether an HIR type is the nominal type of an except binding record."""
 
     return (
         isinstance(value_type, HirUnresolvedType)
@@ -101,40 +101,40 @@ def is_exception_record_type(value_type: HirType | None) -> bool:
 
 
 def exception_object_field(field_name: str) -> ExceptionValueField | None:
-    """按名称查找异常对象字段。"""
+    """Look up an exception object field by name."""
 
     return _EXCEPTION_OBJECT_FIELDS_BY_NAME.get(field_name)
 
 
 def exception_object_field_index(field_name: str) -> int | None:
-    """返回异常对象字段的稳定顺序；未知字段返回 ``None``。"""
+    """Return the stable ordinal index of an exception object field, or ``None`` for an unknown field."""
 
     field = exception_object_field(field_name)
     return field.index if field is not None else None
 
 
 def exception_object_field_type(field_name: str) -> HirType | None:
-    """返回异常对象字段的 HIR 类型；未知字段返回 ``None``。"""
+    """Return the HIR type of an exception object field, or ``None`` for an unknown field."""
 
     field = exception_object_field(field_name)
     return field.type if field is not None else None
 
 
 def exception_record_field(field_name: str) -> ExceptionValueField | None:
-    """按名称查找 except 绑定记录字段。"""
+    """Look up an except binding record field by name."""
 
     return _EXCEPTION_RECORD_FIELDS_BY_NAME.get(field_name)
 
 
 def exception_record_field_index(field_name: str) -> int | None:
-    """返回 except 绑定记录字段的稳定顺序；未知字段返回 ``None``。"""
+    """Return the stable ordinal index of an except binding record field, or ``None`` for an unknown field."""
 
     field = exception_record_field(field_name)
     return field.index if field is not None else None
 
 
 def exception_record_field_type(field_name: str) -> HirType | None:
-    """返回 except 绑定记录字段的 HIR 类型；未知字段返回 ``None``。"""
+    """Return the HIR type of an except binding record field, or ``None`` for an unknown field."""
 
     field = exception_record_field(field_name)
     return field.type if field is not None else None

@@ -1,4 +1,4 @@
-"""生成 direct、grounded 与 support function 调用的 LLVM IR。"""
+"""Emit LLVM IR for direct, grounded, and support function calls."""
 
 from __future__ import annotations
 
@@ -33,7 +33,7 @@ __all__: list[str] = ["CallCodegenDirectInvocationMixin"]
 
 
 class CallCodegenDirectInvocationMixin:
-    """实现 grounded primitive 与普通 LLVM function 的直接调用。"""
+    """Implement direct calls to grounded primitives and regular LLVM functions."""
 
     def _emit_grounded_call(
         self: CallCodegenHost,
@@ -41,7 +41,7 @@ class CallCodegenDirectInvocationMixin:
         grounded: GroundedFunction,
         arguments: list[CallArgument],
     ) -> None:
-        """调用 inline primitive 或已注册的 grounded support symbol。"""
+        """Invoke an inline primitive or a registered grounded support symbol."""
 
         destination = required_destination(instr)
         llvm_arguments: list[ContainerIRValueLike] = []
@@ -71,7 +71,7 @@ class CallCodegenDirectInvocationMixin:
         function: ContainerIRFunctionLike,
         arguments: list[CallArgument],
     ) -> None:
-        """调用 LLVM function，并在参数/结果边界维护 ownership。"""
+        """Invoke an LLVM function and maintain ownership across argument/result boundaries."""
 
         llvm_arguments: list[ContainerIRValueLike] = []
         mir_function = self._mir_function_cache.get(function.name)
@@ -112,7 +112,7 @@ class CallCodegenDirectInvocationMixin:
         argument: CallArgument,
         target_type: object | None,
     ) -> ContainerIRValueLike:
-        """加载一个调用参数，并执行所需的 value-boundary retain。"""
+        """Load a call argument and perform any required value-boundary retain."""
 
         if not isinstance(argument, MirVar):
             if not isinstance(argument, MirOperand):
@@ -161,7 +161,7 @@ class CallCodegenDirectInvocationMixin:
         return value
 
     def _mark_return_value_owned(self: CallCodegenHost, destination: MirVar) -> None:
-        """记录 direct call 返回值在目标 MIR variable 上的 ownership。"""
+        """Record ownership of a direct call return value on the destination MIR variable."""
 
         hir_type = mir_var_hir_type(destination)
         if isinstance(hir_type, HirFuncType):

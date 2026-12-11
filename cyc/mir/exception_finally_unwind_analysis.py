@@ -1,4 +1,4 @@
-"""Exception lowering 的 finally_fast_path 职责分片 3。"""
+"""Responsibility slice 3 of finally_fast_path for exception lowering."""
 
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ from cyc.mir.exception_contract import CleanCallableAnalysisContext
 
 
 class ExceptionFinallyUnwindAnalysisMixin:
-    """封装 finally_fast_path 相关的 zero-cost EH 行为。"""
+    """Encapsulate zero-cost EH behavior for finally_fast_path."""
 
     def _try_finally_normal_only_try_body_supports_zero_cost(
         self: ExceptionFinallyHost,

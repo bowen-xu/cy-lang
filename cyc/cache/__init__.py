@@ -1,3 +1,3 @@
-"""编译器缓存包的稳定命名空间。"""
+"""Stable namespace for the compiler cache package."""
 
 __all__: list[str] = []

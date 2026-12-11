@@ -52,7 +52,7 @@ __all__: list[str] = [
 
 
 class ImportSelectionError(Exception):
-    """表示 import 选择或 decorator 语义不合法。"""
+    """Indicate invalid import selection or decorator semantics."""
 
 
 @dataclass(frozen=True)
@@ -69,28 +69,27 @@ def select_imports(
     imported: HirModule,
     imp: HirImport,
 ) -> tuple[list[HirModule], list[HirResolvedImport]]:
-    """
-    它不负责找文件，而是负责把一个已经加载好的 `HirModule`
-    按 import 语义选成当前模块可见的绑定。
+    """Instead of locating files, this resolves an already-loaded `HirModule`
+    into bindings visible in the current module according to import semantics.
 
-    它处理三类 import：
-    - `import module`: 生成 namespace import。当前模块得到一个
-      `HirModule` 形式的 namespace 符号。
-    - `from module import name`: 查找被导入模块的导出声明，生成
-      `HirResolvedImport`：
+    It handles three kinds of imports:
+    - `import module`: Produces a namespace import. The current module gets a
+      namespace symbol in the form of a `HirModule`.
+    - `from module import name`: Looks up the exported declaration from the imported module and produces a
+      `HirResolvedImport`:
         ```
         HirResolvedImport(local_name, imported_module, source_name, mode)
         ```
-    - `from module import *`: 遍历导入模块的所有 public export。
+    - `from module import *`: Iterates over all public exports of the imported module.
 
-    这里还处理 import 装饰器，例如：
+    It also handles import decorators, for example:
     ```cy
     @overload
     from other import choose
     ```
-    `@overload` 会让 import 的 binding mode 变成 `"append"`，普通
-    import 则是 `"replace"`。此外，当前 `@overload import` 要求导入目标是函数，
-    并且不允许 namespace import。
+    `@overload` sets the import's binding mode to `"append"`, whereas a regular
+    import uses `"replace"`. In addition, `@overload import` currently requires the import target to be a function,
+    and disallows namespace imports.
     """
     semantics = import_decorator_semantics(imp)
 
@@ -134,19 +133,19 @@ def select_imports(
 
 
 def is_overload_import(imp: HirImport) -> bool:
-    """报告 import 是否使用追加重载的绑定模式。"""
+    """Report whether the import uses the append-overload binding mode."""
 
     return import_decorator_semantics(imp).binding_mode == "append"
 
 
 def validate_import_decorators(imp: HirImport) -> None:
-    """校验 import decorator 组合是否合法。"""
+    """Validate whether the import decorator combination is valid."""
 
     _ = import_decorator_semantics(imp)
 
 
 def import_decorator_semantics(imp: HirImport) -> ImportSemantics:
-    """将 import decorator 归一化为稳定的选择语义。"""
+    """Normalize import decorators into stable selection semantics."""
 
     decorators = import_decorator_calls(imp)
     try:
@@ -162,7 +161,7 @@ def import_decorator_semantics(imp: HirImport) -> ImportSemantics:
 
 
 def import_decorator_calls(imp: HirImport) -> list[HirDecorator]:
-    """返回 import 的结构化 decorator 调用。"""
+    """Return the structured decorator invocations of the import."""
 
     if imp.decorator_calls:
         return imp.decorator_calls
@@ -170,7 +169,7 @@ def import_decorator_calls(imp: HirImport) -> list[HirDecorator]:
 
 
 def import_mode(imp: HirImport) -> BindingMode:
-    """返回 import 在当前作用域中的绑定模式。"""
+    """Return the binding mode of the import in the current scope."""
 
     return import_decorator_semantics(imp).binding_mode
 
@@ -180,7 +179,7 @@ def iter_exported_decls(
     *,
     functions_only: bool = False,
 ) -> Iterator[tuple[str, HirNode]]:
-    """按源码顺序遍历模块可导出的声明。"""
+    """Iterate over exportable declarations of the module in source order."""
 
     for decl in imported.declarations:
         public_name = decl_public_name(decl)
@@ -194,7 +193,7 @@ def iter_exported_decls(
 
 
 def find_exported_decl(imported: HirModule, name: str) -> HirNode | None:
-    """按公开名称查找模块导出声明。"""
+    """Look up a module's exported declaration by public name."""
 
     for public_name, decl in iter_exported_decls(imported):
         if public_name == name:
@@ -205,7 +204,7 @@ def find_exported_decl(imported: HirModule, name: str) -> HirNode | None:
 def insert_imported_modules(
     hir_module: HirModule, imported_modules: list[HirModule]
 ) -> None:
-    """把 namespace import 插入模块声明与执行体的稳定位置。"""
+    """Insert the namespace import at a stable position in module declarations and execution body."""
 
     if not imported_modules:
         return
@@ -218,19 +217,19 @@ def insert_imported_modules(
 
 
 def is_exportable_decl(decl: HirNode) -> bool:
-    """报告声明是否允许通过普通 import 导出。"""
+    """Report whether the declaration is allowed to be exported via a normal import."""
 
     return not _is_imported_entry_point(decl) and not is_builtin_decl(decl)
 
 
 def is_builtin_decl(decl: HirNode) -> bool:
-    """报告声明是否来自内建模块。"""
+    """Report whether the declaration originates from a builtin module."""
 
     return decl.provenance.builtin_module is not None
 
 
 def decl_public_name(decl: HirNode) -> str | None:
-    """返回声明对 import 系统公开的稳定源码名称。"""
+    """Return the stable source name of the declaration exposed to the import system."""
 
     if decl.provenance.imported_public_name is not None:
         return decl.provenance.imported_public_name
@@ -255,7 +254,7 @@ def clone_imported_decl(
     decl: HirNode,
     local_name: str | None = None,
 ) -> HirNode:
-    """深拷贝导入声明并记录其依赖来源与公开别名。"""
+    """Deep-copy the imported declaration and record its dependency provenance and public alias."""
 
     cloned = copy.deepcopy(decl)
     cloned.provenance.imported_dependency = True

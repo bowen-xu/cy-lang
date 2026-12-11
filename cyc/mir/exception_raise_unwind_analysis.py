@@ -1,4 +1,4 @@
-"""分析 raise 表达式及其构造调用可能传播的异常。"""
+"""Analyze exceptions that a raise expression and its constructor call may propagate."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ __all__: list[str] = ["ExceptionRaiseUnwindAnalysisMixin"]
 
 
 class ExceptionRaiseUnwindAnalysisMixin:
-    """汇总 raise 构造参数、构造器和 catch 匹配所需的异常信息。"""
+    """Aggregate exception info required for raise construction arguments, constructors, and catch matching."""
 
     def _raise_expr_unwind_exception_names(
         self: ExceptionUnwindHost,
@@ -41,7 +41,7 @@ class ExceptionRaiseUnwindAnalysisMixin:
         clean_callable_dict_view_iterator_names: set[str] | None = None,
         legacy_callable_boundary_names: set[str] | None = None,
     ) -> set[str] | None:
-        """返回 raise 表达式求值阶段可能先行传播的异常。"""
+        """Return exceptions that may propagate early during raise expression evaluation."""
 
         del clean_callable_array_names, clean_callable_array_iterator_names
         state = ExceptionUnwindAnalysisState.for_query(visiting)
@@ -109,7 +109,7 @@ class ExceptionRaiseUnwindAnalysisMixin:
         clean_callable_dict_view_iterator_names: set[str] | None = None,
         legacy_callable_boundary_names: set[str] | None = None,
     ) -> set[str] | None:
-        """返回表达式树中调用可能传播的异常名称。"""
+        """Return exception names that calls within an expression tree may propagate."""
 
         del clean_callable_array_names, clean_callable_array_iterator_names
         state = ExceptionUnwindAnalysisState.for_query(visiting)
@@ -197,7 +197,7 @@ class ExceptionRaiseUnwindAnalysisMixin:
         statement: HirRaise,
         except_clauses: list[ExceptionClause],
     ) -> bool:
-        """判断 raise 的精确类型是否会被给定 except clauses 捕获。"""
+        """Determine whether the exact raised type is caught by the given except clauses."""
 
         exact_name = self._zero_cost_raise_exact_exception_name(statement)
         if exact_name is None:
@@ -212,7 +212,7 @@ class ExceptionRaiseUnwindAnalysisMixin:
         exact_name: str,
         except_clauses: list[ExceptionClause],
     ) -> bool:
-        """判断精确异常名称是否匹配任一 catch。"""
+        """Determine whether an exact exception name matches any catch."""
 
         return any(
             self._exception_type_name_matches_catch(exact_name, caught_name)
@@ -223,7 +223,7 @@ class ExceptionRaiseUnwindAnalysisMixin:
         self: ExceptionUnwindHost,
         statement: HirRaise,
     ) -> str | None:
-        """解析 zero-cost raise 的精确异常类名。"""
+        """Resolve the exact exception class name for a zero-cost raise."""
 
         expression = statement.expr
         if isinstance(expression, HirNameRef):
@@ -240,7 +240,7 @@ class ExceptionRaiseUnwindAnalysisMixin:
         exact_name: str,
         caught_name: str | None,
     ) -> bool:
-        """按 builtin 层级或用户 class 继承关系匹配 catch。"""
+        """Match a catch against the builtin hierarchy or user class inheritance."""
 
         if caught_name == "BaseException":
             return True
@@ -256,7 +256,7 @@ class ExceptionRaiseUnwindAnalysisMixin:
         self: ExceptionUnwindHost,
         expression: HirExpression,
     ) -> bool:
-        """判断表达式内所有 resolved 调用都支持 zero-cost ABI。"""
+        """Determine whether all resolved calls in an expression support the zero-cost ABI."""
 
         for node in self._walk_expressions(expression):
             if not isinstance(node, HirCall):
@@ -273,7 +273,7 @@ class ExceptionRaiseUnwindAnalysisMixin:
         self: ExceptionUnwindHost,
         statement: HirRaise,
     ) -> tuple[str, HirFunction | None, HirCall]:
-        """拆解用户异常 raise 的类名、构造器和调用表达式。"""
+        """Decompose the class name, constructor, and call expression of a user exception raise."""
 
         expression = statement.expr
         if isinstance(expression, HirCall) and isinstance(

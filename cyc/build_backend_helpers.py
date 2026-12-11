@@ -1,4 +1,4 @@
-"""Build backend 的输入校验、runtime artifact 与诊断策略。"""
+"""Input validation, runtime artifacts, and diagnostic policies for the build backend."""
 
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ __all__: list[str] = [
 
 
 def _native_backend_failures() -> tuple[type[Exception], ...]:
-    """返回 runtime artifact capability 允许转换为诊断的错误类型。"""
+    """Return error types allowed to be converted into diagnostics by runtime artifact capability checks."""
 
     return (
         AttributeError,
@@ -50,22 +50,22 @@ _SOURCE_LIKE_LINK_SUFFIXES = {
 
 
 class _BuildProfiler(Protocol):
-    """描述 build capability helper 使用的最小事件记录器。"""
+    """Describe the minimal event logger used by build capability helpers."""
 
     def event(self, name: str, **meta: object) -> None:
-        """记录一次 capability 或 linker plan 事件。"""
+        """Record a capability or linker plan event."""
 
 
 class _RuntimeArtifactProvider(Protocol):
-    """声明 LLJIT support runtime artifact 的兼容接口。"""
+    """Declare the compatibility interface for LLJIT support runtime artifacts."""
 
     def cy_support_runtime_link_artifacts(self) -> Sequence[str]:
-        """返回全部 support runtime artifact 路径。"""
+        """Return all support runtime artifact paths."""
 
         ...
 
     def cy_support_runtime_archive_path(self) -> str | None:
-        """返回单个 support runtime archive 路径。"""
+        """Return a single support runtime archive path."""
 
         ...
 
@@ -326,7 +326,7 @@ def _lld_probe_incomplete(details: dict[str, object]) -> bool:
     return any(details.get(key) is False for key in lld_keys)
 
 
-# 公开职责别名：旧私有实现继续保留，避免改变 helper 内部调用与历史
+# Public responsibility aliases: keep legacy private implementations to preserve internal helper calls and history.
 # patch seam。
 emit_capability_event = _emit_capability_event
 emit_link_plan_event = _emit_link_plan_event

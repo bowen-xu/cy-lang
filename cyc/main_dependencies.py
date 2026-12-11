@@ -1,4 +1,4 @@
-"""Cy CLI 的 dependency source/object 与 interface ABI 准备。"""
+"""Dependency source/object and interface ABI preparation for the Cy CLI."""
 
 from __future__ import annotations
 
@@ -26,15 +26,15 @@ PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 class _DependencyProfiler(Protocol):
-    """描述 dependency 编译所需的最小 profiler 协议。"""
+    """Describe the minimal profiler protocol required for dependency compilation."""
 
     def stage(self, name: str, **meta: object) -> AbstractContextManager[None]:
-        """返回一个依赖编译阶段上下文。"""
+        """Return a dependency compilation phase context."""
 
         ...
 
     def event(self, name: str, **meta: object) -> None:
-        """记录依赖编译事件。"""
+        """Record a dependency compilation event."""
 
         ...
 
@@ -46,7 +46,7 @@ class _DependencyProfiler(Protocol):
         kind: str,
         meta: dict[str, object] | None = None,
     ) -> None:
-        """记录依赖编译中间产物。"""
+        """Record an intermediate artifact from dependency compilation."""
 
         ...
 
@@ -158,7 +158,7 @@ def _prepare_dependency_source_for_optimization(
     module_name: str,
     qualify_public_functions: bool,
 ) -> str:
-    """在 LLVM 优化前保留依赖 ABI、模块生命周期和析构提供者。"""
+    """Preserve dependency ABI, module lifecycle, and destructor providers before LLVM optimization."""
     extra_exports: set[str] = set()
     if qualify_public_functions:
         ir, qualified = _qualify_dependency_source_public_functions(
@@ -365,7 +365,7 @@ def _dependency_source_public_function_symbols(path: str) -> set[str]:
     for decl in hir_module.declarations:
         if not isinstance(decl, HirClass):
             continue
-        # 类成员解析允许跨模块访问下划线方法，隐式协议同样依赖这些符号。
+        # Class member resolution allows cross-module access to underscore methods; implicit protocols also rely on these symbols.
         for member in decl.members:
             if isinstance(member, HirFunction):
                 symbols.add(f"{decl.name}__{member.name}")
@@ -464,7 +464,7 @@ def _internalize_dependency_source_non_abi_definitions(
 
 
 def _add_dependency_result_drop_exports(ir: str, *, provider_key: str) -> str:
-    """导出专属转发符号，保留本对象的原始 internal 析构实现。"""
+    """Export a dedicated forwarding symbol while keeping the object's original internal destructor implementation."""
     from cyc.interface_abi import collect_interface_abi_manifests
 
     layouts = collect_interface_abi_manifests([ir]).result_layout_headers
@@ -498,19 +498,19 @@ def _dependency_lifecycle_symbols(ir: str) -> set[str]:
 
 
 def read_ir_inputs(paths: tuple[str, ...], *, label: str) -> list[str]:
-    """读取一组 LLVM IR 文件，供 CLI 链接阶段消费。"""
+    """Read a list of LLVM IR files for consumption by the CLI link phase."""
 
     return _read_ir_inputs(paths, label=label)
 
 
 def dependency_object_abi_irs(link_inputs: LinkInputPaths) -> list[str]:
-    """读取目标文件对应的 interface ABI sidecar。"""
+    """Read the interface ABI sidecar corresponding to an object file."""
 
     return _dependency_object_abi_irs(link_inputs)
 
 
 def discover_dependency_object_abi_sidecars(paths: tuple[str, ...]) -> tuple[str, ...]:
-    """发现目标文件对应的 interface ABI sidecar 路径。"""
+    """Discover the interface ABI sidecar path for an object file."""
 
     return _discover_dependency_object_abi_sidecars(paths)
 
@@ -524,7 +524,7 @@ def dependency_source_artifacts(
     externalize_imports: bool = False,
     qualify_public_functions: bool = False,
 ) -> DependencySourceArtifacts:
-    """编译显式依赖源码并返回 object 与 interface ABI 产物。"""
+    """Compile explicit dependency sources and return object and interface ABI artifacts."""
 
     return _dependency_source_artifacts(
         link_inputs,
@@ -544,7 +544,7 @@ def dependency_source_import_artifacts(
     profiler: _DependencyProfiler | None = None,
     typeflow_return_gate: str = "off",
 ) -> DependencySourceArtifacts:
-    """编译依赖源码导入闭包并返回链接产物。"""
+    """Compile the import closure of dependency sources and return link artifacts."""
 
     return _dependency_source_import_artifacts(
         filepath,
@@ -563,7 +563,7 @@ def dependency_source_import_abi_irs(
     profiler: _DependencyProfiler | None = None,
     typeflow_return_gate: str = "off",
 ) -> list[str]:
-    """生成依赖源码导入闭包的 interface ABI IR。"""
+    """Generate interface ABI IR for the import closure of dependency sources."""
 
     return _dependency_source_import_abi_irs(
         filepath,
@@ -579,7 +579,7 @@ def discover_import_source_paths(
     *,
     exclude: tuple[str, ...] = (),
 ) -> tuple[str, ...]:
-    """发现源码文件的递归导入闭包。"""
+    """Discover the recursive import closure of a source file."""
 
     return _discover_import_source_paths(filepath, exclude=exclude)
 
@@ -589,6 +589,6 @@ def discover_direct_import_source_paths(
     *,
     exclude: tuple[str, ...] = (),
 ) -> tuple[str, ...]:
-    """发现源码文件的直接导入依赖。"""
+    """Discover direct import dependencies of a source file."""
 
     return _discover_direct_import_source_paths(filepath, exclude=exclude)

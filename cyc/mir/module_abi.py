@@ -1,4 +1,4 @@
-"""跨 MIR lowering 与 codegen 的模块级 ABI 元数据。"""
+"""Module-level ABI metadata shared across MIR lowering and codegen."""
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -13,7 +13,7 @@ __all__: list[str] = [
 
 @dataclass(frozen=True, slots=True)
 class ClassCallableFieldStorageMetadata:
-    """一个 class 的 callable 字段 storage 布局。"""
+    """Storage layout for callable fields of a class."""
 
     clean_field_names: frozenset[str]
     field_storage_abis: Mapping[str, CallableStorageAbi]
@@ -28,7 +28,7 @@ class ClassCallableFieldStorageMetadata:
 
 @dataclass(slots=True)
 class MirCallableAbiMetadata:
-    """模块内 callable storage 与 vref wrapper 的权威 ABI 元数据。"""
+    """Authoritative module-level ABI metadata for callable storage and vref wrappers."""
 
     class_callable_field_storage: dict[
         str,

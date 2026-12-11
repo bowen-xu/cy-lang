@@ -1,4 +1,4 @@
-"""Match control-flow lowering 的运行时空宿主边界。"""
+"""Empty runtime host boundary for match control-flow lowering."""
 
 from __future__ import annotations
 
@@ -6,4 +6,4 @@ __all__: list[str] = ["MatchControlFlowHost"]
 
 
 class MatchControlFlowHost:
-    """承载仅供静态检查使用的 lowering 能力声明。"""
+    """Holds lowering capability declarations used only for static type checking."""

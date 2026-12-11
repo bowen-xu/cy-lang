@@ -1,4 +1,4 @@
-"""名称解析控制流的外层读取与隐式局部写入收集。"""
+"""Collect outer reads and implicit local writes for control-flow name resolution."""
 
 from __future__ import annotations
 
@@ -64,7 +64,7 @@ __all__: list[str] = ["ReadWriteNameResolutionMixin"]
 
 
 class ReadWriteNameResolutionMixin(_FlowNameResolutionMixinBase, ABC):
-    """收集控制流分支中的外层读取与隐式局部写入。"""
+    """Collect outer reads and implicit local writes across control-flow branches."""
 
     @override
     def _collect_outer_reads(

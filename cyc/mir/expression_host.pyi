@@ -1,4 +1,4 @@
-"""声明 expression fragments 消费的静态宿主能力。"""
+"""Declare static host capabilities consumed by expression fragments."""
 
 from collections.abc import Mapping, Sequence
 from contextlib import AbstractContextManager
@@ -41,7 +41,7 @@ from cyc.mir.ir import MirBasicBlock, MirFunction, MirOperand, MirVar, Opcode
 __all__: list[str] = ["ExpressionLoweringContext"]
 
 class ExpressionLoweringContext(Protocol):
-    """声明 expression fragments 从完整 MIR lowerer 消费的能力。"""
+    """Declare capabilities consumed by expression fragments from the full MIR lowerer."""
 
     @property
     def _current_func(self) -> MirFunction: ...

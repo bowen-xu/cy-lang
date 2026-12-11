@@ -1,4 +1,4 @@
-"""验证 interface function value 的运行时 ABI。"""
+"""Verify the runtime ABI of interface function values."""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ __all__: list[str] = ["InterfaceRuntimeAbiTypeCheckMixin"]
 
 
 class InterfaceRuntimeAbiTypeCheckMixin(TypeCheckMixinBase):
-    """验证 interface function value 的稳定运行时 ABI。"""
+    """Verify the stable runtime ABI of interface function values."""
 
     @override
     def _type_object_static_interface_assignable(

@@ -1,4 +1,4 @@
-"""ANTLR 生成 lexer 使用的手写缩进与括号状态基类。"""
+"""Hand-written base class for indentation and bracket tracking used by the ANTLR-generated lexer."""
 
 import re
 from bisect import bisect_right
@@ -29,23 +29,23 @@ __all__: list[str] = [
 
 
 class _TokenInput(Protocol):
-    """声明 ANTLR token input 在手写 lexer 适配边界上的最小接口。"""
+    """Declare the minimal interface for ANTLR token input at the hand-written lexer adapter boundary."""
 
     size: int
 
     def LA(self, offset: int) -> int:
-        """读取相对当前位置的 token。"""
+        """Read a token relative to the current position."""
 
         ...
 
     def getText(self, start: int, stop: int) -> str:
-        """读取闭区间内的源字符。"""
+        """Read source characters within the inclusive interval."""
 
         ...
 
 
 class _LexerErrorDispatch(Protocol):
-    """声明 ANTLR lexer 错误分发回调的参数契约。"""
+    """Declare the parameter contract for ANTLR lexer error dispatch callbacks."""
 
     def syntaxError(
         self,
@@ -56,13 +56,13 @@ class _LexerErrorDispatch(Protocol):
         msg: str,
         error: object,
     ) -> None:
-        """向已注册监听器报告词法错误。"""
+        """Report a lexical error to registered listeners."""
 
         ...
 
 
 class _LexerAdapterHost(Protocol):
-    """声明生成 lexer 注入的缩进/括号状态与运行时能力。"""
+    """Declare the indentation/bracket state and runtime capabilities injected by the generated lexer."""
 
     tokens: list[Token]
     indents: list[int]
@@ -81,37 +81,37 @@ class _LexerAdapterHost(Protocol):
     SPACES_PATTERN: re.Pattern[str]
 
     def commonToken(self, token_type: int, text: str) -> CommonToken:
-        """按 lexer source pair 创建 token。"""
+        """Create a token from the lexer source pair."""
 
         ...
 
     def createDedent(self) -> CommonToken:
-        """创建一个 DEDENT token。"""
+        """Create a DEDENT token."""
 
         ...
 
     def emitToken(self, token: Token) -> None:
-        """将 token 放入 lexer 队列。"""
+        """Enqueue a token into the lexer token queue."""
 
         ...
 
     def getErrorListenerDispatch(self) -> _LexerErrorDispatch:
-        """获取 ANTLR 的错误监听器分发器。"""
+        """Get the ANTLR error listener dispatcher."""
 
         ...
 
     def getCharIndex(self) -> int:
-        """返回当前字符索引。"""
+        """Return the current character index."""
 
         ...
 
     def getIndentationCount(self, whitespace: str) -> int:
-        """计算空白前缀的缩进列数。"""
+        """Compute the indentation column count of a whitespace prefix."""
 
         ...
 
     def skip(self) -> None:
-        """跳过当前 lexer token。"""
+        """Skip the current lexer token."""
 
         ...
 
@@ -136,24 +136,24 @@ _SOURCE_NEWLINE_PATTERN = re.compile(r"\r\n|[\r\n\f]")
 
 
 def reset(self: _LexerAdapterHost) -> None:
-    """重置 token、缩进和括号状态。"""
+    """Reset token, indentation, and bracket states."""
 
     self.tokens = []
     self.indents = []
     self.opened = 0
-    self._source_line_starts = None  # pyright: ignore[reportPrivateUsage]  # ANTLR 适配器状态
+    self._source_line_starts = None  # pyright: ignore[reportPrivateUsage]  # ANTLR adapter state
     cast(Lexer, cast(object, super(type(self), self))).reset()
 
 
 def emitToken(self: _LexerAdapterHost, token: Token) -> None:
-    """把 token 放入待消费队列。"""
+    """Enqueue a token into the pending queue."""
 
-    self._token = token  # pyright: ignore[reportPrivateUsage]  # ANTLR lexer 适配器状态
+    self._token = token  # pyright: ignore[reportPrivateUsage]  # ANTLR lexer adapter state
     self.tokens.append(token)
 
 
 def _ensure_lexer_state(self: _LexerAdapterHost) -> None:
-    """确保生成 lexer 实例具备缩进处理所需的状态字段。"""
+    """Ensure the generated lexer instance has the state fields required for indentation handling."""
 
     try:
         _ = self.tokens
@@ -161,14 +161,14 @@ def _ensure_lexer_state(self: _LexerAdapterHost) -> None:
         self.tokens = []
         self.indents = []
         self.opened = 0
-        self._source_line_starts = None  # pyright: ignore[reportPrivateUsage]  # ANTLR 适配器状态
+        self._source_line_starts = None  # pyright: ignore[reportPrivateUsage]  # ANTLR adapter state
 
 
 def nextToken(self: _LexerAdapterHost) -> Token:
-    """按缩进队列顺序返回下一个 token。"""
+    """Return the next token in indentation queue order."""
 
     _ensure_lexer_state(self)
-    token_input = self._input  # pyright: ignore[reportPrivateUsage]  # ANTLR lexer 适配器状态
+    token_input = self._input  # pyright: ignore[reportPrivateUsage]  # ANTLR lexer adapter state
     if token_input.LA(1) == Token.EOF and self.indents:
         self.tokens = [token for token in self.tokens if token.type != Token.EOF]
         self.emitToken(self.commonToken(self.NEWLINE, "\n"))
@@ -183,17 +183,17 @@ def nextToken(self: _LexerAdapterHost) -> Token:
 
 
 def createDedent(self: _LexerAdapterHost) -> CommonToken:
-    """创建一个空文本的 DEDENT token。"""
+    """Create an empty-text DEDENT token."""
 
     return self.commonToken(self.DEDENT, "")
 
 
 def commonToken(self: _LexerAdapterHost, token_type: int, text: str) -> CommonToken:
-    """按当前 lexer 的 source pair 创建 token。"""
+    """Create a token using the current lexer's source pair."""
 
     stop = self.getCharIndex() - 1
     start = stop if text == "" else stop - len(text) + 1
-    source_pair = self._tokenFactorySourcePair  # pyright: ignore[reportPrivateUsage]  # ANTLR lexer 适配器状态
+    source_pair = self._tokenFactorySourcePair  # pyright: ignore[reportPrivateUsage]  # ANTLR lexer adapter state
     return CommonToken(
         source_pair,
         token_type,
@@ -204,7 +204,7 @@ def commonToken(self: _LexerAdapterHost, token_type: int, text: str) -> CommonTo
 
 
 def getIndentationCount(self: _LexerAdapterHost, whitespace: str) -> int:
-    """计算空白前缀的缩进列数，tab 按八列制表位展开。"""
+    """Compute the indentation column count of a whitespace prefix, expanding tabs to 8-column stops."""
 
     _ = self
     count = 0
@@ -217,48 +217,48 @@ def getIndentationCount(self: _LexerAdapterHost, whitespace: str) -> int:
 
 
 def atStartOfInput(self: _LexerAdapterHost) -> bool:
-    """报告 lexer 是否仍处于输入开头。"""
+    """Report whether the lexer is still at the start of input."""
 
     return self.getCharIndex() == 0
 
 
 def openBrace(self: _LexerAdapterHost) -> None:
-    """记录一个开启的括号层级。"""
+    """Record an opening bracket nesting level."""
 
     _ensure_lexer_state(self)
     self.opened += 1
 
 
 def closeBrace(self: _LexerAdapterHost) -> None:
-    """记录一个关闭的括号层级。"""
+    """Record a closing bracket nesting level."""
 
     _ensure_lexer_state(self)
     self.opened -= 1
 
 
 def _source_position(self: _LexerAdapterHost, end: int) -> tuple[int, int]:
-    """按语法支持的换行符计算位置；索引只在首次报错时建立。"""
+    """Compute positions using grammar-supported newlines; the index is built lazily on the first error."""
 
-    starts = self._source_line_starts  # pyright: ignore[reportPrivateUsage]  # ANTLR 适配器状态
+    starts = self._source_line_starts  # pyright: ignore[reportPrivateUsage]  # ANTLR adapter state
     if starts is None:
-        token_input = self._input  # pyright: ignore[reportPrivateUsage]  # ANTLR 适配器状态
+        token_input = self._input  # pyright: ignore[reportPrivateUsage]  # ANTLR adapter state
         source = token_input.getText(0, token_input.size - 1)
         starts = [
             0,
             *(match.end() for match in _SOURCE_NEWLINE_PATTERN.finditer(source)),
         ]
-        self._source_line_starts = starts  # pyright: ignore[reportPrivateUsage]  # ANTLR 适配器状态
+        self._source_line_starts = starts  # pyright: ignore[reportPrivateUsage]  # ANTLR adapter state
     index = bisect_right(starts, end) - 1
     return index + 1, end - starts[index]
 
 
 def onNewLine(self: _LexerAdapterHost) -> None:
-    """处理换行、缩进和 DEDENT token 的生成。"""
+    """Handle newlines, indentation, and DEDENT token generation."""
 
     _ensure_lexer_state(self)
     new_line = self.NEW_LINE_PATTERN.sub("", self.text)
     spaces = self.SPACES_PATTERN.sub("", self.text)
-    token_input = self._input  # pyright: ignore[reportPrivateUsage]  # ANTLR lexer 适配器状态
+    token_input = self._input  # pyright: ignore[reportPrivateUsage]  # ANTLR lexer adapter state
     next_char = token_input.LA(1)
     next_next = token_input.LA(2)
     if self.opened > 0 or (next_next != Token.EOF and next_char in (10, 13, 35)):
@@ -266,7 +266,7 @@ def onNewLine(self: _LexerAdapterHost) -> None:
         return
     indent = self.getIndentationCount(spaces)
     previous = 0 if not self.indents else self.indents[-1]
-    # 空行、注释行和文件尾没有后续语句，不形成新的缩进层级。
+    # Blank lines, comment lines, and EOF have no following statement and do not form a new indentation level.
     if (
         indent < previous
         and indent != 0
@@ -282,7 +282,7 @@ def onNewLine(self: _LexerAdapterHost) -> None:
             "unindent does not match any outer indentation level",
             None,
         )
-        # 收集型监听器继续解析时维持上一合法层级，避免产生伪造的 INDENT。
+        # Preserve the previous valid level when a collecting listener continues parsing to avoid spurious INDENT tokens.
         self.emitToken(self.commonToken(self.NEWLINE, new_line))
         self.skip()
         return

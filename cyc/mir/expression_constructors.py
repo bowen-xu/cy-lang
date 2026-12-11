@@ -1,4 +1,4 @@
-"""组合构造表达式的 MIR lowering 职责。"""
+"""Compose MIR lowering responsibilities for construction expressions."""
 
 from __future__ import annotations
 
@@ -45,4 +45,4 @@ class ConstructorExpressionLoweringMixin(
     ConstructorReferenceAddressMixin,
     ABC,
 ):
-    """组合容器、variant、引用、VRef 与 callable metadata 构造职责。"""
+    """Compose metadata construction responsibilities for containers, variants, references, VRefs, and callables."""

@@ -1,4 +1,4 @@
-"""list literal callable metadata 共识收敛。"""
+"""Consensus convergence for list literal callable metadata."""
 
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ __all__: list[str] = ["ConstructorContainerMetadataConsensusMixin"]
 
 
 class ConstructorContainerMetadataConsensusMixin(_ConstructorExpressionHostBase, ABC):
-    """用实际 MIR values 收敛 list literal callable metadata。"""
+    """Converge list literal callable metadata using actual MIR values."""
 
     @override
     def _reconcile_list_literal_metadata(
@@ -32,7 +32,7 @@ class ConstructorContainerMetadataConsensusMixin(_ConstructorExpressionHostBase,
         values: list[MirVar],
         list_type: HirListType,
     ) -> None:
-        """用已降低 element 的实际 metadata 完成共识推导并撤销不兼容候选。"""
+        """Finalize consensus inference from the actual metadata of lowered elements and revoke incompatible candidates."""
 
         if metadata.allows_direct_callable and (
             not values or all(value.callable_abi == "clean" for value in values)

@@ -1,4 +1,4 @@
-"""MIR module lowering 的声明上下文与模块边界状态。"""
+"""Declaration context and module-boundary state for MIR module lowering."""
 
 from __future__ import annotations
 
@@ -18,11 +18,12 @@ __all__: list[str] = ["MirLoweringModuleSession"]
 
 @dataclass(slots=True)
 class MirLoweringModuleSession:
-    """集中拥有当前 MIR 模块的声明索引。
+    """Centrally own the declaration index for the current MIR module.
 
-    函数级 block、cleanup 与 EH 状态仍由 ``MirLowerer`` 的执行状态契约拥有；
-    本对象只负责跨 feature fragment 共享的模块声明视图，避免 composition root
-    直接散落多组可变声明字段。
+    Function-level block, cleanup, and EH state remain owned by ``MirLowerer``'s
+    execution-state contract; this object only holds the module declaration view
+    shared across feature fragments, avoiding scattered mutable declaration fields
+    directly on the composition root.
     """
 
     classes: dict[str, HirClass] = field(default_factory=dict)
@@ -63,6 +64,6 @@ class MirLoweringModuleSession:
 
     @classmethod
     def create(cls) -> MirLoweringModuleSession:
-        """创建一个空的模块声明 session。"""
+        """Create an empty module declaration session."""
 
         return cls()

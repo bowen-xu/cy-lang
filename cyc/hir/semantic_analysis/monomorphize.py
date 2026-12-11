@@ -1,4 +1,4 @@
-"""模板函数与静态 varargs 的按需单态化。"""
+"""On-demand monomorphization of template functions and static varargs."""
 
 import copy
 from collections.abc import Callable, Mapping
@@ -64,7 +64,7 @@ __all__: list[str] = ["Monomorphizer"]
 
 
 def _named_declarations(module: HirModule) -> set[str]:
-    """返回模块中具有稳定名称的顶层声明集合。"""
+    """Return the set of top-level declarations with stable names in the module."""
 
     named_types = (
         HirClass,
@@ -82,7 +82,7 @@ def _named_declarations(module: HirModule) -> set[str]:
 
 @final
 class _PostInferenceTypeObjectSubstitution(GenericSubstitutionMixin):
-    """复用语义阶段的语法替换规则，不引入另一套表达式遍历。"""
+    """Reuse syntactic substitution rules from the semantic phase without introducing a separate expression traversal."""
 
     def __init__(
         self, substitute_type: Callable[[HirType, Mapping[str, HirType]], HirType]
@@ -98,24 +98,24 @@ class _PostInferenceTypeObjectSubstitution(GenericSubstitutionMixin):
     def substitute[NodeT: (HirExpression, HirStatement)](
         self, node: NodeT, type_args: Mapping[str, HirType]
     ) -> NodeT:
-        """在后置实例中替换语法表达式及其类型。"""
+        """Substitute syntactic expressions and their types in a post-monomorphization instance."""
         return self._substitute_type_object_exprs(node, type_args)
 
 
 class Monomorphizer:
-    """扫描静态调用点，并为实际使用的类型生成具体函数。"""
+    """Scan static call sites and generate concrete functions for the actually used types."""
 
     def __init__(self) -> None:
         self._instances: dict[str, HirFunction] = {}
 
     def process(self, module: HirModule) -> HirModule:
-        """在模块内生成并附加首次出现的 specialization。
+        """Generate and append first-seen specializations within the module.
 
         Args:
-            module: 已完成初次名称解析和类型推导的 HIR 模块。
+            module: HIR module that has completed initial name resolution and type inference.
 
         Returns:
-            附加生成函数后的同一个模块对象。
+            The same module object with generated functions appended.
         """
 
         existing_names = _named_declarations(module)
@@ -364,7 +364,7 @@ class Monomorphizer:
         defaults: dict[str, HirExpression],
         func_name: str,
     ) -> list[HirStatement]:
-        """展开静态 varargs 循环，并替换调用点已消费的默认参数。"""
+        """Unroll static varargs loops and substitute default arguments consumed at the call site."""
 
         rewritten: list[HirStatement] = []
         for stmt in body:
@@ -543,7 +543,7 @@ class Monomorphizer:
         return self._type_key(expr.resolved_type)
 
     def _clear_class_assignment_resolutions(self, func: HirFunction) -> None:
-        # 后置单态化后会重新推断；实例不得沿用模板的复制 hook 或实参。
+        # Re-inferred after post-monomorphization; instances must not inherit template copy hooks or arguments.
         for current in walk_hir([func]):
             if isinstance(current, HirFunction):
                 for param in current.params:

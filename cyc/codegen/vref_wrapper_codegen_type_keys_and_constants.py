@@ -1,4 +1,4 @@
-"""规范化 vref slot 类型 key，并生成 wrapper 默认参数常量。"""
+"""Normalize vref slot type keys and emit wrapper default-argument constants."""
 
 from __future__ import annotations
 
@@ -17,12 +17,12 @@ __all__: list[str] = ["VrefWrapperCodegenTypeKeysAndConstantsMixin"]
 
 
 class VrefWrapperCodegenTypeKeysAndConstantsMixin:
-    """实现 vref type-key 规范化与默认参数常量生成。"""
+    """Implement vref type-key normalization and default-argument constant generation."""
 
     def _normalize_type_for_key(
         self: VrefWrapperCodegenHost, hir_type: HirType
     ) -> HirType:
-        """递归规范化引用包装内的语义类型。"""
+        """Recursively normalize semantic types inside reference wrappers."""
 
         if isinstance(hir_type, HirRefType):
             return HirRefType(self._normalize_type_for_key(hir_type.inner))
@@ -33,7 +33,7 @@ class VrefWrapperCodegenTypeKeysAndConstantsMixin:
         return hir_type
 
     def _static_class_type_id(self: VrefWrapperCodegenHost, class_name: str) -> int:
-        """生成保持既有 witness ABI 的稳定 class type id。"""
+        """Generate a stable class type id preserving the legacy witness ABI."""
 
         result = 1469598103934665603
         for character in class_name:
@@ -47,7 +47,7 @@ class VrefWrapperCodegenTypeKeysAndConstantsMixin:
         expression: HirExpression,
         target_type: object,
     ) -> VrefIRValueLike:
-        """将 wrapper 缺省实参中的 HIR literal 转为 LLVM 常量。"""
+        """Convert an HIR literal in wrapper default arguments to an LLVM constant."""
 
         if not isinstance(expression, HirLiteral):
             raise TypeError(

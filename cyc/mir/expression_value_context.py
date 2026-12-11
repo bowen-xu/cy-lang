@@ -1,4 +1,4 @@
-"""Expression helper 的 lowering 上下文与字段定位。"""
+"""Lowering context and field location for expression helpers."""
 
 from __future__ import annotations
 
@@ -30,7 +30,7 @@ __all__: list[str] = ["ExpressionValueContextMixin"]
 
 
 class ExpressionValueContextMixin:
-    """封装 lowering_context 相关的 MIR helper。"""
+    """Encapsulate MIR helpers related to lowering_context."""
 
     def _expr_lowers_to_clean_callable(
         self: ExpressionHelperHost, expr: HirExpression | None

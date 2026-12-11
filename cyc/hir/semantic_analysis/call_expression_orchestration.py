@@ -35,282 +35,282 @@ __all__: list[str] = ["CallExpressionAnalyzer", "CallExpressionHost"]
 
 
 class CallExpressionHost(Protocol):
-    """声明 call-expression 所需的跨 feature 语义能力。"""
+    """Declare cross-feature semantic capabilities required by call-expression."""
 
     @property
     def call_expression_module(self) -> HirModule | None:
-        """返回当前推断模块。"""
+        """Return the current inferred module."""
         ...
 
     @call_expression_module.setter
     def call_expression_module(self, value: HirModule | None) -> None:
-        """替换当前推断模块。"""
+        """Replace the current inferred module."""
         ...
 
     @property
     def call_expression_classes(self) -> dict[str, HirClass]:
-        """返回 class 索引。"""
+        """Return the class index."""
         ...
 
     @call_expression_classes.setter
     def call_expression_classes(self, value: dict[str, HirClass]) -> None:
-        """替换 class 索引。"""
+        """Replace the class index."""
         ...
 
     @property
     def call_expression_class_aliases(self) -> dict[str, HirClass]:
-        """返回 class alias 索引。"""
+        """Return the class alias index."""
         ...
 
     @call_expression_class_aliases.setter
     def call_expression_class_aliases(self, value: dict[str, HirClass]) -> None:
-        """替换 class alias 索引。"""
+        """Replace the class alias index."""
         ...
 
     @property
     def call_expression_type_aliases(self) -> dict[str, HirType]:
-        """返回 type alias 索引。"""
+        """Return the type alias index."""
         ...
 
     @call_expression_type_aliases.setter
     def call_expression_type_aliases(self, value: dict[str, HirType]) -> None:
-        """替换 type alias 索引。"""
+        """Replace the type alias index."""
         ...
 
     @property
     def call_expression_protocols(self) -> dict[str, HirProtocol]:
-        """返回 protocol 索引。"""
+        """Return the protocol index."""
         ...
 
     @call_expression_protocols.setter
     def call_expression_protocols(self, value: dict[str, HirProtocol]) -> None:
-        """替换 protocol 索引。"""
+        """Replace the protocol index."""
         ...
 
     @property
     def call_expression_resolving_type_aliases(self) -> set[str]:
-        """返回正在解析的 type alias 集合。"""
+        """Return the set of type aliases currently being resolved."""
         ...
 
     @call_expression_resolving_type_aliases.setter
     def call_expression_resolving_type_aliases(self, value: set[str]) -> None:
-        """替换正在解析的 type alias 集合。"""
+        """Replace the set of type aliases currently being resolved."""
         ...
 
     @property
     def call_expression_module_assigned(self) -> set[str]:
-        """返回模块级确定赋值集合。"""
+        """Return the module-level definite-assignment set."""
         ...
 
     @call_expression_module_assigned.setter
     def call_expression_module_assigned(self, value: set[str]) -> None:
-        """替换模块级确定赋值集合。"""
+        """Replace the module-level definite-assignment set."""
         ...
 
     @property
     def call_expression_grounding(self) -> GroundingSpace:
-        """返回当前模块的 grounding space。"""
+        """Return the grounding space of the current module."""
         ...
 
     @call_expression_grounding.setter
     def call_expression_grounding(self, value: GroundingSpace) -> None:
-        """替换当前模块的 grounding space。"""
+        """Replace the grounding space of the current module."""
         ...
 
     def call_expression_type_error_cls(self) -> type[Exception]:
-        """返回类型错误类。"""
+        """Return the type error class."""
         ...
 
     def call_expression_check_assignable(
         self, declared: HirType, inferred: HirType
     ) -> None:
-        """检查类型赋值性。"""
+        """Check type assignability."""
         ...
 
     def call_expression_replace_class_bindings(
         self, classes: dict[str, HirClass]
     ) -> dict[str, HirClass]:
-        """替换 class 绑定并返回原索引。"""
+        """Replace the class bindings and return the previous index."""
         ...
 
     def call_expression_infer_expr(self, expr: HirExpression) -> None:
-        """推断子表达式。"""
+        """Infer a subexpression."""
         ...
 
     def call_expression_resolve_type(self, typ: HirType | None) -> HirType | None:
-        """解析类型。"""
+        """Resolve a type."""
         ...
 
     @property
     def call_expression_allow_builtin_exception_constructor_call(self) -> bool:
-        """声明 call-expression 所需的 allow builtin exception constructor call 宿主能力。"""
+        """Declare the allow builtin exception constructor call host capability required by call-expression."""
         ...
 
     @call_expression_allow_builtin_exception_constructor_call.setter
     def call_expression_allow_builtin_exception_constructor_call(
         self, value: bool
     ) -> None:
-        """声明 call-expression 所需的 allow builtin exception constructor call 宿主能力。"""
+        """Declare the allow builtin exception constructor call host capability required by call-expression."""
         ...
 
     @property
     def call_expression_allow_destructor_exception_constructor_call(self) -> bool:
-        """声明 call-expression 所需的 allow destructor exception constructor call 宿主能力。"""
+        """Declare the allow destructor exception constructor call host capability required by call-expression."""
         ...
 
     @call_expression_allow_destructor_exception_constructor_call.setter
     def call_expression_allow_destructor_exception_constructor_call(
         self, value: bool
     ) -> None:
-        """声明 call-expression 所需的 allow destructor exception constructor call 宿主能力。"""
+        """Declare the allow destructor exception constructor call host capability required by call-expression."""
         ...
 
     @property
     def call_expression_assigned(self) -> set[str]:
-        """声明 call-expression 所需的 assigned 宿主能力。"""
+        """Declare the assigned host capability required by call-expression."""
         ...
 
     @call_expression_assigned.setter
     def call_expression_assigned(self, value: set[str]) -> None:
-        """声明 call-expression 所需的 assigned 宿主能力。"""
+        """Declare the assigned host capability required by call-expression."""
         ...
 
     @property
     def call_expression_current_generic_params(self) -> list[HirGenericParam]:
-        """声明 call-expression 所需的 current generic params 宿主能力。"""
+        """Declare the current generic params host capability required by call-expression."""
         ...
 
     @call_expression_current_generic_params.setter
     def call_expression_current_generic_params(
         self, value: list[HirGenericParam]
     ) -> None:
-        """声明 call-expression 所需的 current generic params 宿主能力。"""
+        """Declare the current generic params host capability required by call-expression."""
         ...
 
     @property
     def call_expression_destructor_local_constructor_receivers(self) -> set[str]:
-        """声明 call-expression 所需的 destructor local constructor receivers 宿主能力。"""
+        """Declare the destructor local constructor receivers host capability required by call-expression."""
         ...
 
     @call_expression_destructor_local_constructor_receivers.setter
     def call_expression_destructor_local_constructor_receivers(
         self, value: set[str]
     ) -> None:
-        """声明 call-expression 所需的 destructor local constructor receivers 宿主能力。"""
+        """Declare the destructor local constructor receivers host capability required by call-expression."""
         ...
 
     @property
     def call_expression_destructor_self_ref_receivers(self) -> set[str]:
-        """声明 call-expression 所需的 destructor self ref receivers 宿主能力。"""
+        """Declare the destructor self ref receivers host capability required by call-expression."""
         ...
 
     @call_expression_destructor_self_ref_receivers.setter
     def call_expression_destructor_self_ref_receivers(self, value: set[str]) -> None:
-        """声明 call-expression 所需的 destructor self ref receivers 宿主能力。"""
+        """Declare the destructor self ref receivers host capability required by call-expression."""
         ...
 
     @property
     def call_expression_generic_class_instances(
         self,
     ) -> dict[GenericClassInstanceKey, HirClass]:
-        """声明 call-expression 所需的 generic class instances 宿主能力。"""
+        """Declare the generic class instances host capability required by call-expression."""
         ...
 
     @call_expression_generic_class_instances.setter
     def call_expression_generic_class_instances(
         self, value: dict[GenericClassInstanceKey, HirClass]
     ) -> None:
-        """声明 call-expression 所需的 generic class instances 宿主能力。"""
+        """Declare the generic class instances host capability required for call-expression."""
         ...
 
     @property
     def call_expression_mono_instances(self) -> list[HirFunction]:
-        """声明 call-expression 所需的 mono instances 宿主能力。"""
+        """Declare the mono instances host capability required for call-expression."""
         ...
 
     @call_expression_mono_instances.setter
     def call_expression_mono_instances(self, value: list[HirFunction]) -> None:
-        """声明 call-expression 所需的 mono instances 宿主能力。"""
+        """Declare the mono instances host capability required for call-expression."""
         ...
 
     @property
     def call_expression_unpack_temp_counter(self) -> int:
-        """声明 call-expression 所需的 unpack temp counter 宿主能力。"""
+        """Declare the unpack temp counter host capability required for call-expression."""
         ...
 
     @call_expression_unpack_temp_counter.setter
     def call_expression_unpack_temp_counter(self, value: int) -> None:
-        """声明 call-expression 所需的 unpack temp counter 宿主能力。"""
+        """Declare the unpack temp counter host capability required for call-expression."""
         ...
 
     def call_expression_next_unpack_temp_counter(self) -> int:
-        """声明 call-expression 所需的 next unpack temp counter 宿主能力。"""
+        """Declare the next unpack temp counter host capability required for call-expression."""
         ...
 
     def call_expression_callable_runtime_param_type(
         self, param_type: HirType
     ) -> HirType:
-        """声明 call-expression 所需的 callable runtime param type 宿主能力。"""
+        """Declare the callable runtime param type host capability required for call-expression."""
         ...
 
     def call_expression_callable_params(
         self, func: HirFunction, *, param_offset: int = 0
     ) -> list[HirParam]:
-        """声明 call-expression 所需的 callable params 宿主能力。"""
+        """Declare the callable params host capability required for call-expression."""
         ...
 
     def call_expression_check_call_kwargs(
         self, func: HirFunction, call: HirCall
     ) -> None:
-        """声明 call-expression 所需的 check call kwargs 宿主能力。"""
+        """Declare the check call kwargs host capability required for call-expression."""
         ...
 
     def call_expression_check_explicit_numeric_conversion_assignable(
         self, declared: HirType, inferred: HirType
     ) -> None:
-        """声明 call-expression 所需的 check explicit numeric conversion assignable 宿主能力。"""
+        """Declare the check explicit numeric conversion assignable host capability required for call-expression."""
         ...
 
     def call_expression_class_concrete_method_for_requirement(
         self, cls: HirClass, requirement: HirFunction
     ) -> HirFunction | None:
-        """声明 call-expression 所需的 class concrete method for requirement 宿主能力。"""
+        """Declare the class concrete method for requirement host capability required for call-expression."""
         ...
 
     def call_expression_class_field_types_for_attr_object(
         self, obj_type: HirType
     ) -> dict[str, HirType]:
-        """声明 call-expression 所需的 class field types for attr object 宿主能力。"""
+        """Declare the class field types for attr object host capability required for call-expression."""
         ...
 
     def call_expression_class_hard_requirement_methods_for_type(
         self, interface_type: HirType
     ) -> list[HirFunction]:
-        """声明 call-expression 所需的 class hard requirement methods for type 宿主能力。"""
+        """Declare the class hard requirement methods for type host capability required for call-expression."""
         ...
 
     def call_expression_class_interface_methods_for_type(
         self, interface_type: HirType
     ) -> list[HirFunction]:
-        """声明 call-expression 所需的 class interface methods for type 宿主能力。"""
+        """Declare the class interface methods for type host capability required for call-expression."""
         ...
 
     def call_expression_class_interface_runtime_bindings(
         self, interface_type: HirType
     ) -> dict[str, HirType]:
-        """声明 call-expression 所需的 class interface runtime bindings 宿主能力。"""
+        """Declare the class interface runtime bindings host capability required for call-expression."""
         ...
 
     def call_expression_class_interface_type_name(
         self, typ: HirType | None
     ) -> str | None:
-        """声明 call-expression 所需的 class interface type name 宿主能力。"""
+        """Declare the class interface type name host capability required for call-expression."""
         ...
 
     def call_expression_class_requirement_key(
         self, method: HirFunction
     ) -> tuple[object, ...]:
-        """声明 call-expression 所需的 class requirement key 宿主能力。"""
+        """Declare the class requirement key host capability required for call-expression."""
         ...
 
     def call_expression_class_runtime_interface_method(
@@ -320,25 +320,25 @@ class CallExpressionHost(Protocol):
         interface_key: str,
         owner_base_name: str,
     ) -> HirFunction:
-        """声明 call-expression 所需的 class runtime interface method 宿主能力。"""
+        """Declare the class runtime interface method host capability required for call-expression."""
         ...
 
     def call_expression_coerce_argument_expr(
         self, expr: HirExpression, expected_type: HirType
     ) -> HirExpression:
-        """声明 call-expression 所需的 coerce argument expr 宿主能力。"""
+        """Declare the coerce argument expr host capability required for call-expression."""
         ...
 
     def call_expression_coerce_protocol_value(
         self, expected_type: HirType, expr: HirExpression
     ) -> HirExpression:
-        """声明 call-expression 所需的 coerce protocol value 宿主能力。"""
+        """Declare the coerce protocol value host capability required for call-expression."""
         ...
 
     def call_expression_coerce_cref_rvalue(
         self, expr: HirExpression, expected_type: HirType | None = None
     ) -> HirExpression:
-        """声明 call-expression 所需的 coerce cref rvalue 宿主能力。"""
+        """Declare the coerce cref rvalue host capability required for call-expression."""
         ...
 
     def call_expression_complete_and_coerce_call_args(
@@ -349,85 +349,85 @@ class CallExpressionHost(Protocol):
         skip_self: bool = False,
         closed_interface: bool = False,
     ) -> None:
-        """声明 call-expression 所需的 complete and coerce call args 宿主能力。"""
+        """Declare the complete and coerce call args host capability required for call-expression."""
         ...
 
     def call_expression_current_function_is_destructor(self) -> bool:
-        """声明 call-expression 所需的 current function is destructor 宿主能力。"""
+        """Declare the current function is destructor host capability required for call-expression."""
         ...
 
     def call_expression_check_function_value_runtime_escape(
         self, declared: HirType, value: HirExpression, *, context: str = "assignment"
     ) -> None:
-        """声明 call-expression 所需的 check function value runtime escape 宿主能力。"""
+        """Declare the check function value runtime escape host capability required for call-expression."""
         ...
 
     def call_expression_ensure_concrete_class(
         self, cls: HirClass, context: str
     ) -> None:
-        """声明 call-expression 所需的 ensure concrete class 宿主能力。"""
+        """Declare the ensure concrete class host capability required for call-expression."""
         ...
 
     def call_expression_function_effective_return_type(
         self, func: HirFunction
     ) -> HirType | None:
-        """声明 call-expression 所需的 function effective return type 宿主能力。"""
+        """Declare the function effective return type host capability required for call-expression."""
         ...
 
     def call_expression_function_has_class_constraint_params(
         self, func: HirFunction, *, skip_self: bool = False
     ) -> bool:
-        """声明 call-expression 所需的 function has class constraint params 宿主能力。"""
+        """Declare the function has class constraint params host capability required for call-expression."""
         ...
 
     def call_expression_function_has_duck_params(
         self, func: HirFunction, *, skip_self: bool = False
     ) -> bool:
-        """声明 call-expression 所需的 function has duck params 宿主能力。"""
+        """Declare the function has duck params host capability required for call-expression."""
         ...
 
     def call_expression_function_has_kwargs(
         self, func: HirFunction, *, skip_self: bool = False
     ) -> bool:
-        """声明 call-expression 所需的 function has kwargs 宿主能力。"""
+        """Declare the function has kwargs host capability required for call-expression."""
         ...
 
     def call_expression_function_has_union_params(
         self, func: HirFunction, *, skip_self: bool = False
     ) -> bool:
-        """声明 call-expression 所需的 function has union params 宿主能力。"""
+        """Declare the function has union params host capability required for call-expression."""
         ...
 
     def call_expression_function_has_varargs(
         self, func: HirFunction, *, skip_self: bool = False
     ) -> bool:
-        """声明 call-expression 所需的 function has varargs 宿主能力。"""
+        """Declare the function has varargs host capability required for call-expression."""
         ...
 
     def call_expression_infer_attr_expr(self, expr: HirExpression) -> None:
-        """声明 call-expression 所需的 infer attr expr 宿主能力。"""
+        """Declare the infer attr expr host capability required for call-expression."""
         ...
 
     def call_expression_infer_builtin_attr_call(self, expr: HirCall) -> bool:
-        """声明 call-expression 所需的 infer builtin attr call 宿主能力。"""
+        """Declare the infer builtin attr call host capability required for call-expression."""
         ...
 
     def call_expression_infer_builtin_name_call(self, expr: HirCall) -> bool:
-        """声明 call-expression 所需的 infer builtin name call 宿主能力。"""
+        """Declare the infer builtin name call host capability required for call-expression."""
         ...
 
     def call_expression_infer_class(self, cls: HirClass) -> None:
-        """声明 call-expression 所需的 infer class 宿主能力。"""
+        """Declare the infer class host capability required for call-expression."""
         ...
 
     def call_expression_infer_function(self, func: HirFunction) -> None:
-        """声明 call-expression 所需的 infer function 宿主能力。"""
+        """Declare the infer function host capability required for call-expression."""
         ...
 
     def call_expression_infer_function_with_owner_class(
         self, func: HirFunction, owner_class: HirClass | None = None
     ) -> None:
-        """声明 call-expression 所需的 infer function with owner class 宿主能力。"""
+        """Declare the infer function with owner class host capability required for call-expression."""
         ...
 
     def call_expression_infer_generic_args(
@@ -438,29 +438,29 @@ class CallExpressionHost(Protocol):
         *,
         skip_self: bool = False,
     ) -> dict[str, HirType] | None:
-        """声明 call-expression 所需的 infer generic args 宿主能力。"""
+        """Declare the infer generic args host capability required for call-expression."""
         ...
 
     def call_expression_is_class_interface_type(self, typ: HirType | None) -> bool:
-        """声明 call-expression 所需的 is class interface type 宿主能力。"""
+        """Declare the is class interface type host capability required for call-expression."""
         ...
 
     def call_expression_is_exception_class(self, cls: HirClass) -> bool:
-        """声明 call-expression 所需的 is exception class 宿主能力。"""
+        """Declare the is exception class host capability required for call-expression."""
         ...
 
     def call_expression_is_protocol_type(self, typ: HirType) -> bool:
-        """声明 call-expression 所需的 is protocol type 宿主能力。"""
+        """Declare the call-expression host capability for is protocol type."""
         ...
 
     def call_expression_is_readonly_expr(self, expr: HirExpression) -> bool:
-        """声明 call-expression 所需的 is readonly expr 宿主能力。"""
+        """Declare the call-expression host capability for is readonly expr."""
         ...
 
     def call_expression_monomorphize(
         self, func: HirFunction, type_args: Mapping[str, HirType]
     ) -> HirFunction | None:
-        """声明 call-expression 所需的 monomorphize 宿主能力。"""
+        """Declare the call-expression host capability for monomorphize."""
         ...
 
     def call_expression_monomorphize_class_constraint_params(
@@ -472,7 +472,7 @@ class CallExpressionHost(Protocol):
         skip_self: bool = False,
         owner_class: HirClass | None = None,
     ) -> HirFunction | None:
-        """声明 call-expression 所需的 monomorphize class constraint params 宿主能力。"""
+        """Declare the call-expression host capability for monomorphize class constraint params."""
         ...
 
     def call_expression_monomorphize_duck_params(
@@ -484,7 +484,7 @@ class CallExpressionHost(Protocol):
         skip_self: bool = False,
         owner_class: HirClass | None = None,
     ) -> HirFunction | None:
-        """声明 call-expression 所需的 monomorphize duck params 宿主能力。"""
+        """Declare the call-expression host capability for monomorphize duck params."""
         ...
 
     def call_expression_monomorphize_kwargs(
@@ -497,7 +497,7 @@ class CallExpressionHost(Protocol):
         owner_class: HirClass | None = None,
         call_expr: HirCall | None = None,
     ) -> HirFunction | None:
-        """声明 call-expression 所需的 monomorphize kwargs 宿主能力。"""
+        """Declare the call-expression host capability for monomorphize kwargs."""
         ...
 
     def call_expression_monomorphize_union_params(
@@ -509,7 +509,7 @@ class CallExpressionHost(Protocol):
         skip_self: bool = False,
         owner_class: HirClass | None = None,
     ) -> HirFunction | None:
-        """声明 call-expression 所需的 monomorphize union params 宿主能力。"""
+        """Declare the call-expression host capability for monomorphize union params."""
         ...
 
     def call_expression_monomorphize_varargs(
@@ -522,74 +522,74 @@ class CallExpressionHost(Protocol):
         owner_class: HirClass | None = None,
         call_expr: HirCall | None = None,
     ) -> HirFunction | None:
-        """声明 call-expression 所需的 monomorphize varargs 宿主能力。"""
+        """Declare the call-expression host capability for monomorphize varargs."""
         ...
 
     def call_expression_box_variant_expr(
         self, target_type: HirType, value: HirExpression
     ) -> HirVariantConsExpr:
-        """声明 call-expression 所需的 box variant expr 宿主能力。"""
+        """Declare the call-expression host capability for box variant expr."""
         ...
 
     def call_expression_coerce_selected_ref_like_variant_member(
         self, expr: HirVariantConsExpr
     ) -> None:
-        """声明 call-expression 所需的 coerce selected ref like variant member 宿主能力。"""
+        """Declare the call-expression host capability for coerce selected ref like variant member."""
         ...
 
     def call_expression_protocol_interface_methods(
         self, protocol_type: HirType
     ) -> list[HirFunction]:
-        """声明 call-expression 所需的 protocol interface methods 宿主能力。"""
+        """Declare the call-expression host capability for protocol interface methods."""
         ...
 
     def call_expression_protocol_runtime_key(self, protocol_type: HirType) -> str:
-        """声明 call-expression 所需的 protocol runtime key 宿主能力。"""
+        """Declare the call-expression host capability for protocol runtime key."""
         ...
 
     def call_expression_resolve_constructor(
         self, cls: HirClass, class_name: str, expr: HirCall | HirNewExpr
     ) -> HirFunction | None:
-        """声明 call-expression 所需的 resolve constructor 宿主能力。"""
+        """Declare the call-expression host capability for resolve constructor."""
         ...
 
     def call_expression_resolve_function_call(
         self, expr: HirCall
     ) -> HirFunction | None:
-        """声明 call-expression 所需的 resolve function call 宿主能力。"""
+        """Declare the call-expression host capability for resolve function call."""
         ...
 
     def call_expression_resolve_module_attr_call(self, expr: HirCall) -> bool:
-        """声明 call-expression 所需的 resolve module attr call 宿主能力。"""
+        """Declare the call-expression host capability for resolve module attr call."""
         ...
 
     def call_expression_resolve_variant_method_call(
         self, expr: HirCall, obj_type: HirType | None
     ) -> list[tuple[int, HirType, HirFunction]] | None:
-        """声明 call-expression 所需的 resolve variant method call 宿主能力。"""
+        """Declare the call-expression host capability for resolve variant method call."""
         ...
 
     def call_expression_select_variant_member(
         self, variant_type: HirType, value_type: HirType
     ) -> int | None:
-        """声明 call-expression 所需的 select variant member 宿主能力。"""
+        """Declare the call-expression host capability for select variant member."""
         ...
 
     def call_expression_substitute_type_args(
         self, typ: HirType, type_args: Mapping[str, HirType]
     ) -> HirType:
-        """声明 call-expression 所需的 substitute type args 宿主能力。"""
+        """Declare the call-expression host capability for substitute type args."""
         ...
 
     def call_expression_substitute_type_object_exprs[
         NodeT: (HirExpression, HirStatement)
     ](self, node: NodeT, type_args: Mapping[str, HirType]) -> NodeT:
-        """声明 call-expression 所需的 substitute type object exprs 宿主能力。"""
+        """Declare the call-expression host capability for substitute type object exprs."""
         ...
 
 
 class CallExpressionAnalyzer(CallExpressionInferenceMixin):
-    """拥有调用分派、参数展开、方法、构造、泛型与析构边界闭包。"""
+    """Own closures for call dispatch, argument unpacking, methods, construction, generics, and destructor boundaries."""
 
     _host: CallExpressionHost
     _type_error_cls: type[Exception]
@@ -1156,19 +1156,19 @@ class CallExpressionAnalyzer(CallExpressionInferenceMixin):
         return self._host.call_expression_substitute_type_object_exprs(node, type_args)
 
     def infer_call_expr(self, expr: HirCall) -> None:
-        """推断调用表达式。"""
+        """Infer a call expression."""
 
         self._infer_call_expr(expr)
 
     def resolve_generic_class_type(self, typ: HirGenericClassType) -> HirUnresolvedType:
-        """解析泛型 class 类型。"""
+        """Resolve a generic class type."""
 
         return self._resolve_generic_class_type(typ)
 
     def complete_generic_class_type_args(
         self, target: HirClass, type_args: list[HirType]
     ) -> list[HirType]:
-        """补全泛型 class 的默认类型参数。"""
+        """Fill in default type arguments for a generic class."""
 
         return self._complete_generic_class_type_args(target, type_args)
 
@@ -1177,19 +1177,19 @@ class CallExpressionAnalyzer(CallExpressionInferenceMixin):
         typ: HirGenericClassType,
         target: HirClass | None = None,
     ) -> HirClass:
-        """返回泛型 class 类型对应的具体实例。"""
+        """Return the concrete instance for a generic class type."""
 
         return self._generic_class_instance_for_type(typ, target)
 
     def destructor_bound_names_in_match_case(self, case: HirMatchCase) -> set[str]:
-        """收集析构函数 match case 绑定名称。"""
+        """Collect binding names from a destructor match case."""
 
         return self._destructor_bound_names_in_match_case(case)
 
     def destructor_class_has_cleanup_risk(
         self, cls: HirClass, visiting: set[int]
     ) -> bool:
-        """判断 class 是否携带析构 cleanup 风险。"""
+        """Check whether a class carries destructor cleanup risk."""
 
         return self._destructor_class_has_cleanup_risk(cls, visiting)
 
@@ -1200,7 +1200,7 @@ class CallExpressionAnalyzer(CallExpressionInferenceMixin):
         *,
         require_current_destructor: bool = True,
     ) -> bool:
-        """判断析构上下文的构造调用是否静态无 unwind。"""
+        """Check whether a constructor call in a destructor context is statically unwind-free."""
 
         return self._destructor_constructor_call_is_static_no_unwind(
             target,
@@ -1209,7 +1209,7 @@ class CallExpressionAnalyzer(CallExpressionInferenceMixin):
         )
 
     def destructor_constructor_expr_class(self, expr: HirCall) -> HirClass | None:
-        """返回析构上下文构造表达式的 class。"""
+        """Return the class of a constructor expression in a destructor context."""
 
         return self._destructor_constructor_expr_class(expr)
 
@@ -1218,7 +1218,7 @@ class CallExpressionAnalyzer(CallExpressionInferenceMixin):
         expr: HirExpression | None,
         local_receivers: set[str],
     ) -> bool:
-        """判断表达式是否为安全的局部构造对象字段 receiver。"""
+        """Check whether an expression is a safe field receiver on a locally constructed object."""
 
         return self._destructor_expr_is_safe_local_constructor_field_receiver(
             expr, local_receivers
@@ -1232,7 +1232,7 @@ class CallExpressionAnalyzer(CallExpressionInferenceMixin):
         allow_self_field_method: bool = False,
         allow_local_constructor_method: bool = False,
     ) -> None:
-        """校验析构函数调用的异常边界。"""
+        """Validate the exception boundary for a destructor call."""
 
         self._check_destructor_call_boundary(
             target,
@@ -1250,7 +1250,7 @@ class CallExpressionAnalyzer(CallExpressionInferenceMixin):
         source_name: str,
         source_label: str,
     ) -> HirExpression:
-        """按参数 contract 转换 closed-interface 实参。"""
+        """Convert a closed-interface argument according to the parameter contract."""
 
         return self._coerce_closed_interface_argument_for_param(
             arg,
@@ -1266,7 +1266,7 @@ class CallExpressionAnalyzer(CallExpressionInferenceMixin):
         overloads: OverloadSetView[HirFunction] | OverloadSetView[HirNode] | None,
         display_name: str,
     ) -> HirFunction | None:
-        """选择 runtime keyword-unpack 的 overload 目标。"""
+        """Select the overload target for runtime keyword-unpack."""
 
         return self._runtime_kw_unpack_overload_target(expr, overloads, display_name)
 
@@ -1277,31 +1277,31 @@ class CallExpressionAnalyzer(CallExpressionInferenceMixin):
         *,
         skip_self: bool = False,
     ) -> None:
-        """展开函数调用的 runtime keyword-star 参数。"""
+        """Unpack runtime keyword-star arguments for a function call."""
 
         self._expand_runtime_kw_star_call_args_for_function(
             expr, target, skip_self=skip_self
         )
 
     def infer_generic_class_cons_expr(self, expr: HirGenericClassConsExpr) -> None:
-        """推断泛型 class 构造表达式。"""
+        """Infer a generic class constructor expression."""
 
         self._infer_generic_class_cons_expr(expr)
 
     def infer_generic_class_type_object_expr(
         self, expr: HirGenericClassTypeObjectExpr
     ) -> None:
-        """推断泛型 class type-object 表达式。"""
+        """Infer a generic class type-object expression."""
 
         self._infer_generic_class_type_object_expr(expr)
 
     def expand_kw_star_call_args(self, expr: HirCall | HirGenericClassConsExpr) -> None:
-        """展开静态 keyword-star 参数。"""
+        """Unpack static keyword-star arguments."""
 
         self._expand_kw_star_call_args(expr)
 
     def single_constructor_candidate(self, target: HirClass) -> HirFunction | None:
-        """返回唯一的构造函数候选。"""
+        """Return the unique constructor candidate."""
 
         return self._single_constructor_candidate(target)
 
@@ -1312,32 +1312,32 @@ class CallExpressionAnalyzer(CallExpressionInferenceMixin):
         *,
         skip_self: bool = False,
     ) -> None:
-        """校验 interface 调用实参的 closed ABI。"""
+        """Validate the closed ABI for interface call arguments."""
 
         self._check_interface_call_args_closed_abi(call, func, skip_self=skip_self)
 
     def interface_callable_label(self, func: HirFunction | None) -> str:
-        """返回 interface callable 的诊断标签。"""
+        """Return the diagnostic label for an interface callable."""
 
         return self._interface_callable_label(func)
 
     def box_closed_interface_variant_expr(
         self, expected: HirVariantType, arg: HirExpression
     ) -> HirExpression:
-        """为 closed interface 装箱 variant 实参。"""
+        """Box a variant argument for a closed interface."""
 
         return self._box_closed_interface_variant_expr(expected, arg)
 
     def closed_interface_value_mismatch(
         self, expected: HirType, actual: HirType
     ) -> str | None:
-        """返回 closed-interface 值不匹配诊断。"""
+        """Return the closed-interface value mismatch diagnostic."""
 
         return self._closed_interface_value_mismatch(expected, actual)
 
     def class_static_interface_methods_for_type(
         self, interface_type: HirType
     ) -> list[HirFunction]:
-        """返回 class interface 的静态方法集合。"""
+        """Return the set of static methods for the class interface."""
 
         return self._class_static_interface_methods_for_type(interface_type)

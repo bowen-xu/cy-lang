@@ -1,4 +1,4 @@
-"""组合名称解析阶段的控制流职责。"""
+"""Compose control-flow responsibilities for the name-resolution stage."""
 
 from __future__ import annotations
 
@@ -31,4 +31,4 @@ class FlowNameResolutionMixin(
     ReadWriteNameResolutionMixin,
     ABC,
 ):
-    """组合作用域标记、静态判断、分支歧义与读写收集职责。"""
+    """Compose scope-marking, static evaluation, branch-ambiguity, and read/write collection responsibilities."""

@@ -1,4 +1,4 @@
-"""提供 dict container fragments 的运行时空宿主。"""
+"""Provides a runtime empty host for dict container fragments."""
 
 from __future__ import annotations
 
@@ -6,4 +6,4 @@ __all__: list[str] = ["DictContainerHost"]
 
 
 class DictContainerHost:
-    """承载静态 capability；运行时不声明方法以免遮蔽 composite MRO。"""
+    """Carry static capability; omit runtime methods to avoid shadowing the composite MRO."""

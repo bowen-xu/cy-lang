@@ -1,4 +1,4 @@
-"""提供保守的 match/case subject 收窄键。"""
+"""Provide conservative narrowing keys for match/case subjects."""
 
 from __future__ import annotations
 
@@ -34,15 +34,16 @@ __all__: list[str] = ["match_expr_key", "match_narrowing_key"]
 
 
 def match_narrowing_key(expr: HirExpression) -> str | None:
-    """返回可以安全收窄的 subject expression 稳定键。"""
+    """Return a stable key for a subject expression that can be safely narrowed."""
     return _stable_expr_key(expr)
 
 
 def match_expr_key(expr: HirExpression) -> str | None:
-    """返回重复 match subject expression 的结构键。
+    """Return a structural key for repeated match subject expressions.
 
-    与 ``match_narrowing_key`` 不同，本函数接受调用和算术表达式等非左值。该键仅在
-    case body 内用于把已求值 subject 的完全重复表达式映射回 subject slot。
+    Unlike ``match_narrowing_key``, this accepts non-lvalues such as calls and
+    arithmetic expressions. The key is used only within a case body to map
+    exact repeats of the evaluated subject back to the subject slot.
     """
     return _expr_key(expr)
 

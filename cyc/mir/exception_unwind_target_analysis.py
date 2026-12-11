@@ -1,4 +1,4 @@
-"""解析 exception unwind 分析使用的静态调用目标与无 unwind 边界。"""
+"""Resolve static call targets and non-unwinding boundaries for exception unwind analysis."""
 
 from __future__ import annotations
 
@@ -32,7 +32,7 @@ __all__: list[str] = ["ExceptionUnwindTargetAnalysisMixin"]
 
 
 def _unique_metadata_targets(targets: list[HirFunction]) -> list[HirFunction]:
-    """按对象身份去重，同时保持 HIR metadata 的原始目标顺序。"""
+    """Deduplicate by object identity while preserving the original target order in HIR metadata."""
 
     seen: set[int] = set()
     unique: list[HirFunction] = []
@@ -46,19 +46,19 @@ def _unique_metadata_targets(targets: list[HirFunction]) -> list[HirFunction]:
 
 
 def _name_is_proven(name: str, names: set[str] | None) -> bool:
-    """判断名称是否属于当前路径已证明安全的集合。"""
+    """Check whether a name belongs to the set proven safe on the current path."""
 
     return names is not None and name in names
 
 
 class ExceptionUnwindTargetAnalysisMixin:
-    """收集 resolved 调用目标，并识别稳定的无 unwind 调用形态。"""
+    """Collect resolved call targets and identify stable non-unwinding call forms."""
 
     def _metadata_expr_target_functions(
         self: ExceptionUnwindHost,
         expression: HirExpression,
     ) -> list[HirFunction]:
-        """返回表达式 metadata 直接引用的函数目标。"""
+        """Return function targets directly referenced by expression metadata."""
 
         targets: list[HirFunction] = []
         if isinstance(expression, HirBinOp):
@@ -81,7 +81,7 @@ class ExceptionUnwindTargetAnalysisMixin:
         self: ExceptionUnwindHost,
         statement: HirStatement,
     ) -> list[HirFunction]:
-        """返回语句 metadata 直接引用的函数目标。"""
+        """Return function targets directly referenced by statement metadata."""
 
         targets: list[HirFunction] = []
         if isinstance(statement, HirAssign):
@@ -108,7 +108,7 @@ class ExceptionUnwindTargetAnalysisMixin:
         self: ExceptionUnwindHost,
         call: HirCall,
     ) -> bool:
-        """判断调用是否属于 MIR 已知不会 unwind 的容器运行时方法。"""
+        """Check whether a call is a container runtime method known to MIR not to unwind."""
 
         callee = call.callee
         if not isinstance(callee, HirAttr):
@@ -128,7 +128,7 @@ class ExceptionUnwindTargetAnalysisMixin:
         self: ExceptionUnwindHost,
         call: HirCall,
     ) -> bool:
-        """判断调用是否属于静态可证无 unwind 的 builtin。"""
+        """Check whether a call is a builtin statically proven not to unwind."""
 
         callee = call.callee
         if not isinstance(callee, HirNameRef):
@@ -148,7 +148,7 @@ class ExceptionUnwindTargetAnalysisMixin:
         self: ExceptionUnwindHost,
         call: HirCall,
     ) -> bool:
-        """判断调用是否只是无参数的 ref/cref 解引用。"""
+        """Check whether a call is merely an argument-free ref/cref dereference."""
 
         if call.args or call.kwargs or call.kw_unpack_args:
             return False
@@ -159,7 +159,7 @@ class ExceptionUnwindTargetAnalysisMixin:
         self: ExceptionUnwindHost,
         call: HirCall,
     ) -> bool:
-        """判断调用是否为无需用户构造器的 class value 默认构造。"""
+        """Check whether a call is default construction of a class value requiring no user constructor."""
 
         if call.args or call.kwargs or call.kw_unpack_args:
             return False
@@ -184,7 +184,7 @@ class ExceptionUnwindTargetAnalysisMixin:
         clean_callable_dict_view_iterator_names: set[str] | None = None,
         legacy_callable_boundary_names: set[str] | None = None,
     ) -> bool:
-        """判断 iter/enumerate 的来源是否已证明采用 clean callable storage。"""
+        """Check whether the source of iter/enumerate is proven to use clean callable storage."""
 
         del legacy_callable_boundary_names
         callee = call.callee
@@ -269,7 +269,7 @@ class ExceptionUnwindTargetAnalysisMixin:
         current_func: HirFunction,
         visiting: ExceptionUnwindAnalysisState | set[int],
     ) -> bool:
-        """判断 try/finally 控制流是否不会把异常传播到外层。"""
+        """Check whether try/finally control flow will not propagate exceptions outward."""
 
         state = ExceptionUnwindAnalysisState.for_query(visiting)
         if not (

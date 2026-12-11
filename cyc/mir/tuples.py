@@ -405,27 +405,27 @@ class TupleLoweringMixin(TupleSubscriptLoweringMixin):
 
 @dataclass(slots=True)
 class TupleLoweringOrchestrator(TupleLoweringMixin):
-    """拥有 tuple comparison/subscript lowering，并转发窄 host 能力。"""
+    """Own tuple comparison/subscript lowering and forward narrow host capabilities."""
 
     host: TupleLoweringHost
 
     def const_bool_var(self, value: bool, name: str) -> MirVar:
-        """构造 tuple comparison 使用的布尔常量。"""
+        """Build a boolean constant used in tuple comparison."""
 
         return self._const_bool_var(value, name)
 
     def and_bool_vars(self, left: MirVar, right: MirVar, name: str) -> MirVar:
-        """合并 tuple comparison 的布尔与结果。"""
+        """Combine boolean AND results for tuple comparison."""
 
         return self._and_bool_vars(left, right, name)
 
     def or_bool_vars(self, left: MirVar, right: MirVar, name: str) -> MirVar:
-        """合并 tuple comparison 的布尔或结果。"""
+        """Combine boolean OR results for tuple comparison."""
 
         return self._or_bool_vars(left, right, name)
 
     def lower_tuple_operand_addr(self, expr: HirExpression) -> MirVar:
-        """取得 tuple comparison operand 地址。"""
+        """Obtain the address of a tuple comparison operand."""
 
         return self._lower_tuple_operand_addr(expr)
 
@@ -435,24 +435,24 @@ class TupleLoweringOrchestrator(TupleLoweringMixin):
         elem_type: HirType,
         name: str,
     ) -> MirVar:
-        """加载 tuple equality comparison 的元素值。"""
+        """Load an element value for tuple equality comparison."""
 
         return self._load_tuple_equality_elem(elem_addr, elem_type, name)
 
     @property
     @override
     def _current_func(self) -> MirFunction:
-        return self.host._current_func  # pyright: ignore[reportPrivateUsage]  # 窄 host contract
+        return self.host._current_func  # pyright: ignore[reportPrivateUsage]  # Narrow host contract
 
     @property
     @override
     def _current_block(self) -> MirBasicBlock:
-        return self.host._current_block  # pyright: ignore[reportPrivateUsage]  # 窄 host contract
+        return self.host._current_block  # pyright: ignore[reportPrivateUsage]  # Narrow host contract
 
     @_current_block.setter
     @override
     def _current_block(self, value: MirBasicBlock) -> None:
-        self.host._current_block = value  # pyright: ignore[reportPrivateUsage]  # 窄 host contract
+        self.host._current_block = value  # pyright: ignore[reportPrivateUsage]  # Narrow host contract
 
     @overload
     def _canonical_type(self, typ: None) -> None: ...
@@ -462,36 +462,36 @@ class TupleLoweringOrchestrator(TupleLoweringMixin):
 
     @override
     def _canonical_type(self, typ: HirType | None) -> HirType | None:
-        # 通过窄 host contract 访问 root 的类型规范化能力。
-        return self.host._canonical_type(typ)  # pyright: ignore[reportPrivateUsage]  # 窄接口
+        # Access the root's type normalization capability via the narrow host contract.
+        return self.host._canonical_type(typ)  # pyright: ignore[reportPrivateUsage]  # Narrow interface
 
     @override
     def _is_lowerable_lvalue_expr(self, expr: HirExpression) -> bool:
-        # 通过窄 host contract 查询 lvalue 能力。
+        # Query lvalue capability via the narrow host contract.
         host = self.host
-        # 窄接口。
+        # Narrow interface.
         lowerable = host._is_lowerable_lvalue_expr  # pyright: ignore[reportPrivateUsage]
         return lowerable(expr)
 
     @override
     def _lower_lvalue_addr(self, expression: HirExpression) -> MirVar:
-        # 通过窄 host contract 物化 lvalue 地址。
+        # Materialize lvalue address via the narrow host contract.
         host = self.host
-        # 窄接口。
+        # Narrow interface.
         lower_addr = host._lower_lvalue_addr  # pyright: ignore[reportPrivateUsage]
         return lower_addr(expression)
 
     def _match_narrowed_expr_var(self, expr: HirExpression) -> MirVar | None:
-        # 通过窄 host contract 查询 narrowing 结果。
+        # Query narrowing result via the narrow host contract.
         host = self.host
-        # 窄接口。
+        # Narrow interface.
         match_narrowed = host._match_narrowed_expr_var  # pyright: ignore[reportPrivateUsage]
         return match_narrowed(expr)
 
     @override
     def _types_match(self, left: HirType, right: HirType) -> bool:
         host = self.host
-        return host._types_match(left, right)  # pyright: ignore[reportPrivateUsage]  # 窄接口
+        return host._types_match(left, right)  # pyright: ignore[reportPrivateUsage]  # Narrow interface
 
     def _callable_storage_has_child_coverage(
         self,
@@ -499,9 +499,9 @@ class TupleLoweringOrchestrator(TupleLoweringMixin):
         kind: str,
         count: int,
     ) -> bool:
-        # 窄 host contract。
+        # Narrow host contract.
         host = self.host
-        # 窄接口。
+        # Narrow interface.
         coverage = host._callable_storage_has_child_coverage  # pyright: ignore[reportPrivateUsage]
         return coverage(abi, kind, count)
 
@@ -511,9 +511,9 @@ class TupleLoweringOrchestrator(TupleLoweringMixin):
         abi: CallableStorageAbi,
         index: int,
     ) -> CallableStorageAbi | None:
-        # 窄 host contract。
+        # Narrow host contract.
         host = self.host
-        # 窄接口。
+        # Narrow interface.
         fn = host._tuple_child_callable_storage_abi  # pyright: ignore[reportPrivateUsage]
         return fn(abi, index)
 
@@ -523,9 +523,9 @@ class TupleLoweringOrchestrator(TupleLoweringMixin):
         value_type: HirType,
         target_type: HirType | None,
     ) -> MirVar:
-        # 窄 host contract。
+        # Narrow host contract.
         host = self.host
-        # 窄接口。
+        # Narrow interface.
         fn = host._coerce_tuple_iter_value  # pyright: ignore[reportPrivateUsage]
         return fn(value, value_type, target_type)
 
@@ -536,9 +536,9 @@ class TupleLoweringOrchestrator(TupleLoweringMixin):
         index: int,
         tuple_callable_storage_abi: CallableStorageAbi | None,
     ) -> CallableStorageMetadata:
-        # 窄 host contract。
+        # Narrow host contract.
         host = self.host
-        # 窄接口。
+        # Narrow interface.
         fn = host._project_tuple_element_callable_metadata  # pyright: ignore[reportPrivateUsage]
         return fn(
             tuple_ptr,
@@ -553,9 +553,9 @@ class TupleLoweringOrchestrator(TupleLoweringMixin):
         target_type: HirType | None,
         metadata: Mapping[str, object],
     ) -> None:
-        # 窄 host contract。
+        # Narrow host contract.
         host = self.host
-        # 窄接口。
+        # Narrow interface.
         fn = host._apply_projected_callable_storage_metadata  # pyright: ignore[reportPrivateUsage]
         fn(
             target,
@@ -568,27 +568,27 @@ class TupleLoweringOrchestrator(TupleLoweringMixin):
         self,
         expression: HirExpression,
     ) -> ExpressionLoweringResult:
-        # 窄 host contract。
+        # Narrow host contract.
         host = self.host
-        # 窄接口。
+        # Narrow interface.
         fn = host._lower_expr  # pyright: ignore[reportPrivateUsage]
         return fn(expression)
 
     @override
     def _copy_callable_storage_abi(self, target: MirVar, source: MirVar) -> None:
-        # 窄 host contract。
+        # Narrow host contract.
         host = self.host
-        # 窄接口。
+        # Narrow interface.
         fn = host._copy_callable_storage_abi  # pyright: ignore[reportPrivateUsage]
         fn(target, source)
 
     def is_comparison(self, expr: HirBinOp) -> bool:
-        """判断表达式是否应由 tuple comparison lowering 处理。"""
+        """Return whether the expression should be handled by tuple comparison lowering."""
 
         return self._is_tuple_comparison_expr(expr)
 
     def lower_comparison(self, expr: HirBinOp) -> ExpressionLoweringResult:
-        """降低 tuple comparison。"""
+        """Lower a tuple comparison."""
 
         return self._lower_tuple_comparison_expr(expr)
 
@@ -597,7 +597,7 @@ class TupleLoweringOrchestrator(TupleLoweringMixin):
         expr: HirSubscript,
         tuple_type: HirTupleType,
     ) -> ExpressionLoweringResult:
-        """降低 tuple value subscript。"""
+        """Lower a tuple value subscript."""
 
         return self._lower_tuple_subscript_value(expr, tuple_type)
 
@@ -606,7 +606,7 @@ class TupleLoweringOrchestrator(TupleLoweringMixin):
         expr: HirSubscript,
         tuple_type: HirTupleType,
     ) -> MirVar:
-        """降低 tuple dynamic lvalue subscript。"""
+        """Lower a tuple dynamic lvalue subscript."""
 
         return self._lower_dynamic_tuple_subscript_addr(expr, tuple_type)
 
@@ -617,7 +617,7 @@ class TupleLoweringOrchestrator(TupleLoweringMixin):
         index: int,
         name: str,
     ) -> MirVar:
-        """投影 tuple 元素地址。"""
+        """Project a tuple element address."""
 
         return self._tuple_elem_addr(tuple_ptr, elem_type, index, name)
 
@@ -625,6 +625,6 @@ class TupleLoweringOrchestrator(TupleLoweringMixin):
         self,
         tuple_type: HirTupleType,
     ) -> HirType | None:
-        """返回 dynamic lvalue subscript 可用的同构元素类型。"""
+        """Return the homogeneous element type usable for a dynamic lvalue subscript."""
 
         return self._homogeneous_tuple_lvalue_type(tuple_type)

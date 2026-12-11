@@ -1,4 +1,4 @@
-"""MIR 表达式分派与基础值 lowering。"""
+"""MIR expression dispatch and basic value lowering."""
 
 from __future__ import annotations
 
@@ -60,11 +60,11 @@ if TYPE_CHECKING:
 else:
 
     class _ExpressionDispatchAndValueHost:
-        """运行时空基类；静态检查阶段由完整宿主契约替代。"""
+        """Runtime empty base class; replaced by the full host contract during static checking."""
 
 
 class ExpressionDispatchAndValueLoweringMixin(_ExpressionDispatchAndValueHost, ABC):
-    """分派 HIR 表达式并降低 literal、名称与类型对象值。"""
+    """Dispatch HIR expressions and lower literal, name, and type-object values."""
 
     @override
     def _lower_expr(self, expression: HirExpression) -> ExpressionLoweringResult:
@@ -301,8 +301,8 @@ class ExpressionDispatchAndValueLoweringMixin(_ExpressionDispatchAndValueHost, A
             and not isinstance(expr_storage_type, aggregate_value_types)
             and not (is_variant_family_type(expr_storage_type))
         ):
-            # 参数入口 SSA 值仅在当前绑定仍是入口变量时可用；物化槽后必须读取槽，
-            # 否则赋值、分支合并和循环回边都会继续观察旧参数值。
+            # Parameter entry SSA value is only valid while bound to the entry variable; once a slot is materialized, read from the slot,
+            # otherwise assignments, branch merges, and loop backedges would keep observing the stale parameter value.
             for param in self._current_func.params:
                 if param.name == f"%{expr.name}" and (alloc is None or alloc is param):
                     if expr.name in self._by_ref_capture_names:

@@ -1,8 +1,9 @@
-"""维护活动异常清理期间二次异常的 terminate landing。
+"""Maintain the terminate landing for secondary exceptions during active exception cleanup.
 
-zero-cost EH 中，异常传播路径上的析构若再次抛出，语言契约要求立即终止，
-不能继续执行剩余析构，也不能进入外围 handler。MIR 为每个函数复用一个
-catch-all landing，析构调用在活动清理模式下以 invoke 连接到该 landing。
+In zero-cost EH, if a destructor throws again on the exception propagation path,
+the language contract requires immediate termination without running remaining
+destructors or entering outer handlers. MIR reuses one catch-all landing per
+function, and destructor calls connect to it via invoke in active cleanup mode.
 """
 
 from __future__ import annotations
@@ -16,13 +17,13 @@ TERMINATE_LANDING_LABEL = "eh_active_unwind_terminate"
 
 
 def ensure_terminate_landing(function: MirFunction) -> str:
-    """返回函数唯一的活动清理 terminate landing 标签，必要时创建。
+    """Return the function's unique active-cleanup terminate landing label, creating it if needed.
 
     Args:
-        function: 需要连接 terminate unwind edge 的 MIR 函数。
+        function: MIR function requiring a terminate unwind edge connection.
 
     Returns:
-        catch-all landing block 的标签。
+        Label of the catch-all landing block.
     """
 
     if TERMINATE_LANDING_LABEL in function.landing_blocks:

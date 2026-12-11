@@ -1,4 +1,4 @@
-"""exception record container view 的安全性与参数递归分析。"""
+"""Recursive safety and parameter analysis for exception record container views."""
 
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ __all__: list[str] = ["ExceptionRecordContainerFlowAnalyzer"]
 
 @dataclass(slots=True)
 class ExceptionRecordContainerFlowAnalyzer:
-    """封装 exception record 容器 view 的递归安全性闭包。"""
+    """Encapsulate recursive safety closures for exception record container views."""
 
     host: ExceptionAnalysisHost
     queries: ExceptionRecordBaseQueries
@@ -46,7 +46,7 @@ class ExceptionRecordContainerFlowAnalyzer:
         expr: HirExpression | None,
         visiting: set[RecordIdentityVisitKey] | None = None,
     ) -> ExceptBindingUseKind:
-        """执行 exception record flow 分析“expr_exception_record_container_view_call_use_kind”。"""
+        """Run exception record flow analysis `expr_exception_record_container_view_call_use_kind`."""
         if not container_names or not isinstance(expr, HirCall):
             return ExceptBindingUseKind.UNUSED
         if visiting is None:
@@ -75,7 +75,7 @@ class ExceptionRecordContainerFlowAnalyzer:
         resolved: HirFunction,
         visiting: set[tuple[int, str]],
     ) -> ExceptBindingUseKind:
-        """执行 exception record flow 递归子步骤。"""
+        """Execute a recursive substep of exception record flow analysis."""
         params = [
             param
             for param in resolved.params
@@ -141,7 +141,7 @@ class ExceptionRecordContainerFlowAnalyzer:
         payload_field_allowed: bool = False,
         direct_container_payload_field_allowed: bool = False,
     ) -> bool:
-        """执行 exception record flow 分析“stmt_is_safe_exception_record_container_view_literal”。"""
+        """Run exception record flow analysis `stmt_is_safe_exception_record_container_view_literal`."""
         if not (
             isinstance(stmt, HirVarDecl)
             and (not stmt.is_global)
@@ -185,7 +185,7 @@ class ExceptionRecordContainerFlowAnalyzer:
         payload_field_allowed: bool = False,
         direct_container_payload_field_allowed: bool = False,
     ) -> bool:
-        """执行 exception record flow 递归子步骤。"""
+        """Execute a recursive substep of exception record flow analysis."""
         if not isinstance(expr, HirExpression):
             return True
         if not self.host._expr_references_names(expr, {local_name}):
@@ -222,7 +222,7 @@ class ExceptionRecordContainerFlowAnalyzer:
         payload_field_allowed: bool = False,
         direct_container_payload_field_allowed: bool = False,
     ) -> bool:
-        """执行 exception record flow 分析“expr_is_safe_exception_record_container_view”。"""
+        """Run exception record flow analysis `expr_is_safe_exception_record_container_view`."""
         if (
             isinstance(expr, HirCall)
             and isinstance(expr.callee, HirNameRef)
@@ -257,7 +257,7 @@ class ExceptionRecordContainerFlowAnalyzer:
             )
         ):
             return True
-        # 仅检查 record 类型不读取 payload，完整遍历 guard 的子表达式也应安全。
+        # Only checks record type without reading payload; subexpressions traversed by the guard are also safe.
         if self.queries.expr_is_exception_record_container_type_guard_view(
             expr, local_name
         ):
@@ -269,7 +269,7 @@ class ExceptionRecordContainerFlowAnalyzer:
     def expr_is_safe_exception_record_container_view_call(
         self, expr: HirCall, local_name: str, *, payload_field_allowed: bool = False
     ) -> bool:
-        """执行 exception record flow 分析“expr_is_safe_exception_record_container_view_call”。"""
+        """Run exception record flow analysis `expr_is_safe_exception_record_container_view_call`."""
         if expr.kw_unpack_args or expr.runtime_kwarg_sources:
             return False
         targets = self.host._call_target_functions(expr)
@@ -290,7 +290,7 @@ class ExceptionRecordContainerFlowAnalyzer:
         *,
         payload_field_allowed: bool = False,
     ) -> bool:
-        """执行 exception record flow 分析“exception_record_container_view_call_target_is_safe”。"""
+        """Run exception record flow analysis `exception_record_container_view_call_target_is_safe`."""
         params = [
             param
             for param in resolved.params
@@ -355,7 +355,7 @@ class ExceptionRecordContainerFlowAnalyzer:
     def exception_record_container_view_param_is_safe(
         self, func: HirFunction, param: HirParam, *, payload_field_allowed: bool = False
     ) -> bool:
-        """执行 exception record flow 分析“exception_record_container_view_param_is_safe”。"""
+        """Run exception record flow analysis `exception_record_container_view_param_is_safe`."""
         use_kind = self.record_param_use_kind(func, param, None)
         allowed = {
             ExceptBindingUseKind.UNUSED,
@@ -373,7 +373,7 @@ class ExceptionRecordContainerFlowAnalyzer:
         payload_field_allowed: bool = False,
         visiting: set[tuple[int, str, str]] | None = None,
     ) -> bool:
-        """执行 exception record flow 分析“exception_record_container_param_is_safe”。"""
+        """Run exception record flow analysis `exception_record_container_param_is_safe`."""
         if not self.queries.type_contains_exception_record_view(
             param.type_annotation or param.resolved_type
         ):

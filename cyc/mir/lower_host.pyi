@@ -1,4 +1,4 @@
-"""声明 MIR lower composition fragments 消费的静态宿主能力。"""
+"""Declare static host capabilities consumed by MIR lower composition fragments."""
 
 from collections.abc import Mapping
 from typing import Protocol, overload
@@ -28,7 +28,7 @@ from cyc.mir.lower_contract import FinallyBody, FinallyFrame
 __all__: list[str] = ["LoweringHost"]
 
 class LoweringHost(Protocol):
-    """声明 composition fragments 从完整 MIR lowerer 消费的能力。"""
+    """Declare capabilities consumed by composition fragments from the full MIR lowerer."""
 
     _current_func: MirFunction
     @property

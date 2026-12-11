@@ -51,7 +51,7 @@ def _default_point_span(line: int, col: int) -> SourceSpan:
 
 
 class LexerError(Exception):
-    """表示 lexer 阶段发现的源码错误及其位置。"""
+    """Represent a source error and its location detected during the lexer phase."""
 
     def __init__(
         self,
@@ -70,7 +70,7 @@ class LexerError(Exception):
 
 
 class ParseError(Exception):
-    """表示 parser 阶段发现的源码错误及其位置。"""
+    """Represent a source error and its location detected during the parser phase."""
 
     def __init__(
         self,
@@ -89,7 +89,7 @@ class ParseError(Exception):
 
 
 class ErrorListener(AntlrErrorListener):
-    """将 ANTLR 错误回调转换为 Cy 异常而不是直接打印。"""
+    """Convert ANTLR error callbacks into Cy exceptions instead of printing them directly."""
 
     @override
     def syntaxError(
@@ -101,7 +101,7 @@ class ErrorListener(AntlrErrorListener):
         msg: object,
         e: object,
     ) -> None:
-        """将 lexer/parser 的语法错误转换为 ParseError。"""
+        """Convert lexer/parser syntax errors into ParseError."""
 
         token_span = span_from_antlr_tokens(offendingSymbol, offendingSymbol)
         raise ParseError(str(msg), line, column, span=token_span)
@@ -117,7 +117,7 @@ class ErrorListener(AntlrErrorListener):
         ambigAlts: object,
         configs: object,
     ) -> None:
-        """忽略 ANTLR 的非致命 ambiguity 报告。"""
+        """Ignore non-fatal ANTLR ambiguity reports."""
 
         return
 
@@ -131,7 +131,7 @@ class ErrorListener(AntlrErrorListener):
         conflictingAlts: object,
         configs: object,
     ) -> None:
-        """忽略 ANTLR 的 full-context 回退报告。"""
+        """Ignore ANTLR full-context fallback reports."""
 
         return
 
@@ -145,7 +145,7 @@ class ErrorListener(AntlrErrorListener):
         prediction: int,
         configs: object,
     ) -> None:
-        """忽略 ANTLR 的 context-sensitivity 报告。"""
+        """Ignore ANTLR context-sensitivity reports."""
 
         return
 
@@ -176,7 +176,7 @@ def parse(source: str) -> AntlrCyParser.ModuleContext:
 
 @final
 class CollectingSyntaxErrorListener(AntlrErrorListener):
-    """非中断收集 ANTLR 词法/语法错误并写入 DiagnosticSink。"""
+    """Collect ANTLR lexical/syntax errors non-fatally and write them to DiagnosticSink."""
 
     _sink: DiagnosticSink
     _is_lexer: bool
@@ -204,7 +204,7 @@ class CollectingSyntaxErrorListener(AntlrErrorListener):
         msg: object,
         e: object,
     ) -> None:
-        """记录语法错误并允许 ANTLR 执行自动错误恢复。"""
+        """Record syntax errors and allow ANTLR to perform automatic error recovery."""
         del recognizer, e
         token_span = span_from_antlr_tokens(
             offendingSymbol, offendingSymbol
@@ -224,15 +224,15 @@ def parse_collecting_errors(
     diagnostic_sink: DiagnosticSink,
     source_path: str | None = None,
 ) -> AntlrCyParser.ModuleContext:
-    """以非中断容错模式解析 Cy 源码，将所有词法/语法错误收集至 sink。
+    """Parse Cy source in non-fatal error-tolerant mode, collecting all lexical/syntax errors into the sink.
 
     Args:
-        source: 待解析的 Cy 源码文本。
-        diagnostic_sink: 接收词法与语法错误的结构化诊断收集器。
-        source_path: 关联的源文件路径。
+        source: Cy source text to parse.
+        diagnostic_sink: Structured diagnostic sink receiving lexical and syntax errors.
+        source_path: Associated source file path.
 
     Returns:
-        经 ANTLR 自动错误恢复后构建的 ``ModuleContext`` CST。
+        The ``ModuleContext`` CST built after ANTLR automatic error recovery.
     """
     input_stream = InputStream(source)
     lexer = AntlrCyLexer(input_stream)

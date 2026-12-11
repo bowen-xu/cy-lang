@@ -23,106 +23,106 @@ __all__ = ["MatchFlowInferenceAnalyzer", "MatchFlowInferenceHost"]
 
 
 class MatchFlowInferenceHost(Protocol):
-    """声明 match-flow inference 所需的最小外部语义能力。"""
+    """Declare the minimal external semantic capabilities required by match-flow inference."""
 
     def match_inference_assigned(self) -> set[str]:
-        """返回 match inference 的确定赋值集合。"""
+        """Return the definitely-assigned set for match inference."""
         ...
 
     def match_inference_replace_assigned(self, value: set[str]) -> None:
-        """替换 match inference 的确定赋值集合。"""
+        """Replace the definitely-assigned set for match inference."""
         ...
 
     def match_inference_destructor_local_receivers(self) -> set[str]:
-        """返回局部析构 receiver 集合。"""
+        """Return the local destruction receiver set."""
         ...
 
     def match_inference_replace_destructor_local_receivers(
         self, value: set[str]
     ) -> None:
-        """替换局部析构 receiver 集合。"""
+        """Replace the local destruction receiver set."""
         ...
 
     def match_inference_destructor_self_receivers(self) -> set[str]:
-        """返回 self-ref 析构 receiver 集合。"""
+        """Return the self-ref destruction receiver set."""
         ...
 
     def match_inference_replace_destructor_self_receivers(
         self, value: set[str]
     ) -> None:
-        """替换 self-ref 析构 receiver 集合。"""
+        """Replace the self-ref destructor receiver set."""
         ...
 
     def match_inference_narrowing_stack(self) -> list[dict[str, HirType]]:
-        """返回 match narrowing stack。"""
+        """Return the match narrowing stack."""
         ...
 
     def match_inference_replace_narrowing_stack(
         self, value: list[dict[str, HirType]]
     ) -> None:
-        """替换 match narrowing stack。"""
+        """Replace the match narrowing stack."""
         ...
 
     def match_inference_classes(self) -> dict[str, HirClass]:
-        """返回 match pattern 使用的 class 索引。"""
+        """Return the class index used by match patterns."""
         ...
 
     def match_inference_replace_classes(self, value: dict[str, HirClass]) -> None:
-        """替换 match pattern 使用的 class 索引。"""
+        """Replace the class index used by match patterns."""
         ...
 
     def match_inference_type_error_cls(self) -> type[Exception]:
-        """返回 match inference 类型错误类。"""
+        """Return the type error class for match inference."""
         ...
 
     def match_inference_binop_type(self, expr: HirBinOp) -> HirType:
-        """推断 match guard 的二元表达式。"""
+        """Infer the binary expression of a match guard."""
         ...
 
     def match_inference_block_can_fallthrough(
         self, body: list[HirStatement]
     ) -> bool:
-        """判断 match 分支是否可 fallthrough。"""
+        """Determine whether a match branch can fall through."""
         ...
 
     def match_inference_destructor_bound_names(
         self, case: HirMatchCase
     ) -> set[str]:
-        """返回 match case 的析构绑定名称。"""
+        """Return the destructor binding names for a match case."""
         ...
 
     def match_inference_flow_intersection(
         self, snapshots: Sequence[FlowState]
     ) -> FlowState:
-        """合并 match 分支 flow snapshot。"""
+        """Merge match branch flow snapshots."""
         ...
 
     def match_inference_flow_restore(self, snapshot: FlowState) -> None:
-        """恢复 match 分支 flow snapshot。"""
+        """Restore a match branch flow snapshot."""
         ...
 
     def match_inference_flow_snapshot(self) -> FlowState:
-        """保存 match 分支 flow snapshot。"""
+        """Save a match branch flow snapshot."""
         ...
 
     def match_inference_infer_expr(self, expr: HirExpression) -> None:
-        """推断 match 表达式。"""
+        """Infer a match expression."""
         ...
 
     def match_inference_infer_flow_body(
         self, body: list[HirStatement]
     ) -> FlowState:
-        """推断 match 分支 body 的 flow 状态。"""
+        """Infer the flow state of a match branch body."""
         ...
 
     def match_inference_infer_predeclared_variant_unions(
         self, stmt: HirMatch
     ) -> None:
-        """预声明 match 中的 variant union。"""
+        """Predeclare variant unions in a match."""
         ...
 
     def match_inference_is_subclass(self, cls_name: str, base_name: str) -> bool:
-        """判断 class 是否为 nominal subclass。"""
+        """Determine whether a class is a nominal subclass."""
         ...
 
     def match_inference_isinstance_narrowed_type(
@@ -132,22 +132,22 @@ class MatchFlowInferenceHost(Protocol):
         *,
         truthy: bool = True,
     ) -> HirType | None:
-        """执行 isinstance narrowing。"""
+        """Perform isinstance narrowing."""
         ...
 
     def match_inference_check_assignable(
         self, declared: HirType, inferred: HirType
     ) -> None:
-        """检查 match binding 的可赋值性。"""
+        """Check assignability of a match binding."""
         ...
 
     def match_inference_resolve_type(self, typ: HirType | None) -> HirType | None:
-        """解析 match pattern 类型。"""
+        """Resolve a match pattern type."""
         ...
 
 
 class MatchFlowInferenceAnalyzer(MatchFlowInferenceMixin):
-    """拥有 match pattern、narrowing 与 branch flow 推断的职责闭包。"""
+    """Responsibility closure owning match pattern, narrowing, and branch flow inference."""
 
     _host: MatchFlowInferenceHost
     _type_error_cls: type[Exception]
@@ -268,45 +268,45 @@ class MatchFlowInferenceAnalyzer(MatchFlowInferenceMixin):
         )
 
     def infer_match_stmt(self, stmt: HirMatch) -> None:
-        """推断一个 match 语句。"""
+        """Infer a match statement."""
 
         self._infer_match_stmt(stmt)
 
     def class_field_types(self, class_name: str) -> dict[str, HirType]:
-        """返回 match class pattern 使用的字段类型。"""
+        """Return field types used by a match class pattern."""
 
         return self._class_field_types(class_name)
 
     def match_case_is_statically_unreachable(
         self, stmt: HirMatch, case: HirMatchCase
     ) -> bool:
-        """判断 match case 是否静态不可达。"""
+        """Determine whether a match case is statically unreachable."""
 
         return self._match_case_is_statically_unreachable(stmt, case)
 
     def match_can_fallthrough(self, stmt: HirMatch) -> bool:
-        """判断 match 是否可能 fallthrough。"""
+        """Determine whether a match can fall through."""
 
         return self._match_can_fallthrough(stmt)
 
     def push_match_case_narrowing(self, stmt: HirMatch, case: HirMatchCase) -> None:
-        """压入 match case narrowing。"""
+        """Push match case narrowing."""
 
         self._push_match_case_narrowing(stmt, case)
 
     def match_case_narrowed_type(
         self, stmt: HirMatch, case: HirMatchCase
     ) -> HirType | None:
-        """返回 match case narrowing 类型。"""
+        """Return the match case narrowing type."""
 
         return self._match_case_narrowed_type(stmt, case)
 
     def mark_match_pattern_bindings_assigned(self, case: HirMatchCase) -> None:
-        """登记 match pattern bindings。"""
+        """Register match pattern bindings."""
 
         self._mark_match_pattern_bindings_assigned(case)
 
     def destructor_bound_names_in_match_case(self, case: HirMatchCase) -> set[str]:
-        """返回 match case 中由析构分析关注的绑定名称。"""
+        """Return binding names in a match case tracked by destructor analysis."""
 
         return self._destructor_bound_names_in_match_case(case)

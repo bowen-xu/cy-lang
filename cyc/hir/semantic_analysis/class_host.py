@@ -1,8 +1,8 @@
-"""运行时为空的 class inference 静态宿主边界。"""
+"""No-op static host boundary at runtime for class inference."""
 
 __all__: list[str] = ["ClassInferenceHost"]
 
 
 class ClassInferenceHost:
-    """仅提供类型检查时的 class inference 能力声明。"""
+    """Type-checking-only declaration of class inference capabilities."""
 

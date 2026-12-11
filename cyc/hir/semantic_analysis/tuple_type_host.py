@@ -1,8 +1,8 @@
-"""运行时为空的 tuple type inference 静态宿主边界。"""
+"""Runtime-empty static host boundary for tuple type inference."""
 
 __all__: list[str] = ["TupleTypeInferenceHost"]
 
 
 class TupleTypeInferenceHost:
-    """仅提供类型检查时的 tuple type 协作能力声明。"""
+    """Declare tuple type collaboration capabilities for type checking only."""
 

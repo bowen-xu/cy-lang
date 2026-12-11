@@ -1,4 +1,4 @@
-"""分析 nested try 与外层 catch 之间的异常传播关系。"""
+"""Analyze exception propagation relationships between nested try blocks and outer catches."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ __all__: list[str] = ["ExceptionNestedTryUnwindAnalysisMixin"]
 
 
 def _is_destructor_method(func: HirFunction) -> bool:
-    """报告 HIR 函数是否为类的 ``__del__`` 析构方法。"""
+    """Report whether an HIR function is a class ``__del__`` destructor method."""
 
     name = func.symbol_identity.source_name or func.source_name or func.name
     if name != "__del__":
@@ -29,7 +29,7 @@ def _is_destructor_method(func: HirFunction) -> bool:
 
 
 class ExceptionNestedTryUnwindAnalysisMixin:
-    """证明 nested try 的异常是否被指定 catch 集合完整覆盖。"""
+    """Prove whether exceptions from a nested try are fully covered by the specified catch set."""
 
     def _nested_try_unwinds_are_caught_by_except_clauses(
         self: ExceptionUnwindHost,
@@ -150,10 +150,10 @@ class ExceptionNestedTryUnwindAnalysisMixin:
         visiting: ExceptionUnwindAnalysisState | set[int],
     ) -> set[str] | None:
         if _is_destructor_method(func):
-            # __del__ 在自身出口吞掉并向 stderr 报告未捕获异常，调用方不观察其异常传播。
+            # __del__ swallows uncaught exceptions at its own exit and reports them to stderr; callers do not observe propagation.
             return set()
         if id(func) in visiting:
-            # 递归边本身不新增异常；函数体其余路径继续累积 thrown types。
+            # Recursive edges add no new exceptions; remaining paths in the function body continue accumulating thrown types.
             return set()
         if func.is_ellipsis_body:
             return None
@@ -172,13 +172,13 @@ class ExceptionNestedTryUnwindAnalysisMixin:
         func: HirFunction,
         visiting: ExceptionUnwindAnalysisState | set[int],
     ) -> set[str] | None:
-        """组合函数体与进入函数体前的已解析参数复制效果。"""
+        """Combine function body effects with resolved parameter-copy effects prior to entering the body."""
         names = self._body_unwind_exception_names_in_zero_cost_context(
             func.body, func, visiting
         )
         if names is None:
             return None
-        # 值参数复制发生在函数体之前，函数体内的 catch 不能吞掉其异常。
+        # Value parameter copies happen before the function body, so catches inside the body cannot swallow their exceptions.
         for param in func.params:
             if param.class_assign_function is None:
                 continue
@@ -188,7 +188,7 @@ class ExceptionNestedTryUnwindAnalysisMixin:
             if targets is None:
                 return None
             names.update(targets)
-            # 默认实参在函数体前求值，不能遗漏其异常或误交给函数体 catch。
+            # Default arguments are evaluated before the function body; do not miss their exceptions or route them to body catches.
             for argument in param.class_assign_arguments:
                 argument_names = self._expr_call_unwind_exception_names(
                     argument,

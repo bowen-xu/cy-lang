@@ -1,4 +1,4 @@
-"""求解 exception payload 借用在调用图中的递归安全关系。"""
+"""Solve recursive safety relations for exception payload borrows across the call graph."""
 
 from __future__ import annotations
 
@@ -32,9 +32,9 @@ class PayloadBorrowSolver(
     PayloadBorrowAliasAnalysisMixin,
     PayloadBorrowReturnAnalysisMixin,
 ):
-    """求解 payload 借用、调用与返回之间的递归安全关系。"""
+    """Solve recursive safety relations among payload borrows, calls, and returns."""
 
-    # dataclass 注入实际查询宿主。
+    # dataclass injects the actual query host.
     queries: PayloadAliasQueryHost
     state: PayloadAliasState
 
@@ -46,17 +46,17 @@ class PayloadBorrowSolver(
         aliases: set[str] | None = None,
         body: list[HirStatement] | None = None,
     ) -> bool:
-        """判断 return 是否让 payload 引用逃逸。
+        """Determine whether a return statement causes a payload reference to escape.
 
         Args:
-            stmt: 待检查的 return 语句。
-            caught_name: 被捕获的异常类型名。
-            as_name: catch 绑定名。
-            aliases: 额外已知的绑定别名。
-            body: 所属 catch 语句列表。
+            stmt: The return statement to inspect.
+            caught_name: Caught exception type name.
+            as_name: Catch binding name.
+            aliases: Additional known binding aliases.
+            body: Enclosing catch statement list.
 
         Returns:
-            payload 引用离开 catch 生命周期时返回 ``True``。
+            ``True`` if the payload reference outlives the catch lifetime.
         """
         if (
             not caught_name
@@ -95,17 +95,17 @@ class PayloadBorrowSolver(
         aliases: set[str] | None = None,
         body: list[HirStatement] | None = None,
     ) -> bool:
-        """判断语句是否把 payload 引用写入持久存储。
+        """Determine whether a statement writes a payload reference into persistent storage.
 
         Args:
-            stmt: 待检查语句。
-            caught_name: 被捕获的异常类型名。
-            as_name: catch 绑定名。
-            aliases: 额外已知的绑定别名。
-            body: 所属 catch 语句列表。
+            stmt: Statement to inspect.
+            caught_name: Caught exception type name.
+            as_name: Catch binding name.
+            aliases: Additional known binding aliases.
+            body: Enclosing catch statement list.
 
         Returns:
-            payload 引用可能越过 catch 生命周期时返回 ``True``。
+            ``True`` if the payload reference may outlive the catch lifetime.
         """
         if (
             not caught_name
@@ -166,18 +166,18 @@ class PayloadBorrowSolver(
         body: list[HirStatement] | None = None,
         visiting: set[PayloadVisitKey] | None = None,
     ) -> bool:
-        """判断语句是否把 payload 引用传给不安全调用。
+        """Determine whether a statement passes a payload reference to an unsafe call.
 
         Args:
-            stmt: 待检查语句。
-            caught_name: 被捕获的异常类型名。
-            as_name: catch 绑定名。
-            aliases: 额外已知的绑定别名。
-            body: 所属 catch 语句列表。
-            visiting: 当前递归调用访问集合。
+            stmt: Statement to inspect.
+            caught_name: Caught exception type name.
+            as_name: Catch binding name.
+            aliases: Additional known binding aliases.
+            body: Enclosing catch statement list.
+            visiting: Set of currently visited recursive calls.
 
         Returns:
-            调用可能让 payload 引用逃逸或被修改时返回 ``True``。
+            ``True`` if the call may cause the payload reference to escape or be mutated.
         """
         if (
             not caught_name
@@ -269,7 +269,7 @@ class PayloadBorrowSolver(
     def payload_ref_method_receiver_is_safe_read_only(
         self, call: HirCall, caught_name: str, *, visiting: set[PayloadVisitKey]
     ) -> bool:
-        """判断 payload 方法接收者是否只经过只读调用。"""
+        """Determine whether a payload method receiver is used only in read-only calls."""
         if self.queries.payload_ref_method_receiver(call) is None:
             return False
         targets = self.queries.call_target_functions(call)

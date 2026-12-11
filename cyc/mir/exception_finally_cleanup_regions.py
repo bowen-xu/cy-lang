@@ -1,4 +1,4 @@
-"""Exception lowering 的 zero_cost_lowering 职责分片 2。"""
+"""Responsibility slice 2 of zero_cost_lowering for exception lowering."""
 
 from __future__ import annotations
 
@@ -38,7 +38,7 @@ from cyc.mir.lower_contract import FinallyBody
 
 
 class ExceptionFinallyCleanupRegionsMixin:
-    """封装 zero_cost_lowering 相关的 zero-cost EH 行为。"""
+    """Encapsulate zero-cost EH behavior for zero_cost_lowering."""
 
     def _build_zero_cost_finally_call_override_region(
         self: ExceptionLoweringHost,

@@ -1,4 +1,4 @@
-"""HIR 类型别名初始化与解析所需的独立职责。"""
+"""Self-contained responsibility for HIR type alias initialization and resolution."""
 
 from __future__ import annotations
 
@@ -39,7 +39,7 @@ __all__: list[str] = [
 
 
 def collect_class_bindings(module: HirModule) -> dict[str, HirClass]:
-    """收集模块声明和词法作用域中的类绑定。"""
+    """Collect class bindings from module declarations and lexical scopes."""
 
     bindings = {
         declaration.name: declaration
@@ -55,7 +55,7 @@ def collect_class_bindings(module: HirModule) -> dict[str, HirClass]:
 
 
 def collect_protocol_bindings(module: HirModule) -> dict[str, HirProtocol]:
-    """收集模块声明和词法作用域中的协议绑定。"""
+    """Collect protocol bindings from module declarations and lexical scopes."""
 
     bindings = {
         declaration.name: declaration
@@ -71,7 +71,7 @@ def collect_protocol_bindings(module: HirModule) -> dict[str, HirProtocol]:
 
 
 def collect_type_alias_bindings(module: HirModule) -> dict[str, HirType]:
-    """收集模块作用域中的类型别名目标。"""
+    """Collect type alias targets in module scope."""
 
     scope = module.scope
     if scope is None:
@@ -88,7 +88,7 @@ def collect_type_alias_bindings(module: HirModule) -> dict[str, HirType]:
 
 
 def contains_ilist_type(typ: HirType | None) -> bool:
-    """判断类型树中是否包含仅允许出现在 callable 参数中的 `ilist`。"""
+    """Check whether a type tree contains `ilist`, which is only allowed in callable parameters."""
 
     if typ is None:
         return False
@@ -134,7 +134,7 @@ def resolve_type_alias(
     storage_type_context: Callable[[HirType], HirType],
     resolve_type: Callable[[HirType], HirType],
 ) -> None:
-    """验证并解析一个类型别名，保留原有 HIR 元数据和所有权语义。"""
+    """Validate and resolve a type alias while preserving original HIR metadata and ownership semantics."""
 
     if alias.name in classes or alias.name in protocols:
         raise type_error_cls(f"type alias {alias.name} redefines an existing type")
@@ -152,7 +152,7 @@ def attach_type_alias_constructor_metadata(
     alias: HirTypeAlias,
     classes: dict[str, HirClass],
 ) -> None:
-    """把泛型类模板记录到类型别名的显式构造器元数据中。"""
+    """Record generic class templates in the type alias's explicit constructor metadata."""
 
     declared_type = alias.declared_target_type or alias.target_type
     if not isinstance(declared_type, HirGenericClassType):

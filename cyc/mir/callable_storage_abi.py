@@ -44,37 +44,37 @@ class CallableStorageAbi:
 
     @classmethod
     def callable(cls) -> CallableStorageAbi:
-        """构造直接 clean callable ABI 节点。"""
+        """Construct a direct clean callable ABI node."""
 
         return cls("callable")
 
     @classmethod
     def ref(cls, child: CallableStorageAbi) -> CallableStorageAbi:
-        """构造引用所指向值的 callable ABI 节点。"""
+        """Construct a callable ABI node for the referent of a reference."""
 
         return cls("ref", (child,))
 
     @classmethod
     def list(cls, child: CallableStorageAbi) -> CallableStorageAbi:
-        """构造列表元素的 callable ABI 节点。"""
+        """Construct a callable ABI node for list elements."""
 
         return cls("list", (child,))
 
     @classmethod
     def dict_value(cls, value_child: CallableStorageAbi) -> CallableStorageAbi:
-        """构造字典值的 callable ABI 节点。"""
+        """Construct a callable ABI node for dict values."""
 
         return cls("dict_value", (value_child,))
 
     @classmethod
     def set(cls, child: CallableStorageAbi) -> CallableStorageAbi:
-        """构造集合元素的 callable ABI 节点。"""
+        """Construct a callable ABI node for set elements."""
 
         return cls("set", (child,))
 
     @classmethod
     def array(cls, child: CallableStorageAbi) -> CallableStorageAbi:
-        """构造数组元素的 callable ABI 节点。"""
+        """Construct a callable ABI node for array elements."""
 
         return cls("array", (child,))
 
@@ -82,7 +82,7 @@ class CallableStorageAbi:
     def tuple(
         cls, children: tuple[CallableStorageAbi | None, ...]
     ) -> CallableStorageAbi:
-        """构造元组各槽位的 callable ABI 节点。"""
+        """Construct callable ABI nodes for each tuple slot."""
 
         return cls("tuple", children)
 
@@ -90,12 +90,12 @@ class CallableStorageAbi:
     def variant(
         cls, children: tuple[CallableStorageAbi | None, ...]
     ) -> CallableStorageAbi:
-        """构造 variant 各成员的 callable ABI 节点。"""
+        """Construct callable ABI nodes for each variant member."""
 
         return cls("variant", children)
 
     def has_clean_callable(self) -> bool:
-        """判断当前存储树是否包含 clean callable。"""
+        """Return whether the current storage tree contains a clean callable."""
 
         if self.kind == "callable":
             return True
@@ -142,7 +142,7 @@ class CallableStorageAbi:
         )
 
     def describe(self) -> str:
-        """返回适合诊断和门禁报告的递归 ABI 描述。"""
+        """Return a recursive ABI description suitable for diagnostics and gate reports."""
 
         if self.kind == "callable":
             return "callable(clean)"

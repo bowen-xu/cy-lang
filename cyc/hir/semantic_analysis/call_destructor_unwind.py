@@ -1,4 +1,4 @@
-"""析构函数表达式的静态 unwind 分析。"""
+"""Static unwind analysis for destructor expressions."""
 
 from __future__ import annotations
 
@@ -39,7 +39,7 @@ __all__: list[str] = ["CallDestructorUnwindMixin"]
 
 
 class CallDestructorUnwindMixin(CallExpressionInferenceMixinBase):
-    """判断析构函数表达式是否可能 unwind。"""
+    """Determine whether a destructor expression may unwind."""
 
     @override
     def _destructor_expr_may_unwind(

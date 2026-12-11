@@ -1,4 +1,4 @@
-"""提供 LLVM 类型判定职责的运行时空宿主。"""
+"""Provide an empty runtime host for LLVM type predicate responsibilities."""
 
 from __future__ import annotations
 
@@ -6,4 +6,4 @@ __all__: list[str] = ["LLVMTypePredicateHost"]
 
 
 class LLVMTypePredicateHost:
-    """作为类型判定 mixin 的静态能力锚点，不提供运行时实现。"""
+    """Serve as a static capability anchor for type predicate mixins without runtime implementation."""

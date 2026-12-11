@@ -1,4 +1,4 @@
-"""声明 inline builtin fragments 消费的静态宿主能力。"""
+"""Declare static host capabilities consumed by inline builtin fragments."""
 
 from collections.abc import Iterable
 from typing import Protocol, TypeGuard, override
@@ -14,13 +14,13 @@ __all__: list[str] = ["InlineBuiltinCodegenHost"]
 
 
 class InlineIRFunctionLike(ContainerIRFunctionLike, Protocol):
-    """声明 inline function handle 的 declaration 标记。"""
+    """Declare the declaration marker for an inline function handle."""
 
     is_declaration: bool
 
 
 class InlineBuiltinCodegenHost(ContainerRuntimeHost, Protocol):
-    """声明 grounded builtin inline lowering 所需的 IR 与 type provider。"""
+    """Declare IR and type providers required for grounded builtin inline lowering."""
 
     _builder: object
 

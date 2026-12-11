@@ -1,4 +1,4 @@
-"""声明调用推导职责消费的静态宿主能力。"""
+"""Declare static host capabilities consumed by the call inference responsibility."""
 
 from collections.abc import Sequence
 
@@ -21,7 +21,7 @@ __all__: list[str] = ["CallInferenceHost"]
 
 
 class CallInferenceHost(SemanticInferenceHostBase):
-    """汇总 call inference 的窄协作边界，不提供运行时实现。"""
+    """Aggregate narrow collaboration boundaries for call inference without providing runtime implementations."""
 
     _type_error_cls: type[Exception]
 

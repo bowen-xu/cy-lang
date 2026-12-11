@@ -1,4 +1,4 @@
-"""实现 dict value boundary ownership 与逐 entry 复制。"""
+"""Implement dict value boundary ownership and per-entry copying."""
 
 from __future__ import annotations
 
@@ -24,10 +24,10 @@ __all__: list[str] = ["DictContainerRetainAndCopyMixin"]
 type _NestedCallableAbis = tuple[tuple[str | None, ...] | None, ...]
 
 
-class DictContainerRetainAndCopyMixin(  # pyright: ignore[reportImplicitAbstractClass]  # 宿主
+class DictContainerRetainAndCopyMixin(  # pyright: ignore[reportImplicitAbstractClass]  # Host
     DictContainerHost,
 ):
-    """转移 owned dict，或按 key/value lifecycle 创建 retained copy。"""
+    """Transfer an owned dict, or create a retained copy according to key/value lifecycle."""
 
     @override
     def _retain_dict_for_value_boundary(
@@ -44,7 +44,7 @@ class DictContainerRetainAndCopyMixin(  # pyright: ignore[reportImplicitAbstract
         value_tuple_elem_tuple_elem_callable_abis: _NestedCallableAbis | None = None,
         value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
     ) -> ContainerIRValueLike:
-        """转移 owned dict，或生成逐 entry retained copy。"""
+        """Transfer an owned dict, or produce a per-entry retained copy."""
 
         if source_var is not None and source_var.owns_cleanup_resource("dict"):
             source_var.mark_cleanup_ownership_moved("dict")
@@ -95,7 +95,7 @@ class DictContainerRetainAndCopyMixin(  # pyright: ignore[reportImplicitAbstract
         value_tuple_elem_tuple_elem_callable_abis: _NestedCallableAbis | None = None,
         value_tuple_elem_dict_value_callable_abis: tuple[str | None, ...] | None = None,
     ) -> ContainerIRValueLike:
-        """遍历源 dict，retain 每个 key/value 并构造等价的新 dict。"""
+        """Iterate over the source dict, retain each key/value, and construct an equivalent new dict."""
 
         projected = projected_dict_value_metadata(callable_storage_abi, None)
         value_callable_abi = projected.value_callable_abi or value_callable_abi
@@ -137,7 +137,7 @@ class DictContainerRetainAndCopyMixin(  # pyright: ignore[reportImplicitAbstract
         hash_function, equality_function, destructor_function = (
             lifecycle_callbacks()
         )
-        # 活动异常清理使用不续清理兄弟成员的析构变体，由 runtime 在 free 时选择。
+        # Active exception cleanup uses the destructor variant that skips sibling cleanup, selected by the runtime at free.
         active_destructor_function = cast(
             ContainerCleanupHost, cast(object, self)
         )._active_cleanup_variant(lambda: lifecycle_callbacks()[2])

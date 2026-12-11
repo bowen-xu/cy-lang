@@ -27,130 +27,130 @@ __all__: list[str] = ["ProtocolInferenceAnalyzer", "ProtocolInferenceHost"]
 
 
 class ProtocolInferenceHost(Protocol):
-    """声明 protocol inference 所需的跨 feature 语义能力。"""
+    """Declare cross-feature semantic capabilities required by protocol inference."""
 
     @property
     def protocol_inference_module(self) -> HirModule | None:
-        """返回当前推断模块。"""
+        """Return the current inference module."""
         ...
 
     @protocol_inference_module.setter
     def protocol_inference_module(self, value: HirModule | None) -> None:
-        """替换当前推断模块。"""
+        """Replace the current inference module."""
         ...
 
     @property
     def protocol_inference_classes(self) -> dict[str, HirClass]:
-        """返回 class 索引。"""
+        """Return the class index."""
         ...
 
     @protocol_inference_classes.setter
     def protocol_inference_classes(self, value: dict[str, HirClass]) -> None:
-        """替换 class 索引。"""
+        """Replace the class index."""
         ...
 
     @property
     def protocol_inference_class_aliases(self) -> dict[str, HirClass]:
-        """返回 class alias 索引。"""
+        """Return the class alias index."""
         ...
 
     @protocol_inference_class_aliases.setter
     def protocol_inference_class_aliases(self, value: dict[str, HirClass]) -> None:
-        """替换 class alias 索引。"""
+        """Replace the class alias index."""
         ...
 
     @property
     def protocol_inference_type_aliases(self) -> dict[str, HirType]:
-        """返回 type alias 索引。"""
+        """Return the type alias index."""
         ...
 
     @protocol_inference_type_aliases.setter
     def protocol_inference_type_aliases(self, value: dict[str, HirType]) -> None:
-        """替换 type alias 索引。"""
+        """Replace the type alias index."""
         ...
 
     @property
     def protocol_inference_protocols(self) -> dict[str, HirProtocol]:
-        """返回 protocol 索引。"""
+        """Return the protocol index."""
         ...
 
     @protocol_inference_protocols.setter
     def protocol_inference_protocols(self, value: dict[str, HirProtocol]) -> None:
-        """替换 protocol 索引。"""
+        """Replace the protocol index."""
         ...
 
     @property
     def protocol_inference_resolving_type_aliases(self) -> set[str]:
-        """返回正在解析的 type alias 集合。"""
+        """Return the set of type aliases currently being resolved."""
         ...
 
     @protocol_inference_resolving_type_aliases.setter
     def protocol_inference_resolving_type_aliases(self, value: set[str]) -> None:
-        """替换正在解析的 type alias 集合。"""
+        """Replace the set of type aliases currently being resolved."""
         ...
 
     @property
     def protocol_inference_module_assigned(self) -> set[str]:
-        """返回模块级确定赋值集合。"""
+        """Return the module-level definite assignment set."""
         ...
 
     @protocol_inference_module_assigned.setter
     def protocol_inference_module_assigned(self, value: set[str]) -> None:
-        """替换模块级确定赋值集合。"""
+        """Replace the module-level definite assignment set."""
         ...
 
     @property
     def protocol_inference_grounding(self) -> GroundingSpace:
-        """返回当前模块的 grounding space。"""
+        """Return the grounding space of the current module."""
         ...
 
     @protocol_inference_grounding.setter
     def protocol_inference_grounding(self, value: GroundingSpace) -> None:
-        """替换当前模块的 grounding space。"""
+        """Replace the grounding space of the current module."""
         ...
 
     @property
     def protocol_inference_inferred_protocols(self) -> set[int]:
-        """返回已完成推断的 protocol 标识。"""
+        """Return the inferred protocol identifiers."""
         ...
 
     @protocol_inference_inferred_protocols.setter
     def protocol_inference_inferred_protocols(self, value: set[int]) -> None:
-        """替换已完成推断的 protocol 标识。"""
+        """Replace the inferred protocol identifiers."""
         ...
 
     @property
     def protocol_inference_inferring_protocols(self) -> set[int]:
-        """返回正在推断的 protocol 标识。"""
+        """Return the protocol identifiers currently being inferred."""
         ...
 
     @protocol_inference_inferring_protocols.setter
     def protocol_inference_inferring_protocols(self, value: set[int]) -> None:
-        """替换正在推断的 protocol 标识。"""
+        """Replace the protocol identifiers currently being inferred."""
         ...
 
     def protocol_inference_type_error_cls(self) -> type[Exception]:
-        """返回类型错误类。"""
+        """Return the type error class."""
         ...
 
     def protocol_inference_check_assignable(
         self, declared: HirType, inferred: HirType
     ) -> None:
-        """检查类型赋值性。"""
+        """Check type assignability."""
         ...
 
     def protocol_inference_replace_class_bindings(
         self, classes: dict[str, HirClass]
     ) -> dict[str, HirClass]:
-        """替换 class 绑定并返回原索引。"""
+        """Replace class bindings and return the previous index."""
         ...
 
     def protocol_inference_infer_expr(self, expr: HirExpression) -> None:
-        """推断子表达式。"""
+        """Infer a subexpression."""
         ...
 
     def protocol_inference_resolve_type(self, typ: HirType | None) -> HirType | None:
-        """解析类型。"""
+        """Resolve a type."""
         ...
 
     def protocol_inference_bind_generic_arg_types(
@@ -160,23 +160,23 @@ class ProtocolInferenceHost(Protocol):
         generic_names: set[str],
         type_args: dict[str, HirType],
     ) -> None:
-        """绑定 generic 实参类型。"""
+        """Bind generic argument types."""
         ...
 
     def protocol_inference_clear_inferred_function(self, func: HirFunction) -> None:
-        """清理函数的已推断状态。"""
+        """Clear inferred state of a function."""
         ...
 
     def protocol_inference_closed_interface_value_mismatch(
         self, expected: HirType, actual: HirType
     ) -> str | None:
-        """返回 closed-interface 值不匹配诊断。"""
+        """Return a diagnostic for closed-interface value mismatch."""
         ...
 
     def protocol_inference_complete_generic_class_type_args(
         self, target: HirClass, type_args: list[HirType]
     ) -> list[HirType]:
-        """补全 generic class 默认类型参数。"""
+        """Fill in default type parameters for a generic class."""
         ...
 
     def protocol_inference_generic_class_instance_for_type(
@@ -184,58 +184,58 @@ class ProtocolInferenceHost(Protocol):
         typ: HirGenericClassType,
         target: HirClass | None = None,
     ) -> HirClass:
-        """返回 generic class 类型的具体实例。"""
+        """Return a concrete instance of a generic class type."""
         ...
 
     def protocol_inference_infer_class(self, cls: HirClass) -> None:
-        """推断 class。"""
+        """Infer a class."""
         ...
 
     def protocol_inference_infer_function(self, func: HirFunction) -> None:
-        """推断函数。"""
+        """Infer a function."""
         ...
 
     def protocol_inference_infer_function_with_owner_class(
         self, func: HirFunction, owner_class: HirClass | None = None
     ) -> None:
-        """在 owner class 上下文中推断函数。"""
+        """Infer function in owner class context."""
         ...
 
     def protocol_inference_infer_vref_expr(self, expr: HirVrefExpr) -> None:
-        """推断 vref 表达式。"""
+        """Infer vref expression."""
         ...
 
     def protocol_inference_is_subclass(self, cls_name: str, base_name: str) -> bool:
-        """判断 class 继承关系。"""
+        """Check class inheritance relationship."""
         ...
 
     def protocol_inference_resolve_method_by_call(
         self, cls: HirClass, method_name: str, call: HirCall
     ) -> HirFunction | None:
-        """按调用实参解析成员方法。"""
+        """Resolve member method by call arguments."""
         ...
 
     def protocol_inference_substitute_type_args(
         self, typ: HirType, type_args: Mapping[str, HirType]
     ) -> HirType:
-        """替换类型中的 generic 参数。"""
+        """Substitute generic parameters in type."""
         ...
 
     def protocol_inference_substitute_type_object_exprs[
         NodeT: (HirExpression, HirStatement)
     ](self, node: NodeT, type_args: Mapping[str, HirType]) -> NodeT:
-        """替换语句中的 type-object 表达式。"""
+        """Substitute type-object expressions in statement."""
         ...
 
     def protocol_inference_validate_closed_interface_signature_defaults(
         self, method: HirFunction
     ) -> None:
-        """校验 closed-interface 签名默认值。"""
+        """Validate closed-interface signature defaults."""
         ...
 
 
 class ProtocolInferenceAnalyzer(ProtocolInferenceMixin):
-    """拥有 protocol 声明、class interface 与 runtime surface 职责闭包。"""
+    """Owns protocol declarations, class interfaces, and runtime surface responsibilities."""
 
     _host: ProtocolInferenceHost
     _type_error_cls: type[Exception]
@@ -453,108 +453,108 @@ class ProtocolInferenceAnalyzer(ProtocolInferenceMixin):
         )
 
     def class_interface_target_has_surface(self, interface_type: HirType) -> bool:
-        """判断 class interface 是否具有 method surface。"""
+        """Check whether class interface has a method surface."""
 
         return self._class_interface_target_has_surface(interface_type)
 
     def normalize_class_protocol_impls(self, cls: HirClass) -> None:
-        """规范化 class 的 protocol 实现声明。"""
+        """Normalize class protocol implementation declarations."""
 
         self._normalize_class_protocol_impls(cls)
 
     def protocol_storage_type(self, typ: HirType) -> HirType:
-        """返回 protocol 值的 storage 类型。"""
+        """Return storage type of protocol value."""
 
         return self._protocol_storage_type(typ)
 
     def substitute_associated_types(
         self, typ: HirType, bindings: dict[str, HirType]
     ) -> HirType:
-        """替换 associated type 引用。"""
+        """Substitute associated type references."""
 
         return self._substitute_associated_types(typ, bindings)
 
     def type_associated_type_ref_names(self, typ: HirType | None) -> set[str]:
-        """返回类型中的 associated type 引用名称。"""
+        """Return associated type reference names in type."""
 
         return self._type_associated_type_ref_names(typ)
 
     def type_unresolved_associated_names(
         self, typ: HirType | None, associated_names: set[str]
     ) -> set[str]:
-        """返回类型中尚未解析的 associated type 名称。"""
+        """Return unresolved associated type names in type."""
 
         return self._type_unresolved_associated_names(typ, associated_names)
 
     def cache_protocol_runtime_classes(self) -> None:
-        """缓存 protocol runtime class 映射。"""
+        """Cache protocol runtime class mapping."""
 
         self._cache_protocol_runtime_classes()
 
     def check_explicit_protocol_impls(self, cls: HirClass) -> None:
-        """校验 class 的显式 protocol 实现。"""
+        """Validate explicit protocol implementations of class."""
 
         self._check_explicit_protocol_impls(cls)
 
     def check_protocol_return_value(
         self, protocol_type: HirType, expr: HirExpression
     ) -> None:
-        """校验 protocol 返回值。"""
+        """Validate protocol return value."""
 
         self._check_protocol_return_value(protocol_type, expr)
 
     def class_associated_type_base_bindings(self, cls: HirClass) -> dict[str, HirType]:
-        """返回 class 基类提供的 associated type 绑定。"""
+        """Return associated type bindings provided by class bases."""
 
         return self._class_associated_type_base_bindings(cls)
 
     def class_associated_type_decls(self, cls: HirClass) -> list[HirAssociatedTypeDecl]:
-        """返回 class interface 的 associated type 声明。"""
+        """Return associated type declarations of class interface."""
 
         return self._class_associated_type_decls(cls)
 
     def class_associated_type_defaults(self, cls: HirClass) -> dict[str, HirType]:
-        """返回 class interface 的 associated type 默认值。"""
+        """Return associated type defaults of class interface."""
 
         return self._class_associated_type_defaults(cls)
 
     def class_concrete_method_for_requirement(
         self, cls: HirClass, requirement: HirFunction
     ) -> HirFunction | None:
-        """返回 requirement 对应的 concrete class 方法。"""
+        """Return concrete class method corresponding to requirement."""
 
         return self._class_concrete_method_for_requirement(cls, requirement)
 
     def class_hard_requirement_methods_for_type(
         self, interface_type: HirType
     ) -> list[HirFunction]:
-        """返回 class interface 的 hard requirement 方法。"""
+        """Return hard requirement methods of class interface."""
 
         return self._class_hard_requirement_methods_for_type(interface_type)
 
     def class_interface_methods_for_type(
         self, interface_type: HirType
     ) -> list[HirFunction]:
-        """返回 class interface 的 method surface。"""
+        """Return method surface of class interface."""
 
         return self._class_interface_methods_for_type(interface_type)
 
     def class_interface_runtime_bindings(
         self, interface_type: HirType
     ) -> dict[str, HirType]:
-        """返回 class interface runtime 类型绑定。"""
+        """Return class interface runtime type bindings."""
 
         return self._class_interface_runtime_bindings(interface_type)
 
     def class_interface_type_name(self, typ: HirType | None) -> str | None:
-        """返回 class interface 类型名称。"""
+        """Return class interface type name."""
 
         return self._class_interface_type_name(typ)
 
     def class_missing_associated_type_bindings_for_interface(
         self, interface_type: HirType, actual_cls: HirClass
     ) -> list[str]:
-        """返回 class interface 缺失的 associated type 绑定。"""
+        """Return missing associated type bindings of class interface."""
 
         return self._class_missing_associated_type_bindings_for_interface(
             interface_type, actual_cls
@@ -563,14 +563,14 @@ class ProtocolInferenceAnalyzer(ProtocolInferenceMixin):
     def class_missing_interface_methods_for_type(
         self, interface_type: HirType, actual_cls: HirClass
     ) -> list[HirFunction]:
-        """返回 class interface 缺失的方法。"""
+        """Return missing methods of class interface."""
 
         return self._class_missing_interface_methods_for_type(
             interface_type, actual_cls
         )
 
     def class_requirement_key(self, method: HirFunction) -> tuple[object, ...]:
-        """返回 class interface requirement 键。"""
+        """Return class interface requirement keys."""
 
         return self._class_requirement_key(method)
 
@@ -581,7 +581,7 @@ class ProtocolInferenceAnalyzer(ProtocolInferenceMixin):
         interface_key: str,
         owner_base_name: str,
     ) -> HirFunction:
-        """物化 class runtime interface 方法。"""
+        """Materialize class runtime interface methods."""
 
         return self._class_runtime_interface_method(
             method, bindings, interface_key, owner_base_name
@@ -590,112 +590,112 @@ class ProtocolInferenceAnalyzer(ProtocolInferenceMixin):
     def class_satisfies_class_interface(
         self, actual_type: HirType, interface_type: HirType
     ) -> bool | None:
-        """判断 concrete class 是否满足 class interface。"""
+        """Check whether concrete class satisfies class interface."""
 
         return self._class_satisfies_class_interface(actual_type, interface_type)
 
     def class_satisfies_protocol(
         self, cls_type: HirUnresolvedType, protocol_type: HirType
     ) -> bool:
-        """判断 class 是否结构满足 protocol。"""
+        """Check whether class structurally satisfies protocol."""
 
         return self._class_satisfies_protocol(cls_type, protocol_type)
 
     def class_satisfies_protocol_runtime(
         self, cls_type: HirUnresolvedType, protocol_type: HirType
     ) -> bool:
-        """判断 class 是否满足 runtime protocol。"""
+        """Check whether class satisfies runtime protocol."""
 
         return self._class_satisfies_protocol_runtime(cls_type, protocol_type)
 
     def coerce_protocol_value(
         self, expected_type: HirType, expr: HirExpression
     ) -> HirExpression:
-        """转换 protocol 值。"""
+        """Convert protocol value."""
 
         return self._coerce_protocol_value(expected_type, expr)
 
     def ensure_class_interface_can_be_runtime_vref(
         self, interface_type: HirType
     ) -> None:
-        """校验 class interface 可用于 runtime vref。"""
+        """Validate that class interface can be used for runtime vref."""
 
         self._ensure_class_interface_can_be_runtime_vref(interface_type)
 
     def ensure_concrete_class(self, cls: HirClass, context: str) -> None:
-        """校验 class 可具体实例化。"""
+        """Validate that class is concretely instantiable."""
 
         self._ensure_concrete_class(cls, context)
 
     def ensure_protocol_can_be_runtime_vref(self, protocol_type: HirType) -> None:
-        """校验 protocol 可用于 runtime vref。"""
+        """Validate that protocol can be used for runtime vref."""
 
         self._ensure_protocol_can_be_runtime_vref(protocol_type)
 
     def infer_protocol(self, protocol: HirProtocol) -> None:
-        """推断 protocol 声明。"""
+        """Infer protocol declaration."""
 
         self._infer_protocol(protocol)
 
     def is_class_interface_type(self, typ: HirType | None) -> bool:
-        """判断类型是否为 class interface。"""
+        """Check whether type is a class interface."""
 
         return self._is_class_interface_type(typ)
 
     def is_protocol_type(self, typ: HirType) -> bool:
-        """判断类型是否为 protocol。"""
+        """Check whether type is a protocol."""
 
         return self._is_protocol_type(typ)
 
     def iterator_protocol_methods(
         self, typ: HirType
     ) -> tuple[HirFunction, HirFunction] | None:
-        """返回 iterator protocol 方法对。"""
+        """Return iterator protocol method pair."""
 
         return self._iterator_protocol_methods(typ)
 
     def normalize_class_interface_target_type(self, typ: HirType) -> HirType:
-        """规范化 class interface target 类型。"""
+        """Normalize the class interface target type."""
 
         return self._normalize_class_interface_target_type(typ)
 
     def protocol_interface_methods(self, protocol_type: HirType) -> list[HirFunction]:
-        """返回 protocol interface 方法。"""
+        """Return the protocol interface method."""
 
         return self._protocol_interface_methods(protocol_type)
 
     def protocol_runtime_key(self, protocol_type: HirType) -> str:
-        """返回 protocol runtime 键。"""
+        """Return the protocol runtime key."""
 
         return self._protocol_runtime_key(protocol_type)
 
     def record_class_interface_runtime_target(self, interface_type: HirType) -> None:
-        """记录 class interface runtime target。"""
+        """Record the class interface runtime target."""
 
         self._record_class_interface_runtime_target(interface_type)
 
     def resolve_sequence_getitem(
         self, obj_type: HirType, expr: HirSubscript
     ) -> HirFunction | None:
-        """解析 sequence getitem 方法。"""
+        """Resolve the sequence getitem method."""
 
         return self._resolve_sequence_getitem(obj_type, expr)
 
     def resolve_sequence_setitem(
         self, obj_type: HirType, expr: HirSubscript, value: HirExpression
     ) -> HirFunction | None:
-        """解析 sequence setitem 方法。"""
+        """Resolve the sequence setitem method."""
 
         return self._resolve_sequence_setitem(obj_type, expr, value)
 
     def sequence_item_type(self, return_type: HirType | None) -> HirType:
-        """返回 sequence 协议方法的元素类型。"""
+        """Return the element type of the sequence protocol method."""
 
         return self._sequence_item_type(return_type)
 
     def sequence_protocol_methods(
         self, typ: HirType
     ) -> tuple[HirFunction, HirFunction] | None:
-        """返回 sequence protocol 方法对。"""
+        """Return the sequence protocol method pair."""
 
         return self._sequence_protocol_methods(typ)

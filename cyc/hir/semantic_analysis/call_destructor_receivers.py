@@ -1,4 +1,4 @@
-"""析构函数接收者证明与 cleanup 风险分析。"""
+"""Destructor receiver proof and cleanup risk analysis."""
 
 from __future__ import annotations
 
@@ -43,7 +43,7 @@ __all__: list[str] = ["CallDestructorReceiverMixin"]
 
 
 class CallDestructorReceiverMixin(CallExpressionInferenceMixinBase):
-    """维护析构函数接收者证明并分析 cleanup 风险。"""
+    """Maintain destructor receiver proofs and analyze cleanup risks."""
 
     @override
     def _destructor_call_uses_self_receiver(

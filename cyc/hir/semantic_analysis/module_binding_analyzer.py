@@ -1,4 +1,4 @@
-"""模块级 HIR binding 收集的显式 analyzer。"""
+"""Explicit analyzer for module-level HIR binding collection."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ __all__: list[str] = [
 
 @dataclass(frozen=True, slots=True)
 class ModuleBindingSnapshot:
-    """保存一次模块 binding 准备的完整输入。"""
+    """Hold the complete inputs for one module binding preparation pass."""
 
     classes: dict[str, HirClass]
     type_aliases: dict[str, HirType]
@@ -31,10 +31,10 @@ class ModuleBindingSnapshot:
 
 @dataclass(frozen=True, slots=True)
 class ModuleBindingAnalyzer:
-    """收集模块级类型 binding，并隔离收集算法与编排 host。"""
+    """Collect module-level type bindings while isolating the collection algorithm from the orchestration host."""
 
     def analyze(self, module: HirModule) -> ModuleBindingSnapshot:
-        """为模块构造稳定的 class/protocol/alias/grounding snapshot。"""
+        """Construct a stable class/protocol/alias/grounding snapshot for the module."""
 
         return ModuleBindingSnapshot(
             classes=collect_class_bindings(module),

@@ -1,4 +1,4 @@
-"""HIR 模块加载完成后的跨模块检查与 TypeFlow bootstrap。"""
+"""Cross-module checks and TypeFlow bootstrap after HIR module loading completes."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ def apply_typeflow_return_bootstrap(
     *,
     strict: bool = False,
 ) -> None:
-    """在正式类型推导前应用 TypeFlow 缺失返回类型 bootstrap。"""
+    """Apply TypeFlow missing-return-type bootstrap before formal type inference."""
     from typeflow.cy_bridge import apply_cy_typeflow_missing_return_type_bootstrap
 
     attach_typeflow_bootstrap_report_modules(hir_module)
@@ -36,7 +36,7 @@ def apply_typeflow_return_bootstrap(
 
 
 def attach_typeflow_bootstrap_report_modules(hir_module: HirModule) -> None:
-    """把 import 闭包挂到每个模块的 TypeFlow 报告元数据上。"""
+    """Attach the import closure to each module's TypeFlow report metadata."""
     modules: list[HirModule] = []
     seen: set[int] = set()
 
@@ -56,7 +56,7 @@ def attach_typeflow_bootstrap_report_modules(hir_module: HirModule) -> None:
 
 
 def check_global_initialization_cycles(hir_module: HirModule) -> None:
-    """拒绝依赖仍在加载模块的全局初始化表达式。"""
+    """Reject global initializer expressions that depend on modules still being loaded."""
     for decl in hir_module.declarations:
         if decl.provenance.builtin_module is not None:
             continue

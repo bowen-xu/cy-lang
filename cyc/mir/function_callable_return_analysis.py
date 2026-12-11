@@ -1,4 +1,4 @@
-"""函数 callable 返回值分析。"""
+"""Function callable return-value analysis."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ from cyc.mir.function_host import FunctionLoweringHost
 
 
 class FunctionCallableReturnAnalysisMixin:
-    """封装 callable_storage_analysis 相关的 MIR lowering 行为。"""
+    """Encapsulate MIR lowering behavior related to callable_storage_analysis."""
 
     def _collect_legacy_callable_storage_target_names_from_new(
         self: FunctionLoweringHost, expr: HirNewExpr, names: set[str]

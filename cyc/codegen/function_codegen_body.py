@@ -1,4 +1,4 @@
-"""初始化 function codegen 状态并翻译 MIR basic blocks。"""
+"""Initialize function codegen state and lower MIR basic blocks."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ type _LandingBlocks = dict[str, MirLandingPad]
 type _Function = MirFunction | None
 
 class FunctionCodegenBodyMixin:
-    """建立逐 function 状态并按 MIR block 顺序生成 backend IR。"""
+    """Initialize per-function state and emit backend IR in MIR block order."""
 
     if TYPE_CHECKING:
 
@@ -48,16 +48,16 @@ class FunctionCodegenBodyMixin:
         @_block_cache.setter
         def _block_cache(self, _value: dict[str, object]) -> None: ...
 
-    # 这些字段由 function entry 统一初始化。
-    _current_landing_blocks: (  # pyright: ignore[reportUninitializedInstanceVariable]  # 初始化
+    # These fields are initialized together at function entry.
+    _current_landing_blocks: (  # pyright: ignore[reportUninitializedInstanceVariable]  # initialized
         _LandingBlocks
     )
-    _current_mir_function: (  # pyright: ignore[reportUninitializedInstanceVariable]  # 初始化
+    _current_mir_function: (  # pyright: ignore[reportUninitializedInstanceVariable]  # initialization
         _Function
     )
 
     def _generate_function(self: FunctionCodegenHost, function: MirFunction) -> None:
-        """把一个 MIR function body 翻译为 backend IR。"""
+        """Translate a MIR function body into backend IR."""
 
         llvm_function = self._func_cache.get(function.name)
         if llvm_function is None:
@@ -67,7 +67,7 @@ class FunctionCodegenBodyMixin:
             return
 
         entry_block = self._append_basic_block(llvm_function, "entry")
-        # 这些逐 function 状态由 entry 初始化，不能在 mixin 构造时提前创建。
+        # Per-function state initialized on entry; cannot be created eagerly during mixin construction.
         self._builder: object = (  # pyright: ignore[reportUninitializedInstanceVariable]
             self._ir_builder_at(entry_block)
         )
@@ -114,7 +114,7 @@ class FunctionCodegenBodyMixin:
         llvm_function: FunctionIRFunctionLike,
         block: MirBasicBlock,
     ) -> None:
-        """翻译一个 MIR basic block 的指令与 terminator。"""
+        """Translate the instructions and terminator of a MIR basic block."""
 
         _ = llvm_function
         llvm_block = self._block_cache.get(block.label)

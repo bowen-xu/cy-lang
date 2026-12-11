@@ -1,4 +1,4 @@
-"""定义 exception payload 借用分析的显式状态。"""
+"""Define explicit state for exception payload borrow analysis."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ PayloadVisitKey = tuple[int, str, str]
 
 @dataclass(slots=True)
 class PayloadAliasState:
-    """维护一条 payload 借用分析路径上的别名与递归状态。"""
+    """Maintain alias and recursion state along a payload borrow-analysis path."""
 
     reference_names: set[str] = field(default_factory=set)
     container_names: set[str] = field(default_factory=set)

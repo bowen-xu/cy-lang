@@ -24,7 +24,7 @@ __all__: list[str] = [
 
 
 def _set_current_block(host: FunctionLoweringHost, block: MirBasicBlock) -> None:
-    """切换 membership lowering 的当前 block。"""
+    """Switch the current block for membership lowering."""
 
     host._set_current_block(block)
 
@@ -34,7 +34,7 @@ def lower_dict_view_membership(
     expr: HirExpression,
     needle_expr: HirExpression,
 ) -> MirVar:
-    """通过显式 host lower dict.values/dict.items membership。"""
+    """Lower dict.values/dict.items membership through an explicit host."""
 
     view_type = cast(HirUnresolvedType, host._canonical_type(expr.resolved_type))
     if not host._is_dict_view_type(view_type):
@@ -450,7 +450,7 @@ class DictViewMembershipLoweringMixin:
 
 @dataclass(slots=True)
 class DictViewMembershipLoweringOrchestrator(DictViewMembershipLoweringMixin):
-    """拥有 dict view membership scan，并转发窄 lowering host 能力。"""
+    """Own dict view membership scanning and forward narrow lowering host capabilities."""
 
     host: FunctionLoweringHost
 
@@ -467,7 +467,7 @@ class DictViewMembershipLoweringOrchestrator(DictViewMembershipLoweringMixin):
         self.host._current_block = value
 
     def _set_current_block(self, block: MirBasicBlock) -> None:
-        # 通过窄 host contract 切换当前 block。
+        # Switch the current block through the narrow host contract.
         self.host._set_current_block(
             block
         )
@@ -550,7 +550,7 @@ class DictViewMembershipLoweringOrchestrator(DictViewMembershipLoweringMixin):
         idx_alloc: MirVar,
         cond_label: str,
     ) -> None:
-        """转发 dict-view scan 的 step block 发射能力。"""
+        """Forward step-block emission capabilities for dict-view scans."""
 
         self.host._lower_dict_view_step(step_block, idx_alloc, cond_label)
 
@@ -559,7 +559,7 @@ class DictViewMembershipLoweringOrchestrator(DictViewMembershipLoweringMixin):
         expr: HirExpression,
         needle_expr: HirExpression,
     ) -> MirVar:
-        """降低 dict view membership，并保持 root 只负责显式 dispatch。"""
+        """Lower dict view membership while keeping the root responsible only for explicit dispatch."""
 
         return lower_dict_view_membership(
             cast(FunctionLoweringHost, cast(object, self)), expr, needle_expr

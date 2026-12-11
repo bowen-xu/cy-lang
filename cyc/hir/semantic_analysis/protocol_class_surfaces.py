@@ -1,4 +1,4 @@
-"""class interface 协议表面的归一化与查询。"""
+"""Normalization and lookup of the class interface protocol surface."""
 
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ __all__: list[str] = ["ProtocolClassSurfaceMixin"]
 
 
 class ProtocolClassSurfaceMixin(ProtocolInferenceMixinBase):
-    """归一化 class interface 并查询其协议表面。"""
+    """Normalize class interface and query its protocol surface."""
 
     @override
     def _normalize_class_protocol_impls(self, cls: HirClass) -> None:

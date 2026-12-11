@@ -58,24 +58,24 @@ class GlobalVariableLoweringMixin(_GlobalVariableHostBase):
     """Collect module globals and emit current-module initialization stores."""
 
     def collect_module_globals(self, hir_module: HirModule) -> list[MirGlobalVar]:
-        """通过公开职责入口收集当前模块的全局声明。"""
+        """Collect global declarations of the current module via the public responsibility entry."""
 
         return GlobalVariableLoweringMixin._collect_module_globals(self, hir_module)
 
     def collect_module_global_decls(
         self, hir_module: HirModule
     ) -> list[HirVarDecl]:
-        """通过公开职责入口收集模块全局依赖闭包。"""
+        """Collect the module global dependency closure via the public responsibility entry."""
 
         return GlobalVariableLoweringMixin._collect_module_global_decls(self, hir_module)
 
     def emit_module_global_initializers(self) -> None:
-        """通过公开职责入口发射模块全局初始化。"""
+        """Emit module global initialization via the public responsibility entry."""
 
         GlobalVariableLoweringMixin._emit_module_global_initializers(self)
 
     def emit_module_global_finalizers(self) -> None:
-        """通过公开职责入口发射模块全局终结 cleanup。"""
+        """Emit module global finalization cleanup via the public responsibility entry."""
 
         GlobalVariableLoweringMixin._emit_module_global_finalizers(self)
 
@@ -355,8 +355,8 @@ class GlobalVariableLoweringMixin(_GlobalVariableHostBase):
     def _lower_module_global_constructor_arg_exprs(
         self, ctor: HirFunction | None, init: HirCall
     ) -> list[MirVar]:
-        # 实际实参会在 lowering 内补齐默认值；异常区域覆盖整个求值过程，
-        # 使任何已解析的调用、转换及默认表达式都复用同一全局回滚边界。
+        # Actual arguments are padded with defaults during lowering; the exception region covers the entire evaluation,
+        # so any resolved call, conversion, and default expression shares the same global rollback boundary.
         if self._uses_zero_cost_exceptions() and self._global_init_stack:
             with self._module_global_cleanup_eh_region(
                 "module_global_ctor_arg_cleanup"
@@ -370,8 +370,8 @@ class GlobalVariableLoweringMixin(_GlobalVariableHostBase):
         initializer = decl.initializer
         if initializer is None:
             raise TypeError("module global initializer is required")
-        # 运算符、下标及隐式转换也可能调用可展开异常的函数；直接覆盖
-        # 实际 lowering，避免仅依赖源码中显式出现的调用表达式。
+        # Operators, subscripts, and implicit conversions may also call unwinding functions; wrap
+        # the actual lowering directly instead of relying only on explicit call expressions in source.
         if self._uses_zero_cost_exceptions() and self._global_init_stack:
             with self._module_global_cleanup_eh_region("module_global_init_cleanup"):
                 return self._lower_expr(initializer)
@@ -425,7 +425,7 @@ class GlobalVariableLoweringMixin(_GlobalVariableHostBase):
             self._current_func.personality = DEFAULT_EH_PERSONALITY
 
         previous_block = self._current_block
-        # module cleanup 阶段暂存当前 landing block。
+        # Temporarily store the current landing block during the module cleanup phase.
         self._current_block = cleanup_block  # pyright: ignore[reportUnannotatedClassAttribute]
         previous_cleanup_landing = self.set_zero_cost_cleanup_landing(True)
         try:
@@ -477,19 +477,19 @@ class GlobalVariableLoweringMixin(_GlobalVariableHostBase):
 
 @dataclass(slots=True)
 class GlobalVariableLoweringOrchestrator(GlobalVariableLoweringMixin):
-    """拥有模块全局 lowering 入口的显式 dispatch 协作者。"""
+    """Explicit dispatch collaborator owning module global lowering entries."""
 
     host: FunctionLoweringHost
 
     @override
     def set_zero_cost_cleanup_landing(self, active: bool) -> bool:
-        """切换异常清理 landing 状态并返回原状态。
+        """Toggle the exception cleanup landing state and return the previous state.
 
         Args:
-            active: 是否正在生成异常清理 landing。
+            active: Whether an exception cleanup landing is being generated.
 
         Returns:
-            切换前的状态。
+            The state before toggling.
         """
         return self.host.set_zero_cost_cleanup_landing(active)
 
@@ -699,7 +699,7 @@ class GlobalVariableLoweringOrchestrator(GlobalVariableLoweringMixin):
 
     @override
     def collect_module_globals(self, hir_module: HirModule) -> list[MirGlobalVar]:
-        """收集当前模块需要 materialize 的全局声明。"""
+        """Collect global declarations in the current module that need to be materialized."""
 
         return self._collect_module_globals(hir_module)
 
@@ -707,40 +707,40 @@ class GlobalVariableLoweringOrchestrator(GlobalVariableLoweringMixin):
     def collect_module_global_decls(
         self, hir_module: HirModule
     ) -> list[HirVarDecl]:
-        """收集模块全局声明及其初始化依赖闭包。"""
+        """Collect module global declarations and their initialization dependency closure."""
 
         return self._collect_module_global_decls(hir_module)
 
     @override
     def emit_module_global_initializers(self) -> None:
-        """发射模块全局初始化路径。"""
+        """Emit the module global initialization path."""
 
         self._emit_module_global_initializers()
 
     @override
     def emit_module_global_finalizers(self) -> None:
-        """发射模块全局终结 cleanup 路径。"""
+        """Emit the module global finalization cleanup path."""
 
         self._emit_module_global_finalizers()
 
     def module_global_for_decl(self, declaration: HirVarDecl) -> MirVar | None:
-        """返回模块全局声明对应的 lowered storage。"""
+        """Return the lowered storage corresponding to a module global declaration."""
 
         return self._module_global_for_decl(declaration)
 
     def module_global_for_name(self, name: str) -> MirVar | None:
-        """按当前模块上下文查找 lowered global storage。"""
+        """Look up lowered global storage in the current module context."""
 
         return self._module_global_for_name(name)
 
     def module_global_callable_abi(self, decl: HirVarDecl) -> str | None:
-        """返回模块全局 callable 的 projected ABI。"""
+        """Return the projected ABI of a module global callable."""
 
         return self._module_global_callable_abi(decl)
 
     def module_global_cleanup_eh_region(
         self, name: str
     ) -> AbstractContextManager[None]:
-        """返回模块全局初始化的 zero-cost cleanup region。"""
+        """Return the zero-cost cleanup region for module global initialization."""
 
         return self._module_global_cleanup_eh_region(name)

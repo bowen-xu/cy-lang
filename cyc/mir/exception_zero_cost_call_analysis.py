@@ -1,4 +1,4 @@
-"""分析语句调用是否满足 zero-cost EH 快路径约束。"""
+"""Analyze whether statement calls satisfy zero-cost EH fast-path constraints."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ __all__: list[str] = ["ExceptionZeroCostCallAnalysisMixin"]
 
 
 class ExceptionZeroCostCallAnalysisMixin:
-    """提供 zero-cost EH 调用目标与 unwind 能力分析。"""
+    """Provide call-target and unwind-capability analysis for zero-cost EH."""
 
     def _stmt_calls_only_zero_cost_direct_functions(
         self: ExceptionFinallyHost,

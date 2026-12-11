@@ -1,4 +1,4 @@
-"""声明协议推导职责依赖的静态宿主能力。"""
+"""Declare static host capabilities required by the protocol inference role."""
 
 from collections.abc import Callable, Mapping
 
@@ -26,7 +26,7 @@ from cyc.hir.semantic_analysis.semantic_inference_host import (
 __all__: list[str] = ["ProtocolInferenceMixinBase"]
 
 class ProtocolInferenceMixinBase(SemanticInferenceHostBase):
-    """声明协议推导职责消费的宿主能力，不提供运行时实现。"""
+    """Declare host capabilities consumed by the protocol inference role without runtime implementation."""
 
     @property
     def _inferred_protocols(self) -> set[int]: ...

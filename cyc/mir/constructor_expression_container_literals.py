@@ -1,4 +1,4 @@
-"""list/dict 与 constructor-like 表达式的 MIR lowering。"""
+"""MIR lowering for list/dict and constructor-like expressions."""
 
 from __future__ import annotations
 
@@ -39,13 +39,13 @@ __all__: list[str] = ["ConstructorContainerLiteralMixin"]
 
 
 class ConstructorContainerLiteralMixin(_ConstructorExpressionHostBase, ABC):
-    """分派 constructor-like 表达式并降低 list/dict literal。"""
+    """Dispatch constructor-like expressions and lower list/dict literals."""
 
     def _lower_constructor_expr(
         self: ConstructorExpressionHost,
         expr: HirExpression,
     ) -> tuple[MirVar, HirType | None] | None:
-        """把 constructor-like HIR 节点分派到对应 lowering 路径。"""
+        """Dispatch a constructor-like HIR node to its corresponding lowering path."""
 
         if isinstance(expr, HirTupleLiteral):
             return self._lower_tuple_literal(expr)
@@ -78,7 +78,7 @@ class ConstructorContainerLiteralMixin(_ConstructorExpressionHostBase, ABC):
         self: ConstructorExpressionHost,
         expr: HirListLiteral,
     ) -> tuple[MirVar, HirType | None]:
-        """降低 list literal，并在发出 LIST_NEW 前固定递归 callable metadata。"""
+        """Lower a list literal and finalize recursive callable metadata before emitting LIST_NEW."""
 
         list_type = self._canonical_type(expr.resolved_type)
         expected_stack = self._expected_clean_container_type_stack
@@ -104,14 +104,14 @@ class ConstructorContainerLiteralMixin(_ConstructorExpressionHostBase, ABC):
             list_storage_abi,
         )
 
-        # 1. 静态 element type 与 literal 形态共同确定 clean ABI 候选。
+        # 1. Static element type and literal shape jointly determine clean ABI candidates.
         metadata = self._build_list_literal_metadata(
             expr,
             list_type,
             force_legacy_callable=force_legacy_callable,
         )
 
-        # 2. 所有元素必须在相同候选 context 中按源码顺序 lowering。
+        # 2. All elements must be lowered in source order within the same candidate context.
         for element in expr.elements:
             element_var, _ = self._lower_expr_with_callable_abi_context(
                 element,
@@ -122,7 +122,7 @@ class ConstructorContainerLiteralMixin(_ConstructorExpressionHostBase, ABC):
             )
             values.append(element_var)
 
-        # 3. 实际 MIR values 达成共识后，稳定字段随 LIST_NEW 一次性发出。
+        # 3. Once actual MIR values agree, emit stable fields together with LIST_NEW.
         self._reconcile_list_literal_metadata(metadata, values, list_type)
         list_metadata = self._project_list_element_callable_metadata(
             None,
@@ -163,7 +163,7 @@ class ConstructorContainerLiteralMixin(_ConstructorExpressionHostBase, ABC):
         self: ConstructorExpressionHost,
         expr: HirDictLiteral,
     ) -> tuple[MirVar, HirType | None]:
-        """降低 dict literal，并在发出 DICT_NEW 前固定 value callable metadata。"""
+        """Lower a dict literal and finalize value callable metadata before emitting DICT_NEW."""
 
         dict_type = self._canonical_type(expr.resolved_type)
         expected_stack = self._expected_clean_container_type_stack
@@ -189,14 +189,14 @@ class ConstructorContainerLiteralMixin(_ConstructorExpressionHostBase, ABC):
             expected_storage_abi,
         )
 
-        # 1. 先依据静态 value type 与 literal 形态确定允许的 clean ABI 候选。
+        # 1. Determine allowed clean ABI candidates from static value type and literal shape.
         metadata = self._build_dict_literal_metadata(
             expr,
             dict_type,
             force_legacy_callable=force_legacy_callable,
         )
 
-        # 2. key 禁止 callable context；value 必须在候选允许的 context 中依次 lowering。
+        # 2. Disallow callable context for keys; lower values sequentially in allowed candidate contexts.
         for key, value in expr.entries:
             key_var, _ = self._lower_expr_with_callable_abi_context(
                 key,
@@ -212,7 +212,7 @@ class ConstructorContainerLiteralMixin(_ConstructorExpressionHostBase, ABC):
             )
             entries.append((key_var, value_var))
 
-        # 3. 用实际 MIR values 校验共识，再把稳定字段附加到 DICT_NEW。
+        # 3. Verify consensus against actual MIR values, then attach stable fields to DICT_NEW.
         self._reconcile_dict_literal_metadata(metadata, entries, dict_type)
         dict_storage_abi = (
             self._literal_callable_storage_abi(expr, dict_type)
@@ -262,7 +262,7 @@ class ConstructorContainerLiteralMixin(_ConstructorExpressionHostBase, ABC):
         *,
         force_legacy_callable: bool,
     ) -> DictLiteralMetadata:
-        """从静态 value type 建立候选，并按 literal 实际形态裁剪。"""
+        """Build candidates from the static value type and prune by the actual literal shape."""
 
         metadata = DictLiteralMetadata(
             allows_direct_callable=(

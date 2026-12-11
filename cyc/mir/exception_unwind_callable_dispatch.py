@@ -1,4 +1,4 @@
-"""分析 clean callable 与 vref 动态派发目标的 unwind 行为。"""
+"""Analyze unwind behavior of clean callable and vref dynamic dispatch targets."""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ __all__: list[str] = ["ExceptionUnwindCallableDispatchMixin"]
 
 
 class ExceptionUnwindCallableDispatchMixin:
-    """沿 clean callable 参数绑定与 vref 实际目标传播异常集合。"""
+    """Propagate exception sets across clean callable parameter bindings and concrete vref targets."""
 
     def _call_target_body_unwind_exception_names_in_zero_cost_context(
         self: ExceptionUnwindHost,
@@ -34,7 +34,7 @@ class ExceptionUnwindCallableDispatchMixin:
         call: HirCall | None,
         current_func: HirFunction | None,
     ) -> set[str] | None:
-        """在一次查询状态中递归分析 resolved 函数体。"""
+        """Recursively analyze resolved function bodies within a single query state."""
 
         state = ExceptionUnwindAnalysisState.for_query(visiting)
         if id(target) in state:
@@ -64,7 +64,7 @@ class ExceptionUnwindCallableDispatchMixin:
         current_func: HirFunction | None,
         visiting: ExceptionUnwindAnalysisState | set[int] | None = None,
     ) -> dict[str, HirFunction]:
-        """建立 clean callable 形参到静态函数实参的绑定。"""
+        """Bind clean callable parameters to static function arguments."""
 
         del current_func
         state = (
@@ -131,7 +131,7 @@ class ExceptionUnwindCallableDispatchMixin:
         clean_callable_dict_view_iterator_names: set[str] | None = None,
         legacy_callable_boundary_names: set[str] | None = None,
     ) -> set[str] | None:
-        """返回 clean callable 动态调用可能传播的异常。"""
+        """Return exceptions that a dynamic clean callable invocation may propagate."""
 
         del clean_callable_set_names
         del clean_callable_list_iterator_names
@@ -191,7 +191,7 @@ class ExceptionUnwindCallableDispatchMixin:
                     )
                 )
             return thrown_names
-        # Callable ABI 尚未携带 throws set；保守地保留任意 Cy 异常边界。
+        # Callable ABI does not carry a throws set yet; conservatively keep arbitrary Cy exception boundary.
         return {"BaseException"}
 
     def _legacy_clean_callable_target_unwind_exception_names(
@@ -199,7 +199,7 @@ class ExceptionUnwindCallableDispatchMixin:
         target: HirFunction,
         visiting: ExceptionUnwindAnalysisState | set[int],
     ) -> set[str] | None:
-        """分析未采用 clean zero-cost 标记的静态 callable 目标。"""
+        """Analyze static callable targets without a clean zero-cost marker."""
 
         state = ExceptionUnwindAnalysisState.for_query(visiting)
         if self._function_supports_zero_cost_fast_path(target):
@@ -221,7 +221,7 @@ class ExceptionUnwindCallableDispatchMixin:
         expression: HirExpression | None,
         visiting: ExceptionUnwindAnalysisState | set[int],
     ) -> HirFunction | None:
-        """解析 callable 表达式在当前查询作用域中的静态函数目标。"""
+        """Resolve static function targets of a callable expression in the current query scope."""
 
         if expression is None:
             return None
@@ -258,7 +258,7 @@ class ExceptionUnwindCallableDispatchMixin:
         clean_callable_array_iterator_names: set[str] | None = None,
         clean_callable_dict_view_iterator_names: set[str] | None = None,
     ) -> None:
-        """按声明或赋值更新当前路径的顶层 clean callable 名称。"""
+        """Update top-level clean callable names on the current path from declarations or assignments."""
 
         del clean_callable_set_names
         del clean_callable_list_iterator_names
@@ -304,7 +304,7 @@ class ExceptionUnwindCallableDispatchMixin:
         call: HirCall,
         visiting: ExceptionUnwindAnalysisState | set[int],
     ) -> set[str] | None:
-        """返回 clean vref 动态派发的实际方法异常并集。"""
+        """Return the union of exceptions from concrete methods dynamically dispatched via clean vref."""
 
         state = ExceptionUnwindAnalysisState.for_query(visiting)
         if not self._vref_dynamic_call_can_use_clean_abi(call):
@@ -354,7 +354,7 @@ class ExceptionUnwindCallableDispatchMixin:
         receiver_expression: HirExpression,
         receiver_type: HirVrefType,
     ) -> list[HirClass]:
-        """解析 vref receiver 在当前模块中可能对应的实际 class。"""
+        """Resolve concrete classes that a vref receiver may correspond to in the current module."""
 
         if self._vref_receiver_is_type_object_owned_result_view(receiver_expression):
             if not isinstance(receiver_expression, HirVrefExpr):
@@ -397,7 +397,7 @@ class ExceptionUnwindCallableDispatchMixin:
         actual_method: HirFunction,
         visiting: ExceptionUnwindAnalysisState | set[int],
     ) -> set[str] | None:
-        """分析未带 clean zero-cost 标记的 vref 实际方法。"""
+        """Analyze concrete vref methods without a clean zero-cost marker."""
 
         state = ExceptionUnwindAnalysisState.for_query(visiting)
         if self._function_supports_zero_cost_fast_path(actual_method):

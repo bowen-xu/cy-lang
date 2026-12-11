@@ -1,4 +1,4 @@
-"""提供 function codegen fragments 的运行时空宿主。"""
+"""Provide a runtime empty host for function codegen fragments."""
 
 from __future__ import annotations
 
@@ -6,4 +6,4 @@ __all__: list[str] = ["FunctionCodegenHost"]
 
 
 class FunctionCodegenHost:
-    """承载静态 capability；运行时不声明方法以免遮蔽 composite MRO。"""
+    """Carry static capabilities without declaring runtime methods to avoid shadowing the composite MRO."""

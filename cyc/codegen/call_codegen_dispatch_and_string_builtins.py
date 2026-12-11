@@ -1,4 +1,4 @@
-"""生成 call 指令分派与基础 string builtin 的 LLVM IR。"""
+"""Emit LLVM IR for call instruction dispatch and basic string builtins."""
 
 from __future__ import annotations
 
@@ -21,10 +21,10 @@ __all__: list[str] = ["CallCodegenDispatchAndStringBuiltinsMixin"]
 
 
 class CallCodegenDispatchAndStringBuiltinsMixin:
-    """封装 dispatch_and_strings 相关的 LLVM 调用生成。"""
+    """Encapsulate LLVM call emission for dispatch_and_strings."""
 
     def _emit_call_instr(self: CallCodegenHost, instr: MirInstr) -> bool:
-        """分派 MIR CALL 与 callable lifecycle 指令。"""
+        """Dispatch MIR CALL and callable lifecycle instructions."""
 
         if instr.opcode == Opcode.CALLABLE_COPY:
             self._emit_callable_copy(instr)
@@ -80,7 +80,7 @@ class CallCodegenDispatchAndStringBuiltinsMixin:
         raise NameError(f"Unknown function during LLVM codegen: {func_name}")
 
     def _emit_print_call(self: CallCodegenHost, args_raw: list[CallArgument]) -> None:
-        """生成单个 string 参数的 print support 调用。"""
+        """Emit a print support call for a single string argument."""
 
         if len(args_raw) != 1 or not isinstance(args_raw[0], MirVar):
             raise TypeError("_print expects exactly one str value")

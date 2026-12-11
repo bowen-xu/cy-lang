@@ -1,4 +1,4 @@
-"""分析并构造 raise 的 zero-cost EH 支持路径。"""
+"""Analyze and construct zero-cost EH support paths for raises."""
 
 from __future__ import annotations
 
@@ -33,7 +33,7 @@ from cyc.mir.ir import (
 
 
 class ExceptionRaiseZeroCostSupportMixin:
-    """提供 raise 的 zero-cost eligibility 与冷路径对象构造。"""
+    """Provide zero-cost eligibility and cold-path object construction for raises."""
 
     def _active_zero_cost_catch_cleanup_label(
         self: ExceptionLoweringHost,
@@ -283,7 +283,7 @@ class ExceptionRaiseZeroCostSupportMixin:
         clean_callable_dict_view_iterator_names: set[str] | None = None,
         legacy_callable_boundary_names: set[str] | None = None,
     ) -> bool:
-        # array storage 由调用方统一传入；当前 constructor eligibility 不消费它。
+        # array storage is passed uniformly by callers; constructor eligibility does not consume it.
         _ = clean_callable_array_names, clean_callable_array_iterator_names
         if not isinstance(expr.callee, HirNameRef):
             return False

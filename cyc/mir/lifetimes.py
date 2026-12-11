@@ -60,7 +60,7 @@ __all__: list[str] = [
 if TYPE_CHECKING:
 
     class LifetimeLoweringHost(LifetimeArrayAllocationHost, Protocol):
-        """声明 lifetime lowering fragment 消费的 composition-root 能力。"""
+        """Declare composition-root capabilities consumed by the lifetime lowering fragment."""
 
         _current_func: MirFunction
         _var_map: dict[str, MirVar]
@@ -195,16 +195,16 @@ if TYPE_CHECKING:
 else:
 
     class LifetimeLoweringHost:
-        """运行时空基类；静态检查阶段由 lifetime host contract 替代。"""
+        """Empty runtime base class; replaced by the lifetime host contract during static checking."""
 
 
 def _append_deleted_slot_clear(
     host: LifetimeLoweringHost, target_slot: MirVar, target_type: HirRefType
 ) -> None:
-    """清空已销毁引用的局部或模块存储槽。"""
-    null_ref = host._current_func.new_var("null_ref")  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
+    """Clear the local or module storage slot for a destroyed reference."""
+    null_ref = host._current_func.new_var("null_ref")  # pyright: ignore[reportPrivateUsage]  # narrow lifetime host contract
     null_ref.type = target_type
-    host._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
+    host._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # narrow lifetime host contract
         MirInstr(
             opcode=Opcode.ADD,
             dest=null_ref,
@@ -212,7 +212,7 @@ def _append_deleted_slot_clear(
             rhs=MirOperand(kind="const", value=0, type=target_type),
         )
     )
-    host._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
+    host._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # narrow lifetime host contract
         MirInstr(
             opcode=Opcode.STORE,
             lhs=MirOperand(kind="var", value=null_ref),
@@ -225,18 +225,18 @@ class LifetimeLoweringMixin(LifetimeArrayAllocationMixin):
     """Lower ``new`` and ``del`` into lifetime-specific MIR opcodes."""
 
     def lower_del(self, stmt: HirDel) -> None:
-        """通过公开职责入口降低 ``del`` 语句。"""
+        """Lower a ``del`` statement through the public responsibility entry point."""
 
         host: LifetimeLoweringHost = cast(LifetimeLoweringHost, cast(object, self))
-        LifetimeLoweringMixin._lower_del(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType]  # 兼容 mixin 的窄 host contract
+        LifetimeLoweringMixin._lower_del(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType]  # narrow host contract compatible with mixins
             host, stmt
         )
 
     def lower_new_expr(self, expr: HirNewExpr) -> ExpressionLoweringResult:
-        """通过公开职责入口降低 ``new`` 表达式。"""
+        """Lower a ``new`` expression through the public responsibility entry point."""
 
         host: LifetimeLoweringHost = cast(LifetimeLoweringHost, cast(object, self))
-        return LifetimeLoweringMixin._lower_new_expr(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportUnknownVariableType]  # 兼容 mixin 的窄 host contract
+        return LifetimeLoweringMixin._lower_new_expr(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportUnknownVariableType]  # narrow host contract compatible with mixins
             host, expr
         )
 
@@ -245,22 +245,22 @@ class LifetimeLoweringMixin(LifetimeArrayAllocationMixin):
         @property
         def _current_block(self) -> MirBasicBlock: ...
         @_current_block.setter
-        def _current_block(self, value: MirBasicBlock) -> None: ...  # pyright: ignore[reportUnusedParameter]  # 兼容属性 setter contract 的参数名
+        def _current_block(self, value: MirBasicBlock) -> None: ...  # pyright: ignore[reportUnusedParameter]  # parameter name required by property setter contract
 
     def _lower_del(self: LifetimeLoweringHost, stmt: HirDel) -> None:
-        target_var, _ = self._lower_expr(stmt.target)  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
-        target_type = self._canonical_type(stmt.target.resolved_type)  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
+        target_var, _ = self._lower_expr(stmt.target)  # pyright: ignore[reportPrivateUsage]  # narrow lifetime host contract
+        target_type = self._canonical_type(stmt.target.resolved_type)  # pyright: ignore[reportPrivateUsage]  # narrow lifetime host contract
         if not isinstance(target_type, HirRefType):
             raise TypeError("del target must be ref[T]")
 
-        inner_type = self._canonical_type(target_type.inner)  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
-        may_unwind = self._owned_cleanup_may_unwind(inner_type)  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
+        inner_type = self._canonical_type(target_type.inner)  # pyright: ignore[reportPrivateUsage]  # narrow lifetime host contract
+        may_unwind = self._owned_cleanup_may_unwind(inner_type)  # pyright: ignore[reportPrivateUsage]  # narrow lifetime host contract
         name_slot = (
-            self._assign_target_alloc(stmt.target)  # pyright: ignore[reportPrivateUsage]  # 复用名称绑定的局部与全局存储解析
+            self._assign_target_alloc(stmt.target)  # pyright: ignore[reportPrivateUsage]  # reuse local and global storage resolution from name binding
             if isinstance(stmt.target, HirNameRef)
             else None
         )
-        self._emit_delete(  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
+        self._emit_delete(  # pyright: ignore[reportPrivateUsage]  # narrow lifetime host contract
             target_var, inner_type, clear_slot=name_slot if may_unwind else None
         )
         if name_slot is not None and not may_unwind:
@@ -275,12 +275,12 @@ class LifetimeLoweringMixin(LifetimeArrayAllocationMixin):
     ) -> None:
         if inner_type is None:
             raise TypeError("del requires a resolved target type")
-        may_unwind = self._owned_cleanup_may_unwind(inner_type)  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
+        may_unwind = self._owned_cleanup_may_unwind(inner_type)  # pyright: ignore[reportPrivateUsage]  # narrow lifetime host contract
         if isinstance(inner_type, HirArrayType):
-            elem_class_name = self._class_name_from_type(inner_type.inner)  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
+            elem_class_name = self._class_name_from_type(inner_type.inner)  # pyright: ignore[reportPrivateUsage]  # narrow lifetime host contract
             callable_storage_abi = (
                 target_var.ref_inner_callable_storage_abi
-                or self._callable_storage_abi_for_clean_signature(  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
+                or self._callable_storage_abi_for_clean_signature(  # pyright: ignore[reportPrivateUsage]  # narrow lifetime host contract
                     inner_type
                 )
             )
@@ -299,7 +299,7 @@ class LifetimeLoweringMixin(LifetimeArrayAllocationMixin):
                 ),
             )
         else:
-            class_name = self._class_name_from_type(inner_type)  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
+            class_name = self._class_name_from_type(inner_type)  # pyright: ignore[reportPrivateUsage]  # narrow lifetime host contract
             if class_name is None:
                 raise TypeError(
                     "del currently supports only ref[class] and ref[array[T, N]]"
@@ -317,24 +317,24 @@ class LifetimeLoweringMixin(LifetimeArrayAllocationMixin):
                 ),
             )
         if may_unwind:
-            unwind = self._active_zero_cost_call_unwind_label()  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
+            unwind = self._active_zero_cost_call_unwind_label()  # pyright: ignore[reportPrivateUsage]  # narrow lifetime host contract
             if unwind is None:
-                unwind = self._zero_cost_function_cleanup_unwind_label()  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
+                unwind = self._zero_cost_function_cleanup_unwind_label()  # pyright: ignore[reportPrivateUsage]  # narrow lifetime host contract
             if unwind is not None:
-                normal = self._current_func.new_block("heap_delete_normal")  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
-                self._current_block.terminator = MirHeapDeleteInvokeTerminator(  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
+                normal = self._current_func.new_block("heap_delete_normal")  # pyright: ignore[reportPrivateUsage]  # narrow lifetime host contract
+                self._current_block.terminator = MirHeapDeleteInvokeTerminator(  # pyright: ignore[reportPrivateUsage]  # narrow lifetime host contract
                     instruction=instruction,
                     normal_label=normal.label,
                     unwind_label=unwind,
                 )
-                self._set_current_block(normal)  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
+                self._set_current_block(normal)  # pyright: ignore[reportPrivateUsage]  # narrow lifetime host contract
                 return
-        self._current_block.instructions.append(instruction)  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
+        self._current_block.instructions.append(instruction)  # pyright: ignore[reportPrivateUsage]  # narrow lifetime host contract
 
     def _clear_deleted_name_slot(
         self: LifetimeLoweringHost, name: str, target_type: HirRefType
     ) -> None:
-        target_slot = self._var_map.get(name)  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
+        target_slot = self._var_map.get(name)  # pyright: ignore[reportPrivateUsage]  # narrow lifetime host contract
         if target_slot is None:
             return
         _append_deleted_slot_clear(self, target_slot, target_type)
@@ -342,18 +342,18 @@ class LifetimeLoweringMixin(LifetimeArrayAllocationMixin):
     def _lower_new_expr(
         self: LifetimeLoweringHost, expr: HirNewExpr
     ) -> ExpressionLoweringResult:
-        target_type = self._canonical_type(expr.target_type)  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
+        target_type = self._canonical_type(expr.target_type)  # pyright: ignore[reportPrivateUsage]  # narrow lifetime host contract
         if isinstance(target_type, HirArrayType):
             if expr.placement is not None:
-                return self._lower_placement_new_array_expr(  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
+                return self._lower_placement_new_array_expr(  # pyright: ignore[reportPrivateUsage]  # narrow lifetime host contract
                     expr, target_type
                 )
-            return self._lower_new_array_expr(  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
+            return self._lower_new_array_expr(  # pyright: ignore[reportPrivateUsage]  # narrow lifetime host contract
                 expr, target_type
             )
         if expr.placement is not None:
-            return self._lower_placement_new_object_expr(expr)  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
-        return self._lower_new_object_expr(expr)  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
+            return self._lower_placement_new_object_expr(expr)  # pyright: ignore[reportPrivateUsage]  # narrow lifetime host contract
+        return self._lower_new_object_expr(expr)  # pyright: ignore[reportPrivateUsage]  # Narrow lifetime host contract
 
     def _emit_zero_cost_array_default_ctors(
         self: LifetimeLoweringHost,
@@ -367,22 +367,22 @@ class LifetimeLoweringMixin(LifetimeArrayAllocationMixin):
         array_type = meta.get("array_type")
         if ctor is None or class_name is None:
             return
-        count = self._array_static_size_value(array_type)  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
+        count = self._array_static_size_value(array_type)  # pyright: ignore[reportPrivateUsage]  # Narrow lifetime host contract
         for index in range(count):
-            elem_addr = self._emit_array_element_addr(  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
+            elem_addr = self._emit_array_element_addr(  # pyright: ignore[reportPrivateUsage]  # Narrow lifetime host contract
                 array_var,
                 array_type,
                 index,
                 meta.get("callable_storage_abi"),
             )
-            cleanup_landing = self._build_zero_cost_array_ctor_cleanup_landing(  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
+            cleanup_landing = self._build_zero_cost_array_ctor_cleanup_landing(  # pyright: ignore[reportPrivateUsage]  # Narrow lifetime host contract
                 array_var,
                 array_type,
                 class_name,
                 constructed_count=index,
                 owns_storage=owns_storage,
             )
-            self._emit_constructor_call(  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
+            self._emit_constructor_call(  # pyright: ignore[reportPrivateUsage]  # Narrow lifetime host contract
                 class_name=class_name,
                 self_var=elem_addr,
                 ctor=ctor,
@@ -399,15 +399,15 @@ class LifetimeLoweringMixin(LifetimeArrayAllocationMixin):
         constructed_count: int,
         owns_storage: bool,
     ) -> MirBasicBlock:
-        original_unwind_label = self._active_zero_cost_unwind_label()  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
+        original_unwind_label = self._active_zero_cost_unwind_label()  # pyright: ignore[reportPrivateUsage]  # Narrow lifetime host contract
         callable_storage_abi = (
             array_var.callable_storage_abi
             or array_var.ref_inner_callable_storage_abi
-            or self._callable_storage_abi_for_clean_signature(  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
+            or self._callable_storage_abi_for_clean_signature(  # pyright: ignore[reportPrivateUsage]  # Narrow lifetime host contract
                 array_type
             )
         )
-        cleanup_block = self._current_func.new_block("array_ctor_cleanup_landing")  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
+        cleanup_block = self._current_func.new_block("array_ctor_cleanup_landing")  # pyright: ignore[reportPrivateUsage]  # Narrow lifetime host contract
         landing_pad = MirLandingPad(
             label=cleanup_block.label,
             cleanup=True,
@@ -420,15 +420,15 @@ class LifetimeLoweringMixin(LifetimeArrayAllocationMixin):
             ],
         )
         landing_pad.result = MirVar(name=f"%{cleanup_block.label}_lp")
-        self._current_func.locals.append(landing_pad.result)  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
-        self._current_func.landing_blocks[cleanup_block.label] = landing_pad  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
-        if self._current_func.personality is None:  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
-            self._current_func.personality = DEFAULT_EH_PERSONALITY  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
+        self._current_func.locals.append(landing_pad.result)  # pyright: ignore[reportPrivateUsage]  # Narrow lifetime host contract
+        self._current_func.landing_blocks[cleanup_block.label] = landing_pad  # pyright: ignore[reportPrivateUsage]  # Narrow lifetime host contract
+        if self._current_func.personality is None:  # pyright: ignore[reportPrivateUsage]  # Narrow lifetime host contract
+            self._current_func.personality = DEFAULT_EH_PERSONALITY  # pyright: ignore[reportPrivateUsage]  # Narrow lifetime host contract
 
-        previous_block = self._current_block  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
-        self._current_block = cleanup_block  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
+        previous_block = self._current_block  # pyright: ignore[reportPrivateUsage]  # Narrow lifetime host contract
+        self._current_block = cleanup_block  # pyright: ignore[reportPrivateUsage]  # Narrow lifetime host contract
         if original_unwind_label is None:
-            self._append_array_ctor_cleanup(  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
+            self._append_array_ctor_cleanup(  # pyright: ignore[reportPrivateUsage]  # Narrow lifetime host contract
                 array_var,
                 array_type,
                 elem_class_name,
@@ -439,10 +439,10 @@ class LifetimeLoweringMixin(LifetimeArrayAllocationMixin):
             cleanup_block.terminator = MirResumeTerminator(
                 landing_pad=landing_pad.result
             )
-            self._current_block = previous_block  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
+            self._current_block = previous_block  # pyright: ignore[reportPrivateUsage]  # Narrow lifetime host contract
             return cleanup_block
 
-        self._append_array_ctor_cleanup_rethrow(  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
+        self._append_array_ctor_cleanup_rethrow(  # pyright: ignore[reportPrivateUsage]  # Narrow lifetime host contract
             cleanup_block,
             landing_pad,
             original_unwind_label,
@@ -453,7 +453,7 @@ class LifetimeLoweringMixin(LifetimeArrayAllocationMixin):
             constructed_count,
             owns_storage,
         )
-        self._current_block = previous_block  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
+        self._current_block = previous_block  # pyright: ignore[reportPrivateUsage]  # Narrow lifetime host contract
         return cleanup_block
 
     def _append_array_ctor_cleanup(
@@ -465,9 +465,9 @@ class LifetimeLoweringMixin(LifetimeArrayAllocationMixin):
         constructed_count: int,
         owns_storage: bool,
     ) -> None:
-        """向当前 cleanup block 写入 array constructor cleanup opcode。"""
+        """Write the array constructor cleanup opcode to the current cleanup block."""
 
-        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # Narrow lifetime host contract
             MirInstr(
                 opcode=Opcode.ARRAY_CTOR_CLEANUP,
                 lhs=MirOperand(kind="var", value=array_var),
@@ -496,7 +496,7 @@ class LifetimeLoweringMixin(LifetimeArrayAllocationMixin):
         constructed_count: int,
         owns_storage: bool,
     ) -> None:
-        """提取外层异常 payload 并沿原 unwind edge 重新抛出。"""
+        """Extract the outer exception payload and rethrow it along the original unwind edge."""
 
         caught_exception = MirVar(
             name=f"%{cleanup_block.label}_exception", type=HirUrefType()
@@ -514,7 +514,7 @@ class LifetimeLoweringMixin(LifetimeArrayAllocationMixin):
         )
         payload = MirVar(name=f"%{cleanup_block.label}_payload", type=HirUrefType())
         landing_pad_result = cast(MirVar, landing_pad.result)
-        self._current_func.locals.extend(  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
+        self._current_func.locals.extend(  # pyright: ignore[reportPrivateUsage]  # Narrow lifetime host contract
             [caught_exception, type_id, message_ptr, message_len, payload]
         )
         cleanup_block.instructions.extend(
@@ -544,7 +544,7 @@ class LifetimeLoweringMixin(LifetimeArrayAllocationMixin):
                 ),
             ]
         )
-        self._append_array_ctor_cleanup(  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
+        self._append_array_ctor_cleanup(  # pyright: ignore[reportPrivateUsage]  # Narrow lifetime host contract
             array_var,
             array_type,
             elem_class_name,
@@ -552,7 +552,7 @@ class LifetimeLoweringMixin(LifetimeArrayAllocationMixin):
             constructed_count,
             owns_storage,
         )
-        message = self._current_func.new_var(f"{cleanup_block.label}_message")  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
+        message = self._current_func.new_var(f"{cleanup_block.label}_message")  # pyright: ignore[reportPrivateUsage]  # Narrow lifetime host contract
         message.type = HirPrimitiveType(kind=PrimitiveKind.STR)
         cleanup_block.instructions.append(
             MirBuildStrValueInstr(
@@ -561,7 +561,7 @@ class LifetimeLoweringMixin(LifetimeArrayAllocationMixin):
                 dest=message,
             )
         )
-        thrown_object = self._build_zero_cost_exception_object_from_values(  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
+        thrown_object = self._build_zero_cost_exception_object_from_values(  # pyright: ignore[reportPrivateUsage]  # Narrow lifetime host contract
             exception_object_values(
                 type_id=type_id,
                 message=message,
@@ -579,7 +579,7 @@ class LifetimeLoweringMixin(LifetimeArrayAllocationMixin):
     def _lower_placement_new_object_expr(
         self: LifetimeLoweringHost, expr: HirNewExpr
     ) -> ExpressionLoweringResult:
-        class_name = self._class_name_from_type(expr.target_type)  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
+        class_name = self._class_name_from_type(expr.target_type)  # pyright: ignore[reportPrivateUsage]  # Narrow lifetime host contract
         if class_name is None:
             raise TypeError(
                 "placement new currently supports only class types or array[T, N]"
@@ -588,17 +588,17 @@ class LifetimeLoweringMixin(LifetimeArrayAllocationMixin):
         placement = expr.placement
         if placement is None:
             raise TypeError("placement object construction requires a target")
-        placement_type = self._canonical_type(placement.resolved_type)  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
+        placement_type = self._canonical_type(placement.resolved_type)  # pyright: ignore[reportPrivateUsage]  # Narrow lifetime host contract
         if isinstance(placement_type, HirRefType):
-            place_var, _ = self._lower_expr(placement)  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
+            place_var, _ = self._lower_expr(placement)  # pyright: ignore[reportPrivateUsage]  # Narrow lifetime host contract
         else:
-            place_var = self._lower_lvalue_addr(placement)  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
+            place_var = self._lower_lvalue_addr(placement)  # pyright: ignore[reportPrivateUsage]  # Narrow lifetime host contract
         ctor = expr.resolved_ctor
         if ctor is not None and not isinstance(ctor, HirFunction):
             raise TypeError("object constructor must resolve to a function")
-        lowered_args = self._lower_constructor_arg_exprs(ctor, expr)  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
+        lowered_args = self._lower_constructor_arg_exprs(ctor, expr)  # pyright: ignore[reportPrivateUsage]  # Narrow lifetime host contract
 
-        self._emit_constructor_call(  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
+        self._emit_constructor_call(  # pyright: ignore[reportPrivateUsage]  # Narrow lifetime host contract
             class_name=class_name,
             self_var=place_var,
             ctor=ctor,
@@ -606,9 +606,9 @@ class LifetimeLoweringMixin(LifetimeArrayAllocationMixin):
         )
         if isinstance(placement_type, HirRefType):
             return place_var, expr.resolved_type
-        result = self._current_func.new_var("placement_obj")  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
+        result = self._current_func.new_var("placement_obj")  # pyright: ignore[reportPrivateUsage]  # Narrow lifetime host contract
         result.type = expr.resolved_type
-        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # Narrow lifetime host contract
             MirInstr(
                 opcode=Opcode.PTR_ADD,
                 dest=result,
@@ -625,19 +625,19 @@ class LifetimeLoweringMixin(LifetimeArrayAllocationMixin):
     def _lower_new_object_expr(
         self: LifetimeLoweringHost, expr: HirNewExpr
     ) -> ExpressionLoweringResult:
-        class_name = self._class_name_from_type(expr.target_type)  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
+        class_name = self._class_name_from_type(expr.target_type)  # pyright: ignore[reportPrivateUsage]  # Narrow lifetime host contract
         if class_name is None:
             raise TypeError("new currently supports only class types or array[T, N]")
 
         ctor = expr.resolved_ctor
         if ctor is not None and not isinstance(ctor, HirFunction):
             raise TypeError("object constructor must resolve to a function")
-        lowered_args = self._lower_constructor_arg_exprs(ctor, expr)  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
+        lowered_args = self._lower_constructor_arg_exprs(ctor, expr)  # pyright: ignore[reportPrivateUsage]  # Narrow lifetime host contract
 
-        var = self._current_func.new_var("newobj")  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
+        var = self._current_func.new_var("newobj")  # pyright: ignore[reportPrivateUsage]  # Narrow lifetime host contract
         var.type = expr.resolved_type
-        if ctor is not None and self._uses_zero_cost_exceptions():  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
-            self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
+        if ctor is not None and self._uses_zero_cost_exceptions():  # pyright: ignore[reportPrivateUsage]  # Narrow lifetime host contract
+            self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # Narrow lifetime host contract
                 MirInstr(
                     opcode=Opcode.NEW_OBJECT,
                     dest=var,
@@ -650,10 +650,10 @@ class LifetimeLoweringMixin(LifetimeArrayAllocationMixin):
                     ),
                 )
             )
-            cleanup_landing = self._build_zero_cost_payload_ctor_cleanup_landing(  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
+            cleanup_landing = self._build_zero_cost_payload_ctor_cleanup_landing(  # pyright: ignore[reportPrivateUsage]  # Narrow lifetime host contract
                 var, class_name
             )
-            self._emit_constructor_call(  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
+            self._emit_constructor_call(  # pyright: ignore[reportPrivateUsage]  # Narrow lifetime host contract
                 class_name=class_name,
                 self_var=var,
                 ctor=ctor,
@@ -666,7 +666,7 @@ class LifetimeLoweringMixin(LifetimeArrayAllocationMixin):
             cast(CallClassSnapshotHost, cast(object, self)),
             lowered_args,
         )
-        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # 窄 lifetime host contract
+        self._current_block.instructions.append(  # pyright: ignore[reportPrivateUsage]  # narrow lifetime host contract
             MirInstr(
                 opcode=Opcode.NEW_OBJECT,
                 dest=var,
@@ -684,7 +684,7 @@ class LifetimeLoweringMixin(LifetimeArrayAllocationMixin):
 
 
 class LifetimeLoweringKernel:
-    """为 composition root 提供显式 lifetime kernel facade。"""
+    """Provide an explicit lifetime kernel facade for the composition root."""
 
     @staticmethod
     def emit_delete(
@@ -694,9 +694,9 @@ class LifetimeLoweringKernel:
         *,
         clear_slot: MirVar | None = None,
     ) -> None:
-        """发射 delete MIR。"""
+        """Emit delete MIR."""
 
-        LifetimeLoweringMixin._emit_delete(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportPrivateUsage]  # kernel facade 调用内部实现
+        LifetimeLoweringMixin._emit_delete(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportPrivateUsage]  # kernel facade calls internal implementation
             cast(LifetimeLoweringMixin, cast(object, host)),
             target_var,
             inner_type,
@@ -707,9 +707,9 @@ class LifetimeLoweringKernel:
     def clear_deleted_name_slot(
         host: LifetimeLoweringHost, name: str, target_type: HirRefType
     ) -> None:
-        """清理 deleted name slot。"""
+        """Clean up a deleted name slot."""
 
-        LifetimeLoweringMixin._clear_deleted_name_slot(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportPrivateUsage]  # kernel facade 调用内部实现
+        LifetimeLoweringMixin._clear_deleted_name_slot(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportPrivateUsage]  # kernel facade calls internal implementation
             cast(LifetimeLoweringMixin, cast(object, host)), name, target_type
         )
 
@@ -719,7 +719,7 @@ class LifetimeLoweringKernel:
     ) -> ExpressionLoweringResult:
         """Lower placement object construction。"""
 
-        return LifetimeLoweringMixin._lower_placement_new_object_expr(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportUnknownVariableType, reportPrivateUsage]  # kernel facade 调用内部实现
+        return LifetimeLoweringMixin._lower_placement_new_object_expr(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportUnknownVariableType, reportPrivateUsage]  # kernel facade calls internal implementation
             cast(LifetimeLoweringMixin, cast(object, host)), expr
         )
 
@@ -729,7 +729,7 @@ class LifetimeLoweringKernel:
     ) -> ExpressionLoweringResult:
         """Lower object construction。"""
 
-        return LifetimeLoweringMixin._lower_new_object_expr(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportUnknownVariableType, reportPrivateUsage]  # kernel facade 调用内部实现
+        return LifetimeLoweringMixin._lower_new_object_expr(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportUnknownVariableType, reportPrivateUsage]  # kernel facade calls internal implementation
             cast(LifetimeLoweringMixin, cast(object, host)), expr
         )
 
@@ -741,9 +741,9 @@ class LifetimeLoweringKernel:
         *,
         owns_storage: bool,
     ) -> None:
-        """发射 zero-cost array default constructors。"""
+        """Emit zero-cost array default constructors."""
 
-        LifetimeLoweringMixin._emit_zero_cost_array_default_ctors(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportPrivateUsage]  # kernel facade 调用内部实现
+        LifetimeLoweringMixin._emit_zero_cost_array_default_ctors(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportPrivateUsage]  # kernel facade calls internal implementation
             cast(LifetimeLoweringMixin, cast(object, host)),
             array_var,
             meta,
@@ -760,9 +760,9 @@ class LifetimeLoweringKernel:
         constructed_count: int,
         owns_storage: bool,
     ) -> MirBasicBlock:
-        """构造 array constructor cleanup landing。"""
+        """Build array constructor cleanup landing."""
 
-        return LifetimeLoweringMixin._build_zero_cost_array_ctor_cleanup_landing(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportUnknownVariableType, reportPrivateUsage]  # kernel facade 调用内部实现
+        return LifetimeLoweringMixin._build_zero_cost_array_ctor_cleanup_landing(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportUnknownVariableType, reportPrivateUsage]  # kernel facade calls internal implementation
             cast(LifetimeLoweringMixin, cast(object, host)),
             array_var,
             array_type,
@@ -781,9 +781,9 @@ class LifetimeLoweringKernel:
         constructed_count: int,
         owns_storage: bool,
     ) -> None:
-        """向 cleanup block 写入 array constructor cleanup。"""
+        """Emit array constructor cleanup into the cleanup block."""
 
-        LifetimeLoweringMixin._append_array_ctor_cleanup(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportPrivateUsage]  # kernel facade 调用内部实现
+        LifetimeLoweringMixin._append_array_ctor_cleanup(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportPrivateUsage]  # kernel facade calls internal implementation
             cast(LifetimeLoweringMixin, cast(object, host)),
             array_var,
             array_type,
@@ -806,9 +806,9 @@ class LifetimeLoweringKernel:
         constructed_count: int,
         owns_storage: bool,
     ) -> None:
-        """向原 unwind edge 重抛 array constructor 异常。"""
+        """Rethrow array constructor exception along the original unwind edge."""
 
-        LifetimeLoweringMixin._append_array_ctor_cleanup_rethrow(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportPrivateUsage]  # kernel facade 调用内部实现
+        LifetimeLoweringMixin._append_array_ctor_cleanup_rethrow(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportPrivateUsage]  # kernel facade calls internal implementation
             cast(LifetimeLoweringMixin, cast(object, host)),
             cleanup_block,
             landing_pad,
@@ -824,20 +824,20 @@ class LifetimeLoweringKernel:
 
 @dataclass(slots=True)
 class LifetimeLoweringOrchestrator:
-    """拥有生命周期语法单元入口的显式 dispatch 协作者。"""
+    """Explicit dispatch collaborator owning lifetime syntax unit entry points."""
 
     host: FunctionLoweringHost
 
     def lower_del(self, stmt: HirDel) -> None:
-        """降低 ``del`` 语句并保留旧 lifetime 实现作为兼容内核。"""
+        """Lower ``del`` statements while keeping the legacy lifetime implementation as a compatibility kernel."""
 
-        LifetimeLoweringMixin._lower_del(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportPrivateUsage]  # 兼容 lifetime mixin 的窄 host contract
+        LifetimeLoweringMixin._lower_del(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportPrivateUsage]  # narrow host contract for legacy lifetime mixin
             cast(LifetimeLoweringHost, cast(object, self.host)), stmt
         )
 
     def lower_new_expr(self, expr: HirNewExpr) -> ExpressionLoweringResult:
-        """降低 ``new`` 表达式并保留旧 lifetime 实现作为兼容内核。"""
+        """Lower ``new`` expressions while keeping the legacy lifetime implementation as a compatibility kernel."""
 
-        return LifetimeLoweringMixin._lower_new_expr(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportUnknownVariableType, reportPrivateUsage]  # 兼容 lifetime mixin 的窄 host contract
+        return LifetimeLoweringMixin._lower_new_expr(  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType, reportUnknownVariableType, reportPrivateUsage]  # narrow host contract for legacy lifetime mixin
             cast(LifetimeLoweringHost, cast(object, self.host)), expr
         )

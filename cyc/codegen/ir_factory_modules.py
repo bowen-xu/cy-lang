@@ -1,4 +1,4 @@
-"""提供 LLVM module、function 与 global 构造适配。"""
+"""Provide LLVM module, function, and global construction adapters."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ __all__: list[str] = ["LLVMIRModuleFactoryMixin"]
 
 
 class LLVMIRModuleFactoryMixin(IRFactoryCapabilityHost):
-    """构造并更新 Python codegen 使用的 module 级 LLVM 对象。"""
+    """Construct and update module-level LLVM objects used by Python codegen."""
 
     def _create_module(self, name: str) -> object:
         return self.ir_backend().module(name)

@@ -1,4 +1,4 @@
-"""函数 callable storage 扫描核心。"""
+"""Core callable storage scanning for functions."""
 
 from __future__ import annotations
 
@@ -41,7 +41,7 @@ from cyc.mir.function_host import FunctionLoweringHost
 
 
 class FunctionCallableScanCoreMixin:
-    """封装 callable_storage_analysis 相关的 MIR lowering 行为。"""
+    """Encapsulate MIR lowering behavior related to callable_storage_analysis."""
 
     def _collect_legacy_callable_storage_target_names(
         self: FunctionLoweringHost, hir_module: HirModule
@@ -241,11 +241,11 @@ class FunctionCallableScanCoreMixin:
             allow_clean_callable=allow_clean_callable,
         )
 
-        # 第一步：callable 边界先记录无法使用 clean ABI 的静态函数目标。
+        # Step 1: Record static function targets at callable boundaries that cannot use clean ABI.
         if context.is_callable_boundary:
             self._collect_legacy_callable_boundary_target(expr, names)
 
-        # 第二步：storage 构造按 child 规则递归，处理后不再重复遍历后代。
+        # Step 2: Recurse on storage construction via child rules without re-traversing descendants.
         if isinstance(expr, HirListLiteral):
             element_expected = (
                 context.expected_type.inner
@@ -314,7 +314,7 @@ class FunctionCallableScanCoreMixin:
             )
             return
 
-        # 第三步：call/new 消费 resolved metadata；非 callable 值再兜底遍历后代。
+        # Step 3: call/new consumes resolved metadata; fall back to traversing descendants for non-callable values.
         if isinstance(expr, HirCall):
             self._collect_legacy_callable_storage_target_names_from_call(expr, names)
         if isinstance(expr, HirNewExpr):
@@ -333,7 +333,7 @@ class FunctionCallableScanCoreMixin:
         *,
         allow_clean_callable: bool,
     ) -> _LegacyCallableScanContext:
-        """规范化当前表达式的期望类型，并建立递归 storage 扫描约束。"""
+        """Normalize the expected type of the current expression and establish recursive storage scanning constraints."""
 
         normalized_expected = self._canonical_type(expected_type)
         is_callable_boundary = isinstance(normalized_expected, HirFuncType)
@@ -355,7 +355,7 @@ class FunctionCallableScanCoreMixin:
         expr: HirExpression,
         names: set[str],
     ) -> None:
-        """记录当前 callable 边界上必须保留 legacy storage 的静态函数目标。"""
+        """Record static function targets that must retain legacy storage at the current callable boundary."""
 
         target = expr.function_value_target
         if not isinstance(target, HirFunction) and isinstance(expr, HirNameRef):
@@ -374,7 +374,7 @@ class FunctionCallableScanCoreMixin:
         names: set[str],
         context: _LegacyCallableScanContext,
     ) -> None:
-        """按 tuple 下标传播期望类型与对应 child ABI。"""
+        """Propagate the expected type and corresponding child ABI by tuple index."""
 
         expected_elements = (
             context.expected_type.elements

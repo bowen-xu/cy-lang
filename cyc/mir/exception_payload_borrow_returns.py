@@ -1,4 +1,4 @@
-"""分析 payload 借用引用及容器的直接返回路径。"""
+"""Analyze direct return paths of payload-borrowed references and containers."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ __all__: list[str] = ["PayloadBorrowReturnAnalysisMixin"]
 
 
 class PayloadBorrowReturnAnalysisMixin:
-    """封装 payload borrow 的直接引用与容器返回判定。"""
+    """Encapsulate direct-reference and container-return checks for payload borrows."""
 
     if TYPE_CHECKING:
 
@@ -37,7 +37,7 @@ class PayloadBorrowReturnAnalysisMixin:
             allow_direct_borrowed_return: bool = False,
             allow_direct_borrowed_container_return: bool = False,
         ) -> bool:
-            """判断 payload 参数的函数体是否保持只读。"""
+            """Determine whether a function body keeps its payload parameter read-only."""
             _ = (
                 func,
                 param_name,
