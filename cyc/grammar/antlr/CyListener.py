@@ -44,24 +44,6 @@ class CyListener(ParseTreeListener):
         pass
 
 
-    # Enter a parse tree produced by CyParser#top_level_exec_stmt.
-    def enterTop_level_exec_stmt(self, ctx:CyParser.Top_level_exec_stmtContext):
-        pass
-
-    # Exit a parse tree produced by CyParser#top_level_exec_stmt.
-    def exitTop_level_exec_stmt(self, ctx:CyParser.Top_level_exec_stmtContext):
-        pass
-
-
-    # Enter a parse tree produced by CyParser#top_level_simple_stmt.
-    def enterTop_level_simple_stmt(self, ctx:CyParser.Top_level_simple_stmtContext):
-        pass
-
-    # Exit a parse tree produced by CyParser#top_level_simple_stmt.
-    def exitTop_level_simple_stmt(self, ctx:CyParser.Top_level_simple_stmtContext):
-        pass
-
-
     # Enter a parse tree produced by CyParser#decorated_top_level_stmt.
     def enterDecorated_top_level_stmt(self, ctx:CyParser.Decorated_top_level_stmtContext):
         pass

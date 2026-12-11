@@ -463,7 +463,6 @@ def _build_hir(
     For example:
     - Functions, classes, variables, and type aliases become HIR declarations.
     - Imports become HirImport nodes.
-    - Top-level executable statements are synthesized into a synthetic main() by HirBuilder.visitModule().
     - Many type names, variable names, and function calls are not yet finally bound.
     Failures during parsing or building are wrapped as:
     ```

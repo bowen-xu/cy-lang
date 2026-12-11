@@ -581,40 +581,18 @@ class ContainerIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "empty_set_constructor"), 1)
 
-    def test_typed_direct_container_initialization_uses_declared_type(self):
-        module, ir = compile_source("""
-            def main() -> int64:
-                nums: list[int64]([1, 2])
-                table: dict[str, int64]({"a": 10})
-                seen: set[int64]({3, 3, 4})
-                empty_nums: list[int64]()
-                empty_table: dict[str, int64]()
-                empty_seen: set[int64]()
-                empty_nums.append(5)
-                empty_table["b"] = 6
-                empty_seen.add(7)
-                return nums[0] + nums[1] + table["a"] + len(seen) + empty_nums[0] + empty_table["b"] + len(empty_seen)
-        """)
-
-        linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "typed_direct_container_init"), 27)
-
-    def test_typed_direct_primitive_initialization_uses_zero_value(self):
-        module, ir = compile_source("""
-            def main() -> int64:
-                i: int64()
-                f: float64()
-                b: bool()
-                s: str()
-                if b:
-                    return 1
-                if f != 0.0:
-                    return 2
-                return i + len(s)
-        """)
-
-        linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "typed_direct_primitive_init"), 0)
+    def test_typed_direct_container_and_primitive_initialization_is_rejected(self):
+        cases = [
+            ("list_direct", "def main() -> int64:\n    nums: list[int64]([1, 2])\n    return len(nums)\n"),
+            ("dict_direct", 'def main() -> int64:\n    table: dict[str, int64]({"a": 10})\n    return len(table)\n'),
+            ("set_direct", "def main() -> int64:\n    seen: set[int64]({3, 4})\n    return len(seen)\n"),
+            ("primitive_direct", "def main() -> int64:\n    i: int64()\n    return i\n"),
+        ]
+        for label, source in cases:
+            with self.subTest(case=label):
+                with self.assertRaises(ModuleLoadError) as err:
+                    compile_source(source)
+                self.assertIn("Parse error", str(err.exception))
 
     def test_for_loop_can_iterate_dict_keys(self):
         module, ir = compile_source("""

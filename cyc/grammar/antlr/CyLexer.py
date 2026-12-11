@@ -47,7 +47,7 @@ def serializedATN():
         7,103,2,104,7,104,2,105,7,105,2,106,7,106,2,107,7,107,2,108,7,108,
         2,109,7,109,2,110,7,110,2,111,7,111,2,112,7,112,2,113,7,113,2,114,
         7,114,2,115,7,115,2,116,7,116,2,117,7,117,2,118,7,118,1,0,1,0,1,
-        1,1,1,1,2,1,2,1,3,1,3,1,3,1,4,1,4,1,4,1,4,1,5,1,5,1,6,1,6,1,7,1,
+        1,1,1,1,2,1,2,1,2,1,3,1,3,1,3,1,3,1,4,1,4,1,5,1,5,1,6,1,6,1,7,1,
         7,1,7,1,7,1,7,1,7,1,8,1,8,1,9,1,9,1,9,1,10,1,10,1,10,1,10,1,10,1,
         10,1,11,1,11,1,12,1,12,1,12,1,13,1,13,1,13,1,14,1,14,1,15,1,15,1,
         16,1,16,1,16,1,17,1,17,1,17,1,18,1,18,1,19,1,19,1,20,1,20,1,21,1,
@@ -150,7 +150,7 @@ def serializedATN():
         1,0,0,0,0,209,1,0,0,0,0,211,1,0,0,0,0,217,1,0,0,0,0,219,1,0,0,0,
         0,221,1,0,0,0,0,223,1,0,0,0,0,225,1,0,0,0,0,227,1,0,0,0,0,229,1,
         0,0,0,0,231,1,0,0,0,1,239,1,0,0,0,3,241,1,0,0,0,5,243,1,0,0,0,7,
-        245,1,0,0,0,9,248,1,0,0,0,11,252,1,0,0,0,13,254,1,0,0,0,15,256,1,
+        246,1,0,0,0,9,250,1,0,0,0,11,252,1,0,0,0,13,254,1,0,0,0,15,256,1,
         0,0,0,17,262,1,0,0,0,19,264,1,0,0,0,21,267,1,0,0,0,23,273,1,0,0,
         0,25,275,1,0,0,0,27,278,1,0,0,0,29,281,1,0,0,0,31,283,1,0,0,0,33,
         285,1,0,0,0,35,288,1,0,0,0,37,291,1,0,0,0,39,293,1,0,0,0,41,295,
@@ -179,9 +179,9 @@ def serializedATN():
         0,0,223,929,1,0,0,0,225,932,1,0,0,0,227,935,1,0,0,0,229,938,1,0,
         0,0,231,941,1,0,0,0,233,945,1,0,0,0,235,949,1,0,0,0,237,956,1,0,
         0,0,239,240,5,61,0,0,240,2,1,0,0,0,241,242,5,58,0,0,242,4,1,0,0,
-        0,243,244,5,44,0,0,244,6,1,0,0,0,245,246,5,45,0,0,246,247,5,62,0,
-        0,247,8,1,0,0,0,248,249,5,46,0,0,249,250,5,46,0,0,250,251,5,46,0,
-        0,251,10,1,0,0,0,252,253,5,42,0,0,253,12,1,0,0,0,254,255,5,46,0,
+        0,243,244,5,45,0,0,244,245,5,62,0,0,245,6,1,0,0,0,246,247,5,46,0,
+        0,247,248,5,46,0,0,248,249,5,46,0,0,249,8,1,0,0,0,250,251,5,42,0,
+        0,251,10,1,0,0,0,252,253,5,44,0,0,253,12,1,0,0,0,254,255,5,46,0,
         0,255,14,1,0,0,0,256,257,5,99,0,0,257,258,5,111,0,0,258,259,5,110,
         0,0,259,260,5,115,0,0,260,261,5,116,0,0,261,16,1,0,0,0,262,263,5,
         64,0,0,263,18,1,0,0,0,264,265,5,42,0,0,265,266,5,42,0,0,266,20,1,
@@ -508,51 +508,51 @@ class CyLexer(Lexer):
     modeNames = [ "DEFAULT_MODE" ]
 
     literalNames = [ "<INVALID>",
-            "'='", "':'", "','", "'->'", "'...'", "'*'", "'.'", "'const'",
-            "'@'", "'**'", "'tuple'", "'_'", "'=='", "'!='", "'<'", "'>'",
-            "'<='", "'>='", "'|'", "'&'", "'^'", "'<<'", "'>>'", "'+'",
-            "'-'", "'/'", "'//'", "'%'", "'~'", "'slice'", "'ref'", "'cref'",
-            "'vref'", "'unsafe_cast'", "'set'", "'array'", "'variant'",
-            "'uref'", "'list'", "'dict'", "'optional'", "'callable'", "'int8'",
-            "'int16'", "'int32'", "'int64'", "'uint8'", "'uint16'", "'uint32'",
-            "'uint64'", "'float32'", "'float64'", "'bool'", "'str'", "'NoneType'",
-            "'Iterable'", "'Iterator'", "'ilist'", "'def'", "'class'", "'if'",
-            "'elif'", "'else'", "'match'", "'case'", "'while'", "'for'",
-            "'in'", "'try'", "'except'", "'finally'", "'raise'", "'return'",
-            "'break'", "'continue'", "'pass'", "'del'", "'new'", "'import'",
-            "'from'", "'as'", "'lambda'", "'nonlocal'", "'global'", "'and'",
-            "'or'", "'not'", "'self'", "'True'", "'False'", "'None'", "'isinstance'",
-            "'type'", "'hasattr'", "'overload'", "'property'", "'staticmethod'",
+            "'='", "':'", "'->'", "'...'", "'*'", "','", "'.'", "'const'", 
+            "'@'", "'**'", "'tuple'", "'_'", "'=='", "'!='", "'<'", "'>'", 
+            "'<='", "'>='", "'|'", "'&'", "'^'", "'<<'", "'>>'", "'+'", 
+            "'-'", "'/'", "'//'", "'%'", "'~'", "'slice'", "'ref'", "'cref'", 
+            "'vref'", "'unsafe_cast'", "'set'", "'array'", "'variant'", 
+            "'uref'", "'list'", "'dict'", "'optional'", "'callable'", "'int8'", 
+            "'int16'", "'int32'", "'int64'", "'uint8'", "'uint16'", "'uint32'", 
+            "'uint64'", "'float32'", "'float64'", "'bool'", "'str'", "'NoneType'", 
+            "'Iterable'", "'Iterator'", "'ilist'", "'def'", "'class'", "'if'", 
+            "'elif'", "'else'", "'match'", "'case'", "'while'", "'for'", 
+            "'in'", "'try'", "'except'", "'finally'", "'raise'", "'return'", 
+            "'break'", "'continue'", "'pass'", "'del'", "'new'", "'import'", 
+            "'from'", "'as'", "'lambda'", "'nonlocal'", "'global'", "'and'", 
+            "'or'", "'not'", "'self'", "'True'", "'False'", "'None'", "'isinstance'", 
+            "'type'", "'hasattr'", "'overload'", "'property'", "'staticmethod'", 
             "'classmethod'", "'('", "')'", "'['", "']'", "'{'", "'}'" ]
 
     symbolicNames = [ "<INVALID>",
-            "DEF", "CLASS", "IF", "ELIF", "ELSE", "MATCH", "CASE", "WHILE",
-            "FOR", "IN", "TRY", "EXCEPT", "FINALLY", "RAISE", "RETURN",
-            "BREAK", "CONTINUE", "PASS", "DEL", "NEW", "IMPORT", "FROM",
-            "AS", "LAMBDA", "NONLOCAL", "GLOBAL", "AND", "OR", "NOT", "SELF",
-            "TRUE", "FALSE", "NONE", "ISINSTANCE", "TYPE", "HASATTR", "OVERLOAD",
-            "PROPERTY", "STATICMETHOD", "CLASSMETHOD", "NAME", "INTEGER",
-            "FLOAT", "STRING", "NEWLINE", "SKIP_", "LPAREN", "RPAREN", "LBRACK",
+            "DEF", "CLASS", "IF", "ELIF", "ELSE", "MATCH", "CASE", "WHILE", 
+            "FOR", "IN", "TRY", "EXCEPT", "FINALLY", "RAISE", "RETURN", 
+            "BREAK", "CONTINUE", "PASS", "DEL", "NEW", "IMPORT", "FROM", 
+            "AS", "LAMBDA", "NONLOCAL", "GLOBAL", "AND", "OR", "NOT", "SELF", 
+            "TRUE", "FALSE", "NONE", "ISINSTANCE", "TYPE", "HASATTR", "OVERLOAD", 
+            "PROPERTY", "STATICMETHOD", "CLASSMETHOD", "NAME", "INTEGER", 
+            "FLOAT", "STRING", "NEWLINE", "SKIP_", "LPAREN", "RPAREN", "LBRACK", 
             "RBRACK", "LBRACE", "RBRACE" ]
 
-    ruleNames = [ "T__0", "T__1", "T__2", "T__3", "T__4", "T__5", "T__6",
-                  "T__7", "T__8", "T__9", "T__10", "T__11", "T__12", "T__13",
-                  "T__14", "T__15", "T__16", "T__17", "T__18", "T__19",
-                  "T__20", "T__21", "T__22", "T__23", "T__24", "T__25",
-                  "T__26", "T__27", "T__28", "T__29", "T__30", "T__31",
-                  "T__32", "T__33", "T__34", "T__35", "T__36", "T__37",
-                  "T__38", "T__39", "T__40", "T__41", "T__42", "T__43",
-                  "T__44", "T__45", "T__46", "T__47", "T__48", "T__49",
-                  "T__50", "T__51", "T__52", "T__53", "T__54", "T__55",
-                  "T__56", "T__57", "DEF", "CLASS", "IF", "ELIF", "ELSE",
-                  "MATCH", "CASE", "WHILE", "FOR", "IN", "TRY", "EXCEPT",
-                  "FINALLY", "RAISE", "RETURN", "BREAK", "CONTINUE", "PASS",
-                  "DEL", "NEW", "IMPORT", "FROM", "AS", "LAMBDA", "NONLOCAL",
-                  "GLOBAL", "AND", "OR", "NOT", "SELF", "TRUE", "FALSE",
-                  "NONE", "ISINSTANCE", "TYPE", "HASATTR", "OVERLOAD", "PROPERTY",
-                  "STATICMETHOD", "CLASSMETHOD", "NAME", "INTEGER", "DECIMAL",
-                  "HEX", "OCTAL", "BINARY", "FLOAT", "STRING", "ESC", "ESC_SQ",
-                  "NEWLINE", "SKIP_", "LPAREN", "RPAREN", "LBRACK", "RBRACK",
+    ruleNames = [ "T__0", "T__1", "T__2", "T__3", "T__4", "T__5", "T__6", 
+                  "T__7", "T__8", "T__9", "T__10", "T__11", "T__12", "T__13", 
+                  "T__14", "T__15", "T__16", "T__17", "T__18", "T__19", 
+                  "T__20", "T__21", "T__22", "T__23", "T__24", "T__25", 
+                  "T__26", "T__27", "T__28", "T__29", "T__30", "T__31", 
+                  "T__32", "T__33", "T__34", "T__35", "T__36", "T__37", 
+                  "T__38", "T__39", "T__40", "T__41", "T__42", "T__43", 
+                  "T__44", "T__45", "T__46", "T__47", "T__48", "T__49", 
+                  "T__50", "T__51", "T__52", "T__53", "T__54", "T__55", 
+                  "T__56", "T__57", "DEF", "CLASS", "IF", "ELIF", "ELSE", 
+                  "MATCH", "CASE", "WHILE", "FOR", "IN", "TRY", "EXCEPT", 
+                  "FINALLY", "RAISE", "RETURN", "BREAK", "CONTINUE", "PASS", 
+                  "DEL", "NEW", "IMPORT", "FROM", "AS", "LAMBDA", "NONLOCAL", 
+                  "GLOBAL", "AND", "OR", "NOT", "SELF", "TRUE", "FALSE", 
+                  "NONE", "ISINSTANCE", "TYPE", "HASATTR", "OVERLOAD", "PROPERTY", 
+                  "STATICMETHOD", "CLASSMETHOD", "NAME", "INTEGER", "DECIMAL", 
+                  "HEX", "OCTAL", "BINARY", "FLOAT", "STRING", "ESC", "ESC_SQ", 
+                  "NEWLINE", "SKIP_", "LPAREN", "RPAREN", "LBRACK", "RBRACK", 
                   "LBRACE", "RBRACE", "SPACES", "COMMENT", "LINE_JOINING" ]
 
     grammarFileName = "Cy.g4"
@@ -584,13 +584,13 @@ class CyLexer(Lexer):
     def action(self, localctx:RuleContext, ruleIndex:int, actionIndex:int):
         if self._actions is None:
             actions = dict()
-            actions[108] = self.NEWLINE_action
-            actions[110] = self.LPAREN_action
-            actions[111] = self.RPAREN_action
-            actions[112] = self.LBRACK_action
-            actions[113] = self.RBRACK_action
-            actions[114] = self.LBRACE_action
-            actions[115] = self.RBRACE_action
+            actions[108] = self.NEWLINE_action 
+            actions[110] = self.LPAREN_action 
+            actions[111] = self.RPAREN_action 
+            actions[112] = self.LBRACK_action 
+            actions[113] = self.RBRACK_action 
+            actions[114] = self.LBRACE_action 
+            actions[115] = self.RBRACE_action 
             self._actions = actions
         action = self._actions.get(ruleIndex, None)
         if action is not None:
@@ -602,37 +602,37 @@ class CyLexer(Lexer):
     def NEWLINE_action(self, localctx:RuleContext , actionIndex:int):
         if actionIndex == 0:
             self.onNewLine()
-
+     
 
     def LPAREN_action(self, localctx:RuleContext , actionIndex:int):
         if actionIndex == 1:
             self.openBrace()
-
+     
 
     def RPAREN_action(self, localctx:RuleContext , actionIndex:int):
         if actionIndex == 2:
             self.closeBrace()
-
+     
 
     def LBRACK_action(self, localctx:RuleContext , actionIndex:int):
         if actionIndex == 3:
             self.openBrace()
-
+     
 
     def RBRACK_action(self, localctx:RuleContext , actionIndex:int):
         if actionIndex == 4:
             self.closeBrace()
-
+     
 
     def LBRACE_action(self, localctx:RuleContext , actionIndex:int):
         if actionIndex == 5:
             self.openBrace()
-
+     
 
     def RBRACE_action(self, localctx:RuleContext , actionIndex:int):
         if actionIndex == 6:
             self.closeBrace()
-
+     
 
     def sempred(self, localctx:RuleContext, ruleIndex:int, predIndex:int):
         if self._predicates is None:
@@ -648,6 +648,6 @@ class CyLexer(Lexer):
     def NEWLINE_sempred(self, localctx:RuleContext, predIndex:int):
             if predIndex == 0:
                 return self.atStartOfInput()
-
+         
 
 

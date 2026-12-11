@@ -32,14 +32,11 @@ from cyc.hir.nodes import (
     HirModule,
     HirNode,
     HirParam,
-    HirPrimitiveType,
-    HirStatement,
     HirTupleType,
     HirType,
     HirTypeAlias,
     HirUnresolvedType,
     HirVarDecl,
-    PrimitiveKind,
 )
 from cyc.hir.source_location import (
     attach_name_span_from_terminal,
@@ -216,13 +213,10 @@ class HirBuilder(
     # ============================================================
 
     def visitModule(self, ctx: CyParser.ModuleContext) -> HirModule:
-        """Convert a module CST into top-level HIR declarations and a synthesized entry function."""
+        """Convert a module CST into top-level HIR declarations."""
 
-        # Top-level executable statements are normalized into a synthetic main.
-        # That keeps later phases focused on functions, not raw module bodies.
         module = attach_span_from_context(HirModule(name=self.module_name), ctx)
         seen_main = False
-        top_level_body: list[HirStatement] = []
         top_level_stmts = cast(
             list[CyParser.Top_level_stmtContext], cast(object, ctx.top_level_stmt())
         )
@@ -230,25 +224,12 @@ class HirBuilder(
             node = self.visit(stmt)
             if node is not None:
                 if isinstance(node, HirImport):
-                    if seen_main or top_level_body:
+                    if seen_main:
                         raise ValueError("Module declarations cannot appear after main")
                     module.imports.append(node)
                     module.body.append(node)
-                elif isinstance(node, HirStatement) and not isinstance(
-                    node, (HirVarDecl, HirTypeAlias)
-                ):
-                    if seen_main:
-                        raise ValueError(
-                            "Top-level executable statements cannot appear with main"
-                        )
-                    top_level_body.append(node)
                 else:
                     is_main = isinstance(node, HirFunction) and node.name == "main"
-                    if top_level_body:
-                        raise ValueError(
-                            "Module declarations cannot appear after top-level executable "
-                            + "statements"
-                        )
                     if is_main:
                         if seen_main:
                             raise ValueError("Module can define main only once")
@@ -257,15 +238,6 @@ class HirBuilder(
                         raise ValueError("Module declarations cannot appear after main")
                     module.declarations.append(node)
                     module.body.append(node)
-        if top_level_body:
-            main = HirFunction(
-                name="main",
-                return_type=HirPrimitiveType(kind=PrimitiveKind.INT64),
-                body=top_level_body,
-            )
-            main.is_synthetic_top_level_main = True
-            module.declarations.append(main)
-            module.body.append(main)
         return module
 
     # ============================================================
@@ -276,7 +248,7 @@ class HirBuilder(
         self,
         ctx: CyParser.Top_level_stmtContext,
     ) -> HirNode | None:
-        """Dispatch a top-level declaration or executable statement."""
+        """Dispatch a top-level module declaration."""
 
         return self.visitChildren(ctx)
 
@@ -315,8 +287,6 @@ class HirBuilder(
             if init_ctx is not None
             else None
         )
-        if init is None and type_ann is not None and ctx.LPAREN() is not None:
-            init = self._build_typed_direct_init(type_ann, ctx.arglist())
         decl = self._build_var_decl(name, type_ann, init)
         _ = attach_name_span_from_terminal(decl, ctx.NAME())
         return attach_span_from_context(decl, ctx)

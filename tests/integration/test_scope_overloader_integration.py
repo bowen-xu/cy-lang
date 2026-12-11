@@ -2423,7 +2423,7 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
 
         self.assertEqual(jit_execute(link_support_into_module(ir), "imported_module_name"), 11)
 
-    def test_top_level_main_guard_synthesizes_entry_function(self):
+    def test_top_level_main_guard_is_rejected(self):
         source = textwrap.dedent("""
             def run() -> int64:
                 return 7
@@ -2437,12 +2437,33 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
             with open(path, "w") as f:
                 f.write(source)
 
+            with self.assertRaises(ModuleLoadError) as err:
+                load_semantic_hir(path, search_paths=[tmpdir, ROOT], compiled={})
+
+        self.assertIn("Parse error", str(err.exception))
+
+    def test_main_guard_inside_explicit_main_executes_as_normal_if(self):
+        source = textwrap.dedent("""
+            def run() -> int64:
+                return 7
+
+            def main() -> int64:
+                if __name__ == "__main__":
+                    return run()
+                return 0
+        """)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            path = os.path.join(tmpdir, "main_guard_in_main.cy")
+            with open(path, "w") as f:
+                f.write(source)
+
             ir = compile_file(path, search_paths=[tmpdir, ROOT], compiled={})
 
         self.assertIn('define i64 @"main"', ir)
-        self.assertEqual(jit_execute(link_support_into_module(ir), "top_level_guard"), 7)
+        self.assertEqual(jit_execute(link_support_into_module(ir), "main_guard_in_main"), 7)
 
-    def test_top_level_return_synthesizes_entry_function(self):
+    def test_top_level_return_is_rejected(self):
         source = textwrap.dedent("""
             def run() -> int64:
                 return 13
@@ -2455,12 +2476,12 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
             with open(path, "w") as f:
                 f.write(source)
 
-            ir = compile_file(path, search_paths=[tmpdir, ROOT], compiled={})
+            with self.assertRaises(ModuleLoadError) as err:
+                load_semantic_hir(path, search_paths=[tmpdir, ROOT], compiled={})
 
-        self.assertIn('define i64 @"main"', ir)
-        self.assertEqual(jit_execute(link_support_into_module(ir), "top_level_return"), 13)
+        self.assertIn("Parse error", str(err.exception))
 
-    def test_top_level_expr_stmt_executes_before_later_return(self):
+    def test_top_level_expr_stmt_is_rejected(self):
         source = textwrap.dedent("""
             g: int64 = 1
 
@@ -2470,7 +2491,6 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
                 return g
 
             bump()
-            return g
         """)
 
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -2478,11 +2498,12 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
             with open(path, "w") as f:
                 f.write(source)
 
-            ir = compile_file(path, search_paths=[tmpdir, ROOT], compiled={})
+            with self.assertRaises(ModuleLoadError) as err:
+                load_semantic_hir(path, search_paths=[tmpdir, ROOT], compiled={})
 
-        self.assertEqual(jit_execute(link_support_into_module(ir), "top_level_expr_stmt"), 6)
+        self.assertIn("Parse error", str(err.exception))
 
-    def test_top_level_executable_statement_rejects_later_declaration(self):
+    def test_top_level_executable_statement_is_rejected(self):
         source = textwrap.dedent("""
             pass
 
@@ -2495,22 +2516,25 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
             with open(path, "w") as f:
                 f.write(source)
 
-            with self.assertRaises(ModuleLoadError):
+            with self.assertRaises(ModuleLoadError) as err:
                 load_semantic_hir(path, search_paths=[tmpdir, ROOT], compiled={})
 
-    def test_imported_top_level_main_guard_is_not_entry(self):
+        self.assertIn("Parse error", str(err.exception))
+
+    def test_imported_module_main_guard_inside_function_is_false(self):
         dep_source = textwrap.dedent("""
             def value() -> int64:
+                if __name__ == "__main__":
+                    return 99
                 return 11
-
-            if __name__ == "__main__":
-                return 99
         """)
         user_source = textwrap.dedent("""
             from dep import value
 
             def main() -> int64:
-                return value()
+                if __name__ == "__main__":
+                    return value()
+                return 0
         """)
 
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -2523,7 +2547,7 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
 
             ir = compile_file(user_path, search_paths=[tmpdir, ROOT], compiled={})
 
-        self.assertEqual(jit_execute(link_support_into_module(ir), "imported_top_level_guard"), 11)
+        self.assertEqual(jit_execute(link_support_into_module(ir), "imported_func_guard"), 11)
 
     def test_from_dotted_submodule_imports_file_path(self):
         sub_source = textwrap.dedent("""
@@ -3147,7 +3171,7 @@ class ScopeOverloaderIntegrationTests(unittest.TestCase):
             with self.assertRaises(ModuleLoadError) as err:
                 load_semantic_hir(path, search_paths=[tmpdir, ROOT], compiled={})
 
-        self.assertIn("Top-level executable statements cannot appear with main", str(err.exception))
+        self.assertIn("Parse error", str(err.exception))
 
     def test_import_cycle_allows_declaration_cycle(self):
         a_source = textwrap.dedent("""

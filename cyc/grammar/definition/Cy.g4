@@ -57,7 +57,6 @@ top_level_stmt
     | top_level_type_alias_decl
     | top_level_var_decl
     | const_decl
-    | top_level_exec_stmt
     | NEWLINE
     ;
 
@@ -66,23 +65,8 @@ top_level_type_alias_decl
     ;
 
 top_level_var_decl
-    : NAME ':' type_expr (LPAREN arglist? RPAREN | '=' expr)?
+    : NAME ':' type_expr ('=' expr)?
     | NAME '=' expr
-    ;
-
-top_level_exec_stmt
-    : top_level_simple_stmt NEWLINE
-    | compound_stmt
-    ;
-
-top_level_simple_stmt
-    : 'return' (expr (',' expr)*)?
-    | 'pass'
-    | 'raise' expr?
-    | 'del' expr
-    | typed_assignment
-    | assignment
-    | expr
     ;
 
 decorated_top_level_stmt
@@ -112,7 +96,7 @@ dotted_name: NAME ('.' NAME)*;
 // For standalone var_decl at module level or inside simple_stmt
 // NOTE: no NEWLINE here — simple_stmt/stmt handles it
 var_decl
-    : NAME ':' type_expr (LPAREN arglist? RPAREN | '=' expr)?
+    : NAME ':' type_expr ('=' expr)?
     | NAME '=' expr
     | NAME
     ;

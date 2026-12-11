@@ -44,7 +44,6 @@ from cyc.hir.source_location import (
     attach_name_span_from_terminal,
     attach_span_from_context,
 )
-from cyc.hir.typed_direct_init import HirDirectInitArgs, build_typed_direct_init
 
 if TYPE_CHECKING:
     from cyc.hir.builder_visitor_host import BuilderVisitorHost
@@ -213,66 +212,8 @@ class StatementBuilderMixin(_StatementBuilderHostBase):
             return self._visit_expr_stmt(ctx)
         return self.visitChildren(ctx)
 
-    def visitTop_level_exec_stmt(
-        self,
-        ctx: CyParser.Top_level_exec_stmtContext,
-    ) -> HirNode | None:
-        """Construct an executable statement in a module entry point."""
-
-        if ctx.top_level_simple_stmt():
-            simple_ctx = self._required_context(
-                ctx.top_level_simple_stmt(), "top-level simple_stmt"
-            )
-            result = self.visitTop_level_simple_stmt(simple_ctx)
-            return (
-                attach_span_from_context(result, simple_ctx)
-                if isinstance(result, HirNode)
-                else result
-            )
-        if ctx.compound_stmt():
-            return self.visit(
-                self._required_context(ctx.compound_stmt(), "compound_stmt")
-            )
-        return None
-
-    def visitTop_level_simple_stmt(
-        self,
-        ctx: CyParser.Top_level_simple_stmtContext,
-    ) -> HirNode | None:
-        """Construct a simple statement in a module entry point."""
-
-        if ctx.RETURN() is not None:
-            return self._visit_return_stmt(ctx)
-        if ctx.PASS() is not None:
-            return HirPass()
-        if ctx.RAISE() is not None:
-            exprs = self._expr_list(ctx)
-            return HirRaise(
-                expr=self._visit_expression(exprs[0], "raise expression")
-                if exprs
-                else None
-            )
-        if ctx.DEL() is not None:
-            exprs = self._expr_list(ctx)
-            return (
-                HirDel(target=self._visit_expression(exprs[0], "del target"))
-                if exprs
-                else HirPass()
-            )
-        if ctx.typed_assignment():
-            return self.visitTyped_assignment(
-                self._required_context(ctx.typed_assignment(), "typed assignment")
-            )
-        if ctx.assignment():
-            return self.visitAssignment(
-                self._required_context(ctx.assignment(), "assignment")
-            )
-        if ctx.expr():
-            return self._visit_expr_stmt(ctx)
-        return self.visitChildren(ctx)
-
     def _visit_return_stmt(
-        self, ctx: CyParser.Simple_stmtContext | CyParser.Top_level_simple_stmtContext
+        self, ctx: CyParser.Simple_stmtContext
     ) -> HirReturn:
         exprs = self._expr_list(ctx)
         if len(exprs) == 1:
@@ -289,7 +230,7 @@ class StatementBuilderMixin(_StatementBuilderHostBase):
         return HirReturn(value=value)
 
     def _visit_expr_stmt(
-        self, ctx: CyParser.Simple_stmtContext | CyParser.Top_level_simple_stmtContext
+        self, ctx: CyParser.Simple_stmtContext
     ) -> HirExprStmt:
         exprs = cast(
             CyParser.ExprContext | list[CyParser.ExprContext],
@@ -311,8 +252,6 @@ class StatementBuilderMixin(_StatementBuilderHostBase):
             if ctx.expr()
             else None
         )
-        if init is None and type_ann is not None and ctx.LPAREN() is not None:
-            init = self._build_typed_direct_init(type_ann, ctx.arglist())
         decl = self._build_var_decl(name, type_ann, init)
         _ = attach_name_span_from_terminal(decl, ctx.NAME())
         return attach_span_from_context(decl, ctx)
@@ -359,22 +298,6 @@ class StatementBuilderMixin(_StatementBuilderHostBase):
             type_annotation=type_ann,
             initializer=init,
             is_const=isinstance(type_ann, HirConstType),
-        )
-
-    def _build_typed_direct_init(
-        self,
-        type_ann: HirType,
-        arglist_ctx: CyParser.ArglistContext | None,
-    ) -> HirExpression:
-        arglist = self._visit_arglist(arglist_ctx)
-        return build_typed_direct_init(
-            type_ann,
-            HirDirectInitArgs(
-                args=arglist.args,
-                kwargs=arglist.kwargs,
-                kw_unpack_args=arglist.kw_unpack_args,
-                source_entries=list(arglist.source_entries),
-            ),
         )
 
     def visitIf_stmt(self, ctx: CyParser.If_stmtContext) -> HirIf:

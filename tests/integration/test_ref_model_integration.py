@@ -166,23 +166,23 @@ class RefModelIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "type_alias_container_callable"), 6)
 
-    def test_module_type_alias_supports_typed_direct_initialization(self):
+    def test_module_type_alias_supports_assignment_constructor_initialization(self):
         module, ir = compile_source("""
             MyInt = int64
             Nums = list[int64]
             Maybe = optional[int64]
 
             def main() -> int64:
-                x: MyInt()
-                xs: Nums([1, 2, 3])
-                maybe: Maybe(None)
+                x: MyInt = MyInt()
+                xs: Nums = Nums([1, 2, 3])
+                maybe: Maybe = Maybe(None)
                 if isinstance(maybe, NoneType):
                     return x + len(xs) + 39
                 return 0
         """)
 
         linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "type_alias_typed_direct"), 42)
+        self.assertEqual(jit_execute(linked, "type_alias_assign_ctor"), 42)
 
     def test_module_type_alias_accepts_generic_class_instance_type(self):
         module, ir = compile_source("""
@@ -205,7 +205,7 @@ class RefModelIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "type_alias_generic_class_instance"), 42)
 
-    def test_module_generic_class_type_alias_supports_typed_direct_initialization(self):
+    def test_module_generic_class_type_alias_supports_assignment_constructor_initialization(self):
         module, ir = compile_source("""
             class Box[T]:
                 value: T
@@ -216,14 +216,14 @@ class RefModelIntegrationTests(unittest.TestCase):
             IntBox = Box[int64]
 
             def main() -> int64:
-                box: IntBox(42)
+                box: IntBox = IntBox(42)
                 return box.value
         """)
 
         alias = next(decl for decl in module.declarations if isinstance(decl, HirTypeAlias) and decl.name == "IntBox")
         self.assertEqual(repr(alias.resolved_type), "Unresolved(Box__int64)")
         linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "type_alias_generic_class_typed_direct"), 42)
+        self.assertEqual(jit_execute(linked, "type_alias_generic_class_assign_ctor"), 42)
 
     def test_module_type_alias_union_is_storage_variant(self):
         module, ir = compile_source("""
@@ -391,7 +391,7 @@ class RefModelIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "imported_nested_tuple_union_alias_storage"), 42)
 
-    def test_imported_type_aliases_support_typed_direct_initialization(self):
+    def test_imported_type_aliases_support_assignment_constructor_initialization(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             types_path = os.path.join(tmpdir, "types.cy")
             with open(types_path, "w") as f:
@@ -408,10 +408,10 @@ class RefModelIntegrationTests(unittest.TestCase):
 
                     def main() -> int64:
                         x = 10
-                        zero: MyInt()
-                        xs: Nums([1, 2, 3])
-                        r: MyRef(x)
-                        value: Maybe(29)
+                        zero: MyInt = MyInt()
+                        xs: Nums = Nums([1, 2, 3])
+                        r: MyRef = MyRef(x)
+                        value: Maybe = Maybe(29)
                         if isinstance(value, int64):
                             return zero + xs[2] + r() + value
                         return 0
@@ -420,9 +420,9 @@ class RefModelIntegrationTests(unittest.TestCase):
             ir = compile_file(path, search_paths=[tmpdir, ROOT], compiled={})
 
         linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "imported_type_alias_typed_direct"), 42)
+        self.assertEqual(jit_execute(linked, "imported_type_alias_assign_ctor"), 42)
 
-    def test_reexported_imported_type_aliases_support_typed_direct_initialization(self):
+    def test_reexported_imported_type_aliases_support_assignment_constructor_initialization(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             types_path = os.path.join(tmpdir, "types.cy")
             with open(types_path, "w") as f:
@@ -442,16 +442,16 @@ class RefModelIntegrationTests(unittest.TestCase):
 
                     def main() -> int64:
                         x = 39
-                        zero: LocalInt()
-                        xs: LocalNums([1, 2])
-                        r: LocalRef(x)
+                        zero: LocalInt = LocalInt()
+                        xs: LocalNums = LocalNums([1, 2])
+                        r: LocalRef = LocalRef(x)
                         return zero + xs[1] + r() + 1
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, ROOT], compiled={})
 
         linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "reexported_type_alias_typed_direct"), 42)
+        self.assertEqual(jit_execute(linked, "reexported_type_alias_assign_ctor"), 42)
 
     def test_reexported_nested_tuple_union_type_alias_branch_assignment(self):
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -491,7 +491,7 @@ class RefModelIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "reexported_nested_tuple_union_alias_branch"), 42)
 
-    def test_imported_generic_class_type_alias_supports_typed_direct_initialization(self):
+    def test_imported_generic_class_type_alias_supports_assignment_constructor_initialization(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             types_path = os.path.join(tmpdir, "types.cy")
             with open(types_path, "w") as f:
@@ -510,16 +510,16 @@ class RefModelIntegrationTests(unittest.TestCase):
                     from types import IntBox
 
                     def main() -> int64:
-                        box: IntBox(42)
+                        box: IntBox = IntBox(42)
                         return box.value
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, ROOT], compiled={})
 
         linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "imported_generic_type_alias_typed_direct"), 42)
+        self.assertEqual(jit_execute(linked, "imported_generic_type_alias_assign_ctor"), 42)
 
-    def test_imported_generic_class_type_alias_can_be_reexported_and_direct_initialized(self):
+    def test_imported_generic_class_type_alias_can_be_reexported_and_constructed(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             types_path = os.path.join(tmpdir, "types.cy")
             with open(types_path, "w") as f:
@@ -540,14 +540,14 @@ class RefModelIntegrationTests(unittest.TestCase):
                     LocalBox = IntBox
 
                     def main() -> int64:
-                        box: LocalBox(42)
+                        box: LocalBox = LocalBox(42)
                         return box.value
                 """).lstrip())
 
             ir = compile_file(path, search_paths=[tmpdir, ROOT], compiled={})
 
         linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "reexported_generic_type_alias_typed_direct"), 42)
+        self.assertEqual(jit_execute(linked, "reexported_generic_type_alias_assign_ctor"), 42)
 
     def test_imported_generic_class_type_alias_constructor_uses_source_template(self):
         with tempfile.TemporaryDirectory() as tmpdir:
@@ -629,7 +629,7 @@ class RefModelIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "local_type_alias_container_callable"), 6)
 
-    def test_local_type_alias_supports_typed_direct_ref_initialization(self):
+    def test_local_type_alias_supports_assignment_constructor_ref_initialization(self):
         module, ir = compile_source("""
             class Box:
                 def __init__(self, value: int64):
@@ -645,17 +645,17 @@ class RefModelIntegrationTests(unittest.TestCase):
                 LocalVref = vref[Box]
                 x = 10
                 box = Box(30)
-                r: LocalRef(x)
-                c: LocalCref(x)
-                v: LocalVref(box)
+                r: LocalRef = LocalRef(x)
+                c: LocalCref = LocalCref(x)
+                v: LocalVref = LocalVref(box)
                 r() = r() + 1
                 return c + v.get() + 1
         """)
 
         linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "local_type_alias_typed_direct_ref"), 42)
+        self.assertEqual(jit_execute(linked, "local_type_alias_assign_ctor_ref"), 42)
 
-    def test_local_generic_class_type_alias_supports_typed_direct_initialization(self):
+    def test_local_generic_class_type_alias_supports_assignment_constructor_initialization(self):
         module, ir = compile_source("""
             class Box[T]:
                 value: T
@@ -665,7 +665,7 @@ class RefModelIntegrationTests(unittest.TestCase):
 
             def main() -> int64:
                 LocalBox = Box[int64]
-                box: LocalBox(42)
+                box: LocalBox = LocalBox(42)
                 return box.value
         """)
 
@@ -673,7 +673,7 @@ class RefModelIntegrationTests(unittest.TestCase):
         aliases = [stmt.name for stmt in main.body if isinstance(stmt, HirTypeAlias)]
         self.assertIn("LocalBox", aliases)
         linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "local_type_alias_generic_class_typed_direct"), 42)
+        self.assertEqual(jit_execute(linked, "local_type_alias_generic_class_assign_ctor"), 42)
 
     def test_local_type_alias_name_chain_does_not_leak_to_other_functions(self):
         with self.assertRaises(ModuleLoadError):
@@ -2956,118 +2956,108 @@ class RefModelIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "array_default_init"), 0)
 
-    def test_typed_direct_array_initialization_uses_declared_type(self):
-        module, ir = compile_source("""
-            SIZE: const[int64] = 4
+    def test_declaration_site_direct_initialization_syntax_is_rejected(self):
+        cases = [
+            (
+                "local_array",
+                """
+                    def main() -> int64:
+                        values: array[float64, 4]()
+                        return len(values)
+                """,
+            ),
+            (
+                "local_class",
+                """
+                    class Box:
+                        def __init__(self, value: int64):
+                            self.value = value
 
-            def main() -> int64:
-                values: array[float64, SIZE]()
-                inferred: array[float64, ...]([1.0, 2.0])
-                values[0] = 3.14
-                return len(values) * 10 + len(inferred)
-        """)
+                    def main() -> int64:
+                        box: Box(42)
+                        return box.value
+                """,
+            ),
+            (
+                "local_generic_class",
+                """
+                    class Box[T]:
+                        value: T
 
-        linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "typed_direct_array_init"), 42)
+                        def __init__(self, value: T):
+                            self.value = value
 
-    def test_typed_direct_class_initialization_uses_declared_type(self):
-        module, ir = compile_source("""
-            class Box:
-                def __init__(self, value: int64):
-                    self.value = value
+                    def main() -> int64:
+                        box: Box[int64](42)
+                        return box.value
+                """,
+            ),
+            (
+                "local_variant",
+                """
+                    def main() -> int64:
+                        value: variant[int64, str](41)
+                        return 0
+                """,
+            ),
+            (
+                "local_union",
+                """
+                    def main() -> int64:
+                        value: int64 | str(41)
+                        return 0
+                """,
+            ),
+            (
+                "local_optional",
+                """
+                    def main() -> int64:
+                        value: optional[int64](None)
+                        return 0
+                """,
+            ),
+            (
+                "local_ref",
+                """
+                    def main() -> int64:
+                        x = 10
+                        r: ref[int64](x)
+                        return r()
+                """,
+            ),
+            (
+                "local_const",
+                """
+                    def main() -> int64:
+                        value: const[int64](42)
+                        return value
+                """,
+            ),
+            (
+                "local_type_alias",
+                """
+                    MyInt = int64
 
-            def main() -> int64:
-                box: Box(42)
-                return box.value
-        """)
+                    def main() -> int64:
+                        x: MyInt()
+                        return x
+                """,
+            ),
+            (
+                "top_level_var",
+                """
+                    values: array[int64, 2]()
 
-        linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "typed_direct_class_init"), 42)
-
-    def test_typed_direct_generic_class_initialization_uses_declared_type(self):
-        module, ir = compile_source("""
-            class Box[T]:
-                value: T
-
-                def __init__(self, value: T):
-                    self.value = value
-
-            def main() -> int64:
-                box: Box[int64](42)
-                return box.value
-        """)
-
-        linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "typed_direct_generic_class_init"), 42)
-
-    def test_typed_direct_variant_initialization_uses_declared_type(self):
-        module, ir = compile_source("""
-            def main() -> int64:
-                value: variant[int64, str](41)
-                if isinstance(value, int64):
-                    return value + 1
-                return 0
-        """)
-
-        linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "typed_direct_variant_init"), 42)
-
-    def test_typed_direct_union_storage_initialization_uses_declared_type(self):
-        module, ir = compile_source("""
-            def main() -> int64:
-                value: int64 | str(41)
-                if isinstance(value, int64):
-                    return value + 1
-                return 0
-        """)
-
-        linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "typed_direct_union_storage_init"), 42)
-
-    def test_typed_direct_optional_initialization_uses_declared_type(self):
-        module, ir = compile_source("""
-            def main() -> int64:
-                value: optional[int64](None)
-                if isinstance(value, NoneType):
-                    return 42
-                return 0
-        """)
-
-        linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "typed_direct_optional_init"), 42)
-
-    def test_typed_direct_ref_like_initialization_uses_declared_type(self):
-        module, ir = compile_source("""
-            class Box:
-                def __init__(self, value: int64):
-                    self.value = value
-
-                @interface
-                def get(self) -> int64:
-                    return self.value
-
-            def main() -> int64:
-                x = 10
-                box = Box(30)
-                r: ref[int64](x)
-                c: cref[int64](x)
-                v: vref[Box](box)
-                r() = r() + 1
-                return c + v.get() + 1
-        """)
-
-        linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "typed_direct_ref_like_init"), 42)
-
-    def test_typed_direct_const_initialization_uses_declared_type(self):
-        module, ir = compile_source("""
-            def main() -> int64:
-                value: const[int64](42)
-                return value
-        """)
-
-        linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "typed_direct_const_init"), 42)
+                    def main() -> int64:
+                        return len(values)
+                """,
+            ),
+        ]
+        for label, source in cases:
+            with self.subTest(case=label):
+                with self.assertRaises(ModuleLoadError) as err:
+                    compile_source(source)
+                self.assertIn("Parse error", str(err.exception))
 
     def test_generic_class_constructor_accepts_static_kwargs_unpack(self):
         module, ir = compile_source("""
@@ -3085,7 +3075,7 @@ class RefModelIntegrationTests(unittest.TestCase):
         linked = link_support_into_module(ir)
         self.assertEqual(jit_execute(linked, "generic_class_kwargs_unpack"), 42)
 
-    def test_typed_direct_generic_class_initialization_accepts_static_kwargs_unpack(self):
+    def test_typed_assignment_generic_class_constructor_accepts_static_kwargs_unpack(self):
         module, ir = compile_source("""
             class Box[T]:
                 value: T
@@ -3095,12 +3085,12 @@ class RefModelIntegrationTests(unittest.TestCase):
 
             def main() -> int64:
                 kw = {"value": 42}
-                box: Box[int64](**kw)
+                box: Box[int64] = Box[int64](**kw)
                 return box.value
         """)
 
         linked = link_support_into_module(ir)
-        self.assertEqual(jit_execute(linked, "typed_direct_generic_class_kwargs_unpack"), 42)
+        self.assertEqual(jit_execute(linked, "typed_assign_generic_class_kwargs_unpack"), 42)
 
     def test_array_size_accepts_top_level_const_name(self):
         module, ir = compile_source("""

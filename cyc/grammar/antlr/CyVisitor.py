@@ -29,16 +29,6 @@ class CyVisitor(ParseTreeVisitor):
         return self.visitChildren(ctx)
 
 
-    # Visit a parse tree produced by CyParser#top_level_exec_stmt.
-    def visitTop_level_exec_stmt(self, ctx:CyParser.Top_level_exec_stmtContext):
-        return self.visitChildren(ctx)
-
-
-    # Visit a parse tree produced by CyParser#top_level_simple_stmt.
-    def visitTop_level_simple_stmt(self, ctx:CyParser.Top_level_simple_stmtContext):
-        return self.visitChildren(ctx)
-
-
     # Visit a parse tree produced by CyParser#decorated_top_level_stmt.
     def visitDecorated_top_level_stmt(self, ctx:CyParser.Decorated_top_level_stmtContext):
         return self.visitChildren(ctx)

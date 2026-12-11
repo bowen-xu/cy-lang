@@ -186,12 +186,6 @@ class HirFunction(HirNode):
         repr=False,
         compare=False,
     )
-    is_synthetic_top_level_main: bool = field(
-        default=False,
-        init=False,
-        repr=False,
-        compare=False,
-    )
     surface_return_type: HirType | None = field(
         default=None,
         init=False,
