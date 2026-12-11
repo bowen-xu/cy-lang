@@ -1,4 +1,4 @@
-"""HIR variant family 类型收窄测试。"""
+"""Tests for HIR variant family type narrowing."""
 
 from __future__ import annotations
 
@@ -35,7 +35,7 @@ def _non_variant_kind(typ: _NarrowableType) -> PrimitiveKind | None:
 
 
 class HirTypeNormalizationTests(unittest.TestCase):
-    """验证 variant family 的运行时判定与静态收窄。"""
+    """Verify runtime checks and static narrowing for the variant family."""
 
     def test_variant_and_union_are_variant_family_types(self) -> None:
         int_type = HirPrimitiveType(PrimitiveKind.INT64)

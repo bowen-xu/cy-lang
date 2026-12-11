@@ -1,4 +1,4 @@
-"""验证已绑定局部 class 重定义的原位生命周期。"""
+"""Verify in-place lifetime of rebinding an already-bound local class."""
 
 from __future__ import annotations
 
@@ -261,7 +261,7 @@ def main() -> int64:
 
 
 class ClassLocalRedefinitionInplaceTests(unittest.TestCase):
-    """局部重赋值在原槽执行，并在失败后保持 guard。"""
+    """Local reassignment executes in-place in the original slot and preserves the guard after failure."""
 
     def test_local_redefinition_lifecycle(self) -> None:
         for name, source in _CASES.items():

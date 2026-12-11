@@ -1,4 +1,4 @@
-"""验证来源声明身份不依赖被复制对象的 Python 身份。"""
+"""Verify that provenance declaration identity does not depend on the Python object identity of the copied object."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from cyc.hir.modules import load_semantic_hir
 from cyc.hir.nodes import HirClass, HirFunction, HirGenericParam, HirModule
 from cyc.hir.provenance import HirProvenance, SourceDeclarationIdentity
 from cyc.hir.semantic_analysis.variables import (
-    _same_generic_class_template,  # pyright: ignore[reportPrivateUsage]  # 验证未知来源的保守边界。
+    _same_generic_class_template,  # pyright: ignore[reportPrivateUsage]  # Verify conservative boundary for unknown provenance.
 )
 from cyc.hir.traversal import walk_hir
 

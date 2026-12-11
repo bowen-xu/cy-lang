@@ -1,4 +1,4 @@
-"""MIR lvalue lowering 的依赖、宿主与所有权边界回归测试。"""
+"""Regression tests for dependency, host, and ownership boundaries in MIR lvalue lowering."""
 
 from __future__ import annotations
 
@@ -21,10 +21,10 @@ _FAMILY_MODULES: Final[frozenset[str]] = frozenset(
 
 
 class MirLvalueStructureTests(unittest.TestCase):
-    """验证 lvalue lowering 只消费显式 HIR、MIR 与 host 契约。"""
+    """Verify that lvalue lowering consumes only explicit HIR, MIR, and host contracts."""
 
     def test_family_is_absent_from_import_sccs(self) -> None:
-        """验证 lvalue family 不属于 import SCC。"""
+        """Verify that the lvalue family does not belong to an import SCC."""
 
         result = audit_compiler_dependencies(_ROOT)
         family_sccs = tuple(
@@ -33,7 +33,7 @@ class MirLvalueStructureTests(unittest.TestCase):
         self.assertEqual((), family_sccs)
 
     def test_runtime_host_is_empty_and_direct(self) -> None:
-        """验证 runtime host 不遮蔽完整 lowerer 的能力实现。"""
+        """Verify that the runtime host does not shadow capability implementations on the full lowerer."""
 
         runtime_capabilities = {
             name
@@ -44,17 +44,17 @@ class MirLvalueStructureTests(unittest.TestCase):
         self.assertNotIn(LvalueLoweringHost, LvalueLoweringMixin.__mro__)
 
     def test_lowerer_owns_lvalue_orchestrator_explicitly(self) -> None:
-        """lvalue lowering 应由显式 collaborator 持有而非 root MRO。"""
+        """Ensure lvalue lowering is held by an explicit collaborator rather than the root MRO."""
 
         lowerer = MirLowerer()
         self.assertNotIn(LvalueLoweringMixin, MirLowerer.__mro__)
         self.assertIsInstance(
-            lowerer._collaborators.lvalue,  # pyright: ignore[reportPrivateUsage]  # 窄 owner contract
+            lowerer._collaborators.lvalue,  # pyright: ignore[reportPrivateUsage]  # narrow owner contract
             LvalueLoweringOrchestrator,
         )
 
     def test_implementation_uses_no_dynamic_field_helpers(self) -> None:
-        """验证 lvalue lowering 不再动态探测 HIR/MIR 字段。"""
+        """Verify that lvalue lowering no longer dynamically probes HIR/MIR fields."""
 
         path = _MIR_ROOT / "lvalues.py"
         tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
@@ -68,7 +68,7 @@ class MirLvalueStructureTests(unittest.TestCase):
         self.assertEqual(set(), dynamic_calls)
 
     def test_family_has_no_python_standard_findings(self) -> None:
-        """验证 lvalue family 满足项目 Python 编码规范。"""
+        """Verify that the lvalue family complies with the project Python coding standard."""
 
         result = audit_python_coding_standard(_ROOT)
         findings = {

@@ -1,4 +1,4 @@
-"""验证切片覆盖前保存可能与目标共享的 owned 元素。"""
+"""Verify preserving owned elements that may share storage with the target before slice overwrite."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from tests.integration.ref_model_helpers import compile_source
 
 
 class OwnedSliceAliasIntegrationTests(unittest.TestCase):
-    """嵌套容器切片的右侧可与目标共享元素。"""
+    """The right-hand side of a nested container slice may share elements with the target."""
 
     def test_self_assignment_retains_nested_elements_before_cleanup(self) -> None:
         _, ir = compile_source(

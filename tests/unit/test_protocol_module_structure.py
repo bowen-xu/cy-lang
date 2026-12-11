@@ -1,4 +1,4 @@
-"""HIR 协议推导模块边界的结构门禁。"""
+"""Structural gate for HIR protocol inference module boundaries."""
 
 from __future__ import annotations
 
@@ -92,20 +92,20 @@ _FAMILY: Final[frozenset[str]] = frozenset({_FACADE, _HOST, _CONTRACT, *_FRAGMEN
 
 
 def _module_path(module: str, *, suffix: str = ".py") -> Path:
-    """把模块名转换为仓库内源文件路径。"""
+    """Convert a module name to a repository source file path."""
 
     return _ROOT.joinpath(*module.split(".")).with_suffix(suffix)
 
 
 def _tree(module: str, *, suffix: str = ".py") -> ast.Module:
-    """解析目标模块的抽象语法树。"""
+    """Parse the AST of the target module."""
 
     path = _module_path(module, suffix=suffix)
     return ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
 
 
 def _exported_names(tree: ast.Module) -> tuple[str, ...]:
-    """读取模块字面量 ``__all__`` 声明。"""
+    """Read the literal ``__all__`` declaration of a module."""
 
     for statement in tree.body:
         if not isinstance(statement, ast.AnnAssign):
@@ -120,16 +120,16 @@ def _exported_names(tree: ast.Module) -> tuple[str, ...]:
 
 
 class ProtocolModuleStructureTests(unittest.TestCase):
-    """验证 facade、公开职责模块、typed host 与显式 metadata。"""
+    """Verify the facade, public responsibility modules, typed host, and explicit metadata."""
 
     def test_type_inferrer_uses_protocol_collaborator(self) -> None:
-        """TypeInferrer 通过显式 analyzer 访问 protocol inference。"""
+        """TypeInferrer accesses protocol inference through an explicit analyzer."""
 
         self.assertNotIn(ProtocolInferenceMixin, TypeInferrer.__mro__)
         self.assertEqual("ProtocolInferenceAnalyzer", ProtocolInferenceAnalyzer.__name__)
 
     def test_family_has_no_import_scc(self) -> None:
-        """目标模块族不得属于非平凡 import 强连通分量。"""
+        """Target module family must not belong to a non-trivial import strongly connected component."""
 
         result = audit_compiler_dependencies(_ROOT)
         offenders = [
@@ -138,7 +138,7 @@ class ProtocolModuleStructureTests(unittest.TestCase):
         self.assertEqual([], offenders)
 
     def test_facade_composes_exactly_nine_public_responsibilities(self) -> None:
-        """facade 只按既有顺序组合九个公开职责。"""
+        """The facade composes only the nine public responsibilities in the existing order."""
 
         tree = _tree(_FACADE)
         imports = {
@@ -156,7 +156,7 @@ class ProtocolModuleStructureTests(unittest.TestCase):
         self.assertEqual(_PUBLIC_CLASSES, base_names)
 
     def test_fragments_use_only_public_import_boundaries(self) -> None:
-        """职责模块不得反向依赖 facade 或跨模块私有名称。"""
+        """Responsibility modules must not reverse-depend on the facade or cross-module private names."""
 
         for module in _FRAGMENTS:
             with self.subTest(module=module):
@@ -183,7 +183,7 @@ class ProtocolModuleStructureTests(unittest.TestCase):
                 self.assertEqual([], private_names)
 
     def test_fragment_classes_are_public_and_exported(self) -> None:
-        """跨模块组合的职责类必须由 ``__all__`` 单独导出。"""
+        """Responsibility classes composed across modules must be exported individually via ``__all__``."""
 
         for module, class_name in zip(_FRAGMENTS, _PUBLIC_CLASSES, strict=True):
             with self.subTest(module=module):
@@ -197,7 +197,7 @@ class ProtocolModuleStructureTests(unittest.TestCase):
                 self.assertEqual((class_name,), _exported_names(tree))
 
     def test_runtime_host_does_not_shadow_composite_methods(self) -> None:
-        """静态 host 只在 ``.pyi`` 声明能力，不提供运行时 stub。"""
+        """Static hosts declare capabilities only in ``.pyi`` stubs without runtime stubs."""
 
         shadowing_names = {
             name for name in ProtocolInferenceMixinBase.__dict__ if name.startswith("_")
@@ -220,7 +220,7 @@ class ProtocolModuleStructureTests(unittest.TestCase):
         )
 
     def test_fragments_have_no_dynamic_probes_any_or_suppression(self) -> None:
-        """职责模块不得恢复动态字段探测、``Any`` 或检查抑制。"""
+        """Responsibility modules must not reintroduce dynamic field probing, ``Any``, or check suppressions."""
 
         forbidden_calls = {"getattr", "hasattr", "setattr"}
         for module in _FRAGMENTS:
@@ -237,7 +237,7 @@ class ProtocolModuleStructureTests(unittest.TestCase):
                 self.assertNotIn("noqa", source)
 
     def test_legacy_private_fragment_paths_are_removed(self) -> None:
-        """旧私有职责模块文件必须消失。"""
+        """Legacy private responsibility module files must be removed."""
 
         directory = _ROOT / "cyc" / "hir" / "semantic_analysis"
         self.assertFalse(
@@ -245,7 +245,7 @@ class ProtocolModuleStructureTests(unittest.TestCase):
         )
 
     def test_protocol_metadata_has_declared_defaults(self) -> None:
-        """协议、class、方法与 associated type metadata 必须显式声明。"""
+        """Protocol, class, method, and associated type metadata must be explicitly declared."""
 
         function = HirFunction(name="subject")
         protocol_class = HirClass(name="SubjectClass")
@@ -264,7 +264,7 @@ class ProtocolModuleStructureTests(unittest.TestCase):
         self.assertEqual({}, protocol.runtime_class_names_by_key)
 
     def test_legacy_protocol_metadata_markers_are_removed(self) -> None:
-        """生产代码、typeflow 与测试不得再依赖旧私有 metadata。"""
+        """Production code, typeflow, and tests must no longer depend on legacy private metadata."""
 
         offenders: list[tuple[Path, str]] = []
         this_file = Path(__file__).resolve()
@@ -295,7 +295,7 @@ class ProtocolModuleStructureTests(unittest.TestCase):
         self.assertEqual([], offenders)
 
     def test_family_has_no_python_standard_findings(self) -> None:
-        """更新后的目标模块族必须满足项目 Python 规范扫描。"""
+        """The updated target module family must pass the project Python standard scan."""
 
         result = audit_python_coding_standard(_ROOT)
         findings = {

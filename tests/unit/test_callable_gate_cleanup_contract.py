@@ -1,4 +1,4 @@
-"""验证 callable ABI gate 对当前 cleanup 结构的取证。"""
+"""Verify callable ABI gate inspection of current cleanup structures."""
 
 from __future__ import annotations
 
@@ -9,15 +9,15 @@ from cyc.mir.cleanup_models import ArrayCleanupPayload
 from cyc.mir.eh import MirAggregateFreeInvokeTerminator
 from cyc.mir.ir import MirInstr, MirOperand, MirVar, Opcode
 from tools.compiler_gate_steps.callable_storage_prepare_05 import (
-    _list_handlers_use_projected_types,  # pyright: ignore[reportPrivateUsage]  # 验证 gate 内部取证契约
+    _list_handlers_use_projected_types,  # pyright: ignore[reportPrivateUsage]  # Verify internal gate inspection contract
 )
 from tools.compiler_gate_steps.callable_storage_verify_03 import (
-    _cleanup_metadata,  # pyright: ignore[reportPrivateUsage]  # 验证 gate 内部取证契约
+    _cleanup_metadata,  # pyright: ignore[reportPrivateUsage]  # Verify internal gate inspection contract
 )
 
 
 class CallableGateCleanupContractTests(unittest.TestCase):
-    """gate 同时识别普通指令和显式异常边。"""
+    """The gate recognizes both normal instructions and explicit exception edges."""
 
     def test_array_cleanup_metadata_accepts_instruction_and_invoke(self) -> None:
         array_type = HirArrayType(

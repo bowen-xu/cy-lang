@@ -1,4 +1,4 @@
-"""以独立原生程序验证 hash runtime 的回调失败事务，不替代 Cy EH 集成。"""
+"""Verify callback failure transactions in the hash runtime with a standalone native binary, without replacing Cy EH integration."""
 
 from __future__ import annotations
 
@@ -11,13 +11,13 @@ import pytest
 
 @pytest.fixture(scope="module")
 def hash_runtime_binaries(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Path]:
-    """提供直接编译当前 support 源码的原生测试程序。
+    """Provide a native test binary compiled directly from the current support sources.
 
     Args:
-        tmp_path_factory: pytest 管理的临时构建目录工厂。
+        tmp_path_factory: Temporary build directory factory managed by pytest.
 
     Returns:
-        优化级别对应的程序路径；不加载现有 LLJIT 二进制。
+        Executable path corresponding to each optimization level; does not load existing LLJIT binaries.
     """
     compiler = shutil.which("clang++") or shutil.which("c++")
     if compiler is None:
@@ -61,7 +61,7 @@ def test_callback_failure_preserves_hash_container_state(
     container: str,
     scenario: str,
 ) -> None:
-    """检查异常传播、原数据、回调可见状态、重试与析构次数。"""
+    """Check exception propagation, original data, callback-visible state, retries, and destructor counts."""
     result = subprocess.run(
         [str(hash_runtime_binaries[optimization]), container, scenario],
         capture_output=True,

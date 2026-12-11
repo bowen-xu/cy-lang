@@ -1,4 +1,4 @@
-"""验证闭包环境和其副本按目标 ABI 计算大小。"""
+"""Verify that closure environments and their copies are sized according to the target ABI."""
 
 from __future__ import annotations
 

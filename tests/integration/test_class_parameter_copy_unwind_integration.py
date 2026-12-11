@@ -1,4 +1,4 @@
-"""验证值参数复制 hook 抛异常时的跨函数资源清理。"""
+"""Verify cross-function resource cleanup when a value-parameter copy hook throws."""
 
 from __future__ import annotations
 
@@ -80,7 +80,7 @@ class Box:
 
 
 class ClassParameterCopyUnwindTests(unittest.TestCase):
-    """隐式复制参与调用者异常效果与完成参数的清理。"""
+    """Implicit copies participate in caller exception effects and cleanup of completed parameters."""
 
     def test_throwing_copy_cleans_completed_parameters_and_caller(self) -> None:
         self._check_program(_LOCAL_SOURCE)

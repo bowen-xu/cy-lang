@@ -1,4 +1,4 @@
-"""MIR match pattern feature 的静态依赖边界测试。"""
+"""Static dependency boundary tests for the MIR match pattern feature."""
 
 from __future__ import annotations
 
@@ -33,7 +33,7 @@ _FRAGMENT_MODULES: Final[frozenset[str]] = frozenset(
 
 
 class MirMatchPatternDependencyTests(unittest.TestCase):
-    """验证 match pattern facade 与实现分片保持单向依赖。"""
+    """Verify that the match pattern facade and implementation slices maintain unidirectional dependencies."""
 
     def test_match_pattern_facade_is_not_in_an_import_scc(self) -> None:
         result = audit_compiler_dependencies(_ROOT)

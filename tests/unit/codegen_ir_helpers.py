@@ -4,8 +4,9 @@ Production codegen must not depend on ``cyc.codegen.ir``. These helpers keep
 unit-test fixtures readable without keeping a production llvmlite-backed
 provider alive.
 
-本模块内的 provider 只是遗留 typed-pointer 单测的 Adapter。生产 registry 仍保持
-native-only；新测试应优先验证 native provider，而不是扩大此兼容面。
+The provider in this module is only an Adapter for legacy typed-pointer unit tests.
+The production registry remains native-only; new tests should prefer verifying
+the native provider rather than expanding this compatibility surface.
 """
 
 from __future__ import annotations
@@ -170,7 +171,7 @@ class LLVMLiteIRModuleProviderMixin(IRBackendModuleProvider):
         self._test_personalities.setdefault(function.module, {})[
             function.name
         ] = personality.name
-        # Provider 对 module_ir 的输出契约包含该 metadata。
+        # The provider output contract for module_ir includes this metadata.
         return True
 
     def function_add_attribute(self, function, attribute: str) -> None:
@@ -286,7 +287,7 @@ class LLVMLiteIRBuilderProviderMixin(IRBackendBuilderProvider):
         return builder.inttoptr(value, target_type, name=name)
 
     def builder_ptrtoint(self, builder, value, target_type, name: str = ""):
-        # LLVM IRBuilder 对常量输入返回常量表达式，供全局 initializer 使用。
+        # LLVM IRBuilder returns constant expressions for constant inputs, for global initializers.
         if isinstance(value, _ir.Constant):
             return value.ptrtoint(target_type)
         return builder.ptrtoint(value, target_type, name=name)
@@ -404,13 +405,13 @@ class LLVMLiteIRBackendProvider(
 
 
 def create_test_ir_backend_provider() -> IRBackendProvider:
-    """返回隔离在测试进程内的 llvmlite provider。"""
+    """Return an llvmlite provider isolated within the test process."""
 
     return LLVMLiteIRBackendProvider()
 
 
 def _inject_test_personality(ir: str, function_name: str, personality: str) -> str:
-    """仅为 llvmlite 测试 Adapter 补齐其无法序列化的 personality。"""
+    """Fill in the personality that the llvmlite test Adapter cannot serialize."""
 
     quoted_symbol = f'@"{function_name}"('
     bare_symbol = f"@{function_name}("
@@ -466,12 +467,12 @@ def _inject_test_personality(ir: str, function_name: str, personality: str) -> s
 
 
 class LLVMCodeGen(_ProductionLLVMCodeGen):
-    """为遗留 typed-pointer 单测注入测试专用 llvmlite provider。"""
+    """Inject the test-only llvmlite provider for legacy typed-pointer unit tests."""
 
     def __init__(self, module_name: str = "main") -> None:
         super().__init__(
             module_name,
             ir_backend_provider=create_test_ir_backend_provider(),
         )
-        # 直接调用 cleanup helper 的单测没有运行模块声明阶段。
+        # Unit tests calling cleanup helpers directly skip the module declaration phase.
         self._declare_eh_personalities([])

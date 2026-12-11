@@ -17,7 +17,7 @@ from cyc.mir.variants import VariantLoweringMixin
 
 
 def _owned_constructor_case() -> HirTypeObjectConstructorCase:
-    """建立 owned-result 测试使用的强类型 constructor case。"""
+    """Build strongly typed constructor cases for owned-result tests."""
 
     class_definition = HirClass(name="OwnedCase")
     result_type = HirUnresolvedType(name=class_definition.name)
@@ -53,7 +53,7 @@ class OwnedResultCleanupLowerer(CleanupLoweringMixin):
         return typ
 
     def _uses_zero_cost_exceptions(self) -> bool:
-        """此隔离夹具验证不含 EH 后继时的普通清理指令。"""
+        """This isolated fixture verifies normal cleanup instructions when no EH successor is present."""
         return False
 
 

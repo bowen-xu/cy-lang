@@ -1,4 +1,4 @@
-"""验证 class 方法在 HIR 阶段携带声明 owner。"""
+"""Verify that class methods carry their declaring owner at the HIR stage."""
 
 from __future__ import annotations
 

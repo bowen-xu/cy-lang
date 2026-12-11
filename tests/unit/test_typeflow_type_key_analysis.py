@@ -1,4 +1,4 @@
-"""TypeFlow TypeKey 结构分析测试。"""
+"""Tests for TypeFlow TypeKey structure analysis."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ from typeflow.types import TypeKey, TypeKind
 
 
 class TypeKeyAnalysisTests(unittest.TestCase):
-    """验证类型树查询及不变型路径传播。"""
+    """Verify type-tree queries and invariant path propagation."""
 
     def test_finds_nested_node_with_owner_predicate(self) -> None:
         generic = TypeKey.class_type("T")

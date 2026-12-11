@@ -1,4 +1,4 @@
-"""泛型类型形参与同名局部声明按词法身份区分。"""
+"""Generic type parameters and same-named local declarations are distinguished by lexical identity."""
 
 from __future__ import annotations
 
@@ -128,7 +128,7 @@ def main() -> int64:
 
 
 class GenericParameterLexicalBindingTests(unittest.TestCase):
-    """校验类型形参、局部值与嵌套方法的可观察行为。"""
+    """Validate observable behavior of type parameters, local values, and nested methods."""
 
     def test_lexical_bindings_survive_specialization(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

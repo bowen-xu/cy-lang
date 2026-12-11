@@ -1,4 +1,4 @@
-"""容器元素 LLVM 存储类型分派测试。"""
+"""Tests for container element LLVM storage type dispatch."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ class _RecordingContainerCodegen(
     ListContainerCodegenMixin,
     DictContainerCodegenMixin,
 ):
-    """记录 list/dict 兼容入口传给共享解析器的参数。"""
+    """Record arguments passed by list/dict compatibility entrypoints to the shared resolver."""
 
     def __init__(self) -> None:
         self.calls: list[dict[str, object]] = []
@@ -44,7 +44,7 @@ class _RecordingContainerCodegen(
 
 
 class ContainerStorageTypeDispatchTests(unittest.TestCase):
-    """验证两个历史入口共享同一套 ABI 类型解析规则。"""
+    """Verify that both legacy entrypoints share the same ABI type resolution rules."""
 
     def test_list_and_dict_entrypoints_forward_identical_metadata(self) -> None:
         codegen = _RecordingContainerCodegen()

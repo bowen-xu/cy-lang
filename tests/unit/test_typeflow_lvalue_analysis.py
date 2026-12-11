@@ -1,4 +1,4 @@
-"""TypeFlow 左值结构分析测试。"""
+"""Tests for TypeFlow lvalue structure analysis."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from typeflow.model import Call, FieldAccess, IndexAccess, Literal, Name
 
 
 class LvalueAnalysisTests(unittest.TestCase):
-    """验证左值语法形状和目标编码恢复。"""
+    """Verify recovery of lvalue syntactic shapes and target encodings."""
 
     def test_recognizes_rooted_lvalue_expression(self) -> None:
         expr = IndexAccess(FieldAccess(Name("items"), "values"), Literal(0))

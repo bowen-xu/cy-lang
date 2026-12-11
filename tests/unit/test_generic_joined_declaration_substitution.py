@@ -1,4 +1,4 @@
-"""验证泛型特化遍历共享的 HIR 合流声明。"""
+"""Verify shared HIR merge declarations during generic specialization traversal."""
 
 import unittest
 from copy import deepcopy
@@ -28,13 +28,13 @@ from cyc.hir.nodes import (
 from cyc.hir.scope_contract import SemanticScopeView
 from cyc.hir.semantic_analysis.monomorphize import (
     Monomorphizer,
-    _PostInferenceTypeObjectSubstitution,  # pyright: ignore[reportPrivateUsage]  # 验证后置特化消费同一遍历契约。
+    _PostInferenceTypeObjectSubstitution,  # pyright: ignore[reportPrivateUsage]  # Verify post-specialization consumes the same traversal contract.
 )
 from cyc.hir.type_nodes import PrimitiveKind
 
 
 def test_shared_join_is_specialized_once_across_nested_control_flow() -> None:
-    """同一槽即使被多个语句引用也只经历一次类型实参替换。"""
+    """A slot referenced by multiple statements undergoes type argument substitution only once."""
     shared = HirVarDecl(name="joined", type_annotation=HirUnresolvedType(name="T"))
     alias = HirTypeAlias(name="Alias", target_type=HirUnresolvedType(name="T"))
     flag = HirLiteral(value=True, kind="bool")
@@ -56,7 +56,7 @@ def test_shared_join_is_specialized_once_across_nested_control_flow() -> None:
     cloned_shared = cloned.predeclared_variant_union_decls[0]
     assert cloned_shared is not shared
 
-    # T→U 与 U→int64 不应因共享引用被错误串联为 T→int64。
+    # T→U and U→int64 must not be erroneously chained into T→int64 via shared references.
     substitute = _PostInferenceTypeObjectSubstitution(
         Monomorphizer()._substitute_type_args  # pyright: ignore[reportPrivateUsage]
     )
@@ -86,7 +86,7 @@ def test_shared_join_is_specialized_once_across_nested_control_flow() -> None:
 
 
 def test_reusing_bindings_starts_a_fresh_specialization_session() -> None:
-    """共享映射跨重推断可复用；同轮兄弟语句共享声明只替换一次。"""
+    """Shared mappings are reusable across re-inferences; shared declarations in sibling statements within the same pass are substituted only once."""
     joined = HirVarDecl(name="joined", type_annotation=HirUnresolvedType(name="T"))
     first = HirIf(cond=HirLiteral(value=True, kind="bool"), then_body=[])
     second = HirIf(cond=HirLiteral(value=True, kind="bool"), then_body=[])
@@ -114,7 +114,7 @@ def test_reusing_bindings_starts_a_fresh_specialization_session() -> None:
 
 
 def test_shared_expression_and_resolved_call_are_rewritten_once() -> None:
-    """源构造和已解析调用共享同一实参时不得串联替换。"""
+    """Source construction and resolved call sharing the same argument must not chain substitutions."""
     argument = HirArrayConsExpr(element_type=HirUnresolvedType(name="T"), size=0)
     call = HirCall(callee=HirNameRef(name="Box"), args=[argument])
     expr = HirGenericClassConsExpr(
@@ -137,7 +137,7 @@ def test_shared_expression_and_resolved_call_are_rewritten_once() -> None:
 
 
 def test_shared_call_setup_and_runtime_source_are_rewritten_once() -> None:
-    """参数展开临时与运行时关键字来源属于调用的自有图。"""
+    """Argument-unpacking temporaries and runtime keyword sources belong to the call's owned graph."""
     argument = HirArrayConsExpr(element_type=HirUnresolvedType(name="T"), size=0)
     temporary = HirVarDecl(name="unpack", initializer=argument)
     call = HirCall(callee=HirNameRef(name="consume"), args=[argument])
@@ -160,7 +160,7 @@ def test_shared_call_setup_and_runtime_source_are_rewritten_once() -> None:
 
 
 def test_recursive_call_setup_preserves_graph_identity() -> None:
-    """即使自有临时回指调用，替换也终止并保留共享边。"""
+    """Even if an owned temporary points back to the call, substitution terminates and preserves shared edges."""
     argument = HirArrayConsExpr(element_type=HirUnresolvedType(name="T"), size=0)
     call = HirCall(callee=HirNameRef(name="consume"), args=[argument])
     temporary = HirVarDecl(name="unpack", initializer=call)
@@ -184,7 +184,7 @@ def test_recursive_call_setup_preserves_graph_identity() -> None:
 
 
 def test_shared_match_case_pattern_is_rewritten_once() -> None:
-    """共用 pattern 节点在一次特化中只消费一次类型实参。"""
+    """Shared pattern nodes consume type arguments only once per specialization."""
     case = HirMatchCase(kind="type", body=[], pattern_type=HirUnresolvedType(name="T"))
     match = HirMatch(subject=HirLiteral(value=0, kind="int"), cases=[case, case])
     substitute = _PostInferenceTypeObjectSubstitution(
@@ -203,7 +203,7 @@ def test_shared_match_case_pattern_is_rewritten_once() -> None:
 
 
 def test_session_from_session_preserves_lexical_parameter_identity() -> None:
-    """复制 session 后局部同名 alias 不会被外围泛型形参替换。"""
+    """After cloning a session, homonymous local aliases are not substituted by outer generic parameters."""
     parameter = HirGenericParam(name="T")
     outer = HirScope(parent=None)
     outer.define("T", parameter)
@@ -235,7 +235,7 @@ def test_session_from_session_preserves_lexical_parameter_identity() -> None:
 
 
 def test_session_binding_snapshot_rejects_mutation() -> None:
-    """单轮替换的实参与词法声明始终读取同一不可变映射。"""
+    """Arguments and lexical declarations in a single substitution pass always read the same immutable mapping."""
     parameter = HirGenericParam(name="T")
     int_type = HirPrimitiveType(kind=PrimitiveKind.INT64)
     str_type = HirPrimitiveType(kind=PrimitiveKind.STR)
@@ -244,10 +244,10 @@ def test_session_binding_snapshot_rejects_mutation() -> None:
     assert snapshot is not None
     case = unittest.TestCase()
     for mapping in (session, snapshot):
-        # 模拟不可信调用方显式使用 dict 基类入口，不能绕过只读封装。
+        # Simulate an untrusted caller explicitly using the dict base class entry point; must not bypass the read-only wrapper.
         as_dict = cast(dict[str, HirPrimitiveType], cast(object, mapping))
         with case.assertRaises(TypeError):
-            dict.__setitem__(as_dict, "T", str_type)  # pyright: ignore[reportUnknownMemberType]  # 测试不可信调用绕过。
+            dict.__setitem__(as_dict, "T", str_type)  # pyright: ignore[reportUnknownMemberType]  # Test untrusted call bypass.
         assert session == {"T": int_type}
         assert snapshot == {"T": int_type}
         assert snapshot.contains_parameter(parameter)

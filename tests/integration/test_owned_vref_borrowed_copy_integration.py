@@ -1,4 +1,4 @@
-"""动态 owned result 的安全引用复制边界。"""
+"""Safe reference copy boundary for dynamic owned results."""
 
 from __future__ import annotations
 
@@ -140,7 +140,7 @@ def main() -> int64:
 
 
 class OwnedVrefBorrowedCopyTests(unittest.TestCase):
-    """非 owning 引用不影响值副本的独立析构。"""
+    """Non-owning references do not affect independent destruction of value copies."""
 
     def test_borrowed_references_and_custom_copy_guard(self) -> None:
         for name, source in _CASES.items():

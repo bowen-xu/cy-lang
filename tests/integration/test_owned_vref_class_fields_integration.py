@@ -1,4 +1,4 @@
-"""复现 type-object owned result 丢失 class 字段清理。"""
+"""Reproduce missing class field cleanup for type-object owned results."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from tests.integration.ref_model_helpers import compile_source
 
 
 class OwnedVrefClassFieldCleanupTests(unittest.TestCase):
-    """动态构造的拥有结果仍须递归析构具体对象字段。"""
+    """Dynamically constructed owned results must still recursively destroy concrete object fields."""
 
     def test_owned_result_cleans_class_fields(self) -> None:
         _, ir = compile_source("""

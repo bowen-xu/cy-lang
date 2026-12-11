@@ -1,4 +1,4 @@
-"""验证构造器内原位替换已初始化字段时的所有权与 unwind。"""
+"""Verify ownership and unwind behavior when replacing an initialized field in place inside a constructor."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""声明体名称解析模块边界的结构门禁。"""
+"""Structural gate for declaration-body name resolution module boundaries."""
 
 from __future__ import annotations
 
@@ -48,18 +48,18 @@ _FAMILY: Final[frozenset[str]] = frozenset({_FACADE, _HOST, *_FRAGMENTS})
 
 
 def _module_path(module: str, *, suffix: str = ".py") -> Path:
-    """把模块名转换为仓库内源文件路径。"""
+    """Convert a module name to its source file path within the repository."""
     return _ROOT.joinpath(*module.split(".")).with_suffix(suffix)
 
 
 def _tree(module: str, *, suffix: str = ".py") -> ast.Module:
-    """解析目标模块的抽象语法树。"""
+    """Parse the abstract syntax tree of the target module."""
     path = _module_path(module, suffix=suffix)
     return ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
 
 
 def _exported_names(tree: ast.Module) -> tuple[str, ...]:
-    """读取模块字面量 ``__all__`` 声明。"""
+    """Read the module's literal ``__all__`` declaration."""
     for statement in tree.body:
         if not isinstance(statement, ast.AnnAssign):
             continue
@@ -73,10 +73,10 @@ def _exported_names(tree: ast.Module) -> tuple[str, ...]:
 
 
 class NameResolutionBodiesModuleStructureTests(unittest.TestCase):
-    """验证 facade、公开职责模块和静态 host 保持单向依赖。"""
+    """Verify that the facade, public responsibility modules, and static host maintain unidirectional dependencies."""
 
     def test_family_has_no_import_scc(self) -> None:
-        """目标模块族不得属于非平凡 import 强连通分量。"""
+        """Target modules must not belong to a non-trivial import strongly connected component."""
         result = audit_compiler_dependencies(_ROOT)
         offenders = [
             scc.members for scc in result.sccs if _FAMILY.intersection(scc.members)
@@ -84,7 +84,7 @@ class NameResolutionBodiesModuleStructureTests(unittest.TestCase):
         self.assertEqual([], offenders)
 
     def test_facade_composes_exactly_five_public_responsibilities(self) -> None:
-        """facade 只按既有顺序组合五个公开职责。"""
+        """Facade only composes the five public responsibilities in the established order."""
         tree = _tree(_FACADE)
         imports = {
             node.module
@@ -104,7 +104,7 @@ class NameResolutionBodiesModuleStructureTests(unittest.TestCase):
         )
 
     def test_fragments_use_only_public_import_boundaries(self) -> None:
-        """职责模块不得反向依赖 facade 或跨模块私有名称。"""
+        """Responsibility modules must not depend back on the facade or cross-module private names."""
         for module in _FRAGMENTS:
             with self.subTest(module=module):
                 imports = [
@@ -130,7 +130,7 @@ class NameResolutionBodiesModuleStructureTests(unittest.TestCase):
                 self.assertEqual([], private_names)
 
     def test_fragment_classes_are_public_and_exported(self) -> None:
-        """跨模块组合的职责类必须由 ``__all__`` 单独导出。"""
+        """Responsibility classes composed across modules must be explicitly exported via ``__all__``."""
         for module, class_name in zip(
             _FRAGMENTS,
             _PUBLIC_CLASSES,
@@ -147,7 +147,7 @@ class NameResolutionBodiesModuleStructureTests(unittest.TestCase):
                 self.assertEqual((class_name,), _exported_names(tree))
 
     def test_runtime_host_does_not_shadow_composite_methods(self) -> None:
-        """静态 host 只在 ``.pyi`` 声明能力，不提供运行时 stub。"""
+        """Static host declares capabilities only in ``.pyi`` without providing runtime stubs."""
         shadowing_names = {
             name
             for name in BodyNameResolutionMixinBase.__dict__
@@ -164,7 +164,7 @@ class NameResolutionBodiesModuleStructureTests(unittest.TestCase):
         )
 
     def test_fragments_have_no_dynamic_probes_or_any(self) -> None:
-        """职责模块不得恢复动态字段探测或 ``Any``。"""
+        """Responsibility modules must not reintroduce dynamic field probing or ``Any``."""
         forbidden_calls = {"getattr", "hasattr", "setattr"}
         for module in _FRAGMENTS:
             with self.subTest(module=module):
@@ -177,7 +177,7 @@ class NameResolutionBodiesModuleStructureTests(unittest.TestCase):
                 self.assertNotIn("Any", names)
 
     def test_legacy_private_fragment_paths_are_removed(self) -> None:
-        """旧私有职责模块文件和生产代码导入必须消失。"""
+        """Legacy private responsibility module files and production-code imports must be eliminated."""
         self.assertFalse(
             any(
                 (_ROOT / "cyc" / "hir" / "semantic_analysis" / f"{name}.py").exists()
@@ -186,7 +186,7 @@ class NameResolutionBodiesModuleStructureTests(unittest.TestCase):
         )
 
     def test_family_has_no_python_standard_findings(self) -> None:
-        """更新后的目标模块族必须满足项目 Python 规范扫描。"""
+        """Updated target modules must pass the project Python coding standard check."""
         result = audit_python_coding_standard(_ROOT)
         findings = {
             finding: count

@@ -1,4 +1,4 @@
-"""MIR lower composition root 的模块边界门禁。"""
+"""Module boundary gate for the MIR lower composition root."""
 
 from __future__ import annotations
 
@@ -64,20 +64,20 @@ _LEGACY_MODULES: Final[tuple[str, ...]] = (
 
 
 def _module_path(module: str) -> Path:
-    """把模块名转换为仓库内 Python 文件路径。"""
+    """Convert a module name to its repository Python file path."""
 
     return _ROOT.joinpath(*module.split(".")).with_suffix(".py")
 
 
 def _tree(module: str) -> ast.Module:
-    """解析目标模块的抽象语法树。"""
+    """Parse the AST of the target module."""
 
     path = _module_path(module)
     return ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
 
 
 def _exported_names(tree: ast.Module) -> tuple[str, ...]:
-    """读取模块静态声明的 ``__all__``。"""
+    """Read the statically declared ``__all__`` of the module."""
 
     for statement in tree.body:
         if not isinstance(statement, ast.AnnAssign):
@@ -92,10 +92,10 @@ def _exported_names(tree: ast.Module) -> tuple[str, ...]:
 
 
 class MirLowerDependencyTests(unittest.TestCase):
-    """验证 lower facade、职责模块与静态 host 保持单向依赖。"""
+    """Verify that the lower facade, responsibility modules, and static host maintain unidirectional dependencies."""
 
     def test_lower_family_has_no_import_scc(self) -> None:
-        """lower family 的任一模块都不得属于非平凡 SCC。"""
+        """No module in the lower family may belong to a nontrivial SCC."""
 
         result = audit_compiler_dependencies(_ROOT)
         family = {_FACADE, _CONTRACT, _HOST, *_FRAGMENTS}
@@ -105,7 +105,7 @@ class MirLowerDependencyTests(unittest.TestCase):
         self.assertEqual([], offenders)
 
     def test_facade_composes_exactly_four_public_responsibilities(self) -> None:
-        """composition root 只组合四个公开 lowering 职责。"""
+        """The composition root composes only the four public lowering responsibilities."""
 
         imports = {
             (node.module, alias.name)
@@ -117,7 +117,7 @@ class MirLowerDependencyTests(unittest.TestCase):
         self.assertEqual(expected, imports)
 
     def test_fragments_export_orchestrators_without_facade_back_edges(self) -> None:
-        """职责模块导出公开 orchestrator，且不反向导入 facade。"""
+        """Responsibility modules export public orchestrators without reverse-importing the facade."""
 
         for module, expected_exports in zip(
             _FRAGMENTS, _EXPECTED_EXPORTS, strict=True
@@ -148,7 +148,7 @@ class MirLowerDependencyTests(unittest.TestCase):
                 self.assertEqual(set(), private_modules)
 
     def test_runtime_host_is_empty_and_does_not_change_mro(self) -> None:
-        """运行时 host 不进入 MRO，也不得遮蔽完整 lowerer 能力。"""
+        """The runtime host does not enter the MRO and must not shadow full lowerer capabilities."""
 
         runtime_capabilities = {
             name for name in LoweringHost.__dict__ if not name.startswith("__")
@@ -170,7 +170,7 @@ class MirLowerDependencyTests(unittest.TestCase):
         )
 
     def test_root_does_not_use_self_as_feature_service_locator(self) -> None:
-        """root 的 lowering 方法只能通过显式 collaborator dispatch。"""
+        """Lowering methods on root may only dispatch through explicit collaborators."""
 
         tree = _tree(_FACADE)
         lowerer_class = next(
@@ -201,7 +201,7 @@ class MirLowerDependencyTests(unittest.TestCase):
         )
 
     def test_dict_view_lowering_is_owned_by_explicit_orchestrator(self) -> None:
-        """dict-view lowering 必须由显式 orchestrator 持有。"""
+        """dict-view lowering must be owned by an explicit orchestrator."""
 
         lowerer = cast(Callable[[], MirLowerer], MirLowerer)()
         self.assertNotIn(DictViewLoweringMixin, MirLowerer.__mro__)
@@ -211,7 +211,7 @@ class MirLowerDependencyTests(unittest.TestCase):
         )
 
     def test_tuple_lowering_is_owned_by_explicit_orchestrator(self) -> None:
-        """tuple comparison/subscript lowering 不应继续进入 root MRO。"""
+        """tuple comparison/subscript lowering must no longer enter the root MRO."""
 
         lowerer = cast(Callable[[], MirLowerer], MirLowerer)()
         self.assertNotIn(TupleLoweringMixin, MirLowerer.__mro__)
@@ -221,14 +221,14 @@ class MirLowerDependencyTests(unittest.TestCase):
         )
 
     def test_global_and_variable_lowering_are_not_root_mixins(self) -> None:
-        """module-global 与 variable kernel 不得重新挂回 composition root MRO。"""
+        """module-global and variable kernels must not be re-attached to the composition root MRO."""
 
         base_names = {base.__name__ for base in MirLowerer.__mro__}
         self.assertNotIn("GlobalVariableLoweringMixin", base_names)
         self.assertNotIn("VariableLoweringMixin", base_names)
 
     def test_assignment_lowering_is_owned_by_explicit_orchestrator(self) -> None:
-        """赋值、目标存储与覆盖析构不得重新进入 root MRO。"""
+        """Assignment, target store, and overwrite destruction must not re-enter the root MRO."""
 
         lowerer_factory = cast(Callable[[], MirLowerer], MirLowerer)
         lowerer = lowerer_factory()
@@ -239,7 +239,7 @@ class MirLowerDependencyTests(unittest.TestCase):
         )
 
     def test_match_control_flow_helpers_are_explicit_root_dispatches(self) -> None:
-        """match fragment helper 必须经 root 的显式 collaborator wrapper 暴露。"""
+        """match fragment helpers must be exposed via explicit collaborator wrappers on root."""
 
         self.assertNotIn(ControlFlowLoweringMixin, MirLowerer.__mro__)
         required_dispatches = {
@@ -262,13 +262,13 @@ class MirLowerDependencyTests(unittest.TestCase):
         self.assertTrue(required_dispatches.issubset(vars(MirLowerer)))
 
     def test_lifetime_lowering_is_not_a_root_mixin(self) -> None:
-        """lifetime 语法单元入口不得重新挂回兼容 mixin。"""
+        """lifetime syntax-unit entry points must not be re-attached to compatibility mixins."""
 
         self.assertNotIn(LifetimeLoweringMixin, MirLowerer.__mro__)
         self.assertNotIn(LifetimeArrayAllocationMixin, MirLowerer.__mro__)
 
     def test_module_declaration_indexes_are_owned_by_session(self) -> None:
-        """模块声明索引应通过显式 session 暴露给 feature fragments。"""
+        """Module declaration indices should be exposed to feature fragments through an explicit session."""
 
         lowerer_factory = cast(Callable[[], MirLowerer], MirLowerer)
         lowerer = lowerer_factory()
@@ -279,7 +279,7 @@ class MirLowerDependencyTests(unittest.TestCase):
         self.assertIs(lowerer._module_session.class_methods, lowerer._class_methods)
 
     def test_lowerer_creates_one_stable_session_owner(self) -> None:
-        """能力校验不得通过替换 composition root 的 session owner。"""
+        """Capability validation must not swap out the session owner of the composition root."""
 
         with patch.object(
             MirLoweringSession,
@@ -293,7 +293,7 @@ class MirLowerDependencyTests(unittest.TestCase):
         self.assertIs(lowerer._session.function, lowerer._function_context)
 
     def test_root_instance_only_owns_unified_session_state(self) -> None:
-        """root 不得在 session 之外重复保存 feature state。"""
+        """root must not duplicate feature state outside the session."""
 
         lowerer = MirLowerer()
         self.assertEqual({"_session"}, set(vars(lowerer)))
@@ -310,7 +310,7 @@ class MirLowerDependencyTests(unittest.TestCase):
         self.assertIs(lowerer._session.collaborators, lowerer._collaborators)
 
     def test_collaborators_have_one_explicit_owner(self) -> None:
-        """所有 lowering collaborator 应由一个显式 bundle 持有。"""
+        """All lowering collaborators should be held by a single explicit bundle."""
 
         lowerer_factory = cast(Callable[[], MirLowerer], MirLowerer)
         lowerer = lowerer_factory()
@@ -331,7 +331,7 @@ class MirLowerDependencyTests(unittest.TestCase):
         )
 
     def test_cleanup_lifecycle_has_one_session_owner(self) -> None:
-        """cleanup entries 与 scope stack 必须由专用 session state 统一拥有。"""
+        """cleanup entries and scope stack must be uniformly owned by dedicated session state."""
 
         lowerer = MirLowerer()
         cleanup_state = lowerer._session.cleanup
@@ -346,7 +346,7 @@ class MirLowerDependencyTests(unittest.TestCase):
         self.assertNotIn("scope_stack", MirFunctionContextState.__dataclass_fields__)
 
     def test_module_lowering_uses_explicit_orchestrator(self) -> None:
-        """模块 lowering 阶段顺序应由独立协作者拥有。"""
+        """Module lowering phase ordering should be owned by an independent collaborator."""
 
         tree = _tree("cyc.mir.function_module_orchestration")
         lower_module = next(
@@ -371,7 +371,7 @@ class MirLowerDependencyTests(unittest.TestCase):
         )
 
     def test_family_has_no_dynamic_probes_any_or_suppression(self) -> None:
-        """target family 不得恢复动态字段探测、宽泛 Any 或文件级抑制。"""
+        """The target family must not reintroduce dynamic field probing, broad Any annotations, or file-level suppressions."""
 
         forbidden_names = {"Any", "getattr", "hasattr", "setattr"}
         for module in (_FACADE, _CONTRACT, _HOST, *_FRAGMENTS):
@@ -394,7 +394,7 @@ class MirLowerDependencyTests(unittest.TestCase):
                     self.assertNotIn("pyright:", source)
 
     def test_family_has_no_python_standard_findings(self) -> None:
-        """lower family 必须满足当前 Python 编码规范扫描。"""
+        """The lower family must pass the current Python coding standard scan."""
 
         result = audit_python_coding_standard(_ROOT)
         family = {_FACADE, _CONTRACT, _HOST, *_FRAGMENTS}
@@ -406,7 +406,7 @@ class MirLowerDependencyTests(unittest.TestCase):
         self.assertEqual({}, findings)
 
     def test_legacy_private_fragment_paths_are_removed(self) -> None:
-        """四个旧私有 lower fragment 文件必须全部移除。"""
+        """All four legacy private lower fragment files must be removed."""
 
         mir_dir = _ROOT / "cyc" / "mir"
         remaining = [name for name in _LEGACY_MODULES if (mir_dir / name).exists()]

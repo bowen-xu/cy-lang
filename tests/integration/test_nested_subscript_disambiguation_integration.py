@@ -1,4 +1,4 @@
-"""验证嵌套下标与泛型类型表达式的消歧。"""
+"""Verify disambiguation between nested subscripting and generic type expressions."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from tests.integration.ref_model_helpers import compile_source
 
 
 class NestedSubscriptDisambiguationIntegrationTests(unittest.TestCase):
-    """验证嵌套值下标在赋值目标与初始化中均保留表达式语义。"""
+    """Verify that nested value subscripts preserve expression semantics in both assignment targets and initializers."""
 
     @override
     def setUp(self) -> None:

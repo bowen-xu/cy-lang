@@ -1,4 +1,4 @@
-"""验证模块全局 initializer 在实际求值时的异常清理。"""
+"""Verify exception cleanup during actual evaluation of module global initializers."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from cyc.build_backend import check_in_process_linker_capabilities
 from cyc.compiler import compile_file
 from cyc.lljit_loader import load_lljit
 from cyc.main_dependencies import (
-    _prepare_dependency_source_for_optimization,  # pyright: ignore[reportPrivateUsage] # 验证生产依赖模块准备路径。
+    _prepare_dependency_source_for_optimization,  # pyright: ignore[reportPrivateUsage] # Exercise the production dependency module preparation path.
 )
 
 _ROOT = Path(__file__).resolve().parents[2]
@@ -90,7 +90,7 @@ class _IrLinker(Protocol):
 
 
 class GlobalInitializerUnwindTests(unittest.TestCase):
-    """已初始化的 global 在后续 initializer 抛异常时逆序清理。"""
+    """Clean up already-initialized globals in reverse order when a subsequent initializer raises."""
 
     def test_throwing_default_argument_cleans_prior_globals(self) -> None:
         source = _PREFIX + "third: Box = Box()\n" + _OBSERVER
@@ -182,8 +182,8 @@ result: int64 = operand + 1
             + '        if self.value == 2:\n            raise TypeError("destructor")\n',
         )
         source = prefix + "third: Box = Box()\n" + _OBSERVER
-        # 模块全局初始化回滚期间析构抛异常按 Python unraisable 报告到 stderr，
-        # 其余全局仍逆序清理并保留原始 ValueError。
+        # Destructor exceptions during module global init rollback report Python unraisable errors to stderr,
+        # while remaining globals still clean up in reverse order and preserve the original ValueError.
         self._check_program(
             source.replace("EXPECTED_ENTERED", "0"),
             expected=21,
@@ -238,7 +238,7 @@ result: int64 = operand + 1
                     module_name="dep",
                     qualify_public_functions=True,
                 )
-                # 显式调用依赖初始化函数以便在观察函数中捕获异常。
+                # Explicitly invoke the dependency init function so exceptions can be caught in the observer.
                 for registration in ("ctors", "dtors"):
                     dependency_ir, removed = re.subn(
                         rf"(?m)^@llvm\.global_{registration} = .*\n", "", dependency_ir
@@ -246,7 +246,7 @@ result: int64 = operand + 1
                     self.assertEqual(removed, 1)
                 init_symbol = "__cy_module_dep_init"
                 ir += f"\ndeclare void @{init_symbol}()\n"
-            # 仅重定向观察函数内的 stub，使其可在 Cy catch 中验证模块初始化异常。
+            # Redirect only the stub inside the observer so Cy catch can verify module init exceptions.
             ir, replacements = re.subn(
                 r'\b(invoke|call) void @"?probe_stub"?\(',
                 rf"\1 void @{init_symbol}(",

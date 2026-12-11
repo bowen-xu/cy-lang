@@ -1,4 +1,4 @@
-"""HIR builtin-call 职责闭包的结构门禁。"""
+"""Structural gate for the HIR builtin-call responsibility closure."""
 
 from __future__ import annotations
 
@@ -12,10 +12,10 @@ __all__ = ["BuiltinCallModuleStructureTests"]
 
 
 class BuiltinCallModuleStructureTests(unittest.TestCase):
-    """验证 builtin-call implementation 不再直接挂在 TypeInferrer。"""
+    """Verify builtin-call implementation is no longer attached directly to TypeInferrer."""
 
     def test_type_inferrer_uses_builtin_call_collaborator(self) -> None:
-        """TypeInferrer 仅通过显式 analyzer 访问 builtin-call 职责。"""
+        """TypeInferrer accesses builtin-call responsibilities only through an explicit analyzer."""
         self.assertNotIn(BuiltinCallInferenceMixin, TypeInferrer.__mro__)
         self.assertEqual("BuiltinCallAnalyzer", BuiltinCallAnalyzer.__name__)
 

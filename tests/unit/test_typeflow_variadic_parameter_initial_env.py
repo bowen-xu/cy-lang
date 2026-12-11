@@ -1,4 +1,4 @@
-"""参数报告的初始类型应区分普通参数和关键字收集参数。"""
+"""Initial types reported for parameters should distinguish regular parameters from variadic keyword parameters."""
 
 from __future__ import annotations
 
@@ -65,7 +65,7 @@ from typeflow.value_metadata import UNKNOWN_CONST
     ],
 )
 def test_initial_parameter_storage(param: hir.HirParam, expected: str) -> None:
-    """`**kw: T` 的运行时存储是包含 T 的字典。"""
+    """The runtime storage of `**kw: T` is a dictionary containing T."""
     function = hir.HirFunction(name="f", params=[param])
     env = _semantic_hir_function_initial_env(function, adapter=CyHIRAdapter())
     binding = env.lookup(param.name)
@@ -77,7 +77,7 @@ def test_initial_parameter_storage(param: hir.HirParam, expected: str) -> None:
 
 @pytest.mark.parametrize("is_kwargs", [False, True])
 def test_unannotated_initial_parameter_remains_unknown(is_kwargs: bool) -> None:
-    """无注解参数不应凭参数类型猜测字典内容。"""
+    """Unannotated parameters should not guess dictionary contents from argument types."""
     param = hir.HirParam("value", is_kwargs=is_kwargs)
     env = _semantic_hir_function_initial_env(
         hir.HirFunction(name="f", params=[param]), adapter=CyHIRAdapter()
@@ -88,7 +88,7 @@ def test_unannotated_initial_parameter_remains_unknown(is_kwargs: bool) -> None:
 
 
 def test_normal_ref_parameter_keeps_reference_target() -> None:
-    """普通引用形参保留原先的按参数引用语义。"""
+    """Regular reference parameters preserve their original parameter-reference semantics."""
     param = hir.HirParam(
         "value", hir.HirRefType(hir.HirPrimitiveType(hir.PrimitiveKind.INT64))
     )
@@ -102,7 +102,7 @@ def test_normal_ref_parameter_keeps_reference_target() -> None:
 
 
 def test_owner_receiver_and_kwargs_have_distinct_storage() -> None:
-    """方法 self 推断与关键字字典的独立来源互不覆盖。"""
+    """Method self inference and the independent source of the keyword dictionary do not overwrite each other."""
     function = hir.HirFunction(
         name="f",
         params=[
@@ -122,7 +122,7 @@ def test_owner_receiver_and_kwargs_have_distinct_storage() -> None:
 
 
 def test_kwargs_value_type_does_not_invent_keys_or_length() -> None:
-    """元素类型可知时，实际 key 和字典长度仍未知。"""
+    """When the element type is known, the actual keys and dictionary length remain unknown."""
     param = hir.HirParam(
         "kwargs", hir.HirPrimitiveType(hir.PrimitiveKind.INT64), is_kwargs=True
     )

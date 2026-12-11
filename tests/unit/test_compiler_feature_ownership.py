@@ -1,4 +1,4 @@
-"""编译器 feature ownership/import-policy 门禁测试。"""
+"""Gate tests for compiler feature ownership and import policy."""
 
 from __future__ import annotations
 
@@ -12,10 +12,10 @@ __all__: list[str] = ["CompilerFeatureOwnershipTests"]
 
 
 class CompilerFeatureOwnershipTests(unittest.TestCase):
-    """验证 ownership 审计能捕获 composition-root 与具体实现穿透。"""
+    """Verifies that ownership auditing catches composition-root and concrete implementation leaks."""
 
     def test_current_tree_has_no_composition_root_imports(self) -> None:
-        """当前代码不应由 feature implementation 反向导入 composition root。"""
+        """Current code must not reverse-import the composition root from a feature implementation."""
 
         root = Path(__file__).resolve().parents[2]
         findings = audit_compiler_feature_ownership(root)
@@ -29,7 +29,7 @@ class CompilerFeatureOwnershipTests(unittest.TestCase):
         )
 
     def test_detects_composition_root_import(self) -> None:
-        """临时 fixture 中的 fragment 反向导入必须被报告。"""
+        """Reverse imports from fragments in temporary fixtures must be reported."""
 
         with TemporaryDirectory() as directory:
             root = Path(directory)

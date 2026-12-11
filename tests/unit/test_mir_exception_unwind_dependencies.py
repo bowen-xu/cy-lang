@@ -1,4 +1,4 @@
-"""MIR exception unwind target/call 分析切片的模块边界门禁。"""
+"""Module boundary gate for the MIR exception unwind target/call analysis slice."""
 
 from __future__ import annotations
 
@@ -50,20 +50,20 @@ _REMOVED_FRAGMENTS: Final[tuple[str, ...]] = tuple(
 
 
 def _module_path(module: str) -> Path:
-    """把模块名转换为仓库内 Python 文件路径。"""
+    """Convert a module name to its Python file path in the repository."""
 
     return _ROOT.joinpath(*module.split(".")).with_suffix(".py")
 
 
 def _tree(module: str) -> ast.Module:
-    """解析目标模块的抽象语法树。"""
+    """Parse the AST of the target module."""
 
     path = _module_path(module)
     return ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
 
 
 def _exported_names(tree: ast.Module) -> tuple[str, ...]:
-    """读取模块静态声明的 ``__all__``。"""
+    """Read the statically declared ``__all__`` of a module."""
 
     for statement in tree.body:
         if not isinstance(statement, ast.AnnAssign):
@@ -78,10 +78,10 @@ def _exported_names(tree: ast.Module) -> tuple[str, ...]:
 
 
 class MirExceptionUnwindDependencyTests(unittest.TestCase):
-    """验证 unwind 分析职责与残余 exception facade 保持单向边界。"""
+    """Verify that unwind analysis roles maintain a one-way boundary with the residual exception facade."""
 
     def test_extracted_unwind_modules_have_no_import_scc(self) -> None:
-        """迁出的 contract、host 与职责模块不得属于非平凡 SCC。"""
+        """Extracted contract, host, and role modules must not belong to a nontrivial SCC."""
 
         result = audit_compiler_dependencies(_ROOT)
         extracted = {_CONTRACT, _HOST, *_RESPONSIBILITIES}
@@ -91,7 +91,7 @@ class MirExceptionUnwindDependencyTests(unittest.TestCase):
         self.assertEqual([], offenders)
 
     def test_facade_composes_public_unwind_responsibilities(self) -> None:
-        """facade 应直接组合全部公开 unwind 分析职责。"""
+        """The facade should directly compose all public unwind analysis roles."""
 
         imports = {
             (node.module, alias.name)
@@ -103,7 +103,7 @@ class MirExceptionUnwindDependencyTests(unittest.TestCase):
         self.assertEqual(expected, imports)
 
     def test_responsibilities_export_public_mixins_without_back_edges(self) -> None:
-        """职责模块导出公开 mixin，且不反向导入 facade 或私有符号。"""
+        """Role modules export public mixins and must not back-import the facade or private symbols."""
 
         for module, class_name in zip(
             _RESPONSIBILITIES,
@@ -129,7 +129,7 @@ class MirExceptionUnwindDependencyTests(unittest.TestCase):
                 self.assertEqual(set(), private_names)
 
     def test_runtime_host_is_empty_and_does_not_change_mro(self) -> None:
-        """运行时 host 不提供能力，也不得进入 facade MRO。"""
+        """The runtime host provides no capabilities and must not enter the facade MRO."""
 
         capabilities = {
             name for name in ExceptionUnwindHost.__dict__ if not name.startswith("__")
@@ -144,7 +144,7 @@ class MirExceptionUnwindDependencyTests(unittest.TestCase):
         self.assertEqual(_RESPONSIBILITIES, responsibility_modules)
 
     def test_query_state_owns_static_target_stack(self) -> None:
-        """一次查询应显式持有 visiting IDs 与临时 callable 目标栈。"""
+        """A single query should explicitly hold visiting IDs and the temporary callable target stack."""
 
         state = ExceptionUnwindAnalysisState({1})
         self.assertEqual({1}, state.visiting_ids)
@@ -153,7 +153,7 @@ class MirExceptionUnwindDependencyTests(unittest.TestCase):
         self.assertEqual([], state.clean_static_target_stack)
 
     def test_concrete_call_always_scopes_callable_target_bindings(self) -> None:
-        """无 callable 形参的具体调用也必须屏蔽外层静态绑定。"""
+        """Concrete calls without callable parameters must also shadow outer static bindings."""
 
         source = _module_path("cyc.mir.exception_unwind_callable_dispatch").read_text(
             encoding="utf-8"
@@ -162,7 +162,7 @@ class MirExceptionUnwindDependencyTests(unittest.TestCase):
         self.assertNotIn("if call is None or not has_callable_parameter:", source)
 
     def test_raise_analysis_keeps_legacy_array_context_boundary(self) -> None:
-        """raise 参数分析不得顺带传播旧实现未传递的 array 上下文。"""
+        """Raise argument analysis must not incidentally propagate array context omitted by the legacy implementation."""
 
         tree = _tree("cyc.mir.exception_raise_unwind_analysis")
         forbidden_keywords = {
@@ -184,7 +184,7 @@ class MirExceptionUnwindDependencyTests(unittest.TestCase):
         self.assertTrue(forbidden_keywords.isdisjoint(forwarded_keywords))
 
     def test_empty_query_state_is_not_replaced_by_plain_set(self) -> None:
-        """空查询状态仍可能携带 callable frame，不得按真假值替换。"""
+        """An empty query state may still carry a callable frame and must not be replaced by truthiness."""
 
         source = _module_path("cyc.mir.exception_body_unwind_analysis").read_text(
             encoding="utf-8"
@@ -193,7 +193,7 @@ class MirExceptionUnwindDependencyTests(unittest.TestCase):
         self.assertNotIn("visiting or set()", source)
 
     def test_target_modules_have_no_dynamic_probes_any_or_suppression(self) -> None:
-        """目标模块不得使用动态探测、Any 或文件级类型抑制。"""
+        """Target modules must not use dynamic probing, Any, or file-level type suppression."""
 
         forbidden_names = {"Any", "getattr", "hasattr", "setattr"}
         for module in (_CONTRACT, _HOST, *_RESPONSIBILITIES):
@@ -208,7 +208,7 @@ class MirExceptionUnwindDependencyTests(unittest.TestCase):
                 self.assertNotIn("pyright:", source)
 
     def test_target_modules_have_no_python_standard_findings(self) -> None:
-        """目标模块必须满足当前 Python 编码规范扫描。"""
+        """Target modules must pass the current Python coding standard scan."""
 
         result = audit_python_coding_standard(_ROOT)
         target = {_CONTRACT, _HOST, *_RESPONSIBILITIES}
@@ -220,7 +220,7 @@ class MirExceptionUnwindDependencyTests(unittest.TestCase):
         self.assertEqual({}, findings)
 
     def test_all_unwind_analysis_fragments_are_removed(self) -> None:
-        """公开职责模块应完整替代 unwind02-11 私有编号 fragment。"""
+        """Public role modules should completely replace the private numbered unwind02-11 fragments."""
 
         mir_root = _ROOT / "cyc" / "mir"
         remaining = {path.name for path in mir_root.iterdir()}

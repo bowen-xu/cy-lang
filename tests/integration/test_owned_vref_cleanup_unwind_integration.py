@@ -1,4 +1,4 @@
-"""验证动态类型 owned result 析构抛异常时按 Python unraisable 语义吞并并完成外围作用域清理。"""
+"""Verify that exceptions thrown during dynamic owned result destruction are swallowed via Python unraisable semantics while outer scope cleanup completes."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from tests.integration.ref_model_helpers import compile_source
 
 
 class OwnedVrefCleanupUnwindIntegrationTests(unittest.TestCase):
-    """动态析构失败向 stderr 报告 unraisable，仍须按 LIFO 清理前序 owner 并保留正常返回值。"""
+    """Report unraisable to stderr on dynamic destructor failure, clean up prior owners in LIFO order, and preserve the normal return value."""
 
     def test_destructor_exception_cleans_previous_dynamic_owner(self) -> None:
         _, ir = compile_source("""

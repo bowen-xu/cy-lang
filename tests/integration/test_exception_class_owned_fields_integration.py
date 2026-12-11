@@ -1,4 +1,4 @@
-"""验证异常 class 自有字段的值复制隔离。"""
+"""Verify value-copy isolation for owned fields of an exception class."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from tests.integration.ref_model_helpers import compile_source
 
 
 class ExceptionClassOwnedFieldTests(unittest.TestCase):
-    """异常 class 的值复制应遵循普通 class 的资源所有权。"""
+    """Value copying of an exception class should follow regular class resource ownership."""
 
     def test_class_owned_field_copies_are_independent(self) -> None:
         cases = {

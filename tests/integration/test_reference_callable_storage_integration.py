@@ -1,4 +1,4 @@
-"""验证引用解引用地址保留其内容的 callable ABI。"""
+"""Verify that dereferenced reference addresses preserve the callable ABI of their contents."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from tests.integration.ref_model_helpers import compile_source
 
 
 class ReferenceCallableStorageIntegrationTests(unittest.TestCase):
-    """投影 lvalue 地址不能污染引用本身或丢失嵌套 callable ABI。"""
+    """Projecting an lvalue address must not taint the reference itself or lose nested callable ABI."""
 
     def test_rebound_ref_and_reused_cref_keep_callable_storage_metadata(self) -> None:
         _, ir = compile_source(

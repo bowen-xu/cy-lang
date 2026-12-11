@@ -1,4 +1,4 @@
-"""TypeFlow 模块初始化期间的跨函数全局环境回归测试。"""
+"""Regression tests for cross-function global environments during TypeFlow module initialization."""
 
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ from typeflow import (
 
 
 class TypeFlowModuleInitializationTests(unittest.TestCase):
-    """验证 module-init 调用只继承已经建立的模块全局环境。"""
+    """Verify that module-init calls inherit only the already-established module global environment."""
 
     def test_imported_global_constructor_sees_prior_global_declarations(self) -> None:
         box = ClassDef(

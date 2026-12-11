@@ -1,4 +1,4 @@
-"""external lifecycle prepare-07 检查状态工厂的结构门禁。"""
+"""Structural gate for the external lifecycle prepare-07 check-state factory."""
 
 from __future__ import annotations
 
@@ -12,10 +12,10 @@ __all__: list[str] = ["ExternalLifecyclePrepare07ChecksTests"]
 
 
 class ExternalLifecyclePrepare07ChecksTests(unittest.TestCase):
-    """验证 prepare-07 的检查状态以独立、fail-closed 的值对象初始化。"""
+    """Verify that prepare-07 check state initializes with isolated, fail-closed value objects."""
 
     def test_factory_initializes_every_check_to_false(self) -> None:
-        """所有检查项必须从失败状态开始，避免漏检被默认为通过。"""
+        """All check items must start in a failed state so skipped checks do not default to passing."""
 
         checks = initial_external_lifecycle_prepare_07_checks()
         groups = (
@@ -35,7 +35,7 @@ class ExternalLifecyclePrepare07ChecksTests(unittest.TestCase):
                 self.assertFalse(any(group.values()))
 
     def test_factory_returns_independent_check_groups(self) -> None:
-        """不同生命周期场景的结果字典不得共享可变对象。"""
+        """Result dictionaries across different lifecycle scenarios must not share mutable objects."""
 
         checks = initial_external_lifecycle_prepare_07_checks()
         groups = (

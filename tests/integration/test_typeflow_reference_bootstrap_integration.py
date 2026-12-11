@@ -1,4 +1,4 @@
-"""验证 TypeFlow 预分析按已解析声明识别引用读取。"""
+"""Verify TypeFlow pre-analysis identifies ref reads by resolved declarations."""
 
 from __future__ import annotations
 
@@ -40,7 +40,7 @@ def main() -> int64:
 def test_annotated_reference_calls_in_bootstrap(
     tmp_path: Path, gate: str, opt_level: int, source_text: str
 ) -> None:
-    """同名引用及 callable 以声明类型区分，且与 gate 无关。"""
+    """Same-named refs and callables are distinguished by declared type regardless of gate."""
     path = tmp_path / "ref_bootstrap.cy"
     _ = path.write_text(source_text, encoding="utf-8")
     ir = compile_file(
@@ -55,7 +55,7 @@ def test_annotated_reference_calls_in_bootstrap(
 def test_generic_type_object_does_not_resolve_to_caller_reference(
     tmp_path: Path, gate: str, opt_level: int
 ) -> None:
-    """类型形参的具体类型对象不被调用者的同名引用遮蔽。"""
+    """Concrete type objects for type parameters are not shadowed by caller refs of the same name."""
     path = tmp_path / "generic_ref_shadow.cy"
     _ = path.write_text(
         """\

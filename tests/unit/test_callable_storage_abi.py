@@ -74,7 +74,7 @@ CALLABLE_INT = HirFuncType(params=[INT64], return_type=INT64)
 
 
 def _cleanup_payloads(function: MirFunction, opcode: Opcode) -> list[dict[str, object]]:
-    """提取普通清理指令或带异常边清理终结符的同一 ABI metadata。"""
+    """Extract the same ABI metadata from normal cleanup instructions or cleanup terminators with exception edges."""
 
     aggregate_key = {
         Opcode.ARRAY_CTOR_CLEANUP: "array_type",
@@ -111,7 +111,7 @@ def _class_field_storage_metadata(
     field_name: str,
     storage_abi: CallableStorageAbi | None,
 ) -> ClassCallableFieldStorageMetadata:
-    """构造 codegen class layout 测试使用的递归 callable ABI metadata。"""
+    """Construct recursive callable ABI metadata used by codegen class layout tests."""
 
     if storage_abi is None:
         raise AssertionError("test field must contain callable storage")

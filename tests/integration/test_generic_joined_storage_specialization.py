@@ -1,4 +1,4 @@
-"""泛型合流声明按当前实例与词法类型参数完成特化。"""
+"""Generic joined declarations specialize against the current instantiation and lexical type parameters."""
 
 from __future__ import annotations
 
@@ -227,7 +227,7 @@ def main() -> int64:
 
 
 class GenericJoinedStorageSpecializationTests(unittest.TestCase):
-    """校验泛型合流声明、分支类型和不同实例。"""
+    """Validate generic joined declarations, branch types, and distinct instantiations."""
 
     def test_resolved_constructor_retains_shared_argument_identity(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -267,7 +267,7 @@ class GenericJoinedStorageSpecializationTests(unittest.TestCase):
                             "dual_pattern_type_shadow": "field 'value' is not available for possible type(s): T",
                         }
                         if gate == "apply" and name in known_apply_errors:
-                            # TypeFlow 当前尚未正确建模泛型类型对象，保持原有诊断。
+                            # TypeFlow does not yet model generic type objects properly; preserve the existing diagnostic.
                             with self.assertRaisesRegex(
                                 CompileError, re.escape(known_apply_errors[name])
                             ):

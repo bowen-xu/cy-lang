@@ -1,4 +1,4 @@
-"""HIR 模块推断编排协作者的结构与阶段顺序测试。"""
+"""Structure and phase-ordering tests for the HIR module inference orchestration collaborator."""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ __all__: list[str] = ["ModuleInferenceOrchestratorTests"]
 
 
 class _RecordingHost:
-    """记录模块推断协作者看到的阶段调用。"""
+    """Record phase invocations observed by the module inference collaborator."""
 
     def __init__(self) -> None:
         self.events: list[str] = []
@@ -67,10 +67,10 @@ class _RecordingHost:
 
 
 class ModuleInferenceOrchestratorTests(unittest.TestCase):
-    """验证模块推断阶段由显式协作者按稳定顺序驱动。"""
+    """Verify that module inference phases are driven in a stable order by an explicit collaborator."""
 
     def test_run_keeps_module_phase_order(self) -> None:
-        """空模块也必须先安装绑定，再缓存协议，最后检查单态化队列。"""
+        """Even an empty module must install bindings first, then cache protocols, and finally check the monomorphization queue."""
 
         host = _RecordingHost()
         module = HirModule(name="orchestrator_test")

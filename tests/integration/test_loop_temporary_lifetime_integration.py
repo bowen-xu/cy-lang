@@ -1,4 +1,4 @@
-"""验证循环条件中临时对象的作用域与重复求值。"""
+"""Verify scoping and repeated evaluation of temporaries in loop conditions."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from tests.integration.ref_model_helpers import compile_source
 
 
 class LoopTemporaryLifetimeIntegrationTests(unittest.TestCase):
-    """循环控制不应提前清理外围作用域中的条件临时对象。"""
+    """Loop control should not prematurely clean up condition temporaries in enclosing scopes."""
 
     def test_repeated_condition_temporaries_survive_break_until_scope_exit(
         self,

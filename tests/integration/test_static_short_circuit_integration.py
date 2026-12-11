@@ -1,4 +1,4 @@
-"""验证可静态证明的短路路径及左侧副作用。"""
+"""Verify statically provable short-circuit paths and LHS side effects."""
 
 from __future__ import annotations
 
@@ -42,7 +42,7 @@ def mark() -> bool:
 
 
 class StaticShortCircuitIntegrationTests(unittest.TestCase):
-    """不可达 RHS 不产生 owner，左侧仍须按原顺序求值。"""
+    """Unreachable RHS produces no owner, while LHS must still be evaluated in original order."""
 
     def _assert_execution(
         self, source: str, name: str, *, native: bool = False

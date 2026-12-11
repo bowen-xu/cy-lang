@@ -1,4 +1,4 @@
-"""HIR 类型推断声明分派器的模块边界门禁。"""
+"""Module boundary gates for the HIR type inference declaration dispatcher."""
 
 from __future__ import annotations
 
@@ -68,14 +68,14 @@ _CONSTRUCTOR_ANALYZER_MODULE: Final[str] = (
 
 
 def _tree(module: str) -> ast.Module:
-    """读取目标模块的抽象语法树。"""
+    """Read the abstract syntax tree of the target module."""
 
     path = _ROOT.joinpath(*module.split(".")).with_suffix(".py")
     return ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
 
 
 def _exported_names(tree: ast.Module) -> tuple[str, ...]:
-    """读取模块显式声明的公共名称。"""
+    """Read the public names explicitly declared by the module."""
 
     for statement in tree.body:
         if not isinstance(statement, ast.AnnAssign):
@@ -90,10 +90,10 @@ def _exported_names(tree: ast.Module) -> tuple[str, ...]:
 
 
 class TypeInferenceDeclarationStructureTests(unittest.TestCase):
-    """验证声明分派拥有独立、窄小且无反向依赖的组合边界。"""
+    """Verify that declaration dispatch has an independent, narrow composition boundary without reverse dependencies."""
 
     def test_declaration_module_is_not_in_an_import_scc(self) -> None:
-        """声明分派器与 TypeInferrer 不得形成导入环。"""
+        """Declaration dispatcher and TypeInferrer must not form an import cycle."""
 
         result = audit_compiler_dependencies(_ROOT)
         target = {_ROOT_MODULE, _DECLARATION_MODULE}
@@ -103,7 +103,7 @@ class TypeInferenceDeclarationStructureTests(unittest.TestCase):
         self.assertEqual([], offenders)
 
     def test_declaration_module_does_not_import_composition_root(self) -> None:
-        """职责模块只依赖 HIR 节点，不反向导入 composition root。"""
+        """Responsibility modules depend only on HIR nodes and do not back-import the composition root."""
 
         tree = _tree(_DECLARATION_MODULE)
         imports = {
@@ -122,7 +122,7 @@ class TypeInferenceDeclarationStructureTests(unittest.TestCase):
         )
 
     def test_semantic_session_owns_declaration_orchestrator(self) -> None:
-        """TypeInferrer 只装配 semantic session，由 session 持有声明分派器。"""
+        """TypeInferrer only wires the semantic session, which owns the declaration dispatcher."""
 
         root_tree = _tree(_ROOT_MODULE)
         imported = {
@@ -153,7 +153,7 @@ class TypeInferenceDeclarationStructureTests(unittest.TestCase):
         self.assertIn("TypeInferenceDeclarationOrchestrator", session_imports)
 
     def test_type_inferrer_reuses_one_session_owner_across_resets(self) -> None:
-        """跨模块推断只重置同一 session owner，不替换其嵌套状态对象。"""
+        """Cross-module inference resets only the same session owner without replacing its nested state objects."""
 
         inferrer = TypeInferrer()
         session = cast(
@@ -184,7 +184,7 @@ class TypeInferenceDeclarationStructureTests(unittest.TestCase):
         self.assertEqual("second", module.name)
 
     def test_semantic_session_owns_both_orchestrators(self) -> None:
-        """模块与声明编排器共享同一 semantic host 与 session owner。"""
+        """Module and declaration orchestrators share the same semantic host and session owner."""
 
         inferrer = TypeInferrer()
         semantic = cast(
@@ -199,7 +199,7 @@ class TypeInferenceDeclarationStructureTests(unittest.TestCase):
         )
 
     def test_type_alias_analyzer_is_session_owned_and_root_independent(self) -> None:
-        """类型别名职责由 session 持有，feature 模块不反向依赖 root。"""
+        """Type alias handling is owned by the session, and feature modules do not back-depend on root."""
 
         tree = _tree(_TYPE_ALIAS_ANALYZER_MODULE)
         imports = {
@@ -221,7 +221,7 @@ class TypeInferenceDeclarationStructureTests(unittest.TestCase):
         self.assertIs(semantic.type_alias_analyzer.host, inferrer)
 
     def test_module_binding_analyzer_is_session_owned_and_root_independent(self) -> None:
-        """模块 binding 收集由 session-owned analyzer 隔离。"""
+        """Module binding collection is isolated by a session-owned analyzer."""
 
         tree = _tree(_MODULE_BINDING_ANALYZER_MODULE)
         imports = {
@@ -246,7 +246,7 @@ class TypeInferenceDeclarationStructureTests(unittest.TestCase):
         )
 
     def test_tuple_analyzer_is_session_owned_and_root_independent(self) -> None:
-        """tuple 类型推断由 session 持有，职责模块不反向依赖 root。"""
+        """tuple type inference is owned by the session, and responsibility modules do not back-depend on root."""
 
         tree = _tree(_TUPLE_ANALYZER_MODULE)
         imports = {
@@ -268,7 +268,7 @@ class TypeInferenceDeclarationStructureTests(unittest.TestCase):
         self.assertIs(semantic.tuple_type_analyzer.host, inferrer)
 
     def test_variant_target_analyzer_is_session_owned_and_root_independent(self) -> None:
-        """variant target 归一化由 session 持有，职责模块不反向依赖 root。"""
+        """variant target normalization is owned by the session, and responsibility modules do not back-depend on root."""
 
         tree = _tree(_VARIANT_TARGET_ANALYZER_MODULE)
         imports = {
@@ -290,7 +290,7 @@ class TypeInferenceDeclarationStructureTests(unittest.TestCase):
         self.assertIs(semantic.variant_target_analyzer.host, inferrer)
 
     def test_operator_analyzer_is_session_owned_and_root_independent(self) -> None:
-        """operator overload 解析由 session 持有，职责模块不反向依赖 root。"""
+        """operator overload resolution is owned by the session, and responsibility modules do not back-depend on root."""
 
         tree = _tree(_OPERATOR_ANALYZER_MODULE)
         imports = {
@@ -312,7 +312,7 @@ class TypeInferenceDeclarationStructureTests(unittest.TestCase):
         self.assertIs(semantic.operator_analyzer.host, inferrer)
 
     def test_cref_analyzer_is_session_owned_and_root_independent(self) -> None:
-        """cref 绑定与 lvalue 判断由 session 持有，职责模块不反向依赖 root。"""
+        """cref binding and lvalue checking are owned by the session, and responsibility modules do not back-depend on root."""
 
         tree = _tree(_CREF_ANALYZER_MODULE)
         imports = {
@@ -331,7 +331,7 @@ class TypeInferenceDeclarationStructureTests(unittest.TestCase):
         self.assertIs(semantic.cref_analyzer.host, inferrer)
 
     def test_exception_analyzer_is_session_owned_and_root_independent(self) -> None:
-        """raise 分析由 session 持有，职责模块不反向依赖 root。"""
+        """raise analysis is owned by the session, and responsibility modules do not back-depend on root."""
 
         tree = _tree(_EXCEPTION_ANALYZER_MODULE)
         imports = {
@@ -353,7 +353,7 @@ class TypeInferenceDeclarationStructureTests(unittest.TestCase):
         self.assertIs(semantic.exception_analyzer.host, inferrer)
 
     def test_class_assign_analyzer_is_session_owned_and_root_independent(self) -> None:
-        """class-value __assign__ 分析由 session 持有，职责模块不反向依赖 root。"""
+        """class-value __assign__ analysis is owned by the session, and responsibility modules do not back-depend on root."""
 
         tree = _tree(_CLASS_ASSIGN_ANALYZER_MODULE)
         imports = {
@@ -375,7 +375,7 @@ class TypeInferenceDeclarationStructureTests(unittest.TestCase):
         self.assertIs(semantic.class_assign_analyzer.host, inferrer)
 
     def test_constructor_analyzer_is_session_owned_and_root_independent(self) -> None:
-        """new/placement-new 分析由 session 持有，职责模块不反向依赖 root。"""
+        """new/placement-new analysis is owned by the session, and responsibility modules do not back-depend on root."""
 
         tree = _tree(_CONSTRUCTOR_ANALYZER_MODULE)
         imports = {

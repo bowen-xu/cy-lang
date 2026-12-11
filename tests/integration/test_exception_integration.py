@@ -18,9 +18,9 @@ from tests.integration.ref_model_helpers import ir_block, ir_function
 from tests.unit.codegen_ir_helpers import create_test_ir_backend_provider
 
 
-# Step 1: 本文件同时执行异常语义并验证 legacy typed-pointer IR 的细粒度形状。
-# Step 2: 显式注入 test-only provider，固定其 IR 观察层；native opaque-pointer
-#         producer 继续由其专项测试和其余 integration suites 覆盖。
+# Step 1: This file exercises exception semantics while verifying fine-grained shapes of legacy typed-pointer IR.
+# Step 2: Explicitly inject a test-only provider to pin its IR observation layer; the native opaque-pointer
+#         producer continues to be covered by its dedicated tests and the remaining integration suites.
 compile_source = partial(
     _compile_source,
     ir_backend_provider=create_test_ir_backend_provider(),

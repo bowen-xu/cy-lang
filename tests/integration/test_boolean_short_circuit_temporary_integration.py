@@ -1,4 +1,4 @@
-"""验证布尔运算的求值顺序和异常边界。"""
+"""Verify evaluation order and exception boundaries of boolean operations."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ def _run(source: str, module_name: str) -> int:
 
 
 class BooleanShortCircuitTemporaryIntegrationTests(unittest.TestCase):
-    """条件右侧拥有的临时值应按词法作用域清理。"""
+    """Temporaries owned on the right-hand side of a condition must be cleaned up by lexical scope."""
 
     def test_conditional_vref_temporary_lives_until_enclosing_scope_exit(self) -> None:
         result = _run(

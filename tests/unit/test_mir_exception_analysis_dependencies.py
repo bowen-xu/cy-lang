@@ -1,4 +1,4 @@
-"""MIR exception catch 与 payload 分析切片的模块边界门禁。"""
+"""Module boundary gate for the MIR exception catch and payload analysis slice."""
 
 from __future__ import annotations
 
@@ -153,20 +153,20 @@ _GUARD_CLOSURE_METHODS: Final[frozenset[str]] = frozenset(
 
 
 def _module_path(module: str) -> Path:
-    """把模块名转换为仓库内 Python 文件路径。"""
+    """Convert a module name into a Python file path inside the repository."""
 
     return _ROOT.joinpath(*module.split(".")).with_suffix(".py")
 
 
 def _tree(module: str) -> ast.Module:
-    """解析目标模块的抽象语法树。"""
+    """Parse the abstract syntax tree of the target module."""
 
     path = _module_path(module)
     return ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
 
 
 def _exported_names(tree: ast.Module) -> tuple[str, ...]:
-    """读取模块静态声明的 ``__all__``。"""
+    """Read the statically declared ``__all__`` of a module."""
 
     for statement in tree.body:
         if not isinstance(statement, ast.AnnAssign):
@@ -181,7 +181,7 @@ def _exported_names(tree: ast.Module) -> tuple[str, ...]:
 
 
 def _class_method_names(tree: ast.Module, class_name: str) -> set[str]:
-    """读取指定类直接定义的方法名称。"""
+    """Read method names directly defined on the specified class."""
 
     class_node = next(
         node
@@ -194,10 +194,10 @@ def _class_method_names(tree: ast.Module, class_name: str) -> set[str]:
 
 
 class MirExceptionAnalysisDependencyTests(unittest.TestCase):
-    """验证首批 exception analysis 职责与残余 facade 保持单向边界。"""
+    """Verify that the initial exception analysis responsibilities and residual facade maintain a unidirectional boundary."""
 
     def test_extracted_analysis_modules_have_no_import_scc(self) -> None:
-        """迁出的 contract、host 与职责模块不得属于非平凡 SCC。"""
+        """Migrated contracts, hosts, and responsibility modules must not belong to a non-trivial SCC."""
 
         result = audit_compiler_dependencies(_ROOT)
         extracted = {
@@ -217,7 +217,7 @@ class MirExceptionAnalysisDependencyTests(unittest.TestCase):
         self.assertEqual([], offenders)
 
     def test_facade_composes_public_analysis_responsibilities(self) -> None:
-        """facade 应直接组合已迁出的公开 exception 分析与清理职责。"""
+        """The facade should directly compose the migrated public exception analysis and cleanup responsibilities."""
 
         imports = {
             (node.module, alias.name)
@@ -229,7 +229,7 @@ class MirExceptionAnalysisDependencyTests(unittest.TestCase):
         self.assertEqual(expected, imports)
 
     def test_responsibilities_export_public_mixins_without_back_edges(self) -> None:
-        """职责模块导出公开 mixin，且不反向导入 facade 或私有符号。"""
+        """Responsibility modules export public mixins without reverse-importing the facade or private symbols."""
 
         for module, class_name in zip(
             _RESPONSIBILITIES,
@@ -259,7 +259,7 @@ class MirExceptionAnalysisDependencyTests(unittest.TestCase):
                 self.assertEqual(set(), private_names)
 
     def test_catch_binding_contract_exports_typed_states(self) -> None:
-        """catch binding contract 应公开导出递归状态和访问键。"""
+        """The catch binding contract should publicly export recursion state and visit keys."""
 
         self.assertEqual(
             (
@@ -271,7 +271,7 @@ class MirExceptionAnalysisDependencyTests(unittest.TestCase):
         )
 
     def test_catch_binding_services_have_one_way_dependencies(self) -> None:
-        """catch coordinator 应按 base、flow、alias、guard 的方向组合服务。"""
+        """The catch coordinator should compose services in the direction of base, flow, alias, and guard."""
 
         expected_dependencies: dict[str, set[str]] = {
             _CATCH_SERVICES[0]: set(),
@@ -292,7 +292,7 @@ class MirExceptionAnalysisDependencyTests(unittest.TestCase):
                 self.assertEqual(expected, imports)
 
     def test_recursive_method_closures_live_in_explicit_analyzers(self) -> None:
-        """真实递归闭包不得再通过 stage host 在职责 mixin 间反向互调。"""
+        """True recursive closures must no longer cross-call between responsibility mixins via the stage host."""
 
         flow_tree = _tree(_CATCH_SERVICES[1])
         identity_tree = _tree(_RECORD_IDENTITY_CALLS)
@@ -342,7 +342,7 @@ class MirExceptionAnalysisDependencyTests(unittest.TestCase):
                 self.assertTrue(owned_methods.isdisjoint(host_calls))
 
     def test_payload_borrow_modules_have_public_one_way_boundaries(self) -> None:
-        """payload coordinator 单向组合公开 query、solver 与 typed contract。"""
+        """The payload coordinator unidirectionally composes public queries, solvers, and typed contracts."""
 
         analysis_tree = _tree("cyc.mir.exception_payload_borrow_analysis")
         analysis_imports = {
@@ -383,7 +383,7 @@ class MirExceptionAnalysisDependencyTests(unittest.TestCase):
                 self.assertTrue(set(_PAYLOAD_IMPLEMENTATIONS).isdisjoint(imports))
 
     def test_payload_guard_call_closure_has_explicit_collaborator(self) -> None:
-        """payload guard 的跨函数递归应由独立协作者拥有。"""
+        """Cross-function recursion in the payload guard should be owned by an independent collaborator."""
 
         analyzer_imports = {
             node.module
@@ -418,7 +418,7 @@ class MirExceptionAnalysisDependencyTests(unittest.TestCase):
         self.assertNotIn(_FACADE, helper_imports)
 
     def test_payload_alias_query_host_exposes_only_solver_capabilities(self) -> None:
-        """alias query host 不应公开仅由 concrete query 内部使用的方法。"""
+        """The alias query host should not expose methods used only internally by concrete queries."""
 
         host_stub = (_ROOT / "cyc/mir/exception_payload_borrow_host.pyi").read_text(
             encoding="utf-8"
@@ -427,7 +427,7 @@ class MirExceptionAnalysisDependencyTests(unittest.TestCase):
         self.assertNotIn("def expression_targets_global_storage(", host_stub)
 
     def test_runtime_host_is_empty_and_does_not_change_mro(self) -> None:
-        """运行时 host 不提供能力，也不得进入 facade MRO。"""
+        """The runtime host provides no capabilities and must not enter the facade MRO."""
 
         capabilities = {
             name for name in ExceptionAnalysisHost.__dict__ if not name.startswith("__")
@@ -451,7 +451,7 @@ class MirExceptionAnalysisDependencyTests(unittest.TestCase):
         self.assertEqual(_RESPONSIBILITIES, responsibility_modules)
 
     def test_payload_alias_state_is_explicit_and_slotted(self) -> None:
-        """payload 别名与递归访问状态必须由 slots 数据模型显式承载。"""
+        """Payload alias and recursive visit state must be explicitly carried by slots data models."""
 
         state = PayloadAliasState(reference_names={"caught"})
         state.container_names.add("values")
@@ -464,7 +464,7 @@ class MirExceptionAnalysisDependencyTests(unittest.TestCase):
         self.assertEqual({(1, "caught", "SampleError")}, state.visiting)
 
     def test_catch_binding_states_are_explicit_and_slotted(self) -> None:
-        """record alias 与 identity 递归状态必须显式且不可动态扩展。"""
+        """Record alias and identity recursion state must be explicit and not dynamically extensible."""
 
         alias_state = ExceptionRecordAliasState(record_names={"caught"})
         alias_state.container_names.add("records")
@@ -479,7 +479,7 @@ class MirExceptionAnalysisDependencyTests(unittest.TestCase):
         self.assertEqual({(1, "caught")}, identity_state.visiting)
 
     def test_target_modules_have_no_dynamic_probes_any_or_suppression(self) -> None:
-        """目标模块不得使用动态探测、Any 或文件级类型抑制。"""
+        """Target modules must not use dynamic probing, Any, or file-level type suppressions."""
 
         forbidden_names = {"Any", "getattr", "hasattr", "setattr"}
         for module in (
@@ -503,7 +503,7 @@ class MirExceptionAnalysisDependencyTests(unittest.TestCase):
                 self.assertNotIn("pyright:", source)
 
     def test_target_modules_have_no_python_standard_findings(self) -> None:
-        """目标模块必须满足当前 Python 编码规范扫描。"""
+        """Target modules must pass the current Python coding standard scan."""
 
         result = audit_python_coding_standard(_ROOT)
         target = {
@@ -524,7 +524,7 @@ class MirExceptionAnalysisDependencyTests(unittest.TestCase):
         self.assertEqual({}, findings)
 
     def test_legacy_private_fragments_are_removed(self) -> None:
-        """已迁出的私有编号 fragment 不得残留。"""
+        """Migrated private numbered fragments must not remain."""
 
         mir_root = _ROOT / "cyc" / "mir"
         remaining = tuple(path.name for path in mir_root.iterdir())

@@ -1,4 +1,4 @@
-"""验证 ``cy build -g`` 的 DWARF 元数据、侧车清单与真实 LLDB 断点栈帧还原。"""
+"""Verify DWARF metadata, sidecar manifest, and real LLDB breakpoint frame recovery for ``cy build -g``."""
 
 from __future__ import annotations
 
@@ -56,10 +56,10 @@ def _find_lldb() -> str | None:
 
 
 class DwarfDebugBuildTests(unittest.TestCase):
-    """覆盖默认零开销门禁、DWARF IR、``.cy-debug.json`` 与 LLDB 实机断点验证。"""
+    """Cover default zero-overhead gating, DWARF IR, ``.cy-debug.json``, and live LLDB breakpoint verification."""
 
     def test_parse_common_args_handles_debug_flag(self) -> None:
-        """``-g`` 与 ``--debug`` 应打开 debug_info 并默认保持 ``-O0``。"""
+        """``-g`` and ``--debug`` should enable debug_info and default to ``-O0``."""
 
         rest, opts = parse_common_args(["-g", "sample.cy"])
         self.assertEqual(rest, ["sample.cy"])
@@ -71,7 +71,7 @@ class DwarfDebugBuildTests(unittest.TestCase):
         self.assertEqual(explicit_opts.opt_level, 1)
 
     def test_default_compile_emits_zero_debug_metadata(self) -> None:
-        """非 ``-g`` 默认编译不得在 IR 中引入任何 ``!dbg`` 或 ``!DICompileUnit``。"""
+        """Default non-``-g`` compilation must not introduce any ``!dbg`` or ``!DICompileUnit`` into IR."""
 
         with tempfile.TemporaryDirectory() as tmpdir:
             source_file = Path(tmpdir) / "plain.cy"
@@ -85,7 +85,7 @@ class DwarfDebugBuildTests(unittest.TestCase):
     def test_debug_compile_emits_dwarf_and_manifest_and_hits_lldb_breakpoint(
         self,
     ) -> None:
-        """``-g`` 构建应生成有效 DWARF、持久 ``.o``、侧车清单，并在 LLDB 命中源码行断点。"""
+        """``-g`` builds should emit valid DWARF, persistent ``.o`` files, and sidecar manifests, and hit source line breakpoints in LLDB."""
 
         with tempfile.TemporaryDirectory() as tmpdir:
             source_file = Path(tmpdir) / "demo_debug.cy"
@@ -161,7 +161,7 @@ class DwarfDebugBuildTests(unittest.TestCase):
 
             lldb_bin = _find_lldb()
             if lldb_bin is not None:
-                # 第一阶段：无需 ptrace 附加，直接验证 Mach-O OSO 与 DWARF 行号表/变量表解析。
+                # Phase 1: Directly verify Mach-O OSO and DWARF line/variable table parsing without ptrace attach.
                 static_proc = subprocess.run(
                     [
                         lldb_bin,
@@ -186,7 +186,7 @@ class DwarfDebugBuildTests(unittest.TestCase):
                 self.assertIn('Variable: id = ', static_out)
                 self.assertIn('name = "nx"', static_out)
 
-                # 第二阶段：在允许 ptrace 的环境下实机拉起进程并读取栈帧局部变量。
+                # Phase 2: Launch the process live and inspect frame local variables when ptrace is permitted.
                 lldb_proc = subprocess.run(
                     [
                         lldb_bin,
@@ -223,7 +223,7 @@ class DwarfDebugBuildTests(unittest.TestCase):
     def test_builtin_print_specialization_does_not_leak_user_dwarf_subprogram(
         self,
     ) -> None:
-        """内建 ``print`` 特化函数应标记为 internal，不得将内建模板行号发射到用户文件 DWARF 中。"""
+        """Builtin ``print`` specializations should be marked internal and must not emit builtin template line numbers into user file DWARF."""
 
         with tempfile.TemporaryDirectory() as tmpdir:
             source_file = Path(tmpdir) / "print_only.cy"

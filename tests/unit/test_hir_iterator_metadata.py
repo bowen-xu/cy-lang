@@ -1,4 +1,4 @@
-"""HIR iterator 类型 metadata 测试。"""
+"""Tests for HIR iterator type metadata."""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ from cyc.hir.nodes import (
 
 
 class HirIteratorMetadataTests(unittest.TestCase):
-    """验证 iterator 类型形状由显式强类型 metadata 承载。"""
+    """Verify that iterator type shapes are carried by explicit strongly typed metadata."""
 
     def test_metadata_defaults_are_isolated_per_type(self) -> None:
         first = HirUnresolvedType(name="list.iterator")

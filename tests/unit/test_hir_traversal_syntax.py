@@ -1,4 +1,4 @@
-"""验证 HIR 结构遍历只沿语法子节点向下。"""
+"""Verify that HIR structural traversal descends only along syntactic child nodes."""
 
 from __future__ import annotations
 
@@ -38,7 +38,7 @@ from cyc.hir.traversal import direct_hir_children, walk_hir
 
 
 class HirTraversalSyntaxTests(unittest.TestCase):
-    """结构扫描应完整发现引用、下标、反射及类型表达式。"""
+    """Structural scanning should completely discover references, subscripts, reflections, and type expressions."""
 
     def test_reference_targets_are_walked_without_following_resolved_definitions(
         self,
@@ -140,7 +140,7 @@ class HirTraversalSyntaxTests(unittest.TestCase):
                         item.scope = cast(
                             SemanticScopeView[HirNode, HirNode], cast(object, scope)
                         )
-                clone = VariadicBodyRewriteMixin()._clone_vararg_template(expression)  # pyright: ignore[reportPrivateUsage]  # 验证变参克隆的绑定身份契约
+                clone = VariadicBodyRewriteMixin()._clone_vararg_template(expression)  # pyright: ignore[reportPrivateUsage]  # Verify binding identity contract for variadic cloning
                 self.assertIsNot(clone, expression)
                 names = [
                     node for node in walk_hir([clone]) if isinstance(node, HirNameRef)
@@ -159,6 +159,6 @@ class HirTraversalSyntaxTests(unittest.TestCase):
         function = HirFunction(
             name="nested", params=[HirParam(name="p", default=default)], body=[body]
         )
-        Monomorphizer()._clear_inferred(function)  # pyright: ignore[reportPrivateUsage]  # 验证实例化的重绑范围
+        Monomorphizer()._clear_inferred(function)  # pyright: ignore[reportPrivateUsage]  # Verify rebinding scope for instantiation
         self.assertIs(default.resolved_def, declaration)
         self.assertIsNone(target.resolved_def)

@@ -1,4 +1,4 @@
-"""HIR expression-form inference 职责闭包的结构门禁。"""
+"""Structural gate for the HIR expression-form inference responsibility closure."""
 
 from __future__ import annotations
 
@@ -14,10 +14,10 @@ __all__ = ["ExpressionFormModuleStructureTests"]
 
 
 class ExpressionFormModuleStructureTests(unittest.TestCase):
-    """验证 expression-form 不再直接注入 composition root。"""
+    """Verify that expression-form is no longer injected directly into the composition root."""
 
     def test_type_inferrer_uses_expression_form_collaborator(self) -> None:
-        """TypeInferrer 通过显式 analyzer 访问 expression-form。"""
+        """TypeInferrer accesses expression-form through an explicit analyzer."""
         self.assertNotIn(ExpressionFormInferenceMixin, TypeInferrer.__mro__)
         self.assertEqual("ExpressionFormAnalyzer", ExpressionFormAnalyzer.__name__)
 

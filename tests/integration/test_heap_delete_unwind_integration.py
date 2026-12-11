@@ -1,4 +1,4 @@
-"""验证显式删除的 Python unraisable 析构报告、绑定清空与堆存储生命周期。"""
+"""Verify Python unraisable destructor reporting, binding clearing, and heap storage lifetimes for explicit deletion."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from tests.integration.ref_model_helpers import compile_source
 
 
 class HeapDeleteUnwindTests(unittest.TestCase):
-    """显式删除中析构抛异常时按 Python unraisable 报告到 stderr，释放对象并清空绑定。"""
+    """When a destructor raises during explicit deletion, report Python unraisable to stderr, free the object, and clear the binding."""
 
     def _assert_execution(
         self,

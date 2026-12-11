@@ -1,4 +1,4 @@
-"""验证 Python 风格 ``__del__`` 不可抛异常语义（LLJIT 与原生 O0/O2）。"""
+"""Verify Python-style non-throwing ``__del__`` semantics under LLJIT and native O0/O2."""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ def _run_program(
     backend: str,
     optimization: int,
 ) -> subprocess.CompletedProcess[str]:
-    """在隔离子进程中编译并运行 Cy 程序，返回退出码与 stdout/stderr。"""
+    """Compile and run a Cy program in an isolated subprocess, returning its exit code and stdout/stderr."""
 
     source = directory / "main.cy"
     _ = source.write_text(textwrap.dedent(source_text).lstrip(), encoding="utf-8")
@@ -95,7 +95,7 @@ def _run_program(
 def test_direct_and_empty_message_unraisable_stderr_format(
     tmp_path: Path, backend: str, optimization: int
 ) -> None:
-    """验证带消息与空消息异常在 __del__ 出口均按 CPython 格式输出 stderr 且不外溢。"""
+    """Verify that both non-empty and empty-message exceptions at __del__ exit format to stderr in CPython style without escaping."""
 
     source = """
     class DirectThrow:
@@ -133,7 +133,7 @@ def test_direct_and_empty_message_unraisable_stderr_format(
 def test_unrestricted_destructor_features_work_end_to_end(
     tmp_path: Path, backend: str, optimization: int
 ) -> None:
-    """验证 __del__ 内允许 print、构造受管对象、runtime callable、vref、del 与 try/finally。"""
+    """Verify that print, managed-object construction, runtime callable, vref, del, and try/finally are allowed inside __del__."""
 
     source = """
     events: int64 = 0
@@ -199,8 +199,8 @@ def test_unrestricted_destructor_features_work_end_to_end(
         return events % 100
     """
     result = _run_program(tmp_path, source, backend, optimization)
-    # 顺序：del heap_owned (2) -> vr.speak (3) -> fn(4) -> caught_inside (5)
-    # -> finally (6) -> local_owned.__del__ (1) => 末两位为 61
+    # Order: del heap_owned (2) -> vr.speak (3) -> fn(4) -> caught_inside (5)
+    # -> finally (6) -> local_owned.__del__ (1) => last two digits are 61
     assert result.stdout == "rich_dtor\n"
     assert result.returncode == 61, (result.returncode, result.stderr)
     assert result.stderr == (
@@ -214,7 +214,7 @@ def test_unrestricted_destructor_features_work_end_to_end(
 def test_active_unwind_and_nested_rethrow_preserve_outer_exception(
     tmp_path: Path, backend: str, optimization: int
 ) -> None:
-    """验证活动异常展开与外层 except 内析构含未匹配 try/except 重抛时不破坏外层异常。"""
+    """Verify that destructors containing unmatched try/except rethrows during active unwind or inside an outer except block do not corrupt the outer exception."""
 
     source = """
     trace: int64 = 0
@@ -286,7 +286,7 @@ def test_active_unwind_and_nested_rethrow_preserve_outer_exception(
 def test_user_exception_payload_and_recursive_throwing_destructor(
     tmp_path: Path, backend: str, optimization: int
 ) -> None:
-    """验证 __del__ 抛出带受管字段且自身 __del__ 也抛异常的用户异常时双双报告且清理字段。"""
+    """Verify that when __del__ raises a user exception with a managed field whose own __del__ also raises, both are reported and the field is cleaned up."""
 
     source = """
     field_cleaned: int64 = 0
@@ -337,7 +337,7 @@ def test_user_exception_payload_and_recursive_throwing_destructor(
 def test_containers_aggregates_closures_del_and_globals_complete_cleanup(
     tmp_path: Path, backend: str, optimization: int
 ) -> None:
-    """验证 list/dict/set/tuple/array/variant/closure/del 与模块全局在析构异常后继续清理剩余项。"""
+    """Verify that list/dict/set/tuple/array/variant/closure/del and module globals continue cleaning up remaining items after a destructor exception."""
 
     source = """
     cleaned: int64 = 0
@@ -387,13 +387,13 @@ def test_containers_aggregates_closures_del_and_globals_complete_cleanup(
     """
     result = _run_program(tmp_path, source, backend, optimization)
     assert result.returncode == 42, (result.returncode, result.stderr)
-    # 7 次 run_all 里的 boom + 1 次 global_second（__cy_module_fini）= 8 次报告
+    # 7 booms in run_all + 1 global_second (__cy_module_fini) = 8 reports
     report = "Exception ignored in: Item.__del__\nRuntimeError: item_boom\n"
     assert result.stderr.count(report) >= 8, result.stderr
 
 
 def test_clean_destructor_has_zero_wrapper_and_no_active_unwind_or_terminate_ir() -> None:
-    """验证不抛异常的 __del__ 零包装零开销，且模块不生成 _active_unwind 或 cy_terminate。"""
+    """Verify that non-throwing __del__ incurs zero wrapper overhead and the module emits neither _active_unwind nor cy_terminate."""
 
     _, clean_ir = compile_source(
         """
@@ -472,7 +472,7 @@ def test_clean_destructor_has_zero_wrapper_and_no_active_unwind_or_terminate_ir(
 def test_nonthrowing_destructor_observes_committed_global_overwrite_and_slice(
     tmp_path: Path, backend: str, optimization: int
 ) -> None:
-    """验证不抛异常的用户 __del__ 在全局整体赋值和切片替换期间都能观察到已提交新值。"""
+    """Verify that a non-throwing user __del__ observes the committed new value during both whole-global assignment and slice replacement."""
 
     source = """
     observed_overwrite: int64 = -1

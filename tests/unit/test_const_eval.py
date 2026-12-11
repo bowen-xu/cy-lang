@@ -1,4 +1,4 @@
-"""常量求值阶段的行为测试。"""
+"""Behavioral tests for the constant evaluation phase."""
 
 import unittest
 
@@ -20,7 +20,7 @@ from cyc.hir.nodes import (
 
 
 class ConstExpressionEvaluationTests(unittest.TestCase):
-    """验证单个常量表达式的运算与名称引用语义。"""
+    """Verifies operation and name-reference semantics for single constant expressions."""
 
     def test_evaluates_supported_binary_and_unary_operators(self) -> None:
         expression = HirUnaryOp(
@@ -57,7 +57,7 @@ class ConstExpressionEvaluationTests(unittest.TestCase):
 
 
 class ConstEvaluatorTraversalTests(unittest.TestCase):
-    """验证模块遍历会覆盖顶层声明和函数体声明。"""
+    """Verifies that module traversal covers both top-level and function-body declarations."""
 
     def test_evaluates_module_and_function_const_declarations(self) -> None:
         module_const = HirVarDecl(

@@ -1,4 +1,4 @@
-"""验证 class 值参数复制 hook 的默认参数及异常清理。"""
+"""Verify default arguments and exception cleanup for class value-parameter copy hooks."""
 
 from __future__ import annotations
 
@@ -52,7 +52,7 @@ def _compile_source(
 def test_class_parameter_copy_completes_default_arguments(
     optimization: int, default_declaration: str, default_expression: str
 ) -> None:
-    """默认表达式只在值参数复制时执行一次。"""
+    """Default expressions evaluate only once during value-parameter copying."""
     call_count_check = " and calls == 1" if default_declaration else ""
     source = f"""
 {default_declaration}
@@ -85,7 +85,7 @@ def main() -> int64:
 def test_default_uses_hook_definition_scope_when_parameter_shadows_global(
     optimization: int,
 ) -> None:
-    """参数同名不应覆盖 hook 声明作用域中的默认值绑定。"""
+    """Matching parameter names must not shadow default-value bindings in the hook declaration scope."""
     source = """
 default_value: int64 = 2
 class Box:
@@ -110,7 +110,7 @@ def main() -> int64:
 
 @pytest.mark.parametrize("optimization", (0, 2))
 def test_default_reference_uses_defining_global_address(optimization: int) -> None:
-    """缺省引用应绑定定义模块的地址而非同名局部参数。"""
+    """Default references must bind to the defining module address rather than a same-named local parameter."""
     source = """
 bonus: int64 = 2
 class Box:
@@ -135,7 +135,7 @@ def main() -> int64:
 
 @pytest.mark.parametrize("optimization", (0, 2))
 def test_imported_hook_default_uses_defining_module_global(optimization: int) -> None:
-    """导入的复制 hook 只引用其定义模块中的默认值。"""
+    """Imported copy hooks reference only default values from their defining module."""
     dependency = """
 bonus: int64 = 2
 class Box:
@@ -164,7 +164,7 @@ def main() -> int64:
 
 @pytest.mark.parametrize("optimization", (0, 2))
 def test_imported_hook_default_function_is_available(optimization: int) -> None:
-    """复制 hook 默认调用依赖应从其定义模块引入。"""
+    """Default call dependencies of a copy hook must be imported from its defining module."""
     dependency = """
 def bonus() -> int64:
     return 2
@@ -197,7 +197,7 @@ def main() -> int64:
 def test_imported_method_with_same_name_as_top_level_function(
     optimization: int,
 ) -> None:
-    """不同 class 的同名方法及顶层函数保持不同声明身份。"""
+    """Same-named methods on different classes and top-level functions preserve distinct declaration identities."""
     dependency = """
 class Box:
     def __init__(self):
@@ -232,7 +232,7 @@ def main() -> int64:
 def test_imported_generic_default_function_keeps_specialization_identity(
     optimization: int,
 ) -> None:
-    """导入默认调用的泛型特化不应与调用者同名函数混淆。"""
+    """Generic specializations of imported default calls must not collide with same-named functions in the caller."""
     dependency = """
 def bonus[T](value: T) -> int64:
     return 2
@@ -265,7 +265,7 @@ def main() -> int64:
 def test_multiple_imported_default_functions_keep_distinct_identities(
     optimization: int,
 ) -> None:
-    """多个模块的同名依赖及用户符号冲突时仍分别调用各自定义。"""
+    """Same-named dependencies across modules and user symbol collisions still invoke their respective definitions."""
     source = """
 from left import BoxLeft
 from right import BoxRight
@@ -313,7 +313,7 @@ class {class_name}:
 
 @pytest.mark.parametrize("optimization", (0, 2))
 def test_copy_default_arguments_are_evaluated_once_in_order(optimization: int) -> None:
-    """多个默认值按形参顺序各求值一次。"""
+    """Multiple default values are each evaluated once in parameter order."""
     source = """
 order: int64 = 0
 def first() -> int64:
@@ -349,7 +349,7 @@ def main() -> int64:
 @pytest.mark.parametrize("optimization", (0, 2))
 @pytest.mark.parametrize("default", ("bonus", "get_bonus()"))
 def test_imported_copy_default_native(optimization: int, default: str) -> None:
-    """独立构建保留导入 hook 的默认值及其函数和全局依赖。"""
+    """Separate builds preserve imported hook default values along with their function and global dependencies."""
     if not check_in_process_linker_capabilities().available:
         pytest.skip("当前平台不支持进程内原生链接")
     dependency = f"""
@@ -489,7 +489,7 @@ def test_inherited_copy_hook_receives_declaring_base_address(
     body: str,
     expected: int,
 ) -> None:
-    """多重继承的复制 hook 必须访问其声明基类子对象。"""
+    """Copy hooks under multiple inheritance must access their declaring base class subobject."""
     source = f"""\
 class Left:
     def __init__(self):
@@ -527,7 +527,7 @@ def main() -> int64:
 def test_imported_inherited_copy_hook_uses_base_views(
     tmp_path: Path, optimization: int, backend: str
 ) -> None:
-    """跨模块复制接收者和来源均指向 hook 声明的基类。"""
+    """Both receiver and source in cross-module copying point to the base class declaring the hook."""
     dependency = """\
 class Left:
     def __init__(self):
@@ -567,7 +567,7 @@ def main() -> int64:
 def test_inherited_copy_hook_with_empty_trailing_base(
     tmp_path: Path, optimization: int, backend: str
 ) -> None:
-    """末尾空基类的接收者允许指向完整对象的末端。"""
+    """The receiver of a trailing empty base class may point to the end of the complete object."""
     source = """\
 class Left:
     def __init__(self):
@@ -594,7 +594,7 @@ def main() -> int64:
 def test_inherited_copy_hook_exception_preserves_cleanup(
     tmp_path: Path, optimization: int, backend: str
 ) -> None:
-    """继承的复制 hook 抛异常时保留写入和外围正常清理。"""
+    """When an inherited copy hook throws, completed writes and normal outer cleanup are preserved."""
     source = """\
 destroyed: int64 = 0
 class Guard:
@@ -638,7 +638,7 @@ def main() -> int64:
 
 
 def test_parameter_copy_defaults_are_rebuilt_after_reinference() -> None:
-    """重推断清除旧默认值，再从当前 hook 补全。"""
+    """Re-inference clears stale default values before repopulating from the current hook."""
     source = """
 class Box:
     def __init__(self, value: int64):
@@ -680,7 +680,7 @@ def main() -> int64:
 
 @pytest.mark.parametrize("gate", ("off", "audit", "enforce", "apply"))
 def test_parameter_copy_default_under_typeflow_gates(gate: str, tmp_path: Path) -> None:
-    """TypeFlow 各模式不应改变隐式复制默认值的结果。"""
+    """TypeFlow modes must not alter the results of implicit-copy default values."""
     source = """
 class Box:
     def __init__(self, value: int64):
@@ -705,7 +705,7 @@ def main() -> int64:
 
 
 def test_inline_symbol_prefix_tracks_cloned_specialization_name() -> None:
-    """内联限定不应把不同特化折叠为同一符号或改变外部 ABI。"""
+    """Inline qualification must not fold distinct specializations into one symbol or alter the external ABI."""
     template = HirFunction("bonus")
     template.symbol_identity.inline_name_prefix = "dep__2__"
     first = copy.deepcopy(template)
@@ -726,7 +726,7 @@ def test_inline_symbol_prefix_tracks_cloned_specialization_name() -> None:
 def test_default_failure_cleans_completed_parameter_and_propagates(
     optimization: int,
 ) -> None:
-    """默认值异常在进入函数体之前传播并清理已完成的参数。"""
+    """Default-value exceptions propagate before entering the function body and clean up completed parameters."""
     source = """
 live: int64 = 0
 destroyed: int64 = 0

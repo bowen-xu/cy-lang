@@ -1,4 +1,4 @@
-"""导入依赖应保持来源模块已确定的 overload ABI。"""
+"""Imported dependencies should preserve the overload ABI already resolved in the source module."""
 
 from pathlib import Path
 

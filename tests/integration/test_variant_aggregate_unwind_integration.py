@@ -1,4 +1,4 @@
-"""验证容器内 variant 的聚合活动成员析构 unraisable 报告与清理。"""
+"""Verify unraisable reporting and cleanup for aggregate active-member destruction of a variant in a container."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from tests.integration.ref_model_helpers import compile_source
 
 
 class VariantAggregateUnwindIntegrationTests(unittest.TestCase):
-    """活动成员析构抛异常后按 Python unraisable 报告，仍需清理聚合和外层 owner。"""
+    """When active-member destruction raises, report as Python unraisable while still cleaning up the aggregate and outer owner."""
 
     def test_variant_in_list_cleans_active_tuple_members(self) -> None:
         _, ir = compile_source("""

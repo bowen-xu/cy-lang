@@ -1,4 +1,4 @@
-"""泛型调用重写职责的窄回归测试。"""
+"""Narrow regression tests for generic-call rewriting responsibilities."""
 
 from __future__ import annotations
 
@@ -27,25 +27,25 @@ __all__: list[str] = ["GenericCallRewriteTests"]
 
 class _GenericCallHarness(GenericCallInferenceMixin):
     def substitute_type(self, typ: HirType) -> HirType:
-        """替换测试类型中的泛型参数。"""
+        """Substitute generic parameters in test types."""
         return self._substitute_type_args(typ, {})
 
     def substitute_vararg_names(self, call: HirCall) -> HirCall:
-        """执行测试调用的 variadic 名称替换。"""
+        """Perform variadic name substitution on test calls."""
         rewritten = self._substitute_vararg_names(call, {})
         if not isinstance(rewritten, HirCall):
             raise TypeError("调用重写后必须保持 HirCall")
         return rewritten
 
     def substitute_kwargs(self, call: HirCall) -> HirCall:
-        """执行测试调用的 kwargs 访问替换。"""
+        """Perform kwargs access substitution on test calls."""
         rewritten = self._substitute_kwargs_access(call, "options", {})
         if not isinstance(rewritten, HirCall):
             raise TypeError("调用重写后必须保持 HirCall")
         return rewritten
 
     def substitute_variant(self, expr: HirVariantConsExpr) -> HirVariantConsExpr:
-        """替换 variant 构造中的泛型参数。"""
+        """Substitute generic parameters in variant constructions."""
         rewritten = self._substitute_type_object_exprs(
             expr,
             {"T": HirPrimitiveType(kind=PrimitiveKind.INT64)},
@@ -56,17 +56,17 @@ class _GenericCallHarness(GenericCallInferenceMixin):
 
 
 class GenericCallRewriteTests(unittest.TestCase):
-    """验证 generic-call 重写保持关键 HIR 节点不变量。"""
+    """Verify that generic-call rewriting preserves key HIR node invariants."""
 
     harness: ClassVar[_GenericCallHarness] = _GenericCallHarness()
 
     def test_uref_type_substitution_does_not_require_inner_type(self) -> None:
-        """``uref`` 没有 ``inner`` 字段，也必须可安全参与替换。"""
+        """``uref`` has no ``inner`` field and must still participate safely in substitution."""
         rewritten = self.harness.substitute_type(HirUrefType())
         self.assertIsInstance(rewritten, HirUrefType)
 
     def test_call_rewrites_preserve_keyword_unpack_node_kind(self) -> None:
-        """两类调用重写都必须保持 ``HirKwStarArg`` 列表不变量。"""
+        """Both call rewrites must preserve the ``HirKwStarArg`` list invariant."""
         call = HirCall(
             callee=HirNameRef(name="target"),
             args=[],
@@ -77,7 +77,7 @@ class GenericCallRewriteTests(unittest.TestCase):
         self.assertIsInstance(kwargs_call.kw_unpack_args[0], HirKwStarArg)
 
     def test_variant_substitution_preserves_variant_type(self) -> None:
-        """Variant 构造的 ``variant_type`` 不得退化为一般 ``HirType``。"""
+        """Variant construction ``variant_type`` must not degrade to a general ``HirType``."""
         expr = HirVariantConsExpr(
             variant_type=HirVariantType(members=[HirUnresolvedType(name="T")]),
             value=HirLiteral(value=1, kind="int"),

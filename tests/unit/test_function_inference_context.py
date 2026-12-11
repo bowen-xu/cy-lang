@@ -1,4 +1,4 @@
-"""函数推断上下文的决策级单元测试。"""
+"""Decision-level unit tests for the function inference context."""
 
 import unittest
 
@@ -8,7 +8,7 @@ from cyc.hir.semantic_analysis.function_context import FunctionInferenceMixin
 
 
 class _TemplateDetectionProbe(FunctionInferenceMixin):
-    """记录模板检测调用顺序，隔离测试短路规则。"""
+    """Record template detection call order to test short-circuit rules in isolation."""
 
     def __init__(self, matches: set[str] | None = None) -> None:
         self.matches = matches or set()

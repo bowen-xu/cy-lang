@@ -1,4 +1,4 @@
-"""单态化 facade 与调用点扫描职责的结构门禁。"""
+"""Structural gate for the monomorphization facade and call-site scanning responsibilities."""
 
 from __future__ import annotations
 
@@ -13,19 +13,19 @@ __all__: list[str] = ["MonomorphizeDependencyTests"]
 
 
 class MonomorphizeDependencyTests(unittest.TestCase):
-    """验证单态化构造与调用点扫描保持单向依赖。"""
+    """Verify that monomorphization construction and call-site scanning maintain unidirectional dependencies."""
 
     root: ClassVar[Path]
 
     @classmethod
     @override
     def setUpClass(cls) -> None:
-        """定位仓库根目录。"""
+        """Locate the repository root directory."""
 
         cls.root = Path(__file__).resolve().parents[2]
 
     def test_family_has_no_import_cycle(self) -> None:
-        """单态化职责模块不得进入 import SCC。"""
+        """Monomorphization responsibility modules must not belong to an import SCC."""
 
         family = {
             "cyc.hir.semantic_analysis.monomorphize",
@@ -40,7 +40,7 @@ class MonomorphizeDependencyTests(unittest.TestCase):
         self.assertEqual([], offenders)
 
     def test_facade_depends_only_on_public_scanner(self) -> None:
-        """Facade 只能导入公开 scanner contract。"""
+        """Facade may only import the public scanner contract."""
 
         path = self.root / "cyc/hir/semantic_analysis/monomorphize.py"
         tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
@@ -62,7 +62,7 @@ class MonomorphizeDependencyTests(unittest.TestCase):
         )
 
     def test_private_scanner_module_is_removed(self) -> None:
-        """旧私有 scanner 路径必须退出源码树。"""
+        """Legacy private scanner paths must be removed from the source tree."""
 
         package = self.root / "cyc/hir/semantic_analysis"
         self.assertFalse((package / "_monomorphize_scanning.py").exists())

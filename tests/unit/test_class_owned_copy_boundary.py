@@ -1,4 +1,4 @@
-"""验证递归 class 字段的自定义 ``__assign__`` 复制边界。"""
+"""Verify custom ``__assign__`` copy boundaries for recursive class fields."""
 
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ from cyc.hir.nodes import (
 
 
 class _ClassLayoutProbe:
-    """提供 class 声明及其有序字段。"""
+    """Provide a class declaration and its ordered fields."""
 
     def __init__(self) -> None:
         self._func_cache: dict[str, object] = {}
@@ -51,7 +51,7 @@ class _ClassLayoutProbe:
 
 
 class ClassOwnedCopyBoundaryTests(unittest.TestCase):
-    """验证递归 owned 字段复制仅对无法自动调用的自定义 ``__assign__`` 保持保守跳过。"""
+    """Verify that recursive owned field copying conservatively skips only custom ``__assign__`` methods that cannot be invoked automatically."""
 
     def test_owned_fields_are_supported_while_unhandled_custom_assign_is_conservative(
         self,

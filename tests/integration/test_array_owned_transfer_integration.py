@@ -1,4 +1,4 @@
-"""验证 array 暂存所有权从赋值事务转移到目标槽。"""
+"""Verify array temporary ownership transfer from an assignment transaction to the target slot."""
 
 from __future__ import annotations
 
@@ -97,7 +97,7 @@ def main() -> int64:
 
 
 def _count_list_owners(ir: str) -> str:
-    """记录实际运行的 list 创建和销毁，同时检查原始程序结果。"""
+    """Record actual runtime list creations and destructions while checking the original program result."""
     assert ir.count("define i64 @main()") == 1
     assert "call ptr @cy_list_create(" in ir
     assert "call void @cy_list_free(" in ir
@@ -182,7 +182,7 @@ link_exe(sys.argv[2], sys.argv[3])
 
 
 class ArrayOwnedTransferIntegrationTests(unittest.TestCase):
-    """临时 owner 在正常、异常、自赋值路径中只转移一次。"""
+    """Temporary owners transfer only once across normal, exception, and self-assignment paths."""
 
     def test_owned_assignment_transfer(self) -> None:
         for name, source in _CASES.items():

@@ -1,4 +1,4 @@
-"""验证 match 主体加载保留递归 callable storage ABI。"""
+"""Verify that match scrutinee loads preserve recursive callable storage ABI."""
 
 from __future__ import annotations
 
@@ -84,7 +84,7 @@ def main() -> int64:
 def test_match_subject_load_preserves_callable_storage_abi(
     tmp_path: Path, source_text: str, minimum_loads: int
 ) -> None:
-    """加载 variant 和 tuple 主体时沿用来源槽的 callable ABI。"""
+    """Propagate the source slot callable ABI when loading variant and tuple scrutinees."""
     source = tmp_path / "case.cy"
     _ = source.write_text(source_text, encoding="utf-8")
     root = Path(__file__).resolve().parents[2]
@@ -117,7 +117,7 @@ def test_match_subject_load_preserves_callable_storage_abi(
 def test_match_rvalue_subject_slot_preserves_callable_storage_abi(
     tmp_path: Path,
 ) -> None:
-    """右值主体的存储槽与后续加载保留调用结果的 ABI。"""
+    """Preserve the call result ABI across the storage slot and subsequent loads of rvalue scrutinees."""
     source = tmp_path / "case.cy"
     _ = source.write_text(
         """\

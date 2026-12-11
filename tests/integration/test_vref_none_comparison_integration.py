@@ -1,4 +1,4 @@
-"""验证虚引用与 None 的比较及操作数求值。"""
+"""Verify vref comparison against None and operand evaluation."""
 
 from __future__ import annotations
 
@@ -172,7 +172,7 @@ def main() -> int64:
 
 
 class VrefNoneComparisonTests(unittest.TestCase):
-    """空虚引用由对象地址确定，比较不应跳过操作数副作用。"""
+    """A null vref is determined by the object address, and comparison must not skip operand side effects."""
 
     def test_comparisons_across_lowering_modes(self) -> None:
         with tempfile.TemporaryDirectory() as directory_name:

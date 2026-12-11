@@ -1,4 +1,4 @@
-"""验证局部 tuple、array 的析构 unraisable 报告、剩余清理与覆盖所有权。"""
+"""Verify destructor unraisable reporting, remaining cleanup, and overwrite ownership for local tuples and arrays."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from tests.integration.ref_model_helpers import compile_source
 
 
 class LocalAggregateUnwindIntegrationTests(unittest.TestCase):
-    """析构抛异常时按 Python unraisable 语义继续清理，并保持已提交的新目标有效。"""
+    """Continue cleanup under Python unraisable semantics when destructors raise, keeping the committed new target valid."""
 
     def test_tuple_local_cleanup_unwinds_other_locals(self) -> None:
         _, ir = compile_source("""

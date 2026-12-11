@@ -1,4 +1,4 @@
-"""验证异常跨越嵌套块时的作用域清理。"""
+"""Verify scope cleanup when an exception crosses nested blocks."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from tests.integration.ref_model_helpers import compile_source
 
 
 class ExceptionNestedScopeCleanupIntegrationTests(unittest.TestCase):
-    """验证函数作用域下 try 与内层分支的用户变量在进入同函数 except 后保持存活，并在函数退出时全部析构。"""
+    """Verify that function-scoped user variables in try and inner branches stay alive upon entering an except in the same function, and are all destroyed on function exit."""
 
     def test_raise_and_call_unwind_keep_try_locals_alive_until_function_exit(
         self,
@@ -54,5 +54,5 @@ class ExceptionNestedScopeCleanupIntegrationTests(unittest.TestCase):
             ir, module_name="nested_exception_cleanup"
         )
         self.assertFalse(result.stderr, result.stderr)
-        # 第一轮 catch 时 0 个析构、返回后 3 个；第二轮 catch 时累计 3 个、返回后 6 个。
+        # Round 1: 0 destroyed at catch, 3 after return; Round 2: 3 cumulative at catch, 6 after return.
         self.assertEqual(result.returncode, 42)

@@ -1,4 +1,4 @@
-"""验证依赖对象在优化前保留可导出全局和模块生命周期。"""
+"""Verify that dependency objects retain exportable globals and module lifecycle hooks before optimization."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ _ROOT = Path(__file__).resolve().parents[2]
 
 
 class DependencyPreoptimizationIntegrationTests(unittest.TestCase):
-    """优化依赖前确定全局变量与生命周期的链接可见性。"""
+    """Determine linkage visibility for globals and lifecycle hooks before optimizing dependencies."""
 
     def test_optimized_dependency_exports_global_and_preserves_mutation(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:

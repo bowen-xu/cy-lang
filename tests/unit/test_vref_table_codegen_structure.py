@@ -1,4 +1,4 @@
-"""Vref table codegen family 的依赖、MRO 与 source-reader 回归测试。"""
+"""Dependency, MRO, and source-reader regression tests for the vref table codegen family."""
 
 from __future__ import annotations
 
@@ -64,13 +64,13 @@ _FORBIDDEN_DYNAMIC_CALLS: Final[frozenset[str]] = frozenset(
 
 
 def _syntax_tree(path: Path) -> ast.Module:
-    """解析指定 Python 模块。"""
+    """Parse the specified Python module."""
 
     return ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
 
 
 def _imported_modules(tree: ast.Module) -> frozenset[str]:
-    """返回模块中的绝对 import 集合。"""
+    """Return the set of absolute imports in the module."""
 
     modules: set[str] = set()
     for node in ast.walk(tree):
@@ -82,7 +82,7 @@ def _imported_modules(tree: ast.Module) -> frozenset[str]:
 
 
 def _literal_all(tree: ast.Module) -> tuple[str, ...]:
-    """返回模块字面量 ``__all__`` 声明。"""
+    """Return the module's literal ``__all__`` declaration."""
 
     for node in tree.body:
         if not isinstance(node, ast.AnnAssign):
@@ -100,10 +100,10 @@ def _literal_all(tree: ast.Module) -> tuple[str, ...]:
 
 
 class VrefTableCodegenStructureTests(unittest.TestCase):
-    """验证 vref table facade 与职责模块保持单向、显式组合。"""
+    """Verify that the vref table facade maintains unidirectional, explicit composition with responsibility modules."""
 
     def test_family_is_absent_from_import_sccs(self) -> None:
-        """验证 vref table family 不再属于 import SCC。"""
+        """Verify that the vref table family no longer belongs to an import SCC."""
 
         result = audit_compiler_dependencies(_ROOT)
         family_sccs = tuple(
@@ -112,7 +112,7 @@ class VrefTableCodegenStructureTests(unittest.TestCase):
         self.assertEqual((), family_sccs)
 
     def test_fragments_import_public_host_but_not_facade(self) -> None:
-        """验证职责模块仅依赖公开 host，不反向导入 facade。"""
+        """Verify that responsibility modules depend only on the public host and do not reverse-import the facade."""
 
         for filename, export_name in _FRAGMENT_EXPORTS.items():
             tree = _syntax_tree(_CODEGEN_ROOT / filename)
@@ -123,7 +123,7 @@ class VrefTableCodegenStructureTests(unittest.TestCase):
                 self.assertEqual((export_name,), _literal_all(tree))
 
     def test_family_uses_no_dynamic_field_helpers(self) -> None:
-        """验证职责模块不依赖动态 capability 或 semantic field 探测。"""
+        """Verify that responsibility modules do not depend on dynamic capability or semantic field probing."""
 
         family_files = (*_FRAGMENT_EXPORTS, "vref_table_codegen_contracts.py")
         for filename in family_files:
@@ -136,7 +136,7 @@ class VrefTableCodegenStructureTests(unittest.TestCase):
                 self.assertTrue(_FORBIDDEN_DYNAMIC_CALLS.isdisjoint(calls))
 
     def test_runtime_host_does_not_shadow_composite_methods(self) -> None:
-        """验证 runtime-empty host 不遮蔽 composite table 方法。"""
+        """Verify that the runtime-empty host does not shadow composite table methods."""
 
         runtime_capabilities = {
             name
@@ -151,7 +151,7 @@ class VrefTableCodegenStructureTests(unittest.TestCase):
         self.assertIs(VrefTableCodegenHost, VrefTableCodegenMixin.__mro__[8])
 
     def test_host_stub_declares_static_capabilities_only(self) -> None:
-        """验证静态 capability 只存在于公开 host stub。"""
+        """Verify that static capabilities exist only in public host stubs."""
 
         runtime_source = (_CODEGEN_ROOT / "vref_table_codegen_host.py").read_text(
             encoding="utf-8"
@@ -165,7 +165,7 @@ class VrefTableCodegenStructureTests(unittest.TestCase):
         self.assertNotIn("# pyright:", runtime_source + stub_source)
 
     def test_old_private_fragment_paths_are_absent(self) -> None:
-        """验证旧私有模块路径与 import 已完全退出生产代码。"""
+        """Verify that legacy private module paths and imports are completely removed from production code."""
 
         for filename in _OLD_FRAGMENT_FILES:
             with self.subTest(filename=filename):
@@ -177,7 +177,7 @@ class VrefTableCodegenStructureTests(unittest.TestCase):
         self.assertNotIn("_vref_table_codegen_", production_source)
 
     def test_compiler_gates_scan_public_implementation_fragments(self) -> None:
-        """验证 gate 命中新职责实现，并排除 contracts、host 与 stub。"""
+        """Verify that the gate hits the new responsibility implementations and excludes contracts, host, and stubs."""
 
         source = read_gate_source(_ROOT, "cyc/codegen/vref_tables.py")
         readers = (_ROOT / "tools" / "compiler_gate_sources.py").read_text(
@@ -195,7 +195,7 @@ class VrefTableCodegenStructureTests(unittest.TestCase):
         self.assertNotIn("_vref_table_codegen_*.py", readers)
 
     def test_family_has_no_python_standard_findings(self) -> None:
-        """验证 vref table family 满足项目 Python 编码规范扫描。"""
+        """Verify that the vref table family passes the project Python coding standard scan."""
 
         result = audit_python_coding_standard(_ROOT)
         findings = {

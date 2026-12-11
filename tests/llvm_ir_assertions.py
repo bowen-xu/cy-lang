@@ -1,4 +1,4 @@
-"""LLVM IR 测试使用的后端无关文本匹配工具。"""
+"""Backend-agnostic text matching helpers for LLVM IR tests."""
 
 from __future__ import annotations
 
@@ -9,13 +9,13 @@ _QUOTED_IDENTIFIER_PATTERN = re.compile(r'([%@])"([^"]+)"')
 
 
 def normalize_ir_identifiers(ir: str) -> str:
-    """移除 LLVM 标识符的可选引号，不改变类型、指令或 ABI 文本。"""
+    """Strip optional quotes from LLVM identifiers without altering types, instructions, or ABI text."""
 
     return _QUOTED_IDENTIFIER_PATTERN.sub(r"\1\2", ir)
 
 
 def ir_symbol_pattern(name: str) -> str:
-    """返回同时匹配 quoted 与 bare LLVM global symbol 的正则片段。"""
+    """Return a regex pattern matching both quoted and bare LLVM global symbols."""
 
     return rf'@"?{re.escape(name)}"?'
 
@@ -26,7 +26,7 @@ def ir_define_pattern(
     *,
     internal: bool = False,
 ) -> str:
-    """返回匹配 LLVM 函数定义头的正则片段。"""
+    """Return a regex pattern matching an LLVM function definition header."""
 
     linkage = r"internal\s+" if internal else ""
     return rf"define\s+{linkage}{re.escape(return_type)}\s+{ir_symbol_pattern(name)}\b"
@@ -38,24 +38,24 @@ def ir_call_pattern(
     *,
     invoke: bool = False,
 ) -> str:
-    """返回匹配 LLVM ``call``（或 ``call``/``invoke``）的正则片段。"""
+    """Return a regex pattern matching an LLVM ``call`` (or ``call``/``invoke``) instruction."""
 
     operation = r"(?:call|invoke)" if invoke else "call"
     return rf"{operation}\s+{re.escape(return_type)}\s+{ir_symbol_pattern(name)}\("
 
 
 def extract_ir_function(ir: str, name: str) -> str:
-    """按稳定 symbol 名提取单个 LLVM 函数定义。
+    """Extract a single LLVM function definition by its stable symbol name.
 
     Args:
-        ir: 完整 LLVM module 文本。
-        name: 不带 ``@`` 和引号的函数名。
+        ir: Full LLVM module text.
+        name: Function name without ``@`` or quotes.
 
     Returns:
-        从目标 ``define`` 到下一个函数定义之前的文本。
+        Text from the target ``define`` up to the next function definition.
 
     Raises:
-        ValueError: module 中不存在目标函数定义。
+        ValueError: If the target function definition does not exist in the module.
     """
 
     header_pattern = re.compile(

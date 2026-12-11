@@ -1,4 +1,4 @@
-"""MIR exception try callable-context 切片的模块边界门禁。"""
+"""Module boundary gate for the MIR exception try callable-context slice."""
 
 from __future__ import annotations
 
@@ -35,20 +35,20 @@ _MOVED_METHODS: Final[frozenset[str]] = frozenset(
 
 
 def _module_path(module: str) -> Path:
-    """把模块名转换为仓库内 Python 文件路径。"""
+    """Convert a module name to its Python file path in the repository."""
 
     return _ROOT.joinpath(*module.split(".")).with_suffix(".py")
 
 
 def _tree(module: str) -> ast.Module:
-    """解析目标模块的抽象语法树。"""
+    """Parse the abstract syntax tree of the target module."""
 
     path = _module_path(module)
     return ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
 
 
 def _exported_names(tree: ast.Module) -> tuple[str, ...]:
-    """读取模块静态声明的 ``__all__``。"""
+    """Read the module's statically declared ``__all__``."""
 
     for statement in tree.body:
         if not isinstance(statement, ast.AnnAssign):
@@ -63,10 +63,10 @@ def _exported_names(tree: ast.Module) -> tuple[str, ...]:
 
 
 class MirExceptionFlowDependencyTests(unittest.TestCase):
-    """验证 try callable-context 分析与残余 facade 保持单向边界。"""
+    """Verify that try callable-context analysis maintains a one-way boundary with the remaining facade."""
 
     def test_extracted_flow_modules_have_no_import_scc(self) -> None:
-        """迁出的 host 与职责模块不得属于非平凡 SCC。"""
+        """Extracted host and responsibility modules must not belong to any nontrivial SCC."""
 
         result = audit_compiler_dependencies(_ROOT)
         extracted = {_HOST, _RESPONSIBILITY}
@@ -76,7 +76,7 @@ class MirExceptionFlowDependencyTests(unittest.TestCase):
         self.assertEqual([], offenders)
 
     def test_facade_composes_public_flow_responsibility(self) -> None:
-        """facade 应直接组合公开的 try callable-context 职责。"""
+        """facade should directly compose the public try callable-context responsibilities."""
 
         imports = {
             (node.module, alias.name)
@@ -87,7 +87,7 @@ class MirExceptionFlowDependencyTests(unittest.TestCase):
         self.assertEqual({(_RESPONSIBILITY, _PUBLIC_MIXIN)}, imports)
 
     def test_responsibility_exports_public_mixin_without_back_edge(self) -> None:
-        """职责模块导出公开 mixin，且不反向导入 facade 或私有符号。"""
+        """Responsibility modules export public mixins without reverse-importing facade or private symbols."""
 
         tree = _tree(_RESPONSIBILITY)
         imports = {
@@ -107,7 +107,7 @@ class MirExceptionFlowDependencyTests(unittest.TestCase):
         self.assertEqual(set(), private_names)
 
     def test_runtime_host_is_empty_and_does_not_change_mro(self) -> None:
-        """运行时 host 不提供能力，也不得进入 facade MRO。"""
+        """Runtime host provides no capabilities and must not appear in the facade MRO."""
 
         capabilities = {
             name for name in ExceptionFlowHost.__dict__ if not name.startswith("__")
@@ -122,7 +122,7 @@ class MirExceptionFlowDependencyTests(unittest.TestCase):
         self.assertEqual((_RESPONSIBILITY,), responsibility_modules)
 
     def test_target_modules_have_no_dynamic_probes_any_or_suppression(self) -> None:
-        """目标模块不得使用动态探测、Any 或文件级类型抑制。"""
+        """Target modules must not use dynamic probing, Any, or file-level type suppressions."""
 
         forbidden_names = {"Any", "getattr", "hasattr", "setattr"}
         for module in (_HOST, _RESPONSIBILITY):
@@ -137,7 +137,7 @@ class MirExceptionFlowDependencyTests(unittest.TestCase):
                 self.assertNotIn("pyright:", source)
 
     def test_target_modules_have_no_python_standard_findings(self) -> None:
-        """目标模块必须满足当前 Python 编码规范扫描。"""
+        """Target modules must pass the current Python coding standard scan."""
 
         result = audit_python_coding_standard(_ROOT)
         target = {_HOST, _RESPONSIBILITY}
@@ -149,7 +149,7 @@ class MirExceptionFlowDependencyTests(unittest.TestCase):
         self.assertEqual({}, findings)
 
     def test_only_requested_try_fragments_and_methods_are_extracted(self) -> None:
-        """删除旧 try01/02/03，同时让公开模块仅保留 lowering 编排职责。"""
+        """Remove legacy try01/02/03 while keeping only lowering orchestration responsibilities in the public module."""
 
         mir_root = _ROOT / "cyc" / "mir"
         remaining = tuple(path.name for path in mir_root.iterdir())

@@ -1,4 +1,4 @@
-"""以独立原生程序验证 owned result 的析构所有权事务。"""
+"""Verify destructor ownership transactions for owned results with a standalone native binary."""
 
 from __future__ import annotations
 
@@ -11,13 +11,13 @@ import pytest
 
 @pytest.fixture(scope="module")
 def owned_result_binaries(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Path]:
-    """编译当前运行时源码供故障注入使用。
+    """Compile the current runtime source for fault injection.
 
     Args:
-        tmp_path_factory: pytest 管理的临时目录工厂。
+        tmp_path_factory: Temporary directory factory managed by pytest.
 
     Returns:
-        优化级别对应的原生程序路径。
+        Paths to native binaries mapped by optimization level.
     """
     compiler = shutil.which("clang++") or shutil.which("c++")
     if compiler is None:
@@ -57,7 +57,7 @@ def owned_result_binaries(tmp_path_factory: pytest.TempPathFactory) -> dict[str,
 def test_owned_result_throw_preserves_borrowed_message_until_cleanup(
     owned_result_binaries: dict[str, Path], optimization: str
 ) -> None:
-    """调用方处理借用消息时，析构失败的数据仍有效。"""
+    """Data from a failed destructor remains valid while the caller handles the borrowed message."""
     result = subprocess.run(
         [str(owned_result_binaries[optimization])],
         capture_output=True,

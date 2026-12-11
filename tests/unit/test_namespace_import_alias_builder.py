@@ -1,4 +1,4 @@
-"""验证普通和 decorated import 的 namespace 别名进入 HIR。"""
+"""Verify that namespace aliases from plain and decorated imports reach HIR."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from cyc.hir.nodes import HirModule
 
 
 class NamespaceImportAliasBuilderTests(unittest.TestCase):
-    """两种 CST 规则都应保留相同的显式 alias。"""
+    """Both CST rules should preserve the same explicit alias."""
 
     def test_namespace_alias_and_unaliased_imports(self) -> None:
         for decorated in (False, True):

@@ -1,4 +1,4 @@
-"""验证内存源码覆盖、DiagnosticSink 多错误收集恢复与 MIR 调试/合成位置标记。"""
+"""Verify in-memory source overrides, DiagnosticSink multi-error collection and recovery, and MIR debug/synthetic location markers."""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ from cyc.mir.lower import MirLowerer
 
 def test_in_memory_source_override_analyzes_unsaved_buffer(tmp_path: Path) -> None:
     target = tmp_path / "unsaved_demo.cy"
-    # 磁盘文件写入旧代码，内存覆盖提供新代码。
+    # Disk file stores old code while in-memory override supplies new code.
     _ = target.write_text("def main() -> int64:\n    return 1\n", encoding="utf-8")
     unsaved_text = dedent(
         """\

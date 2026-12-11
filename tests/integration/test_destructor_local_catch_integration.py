@@ -1,4 +1,4 @@
-"""验证析构抛异常时按 Python unraisable 语义吞并并向 stderr 报告，且继续完成其余 cleanup。"""
+"""Verify that destructor exceptions are swallowed and reported to stderr with Python unraisable semantics, while remaining cleanup continues."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from tests.integration.ref_model_helpers import compile_source
 
 
 class DestructorLocalCatchIntegrationTests(unittest.TestCase):
-    """退出作用域时析构抛出的异常不会传播给外层 catch，也不中断清理或返回值。"""
+    """Exceptions raised by destructors on scope exit do not propagate to an outer catch or interrupt cleanup or the return value."""
 
     def test_destructor_exception_does_not_reach_local_catch_and_runs_once(
         self,

@@ -1,4 +1,4 @@
-"""验证 namespace import alias 的执行和编译路径。"""
+"""Verify execution and compilation paths for namespace import aliases."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ _ROOT = Path(__file__).resolve().parents[2]
 
 
 class NamespaceImportAliasIntegrationTests(unittest.TestCase):
-    """验证 alias、未加 alias、循环导入与 TypeFlow 的兼容。"""
+    """Verify compatibility of aliased, unaliased, and cyclic imports with TypeFlow."""
 
     def test_alias_dotted_two_aliases_and_unaliased_in_lljit_and_typeflow(self) -> None:
         cases = (

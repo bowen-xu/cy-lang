@@ -1,4 +1,4 @@
-"""Fibonacci 基础分支由 LLVM 优化负责的回归测试。"""
+"""Regression tests verifying that LLVM optimizations handle Fibonacci base branches."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class FibonacciBackendOptimizationTests(unittest.TestCase):
-    """验证无需 HIR 源码形态 rewrite 也能得到稳定 hot path。"""
+    """Verify that a stable hot path is produced without HIR source-form rewrites."""
 
     def test_llvm_optimization_forms_unsigned_base_case_at_all_gate_levels(
         self,

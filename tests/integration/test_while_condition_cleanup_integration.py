@@ -1,4 +1,4 @@
-"""验证循环条件与循环体的清理边界。"""
+"""Verify cleanup boundaries between loop condition and loop body."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from tests.integration.ref_model_helpers import compile_source
 
 
 class WhileConditionCleanupIntegrationTests(unittest.TestCase):
-    """条件临时对象属于外围作用域，break 不应提前清理。"""
+    """Condition temporaries belong to the outer scope, and break must not clean them up early."""
 
     def test_break_preserves_condition_temporary_until_scope_exit(self) -> None:
         _, ir = compile_source(

@@ -1,4 +1,4 @@
-"""MIR 不得修改输入 HIR 语义字段的结构门禁。"""
+"""Structural gate ensuring MIR does not mutate input HIR semantic fields."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from tools.audit_mir_hir_writes import audit_mir_hir_writes
 
 
 class MirHIRWriteStructureTests(unittest.TestCase):
-    """验证 HIR 语义字段写入只保留精确合成节点白名单。"""
+    """Verify that writes to HIR semantic fields remain restricted to the exact synthetic-node allowlist."""
 
     def test_current_tree_has_only_registered_synthetic_writes(self) -> None:
         root = Path(__file__).resolve().parents[2]

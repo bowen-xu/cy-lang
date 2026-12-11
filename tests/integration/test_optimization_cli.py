@@ -48,7 +48,7 @@ from tools.compare_fibonacci_perf import assert_clean_fibonacci_hot_path, assert
 from tools.compiler_gate_probe_contract import llvm_reachable_cleanup_ir
 
 
-# 优化套件保留 typed-pointer IR 的精细文本断言；CLI 子进程仍覆盖默认 native producer。
+# Optimization suite retains fine-grained typed-pointer IR text assertions; CLI subprocesses still cover the default native producer.
 compile_file = partial(
     _compile_file,
     ir_backend_provider=create_test_ir_backend_provider(),
@@ -62,7 +62,7 @@ CY = os.path.join(ROOT, "cy")
 def _assert_linked_result_layout_drop_is_declared(
     case: unittest.TestCase, ir: str, dependency_ir: str
 ) -> None:
-    """依据来源 type id 验证实际使用的结果布局及其 drop 声明。"""
+    """Verify the actual result layout used and its drop declarations based on source type id."""
     source = collect_interface_abi_manifests([dependency_ir])
     dependency_layouts = [
         layout

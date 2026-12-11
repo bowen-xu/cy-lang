@@ -1,4 +1,4 @@
-"""验证变参实例生成名称不会覆盖 HIR 中已有的绑定。"""
+"""Verify that generated variadic instance names do not overwrite existing bindings in HIR."""
 
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ from cyc.hir.traversal import walk_hir
 
 
 def test_allocator_reserves_nested_bindings_and_defaults() -> None:
-    """包含函数形参、作用域声明、循环、匹配、异常和默认值名称。"""
+    """Includes function parameters, scope declarations, loops, match statements, exceptions, and default value names."""
     nested = HirFunction(name="nested", params=[HirParam(name="_xs_4")])
     pattern = HirMatchCase(
         kind="tuple",
@@ -60,7 +60,7 @@ def test_allocator_reserves_nested_bindings_and_defaults() -> None:
 
 
 def test_post_inference_varargs_parameter_avoids_user_local() -> None:
-    """后置实例不把合成形参与模板已有局部声明合并。"""
+    """Post-instantiation does not merge synthetic parameters with existing template local declarations."""
     integer = HirPrimitiveType(kind=PrimitiveKind.INT64)
     loop = HirFor(
         target="item",
@@ -78,7 +78,7 @@ def test_post_inference_varargs_parameter_avoids_user_local() -> None:
     )
     arg = HirLiteral(value=2, kind="int")
     arg.resolved_type = integer
-    instance = Monomorphizer()._get_or_create_varargs_instance(template, [arg])  # pyright: ignore[reportPrivateUsage]  # 核对真实后置实例化入口
+    instance = Monomorphizer()._get_or_create_varargs_instance(template, [arg])  # pyright: ignore[reportPrivateUsage]  # Verify real post-instantiation entry point
     assert instance is not None
     assert instance.params[0].name != "_xs_0"
     assert any(

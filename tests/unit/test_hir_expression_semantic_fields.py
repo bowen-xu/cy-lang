@@ -1,4 +1,4 @@
-"""HIR 表达式显式语义字段测试。"""
+"""Tests for explicit semantic fields on HIR expressions."""
 
 from __future__ import annotations
 
@@ -18,10 +18,10 @@ __all__: list[str] = ["HirExpressionSemanticFieldsTests"]
 
 
 class HirExpressionSemanticFieldsTests(unittest.TestCase):
-    """验证 typed assignment 的所有目标共享声明类型字段。"""
+    """Verify that all targets of a typed assignment share the declared type field."""
 
     def test_name_attr_and_subscript_targets_store_declared_type(self) -> None:
-        """名称、属性和下标目标均可显式保存声明类型。"""
+        """Name, attribute, and subscript targets can all explicitly store declared types."""
         owner = HirNameRef(name="owner")
         targets = (
             HirNameRef(name="value"),
@@ -36,7 +36,7 @@ class HirExpressionSemanticFieldsTests(unittest.TestCase):
                 self.assertEqual("int64", target.declared_target_type.name)
 
     def test_exception_reflection_kind_is_explicit(self) -> None:
-        """异常 isinstance/type 节点显式携带运行时反射来源。"""
+        """Exception isinstance/type nodes explicitly carry runtime reflection sources."""
 
         binding = HirNameRef(name="error")
         checks = (

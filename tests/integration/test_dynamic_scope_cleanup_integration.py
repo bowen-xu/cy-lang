@@ -1,4 +1,4 @@
-"""验证跨循环和异常路径的动态 owner 析构顺序。"""
+"""Verify dynamic owner destruction order across loops and exception paths."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from tests.integration.ref_model_helpers import compile_source
 
 
 class DynamicScopeCleanupIntegrationTests(unittest.TestCase):
-    """动态临时值与普通 owner 应按成功构造顺序的逆序清理。"""
+    """Dynamic temporaries and regular owners should be cleaned up in reverse order of successful construction."""
 
     def _assert_execution(
         self, source: str, name: str, expected: int, *, expected_stderr: str = ""

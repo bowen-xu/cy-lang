@@ -1,4 +1,4 @@
-"""泛型形参来源用于克隆归一，不能把不同 owner 或 unknown 合并。"""
+"""Generic parameter origin is used for clone normalization; distinct owners or unknown origins must not be merged."""
 
 from __future__ import annotations
 

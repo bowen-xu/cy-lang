@@ -1,4 +1,4 @@
-"""验证嵌套控制流中的下标与泛型类型别名消歧。"""
+"""Verify subscript and generic type alias disambiguation in nested control flow."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ def _run(source: str, module_name: str) -> int:
 
 
 class SubscriptBindingIntegrationTests(unittest.TestCase):
-    """验证消歧后的语句在各控制流块中保留下来。"""
+    """Verify disambiguated statements are preserved across control flow blocks."""
 
     @override
     def setUp(self) -> None:

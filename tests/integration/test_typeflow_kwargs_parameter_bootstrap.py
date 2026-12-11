@@ -1,4 +1,4 @@
-"""预分析应把关键字收集参数视为字典。"""
+"""Pre-analysis should treat keyword variadic parameters as dicts."""
 
 from __future__ import annotations
 
@@ -39,7 +39,7 @@ def main() -> int64:
 def test_kwargs_parameter_index_is_available_in_bootstrap(
     tmp_path: Path, mode: str, source_text: str
 ) -> None:
-    """四种 TypeFlow gate 均执行相同的静态关键字调用。"""
+    """All four TypeFlow gates execute the same static keyword calls."""
     source = tmp_path / "kwargs.cy"
     source.write_text(source_text)
     ir = compile_file(
@@ -76,7 +76,7 @@ def main() -> int64:
 def test_kwargs_value_annotation_rejects_incompatible_values(
     tmp_path: Path, mode: str, source_text: str
 ) -> None:
-    """显式及动态关键字仍须满足收集参数的元素注解。"""
+    """Explicit and dynamic keyword arguments must still satisfy the variadic parameter's element annotation."""
     source = tmp_path / "kwargs_bad.cy"
     source.write_text(source_text)
     with pytest.raises(CompileError) as error:

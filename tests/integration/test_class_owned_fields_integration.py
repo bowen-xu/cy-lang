@@ -1,4 +1,4 @@
-"""验证拥有容器字段的 class 值的复制与返回。"""
+"""Verify copying and returning class values that own container fields."""
 
 from __future__ import annotations
 
@@ -17,10 +17,10 @@ def _run(source: str, module_name: str) -> int:
 
 
 class ClassOwnedFieldsIntegrationTests(unittest.TestCase):
-    """通过真实编译和独立执行检查字段的值语义。"""
+    """Check field value semantics via real compilation and standalone execution."""
 
     def test_constructor_finally_cleans_initialized_field(self) -> None:
-        """失败构造的已初始化字段清理不应依赖其他局部 owner。"""
+        """Cleanup of initialized fields on failed construction must not depend on other local owners."""
         prefix = """\
 destroyed: int64 = 0
 class Tracked:

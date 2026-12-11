@@ -1,4 +1,4 @@
-"""HIR 显式 metadata 模型测试。"""
+"""Tests for HIR explicit metadata models."""
 
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ from cyc.hir.nodes import (
 
 
 class HirMetadataTests(unittest.TestCase):
-    """验证默认隔离、deepcopy 与稳定字段可见性。"""
+    """Verify default isolation, deepcopy behavior, and stable field visibility."""
 
     def test_provenance_is_explicit_and_isolated_per_node(self) -> None:
         left = HirFunction("left")

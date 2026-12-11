@@ -1,4 +1,4 @@
-"""Codegen helper symbol 的 canonical storage identity 测试。"""
+"""Tests for canonical storage identity of codegen helper symbols."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from cyc.hir.nodes import HirFuncType, HirPrimitiveType, PrimitiveKind
 
 
 class CodegenTypeIdentityTests(unittest.TestCase):
-    """验证诊断显示变化不会渗入 helper symbol。"""
+    """Verifies that diagnostic display changes do not leak into helper symbols."""
 
     def test_callable_destructor_symbol_does_not_depend_on_repr(self) -> None:
         func_type = HirFuncType(

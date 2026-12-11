@@ -1,4 +1,4 @@
-"""动态 owned result 销毁的异常释放边界。"""
+"""Exception and deallocation boundary for dynamic owned result destruction."""
 
 from __future__ import annotations
 
@@ -45,8 +45,8 @@ def main() -> int64:
         return 99
 """
 
-# 通过已生成的销毁 wrapper 检查实际 runtime header：
-# 0 表示未构造，发生析构异常时仍需释放数据、清零并保留原异常。
+# Inspect the actual runtime header via the generated destruction wrapper:
+# 0 means unconstructed; on destructor exception, still free data, zero out, and preserve original exception.
 _PROBE_IR = """
 @probe_count = global i64 0
 @probe_message = constant [1 x i8] zeroinitializer
@@ -134,10 +134,10 @@ class _ExecutionBackend(Protocol):
 
 
 class OwnedResultUnwindTests(unittest.TestCase):
-    """验证真实 runtime 与生成 wrapper 的行为契约。"""
+    """Verify behavioral contract between the real runtime and generated wrappers."""
 
     def test_real_owned_result_destructor_unwinds_jit_and_native(self) -> None:
-        """实际动态类型结果的析构异常只传播一次。"""
+        """Destructor exceptions from concrete dynamically typed results propagate only once."""
         with tempfile.TemporaryDirectory() as temporary_directory:
             directory = Path(temporary_directory)
             source = directory / "main.cy"

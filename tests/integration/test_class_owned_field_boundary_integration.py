@@ -1,4 +1,4 @@
-"""验证 class 字段复制未完成时不能提前析构共享的容器。"""
+"""Verify that a shared container is not prematurely destroyed before class field copying completes."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from tests.integration.ref_model_helpers import compile_source
 
 
 class ClassOwnedFieldBoundaryTests(unittest.TestCase):
-    """保留已有可运行程序，完整字段复制语义仍需单独实现。"""
+    """Keep existing runnable programs; full field copy semantics still require a separate implementation."""
 
     def test_variant_callable_container_remains_valid_across_copies(self) -> None:
         source = """

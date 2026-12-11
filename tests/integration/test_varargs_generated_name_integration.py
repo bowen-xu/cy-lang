@@ -1,4 +1,4 @@
-"""验证变参和关键字特化的内部名称不覆盖用户绑定。"""
+"""Verify internal names for variadic and keyword specializations do not overwrite user bindings."""
 
 from __future__ import annotations
 
@@ -159,7 +159,7 @@ def main() -> int64:
 def test_generated_parameter_does_not_shadow_user_binding(
     tmp_path: Path, case: str, backend: str, opt_level: int
 ) -> None:
-    """实际执行不同类型的局部、参数和动态 kwargs 名称冲突。"""
+    """Execute name collisions across locals, parameters, and dynamic kwargs of different types."""
     _, ir = compile_source(_SOURCES[case])
     _assert_ir_result(ir, tmp_path, backend, opt_level)
 
@@ -209,7 +209,7 @@ link_exe(sys.argv[2], sys.argv[3])
 def test_imported_kwargs_parameter_does_not_shadow_local(
     tmp_path: Path, backend: str, opt_level: int
 ) -> None:
-    """导入模块的关键字实例保留原函数局部变量。"""
+    """Keyword instantiations from imported modules preserve original function locals."""
     _ = (tmp_path / "dep.cy").write_text(
         'def calculate(**kw: int64) -> int64:\n    _kw_a = 40\n    return _kw_a + kw["a"]\n',
         encoding="utf-8",

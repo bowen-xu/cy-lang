@@ -1,4 +1,4 @@
-"""验证类元素原位替换时保留异常发生前的状态。"""
+"""Verify that in-place replacement of class elements preserves state prior to an exception."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from tests.integration.ref_model_helpers import compile_source
 
 
 class ClassSubscriptConstructorUnwindIntegrationTests(unittest.TestCase):
-    """原位替换失败不回滚已完成的析构和字段写入。"""
+    """Failed in-place replacement does not roll back completed destructions and field writes."""
 
     def test_failed_constructor_retains_written_element_state(self) -> None:
         _, ir = compile_source("""

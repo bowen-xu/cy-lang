@@ -1,4 +1,4 @@
-"""验证容器元素析构抛异常时按 Python unraisable 语义继续清理且保留新赋值目标。"""
+"""Verify that when a container element destructor raises, cleanup continues with Python unraisable semantics and the newly assigned target is preserved."""
 
 from __future__ import annotations
 

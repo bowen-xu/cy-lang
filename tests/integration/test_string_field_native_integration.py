@@ -1,4 +1,4 @@
-"""验证真实 native provider 对字符串字段的布局处理。"""
+"""Verify string field layout handling by the real native provider."""
 
 from __future__ import annotations
 
@@ -82,7 +82,7 @@ def _run_native(
 def test_string_field_preserves_byte_pointer_metadata(
     tmp_path: Path, optimization: int, backend: str, expression: str, expected: int
 ) -> None:
-    """真实 provider 可读取字符串字段的字节与 Unicode 视图。"""
+    """Real provider can read byte and Unicode views of string fields."""
     root = Path(__file__).resolve().parents[2]
     source = tmp_path / "main.cy"
     _ = source.write_text(
@@ -119,7 +119,7 @@ def main() -> int64:
 def test_aggregate_string_elements_preserve_byte_pointer_metadata(
     tmp_path: Path, setup: str, expression: str
 ) -> None:
-    """tuple、list 和 array 元素保持相同的字符串读取契约。"""
+    """tuple, list, and array elements preserve the same string read contract."""
     root = Path(__file__).resolve().parents[2]
     source = tmp_path / "aggregate.cy"
     _ = source.write_text(
@@ -135,7 +135,7 @@ def test_aggregate_string_elements_preserve_byte_pointer_metadata(
 def test_imported_class_string_field_keeps_layout(
     tmp_path: Path, optimization: int, backend: str
 ) -> None:
-    """跨模块 class 字段保留字符串数据指针布局。"""
+    """Cross-module class fields preserve the string data pointer layout."""
     root = Path(__file__).resolve().parents[2]
     _ = (tmp_path / "model.cy").write_text(
         """\

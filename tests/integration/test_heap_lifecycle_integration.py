@@ -9,8 +9,8 @@ from tests.integration.ref_model_helpers import ir_block
 from tests.unit.codegen_ir_helpers import create_test_ir_backend_provider
 
 
-# Step 1: 生命周期场景通过 JIT 验证行为，并保留 typed-pointer IR 的精细 cleanup 断言。
-# Step 2: 仅为本文件固定 test-only provider；native producer 由独立 suites 覆盖。
+# Step 1: Verify lifetime behavior via JIT while retaining fine-grained cleanup assertions on typed-pointer IR.
+# Step 2: Pin the test-only provider for this file only; native producers are covered by separate suites.
 compile_source = partial(
     _compile_source,
     ir_backend_provider=create_test_ir_backend_provider(),

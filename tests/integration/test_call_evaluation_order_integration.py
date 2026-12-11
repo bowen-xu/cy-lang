@@ -1,4 +1,4 @@
-"""验证调用目标、显式实参、展开快照、动态 ``**dict`` 与默认值的求值顺序。"""
+"""Verify evaluation order of the call target, explicit arguments, unpacking snapshots, dynamic ``**dict``, and default values."""
 
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ def _run_lljit_and_native(
     expected: int,
     check_native: bool = False,
 ) -> None:
-    """在 LLJIT（O0/O2）与可选原生可执行文件（O0/O2）下验证调用求值顺序。"""
+    """Verify call evaluation order under LLJIT (O0/O2) and optional native executables (O0/O2)."""
 
     _, ir = compile_source(source)
     for opt_level in (0, 2):
@@ -80,7 +80,7 @@ def _run_lljit_and_native(
 
 
 class CallEvaluationOrderIntegrationTests(unittest.TestCase):
-    """系统覆盖调用目标、实参、* / ** 展开快照、默认值和动态关键字校验。"""
+    """Systematically cover call targets, arguments, * / ** unpacking snapshots, default values, and dynamic keyword validation."""
 
     def test_callee_evaluated_before_star_unpack(self) -> None:
         source = """

@@ -1,4 +1,4 @@
-"""覆盖泛型类型对象和运行期类型对象变量的适配身份。"""
+"""Cover adapted identities of generic type objects and runtime type-object variables."""
 
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ from typeflow.model import (
 
 
 class GenericTypeObjectIdentityTests(unittest.TestCase):
-    """具体泛型绑定高于同名变量，而普通类型对象变量仍按运行期值调用。"""
+    """Concrete generic bindings take precedence over same-named variables, while plain type-object variables are still called as runtime values."""
 
     def test_explicit_generic_binding_precedes_shadowed_variable(self) -> None:
         ref = hir.HirNameRef("T", resolved_def=hir.HirVarDecl("T"))
@@ -44,7 +44,7 @@ class GenericTypeObjectIdentityTests(unittest.TestCase):
         self.assertEqual(CyHIRAdapter().adapt_expr(call), Invoke(TypeLiteral("int64")))
 
     def test_bound_value_subscript_does_not_mutate_hir(self) -> None:
-        """值下标适配不改变原始 HIR。"""
+        """Value-subscript adaptation does not mutate the original HIR."""
         index = hir.HirLiteral(0)
         node = hir.HirGenericClassTypeObjectExpr(
             "values",
@@ -63,7 +63,7 @@ class GenericTypeObjectIdentityTests(unittest.TestCase):
         self.assertIsNone(index.scope)
 
     def test_nested_value_subscript_uses_bound_scope(self) -> None:
-        """嵌套值下标沿已绑定作用域还原。"""
+        """Nested value subscripts resolve along bound scopes."""
         scope = hir.HirScope(parent=None)
         scope.define("keys", hir.HirVarDecl("keys"))
         scope.define("index", hir.HirVarDecl("index"))
@@ -82,7 +82,7 @@ class GenericTypeObjectIdentityTests(unittest.TestCase):
         self.assertIsNone(node.subscript_fallback)
 
     def test_existing_subscript_fallback_takes_precedence(self) -> None:
-        """已推导的下标 fallback 保持优先。"""
+        """Inferred subscript fallbacks retain precedence."""
         fallback = hir.HirSubscript(hir.HirNameRef("other"), hir.HirLiteral(1))
         node = hir.HirGenericClassTypeObjectExpr(
             "values",
@@ -96,7 +96,7 @@ class GenericTypeObjectIdentityTests(unittest.TestCase):
         self.assertIs(node.subscript_fallback, fallback)
 
     def test_existing_call_fallback_takes_precedence(self) -> None:
-        """已解析的调用 fallback 保持优先。"""
+        """Resolved call fallbacks retain precedence."""
         node = hir.HirGenericClassTypeObjectExpr(
             "values",
             [hir.HirUnresolvedType("key")],
@@ -110,7 +110,7 @@ class GenericTypeObjectIdentityTests(unittest.TestCase):
         self.assertIsNone(node.subscript_fallback)
 
     def test_bound_generic_shaped_call_uses_indexed_value(self) -> None:
-        """推断前保留已绑定值的下标和零参调用歧义。"""
+        """Preserve subscript and zero-arg call ambiguity on bound values prior to inference."""
         index = hir.HirLiteral(0)
         node = hir.HirGenericClassConsExpr(
             "values",
@@ -130,7 +130,7 @@ class GenericTypeObjectIdentityTests(unittest.TestCase):
         self.assertIsNone(index.scope)
 
     def test_bound_index_call_preserves_ambiguity(self) -> None:
-        """表达式索引的已绑定值也按下标结果判定零参操作。"""
+        """Bound values indexed by expressions also determine zero-arg operations based on the subscript result."""
         values = hir.HirNameRef("values", resolved_def=hir.HirVarDecl("values"))
         call = hir.HirCall(hir.HirSubscript(values, hir.HirLiteral(0)), [])
         self.assertEqual(
@@ -139,7 +139,7 @@ class GenericTypeObjectIdentityTests(unittest.TestCase):
         )
 
     def test_nested_bound_index_call_preserves_ambiguity(self) -> None:
-        """嵌套下标沿绑定到值的泛型形状根保留零参歧义。"""
+        """Nested subscripts preserve zero-arg ambiguity along generic-shape roots bound to values."""
         root = hir.HirGenericClassTypeObjectExpr(
             "values",
             [cast(hir.HirType, cast(object, hir.HirLiteral(0)))],
@@ -155,7 +155,7 @@ class GenericTypeObjectIdentityTests(unittest.TestCase):
         )
 
     def test_nested_index_respects_resolved_fallback_and_type_object(self) -> None:
-        """泛型形状节点应以已解析 fallback 和类型身份为准。"""
+        """Generic-shape nodes should defer to resolved fallbacks and type identities."""
         adapter = CyHIRAdapter()
         values = hir.HirNameRef("values", resolved_def=hir.HirVarDecl("values"))
         root = hir.HirGenericClassTypeObjectExpr(
@@ -177,7 +177,7 @@ class GenericTypeObjectIdentityTests(unittest.TestCase):
         self.assertIsInstance(adapter.adapt_expr(call), Deref)
 
     def test_unconvertible_generic_index_does_not_enable_ambiguous_call(self) -> None:
-        """不能还原为值下标的类型参数不能被判为已绑定下标链。"""
+        """Type parameters that cannot resolve to value subscripts must not be treated as bound subscript chains."""
         root = hir.HirGenericClassTypeObjectExpr(
             "values",
             [hir.HirPrimitiveType(hir.PrimitiveKind.INT64)],
@@ -187,45 +187,45 @@ class GenericTypeObjectIdentityTests(unittest.TestCase):
         self.assertIsInstance(CyHIRAdapter().adapt_expr(call), Deref)
 
     def test_generic_type_object_root_is_not_a_value_index_chain(self) -> None:
-        """具体泛型类型对象优先于同名值绑定。"""
+        """Concrete generic type objects take precedence over same-named value bindings."""
         root = hir.HirNameRef("T", resolved_def=hir.HirVarDecl("T"))
         root.generic_type_object_type = hir.HirPrimitiveType(hir.PrimitiveKind.INT64)
         call = hir.HirCall(hir.HirSubscript(root, hir.HirLiteral(0)), [])
         self.assertIsInstance(CyHIRAdapter().adapt_expr(call), Deref)
 
     def test_unbound_complex_index_keeps_deref_context(self) -> None:
-        """未知临时索引不丢失已有解引用期望类型传播。"""
+        """Unknown temporary indices preserve existing expected-type propagation for dereferencing."""
         callee = hir.HirSubscript(hir.HirListLiteral([]), hir.HirLiteral(0))
         self.assertIsInstance(CyHIRAdapter().adapt_expr(hir.HirCall(callee, [])), Deref)
 
     def test_ambiguous_ref_deref_does_not_invoke_callable_effects(self) -> None:
-        """解引用 callable 引用不会执行被引用的函数。"""
+        """Dereferencing a callable reference does not invoke the referenced function."""
         value = AbstractValue.of_type(
             "ref[callable[[], int64]]", callable_ids=("missing-callable",)
         )
         env = TypeEnv().assign("p", value, initialized=True)
-        engine = TypeFlowEngine()  # pyright: ignore[reportGeneralTypeIssues]  # 引擎 mixin 的宿主协议尚未统一
+        engine = TypeFlowEngine()  # pyright: ignore[reportGeneralTypeIssues]  # Host protocol for engine mixins is not yet unified
         dereference = Deref(Name("p"))
         ambiguous = Invoke(Name("p"), allow_ref_deref=True)
         self.assertEqual(
-            engine._expr_may_raise_stop_iteration(dereference, env),  # pyright: ignore[reportPrivateUsage]  # 验证异常效果语义
-            engine._expr_may_raise_stop_iteration(ambiguous, env),  # pyright: ignore[reportPrivateUsage]  # 验证消歧后的等价语义
+            engine._expr_may_raise_stop_iteration(dereference, env),  # pyright: ignore[reportPrivateUsage]  # Verify exception effect semantics
+            engine._expr_may_raise_stop_iteration(ambiguous, env),  # pyright: ignore[reportPrivateUsage]  # Verify equivalent semantics after disambiguation
         )
         self.assertFalse(
-            engine._expr_may_raise_stop_iteration(ambiguous, env)  # pyright: ignore[reportPrivateUsage]  # 解引用不触发 callable
+            engine._expr_may_raise_stop_iteration(ambiguous, env)  # pyright: ignore[reportPrivateUsage]  # Dereferencing does not trigger the callable
         )
 
     def test_variant_of_refs_is_not_a_direct_ref(self) -> None:
-        """类型归一化不应将 variant 展平为可直接解引用的引用。"""
+        """Type normalization should not flatten a variant into a directly dereferenceable reference."""
         value = AbstractValue.of_type("variant[ref[int64], cref[int64]]")
         env = TypeEnv().assign("p", value, initialized=True)
-        engine = TypeFlowEngine()  # pyright: ignore[reportGeneralTypeIssues]  # 引擎 mixin 的宿主协议尚未统一
+        engine = TypeFlowEngine()  # pyright: ignore[reportGeneralTypeIssues]  # Host protocol for engine mixins is not yet unified
         ambiguous = Invoke(Name("p"), allow_ref_deref=True)
         with self.assertRaises(TypeFlowError):
             _ = engine.infer_expr(ambiguous, env)
 
     def test_existing_generic_call_fallback_takes_precedence(self) -> None:
-        """已解析的泛型形状 fallback 不被 bootstrap 重写。"""
+        """Resolved generic-shape fallbacks are not rewritten by bootstrap."""
         node = hir.HirGenericClassConsExpr(
             "values",
             [hir.HirUnresolvedType("key")],
@@ -239,7 +239,7 @@ class GenericTypeObjectIdentityTests(unittest.TestCase):
         self.assertIs(node.call_metadata.fallback, fallback)
 
     def test_resolved_type_object_takes_precedence(self) -> None:
-        """已解析的类型对象不应被当作值下标。"""
+        """Resolved type objects should not be treated as value subscripts."""
         declaration = hir.HirVarDecl("Alias")
         declaration.class_alias_target = hir.HirClass("Box")
         node = hir.HirGenericClassTypeObjectExpr(
@@ -250,7 +250,7 @@ class GenericTypeObjectIdentityTests(unittest.TestCase):
         self.assertIsNone(node.subscript_fallback)
 
     def test_unbound_or_class_name_is_not_a_value_subscript(self) -> None:
-        """真实 class 或未绑定名称不应被当作值下标。"""
+        """Real classes or unbound names should not be treated as value subscripts."""
         for target in (None, hir.HirClass("Box")):
             with self.subTest(target=target):
                 node = hir.HirGenericClassTypeObjectExpr(

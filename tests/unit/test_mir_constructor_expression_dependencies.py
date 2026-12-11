@@ -1,4 +1,4 @@
-"""MIR constructor-expression family 的模块边界门禁。"""
+"""Module boundary gate for the MIR constructor-expression family."""
 
 from __future__ import annotations
 
@@ -55,20 +55,20 @@ _LEGACY_MODULES: Final[tuple[str, ...]] = (
 
 
 def _module_path(module: str) -> Path:
-    """把模块名转换为仓库内 Python 文件路径。"""
+    """Convert a module name into a Python file path inside the repository."""
 
     return _ROOT.joinpath(*module.split(".")).with_suffix(".py")
 
 
 def _tree(module: str) -> ast.Module:
-    """解析目标模块的抽象语法树。"""
+    """Parse the abstract syntax tree of the target module."""
 
     path = _module_path(module)
     return ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
 
 
 def _exported_names(tree: ast.Module) -> tuple[str, ...]:
-    """读取模块静态声明的 ``__all__``。"""
+    """Read the statically declared ``__all__`` of a module."""
 
     for statement in tree.body:
         if not isinstance(statement, ast.AnnAssign):
@@ -83,10 +83,10 @@ def _exported_names(tree: ast.Module) -> tuple[str, ...]:
 
 
 class MirConstructorExpressionDependencyTests(unittest.TestCase):
-    """验证 constructor facade、职责模块与 host 保持单向依赖。"""
+    """Verify that the constructor facade, responsibility modules, and host maintain unidirectional dependencies."""
 
     def test_constructor_expression_family_has_no_import_scc(self) -> None:
-        """constructor family 的任一模块都不得属于非平凡 SCC。"""
+        """No module in the constructor family may belong to a non-trivial SCC."""
 
         result = audit_compiler_dependencies(_ROOT)
         family = {_FACADE, _CONTRACT, _HOST, *_FRAGMENTS}
@@ -96,7 +96,7 @@ class MirConstructorExpressionDependencyTests(unittest.TestCase):
         self.assertEqual([], offenders)
 
     def test_facade_composes_exactly_nine_public_responsibilities(self) -> None:
-        """facade 只组合九个公开 constructor-expression 职责。"""
+        """The facade composes only the nine public constructor-expression responsibilities."""
 
         imports = {
             (node.module, alias.name)
@@ -110,7 +110,7 @@ class MirConstructorExpressionDependencyTests(unittest.TestCase):
         self.assertEqual(expected, imports)
 
     def test_fragments_export_public_mixins_without_facade_back_edges(self) -> None:
-        """职责模块导出公开 mixin，且不得反向导入 facade 或私有名称。"""
+        """Responsibility modules export public mixins and must not reverse-import the facade or private names."""
 
         for module, class_name in zip(_FRAGMENTS, _PUBLIC_MIXINS, strict=True):
             with self.subTest(module=module):
@@ -132,7 +132,7 @@ class MirConstructorExpressionDependencyTests(unittest.TestCase):
                 self.assertEqual(set(), private_names)
 
     def test_runtime_host_cannot_shadow_lowerer_capabilities(self) -> None:
-        """运行时 host 保持为空，不得遮蔽完整 lowerer 的能力。"""
+        """The runtime host must stay empty and not shadow capabilities of the full lowerer."""
 
         runtime_capabilities = {
             name
@@ -152,7 +152,7 @@ class MirConstructorExpressionDependencyTests(unittest.TestCase):
         )
 
     def test_family_has_no_dynamic_probes_or_any(self) -> None:
-        """职责模块不得恢复动态字段探测或宽泛 ``Any``。"""
+        """Responsibility modules must not reintroduce dynamic field probing or broad ``Any``."""
 
         forbidden_names = {"Any", "getattr", "hasattr", "setattr"}
         for module in (_CONTRACT, _HOST, *_FRAGMENTS):
@@ -165,7 +165,7 @@ class MirConstructorExpressionDependencyTests(unittest.TestCase):
                 self.assertTrue(forbidden_names.isdisjoint(names))
 
     def test_family_has_no_python_standard_findings(self) -> None:
-        """constructor family 必须满足当前 Python 编码规范扫描。"""
+        """The constructor family must pass the current Python coding standard scan."""
 
         result = audit_python_coding_standard(_ROOT)
         family = {_FACADE, _CONTRACT, _HOST, *_FRAGMENTS}
@@ -177,7 +177,7 @@ class MirConstructorExpressionDependencyTests(unittest.TestCase):
         self.assertEqual({}, findings)
 
     def test_legacy_private_fragment_paths_are_removed(self) -> None:
-        """旧私有 constructor fragment 文件必须全部移除。"""
+        """Legacy private constructor fragment files must all be removed."""
 
         mir_root = _ROOT / "cyc" / "mir"
         remaining = tuple(

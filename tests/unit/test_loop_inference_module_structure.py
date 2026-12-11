@@ -1,4 +1,4 @@
-"""HIR loop inference 职责闭包的结构门禁。"""
+"""Structural gates for the HIR loop inference responsibility closure."""
 
 from __future__ import annotations
 
@@ -14,10 +14,10 @@ __all__ = ["LoopInferenceModuleStructureTests"]
 
 
 class LoopInferenceModuleStructureTests(unittest.TestCase):
-    """验证 for-loop inference 不再直接注入 composition root。"""
+    """Verify that for-loop inference is no longer injected directly into the composition root."""
 
     def test_type_inferrer_uses_loop_inference_collaborator(self) -> None:
-        """TypeInferrer 通过显式 analyzer 访问 loop inference。"""
+        """TypeInferrer accesses loop inference through an explicit analyzer."""
         self.assertNotIn(LoopInferenceMixin, TypeInferrer.__mro__)
         self.assertEqual("LoopInferenceAnalyzer", LoopInferenceAnalyzer.__name__)
 

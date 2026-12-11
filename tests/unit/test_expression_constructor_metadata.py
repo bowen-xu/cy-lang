@@ -1,4 +1,4 @@
-"""MIR constructor metadata 共识计算测试。"""
+"""Tests for MIR constructor metadata consensus computation."""
 
 import unittest
 

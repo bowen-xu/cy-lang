@@ -1,4 +1,4 @@
-"""HIR 语义推断共享 host 的结构门禁。"""
+"""Structural gates for shared HIR semantic inference hosts."""
 
 from __future__ import annotations
 
@@ -34,7 +34,7 @@ _FEATURE_HOSTS: Final[tuple[str, ...]] = (
 
 
 def _host_class(module_name: str) -> ast.ClassDef:
-    """读取 host stub 中唯一的公开契约类。"""
+    """Read the single public contract class from a host stub."""
 
     path = _PACKAGE_PATH / f"{module_name}.pyi"
     tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
@@ -42,7 +42,7 @@ def _host_class(module_name: str) -> ast.ClassDef:
 
 
 def _contract_method_names(host: ast.ClassDef) -> set[str]:
-    """返回非 property accessor 的静态 contract 方法名。"""
+    """Return static contract method names excluding property accessors."""
 
     names: set[str] = set()
     for statement in host.body:
@@ -61,10 +61,10 @@ def _contract_method_names(host: ast.ClassDef) -> set[str]:
 
 
 class SemanticInferenceHostStructureTests(unittest.TestCase):
-    """验证共享能力不会再次复制到 feature host。"""
+    """Verify that shared capabilities are not duplicated into feature hosts."""
 
     def test_runtime_hosts_share_one_empty_base(self) -> None:
-        """运行时 host 只表达共同边界，不提供或遮蔽推断方法。"""
+        """Runtime hosts express only the shared boundary without providing or shadowing inference methods."""
 
         feature_hosts = (
             CallExpressionInferenceMixinBase,
@@ -82,7 +82,7 @@ class SemanticInferenceHostStructureTests(unittest.TestCase):
                 self.assertEqual(set(), _SHARED_METHODS.intersection(host.__dict__))
 
     def test_static_feature_hosts_do_not_redeclare_shared_methods(self) -> None:
-        """共享方法只能由中性 semantic host 声明一次。"""
+        """Shared methods must be declared only once by the neutral semantic host."""
 
         shared_host = _host_class("semantic_inference_host")
         shared_methods = _contract_method_names(shared_host)

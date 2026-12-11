@@ -1,4 +1,4 @@
-"""缩进栈的匹配、错误分发及续行边界。"""
+"""Indentation stack matching, error dispatch, and line-continuation boundaries."""
 
 from collections.abc import Callable
 from typing import TypedDict, cast

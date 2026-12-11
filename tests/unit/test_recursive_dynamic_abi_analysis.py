@@ -1,4 +1,4 @@
-"""验证递归类型上的动态异常 ABI 分析。"""
+"""Verify dynamic exception ABI analysis on recursive types."""
 
 from __future__ import annotations
 
@@ -20,13 +20,13 @@ from cyc.mir.lower import MirLowerer
 
 
 class RecursiveDynamicAbiAnalysisTests(unittest.TestCase):
-    """循环引用应终止，且不能漏掉其他字段的动态 callable。"""
+    """Cyclic references should terminate without missing dynamic callables on other fields."""
 
     def test_recursive_class_reference_without_dynamic_storage_is_clean(self) -> None:
         lowerer = MirLowerer()
         node = HirClass(name="Node")
         node.field_types = {"next": HirRefType(inner=HirUnresolvedType(name="Node"))}
-        lowerer._classes = {"Node": node}  # pyright: ignore[reportPrivateUsage]  # 验证分析器的类型环境
+        lowerer._classes = {"Node": node}  # pyright: ignore[reportPrivateUsage]  # Verify analyzer type environment
         host = cast(FunctionLoweringHost, cast(object, lowerer))
         self.assertFalse(
             host._type_contains_explicit_dynamic_exception_abi(
@@ -43,7 +43,7 @@ class RecursiveDynamicAbiAnalysisTests(unittest.TestCase):
                 params=[], return_type=HirPrimitiveType(kind=PrimitiveKind.INT64)
             ),
         }
-        lowerer._classes = {"Node": node}  # pyright: ignore[reportPrivateUsage]  # 验证分析器的类型环境
+        lowerer._classes = {"Node": node}  # pyright: ignore[reportPrivateUsage]  # Verify analyzer type environment
         host = cast(FunctionLoweringHost, cast(object, lowerer))
         self.assertTrue(
             host._type_contains_explicit_dynamic_exception_abi(
@@ -62,7 +62,7 @@ class RecursiveDynamicAbiAnalysisTests(unittest.TestCase):
                 params=[], return_type=HirPrimitiveType(kind=PrimitiveKind.INT64)
             ),
         }
-        lowerer._classes = {"First": first, "Second": second}  # pyright: ignore[reportPrivateUsage]  # 验证互递归类型环境
+        lowerer._classes = {"First": first, "Second": second}  # pyright: ignore[reportPrivateUsage]  # Verify mutually recursive type environment
         host = cast(FunctionLoweringHost, cast(object, lowerer))
         self.assertTrue(
             host._type_contains_explicit_dynamic_exception_abi(
@@ -74,7 +74,7 @@ class RecursiveDynamicAbiAnalysisTests(unittest.TestCase):
         lowerer = MirLowerer()
         node = HirClass(name="Node")
         node.field_types = {"next": HirRefType(inner=HirUnresolvedType(name="Node"))}
-        lowerer._classes = {"Node": node}  # pyright: ignore[reportPrivateUsage]  # 验证递归字典 key
+        lowerer._classes = {"Node": node}  # pyright: ignore[reportPrivateUsage]  # Verify recursive dict keys
         host = cast(FunctionLoweringHost, cast(object, lowerer))
         dictionary = HirDictType(
             key=HirRefType(inner=HirUnresolvedType(name="Node")),

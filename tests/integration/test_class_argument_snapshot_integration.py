@@ -1,4 +1,4 @@
-"""验证按值 ``class`` 实参在求值点立即快照、异常回滚与所有权移交语义。"""
+"""Verify immediate snapshotting at the evaluation point, exception rollback, and ownership transfer semantics for by-value ``class`` arguments."""
 
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ def _run_lljit_and_native(
     expected_stderr: str | None = None,
     check_native: bool = True,
 ) -> None:
-    """在 LLJIT 与原生后端的 ``-O0``/``-O2`` 下验证返回码。"""
+    """Verify return codes under ``-O0``/``-O2`` for LLJIT and native backends."""
 
     with tempfile.TemporaryDirectory() as tmp_dir:
         tmp_path = Path(tmp_dir)
@@ -79,7 +79,7 @@ def _run_lljit_and_native(
 
 
 class ClassArgumentSnapshotIntegrationTests(unittest.TestCase):
-    """覆盖实参求值点按值 class 快照、回滚与跨调用形态的所有权移交。"""
+    """Cover by-value class snapshotting at argument evaluation points, rollback, and ownership transfer across call forms."""
 
     def test_pod_and_owned_field_class_snapshot_before_later_arg_mutation(self) -> None:
         source = """

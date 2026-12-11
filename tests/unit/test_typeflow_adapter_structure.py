@@ -1,4 +1,4 @@
-"""TypeFlow Cy HIR adapter 与 bridge 的职责边界结构测试。"""
+"""Structural tests for responsibility boundaries of the TypeFlow Cy HIR adapter and bridge."""
 
 from __future__ import annotations
 
@@ -37,7 +37,7 @@ def _imported_modules(path: Path) -> tuple[str, ...]:
 
 
 def test_cy_hir_adapter_uses_responsibility_named_bases() -> None:
-    """组合根应显式列出职责名，不得恢复机械编号分片。"""
+    """Composition root should explicitly list responsibility names and must not revert to numbered shards."""
 
     direct_bases = tuple(base.__name__ for base in CyHIRAdapter.__bases__)
 
@@ -46,7 +46,7 @@ def test_cy_hir_adapter_uses_responsibility_named_bases() -> None:
 
 
 def test_cy_hir_adapter_roles_do_not_import_facade() -> None:
-    """职责实现不得反向依赖 adapter facade。"""
+    """Responsibility implementations must not back-depend on the adapter facade."""
 
     role_modules = tuple(_ADAPTER_DIRECTORY.glob("cy_hir_*_adapter.py"))
 
@@ -60,7 +60,7 @@ def test_cy_hir_adapter_roles_do_not_import_facade() -> None:
 
 
 def test_cy_bridge_uses_responsibility_named_modules() -> None:
-    """Cy bridge 应只从职责模块装配，且职责模块不得反向依赖 facade。"""
+    """Cy bridge should assemble only from responsibility modules, and responsibility modules must not back-depend on the facade."""
 
     role_modules = (
         _TYPEFLOW_DIRECTORY / "cy_bridge_return_analysis.py",

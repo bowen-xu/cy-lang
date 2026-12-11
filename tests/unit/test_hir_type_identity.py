@@ -1,4 +1,4 @@
-"""HIR canonical type identity 测试。"""
+"""Tests for HIR canonical type identity."""
 
 from __future__ import annotations
 
@@ -45,7 +45,7 @@ BOOL = HirPrimitiveType(PrimitiveKind.BOOL)
 
 
 class HirTypeIdentityTests(unittest.TestCase):
-    """验证 semantic/storage 规则及跨进程稳定性。"""
+    """Verify semantic/storage rules and cross-process stability."""
 
     def test_semantic_identity_does_not_depend_on_repr(self) -> None:
         before = semantic_type_key(HirListType(I64))

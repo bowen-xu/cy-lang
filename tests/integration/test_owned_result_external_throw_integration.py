@@ -1,4 +1,4 @@
-"""跨模块动态对象析构失败时传播异常并清理外围作用域。"""
+"""Propagate exceptions and clean up enclosing scopes when cross-module dynamic object destruction fails."""
 
 from __future__ import annotations
 
@@ -56,7 +56,7 @@ def main() -> int64:
 
 
 class OwnedResultExternalThrowTests(unittest.TestCase):
-    """跨 object 析构异常按 Python unraisable 报告到 stderr、只执行一次并清理外围 owner。"""
+    """Cross-object destructor exceptions report Python unraisable to stderr, execute once, and clean up enclosing owners."""
 
     def test_external_destructor_exception(self) -> None:
         expected_stderr = "Exception ignored in: Dog.__del__\nValueError: drop\n"

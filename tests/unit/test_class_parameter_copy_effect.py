@@ -1,4 +1,4 @@
-"""验证 class 参数复制的异常摘要与缓存契约。"""
+"""Verify the exception summary and caching contract for class parameter copying."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from cyc.mir.lower import MirLowerer
 
 
 class ClassParameterCopyEffectTests(unittest.TestCase):
-    """未知复制目标必须保守传播并稳定缓存。"""
+    """Unknown copy targets must propagate conservatively and be cached stably."""
 
     def test_unknown_hook_call_preserves_unknown_effect_and_cache(self) -> None:
         hook = HirFunction(
@@ -22,7 +22,7 @@ class ClassParameterCopyEffectTests(unittest.TestCase):
         function = HirFunction("consume", params=[param])
         host = cast(ExceptionAnalysisHost, cast(object, MirLowerer()))
 
-        # 测试稳定的内部异常分析契约。
+        # Test the stable internal exception analysis contract.
         summarize = host._function_exception_effect_summary
         effect = summarize(function)
 

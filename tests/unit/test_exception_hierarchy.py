@@ -1,4 +1,4 @@
-"""共享异常类层级匹配算法测试。"""
+"""Tests for the shared exception class hierarchy matching algorithm."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from cyc.exceptions import exception_class_matches
 
 @dataclass(frozen=True)
 class _ClassNode:
-    """测试使用的最小名义类节点。"""
+    """Minimal nominal class node used for testing."""
 
     bases: tuple[str, ...] = ()
 
@@ -20,7 +20,7 @@ def _direct_base_names(class_node: _ClassNode) -> tuple[str, ...]:
 
 
 class ExceptionClassHierarchyTests(unittest.TestCase):
-    """验证 HIR 与 MIR 共用的用户异常继承语义。"""
+    """Verify user exception inheritance semantics shared between HIR and MIR."""
 
     def test_transitive_user_exception_matches_builtin_base(self) -> None:
         classes = {

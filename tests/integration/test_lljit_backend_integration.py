@@ -704,7 +704,7 @@ def main() -> int64:
                 opt_level=2,
             )
 
-        # 活动异常传播期间析构抛异常按 Python unraisable 报告到 stderr，外围继续捕获原 ValueError。
+        # Destructor exceptions during active exception propagation report unraisable to stderr while outer try catches ValueError.
         self.assertEqual(result.returncode, 9, result.stderr)
         self.assertEqual(
             result.stderr,
