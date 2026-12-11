@@ -60,7 +60,7 @@ __all__: list[str] = [
     "run_fibonacci_guards",
 ]
 
-TIME_RE = re.compile(r"执行时间\s+([0-9.]+)\s*秒")
+TIME_RE = re.compile(r"(?:执行时间|execution time:)\s+([0-9.]+)\s*(?:秒|seconds)")
 FUNCTION_HEADER_RE = re.compile(r"^define\b.*@\"?([A-Za-z_][A-Za-z0-9_]*)\"?\(", re.MULTILINE)
 DIRECT_FIBONACCI_CALL_RE = re.compile(r"\b(?:bl|callq?|jmpq?)\s+_?fibonacci\b")
 INDIRECT_CALL_RE = re.compile(r"\b(?:blr|br\s+x[0-9]+|callq?\s+\*|jmpq?\s+\*)")

@@ -2,7 +2,7 @@ from time import time
 
 def fibonacci(n: int64) -> int64:
     if n < 0:
-        raise ValueError("n 必须是非负整数")
+        raise ValueError("n must be a non-negative integer")
     if n == 0:
         return 0
     if n == 1:
@@ -14,5 +14,5 @@ def main() -> int64:
     res = fibonacci(40)
     t2 = time()
     print(res)
-    print("执行时间", t2 - t1, "秒")
+    print("execution time:", t2 - t1, "seconds")
     return 0
