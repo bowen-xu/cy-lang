@@ -240,10 +240,16 @@ class VariableLoweringMixin(FunctionLoweringHost):
                 force_legacy_callable_storage=force_legacy_callable_storage,
                 struct_hint=struct_hint,
             )
-        elif struct_hint and not self._is_ref_like_type(decl_type):
-            self._register_initialized_class_cleanup(
-                decl.name, struct_hint, initialized=False
-            )
+        else:
+            self._register_owned_container(decl.name, decl_type, initialized=False)
+            self._register_owned_array(decl.name, decl_type, initialized=False)
+            self._register_owned_variant(decl.name, decl_type, initialized=False)
+            self._register_owned_tuple(decl.name, decl_type, initialized=False)
+            self._register_owned_callable(decl.name, decl_type, initialized=False)
+            if struct_hint and not self._is_ref_like_type(decl_type):
+                self._register_initialized_class_cleanup(
+                    decl.name, struct_hint, initialized=False
+                )
 
     @override
     def _lower_var_initializer(

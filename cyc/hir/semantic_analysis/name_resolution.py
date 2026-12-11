@@ -67,7 +67,6 @@ class NameResolver(
         self._current_scope_value = HirScope(parent=None)
         self._module_scope = self._current_scope_value
         self._protocols_value = {}
-        self._exception_region_functions: list[HirFunction | None] = []
         self._diagnostic_sink = diagnostic_sink
         self._module_source_path = None
 

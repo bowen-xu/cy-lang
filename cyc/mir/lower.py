@@ -1959,12 +1959,10 @@ class MirLowerer(  # pyright: ignore[reportIncompatibleMethodOverride]  # static
 
         return self._control_flow_orchestrator.ensure_i1(value)
 
-    def _lower_if_body(
-        self, body: list[HirStatement], *, isolated: bool = False
-    ) -> None:
+    def _lower_if_body(self, body: list[HirStatement]) -> None:
         """Lower an if body via the control-flow collaborator."""
 
-        self._control_flow_orchestrator.lower_if_body(body, isolated=isolated)
+        self._control_flow_orchestrator.lower_if_body(body)
 
     def _push_if_condition_narrowings(
         self,

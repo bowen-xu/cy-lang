@@ -19,6 +19,7 @@ from cyc.hir.nodes import (
     HirExprStmt,
     HirFor,
     HirFunction,
+    HirFuncType,
     HirIf,
     HirIsinstance,
     HirListLiteral,
@@ -173,12 +174,13 @@ def _expr_has_dynamic_short_circuit_temp(expr: HirExpression | None) -> bool:
 def _var_decl_may_own_cleanup_resource(decl: HirVarDecl) -> bool:
     """Determine whether a branch-declared variable type may own resources requiring cleanup."""
 
-    if (
-        decl.function_alias_target is not None
-        or decl.class_alias_target is not None
-        or decl.type_alias_target is not None
-    ):
+    if decl.class_alias_target is not None or decl.type_alias_target is not None:
         return False
+    if decl.function_alias_target is not None:
+        target = decl.function_alias_target
+        if isinstance(target, HirFunction) and target.captured_vars:
+            return True
+        return isinstance(decl.type_annotation, HirFuncType)
     typ = decl.resolved_type or decl.type_annotation
     while isinstance(typ, HirConstType):
         typ = typ.inner
@@ -262,6 +264,11 @@ def _stmts_need_dynamic_cleanup(stmts: Iterable[HirStatement] | None) -> bool:
             # Evaluate nested functions independently without propagating inner requirements to outer scopes.
             continue
         if isinstance(stmt, HirVarDecl):
+            if (
+                stmt.initializer is None
+                and _var_decl_may_own_cleanup_resource(stmt)
+            ):
+                return True
             if _expr_has_dynamic_short_circuit_temp(stmt.initializer):
                 return True
         elif isinstance(stmt, HirAssign):
@@ -291,10 +298,8 @@ def _stmts_need_dynamic_cleanup(stmts: Iterable[HirStatement] | None) -> bool:
                 branch_bodies.append(body)
             if stmt.else_body:
                 branch_bodies.append(stmt.else_body)
-            for idx, body in enumerate(branch_bodies):
-                if idx not in stmt.isolated_exit_branches and _stmts_contain_value_var_decl(
-                    body
-                ):
+            for body in branch_bodies:
+                if _stmts_contain_value_var_decl(body):
                     return True
                 if _stmts_need_dynamic_cleanup(body):
                     return True

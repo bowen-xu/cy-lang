@@ -16,7 +16,7 @@ from tests.integration.ref_model_helpers import compile_source
 
 
 class ReturnBranchBindingTests(unittest.TestCase):
-    """Create independent bindings only for declarations that cannot reach successors."""
+    """Enforce unified function scope across early-exit branches and subsequent paths."""
 
     def _assert_execution(
         self,
@@ -60,7 +60,85 @@ class ReturnBranchBindingTests(unittest.TestCase):
             self.assertEqual(run.stderr, expected_stderr)
             self.assertEqual(run.returncode, expected, run.stderr)
 
-    def test_return_paths_use_independent_types_and_cleanup(self) -> None:
+    def test_early_return_branch_rejects_same_name_different_type(self) -> None:
+        cases = [
+            (
+                "class_return",
+                """
+                class A:
+                    def __init__(self):
+                        pass
+                class B:
+                    def __init__(self):
+                        pass
+                def choose(flag: bool) -> int64:
+                    if flag:
+                        value = A()
+                        return 1
+                    value = B()
+                    return 2
+                def main() -> int64:
+                    return choose(True)
+                """,
+                "Cannot assign B to A",
+            ),
+            (
+                "raise_branch",
+                """
+                def choose(flag: bool) -> int64:
+                    if flag:
+                        value = 1
+                        raise ValueError("boom")
+                    value = "abc"
+                    return len(value)
+                def main() -> int64:
+                    return choose(False)
+                """,
+                "Cannot assign str to int64",
+            ),
+            (
+                "elif_return",
+                """
+                def choose(n: int64) -> int64:
+                    if n == 0:
+                        value = 1
+                        return value
+                    elif n == 1:
+                        value = 2.0
+                        if value == 2.0:
+                            return 2
+                        return 0
+                    value = "abc"
+                    return len(value)
+                def main() -> int64:
+                    return choose(0)
+                """,
+                "Cannot assign float64 to int64",
+            ),
+            (
+                "lambda_return",
+                """
+                def create(flag: bool) -> callable[[int64], int64]:
+                    if flag:
+                        value = 7
+                        f: callable[[int64], int64] = lambda (x: int64): x + value
+                        return f
+                    value = 2.0
+                    f: callable[[int64], int64] = lambda (x: int64): x + 2
+                    return f
+                def main() -> int64:
+                    a = create(True)
+                    return a(1)
+                """,
+                "Cannot assign float64 to int64",
+            ),
+        ]
+        for label, source, expected_error in cases:
+            with self.subTest(case=label):
+                with self.assertRaisesRegex(ModuleLoadError, expected_error):
+                    _ = compile_source(source)
+
+    def test_return_paths_with_distinct_names_clean_active_branch_only(self) -> None:
         source = """
             destroyed: int64 = 0
             class A:
@@ -77,6 +155,35 @@ class ReturnBranchBindingTests(unittest.TestCase):
                     destroyed = destroyed * 10 + 2
             def choose(flag: bool) -> int64:
                 if flag:
+                    a_val = A()
+                    return 1
+                b_val = B()
+                return 2
+            def main() -> int64:
+                first = choose(True)
+                second = choose(False)
+                return destroyed * 2 + first + second
+        """
+        self._assert_execution(source, "return_binding_cleanup", 27, native=True)
+
+    def test_return_paths_with_explicit_variant_clean_active_branch(self) -> None:
+        source = """
+            destroyed: int64 = 0
+            class A:
+                def __init__(self):
+                    pass
+                def __del__(self):
+                    global destroyed
+                    destroyed = destroyed * 10 + 1
+            class B:
+                def __init__(self):
+                    pass
+                def __del__(self):
+                    global destroyed
+                    destroyed = destroyed * 10 + 2
+            def choose(flag: bool) -> int64:
+                value: A | B
+                if flag:
                     value = A()
                     return 1
                 value = B()
@@ -86,7 +193,7 @@ class ReturnBranchBindingTests(unittest.TestCase):
                 second = choose(False)
                 return destroyed * 2 + first + second
         """
-        self._assert_execution(source, "return_binding_cleanup", 27, native=True)
+        self._assert_execution(source, "return_binding_variant_cleanup", 27, native=True)
 
     def test_destructor_unwind_cleans_the_active_branch(self) -> None:
         source = """
@@ -107,9 +214,9 @@ class ReturnBranchBindingTests(unittest.TestCase):
                     raise ValueError("expected")
             def choose(flag: bool) -> int64:
                 if flag:
-                    value = A()
+                    a_val = A()
                     return 1
-                value = B()
+                b_val = B()
                 return 2
             def main() -> int64:
                 try:
@@ -130,7 +237,7 @@ class ReturnBranchBindingTests(unittest.TestCase):
             ),
         )
 
-    def test_nested_and_elif_return_paths(self) -> None:
+    def test_nested_and_elif_return_paths_share_same_typed_binding(self) -> None:
         self._assert_execution(
             """
             def choose(n: int64) -> int64:
@@ -138,16 +245,16 @@ class ReturnBranchBindingTests(unittest.TestCase):
                     value = 1
                     return value
                 elif n == 1:
-                    value = 2.0
-                    if value == 2.0:
-                        return 2
+                    value = 2
+                    if value == 2:
+                        return value
                     return 0
-                value = "abc"
-                return len(value)
+                value = 3
+                return value
             def main() -> int64:
                 return choose(0) * 100 + choose(1) * 10 + choose(2)
         """,
-            "return_binding_elif",
+            "return_binding_elif_same_type",
             123,
         )
 
@@ -203,7 +310,7 @@ class ReturnBranchBindingTests(unittest.TestCase):
             46,
         )
 
-    def test_returned_lambda_captures_the_active_binding(self) -> None:
+    def test_returned_lambda_captures_active_same_typed_binding(self) -> None:
         self._assert_execution(
             """
             def create(flag: bool) -> callable[[int64], int64]:
@@ -211,8 +318,8 @@ class ReturnBranchBindingTests(unittest.TestCase):
                     value = 7
                     f: callable[[int64], int64] = lambda (x: int64): x + value
                     return f
-                value = 2.0
-                f: callable[[int64], int64] = lambda (x: int64): x + 2
+                value = 2
+                f: callable[[int64], int64] = lambda (x: int64): x + value
                 return f
             def main() -> int64:
                 a = create(True)

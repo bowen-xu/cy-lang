@@ -226,10 +226,6 @@ class HirIf(HirStatement):
         default_factory=list
     )
     else_body: list[HirStatement] | None = None
-    # Branch indices follow then, each elif, and else; used by MIR after resolution to restore name bindings.
-    isolated_exit_branches: set[int] = field(
-        default_factory=set, init=False, repr=False, compare=False
-    )
     is_elif_clause: bool = field(
         default=False,
         init=False,

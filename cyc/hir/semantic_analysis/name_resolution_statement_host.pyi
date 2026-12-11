@@ -40,7 +40,6 @@ class StatementNameResolutionMixinBase:
     @_current_scope.setter
     def _current_scope(self, value: HirScope) -> None: ...
     _module_scope: HirScope
-    _exception_region_functions: list[HirFunction | None]
     _diagnostic_sink: DiagnosticSink | None
 
     def _block_has_break_to_current_loop(self, body: list[HirStatement]) -> bool: ...
