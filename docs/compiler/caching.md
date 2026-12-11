@@ -1,173 +1,170 @@
-# 缓存与增量编译设计
+# Caching and Incremental Compilation Design
 
-> **实现状态：尚未实现。** 当前 `compile_file()` / `load_semantic_hir()` 只有单次编译过程内的
-> `compiled` 字典缓存；dependency object artifact cache 也不等价于本文设计的持久化模块、模板和依赖图缓存。
-> 实现入口与完成证据统一记录在
-> the persistent incremental cache roadmap (not yet implemented)。
+> **Implementation status: Not yet implemented.** Currently, `compile_file()` / `load_semantic_hir()` only maintains an in-memory `compiled` dictionary cache scoped to a single compilation run; the dependency object artifact cache is also not equivalent to the persistent module, template, and dependency-graph cache designed in this document. Entry points and completion evidence are tracked in the persistent incremental cache roadmap (not yet implemented).
 
-## 1. 缓存层级
+## 1. Cache Hierarchy
 
 ```
-┌─────────────────────────────────────────────┐
-│              缓存层次结构                      │
-│                                             │
-│  ┌─────────────────────────────────────┐    │
-│  │  Module Cache (模块级)               │    │
-│  │  key: (source_hash, dep_hashes...)  │    │
-│  │  value: 编译后的 HirModule + MirModule│   │
-│  └─────────────────────────────────────┘    │
-│                    │                        │
-│  ┌─────────────────────────────────────┐    │
-│  │  Template Cache (模板实例级)         │    │
-│  │  key: (generic_id, concrete_types)  │    │
-│  │  value: 单态化后的 HirFunction       │    │
-│  └─────────────────────────────────────┘    │
-│                    │                        │
-│  ┌─────────────────────────────────────┐    │
-│  │  Object Cache (目标文件级)            │    │
-│  │  key: module_hash                   │    │
-│  │  value: .o 文件路径                  │    │
-│  └─────────────────────────────────────┘    │
-└─────────────────────────────────────────────┘
+┌─────────────────────────────────────────────────┐
+│                Cache Hierarchy                  │
+│                                                 │
+│  ┌───────────────────────────────────────────┐  │
+│  │  Module Cache (module-level)              │  │
+│  │  key: (source_hash, dep_hashes...)        │  │
+│  │  value: compiled HirModule + MirModule    │  │
+│  └───────────────────────────────────────────┘  │
+│                        │                        │
+│  ┌───────────────────────────────────────────┐  │
+│  │  Template Cache (template-instance-level) │  │
+│  │  key: (generic_id, concrete_types)        │  │
+│  │  value: monomorphized HirFunction         │  │
+│  └───────────────────────────────────────────┘  │
+│                        │                        │
+│  ┌───────────────────────────────────────────┐  │
+│  │  Object Cache (object-file-level)         │  │
+│  │  key: module_hash                         │  │
+│  │  value: .o file path                      │  │
+│  └───────────────────────────────────────────┘  │
+└─────────────────────────────────────────────────┘
 ```
 
 ---
 
-## 2. 模块缓存
+## 2. Module Cache
 
-### 2.1 缓存键
+### 2.1 Cache Key
 
 ```python
 @dataclass
 class ModuleCacheKey:
     source_hash: str          # SHA256 of source file content
-    cyc_version: str          # 编译器版本
+    cyc_version: str          # Compiler version
     dep_hashes: frozenset[tuple[str, str]]  # (dep_name, dep_hash)
-    compile_flags: tuple      # 编译选项
+    compile_flags: tuple      # Compilation flags
 ```
 
-### 2.2 缓存值
+### 2.2 Cache Value
 
 ```python
 @dataclass
 class ModuleCacheValue:
-    hir_module: HirModule       # 语义分析后的 HIR
-    mir_module: MirModule | None # lowering 后的 MIR
-    exported_symbols: dict[str, HirNode]  # public 符号
-    dependencies: list[str]     # 直接依赖模块名
+    hir_module: HirModule       # Semantically analyzed HIR
+    mir_module: MirModule | None # Lowered MIR
+    exported_symbols: dict[str, HirNode]  # Public symbols
+    dependencies: list[str]     # Direct dependency module names
 ```
 
-### 2.3 缓存存储
+### 2.3 Cache Storage
 
-- 本地文件系统：`~/.cache/cyc/modules/<hash>.pickle`
-- 或 SQLite 数据库（更高效）
-- 内存热缓存：最近使用的 N 个模块保持在内存中
+- Local filesystem: `~/.cache/cyc/modules/<hash>.pickle`
+- Or an SQLite database (for higher efficiency)
+- In-memory hot cache: keeps the N most recently used modules in memory
 
-### 2.4 失效条件
+### 2.4 Invalidation Conditions
 
-下列任一条件触发模块重编译：
-1. 源文件内容变化（`source_hash` 变化）
-2. 任一直接依赖的 `dep_hash` 变化
-3. 编译器版本变化
-4. 编译选项变化
+Any of the following triggers module recompilation:
+1. Source file content changes (`source_hash` changes)
+2. Any direct dependency's `dep_hash` changes
+3. Compiler version changes
+4. Compilation flags change
 
 ---
 
-## 3. 模板实例缓存
+## 3. Template Instance Cache
 
-### 3.1 缓存键
+### 3.1 Cache Key
 
 ```python
 @dataclass
 class TemplateCacheKey:
-    generic_id: str             # 泛型函数/类的唯一标识 (module::name)
-    concrete_types: tuple[HirType, ...]  # 具体类型参数
+    generic_id: str             # Unique identifier of generic function/class (module::name)
+    concrete_types: tuple[HirType, ...]  # Concrete type arguments
 ```
 
-### 3.2 缓存值
+### 3.2 Cache Value
 
 ```python
 @dataclass
 class TemplateCacheValue:
-    instantiated: HirFunction | HirClass  # 单态化后的实体
-    mir: MirFunction | None               # lowering 后的 MIR
+    instantiated: HirFunction | HirClass  # Monomorphized entity
+    mir: MirFunction | None               # Lowered MIR
 ```
 
-### 3.3 生命周期
+### 3.3 Lifecycle
 
-模板实例缓存与模块缓存绑定：
-- 模块重编译时，该模块所有模板实例缓存失效
-- 跨模块的模板实例化（如 `add(1, 2)` 在多个模块使用）共享缓存
+The template instance cache is tied to the module cache:
+- When a module is recompiled, all template instance cache entries belonging to that module are invalidated.
+- Cross-module template instantiations (e.g., `add(1, 2)` used across multiple modules) share cached entries.
 
 ---
 
-## 4. 依赖图
+## 4. Dependency Graph
 
-### 4.1 图结构
+### 4.1 Graph Structure
 
 ```python
 class DependencyGraph:
     # node → set of direct dependencies
     edges: dict[str, set[str]]
-    
+
     # node → current hash
     versions: dict[str, str]
-    
+
     # node → compilation status
     status: dict[str, Status]  # UNCOMPILED, COMPILED, DIRTY
 ```
 
-### 4.2 脏传播
+### 4.2 Dirty Propagation
 
-当模块 A 的源文件变化：
-1. A 标记为 DIRTY
-2. 遍历 `edges` 中所有依赖 A 的模块，递归标记为 DIRTY
-3. 下次编译时，仅重编译 DIRTY 模块及其下游
+When module A's source file changes:
+1. Mark A as `DIRTY`.
+2. Traverse all modules in `edges` that depend on A and recursively mark them as `DIRTY`.
+3. On the next compilation, recompile only `DIRTY` modules and their downstream dependents.
 
-### 4.3 导入时处理
+### 4.3 Import Handling
 
 ```
-遇到 import B:
-  1. 查依赖图：B 是否已编译且 CLEAN？
-     ├─ 是 → 使用缓存
-     └─ 否 → 递归编译 B
-  2. 将 A → B 加入依赖图
-  3. 记录 B 的 hash 到 A 的缓存键
+On encountering `import B`:
+  1. Query dependency graph: is B already compiled and CLEAN?
+     ├─ Yes → use cache
+     └─ No  → recursively compile B
+  2. Add edge A → B to the dependency graph
+  3. Record B's hash in A's cache key
 ```
 
 ---
 
-## 5. 增量编译流程
+## 5. Incremental Compilation Flow
 
 ```
 cyc compile main.cy
   │
-  ├─[1] 解析 import 图：从 main.cy 出发，递归发现所有依赖
+  ├─[1] Resolve import graph: recursively discover all dependencies starting from main.cy
   │
-  ├─[2] 对每个模块：
-  │     ├─ 计算 source_hash
-  │     ├─ 查模块缓存
-  │     │   ├─ HIT & CLEAN → 跳过，使用缓存
+  ├─[2] For each module:
+  │     ├─ Compute source_hash
+  │     ├─ Query module cache
+  │     │   ├─ HIT & CLEAN → skip, reuse cache
   │     │   └─ MISS or DIRTY → [3]
-  │     └─ 更新依赖图
+  │     └─ Update dependency graph
   │
-  ├─[3] 重编译 DIRTY 模块：
+  ├─[3] Recompile DIRTY modules:
   │     ├─ Lex/Parse → CST
   │     ├─ HIR Build
-  │     ├─ Semantic Analysis (各 pass)
-  │     │   └─ 遇到模板调用 → 查/写模板实例缓存
+  │     ├─ Semantic Analysis (passes)
+  │     │   └─ On template call → query/write template instance cache
   │     ├─ MIR Lowering
-  │     ├─ 写模块缓存
+  │     ├─ Write module cache
   │     └─ LLVM Codegen → .o
   │
-  ├─[4] 链接所有 .o + 运行时库 → 可执行文件
+  ├─[4] Link all .o files + runtime library → executable
   │
-  └─ 完成
+  └─ Done
 ```
 
 ---
 
-## 6. 缓存管理器接口
+## 6. Cache Manager Interface
 
 ```python
 class CacheManager:
@@ -182,17 +179,17 @@ class CacheManager:
 
 ---
 
-## 7. 磁盘布局
+## 7. On-Disk Layout
 
 ```
 ~/.cache/cyc/
   modules/
-    <hash_1>.pickle      # 编译后的 HirModule
+    <hash_1>.pickle      # Compiled HirModule
     <hash_2>.pickle
   templates/
-    <key_hash_1>.pickle  # 单态化实体
+    <key_hash_1>.pickle  # Monomorphized entities
   objects/
-    <module>.o           # LLVM 编译产物
-  depgraph.pickle        # 依赖图持久化
-  manifest.db            # SQLite: hash → metadata 映射
+    <module>.o           # LLVM compiled object files
+  depgraph.pickle        # Persisted dependency graph
+  manifest.db            # SQLite: hash → metadata mapping
 ```

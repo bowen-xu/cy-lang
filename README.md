@@ -148,11 +148,10 @@ cy-lang/
   - [Compiler Architecture](docs/compiler/architecture.md)
   - [Compiler Pipeline](docs/compiler/pipeline.md)
   - [HIR](docs/compiler/hir.md) · [MIR](docs/compiler/mir.md) · [Module Loading](docs/compiler/load-semantic-hir.md) · [Interface ABI](docs/compiler/interface-abi.md) · [Caching](docs/compiler/caching.md)
-- **Runtime, Tooling & Contributing**
+- **Runtime & Tooling**
   - [Native Support Library](docs/runtime/support-library.md)
   - [LSP / DAP / VS Code Architecture](docs/tooling/lsp-dap-vscode-architecture.md)
   - [Grammar Maintenance](cyc/grammar/definition/README.md)
-  - [Python Coding Standard](docs/contributing/python-coding-standard.md) · [C++ Coding Standard](docs/contributing/cpp-coding-standard.md)
 
 ## Running Tests
 

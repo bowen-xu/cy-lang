@@ -1,26 +1,26 @@
-# 高层 IR (HIR) 规范
+# High-Level IR (HIR) Specification
 
-## 1. 设计目标
+## 1. Design Goals
 
-HIR 是 CST 与 MIR 之间的中间表示，核心特性：
+HIR is the intermediate representation between the CST and MIR. Its core properties are:
 
-- **Python 类层次**：每个语法结构对应一个 `HirNode` 子类
-- **In-place 演变**：节点从「未解析」状态逐步填充为「已解析」状态
-- **树形结构**：父子关系、作用域链均可通过节点引用遍历
-- **可序列化**：支持 pickle/JSON 序列化，用于缓存
+- **Python class hierarchy**: each syntactic construct corresponds to a `HirNode` subclass.
+- **In-place evolution**: nodes transition incrementally from an unresolved state to a resolved state.
+- **Tree structure**: parent-child relationships and scope chains are traversable via node references.
+- **Serializable**: supports pickle/JSON serialization for caching.
 
 ---
 
-## 2. 节点层次
+## 2. Node Hierarchy
 
 ```
-HirNode (抽象基类)
-  ├── HirModule              # 模块
-  ├── HirStatement           # 语句基类
-  │     ├── HirVarDecl       # 变量声明/定义
-  │     ├── HirAssign        # 赋值语句
+HirNode (abstract base class)
+  ├── HirModule              # Module
+  ├── HirStatement           # Statement base class
+  │     ├── HirVarDecl       # Variable declaration/definition
+  │     ├── HirAssign        # Assignment statement
   │     ├── HirReturn        # return
-  │     ├── HirExprStmt      # 表达式语句
+  │     ├── HirExprStmt      # Expression statement
   │     ├── HirIf            # if/elif/else
   │     ├── HirWhile         # while
   │     ├── HirFor           # for
@@ -30,15 +30,15 @@ HirNode (抽象基类)
   │     ├── HirPass          # pass
   │     ├── HirBreak         # break
   │     └── HirContinue      # continue
-  ├── HirExpression          # 表达式基类
-  │     ├── HirLiteral       # 字面量
-  │     ├── HirNameRef       # 名字引用
-  │     ├── HirBinOp         # 二元运算
-  │     ├── HirUnaryOp       # 一元运算
-  │     ├── HirCall          # 函数调用
+  ├── HirExpression          # Expression base class
+  │     ├── HirLiteral       # Literal
+  │     ├── HirNameRef       # Name reference
+  │     ├── HirBinOp         # Binary operation
+  │     ├── HirUnaryOp       # Unary operation
+  │     ├── HirCall          # Function call
   │     ├── HirSubscript     # a[index]
   │     ├── HirSlice         # a:b:c
-  │     ├── HirAttr          # a.b 属性访问
+  │     ├── HirAttr          # a.b attribute access
   │     ├── HirTernary       # x if cond else y
   │     ├── HirLambda        # lambda
   │     ├── HirListLiteral   # [ ... ]
@@ -49,14 +49,14 @@ HirNode (抽象基类)
   │     ├── HirCrefExpr      # cref(x)
   │     ├── HirNewExpr       # new Type()
   │     └── HirMoveExpr      # (reserved)
-  ├── HirFunction            # 函数定义
-  ├── HirClass               # 类定义
-  ├── HirType                # 类型表达 (基类)
+  ├── HirFunction            # Function definition
+  ├── HirClass               # Class definition
+  ├── HirType                # Type expression (base class)
   │     ├── HirPrimitiveType # int64, float64, ...
   │     ├── HirRefType       # ref[T]
   │     ├── HirCrefType      # cref[T]
   │     ├── HirVariantType   # variant[A, B]
-  │     ├── HirUnionType     # A | B (约束上下文)
+  │     ├── HirUnionType     # A | B (constraint context)
   │     ├── HirListType      # list[T]
   │     ├── HirDictType      # dict[K, V]
   │     ├── HirSetType       # set[T]
@@ -64,25 +64,25 @@ HirNode (抽象基类)
   │     ├── HirArrayType     # array[T, N]
   │     ├── HirConstType     # const[T]
   │     ├── HirFuncType      # function type
-  │     ├── HirGenericParam  # T (泛型参数)
-  │     └── HirUnresolvedType# 未解析类型 (名字)
-  └── HirScope               # 作用域 (非 AST 节点, 语义分析用)
+  │     ├── HirGenericParam  # T (generic parameter)
+  │     └── HirUnresolvedType# Unresolved type (by name)
+  └── HirScope               # Scope (non-AST node, used during semantic analysis)
 ```
 
 ---
 
-## 3. 关键节点定义
+## 3. Core Node Definitions
 
 ### 3.1 HirModule
 
 ```python
 @dataclass
 class HirModule(HirNode):
-    name: str                              # 模块名
-    source_file: str                       # 源文件路径
-    imports: list[HirImport]               # import 语句
-    declarations: list[HirNode]            # 顶层声明（函数/类/变量/常量）
-    scope: HirScope | None = None          # 模块作用域（解析后填充）
+    name: str                              # Module name
+    source_file: str                       # Source file path
+    imports: list[HirImport]               # import statements
+    declarations: list[HirNode]            # Top-level declarations (functions/classes/vars/consts)
+    scope: HirScope | None = None          # Module scope (populated after resolution)
 ```
 
 ### 3.2 HirFunction
@@ -93,12 +93,12 @@ class HirFunction(HirNode):
     name: str
     generic_params: list[HirGenericParam]  # [T, U: Comparable, ...]
     params: list[HirVarDecl]
-    return_type: HirType | None            # None = 省略 → 返回 NoneType
+    return_type: HirType | None            # None = omitted -> returns NoneType
     body: list[HirStatement]
     scope: HirScope | None = None
-    # 以下为语义分析阶段填充
-    is_template: bool = True               # 是否仍为模板（未单态化）
-    captured_vars: list[HirVarDecl] = field(default_factory=list)  # 闭包捕获
+    # Populated during semantic analysis
+    is_template: bool = True               # Whether still a template (not yet monomorphized)
+    captured_vars: list[HirVarDecl] = field(default_factory=list)  # Closure captures
 ```
 
 ### 3.3 HirVarDecl
@@ -107,14 +107,14 @@ class HirFunction(HirNode):
 @dataclass
 class HirVarDecl(HirNode):
     name: str
-    type_annotation: HirType | None        # 类型约束
-    initializer: HirExpression | None      # 初始化表达式
+    type_annotation: HirType | None        # Type annotation / constraint
+    initializer: HirExpression | None      # Initializer expression
     is_const: bool = False                 # const[T]
     is_nonlocal: bool = False
     is_global: bool = False
-    # 解析后填充
-    resolved_type: HirType | None = None   # 推断出的具体类型
-    scope_level: int = 0                   # 作用域层级
+    # Populated after resolution
+    resolved_type: HirType | None = None   # Inferred concrete type
+    scope_level: int = 0                   # Scope nesting level
 ```
 
 ### 3.4 HirLiteral
@@ -124,8 +124,8 @@ class HirVarDecl(HirNode):
 class HirLiteral(HirExpression):
     value: int | float | str | bool | None
     kind: LiteralKind                      # INT, FLOAT, STR, BOOL, NONE
-    suffix: str | None = None              # 无（已删除后缀语法）
-    resolved_type: HirType | None = None   # 推断结果
+    suffix: str | None = None              # Unused (literal suffix syntax removed)
+    resolved_type: HirType | None = None   # Inferred result
 ```
 
 ### 3.5 HirCall
@@ -133,22 +133,22 @@ class HirLiteral(HirExpression):
 ```python
 @dataclass
 class HirCall(HirExpression):
-    callee: HirExpression                  # 函数名引用或表达式
+    callee: HirExpression                  # Function name reference or expression
     args: list[HirExpression]
-    # 解析后填充
+    # Populated after resolution
     resolved_func: HirFunction | None = None
-    concrete_types: list[HirType] | None = None  # 单态化类型参数
-    instantiated_func: HirFunction | None = None # 单态化后的函数
+    concrete_types: list[HirType] | None = None  # Monomorphization type arguments
+    instantiated_func: HirFunction | None = None # Monomorphized function
 ```
 
 ---
 
-## 4. 类型系统表示
+## 4. Type System Representation
 
-### 4.1 两态解析
+### 4.1 Two-State Resolution
 
 ```
-Unresolved → Resolved 的 in-place 转换：
+In-place Unresolved -> Resolved transition:
 
 HirUnresolvedType("int64")
     │
@@ -158,12 +158,12 @@ HirPrimitiveType(kind=INT64)
 
 HirUnresolvedType("MyClass")
     │
-    │  Name Resolution (找到类定义)
+    │  Name Resolution (locate class definition)
     ▼
-引用指向 HirClass 节点
+Reference pointing to the HirClass node
 ```
 
-### 4.2 类型节点
+### 4.2 Type Nodes
 
 ```python
 @dataclass
@@ -177,17 +177,17 @@ class HirRefType(HirType):
 @dataclass
 class HirVariantType(HirType):
     members: list[HirType]  # variant[A, B, C]
-    vtable: dict | None = None  # 虚函数表 (解析后填充)
+    vtable: dict | None = None  # Virtual method table (populated after resolution)
 
 @dataclass
-class HirUnionType(HirType):  # 约束上下文中的 A | B
+class HirUnionType(HirType):  # A | B in constraint contexts
     members: list[HirType]
 
 @dataclass
 class HirArrayType(HirType):
     element: HirType
-    size: HirExpression | None   # None = ... (哨兵)
-    const_size: int | None = None  # 解析后的常量大小
+    size: HirExpression | None   # None = ... (sentinel)
+    const_size: int | None = None  # Resolved constant size
 
 @dataclass
 class HirGenericParam(HirType):
@@ -197,58 +197,58 @@ class HirGenericParam(HirType):
 
 ---
 
-## 5. 作用域表示
+## 5. Scope Representation
 
 ### 5.1 HirScope
 
 ```python
 @dataclass
 class HirScope:
-    parent: HirScope | None              # 外层作用域
+    parent: HirScope | None              # Enclosing scope
     kind: ScopeKind                      # MODULE, FUNCTION, CLASS, BLOCK
-    symbols: dict[str, HirNode]          # 名字 → 定义节点
-    owner: HirNode | None                # 所属的函数/类/模块
+    symbols: dict[str, HirNode]          # Name -> definition node
+    owner: HirNode | None                # Owning function, class, or module
 ```
 
-### 5.2 作用域层级
+### 5.2 Scope Hierarchy
 
 ```
 ModuleScope
-  ├── FunctionScope (每个函数)
-  │     ├── BlockScope (if/while/for 体)
+  ├── FunctionScope (per function)
+  │     ├── BlockScope (if/while/for body)
   │     └── BlockScope
-  ├── ClassScope (每个类)
-  │     └── FunctionScope (方法)
+  ├── ClassScope (per class)
+  │     └── FunctionScope (method)
   └── ...
 ```
 
 ---
 
-## 6. 语义分析 Pass 的输出
+## 6. Semantic Analysis Pass Outputs
 
-分析完成后，每个 HIR 节点应满足：
+Once semantic analysis completes, HIR nodes must satisfy the following invariants:
 
-| 节点 | 必须填充的字段 |
-|------|---------------|
-| HirVarDecl | `resolved_type`, `scope_level` |
-| HirLiteral | `resolved_type` |
-| HirCall | `resolved_func`, `concrete_types`, `instantiated_func` |
-| HirNameRef | `resolved_def`（指向定义节点） |
-| HirUnresolvedType | 替换为对应的 `HirType` 子类 |
-| HirFunction | `captured_vars`（如有闭包） |
-| HirVariantType | `vtable`（虚函数表） |
+| Node | Required Populated Fields |
+|------|---------------------------|
+| `HirVarDecl` | `resolved_type`, `scope_level` |
+| `HirLiteral` | `resolved_type` |
+| `HirCall` | `resolved_func`, `concrete_types`, `instantiated_func` |
+| `HirNameRef` | `resolved_def` (pointing to the definition node) |
+| `HirUnresolvedType` | Replaced with the corresponding `HirType` subclass |
+| `HirFunction` | `captured_vars` (if closing over outer variables) |
+| `HirVariantType` | `vtable` (virtual method table) |
 
 ---
 
-## 7. 示例：HIR 转换过程
+## 7. Example: HIR Transformation
 
-源文件：
+Source file:
 ```python
 x = 42
 y: float64 = x + 1.5
 ```
 
-**初始 HIR（未解析）**:
+**Initial HIR (unresolved)**:
 ```
 HirModule
   ├── HirVarDecl(name="x", type=null, init=HirLiteral(42))
@@ -260,14 +260,14 @@ HirModule
         resolved_type: null
 ```
 
-**解析后 HIR**:
+**Resolved HIR**:
 ```
 HirModule
   ├── HirVarDecl(name="x", type=null, init=HirLiteral(42))
   │     resolved_type: HirPrimitiveType(INT64)
   └── HirVarDecl(name="y", type=HirPrimitiveType(FLOAT64),
                   init=HirBinOp(op='+',
-                    left=HirNameRef("x")→resolved_def=上面的 x,
+                    left=HirNameRef("x") -> resolved_def=x above,
                     right=HirLiteral(1.5, type=FLOAT64)))
-        resolved_type: HirPrimitiveType(FLOAT64)  # int64 + float64 → error!
+        resolved_type: HirPrimitiveType(FLOAT64)  # int64 + float64 -> error!
 ```

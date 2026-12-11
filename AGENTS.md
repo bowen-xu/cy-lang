@@ -11,7 +11,7 @@
 - 面向用户与开发者的正式设计文档统一维护在 [`docs/`](docs/)；Coding Agent 专用的过程计划与审阅记录维护在
   `.agents/`（默认被 Git 忽略）。
 - 阶段实现计划统一维护在 `.agents/plans/`；完成后将稳定结论合并回 `docs/` 并清理过程计划。
-- 修改 Python 代码前必须完整阅读并遵守 [`docs/contributing/python-coding-standard.md`](docs/contributing/python-coding-standard.md)。
+- 修改 Python 代码前如本地存在 [`.agents/python-coding-standard.md`](.agents/python-coding-standard.md)，须完整阅读并遵守。
 - 重构前如本地存在 `.agents/design/refactor-spec.md`，须先阅读并保留其中的 LLJIT 与
   native IR 边界约束。
 - 涉及编译流水线时，优先阅读 `docs/compiler/architecture.md`、`docs/compiler/pipeline.md` 和
@@ -46,7 +46,7 @@
 
 ## 4. Python 代码
 
-- `docs/contributing/python-coding-standard.md` 是所有手写 Python 生产代码、测试和脚本的权威规范。
+- `.agents/python-coding-standard.md` 是所有手写 Python 生产代码、测试和脚本的权威规范。
 - 项目目标运行时为 Python 3.14，开发、检查和测试使用 Conda 的 `cylang` 环境。
 - 所有函数和方法必须具有准确的参数与返回类型；公共 API 使用英文 Google Style Docstring。
 - 可导入的生产模块必须使用 `__all__` 明确公共 API。禁止星号导入和无理由的 `Any`、类型忽略或宽泛异常捕获。

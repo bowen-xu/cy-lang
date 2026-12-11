@@ -1,23 +1,23 @@
-# C++ 支持库设计
+# C++ Support Library Design
 
-## 1. 设计目标
+## 1. Design Goals
 
-- C++17 实现，利用 STL 降低复杂度
-- `extern "C"` 导出 C ABI，供 LLVM 生成的代码调用
-- 编译为静态库 (`.a`)，链接到每个 Cy 可执行程序
-- 最小的平台依赖（macOS/Linux）
+- Implemented in C++17, leveraging the STL to reduce complexity
+- Exports a C ABI via `extern "C"` for calls from LLVM-generated code
+- Compiled into a static library (`.a`) linked into every Cy executable
+- Minimal platform dependencies (macOS/Linux)
 
 ---
 
-## 2. ABI 约定
+## 2. ABI Conventions
 
-### 2.1 调用约定
+### 2.1 Calling Convention
 
-全部使用 C 调用约定 (`extern "C"`)，LLVM 默认匹配。
+All exported functions use the C calling convention (`extern "C"`), matching LLVM's default.
 
-### 2.2 基本类型布局
+### 2.2 Primitive Type Layout
 
-| Cy 类型 | C ABI 类型 | sizeof |
+| Cy Type | C ABI Type | sizeof |
 |---------|-----------|--------|
 | `int8` | `int8_t` | 1 |
 | `int16` | `int16_t` | 2 |
@@ -29,7 +29,7 @@
 | `bool` | `uint8_t` | 1 |
 | `NoneType` | `void*` (nullptr) | 8 |
 
-### 2.3 复合类型布局
+### 2.3 Composite Type Layout
 
 ```c
 // str: fat pointer
@@ -45,7 +45,7 @@ typedef void* cy_cref_t;
 typedef struct {
     int32_t tag;
     union {
-        // 最大成员的对齐缓冲区
+        // Aligned buffer sized for the largest member
         char _data[MAX_VARIANT_SIZE];
     };
 } cy_variant_t;
@@ -68,65 +68,65 @@ typedef struct { void* _impl; } cy_set_t;
 
 ---
 
-## 3. 内存管理
+## 3. Memory Management
 
 ### 3.1 alloc / dealloc
 
 ```c
-// 堆分配原始内存（类似 malloc）
+// Allocate raw heap memory (similar to malloc)
 void* cy_alloc(int64_t elem_size, int64_t count);
 
-// 释放堆内存（类似 free）
+// Release heap memory (similar to free)
 void cy_dealloc(void* ptr);
 
-// 引用计数辅助（未来阶段）
+// Reference-counting helpers (future phase)
 void cy_incref(void* ptr);
 void cy_decref(void* ptr);
 ```
 
-**实现策略**：初期直接用 `malloc`/`free` 包装。后续可升级为 GC 或引用计数。
+**Implementation Strategy**: Initially wraps `malloc`/`free` directly. May be upgraded to GC or reference counting in a later phase.
 
 ### 3.2 new / del
 
-`new ClsA()` 通过 `cy_alloc(sizeof(ClsA), 1)` 分配，调用构造函数。
-`del p` 调用析构函数后 `cy_dealloc(p)`。
+`new ClsA()` allocates via `cy_alloc(sizeof(ClsA), 1)` and invokes the constructor.
+`del p` invokes the destructor and then calls `cy_dealloc(p)`.
 
 ---
 
-## 4. 内建类型 API
+## 4. Built-in Type API
 
 ### 4.1 str
 
 ```c
-// 创建字符串
+// String creation
 cy_str_t cy_str_from_cstr(const char* s);
 cy_str_t cy_str_concat(cy_str_t a, cy_str_t b);
 
-// 查询
+// Queries
 int64_t cy_str_len(cy_str_t s);
 char    cy_str_get(cy_str_t s, int64_t idx);
 
-// 销毁
+// Destruction
 void cy_str_free(cy_str_t s);
 ```
 
-**内部实现**: `std::string`，UTF-8 编码，不可变（操作返回新对象）
+**Internal Implementation**: `std::string`, UTF-8 encoded, immutable (operations return new objects).
 
 ### 4.2 list[T]
 
 ```c
-// 创建/销毁
+// Creation / destruction
 cy_list_t cy_list_create(int64_t elem_size);
 void      cy_list_free(cy_list_t lst, void (*elem_dtor)(void*));
 
-// 操作
+// Operations
 void    cy_list_append(cy_list_t lst, void* elem);
 void*   cy_list_get(cy_list_t lst, int64_t idx);
 void    cy_list_set(cy_list_t lst, int64_t idx, void* elem);
 int64_t cy_list_len(cy_list_t lst);
 ```
 
-**内部实现**: `std::vector<std::vector<uint8_t>>`（类型擦除）。每个元素序列化为字节数组。
+**Internal Implementation**: `std::vector<std::vector<uint8_t>>` (type-erased). Each element is serialized as a byte array.
 
 ### 4.3 dict[K,V]
 
@@ -142,7 +142,7 @@ int64_t   cy_dict_len(cy_dict_t d);
 bool      cy_dict_contains(cy_dict_t d, void* key);
 ```
 
-**内部实现**: C-styled open-addressing hash table。key/value 以 raw bytes 存储；primitive 默认按字节 hash/eq，`str` 使用内容 hash/eq，class value 由编译器传入 hash/eq/key destructor wrapper。`free` 和成功 `remove` 会析构 live key，rehash 只迁移字节。
+**Internal Implementation**: C-style open-addressing hash table. Keys and values are stored as raw bytes; primitives use byte-level hash/equality by default, `str` uses content-based hash/equality, and class values receive compiler-generated hash, equality, and key-destructor wrappers. `free` and successful `remove` destroy live keys, while rehashing relocates raw bytes only.
 
 ### 4.4 set[T]
 
@@ -157,62 +157,62 @@ bool     cy_set_contains(cy_set_t s, void* elem);
 int64_t  cy_set_len(cy_set_t s);
 ```
 
-**内部实现**: C-styled open-addressing hash table。元素以 raw bytes 存储；primitive/`str` 使用内置 hash/eq，class value 由编译器传入 hash/eq/element destructor wrapper。`free` 和成功 `remove` 会析构 live 元素，rehash 只迁移字节。
+**Internal Implementation**: C-style open-addressing hash table. Elements are stored as raw bytes; primitives and `str` use built-in hash/equality, while class values receive compiler-generated hash, equality, and element-destructor wrappers. `free` and successful `remove` destroy live elements, while rehashing relocates raw bytes only.
 
 ---
 
-## 5. 异常处理
+## 5. Exception Handling
 
-### 5.1 异常结构
+### 5.1 Exception Structure
 
 ```c
 typedef struct {
-    int32_t type_id;     // 异常类型 ID
-    cy_str_t message;    // 错误消息
-    void* data;          // 附加数据
+    int32_t type_id;     // Exception type ID
+    cy_str_t message;    // Error message
+    void* data;          // Auxiliary payload
 } cy_exc_t;
 ```
 
 ### 5.2 API
 
 ```c
-// 抛出异常（setjmp/longjmp 实现，或 C++ exception + boundary handler）
+// Raise an exception (implemented via setjmp/longjmp, or C++ exceptions + boundary handler)
 void cy_raise(int32_t type_id, cy_str_t message) __attribute__((noreturn));
 
-// 异常类型注册
+// Exception type registration
 int32_t cy_exc_register_type(const char* name);
 
-// 当前异常
+// Current active exception
 cy_exc_t* cy_exc_current(void);
 
-// 特殊：StopIteration
+// Special built-in: StopIteration
 int32_t cy_exc_stop_iteration_id(void);
 ```
 
 ---
 
-## 6. variant 支持
+## 6. variant Support
 
 ```c
-// variant 构造
+// Variant construction
 cy_variant_t cy_variant_create(int32_t tag, void* data, int64_t size);
 
-// 查询
+// Query
 int32_t cy_variant_tag(cy_variant_t v);
 
-// 取值（调用者负责类型安全）
+// Value access (caller is responsible for type safety)
 void* cy_variant_get(cy_variant_t* v);
 
-// 虚函数调用辅助
+// Virtual dispatch helper
 void* cy_vtable_call(void* vtable, int32_t method_idx, 
                      cy_variant_t* v, void** args);
 ```
 
-**vtable 结构**：每个 variant 类型编译时生成静态虚函数表（函数指针数组）。
+**vtable Structure**: A static virtual method table (array of function pointers) generated at compile time for each variant type.
 
 ---
 
-## 7. 构建
+## 7. Build
 
 ### CMakeLists.txt
 
@@ -236,7 +236,7 @@ add_library(cy_support STATIC
 target_include_directories(cy_support PUBLIC include)
 ```
 
-### 产物
+### Artifacts
 
-- `libcy_support.a` — 链接到每个 Cy 可执行程序
-- `cy_support.h` — 聚合头文件，供编译器 codegen 引用
+- `libcy_support.a` — linked into every Cy executable
+- `cy_support.h` — umbrella header referenced by compiler codegen

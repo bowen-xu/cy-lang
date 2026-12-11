@@ -1,35 +1,35 @@
-# Cy 函数重载与重写机制
+# Cy Function Overloading and Overwriting
 
-本文描述 Cy 语言当前的函数重载/重写语义，以及编译器在 HIR 阶段的实现方式。除本文明确说明的规则外，其余语法规则以 [grammar.md](grammar.md) 为准。
+This document describes Cy's current function overloading and overwriting semantics, along with how the compiler implements them in the HIR stage. For all other syntax rules not explicitly covered here, see [grammar.md](grammar.md).
 
-## 设计目标
+## Design Goals
 
-Cy 的函数重载采用静态语义。编译器在加载一个 module 时，会先收集 module 顶层函数、class、class methods 和 global declarations 的签名，再解析函数体并做类型推断。调用目标必须在编译期由实参类型静态确定；没有匹配候选时，编译报错。
+Function overloading in Cy is purely static. When loading a module, the compiler first collects the signatures of top-level functions, classes, class methods, and global declarations, and only then analyzes function bodies and performs type inference. Call targets must be resolved statically at compile time from argument types; if no candidate matches, compilation fails.
 
-核心规则：
+Core rules:
 
-- module 函数和 class methods 可以重载，也可以重写。
-- 普通 `def name(...)` 表示重写：丢弃该 scope 中 `name` 之前的可见候选集合，并以当前函数开启新的候选集合。
-- `@overload def name(...)` 表示重载：把当前函数追加到该 scope 中 `name` 的候选集合。
-- `from module import name` 是普通绑定，语义上等价于 replace。
-- `@overload from module import name` 是重载式 import，语义上等价于 append。
-- 顶层 import 可以出现在 module 顶层的任意位置，但必须在 `main()` 之前；import 与函数定义的源码顺序会影响最终候选顺序。
-- 函数体内部的局部函数不参与 overload set。局部函数只是普通局部 symbol，可遮蔽外层同名函数。
-- 局部函数不允许 `@overload` 或泛型参数，参数和返回值必须显式标注。
-- `main()` 是 module 作为入口运行时执行的函数；import 某个 module 时，不执行该 module 的 `main()`。
+- Both module-level functions and class methods can be overloaded or overwritten.
+- A plain `def name(...)` overwrites: it discards previously visible candidates for `name` in that scope and starts a new candidate set with the current function.
+- `@overload def name(...)` overloads: it appends the current function to the candidate set for `name` in that scope.
+- `from module import name` is a plain binding, semantically equivalent to replace.
+- `@overload from module import name` is an overload import, semantically equivalent to append.
+- Top-level imports may appear anywhere at module top level before `main()`; the source order of imports and function definitions affects the final candidate order.
+- Local functions defined inside a function body do not participate in overload sets. A local function is an ordinary local symbol that can shadow an outer function of the same name.
+- Local functions cannot use `@overload` or generic type parameters, and their parameters and return type must be explicitly annotated.
+- `main()` is the entry point executed when a module runs directly; importing a module does not execute its `main()`.
 
-这个模型刻意不做动态 overload binding。函数体内控制流不会改变某个名字的 overload set；局部函数也不会在控制流中参与重载合并。
+This model intentionally avoids dynamic overload binding. Control flow inside a function body never alters the overload set of a name, and local functions never participate in overload merging across control flow.
 
-## Module 顶层顺序
+## Module Top-Level Order
 
-module 顶层只强制一条顺序规则：`main()` 必须位于最后。
+Module top-level code enforces only one ordering rule: `main()` must appear last.
 
 ```text
 imports / classes / functions / global variables
 main function
 ```
 
-也就是说，import 可以和 class/function/global declaration 混合出现：
+In other words, imports may be interleaved with class, function, and global variable declarations:
 
 ```cy
 def foo(x: int64) -> int64:
@@ -46,11 +46,11 @@ def main() -> int64:
     return foo(1) + foo(True)
 ```
 
-编译器会按源码顺序应用这些顶层绑定。`main()` 之后再出现 import、class、function 或 global variable declaration 会报错。
+The compiler applies these top-level bindings in source order. Any import, class, function, or global variable declaration appearing after `main()` is an error.
 
-## 核心概念
+## Core Concepts
 
-每个 scope 持有三类信息：
+Each scope holds three categories of binding information:
 
 ```text
 HirScope
@@ -60,11 +60,11 @@ HirScope
   imports: dict[str, ImportBinding | ImportBindingGroup]
 ```
 
-`symbols` 负责普通名字解析。`overloads` 保存当前 scope 中已经 materialize 的最终 overload set。`imports` 保存尚未 materialize 的 lazy import binding。
+`symbols` handles regular name resolution. `overloads` stores the materialized final overload sets in the current scope. `imports` stores lazy import bindings that have not yet been materialized.
 
 ### Overloads
 
-`Overloads` 是一个源码名在某个 owner scope 中的最终候选集合：
+`Overloads` represents the final candidate set for a source name within an owning scope:
 
 ```text
 Overloads
@@ -74,13 +74,13 @@ Overloads
   imported_from: list[ImportedSymbol]
 ```
 
-`funcs` 的顺序由源码中的绑定顺序决定。调用点不会改变这个顺序。匹配时对 `funcs` 反向扫描，因此后出现的匹配候选优先级更高。
+The order of `funcs` is determined by binding order in source code and never changes at call sites. Resolution scans `funcs` in reverse order, so later matching candidates have higher priority.
 
-`imported_from` 只记录 materialize 后的来源信息，用于说明当前本地 overload set 中有哪些 imported candidates。它不参与匹配。
+`imported_from` only records provenance metadata after materialization to track which candidates in the local overload set came from imports. It does not participate in matching.
 
 ### ImportBinding
 
-普通裸名 import 不会立刻复制被导入 module 的函数集合，而是记录一个 lazy binding：
+A plain naked-name import does not immediately copy the imported module's function set; instead, it records a lazy binding:
 
 ```text
 ImportBinding
@@ -90,13 +90,13 @@ ImportBinding
   source_name: str | None
 ```
 
-第一次需要裸名 overload resolution，或本地 `@overload def` 需要扩展该 imported name 时，`ImportBinding` 才会 materialize：编译器会 clone 源 module 的 final overload set，放入当前 module 的 `scope.overloads[local_name]`。
+`ImportBinding` is materialized on first naked-name overload resolution, or when a local `@overload def` extends that imported name: the compiler clones the source module's final overload set into the current module's `scope.overloads[local_name]`.
 
-这个 clone 是当前 importer 独立拥有的。当前 module 继续重载它，不会影响源 module，也不会影响其他 importer。
+This clone is owned independently by the importing module. Adding further overloads in the current module does not affect the source module or any other importer.
 
 ### ImportBindingGroup
 
-多个 `@overload from ... import ...` 可以合并到同一个本地名字：
+Multiple `@overload from ... import ...` statements can merge into the same local name:
 
 ```cy
 @overload
@@ -106,7 +106,7 @@ from a import foo
 from b import foo
 ```
 
-内部使用 `ImportBindingGroup` 保存多个来源：
+Internally, `ImportBindingGroup` stores multiple sources:
 
 ```text
 ImportBindingGroup
@@ -114,11 +114,11 @@ ImportBindingGroup
   sources: list[ImportBinding]
 ```
 
-materialize 时，编译器按 import 出现顺序 clone 每个来源的 final overload set，并合并成当前 module 自己的 `Overloads(local_name)`。
+Upon materialization, the compiler clones each source's final overload set in import order and merges them into the current module's own `Overloads(local_name)`.
 
-### HirResolvedImport 与 ScopeBinding
+### HirResolvedImport and ScopeBinding
 
-import 解析阶段先把语法形式降成显式结构：
+During import resolution, syntactic forms are first lowered into explicit records:
 
 ```text
 HirResolvedImport
@@ -128,7 +128,7 @@ HirResolvedImport
   mode: "replace" | "overload"
 ```
 
-随后，顶层函数定义和函数 import 会统一变成 scope binding：
+Top-level function definitions and function imports are then unified into scope bindings:
 
 ```text
 ScopeBinding
@@ -137,7 +137,7 @@ ScopeBinding
   source: HirFunction | ImportBinding
 ```
 
-语法到 binding 的对应关系：
+Mapping from syntax to bindings:
 
 ```text
 def foo(...)                         -> ScopeBinding("foo", "replace", HirFunction)
@@ -148,17 +148,17 @@ from mod import foo as bar           -> ScopeBinding("bar", "replace", ImportBin
 @overload from mod import foo as bar -> ScopeBinding("bar", "append", ImportBinding(source_name="foo"))
 ```
 
-NameResolver 按 `module.body` 中的源码顺序应用这些 binding，因此本地函数和 imported 函数集合使用同一套 replace/append 规则。
+`NameResolver` applies these bindings in the source order of `module.body`, so local functions and imported function sets follow the exact same replace/append rules.
 
-## 绑定规则
+## Binding Rules
 
-绑定操作只有两种：replace 和 append。
+There are only two binding operations: `replace` and `append`.
 
 ### replace
 
-replace 会重启该名字的可见绑定。
+`replace` resets the visible binding for a name.
 
-本地函数 replace：
+Local function replace:
 
 ```text
 def foo(...)
@@ -170,7 +170,7 @@ scope.overloads["foo"] = Overloads(
 )
 ```
 
-import replace：
+Import replace:
 
 ```text
 from mod import foo
@@ -179,7 +179,7 @@ scope.overloads.pop("foo")
 scope.imports["foo"] = ImportBinding(mod.foo)
 ```
 
-因此，如果先本地定义 `foo`，再普通 import `foo`，后者会覆盖前者：
+Therefore, if a module defines `foo` locally and then performs a plain import of `foo`, the import overwrites the local definition:
 
 ```cy
 def foo(x: int64) -> int64:
@@ -188,13 +188,13 @@ def foo(x: int64) -> int64:
 from b import foo
 ```
 
-之后裸名 `foo(...)` 使用的是 `b.foo` 的 lazy import binding。
+Subsequent naked-name calls `foo(...)` use the lazy import binding to `b.foo`.
 
 ### append
 
-append 会把候选追加到当前名字的 overload set。
+`append` adds candidates to the overload set for a name.
 
-本地函数 append：
+Local function append:
 
 ```text
 @overload
@@ -206,7 +206,7 @@ if scope.imports["foo"] exists and scope.overloads["foo"] does not exist:
 scope.overloads["foo"].funcs.append(local foo)
 ```
 
-import append：
+Import append:
 
 ```text
 @overload
@@ -218,17 +218,17 @@ else:
   merge ImportBinding(mod.foo) into scope.imports["foo"] lazily
 ```
 
-因此 `@overload from ... import ...` 可以用来显式表达“当前 module 的 foo 扩展 imported foo”。
+Thus `@overload from ... import ...` explicitly expresses that the current module's `foo` extends the imported `foo`.
 
-## 候选匹配
+## Candidate Matching
 
-overload resolution 不做复杂 specificity ranking，也不把多个候选同时匹配视为歧义错误。规则是：
+Overload resolution does not perform complex specificity ranking, nor does it treat multiple matching candidates as an ambiguity error. The rule is:
 
 ```text
-对最终 funcs 反向扫描，第一个匹配候选胜出。
+Scan the final funcs list in reverse order; the first matching candidate wins.
 ```
 
-伪代码：
+Pseudocode:
 
 ```python
 for func in reversed(overloads.funcs):
@@ -237,25 +237,25 @@ for func in reversed(overloads.funcs):
 return None
 ```
 
-匹配检查包括：
+Matching checks include:
 
-- 位置实参数量。
-- 关键字实参。
-- 默认参数。
-- 基础类型/类类型可赋值检查。
-- 泛型类型变量绑定。
-- 同一泛型类型变量的一致性。
-- 泛型约束检查。
-- 方法调用时跳过第一个 `self` 参数。
-- 基础 `*args` / `**kwargs` 形状判断。
+- Positional argument count.
+- Keyword arguments.
+- Default parameter values.
+- Primitive and class type assignability.
+- Generic type variable binding.
+- Consistency of repeated occurrences of the same generic type variable.
+- Generic constraint checking.
+- Skipping the leading `self` parameter on method calls.
+- Basic `*args` / `**kwargs` shape checks.
 
-如果没有候选匹配，`TypeInferrer` 报错：
+If no candidate matches, `TypeInferrer` reports an error:
 
 ```text
 No overload of <name> matches call
 ```
 
-### 最新匹配胜出
+### Latest Match Wins
 
 ```cy
 def foo(x: int64, y: float64 = 1.0) -> int64:
@@ -273,7 +273,7 @@ def main() -> int64:
     return foo(1)
 ```
 
-内部最终状态：
+Final internal state:
 
 ```text
 module.scope.overloads["foo"].funcs = [
@@ -283,11 +283,11 @@ module.scope.overloads["foo"].funcs = [
 ]
 ```
 
-`foo(1)` 三个候选都能匹配，但反向扫描会先看到 `foo__ov3`，因此选择 `foo__ov3`。
+All three candidates match `foo(1)`, but reverse scanning sees `foo__ov3` first, so `foo__ov3` is selected.
 
-## Module 函数重写与重载
+## Module Function Overwriting and Overloading
 
-普通 `def` 会重启同名 overload set：
+A plain `def` restarts the overload set for that name:
 
 ```cy
 @overload
@@ -309,7 +309,7 @@ def pick(x: int64) -> int64:
     return 40
 ```
 
-最终状态：
+Final state:
 
 ```text
 module.scope.overloads["pick"].funcs = [
@@ -318,13 +318,13 @@ module.scope.overloads["pick"].funcs = [
 ]
 ```
 
-`pick__ov1(bool)` 和 `pick__ov2(float64)` 仍是 HIR function definitions，但它们已经被后面的普通 `def pick(float64)` 覆盖，不在最终 overload set 中。
+`pick__ov1(bool)` and `pick__ov2(float64)` remain HIR function definitions, but they were overwritten by the later plain `def pick(float64)` and are no longer in the final overload set.
 
-注意：`before_overwrite()` 虽然写在重写之前，但函数体解析发生在预扫描之后，所以它也使用最终 overload set。`before_overwrite()` 中的 `pick(1.0)` 会选择 `pick__ov3`。
+Note: even though `before_overwrite()` appears before the overwrite, function body analysis runs after the pre-scan, so it also uses the final overload set. `pick(1.0)` inside `before_overwrite()` selects `pick__ov3`.
 
-## Class Method 重写与重载
+## Class Method Overwriting and Overloading
 
-class scope 使用同一套 replace/append 规则：
+Class scopes follow the exact same replace/append rules:
 
 ```cy
 class Box:
@@ -344,7 +344,7 @@ class Box:
         return 4
 ```
 
-最终状态：
+Final state:
 
 ```text
 Box.scope.overloads["value"].funcs = [
@@ -353,18 +353,18 @@ Box.scope.overloads["value"].funcs = [
 ]
 ```
 
-`b.value("x")` 选择 `value__ov3`。`b.value(1)` 选择 `value__ov4`。
+`b.value("x")` selects `value__ov3`. `b.value(1)` selects `value__ov4`.
 
-### 继承层级中的 method lookup
+### Method Lookup in Inheritance Hierarchies
 
-对 `obj.method(...)`，当前实现先根据对象静态类型找到 class，再沿单继承链收集同名 method overload set。候选顺序是父类在前、子类在后：
+For `obj.method(...)`, the current implementation finds the class from the static type of `obj` and collects method overload sets of the same name along the inheritance chain. Candidates are ordered base-first, derived-last:
 
 ```text
 Base -> Child
 combined funcs = Base.method.funcs + Child.method.funcs
 ```
 
-随后仍然反向扫描。因此子类候选先被检查；如果子类候选匹配，就直接胜出。如果子类没有匹配项，才会继续尝试父类候选。
+Resolution still scans in reverse order. Derived candidates are therefore checked first; if a derived candidate matches, it wins immediately. Only if no derived candidate matches does lookup fall back to base candidates.
 
 ```cy
 class Base:
@@ -388,7 +388,7 @@ def main() -> int64:
     return c.value(1)
 ```
 
-合并后的候选：
+Combined candidates:
 
 ```text
 [
@@ -397,9 +397,9 @@ def main() -> int64:
 ]
 ```
 
-`c.value(1)` 先检查 `Child.value__ov1`，`y` 使用默认值，因此选择子类方法。
+`c.value(1)` checks `Child.value__ov1` first; `y` takes its default value, so the derived method is selected.
 
-如果子类方法没有默认值：
+If the derived method has no default value:
 
 ```cy
 @overload
@@ -407,18 +407,18 @@ def value(self, x: int64, y: int64) -> int64:
     return 2
 ```
 
-`c.value(1)` 不能匹配子类候选，会继续扫描并选择 `Base.value(self, x)`。lowering 使用 HIR 中已经解析出的 method owner，因此会生成对 `Base__value__ov1` 的调用。
+`c.value(1)` does not match the derived candidate, continues scanning, and selects `Base.value(self, x)`. Lowering uses the method owner resolved in HIR and emits a call to `Base__value__ov1`.
 
-## 泛型约束
+## Generic Constraints
 
-泛型候选不是无条件匹配。匹配器会在检查参数时绑定泛型类型变量，并检查约束：
+Generic candidates do not match unconditionally. While checking parameters, the matcher binds generic type variables and validates their constraints:
 
-- `T` 第一次出现时绑定到实参类型。
-- 同一候选中再次出现 `T` 时，必须和已绑定类型一致。
-- `T: SomeType` 要求实参类型可赋给 `SomeType`。
-- `T: A | B` 要求实参类型至少满足其中一个约束。
+- The first occurrence of `T` binds it to the argument type.
+- Subsequent occurrences of `T` in the same candidate must agree with the bound type.
+- `T: SomeType` requires the argument type to be assignable to `SomeType`.
+- `T: A | B` requires the argument type to satisfy at least one member constraint.
 
-候选是否有效由这些约束先过滤；过滤后仍然按反向扫描选择最新匹配候选。
+These constraints filter valid candidates first; reverse scanning then selects the latest matching candidate.
 
 ```cy
 @overload
@@ -444,7 +444,7 @@ def use_fallback() -> int64:
     return fallback(1)
 ```
 
-匹配过程：
+Matching trace:
 
 ```text
 pick(1):
@@ -457,11 +457,11 @@ fallback(1):
   result = fallback__ov1
 ```
 
-## Import 规则
+## Import Rules
 
-import 分三类。
+Imports fall into three categories.
 
-### 裸名 import
+### Naked-Name Imports
 
 ```cy
 from mod import foo
@@ -469,14 +469,14 @@ from mod import foo as bar
 from mod import *
 ```
 
-裸名 import 是 replace 语义，并使用 lazy `ImportBinding`。它不会立刻把 `mod.foo` 拷贝进当前 module 的 `scope.overloads`。
+Naked-name imports use replace semantics with a lazy `ImportBinding`. They do not immediately copy `mod.foo` into the current module's `scope.overloads`.
 
 ```text
 scope.imports["foo"] = ImportBinding(source_module=mod, source_name="foo")
 scope.overloads["foo"] does not exist yet
 ```
 
-真正复制发生在 materialize 时：
+Actual copying happens upon materialization:
 
 ```text
 scope.lookup_overloads("foo")
@@ -485,7 +485,7 @@ scope.lookup_overloads("foo")
   clone imported final funcs into overloads["foo"]
 ```
 
-### 重载式 import
+### Overload Imports
 
 ```cy
 @overload
@@ -499,7 +499,7 @@ def foo(x: bool) -> int64:
     return 30
 ```
 
-materialize 后：
+After materialization:
 
 ```text
 scope.overloads["foo"].funcs = [
@@ -509,29 +509,29 @@ scope.overloads["foo"].funcs = [
 ]
 ```
 
-匹配仍然反向扫描，所以本地 `foo(bool)` 对 `bool` 实参优先；其他类型会继续尝试 `b.foo`，再尝试 `a.foo`。
+Matching still scans in reverse order, so the local `foo(bool)` takes precedence for `bool` arguments; other types try `b.foo` and then `a.foo`.
 
-alias 使用本地名作为 overload set 名：
+Aliases use the local name as the overload set name:
 
 ```cy
 @overload
 from a import foo1 as foo, boo1 as boo
 ```
 
-这会把 `a.foo1` 作为当前 module 的 `foo` 候选来源，把 `a.boo1` 作为当前 module 的 `boo` 候选来源。
+This adds `a.foo1` as a candidate source for the current module's `foo`, and `a.boo1` as a candidate source for `boo`.
 
-`@overload from a import *` 会为 `a` 中每个 public function 创建对应的 overload import binding。非函数声明不会进入 `@overload from ... import *` 的合并集合。
+`@overload from a import *` creates an overload import binding for each public function in `a`. Non-function declarations do not enter the merged set of `@overload from ... import *`.
 
-`@overload import a` 是非法的，因为 namespace import 不导入任何裸名函数，没有可合并的 overload set。
+`@overload import a` is illegal because a namespace import introduces no naked-name functions and therefore has no overload set to merge.
 
-### namespace import
+### Namespace Imports
 
 ```cy
 import mod
 import mod as alias
 ```
 
-namespace import 不创建裸名函数 binding，也不把 imported module 的函数写入当前 module 的 `scope.overloads`。调用 `mod.foo(...)` 时，type inference 会在 namespace module 自己的 scope 中解析 `foo`：
+A namespace import does not create naked-name function bindings and does not insert the imported module's functions into the current module's `scope.overloads`. When calling `mod.foo(...)`, type inference resolves `foo` inside the namespace module's own scope:
 
 ```text
 mod.foo(...)
@@ -540,19 +540,19 @@ mod.foo(...)
   resolve inside mod
 ```
 
-这和 `from mod import foo` 不同。后者会在当前 module scope 中创建 lazy naked-name binding，裸名 `foo(...)` 解析到当前 module 的独立 copy。
+This differs from `from mod import foo`, which creates a lazy naked-name binding in the current module scope so that naked calls `foo(...)` resolve against the current module's independent copy.
 
-## 循环 Import
+## Circular Imports
 
-总体策略：
+Overall policy:
 
 ```text
-允许声明循环，禁止初始化循环。
+Allow declaration cycles; forbid initialization cycles.
 ```
 
-加载 module 时，编译器会先构建 HIR，并预声明当前 module 的 class/function/class-method/global 名字，形成 signature placeholder scope。随后把当前 module 放入 `compiled` cache 并标记 `_loading = True`，再递归处理 imports。
+When loading a module, the compiler first builds HIR and pre-declares the module's class, function, class-method, and global names to form a signature placeholder scope. It then inserts the module into the `compiled` cache with `_loading = True` before recursively processing imports.
 
-如果递归 import 又遇到这个正在加载的 module，会直接返回 placeholder。这样声明循环可以成立：
+If a recursive import encounters a module currently being loaded, it returns the placeholder directly. This allows declaration cycles to succeed:
 
 ```cy
 # a.cy
@@ -573,7 +573,7 @@ def fb() -> int64:
     return a.fa()
 ```
 
-关键流程：
+Key flow:
 
 ```text
 load a:
@@ -589,7 +589,7 @@ load a:
   a._loading = False
 ```
 
-初始化循环会报错。如果 global initializer 引用了仍处于 `_loading` 状态的 imported module，就报 `Initialization cycle`。
+Initialization cycles are rejected. If a global initializer references an imported module that is still in the `_loading` state, the compiler reports `Initialization cycle`.
 
 ```cy
 # a.cy
@@ -605,11 +605,11 @@ import a
 y: int64 = a.fa()
 ```
 
-处理 `b.y` initializer 时，`a` 还处于 `_loading = True`，因此报错。
+When processing the initializer for `b.y`, `a` still has `_loading = True`, so compilation fails.
 
-## 局部函数
+## Local Functions
 
-局部函数不参与 overload set：
+Local functions do not participate in overload sets:
 
 ```cy
 @overload
@@ -623,7 +623,7 @@ def main() -> int64:
     return foo(1.0)
 ```
 
-内部状态：
+Internal state:
 
 ```text
 module.scope.overloads["foo"].funcs = [foo__ov1(int64)]
@@ -631,9 +631,9 @@ main.scope.symbols["foo"] = local foo(float64)
 main.scope.overloads does not contain "foo"
 ```
 
-`main` 中的 `foo(1.0)` 直接绑定到局部 `foo(float64)`，不会查 `module.scope.overloads["foo"]`。
+Inside `main`, `foo(1.0)` binds directly to the local `foo(float64)` without consulting `module.scope.overloads["foo"]`.
 
-以下局部函数写法会报错：
+The following local function forms are errors:
 
 ```cy
 def main() -> int64:
@@ -671,9 +671,9 @@ def main() -> int64:
 Name resolution error: Local function foo cannot redefine another local function
 ```
 
-## Global 初始化与 const
+## Global Initialization and `const`
 
-编译器先预加载 module/class/function/class-method 签名，再处理 global variables。因此普通 global initializer 可以引用后面定义的函数：
+The compiler pre-loads module, class, function, and class-method signatures before processing global variables. Therefore, a non-`const` global initializer may reference a function defined later in the file:
 
 ```cy
 x: int64 = value()
@@ -682,7 +682,7 @@ def value() -> int64:
     return 1
 ```
 
-`const` initializer 必须能在编译期求值：
+A `const` initializer must be evaluable at compile time:
 
 ```cy
 x: const[int64] = 1 + 2      # ok
@@ -690,31 +690,31 @@ y: const[int64] = value()    # error
 z: int64 = value()           # ok at HIR/type stage
 ```
 
-当前后端会把当前 module 的非 `const` global variable lowering 为 module-level storage。被当前 executable 实际 lower 的 imported functions 若引用其 origin module 的 global variable，也会为这些 imported globals 分配独立 storage；若这些 imported global initializer 继续引用同 module 的其它 global，编译器会闭包式收集这些传递依赖。后端会生成内部 `__cy_module_init()`，按 module/source 顺序执行这些 initializer；入口 `main()` 的 entry block 会先调用 `__cy_module_init()`，再执行用户写在 `main()` 中的语句。函数体读取 global 会从该 storage load，`global x` 后写入会 store 到同一份 storage。`global x` 必须指向当前 module 顶层已经声明的变量，不能隐式创建全局变量。
+The backend lowers non-`const` global variables of the current module to module-level storage. When imported functions actually lowered into the current executable reference global variables from their origin module, separate storage is also allocated for those imported globals; if their initializers reference other globals in the same origin module, the compiler transitively collects those dependencies. The backend emits an internal `__cy_module_init()` that executes these initializers in module/source order; the entry block of `main()` calls `__cy_module_init()` before executing user statements in `main()`. Reading a global inside a function loads from that storage, and writing after `global x` stores to the same storage. `global x` must refer to a variable already declared at the top level of the current module and cannot implicitly create a new global.
 
-class value global 会在内部 `__cy_module_fini()` 中按初始化列表逆序析构；`main()` 正常返回前会先释放局部 RAII 对象，再调用 `__cy_module_fini()`。如果 global 初始化期间抛出 built-in exception，`__cy_module_init()` 会按逆序析构已经完成初始化的 class value globals，再走 uncaught exception trap 路径。仍然保留的边界是：imported module 的 `main()` 不执行。
+Class-value globals are destroyed in reverse initialization order inside an internal `__cy_module_fini()`. Before `main()` returns normally, it destroys local RAII objects first and then calls `__cy_module_fini()`. If a built-in exception is raised during global initialization, `__cy_module_init()` destroys already-initialized class-value globals in reverse order and then takes the uncaught exception trap path. Imported modules' `main()` functions are never executed.
 
-## 实现位置
+## Implementation Map
 
-主要实现文件：
+Primary implementation files:
 
-- [cyc/hir/overloader.py](../../cyc/hir/overloader.py)：`Overloads`、`ImportBinding`、`ImportBindingGroup`、`ScopeBinding`、候选匹配逻辑。
-- [cyc/hir/nodes.py](../../cyc/hir/nodes.py)：`HirScope`、`HirImport`、`HirResolvedImport`、`HirModule`。
-- [cyc/hir/modules.py](../../cyc/hir/modules.py)：module loading 主流程、builtins 注入、循环 import placeholder、global initialization cycle 检查。
-- [cyc/hir/module_imports.py](../../cyc/hir/module_imports.py)：import/export 选择规则、namespace import clone、imported module 插入位置。
-- [cyc/hir/module_dependencies.py](../../cyc/hir/module_dependencies.py)：global initializer 中的 loading-module 引用检查、已解析 imported call dependency 补齐。
-- [cyc/hir/semantic_analysis/name_resolution.py](../../cyc/hir/semantic_analysis/name_resolution.py)：按源码顺序应用 top-level binding，建立 scope 链，检查局部函数限制。
-- [cyc/hir/semantic_analysis/call_resolution.py](../../cyc/hir/semantic_analysis/call_resolution.py)：module/class/function call 的 overload set 查找与候选选择辅助逻辑。
-- [cyc/hir/semantic_analysis/type_inference.py](../../cyc/hir/semantic_analysis/type_inference.py)：在类型推断过程中调用 overload resolution，并把结果写入 `HirCall.resolved_func`。
-- [cyc/mir/lower.py](../../cyc/mir/lower.py)：lowering 直接使用 `HirCall.resolved_func`，不重新做 overload resolution。
+- [cyc/hir/overloader.py](../../cyc/hir/overloader.py): `Overloads`, `ImportBinding`, `ImportBindingGroup`, `ScopeBinding`, and candidate matching logic.
+- [cyc/hir/nodes.py](../../cyc/hir/nodes.py): `HirScope`, `HirImport`, `HirResolvedImport`, and `HirModule`.
+- [cyc/hir/modules.py](../../cyc/hir/modules.py): main module loading pipeline, builtins injection, circular import placeholders, and global initialization cycle checks.
+- [cyc/hir/module_imports.py](../../cyc/hir/module_imports.py): import/export selection rules, namespace import cloning, and imported module placement.
+- [cyc/hir/module_dependencies.py](../../cyc/hir/module_dependencies.py): loading-module reference checks in global initializers and completion of resolved imported call dependencies.
+- [cyc/hir/semantic_analysis/name_resolution.py](../../cyc/hir/semantic_analysis/name_resolution.py): applies top-level bindings in source order, constructs scope chains, and enforces local function restrictions.
+- [cyc/hir/semantic_analysis/calls.py](../../cyc/hir/semantic_analysis/calls.py): helper logic for looking up overload sets and selecting candidates for module/class/function calls.
+- [cyc/hir/semantic_analysis/type_inference.py](../../cyc/hir/semantic_analysis/type_inference.py): invokes overload resolution during type inference and records the result on `HirCall.resolved_func`.
+- [cyc/mir/lower.py](../../cyc/mir/lower.py): lowers calls directly from `HirCall.resolved_func` without re-running overload resolution.
 
-验证入口：
+Verification entry points:
 
 - [tests/unit/test_scope_overloader.py](../../tests/unit/test_scope_overloader.py)
 - [tests/integration/test_scope_overloader_integration.py](../../tests/integration/test_scope_overloader_integration.py)
 - [examples/overload_model](../../examples/overload_model)
 
-常用验证命令：
+Common verification commands:
 
 ```bash
 python -m unittest discover -s tests
@@ -726,9 +726,9 @@ python -m cyc.main ir examples/overload_model/generic_constraint_latest.cy
 python -m cyc.main ir examples/overload_model/import_cycle_a.cy
 ```
 
-## 已知限制
+## Known Limitations
 
-- overload resolution 当前使用“最新匹配胜出”，没有更复杂的 specificity ranking。
-- `*args` / `**kwargs` 只做基础形状判断，尚未完整展开类型匹配。
-- 顶层运行时语句尚未作为 module body 执行；入口逻辑应放在 `main()`。
-- imported module 的 `main()` 不执行；当前 executable 只从入口 module 的 `main()` 调用内部 module init/fini。
+- Overload resolution currently uses a "latest match wins" rule without more complex specificity ranking.
+- `*args` / `**kwargs` perform only basic shape checks and do not yet do full unpacked type matching.
+- Top-level runtime statements are not executed as a general module body for imported modules; entry logic should be placed in `main()`.
+- Imported modules' `main()` functions are not executed; the current executable invokes internal module init/fini only from the entry module's `main()`.

@@ -1,15 +1,15 @@
 # Cy User Guide
 
-本文是一份面向新用户的 Cy 入门指南，目标是让你快速写出能运行的小程序，并理解当前仓库实现中的主要语言特性。
+This guide introduces Cy to new users so you can quickly write runnable programs and understand the main language features implemented in this repository.
 
-Cy 的语法接近 Python：使用缩进组织代码，函数和类写法简洁。语义更接近 C++：值语义、确定性析构、显式引用、可重载运算符，以及面向系统编程的类型模型。更完整的设计说明见
-[`docs/language/grammar.md`](language/grammar.md)。
+Cy's syntax is close to Python: indentation defines code blocks, and functions and classes are concise. Its semantics are closer to C++: value semantics, deterministic destruction, explicit references, operator overloading, and a systems-oriented type model. For the full design specification, see
+[`docs/language/grammar.md`](language/grammar.md).
 
 ## Quick Start
 
-仓库根目录提供 `./cy` 命令。下面的命令默认已经安装 `requirements.txt` 中的 Python 依赖，并且本机 LLVM/clang 环境可用。
+The repository root provides the `./cy` command. The commands below assume the Python dependencies in `requirements.txt` are installed and a local LLVM/clang toolchain is available.
 
-创建 `hello.cy`：
+Create `hello.cy`:
 
 ```python
 def main() -> int64:
@@ -17,30 +17,30 @@ def main() -> int64:
     return 0
 ```
 
-运行：
+Run it:
 
 ```bash
 ./cy run hello.cy
 ```
 
-查看 LLVM IR：
+Inspect LLVM IR:
 
 ```bash
 ./cy ir hello.cy
 ```
 
-构建可执行文件：
+Build a native executable:
 
 ```bash
 ./cy build hello.cy -o hello
 ./hello
 ```
 
-普通程序推荐显式定义 `main() -> int64`。`main` 的返回值就是进程退出码。
+For normal programs, defining an explicit `main() -> int64` is recommended. The return value of `main` is the process exit code.
 
-## 程序结构
+## Program Structure
 
-Cy 文件由 import、顶层声明和函数/类定义组成。缩进决定代码块范围，行尾不需要分号。
+A Cy file consists of imports, top-level declarations, and function/class definitions. Indentation determines block scope, and trailing semicolons are not required.
 
 ```python
 from math_utils import twice
@@ -51,22 +51,22 @@ def main() -> int64:
     return 0
 ```
 
-如果一个文件有显式 `main`，就不要再混用顶层可执行语句。模块成员默认公开；以下划线开头的名字约定为私有。
+If a file defines an explicit `main`, do not mix it with top-level executable statements. Module members are public by default; names starting with an underscore are private by convention.
 
-## 注释
+## Comments
 
-单行注释使用 `#`。
+Single-line comments use `#`.
 
 ```python
 def main() -> int64:
-    # 这里会输出一行文本
+    # Prints a line of text
     print("Cy")
     return 0
 ```
 
-## 基本类型和变量
+## Primitive Types and Variables
 
-Cy 支持整数、浮点、布尔、字符串和 `None`。变量可以由初始化表达式推断类型，也可以显式标注类型。
+Cy supports integers, floating-point numbers, booleans, strings, and `None`. Variable types can be inferred from initializers or annotated explicitly.
 
 ```python
 def main() -> int64:
@@ -81,15 +81,15 @@ def main() -> int64:
     return count + step
 ```
 
-常用内建类型包括：
+Common built-in types include:
 
-- 整数：`int8`、`int16`、`int32`、`int64`、`uint8`、`uint16`、`uint32`、`uint64`
-- 浮点：`float32`、`float64`
-- 其他：`bool`、`str`、`NoneType`
+- Integers: `int8`, `int16`, `int32`, `int64`, `uint8`, `uint16`, `uint32`, `uint64`
+- Floating-point: `float32`, `float64`
+- Other: `bool`, `str`, `NoneType`
 
-## 运算符
+## Operators
 
-基础算术、比较和布尔运算按常见写法使用。
+Basic arithmetic, comparison, and boolean operators follow standard syntax.
 
 ```python
 def main() -> int64:
@@ -107,11 +107,11 @@ def main() -> int64:
     return 0
 ```
 
-自定义类型也可以通过特殊方法重载运算符，见“运算符重载”。
+User-defined types can also overload operators via special methods; see "Operator Overloading".
 
-## 控制流
+## Control Flow
 
-`if`、`elif`、`else` 和 Python 类似。
+`if`, `elif`, and `else` work similarly to Python.
 
 ```python
 def classify(score: int64) -> str:
@@ -127,7 +127,7 @@ def main() -> int64:
     return 0
 ```
 
-也可以使用条件表达式：
+Conditional expressions are also supported:
 
 ```python
 def main() -> int64:
@@ -137,9 +137,9 @@ def main() -> int64:
     return 0
 ```
 
-## 循环
+## Loops
 
-`while` 适合未知次数循环，`for` 可以遍历 `range(...)` 或可迭代对象。
+`while` is suited for loops with an unknown iteration count, and `for` iterates over `range(...)` or iterable objects.
 
 ```python
 def main() -> int64:
@@ -156,7 +156,7 @@ def main() -> int64:
     return total
 ```
 
-在 `for` 循环体中抛出 `StopIteration` 可以提前结束遍历：
+Raising `StopIteration` inside a `for` loop body ends iteration early:
 
 ```python
 def main() -> int64:
@@ -170,9 +170,9 @@ def main() -> int64:
     return total
 ```
 
-## 函数
+## Functions
 
-函数默认就是泛型模板：不写类型时，编译器会按调用处实际类型实例化。类型注解表示约束和返回类型。
+Functions are generic templates by default: when annotations are omitted, the compiler instantiates them based on the argument types at each call site. Type annotations express constraints and return types.
 
 ```python
 def add(a, b):
@@ -187,7 +187,7 @@ def main() -> int64:
     return q * 10 + r
 ```
 
-默认参数、可变参数和关键字参数也可用于普通函数。
+Default arguments, variadic arguments, and keyword arguments are also supported on regular functions.
 
 ```python
 def greet(name: str = "Cy"):
@@ -200,9 +200,9 @@ def main() -> int64:
     return 0
 ```
 
-## 显式泛型
+## Explicit Generics
 
-简单函数通常不需要写泛型参数；当你希望在签名中复用同一个类型变量时，可以显式写出。
+Simple functions usually do not need explicit type parameters. Write them explicitly when you want to relate multiple positions in a signature with the same type variable.
 
 ```python
 def identity[T](x: T) -> T:
@@ -212,9 +212,9 @@ def main() -> int64:
     return identity(42)
 ```
 
-## Lambda 和闭包
+## Lambdas and Closures
 
-Cy 支持 lambda 和闭包。闭包可以捕获外层变量；如果需要修改外层绑定，使用 `nonlocal`。
+Cy supports lambdas and closures. Closures can capture outer variables; use `nonlocal` when modifying an outer binding.
 
 ```python
 def make_counter(start: int64):
@@ -232,7 +232,7 @@ def main() -> int64:
     return counter()
 ```
 
-简单表达式可以写成 lambda：
+Simple expressions can be written as lambdas:
 
 ```python
 def main() -> int64:
@@ -240,9 +240,9 @@ def main() -> int64:
     return inc(41)
 ```
 
-## 内建容器
+## Built-in Containers
 
-常用容器包括 `list[T]`、`dict[K, V]`、`set[T]`、`tuple[...]`。空容器建议显式标注类型。
+Common containers include `list[T]`, `dict[K, V]`, `set[T]`, and `tuple[...]`. Empty containers should be annotated explicitly.
 
 ```python
 def main() -> int64:
@@ -261,7 +261,7 @@ def main() -> int64:
     return total
 ```
 
-不要依赖空字面量自动推断：
+Do not rely on type inference for empty container literals:
 
 ```python
 def main() -> int64:
@@ -272,9 +272,9 @@ def main() -> int64:
     return table["answer"]
 ```
 
-## 字符串
+## Strings
 
-`str` 是 UTF-8 字符串。`len(s)` 返回字节长度；如需 Unicode 码点或 grapheme 数量，使用字符串方法。
+`str` is a UTF-8 string. `len(s)` returns the byte length; use string methods when you need Unicode code point or grapheme cluster counts. In the example below, `"Cy语言"` contains two ASCII characters and two 3-byte UTF-8 CJK characters (8 bytes, 4 code points, 4 grapheme clusters):
 
 ```python
 def main() -> int64:
@@ -288,11 +288,11 @@ def main() -> int64:
     return 0
 ```
 
-当前字符串不使用 `s[i]` 取字符；需要按字节、码点或 grapheme 语义选择对应方法。
+Strings do not currently support `s[i]` indexing; choose the appropriate method depending on whether you want byte, code point, or grapheme semantics.
 
-## 引用
+## References
 
-`ref[T]` 是显式可变引用，解引用使用 `x()`；`cref[T]` 是只读引用，通常自动解引用。
+`ref[T]` is an explicit mutable reference, dereferenced with `x()`. `cref[T]` is a read-only reference that dereferences automatically in normal read contexts.
 
 ```python
 def bump(x: ref[int64]):
@@ -307,7 +307,7 @@ def main() -> int64:
     return read_plus_one(n)
 ```
 
-`ref[T]` 可以是 `None`，使用前需要判断：
+`ref[T]` can be `None`, so check it before dereferencing:
 
 ```python
 def main() -> int64:
@@ -320,11 +320,11 @@ def main() -> int64:
     return 0
 ```
 
-`uref` 是无类型引用，主要用于底层接口；`vref[T]` 是带 vtable 的虚引用，常和 `@interface` 声明的 class interface surface 一起使用。
+`uref` is an untyped reference primarily intended for low-level interfaces. `vref[T]` is a virtual reference carrying a vtable, typically used with class interface surfaces declared with `@interface`.
 
-## 类和值语义
+## Classes and Value Semantics
 
-类使用字段声明和方法定义。`__init__` 是构造函数；对象按值持有，离开作用域时会按规则析构。
+Classes consist of field declarations and method definitions. `__init__` is the constructor; objects are held by value and destroyed deterministically when leaving scope.
 
 ```python
 class Counter:
@@ -345,7 +345,7 @@ def main() -> int64:
     return c.get()
 ```
 
-如果类型需要释放资源，可以定义 `__del__`。析构函数应保持简单，不要调用可能抛出异常的函数；赋值行为可以通过 `__assign__` 定制。
+If a type needs to release resources, define `__del__`. Keep destructors simple and avoid calling functions that may raise exceptions. Copy/assignment behavior can be customized via `__assign__`.
 
 ```python
 class LogValue:
@@ -362,9 +362,9 @@ def main() -> int64:
     return x.value
 ```
 
-## 继承
+## Inheritance
 
-类可以继承名义基类，也可以继承只贡献 interface surface 的 interface-only class；需要强制实现检查时，使用 `class Interface(Protocol)` 定义 hard Protocol。当前实现会保守拒绝同名字段、重复直接基类、共享祖先等尚无消歧语法的 storage 布局。
+Classes can inherit from nominal base classes as well as interface-only classes that contribute only an interface surface. When compile-time conformance checking is required, define a hard `Protocol` with `class Interface(Protocol)`. The current implementation conservatively rejects storage layouts that lack disambiguation syntax, such as duplicate field names, duplicate direct bases, and shared storage ancestors.
 
 ```python
 class Animal:
@@ -381,9 +381,9 @@ def main() -> int64:
     return 0
 ```
 
-## 运算符重载
+## Operator Overloading
 
-自定义类型可以实现特殊方法来支持运算符和容器协议。
+User-defined types can implement special methods to support operators and container protocols.
 
 ```python
 class Point:
@@ -410,11 +410,11 @@ def main() -> int64:
     return 0
 ```
 
-常见特殊方法包括 `__add__`、`__eq__`、`__getitem__`、`__setitem__`、`__len__`、`__iter__`。
+Common special methods include `__add__`, `__eq__`, `__getitem__`, `__setitem__`, `__len__`, and `__iter__`.
 
-## Interface 和动态派发
+## Interfaces and Dynamic Dispatch
 
-class 同时定义名义类型和 interface surface。普通类型注解是静态约束语义；需要运行期动态派发时显式使用 `vref[Interface]`。进入 `vref` vtable 的方法必须标记 `@interface`。
+A `class` defines both a nominal type and an interface surface. Plain type annotations express static constraints; when runtime dynamic dispatch is needed, use `vref[Interface]` explicitly. Methods that enter a `vref` vtable must be marked with `@interface`.
 
 ```python
 class Scored:
@@ -438,13 +438,11 @@ def main() -> int64:
     return total(vref[Scored](box))
 ```
 
-`class Name(Protocol)` 表示 hard interface，编译器会在 concrete 使用点检查所有 `@interface ...` requirement
-和 associated type requirement。更完整的接口、associated type 和 vtable 规则见
-`docs/language/grammar.md`。
+`class Name(Protocol)` declares a hard interface; the compiler checks all `@interface ...` requirements and associated type requirements at concrete use sites. For full interface, associated type, and vtable rules, see [`docs/language/grammar.md`](language/grammar.md).
 
-## Variant、Optional 和 `|`
+## Variant, Optional, and `|`
 
-当一个存储位置需要保存多种可能类型时，使用 `variant[A, B]`、`optional[T]` 或存储类型中的 `A | B`。
+When a single storage location must hold one of several possible types, use `variant[A, B]`, `optional[T]`, or `A | B` in a storage type context.
 
 ```python
 def score(value: variant[int64, str]) -> int64:
@@ -460,7 +458,7 @@ def main() -> int64:
     return score(a) + score(b)
 ```
 
-`optional[T]` 等价于 `variant[T, None]`：
+`optional[T]` is equivalent to `variant[T, None]`:
 
 ```python
 def get_or_zero(value: optional[int64]) -> int64:
@@ -476,11 +474,11 @@ def main() -> int64:
     return get_or_zero(x) + get_or_zero(y)
 ```
 
-注意：函数参数中的 `A | B` 是静态联合约束，不是 tagged storage。如果函数体需要运行时标签判断，参数应写成 `variant[A, B]` 或 `optional[T]`。
+Note: `A | B` in a function parameter is a static union constraint, not tagged storage. If the function body needs runtime tag checks, annotate the parameter as `variant[A, B]` or `optional[T]`.
 
-## 反射
+## Reflection
 
-`type(expr)` 返回类型信息；`isinstance(expr, T)` 判断类型兼容性；`hasattr(expr, "name")` 判断字段或方法是否存在。
+`type(expr)` returns type information; `isinstance(expr, T)` checks type compatibility; `hasattr(expr, "name")` checks whether a field or method exists.
 
 ```python
 class User:
@@ -503,7 +501,7 @@ def main() -> int64:
 
 ## Match
 
-`match`/`case` 可以按值、类型、元组或类结构分派。简单用法如下：
+`match`/`case` dispatches by value, type, tuple structure, or class structure. Simple example:
 
 ```python
 def describe(x: int64) -> str:
@@ -520,11 +518,11 @@ def main() -> int64:
     return 0
 ```
 
-结合 `variant` 时，常见做法是先用 `isinstance` 缩窄类型，再访问具体值。
+When working with `variant`, a common pattern is to narrow the type with `isinstance` (or type `case`) before accessing the concrete value.
 
-## 异常
+## Exceptions
 
-使用 `raise` 抛出异常，用 `try`/`except`/`finally` 处理。内建异常包括 `Exception`、`ValueError`、`RuntimeError`、`TypeError`、`StopIteration` 等。
+Raise exceptions with `raise` and handle them with `try`/`except`/`finally`. Built-in exceptions include `Exception`, `ValueError`, `RuntimeError`, `TypeError`, and `StopIteration`.
 
 ```python
 def checked_div(a: int64, b: int64) -> int64:
@@ -542,7 +540,7 @@ def main() -> int64:
         print("done")
 ```
 
-用户自定义异常应继承 `Exception` 或 `BaseException`：
+User-defined exceptions should inherit from `Exception` or `BaseException`:
 
 ```python
 class MyError(Exception):
@@ -558,18 +556,18 @@ def main() -> int64:
         return e.code
 ```
 
-## 模块和导入
+## Modules and Imports
 
-一个 `.cy` 文件可以导入另一个 `.cy` 文件中的公开声明。
+A `.cy` file can import public declarations from another `.cy` file.
 
-`math_utils.cy`：
+`math_utils.cy`:
 
 ```python
 def twice(x: int64) -> int64:
     return x * 2
 ```
 
-`main.cy`：
+`main.cy`:
 
 ```python
 from math_utils import twice
@@ -578,13 +576,13 @@ def main() -> int64:
     return twice(21)
 ```
 
-当前入门路径建议优先使用 `from module import name`。`import module as alias` 语法仍在演进中，后续以测试覆盖状态为准。
+For introductory code, prefer `from module import name`. The `import module as alias` form is still evolving; check current test coverage for exact status.
 
-## Decorator
+## Decorators
 
-当前主要支持内建 decorator，例如 `@overload`、`@staticmethod`、`@const`。未知 decorator 会被拒绝。
+Cy currently supports built-in decorators such as `@overload`, `@staticmethod`, and `@const`. Unknown decorators are rejected.
 
-`@overload` 用于声明同名重载函数：
+`@overload` declares overloaded functions sharing the same name:
 
 ```python
 @overload
@@ -599,7 +597,7 @@ def main() -> int64:
     return size(40) + size("cy")
 ```
 
-`@staticmethod` 用于类静态方法：
+`@staticmethod` declares a static class method:
 
 ```python
 class Math:
@@ -611,9 +609,9 @@ def main() -> int64:
     return Math.twice(21)
 ```
 
-## Type Alias 和类型对象
+## Type Aliases and Type Objects
 
-可以给复杂类型起别名，让签名更清晰。
+You can alias complex types to keep signatures readable.
 
 ```python
 Score = int64
@@ -627,11 +625,11 @@ def main() -> int64:
     return get_score(scores, "cy")
 ```
 
-`type(expr)` 可用于需要类型对象的反射场景；普通业务代码通常不需要显式操作类型对象。
+`type(expr)` is available for reflection scenarios requiring type objects; ordinary application code rarely needs to manipulate type objects directly.
 
-## 内存和底层构造
+## Memory and Low-Level Constructs
 
-常规代码优先使用值语义、局部变量、容器和 `new`。更底层的 `alloc`、`dealloc`、placement `new` 主要用于 runtime、FFI 或资源管理实验。
+Prefer value semantics, local variables, containers, and `new` in normal code. Lower-level constructs such as `alloc`, `dealloc`, and placement `new` are primarily intended for runtime code, FFI, or resource-management experiments.
 
 ```python
 class Box:
@@ -647,11 +645,11 @@ def main() -> int64:
     return value
 ```
 
-使用显式内存管理时，确保每个 owning allocation 都有对应释放路径。
+When using explicit memory management, ensure every owning allocation has a matching deallocation path.
 
-## 完整示例：统计分数
+## Complete Example: Score Statistics
 
-下面的例子组合了类、列表、循环、函数和异常处理。
+The following example combines classes, lists, loops, functions, and exception handling.
 
 ```python
 class ScoreBook:
@@ -685,12 +683,12 @@ def main() -> int64:
         return 1
 ```
 
-## 常见坑
+## Common Pitfalls
 
-- 空 `[]`、`{}` 缺少上下文时不要依赖自动推断，写成 `xs: list[int64] = []`、`m: dict[str, int64] = {}`。
-- 需要运行时保存多种类型时，先声明 `variant[...]`、`optional[...]` 或存储上下文的 `A | B`；普通分支赋值不会自动合流为 variant。
-- 函数参数里的 `A | B` 是静态约束，不是 runtime tagged value。
-- `ref[T]` 读写要用 `p()`；`cref[T]` 通常自动解引用。
-- `str` 是 UTF-8 字节串；`len(s)` 是字节长度，不是 Unicode 字符数量。
-- 内建异常构造如 `ValueError("msg")` 只应在 `raise` 中使用。
-- 修改 grammar 后需要重新生成并提交 `cyc/grammar/antlr/*`，普通文档和编译器实现修改不需要。
+- Do not rely on automatic inference for empty `[]` or `{}` without context; write `xs: list[int64] = []` and `m: dict[str, int64] = {}`.
+- When a variable must store multiple types at runtime, declare `variant[...]`, `optional[...]`, or `A | B` in a storage context upfront; ordinary branch assignments do not automatically merge into a variant.
+- `A | B` in a function parameter is a static constraint, not a runtime tagged value.
+- Read and write `ref[T]` via `p()`; `cref[T]` dereferences automatically in normal read contexts.
+- `str` is a UTF-8 byte sequence; `len(s)` returns the byte length, not the number of Unicode characters.
+- Built-in exception constructors such as `ValueError("msg")` should only be used in `raise` statements.
+- Modifying the grammar requires regenerating and committing `cyc/grammar/antlr/*`; ordinary documentation and compiler implementation changes do not.

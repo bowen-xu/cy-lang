@@ -1,5 +1,7 @@
-\documentclass[UTF8,11pt,fontset=fandol]{ctexart}
+\documentclass[11pt,a4paper]{article}
 
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
 \usepackage[a4paper,margin=2.35cm]{geometry}
 \usepackage{amsmath,amssymb}
 \usepackage{booktabs}
@@ -65,7 +67,7 @@
   tfthin/.style={-{Latex[length=1.8mm]}, draw=tfblue}
 }
 
-\title{\TypeFlow 类型推断算法与实现机制研究报告}
+\title{Research Report on the \TypeFlow{} Type Inference Algorithm and Implementation}
 \author{cy-lang TypeFlow review report}
 \date{\today}
 
@@ -73,55 +75,55 @@
 \maketitle
 
 \begin{abstract}
-本文以代码 review 和算法掌握为目标，重新组织 \TypeFlow 的实现机制。与普通模块清单不同，本文用伪代码、流程图和逐步例子说明 \TypeFlow 如何在编译期进行抽象执行：它把程序降成控制流图，在每个程序点保存抽象环境，通过 transfer function 传播类型、storage、variant tag、容器事实、引用和副作用；分支合流时使用 join，循环和递归通过固定点求解，泛型调用通过 summary 和受控分支求解，增量分析通过模块 revision 与 summary replay 避免全量重算。本文也说明当前实现与 Cy 的边界：\TypeFlow 是独立算法模块，具备 Cy HIR adapter、report/enforcement/apply validation 和完整 gate，但并不等于默认替换 Cy 当前 TypeInferrer。
+This report reorganizes the implementation mechanisms of \TypeFlow{} for code review and algorithmic understanding. Unlike a plain module inventory, it uses pseudocode, flowcharts, and step-by-step examples to explain how \TypeFlow{} performs compile-time abstract execution: programs are lowered into control-flow graphs, an abstract environment is maintained at every program point, and transfer functions propagate types, storage, variant tags, container facts, references, and side effects. Control-flow merges use join operations, loops and recursion are solved via fixed points, generic calls are resolved through summaries and controlled case splitting, and incremental analysis avoids full recomputation via module revisions and summary replay. The report also clarifies the boundary between \TypeFlow{} and Cy: \TypeFlow{} is an independent algorithmic module equipped with a Cy HIR adapter, report/enforcement/apply validation, and a full gate, rather than a default drop-in replacement for Cy's current \code{TypeInferrer}.
 \end{abstract}
 
 \tableofcontents
 \newpage
 
-\section{本文如何阅读}
+\section{How to Read This Report}
 
-如果目标是掌握代码，建议不要从 \code{typeflow/engine.py} 第一行开始读。那会遇到大量 builtin、容器、泛型、异常和 ref 细节，容易失去主线。正确的阅读路径是：
+If your goal is to master the codebase, avoid starting from line 1 of \code{typeflow/engine.py}. Doing so immediately immerses you in builtin, container, generic, exception, and ref details and obscures the main thread. The recommended reading order is:
 
 \begin{enumerate}[label=\arabic*.]
-  \item 先理解抽象域：\code{TypeKey -> TypeSet -> AbstractValue -> TypeEnv}。
-  \item 再理解控制流：结构化 IR 如何变成 CFG，CFG 如何 worklist 固定点。
-  \item 再理解调用：函数/方法/构造器如何生成 summary，summary 如何在调用点 materialize。
-  \item 最后再看 Cy adapter、reporting、validation 和各类 builtin 规则。
+  \item First, understand the abstract domain: \code{TypeKey -> TypeSet -> AbstractValue -> TypeEnv}.
+  \item Next, understand control flow: how structured IR becomes a CFG, and how the CFG reaches a worklist fixed point.
+  \item Next, understand calls: how functions, methods, and constructors produce summaries, and how summaries are materialized at call sites.
+  \item Finally, examine the Cy adapter, reporting, validation, and builtin rules.
 \end{enumerate}
 
-本文采用同样顺序展开。每个核心机制都给出：
+This report follows the same order. For each core mechanism, it provides:
 
 \begin{itemize}
-  \item 一段简化伪代码；
-  \item 一个流程图；
-  \item 一个小例子；
-  \item 例子中的内部状态变化。
+  \item a simplified pseudocode listing;
+  \item a flowchart;
+  \item a small example;
+  \item the internal state transitions during that example.
 \end{itemize}
 
-\section{核心术语：先把语言说清楚}
+\section{Core Terminology}
 
 \begin{longtable}{L{0.23\textwidth}L{0.67\textwidth}}
 \toprule
-术语 & 解释 \\
+Term & Explanation \\
 \midrule
-\textbf{程序点} & 静态分析需要保存状态的位置。最常见的是 CFG 中每个基本块的入口和出口，也包括 return site、escape site、exception edge、StopIteration split 等。它不是源码行号；一行源码可能产生多个程序点。代码上对应 \code{ControlFlowGraph.blocks} 中的 block id，以及 \code{TypeFlowResult.return_site_contexts} 等补充上下文。\\
-\textbf{程序点集合 $P$} & 所有程序点的集合。若一个函数被降为 CFG，则 $P$ 近似等于所有 basic block id 加上特殊出口/return/escape 位置。代码里没有显式变量叫 $P$；它是 \code{cfg.blocks.keys()}、\code{cfg.entry}、\code{cfg.exit} 和边上下文共同形成的分析空间。\\
-\textbf{抽象值} & 对运行时值的静态近似。它不是实际值，而是类型集合、storage type、常量、variant tag、对象身份、容器结构、ref/lifetime 等事实的组合。代码对应 \code{AbstractValue}。\\
-\textbf{抽象环境} & 某个程序点上编译器知道的全部事实，包括变量绑定、字段事实、容器 child facts、global/nonlocal、deleted/maybe-deleted region 等。代码对应 \code{TypeEnv}。\\
-\textbf{抽象环境集合 $E$} & 所有可能 \code{TypeEnv} 的集合。transfer function 接收一个 \code{TypeEnv}，返回一个新的 \code{TypeEnv}。$E$ 不会被枚举；它由 \code{TypeEnv} 的字段和更新/join 操作隐式定义。\\
-\textbf{transfer function} & 抽象执行一条语句或一条边时对环境的变换。线性语句对应 \code{_transfer_linear_stmt}，条件/异常边对应 \code{_transfer_edge} 和 \code{_transfer_exception_edge}，表达式推断对应 \code{infer_expr} 及 \code{_infer_*} helper。\\
-\textbf{join} & 控制流合流时合并事实。例如 then 分支推出 \code{x:int64}，else 分支推出 \code{x:str}，join 后 \code{x} 的 storage/current candidate 可能变为 \code{variant[int64,str]}。代码对应 \code{TypeSet.join}、\code{AbstractValue.join}、\code{TypeEnv.join}。\\
-\textbf{固定点} & worklist 继续传播也不再改变任何程序点状态时的稳定结果。循环、递归、互递归和跨模块 summary 都依赖固定点，而不真实执行无限次。\\
-\textbf{storage type} & 声明或容器允许存储的类型，回答“这个位置能装什么”。例如 \code{x: variant[int64,str]} 的 storage 是 \code{variant[int64,str]}。代码对应 \code{AbstractValue.storage_type}。\\
-\textbf{current type} & 当前路径上实际可能是什么，回答“走到这个程序点时它现在可能是什么”。代码主要由 \code{AbstractValue.type_set} 和 \code{VariantFact} 表达。\\
-\textbf{variant tag certainty} & 对 variant 来说，当前是否能确定具体 tag。例如 \code{x} 的 storage 是 \code{variant[int64,str]}，但在 \code{isinstance(x,int64)} true 分支里 current tag 确定为 \code{int64}。\\
-\textbf{summary} & 函数/方法/模块的分析摘要。它记录返回值、参数写入、field/index write/delete、global write、escape、consume、StopIteration 等效果。代码对应 \code{FunctionSummary} 和 \code{ModuleSummary}。\\
-\textbf{lowering-readiness} & 推断结果是否安全进入后续 lowering。要求没有 unresolved top/unknown，没有返回局部 ref，没有引用已释放 region。代码对应 \code{typeflow/validation.py}。\\
+\textbf{Program point} & A location where static analysis stores state. Most commonly, these are the entry and exit of each basic block in the CFG, as well as return sites, escape sites, exception edges, and \code{StopIteration} splits. It is not a source line number; a single source line may generate multiple program points. In code, this corresponds to block IDs in \code{ControlFlowGraph.blocks} along with supplementary contexts such as \code{TypeFlowResult.return_site_contexts}.\\
+\textbf{Program point set $P$} & The set of all program points. When a function is lowered to a CFG, $P$ approximates all basic block IDs together with special exit, return, and escape positions. There is no explicit variable named $P$ in code; it is the analysis space jointly formed by \code{cfg.blocks.keys()}, \code{cfg.entry}, \code{cfg.exit}, and edge contexts.\\
+\textbf{Abstract value} & A static approximation of a runtime value. Rather than a concrete value, it combines a type set, storage type, constant, variant tag, object identity, container structure, and ref/lifetime facts. In code, this corresponds to \code{AbstractValue}.\\
+\textbf{Abstract environment} & All facts known to the compiler at a given program point, including variable bindings, field facts, container child facts, global/nonlocal state, and deleted/maybe-deleted regions. In code, this corresponds to \code{TypeEnv}.\\
+\textbf{Abstract environment set $E$} & The set of all possible \code{TypeEnv} instances. A transfer function takes a \code{TypeEnv} and returns a new \code{TypeEnv}. $E$ is never enumerated; it is implicitly defined by the fields and update/join operations of \code{TypeEnv}.\\
+\textbf{Transfer function} & The environment transformation performed when abstractly executing a statement or edge. Linear statements correspond to \code{_transfer_linear_stmt}, conditional/exception edges to \code{_transfer_edge} and \code{_transfer_exception_edge}, and expression inference to \code{infer_expr} and \code{_infer_*} helpers.\\
+\textbf{Join} & Merging facts at control-flow confluence. For instance, if the \code{then} branch infers \code{x:int64} and the \code{else} branch infers \code{x:str}, joining produces a storage/current candidate of \code{variant[int64,str]} for \code{x}. In code, this corresponds to \code{TypeSet.join}, \code{AbstractValue.join}, and \code{TypeEnv.join}.\\
+\textbf{Fixed point} & A stable state where continuing worklist propagation no longer changes the state at any program point. Loops, recursion, mutual recursion, and cross-module summaries all rely on fixed points rather than unbounded execution.\\
+\textbf{Storage type} & The type a declaration or container is permitted to store, answering ``what can this slot hold?'' For example, \code{x: variant[int64,str]} has storage type \code{variant[int64,str]}. In code, this corresponds to \code{AbstractValue.storage_type}.\\
+\textbf{Current type} & What a value may actually be along the current path, answering ``what can it be when execution reaches this program point?'' Represented primarily by \code{AbstractValue.type_set} and \code{VariantFact}.\\
+\textbf{Variant tag certainty} & For a variant, whether its concrete tag is statically known at the current point. For example, \code{x} may have storage \code{variant[int64,str]}, yet on the true branch of \code{isinstance(x,int64)} its current tag is definitely \code{int64}.\\
+\textbf{Summary} & An analysis summary of a function, method, or module. It records return values, parameter writes, field/index writes and deletes, global writes, escapes, consumes, and \code{StopIteration} effects. In code, this corresponds to \code{FunctionSummary} and \code{ModuleSummary}.\\
+\textbf{Lowering-readiness} & Whether inference results are safe to pass to downstream lowering. Requires no unresolved top/unknown types, no returned local refs, and no references to deallocated regions. In code, this corresponds to \code{typeflow/validation.py}.\\
 \bottomrule
 \end{longtable}
 
-\section{一张图看懂整体管线}
+\section{Overall Pipeline at a Glance}
 
 \begin{center}
 \begin{tikzpicture}[
@@ -129,11 +131,11 @@
   pipebox/.style={tfbox,text width=38mm},
   cachebox/.style={tfbox,text width=40mm}
 ]
-  \node[pipebox] (source) at (0,0) {Cy HIR\\或独立 TypeFlow IR};
-  \node[pipebox] (adapter) at (0,-1.55) {Adapter\\类型归一化\\sidecar effects};
-  \node[pipebox] (cfg) at (0,-3.10) {CFGBuilder\\生成基本块和边};
-  \node[pipebox] (engine) at (0,-4.65) {TypeFlowEngine\\worklist 抽象执行};
-  \node[pipebox] (validation) at (0,-6.20) {Validation\\lowering-readiness};
+  \node[pipebox] (source) at (0,0) {Cy HIR\\or Standalone TypeFlow IR};
+  \node[pipebox] (adapter) at (0,-1.55) {Adapter\\Type Normalization\\Sidecar Effects};
+  \node[pipebox] (cfg) at (0,-3.10) {CFGBuilder\\Basic Blocks \& Edges};
+  \node[pipebox] (engine) at (0,-4.65) {TypeFlowEngine\\Worklist Abstract Execution};
+  \node[pipebox] (validation) at (0,-6.20) {Validation\\Lowering-Readiness};
   \node[pipebox] (report) at (0,-7.75) {Report / Suggest\\Enforce / Apply};
   \node[cachebox] (summary) at (5.3,-4.65) {Function/Module\\Summary Cache};
 
@@ -147,18 +149,18 @@
 \end{tikzpicture}
 \end{center}
 
-管线可以理解为四层：
+The pipeline can be viewed as four layers:
 
 \begin{enumerate}[label=\arabic*.]
-  \item \textbf{输入层}：独立 IR 或 Cy semantic HIR。
-  \item \textbf{控制流层}：把结构化语句变成 CFG。
-  \item \textbf{抽象执行层}：在 CFG 上传播 \code{TypeEnv}。
-  \item \textbf{验证/接入层}：把结果用于 report、suggest、enforce、apply validation。
+  \item \textbf{Input layer}: standalone IR or Cy semantic HIR.
+  \item \textbf{Control-flow layer}: lowers structured statements into a CFG.
+  \item \textbf{Abstract execution layer}: propagates \code{TypeEnv} over the CFG.
+  \item \textbf{Validation/integration layer}: consumes results for reporting, suggestions, enforcement, and apply validation.
 \end{enumerate}
 
-\section{贯穿例子：一个小程序跑完整套算法}
+\section{Running Example: One Small Program Through the Full Algorithm}
 
-下面只使用一个例子。它由两个小模块组成，因为跨模块推断必须有模块边界；但整个分析只围绕同一个入口 \code{main} 展开。这个例子同时覆盖：variant narrowing、分支 join、循环固定点、StopIteration split、函数 summary、跨模块 summary、递归 summary 固定点、泛型 actual-side split、expected type 反向传播、参数写入 effect、summary cache、增量失效和 lowering-readiness。
+Below we use a single running example composed of two small modules, since cross-module inference requires a module boundary; however, the entire analysis centers on one entry point, \code{main}. This example exercises variant narrowing, branch join, loop fixed points, \code{StopIteration} splitting, function summaries, cross-module summaries, recursive summary fixed points, generic actual-side splitting, backward expected-type propagation, parameter-write effects, summary caching, incremental invalidation, and lowering-readiness.
 
 \begin{lstlisting}[language=Python]
 # lib.cy
@@ -207,98 +209,98 @@ def main(flag: bool,
     return total + score(seen, limit) + to_int(v)
 \end{lstlisting}
 
-\subsection{这个单一例子覆盖什么}
+\subsection{What This Single Example Covers}
 
 \begin{longtable}{L{0.25\textwidth}L{0.63\textwidth}}
 \toprule
-机制 & 在同一个例子中的位置 \\
+Mechanism & Location in the Running Example \\
 \midrule
-variant storage/current & \code{raw}、\code{v}、\code{item} 都是或来自 \code{variant[int64,str]}。\\
-narrowing & \code{to_int} 用 \code{isinstance(x,int64)} 把 true 边缩窄成 \code{int64}，false 边缩窄成 \code{str}。\\
-join & \code{main} 的 \code{if flag} 后，\code{v:int64} 与 \code{v:str} 合流为 \code{variant[int64,str]}。\\
-循环和 StopIteration & \code{for item in stream} 同时产生 body 边和 StopIteration/after-loop 边，循环 header 通过 worklist 求固定点。\\
-跨模块 summary & \code{main} 调用的 \code{to_int/head/call0/push_score/score} 都来自 \code{lib.cy}。\\
-递归 summary & \code{score} 递归调用自己，使用 \code{IN_PROGRESS} placeholder 求 summary 固定点。\\
-泛型 split & \code{head(boxes)} 对 \code{variant[list[int64],list[str]]} 做 actual-side split。\\
-expected type & \code{total:int64 = call0(lambda:0)} 把 \code{int64} 反向下发到 \code{call0} 的 \code{T} 和 lambda return。\\
-参数写入 effect & \code{push_score(seen,x)} 的 summary 记录 \code{seen.append(x)}，调用点 materialize 参数写入。\\
-summary cache 和增量 & \code{to_int} 被多次调用；\code{lib.cy} 的 summary signature 决定 \code{app.cy} 是否 dirty。\\
-lowering-readiness & \code{main} 最终返回 \code{int64}，且没有 unresolved unknown/top 或局部 ref 逃逸。\\
+Variant storage/current & \code{raw}, \code{v}, and \code{item} are or originate from \code{variant[int64,str]}.\\
+Narrowing & \code{to_int} uses \code{isinstance(x,int64)} to narrow the true edge to \code{int64} and the false edge to \code{str}.\\
+Join & After \code{if flag} in \code{main}, \code{v:int64} and \code{v:str} merge into \code{variant[int64,str]}.\\
+Loops and \code{StopIteration} & \code{for item in stream} produces both a body edge and a \code{StopIteration}/after-loop edge; the loop header converges via worklist fixed point.\\
+Cross-module summaries & \code{to_int}, \code{head}, \code{call0}, \code{push_score}, and \code{score} called by \code{main} all come from \code{lib.cy}.\\
+Recursive summaries & \code{score} calls itself recursively, using an \code{IN_PROGRESS} placeholder to reach a summary fixed point.\\
+Generic splitting & \code{head(boxes)} performs actual-side splitting on \code{variant[list[int64],list[str]]}.\\
+Expected type & \code{total:int64 = call0(lambda:0)} propagates \code{int64} backward into \code{call0}'s \code{T} and the lambda return.\\
+Parameter-write effect & The summary of \code{push_score(seen,x)} records \code{seen.append(x)} and materializes the write at the call site.\\
+Summary cache \& incrementality & \code{to_int} is called multiple times; \code{lib.cy}'s summary signature determines whether \code{app.cy} becomes dirty.\\
+Lowering-readiness & \code{main} returns \code{int64} with no unresolved unknown/top types or local ref escapes.\\
 \bottomrule
 \end{longtable}
 
-\subsection{第一步：先求 lib.cy 的 summary}
+\subsection{Step 1: Solve Summaries for \code{lib.cy}}
 
-分析 \code{app.cy} 的 \code{main} 前，\TypeFlow 先按需取得 \code{lib.cy} 中被调用函数的 summary。调用点不内联整个函数体，而是 materialize summary 的返回值和 effect。
+Before analyzing \code{main} in \code{app.cy}, \TypeFlow{} obtains summaries on demand for the callees in \code{lib.cy}. Call sites do not inline callee bodies; instead, they materialize return values and effects from summaries.
 
 \begin{longtable}{L{0.18\textwidth}L{0.36\textwidth}L{0.36\textwidth}}
 \toprule
-函数 & 内部推断 & summary \\
+Function & Internal Inference & Summary \\
 \midrule
-\code{to_int} & true 边 \code{x:int64}；false 边 \code{x:str}，\code{len(x):int64}。 & 参数为 \code{variant[int64,str]} 时，返回 \code{int64}。\\
-\code{head[T]} & \code{xs:list[T]}，\code{xs[0]:T}。 & 返回元素类型 \code{T}，并保留泛型绑定关系。\\
-\code{call0[T]} & \code{f:callable[[],T]}，调用 \code{f()}。 & 返回 \code{T}；若调用点有 expected return，可反向约束 \code{T}。\\
-\code{push_score} & \code{out.append(x)} 写入参数 \code{out}，再返回 \code{x}。 & 返回 \code{int64}，effect 为参数 \code{out} 写入 \code{int64}。\\
-\code{score} & base 分支返回 \code{0}；recursive 分支读到 \code{score(list[int64],int64)} 正在求解。 & 用 \code{IN_PROGRESS} placeholder 迭代到固定点，返回 \code{int64}。\\
+\code{to_int} & True edge: \code{x:int64}; false edge: \code{x:str}, \code{len(x):int64}. & Given \code{variant[int64,str]}, returns \code{int64}.\\
+\code{head[T]} & \code{xs:list[T]}, \code{xs[0]:T}. & Returns element type \code{T}, preserving the generic binding.\\
+\code{call0[T]} & \code{f:callable[[],T]}, invokes \code{f()}. & Returns \code{T}; if the call site provides an expected return, constrains \code{T} backward.\\
+\code{push_score} & \code{out.append(x)} writes to parameter \code{out}, then returns \code{x}. & Returns \code{int64} with effect: parameter \code{out} receives an \code{int64} write.\\
+\code{score} & Base branch returns \code{0}; recursive branch sees \code{score(list[int64],int64)} in progress. & Iterates with an \code{IN_PROGRESS} placeholder to fixed point, returning \code{int64}.\\
 \bottomrule
 \end{longtable}
 
-\subsection{第二步：在 main 的 CFG 上传播环境}
+\subsection{Step 2: Propagate Environments Over \code{main}'s CFG}
 
-下面表格展示 \code{main} 的关键程序点。为了可读，只列出 \code{v}、\code{item}、\code{x}、\code{total}、\code{seen} 和 return 相关事实。
+The table below tracks key program points in \code{main}. For readability, only facts relevant to \code{v}, \code{item}, \code{x}, \code{total}, \code{seen}, and the return value are shown.
 
 \begin{longtable}{L{0.19\textwidth}L{0.35\textwidth}L{0.34\textwidth}}
 \toprule
-程序点 & 抽象环境片段 & 推断动作 \\
+Program Point & Abstract Environment Fragment & Inference Action \\
 \midrule
-入口 & \code{raw:variant[int64,str]};\newline \code{boxes:}\newline \code{variant[list[int64],}\newline \code{list[str]]};\newline \code{seen:list[int64]} & adapter 归一化类型，import graph 记录 \code{app -> lib} 依赖。\\
-\code{v=raw} 后 & \code{v:variant[int64,str]} & 赋值复制当前可能类型和 storage。\\
-if true 出口 & \code{v:int64} & 跨模块调用 \code{to_int(v)}，summary 返回 \code{int64}。\\
-if false 出口 & \code{v:str} & 字符串字面量推断为 \code{str}。\\
-if 合流 & \code{v:variant[int64,str]} & 两条路径 join，保留 \code{v} 的两个可能 current type。\\
-\code{call0} 后 & \code{total:int64} & 左侧声明给 RHS expected return \code{int64}；\code{call0} 绑定 \code{T=int64}，lambda return 按 \code{int64} 检查。\\
-for header 第 0 轮 & \code{v:variant[int64,str]};\newline \code{total:int64};\newline \code{seen:list[int64]} & 来自循环前路径；iterator 可能立刻 StopIteration，所以 after-loop 也接收这份环境。\\
-for body & \code{item:variant[int64,str]};\newline \code{x:int64} & body 边取出一个 iterator 元素；\code{to_int(item)} 通过 summary 得到 \code{x:int64}。\\
-\code{push_score} 后 & \code{total:int64};\newline \code{seen:list[int64]} & 返回 \code{int64}；effect 把 \code{x:int64} materialize 为 \code{seen} 的元素写入事实。\\
-\code{head(boxes)} 后 & \code{v:variant[int64,str]} & 对 \code{boxes} 做 actual-side split：\code{list[int64]} 返回 \code{int64}，\code{list[str]} 返回 \code{str}，再 join。\\
-for header 第 1 轮 & \code{v:variant[int64,str]};\newline \code{total:int64};\newline \code{seen:list[int64]} & back edge 与第 0 轮 join；没有新增类型后，循环 header 达到固定点。\\
-after-loop & \code{v:variant[int64,str]};\newline \code{total:int64} & StopIteration split 表示循环正常结束；环境来自 header 的稳定结果。\\
-return & \code{return:int64} & \code{score(seen,limit)} 递归 summary 返回 \code{int64}；\code{to_int(v)} 返回 \code{int64}；三项相加仍为 \code{int64}。\\
+Entry & \code{raw:variant[int64,str]};\newline \code{boxes:}\newline \code{variant[list[int64],}\newline \code{list[str]]};\newline \code{seen:list[int64]} & Adapter normalizes types; import graph records dependency \code{app -> lib}.\\
+After \code{v=raw} & \code{v:variant[int64,str]} & Assignment copies current possible types and storage.\\
+\code{if} true exit & \code{v:int64} & Cross-module call \code{to_int(v)} returns \code{int64} via summary.\\
+\code{if} false exit & \code{v:str} & String literal infers \code{str}.\\
+\code{if} merge & \code{v:variant[int64,str]} & Both paths join, preserving both possible current types for \code{v}.\\
+After \code{call0} & \code{total:int64} & LHS annotation supplies expected return \code{int64} to RHS; \code{call0} binds \code{T=int64}, and the lambda return is checked against \code{int64}.\\
+\code{for} header iter 0 & \code{v:variant[int64,str]};\newline \code{total:int64};\newline \code{seen:list[int64]} & From pre-loop path; iterator may immediately raise \code{StopIteration}, so after-loop also receives this environment.\\
+\code{for} body & \code{item:variant[int64,str]};\newline \code{x:int64} & Body edge extracts an iterator element; \code{to_int(item)} yields \code{x:int64} via summary.\\
+After \code{push_score} & \code{total:int64};\newline \code{seen:list[int64]} & Returns \code{int64}; effect materializes \code{x:int64} as an element write into \code{seen}.\\
+After \code{head(boxes)} & \code{v:variant[int64,str]} & Actual-side split on \code{boxes}: \code{list[int64]} returns \code{int64}, \code{list[str]} returns \code{str}, then joined.\\
+\code{for} header iter 1 & \code{v:variant[int64,str]};\newline \code{total:int64};\newline \code{seen:list[int64]} & Back edge joins with iteration 0; no new types appear, so loop header reaches a fixed point.\\
+After-loop & \code{v:variant[int64,str]};\newline \code{total:int64} & \code{StopIteration} split represents normal loop exit; environment comes from the converged header.\\
+Return & \code{return:int64} & Recursive summary \code{score(seen,limit)} returns \code{int64}; \code{to_int(v)} returns \code{int64}; the sum remains \code{int64}.\\
 \bottomrule
 \end{longtable}
 
-\subsection{第三步：递归和跨模块仍在同一条链上}
+\subsection{Step 3: Recursion and Cross-Module Dependencies Stay on the Same Chain}
 
-\code{score} 是这个同一例子中的递归点。求解 \code{main} 的 return 时，engine 需要当前调用形态下的 \code{score} summary：
+\code{score} is the recursive point in this same example. When solving \code{main}'s return, the engine requires the summary of \code{score} under the current call shape:
 
 \begin{longtable}{L{0.20\textwidth}L{0.31\textwidth}L{0.37\textwidth}}
 \toprule
-阶段 & summary cache 状态 & 推断动作 \\
+Phase & Summary Cache State & Inference Action \\
 \midrule
-首次需要 \code{score} & \code{score} 的当前调用形态标为 \code{IN_PROGRESS} & 绑定 \code{xs:list[int64]}、\code{n:int64}，开始分析函数体。\\
-base 分支 & return candidates 含 \code{int64} & \code{return 0} 给出确定的 \code{int64}。\\
-recursive 分支 & 再次读到同一个 \code{IN_PROGRESS} key & 不真实展开递归深度，只返回 placeholder summary。\\
-summary join & old/new summary 合流 & \code{head(xs):int64}、base \code{int64} 和递归占位合流，候选仍受限在 \code{int64}。\\
-固定点 & summary 不再新增类型 & \code{score(list[int64],int64)} 稳定为返回 \code{int64}。\\
+First need for \code{score} & Current call shape of \code{score} marked \code{IN_PROGRESS} & Binds \code{xs:list[int64]}, \code{n:int64}, and begins analyzing the body.\\
+Base branch & Return candidates include \code{int64} & \code{return 0} yields concrete \code{int64}.\\
+Recursive branch & Reads the same \code{IN_PROGRESS} key again & Does not unroll recursion depth; returns a placeholder summary.\\
+Summary join & Old and new summaries merge & \code{head(xs):int64}, base \code{int64}, and recursive placeholder join; candidates stay bounded to \code{int64}.\\
+Fixed point & Summary adds no new types & \code{score(list[int64],int64)} stabilizes to returning \code{int64}.\\
 \bottomrule
 \end{longtable}
 
-\code{app.cy} 与 \code{lib.cy} 的关系也属于同一条链：\code{main} 的每个跨模块调用只读取 \code{lib.cy} 已求出的 summary。若 \code{lib.cy} 改动，增量逻辑只围绕这个例子的 import edge 判断是否重算：
+The relationship between \code{app.cy} and \code{lib.cy} sits on the same dependency chain: each cross-module call in \code{main} reads only the solved summary from \code{lib.cy}. When \code{lib.cy} changes, incremental analysis uses this import edge to decide what to recompute:
 
 \begin{longtable}{L{0.20\textwidth}L{0.34\textwidth}L{0.34\textwidth}}
 \toprule
-阶段 & 缓存/依赖状态 & 推断动作 \\
+Phase & Cache / Dependency State & Inference Action \\
 \midrule
-初次分析 & \code{app.cy} 依赖 \code{lib.cy} 的五个 exported summaries & \code{main} 不内联 \code{lib}，只 materialize return 和 effects。\\
-\code{lib.to_int} body 改动但 summary 不变 & module revision 变，summary signature 不变 & \code{main} 的既有结果可 replay；\code{to_int} 多次调用仍复用同一 summary。\\
-\code{push_score} effect 改动 & summary signature 变化 & reverse import edge 把 \code{app.cy} 标 dirty，因为 \code{seen} 的写入事实可能改变。\\
-\code{score} return 改动 & summary signature 变化 & \code{main} 的 return 依赖该 summary，所以下一轮重新分析相关调用点。\\
+Initial analysis & \code{app.cy} depends on five exported summaries of \code{lib.cy} & \code{main} does not inline \code{lib}; it materializes only returns and effects.\\
+\code{lib.to_int} body changes, summary unchanged & Module revision changes; summary signature unchanged & Existing results for \code{main} can be replayed; repeated calls to \code{to_int} still reuse the same summary.\\
+\code{push_score} effect changes & Summary signature changes & Reverse import edge marks \code{app.cy} dirty because write facts on \code{seen} may change.\\
+\code{score} return changes & Summary signature changes & \code{main}'s return depends on that summary, so the next pass re-analyzes affected call sites.\\
 \bottomrule
 \end{longtable}
 
-\subsection{第四步：最终结果与 validation}
+\subsection{Step 4: Final Results and Validation}
 
-推断结束时，这个单一例子的关键结论是：
+At the end of inference, the key conclusions for this single example are:
 
 \begin{lstlisting}
 to_int(raw/item/v)         -> int64
@@ -309,41 +311,41 @@ score(seen, limit)        -> int64
 main(...) return          -> int64
 \end{lstlisting}
 
-validation 阶段检查这些事实能否安全交给后端。这个例子里 \code{main} 的 return 没有 unresolved type、没有 top/unknown、没有返回局部 ref，也没有把已释放 region 中的值带出函数。因此最终状态是 lowering-ready。若当前 Cy HIR 对某个位置仍记为 unknown，reporting 层会把它标成 \code{typeflow_more_precise}；在 enforce/apply 模式下，仍要经过 pending write 和再次审计，而不是直接无条件改写。
+The validation phase verifies whether these facts can safely pass to the backend. In this example, \code{main}'s return has no unresolved types, no top/unknown types, no returned local refs, and no values escaping from deallocated regions; thus it is lowering-ready. If Cy's current HIR still marks a site as unknown, the reporting layer classifies it as \code{typeflow_more_precise}. Under enforce/apply modes, updates still go through pending writes and re-auditing rather than unconditional rewriting.
 
 \begin{longtable}{L{0.27\textwidth}L{0.29\textwidth}L{0.34\textwidth}}
 \toprule
-关键情况 & 例子中的具体位置 & 推断结果 \\
+Key Aspect & Site in the Example & Inference Outcome \\
 \midrule
-抽象环境 & \code{main} 的每个程序点 & 保存的是类型事实和 effect fact，不是运行时值。\\
-CFG worklist & \code{if}、\code{for}、return & 只有 join 后环境变化，后继才重新入队。\\
-variant 与 narrowing & \code{v/raw/item} 和 \code{to_int} & 可能类型保留为 variant；条件边可临时确定具体成员。\\
-循环与 StopIteration & \code{for item in stream} & body 边和 after-loop 边都传播环境，header 到固定点停止。\\
-泛型与 expected type & \code{head}、\code{call0} & 一个由实参 split 求 \code{T}，一个由声明反推 \code{T=int64}。\\
-effect materialization & \code{push_score(seen,x)} & 调用点知道 \code{seen} 被写入 \code{int64} 元素。\\
-递归 summary & \code{score} & \code{IN_PROGRESS} placeholder 让递归固定点返回 \code{int64}。\\
-跨模块与增量 & \code{app.cy -> lib.cy} & summary signature 不变则 replay，变了才沿 reverse import dirty。\\
-lowering-readiness & \code{main} return & 返回 \code{int64} 且无 unresolved/lifetime violation。\\
+Abstract environment & Every program point in \code{main} & Stores type facts and effect facts, not runtime values.\\
+CFG worklist & \code{if}, \code{for}, \code{return} & Successors are re-enqueued only when a join changes their input environment.\\
+Variant \& narrowing & \code{v/raw/item} and \code{to_int} & Possible types stay as a variant; conditional edges temporarily pin concrete members.\\
+Loops \& \code{StopIteration} & \code{for item in stream} & Both body and after-loop edges propagate environments; header stops at fixed point.\\
+Generics \& expected types & \code{head}, \code{call0} & One solves \code{T} via argument split; the other derives \code{T=int64} backward from declaration.\\
+Effect materialization & \code{push_score(seen,x)} & Call site learns that an \code{int64} element was written into \code{seen}.\\
+Recursive summary & \code{score} & \code{IN_PROGRESS} placeholder lets the recursive fixed point converge to \code{int64}.\\
+Cross-module \& incremental & \code{app.cy -> lib.cy} & Unchanged summary signature replays; changes dirty dependents via reverse imports.\\
+Lowering-readiness & \code{main} return & Returns \code{int64} with no unresolved types or lifetime violations.\\
 \bottomrule
 \end{longtable}
 
-\section{抽象域：TypeFlow 到底在传播什么}
+\section{Abstract Domain: What \TypeFlow{} Actually Propagates}
 
-\subsection{核心数据结构}
+\subsection{Core Data Structures}
 
 \begin{center}
 \begin{tikzpicture}[node distance=8mm]
-  \node[tfbox, text width=25mm] (typekey) {\code{TypeKey}\\稳定类型身份};
-  \node[tfbox, right=of typekey, text width=28mm] (typeset) {\code{TypeSet}\\可能类型集合};
-  \node[tfbox, right=of typeset, text width=31mm] (value) {\code{AbstractValue}\\值级事实};
-  \node[tfbox, right=of value, text width=30mm] (env) {\code{TypeEnv}\\程序点环境};
+  \node[tfbox, text width=25mm] (typekey) {\code{TypeKey}\\Stable Type Identity};
+  \node[tfbox, right=of typekey, text width=28mm] (typeset) {\code{TypeSet}\\Possible Type Set};
+  \node[tfbox, right=of typeset, text width=31mm] (value) {\code{AbstractValue}\\Value-Level Facts};
+  \node[tfbox, right=of value, text width=30mm] (env) {\code{TypeEnv}\\Program-Point Env};
   \draw[tfarrow] (typekey) -- (typeset);
   \draw[tfarrow] (typeset) -- (value);
   \draw[tfarrow] (value) -- (env);
 \end{tikzpicture}
 \end{center}
 
-\subsection{伪代码：抽象值合流}
+\subsection{Pseudocode: Joining Abstract Values}
 
 \begin{lstlisting}
 function JOIN_VALUE(a, b):
@@ -362,11 +364,11 @@ function JOIN_VALUE(a, b):
     )
 \end{lstlisting}
 
-这个伪代码解释了为什么 \TypeFlow 的 join 不只是 ``类型求 union''。它还要处理常量、对象身份、ref、container prefix、lifetime 风险等。
+This pseudocode explains why \TypeFlow{}'s join is more than a simple ``union of types'': it must also reconcile constants, object identities, references, container prefixes, and lifetime risks.
 
-\subsection{例子 1：最小 variant 合流}
+\subsection{Example 1: Minimal Variant Merge}
 
-源程序：
+Source program:
 
 \begin{lstlisting}[language=Python]
 if flag:
@@ -376,25 +378,25 @@ else:
 return x
 \end{lstlisting}
 
-推断过程：
+Inference trace:
 
 \begin{longtable}{L{0.16\textwidth}L{0.39\textwidth}L{0.33\textwidth}}
 \toprule
-程序点 & 环境中 \code{x} 的状态 & 解释 \\
+Program Point & State of \code{x} in Environment & Explanation \\
 \midrule
-入口 & 未初始化 & \code{x} 尚不存在。\\
-then 出口 & \code{type_set={int64}};\newline \code{storage=int64};\newline \code{const=1} & literal \code{1} 推断为 \code{int64}。\\
-else 出口 & \code{type_set={str}};\newline \code{storage=str};\newline \code{const="ok"} & literal \code{"ok"} 推断为 \code{str}。\\
-if 合流 & \code{type_set={int64,str}};\newline \code{storage=variant[int64,str]};\newline \code{const=unknown} & 两条路径常量不同，常量丢失；类型合流为 variant。\\
-return & \code{return=variant[int64,str]} & 返回值来自合流后的 \code{x}。\\
+Entry & Uninitialized & \code{x} does not yet exist.\\
+\code{then} exit & \code{type_set={int64}};\newline \code{storage=int64};\newline \code{const=1} & Literal \code{1} infers \code{int64}.\\
+\code{else} exit & \code{type_set={str}};\newline \code{storage=str};\newline \code{const="ok"} & Literal \code{"ok"} infers \code{str}.\\
+\code{if} merge & \code{type_set={int64,str}};\newline \code{storage=variant[int64,str]};\newline \code{const=unknown} & Constants differ across paths and are dropped; types join into a variant.\\
+Return & \code{return=variant[int64,str]} & Return value comes from the merged \code{x}.\\
 \bottomrule
 \end{longtable}
 
-注意：这里不是运行两次程序，而是对两条静态路径分别计算抽象环境，然后 join。
+Note that the program is not executed twice; rather, abstract environments are computed along each static path and then joined.
 
-\section{CFG worklist：控制流如何驱动推断}
+\section{CFG Worklist: How Control Flow Drives Inference}
 
-\subsection{流程图}
+\subsection{Flowchart}
 
 \begin{center}
 \begin{tikzpicture}[
@@ -403,32 +405,32 @@ return & \code{return=variant[int64,str]} & 返回值来自合流后的 \code{x}
   widebox/.style={tfbox,text width=38mm},
   smalldecision/.style={tfdecision,text width=22mm,aspect=1.8}
 ]
-  \node[smallbox] (start) at (0,0) {构建 CFG};
-  \node[smallbox] (init) at (0,-1.4) {entry 环境入队};
-  \node[smalldecision] (empty) at (0,-3.1) {worklist\\为空?};
-  \node[smallbox] (done) at (-3.9,-3.1) {固定点\\返回结果};
-  \node[smallbox] (pop) at (3.9,-3.1) {取出 block};
-  \node[smallbox] (transfer) at (3.9,-4.6) {执行 block\\transfer};
-  \node[widebox] (edges) at (3.9,-6.1) {沿 successor edges\\计算输出环境};
-  \node[smalldecision] (changed) at (3.9,-7.9) {join 后\\有变化?};
-  \node[smallbox] (enqueue) at (0,-7.9) {变化目标\\入队};
-  \node[smallbox] (next) at (0,-9.4) {回到 worklist\\检查};
+  \node[smallbox] (start) at (0,0) {Build CFG};
+  \node[smallbox] (init) at (0,-1.4) {Enqueue entry env};
+  \node[smalldecision] (empty) at (0,-3.1) {Worklist\\empty?};
+  \node[smallbox] (done) at (-3.9,-3.1) {Fixed point\\return result};
+  \node[smallbox] (pop) at (3.9,-3.1) {Pop block};
+  \node[smallbox] (transfer) at (3.9,-4.6) {Run block\\transfer};
+  \node[widebox] (edges) at (3.9,-6.1) {Compute out envs\\along successor edges};
+  \node[smalldecision] (changed) at (3.9,-7.9) {Changed\\after join?};
+  \node[smallbox] (enqueue) at (0,-7.9) {Enqueue\\changed target};
+  \node[smallbox] (next) at (0,-9.4) {Return to\\worklist check};
 
   \draw[tfarrow] (start) -- (init);
   \draw[tfarrow] (init) -- (empty);
-  \draw[tfarrow] (empty) -- node[above]{是} (done);
-  \draw[tfarrow] (empty) -- node[above]{否} (pop);
+  \draw[tfarrow] (empty) -- node[above]{Yes} (done);
+  \draw[tfarrow] (empty) -- node[above]{No} (pop);
   \draw[tfarrow] (pop) -- (transfer);
   \draw[tfarrow] (transfer) -- (edges);
   \draw[tfarrow] (edges) -- (changed);
-  \draw[tfarrow] (changed) -- node[above]{是} (enqueue);
+  \draw[tfarrow] (changed) -- node[above]{Yes} (enqueue);
   \draw[tfarrow] (enqueue) -- (next);
-  \draw[tfarrow] (changed) |- node[pos=.25,right]{否} (next);
+  \draw[tfarrow] (changed) |- node[pos=.25,right]{No} (next);
   \draw[tfarrow] (next.east) -- ++(5.2,0) |- ($(empty.north)+(0,0.12)$) -- (empty.north);
 \end{tikzpicture}
 \end{center}
 
-\subsection{伪代码}
+\subsection{Pseudocode}
 
 \begin{lstlisting}
 function ANALYZE_CFG(cfg, initial_env):
@@ -452,9 +454,9 @@ function ANALYZE_CFG(cfg, initial_env):
     return result + in_env[cfg.exit]
 \end{lstlisting}
 
-\subsection{例子 2：循环固定点}
+\subsection{Example 2: Loop Fixed Point}
 
-源程序：
+Source program:
 
 \begin{lstlisting}[language=Python]
 x = 0
@@ -463,11 +465,11 @@ while cond:
 return x
 \end{lstlisting}
 
-关键程序点：
+Key program points:
 
 \begin{center}
 \begin{tikzpicture}[node distance=10mm]
-  \node[tfbox] (entry) {entry\\\code{x} 未初始化};
+  \node[tfbox] (entry) {entry\\\code{x} uninitialized};
   \node[tfbox, right=of entry] (before) {while header\\\code{x:int64}};
   \node[tfbox, right=of before] (body) {body\\\code{x:str}};
   \node[tfbox, below=of before, text width=40mm] (exit) {after loop\\\code{x:variant[int64,str]}};
@@ -478,24 +480,24 @@ return x
 \end{tikzpicture}
 \end{center}
 
-固定点过程：
+Fixed-point iterations:
 
 \begin{longtable}{L{0.14\textwidth}L{0.36\textwidth}L{0.40\textwidth}}
 \toprule
-迭代 & while header 输入环境 & 说明 \\
+Iteration & \code{while} Header Input Environment & Explanation \\
 \midrule
-0 & \code{x:int64} & 来自 \code{x=0}。\\
-1 & body 输出 \code{x:str} 回到 header，join 后为 \code{variant[int64,str]} & back edge 让 header 变宽。\\
-2 & body 再输出 \code{x:str}，与 header 的 \code{variant[int64,str]} join 不再变化 & 达到固定点。\\
-after loop & \code{x:variant[int64,str]} & 因为循环可能执行 0 次，也可能执行至少 1 次。\\
+0 & \code{x:int64} & From \code{x=0}.\\
+1 & Body outputs \code{x:str} back to header; join yields \code{variant[int64,str]} & Back edge widens the header environment.\\
+2 & Body outputs \code{x:str} again; joining with \code{variant[int64,str]} produces no change & Fixed point reached.\\
+After loop & \code{x:variant[int64,str]} & Because the loop may execute 0 times or at least once.\\
 \bottomrule
 \end{longtable}
 
-这说明循环不是按真实次数展开；它只迭代到抽象环境稳定。
+This illustrates that loops are not unrolled by runtime iteration count; they iterate only until the abstract environment stabilizes.
 
-\section{narrowing：上下文如何让 variant 变具体}
+\section{Narrowing: How Context Makes a Variant Concrete}
 
-\subsection{伪代码：条件边精化}
+\subsection{Pseudocode: Conditional Edge Refinement}
 
 \begin{lstlisting}
 function TRANSFER_EDGE(edge, env):
@@ -514,9 +516,9 @@ function TRANSFER_EDGE(edge, env):
     return env
 \end{lstlisting}
 
-\subsection{例子 3：variant tag certainty}
+\subsection{Example 3: Variant Tag Certainty}
 
-源程序：
+Source program:
 
 \begin{lstlisting}[language=Python]
 x: variant[int64, str] = input_value
@@ -527,58 +529,58 @@ else:
 return y
 \end{lstlisting}
 
-状态变化：
+State transitions:
 
 \begin{longtable}{L{0.17\textwidth}L{0.39\textwidth}L{0.34\textwidth}}
 \toprule
-位置 & \code{x} 的状态 & 推断结果 \\
+Location & State of \code{x} & Inference Result \\
 \midrule
-if 前 & storage=\code{variant[int64,str]}, current=\code{variant[int64,str]}, tag=不确定 & \code{x} 可能是两者。\\
-true 边 & storage 仍是 \code{variant[int64,str]}, current=\code{int64}, tag=确定 & \code{x+1} 合法，结果 \code{int64}。\\
-false 边 & storage 仍是 \code{variant[int64,str]}, current=\code{str}, tag=确定 & \code{len(x)} 合法，结果 \code{int64}。\\
-合流 & \code{y:int64} & 两边 \code{y} 都是 \code{int64}，无需 variant。\\
+Before \code{if} & storage=\code{variant[int64,str]}, current=\code{variant[int64,str]}, tag=uncertain & \code{x} may be either member.\\
+True edge & storage remains \code{variant[int64,str]}, current=\code{int64}, tag=certain & \code{x+1} is valid, yielding \code{int64}.\\
+False edge & storage remains \code{variant[int64,str]}, current=\code{str}, tag=certain & \code{len(x)} is valid, yielding \code{int64}.\\
+Merge & \code{y:int64} & Both branches produce \code{y:int64}; no variant is needed.\\
 \bottomrule
 \end{longtable}
 
-关键点：narrowing 改变的是当前路径上的 current fact，不改变变量声明的 storage。storage 表示允许存储的类型；current 表示当前路径上已经缩窄出的候选。
+Key takeaway: narrowing updates the current path-specific fact without altering the variable's declared storage type. Storage specifies what values may be stored; current specifies the narrowed candidates along the active path.
 
-\subsection{失效规则示例}
+\subsection{Invalidation Example}
 
 \begin{lstlisting}[language=Python]
 x: variant[int64, str] = input_value
 if isinstance(x, int64):
     x = "reset"
-    y = x + 1   # 应该报错或保持不可用
+    y = x + 1   # must error or remain invalid
 \end{lstlisting}
 
-在 true 分支进入时 \code{x} 被缩窄为 \code{int64}；但 \code{x="reset"} 是重新赋值，旧 narrowing 必须失效。赋值后 \code{x} 的 current 变为 \code{str}，因此 \code{x+1} 不能沿用之前的 \code{int64} 事实。
+Upon entering the true branch, \code{x} is narrowed to \code{int64}; however, \code{x="reset"} reassigns \code{x}, invalidating the prior narrowing. After reassignment, \code{x}'s current type becomes \code{str}, so \code{x+1} cannot reuse the stale \code{int64} fact.
 
-\section{函数 summary：调用不是简单替换函数体}
+\section{Function Summaries: Calls Are Not Simple Body Inlining}
 
-\subsection{调用流程图}
+\subsection{Call Resolution Flowchart}
 
 \begin{center}
 \begin{tikzpicture}[node distance=9mm]
-  \node[tfbox] (call) {遇到 Call\\或 MethodCall};
-  \node[tfbox, below=of call, text width=38mm] (args) {推断 receiver/args\\规整 kwargs\\与 star args};
-  \node[tfbox, below=of args] (candidate) {选择候选函数\\检查参数};
-  \node[tfbox, below=of candidate] (generic) {绑定泛型参数};
-  \node[tfdecision, below=of generic] (cache) {summary\\已可用?};
-  \node[tfbox, right=20mm of cache] (solve) {分析函数体\\求 summary 固定点};
-  \node[tfbox, below=of cache] (mat) {materialize return\\和 effects};
-  \node[tfbox, below=of mat] (done) {返回值 + 新环境};
+  \node[tfbox] (call) {Encounter Call\\or MethodCall};
+  \node[tfbox, below=of call, text width=38mm] (args) {Infer receiver/args\\normalize kwargs\\and star args};
+  \node[tfbox, below=of args] (candidate) {Select candidate\\check arguments};
+  \node[tfbox, below=of candidate] (generic) {Bind generic\\parameters};
+  \node[tfdecision, below=of generic] (cache) {Summary\\available?};
+  \node[tfbox, right=20mm of cache] (solve) {Analyze body\\solve summary\\fixed point};
+  \node[tfbox, below=of cache] (mat) {Materialize return\\and effects};
+  \node[tfbox, below=of mat] (done) {Return value\\+ new env};
   \draw[tfarrow] (call) -- (args);
   \draw[tfarrow] (args) -- (candidate);
   \draw[tfarrow] (candidate) -- (generic);
   \draw[tfarrow] (generic) -- (cache);
-  \draw[tfarrow] (cache) -- node[above]{否} (solve);
+  \draw[tfarrow] (cache) -- node[above]{No} (solve);
   \draw[tfarrow] (solve) |- (mat);
-  \draw[tfarrow] (cache) -- node[left]{是} (mat);
+  \draw[tfarrow] (cache) -- node[left]{Yes} (mat);
   \draw[tfarrow] (mat) -- (done);
 \end{tikzpicture}
 \end{center}
 
-\subsection{伪代码：函数调用}
+\subsection{Pseudocode: Function Calls}
 
 \begin{lstlisting}
 function INFER_CALL(function, args, env, expected_return=None):
@@ -596,9 +598,9 @@ function INFER_CALL(function, args, env, expected_return=None):
     return result_value, new_env
 \end{lstlisting}
 
-\subsection{例子 4：参数写入 effect}
+\subsection{Example 4: Parameter-Write Effects}
 
-源程序：
+Source program:
 
 \begin{lstlisting}[language=Python]
 def set_first(xs: list[int64]):
@@ -609,26 +611,26 @@ set_first(a)
 return a[0]
 \end{lstlisting}
 
-summary 不是只记录 \code{return=NoneType}，还要记录 ``参数 0 的 index 0 被写入 \code{int64}''。调用点 materialize 后：
+The summary records not only \code{return=NoneType}, but also ``index 0 of parameter 0 is written with \code{int64}''. After materialization at the call site:
 
 \begin{longtable}{L{0.22\textwidth}L{0.68\textwidth}}
 \toprule
-阶段 & 状态 \\
+Phase & State \\
 \midrule
-调用前 & \code{a} 的静态 entries 是 \code{[1,2]}。\\
-summary & \code{param_index_writes[(0,0)] = int64 const 3}。\\
-调用点 materialize & 把参数 0 对应到 caller 的 \code{a}，更新 \code{a[0]}。\\
-return & \code{a[0]} 可推断为 \code{int64}，若保留常量则为 \code{3}。\\
+Before call & Static entries of \code{a} are \code{[1,2]}.\\
+Summary & \code{param_index_writes[(0,0)] = int64 const 3}.\\
+Call-site materialization & Maps parameter 0 to caller's \code{a} and updates \code{a[0]}.\\
+Return & \code{a[0]} infers \code{int64}, and constant \code{3} if constants are preserved.\\
 \bottomrule
 \end{longtable}
 
-这就是为什么 \code{FunctionSummary} 中有大量 param-field/index write/delete facts。
+This explains why \code{FunctionSummary} contains extensive parameter field/index write and delete facts.
 
-\section{泛型：从实参和上下文双向求解}
+\section{Generics: Bidirectional Solving From Arguments and Context}
 
-\subsection{expected type 反向传播}
+\subsection{Backward Expected-Type Propagation}
 
-普通 Hindley-Milner 风格只从实参推泛型不够。TypeFlow 还会从上下文向表达式下发 expected type。
+Solving generics purely from arguments in Hindley-Milner style is insufficient. \TypeFlow{} also pushes expected types downward from enclosing context.
 
 \begin{lstlisting}[language=Python]
 def use[T](f: callable[[], T]) -> T:
@@ -637,19 +639,19 @@ def use[T](f: callable[[], T]) -> T:
 x: int64 = use(lambda: 1)
 \end{lstlisting}
 
-推断过程：
+Inference steps:
 
 \begin{enumerate}[label=\arabic*.]
-  \item 左侧声明给 RHS 一个 expected return：\code{int64}。
-  \item \code{use} 的返回是 \code{T}，因此绑定 \code{T=int64}。
-  \item 参数 \code{f} 的 expected type 变成 \code{callable[[], int64]}。
-  \item lambda body 的 \code{return 1} 在 expected return \code{int64} 下检查。
-  \item \code{x} 最终为 \code{int64}。
+  \item The left-hand declaration supplies an expected return of \code{int64} to the RHS.
+  \item \code{use} returns \code{T}, binding \code{T=int64}.
+  \item The expected type of parameter \code{f} becomes \code{callable[[], int64]}.
+  \item The lambda body's \code{return 1} is checked against expected return \code{int64}.
+  \item \code{x} resolves to \code{int64}.
 \end{enumerate}
 
-\subsection{actual-side variant split}
+\subsection{Actual-Side Variant Split}
 
-最容易出错的是 invariant mutable container：
+Invariant mutable containers are a common pitfall:
 
 \begin{lstlisting}[language=Python]
 def first[T](xs: list[T]) -> T:
@@ -659,7 +661,7 @@ v: variant[list[int64], list[str]]
 r = first(v)
 \end{lstlisting}
 
-错误做法是把 \code{variant[list[int64],list[str]]} 粗暴合并成 \code{list[variant[int64,str]]}。这会破坏 \code{list[T]} 的不变性。TypeFlow 的做法是受控分支求解：
+Naively merging \code{variant[list[int64],list[str]]} into \code{list[variant[int64,str]]} would violate the invariance of \code{list[T]}. Instead, \TypeFlow{} performs controlled case splitting:
 
 \begin{lstlisting}
 function SOLVE_GENERIC_CALL_WITH_VARIANT_ACTUAL(fn, actual):
@@ -676,23 +678,23 @@ function SOLVE_GENERIC_CALL_WITH_VARIANT_ACTUAL(fn, actual):
     return JOIN(results), JOIN_EFFECTS(effects)
 \end{lstlisting}
 
-内部状态：
+Internal states:
 
 \begin{longtable}{L{0.22\textwidth}L{0.26\textwidth}L{0.36\textwidth}}
 \toprule
-候选分支 & 泛型绑定 & 返回 \\
+Candidate Branch & Generic Binding & Return \\
 \midrule
 \code{list[int64]} & \code{T=int64} & \code{int64} \\
 \code{list[str]} & \code{T=str} & \code{str} \\
-合流 & -- & \code{variant[int64,str]} \\
+Merge & -- & \code{variant[int64,str]} \\
 \bottomrule
 \end{longtable}
 
-这个机制现在用于 ordinary function、method、interface slot fallback、type-object static method、constructor 和 type-object invoke constructor surface。
+This mechanism now covers ordinary functions, methods, interface slot fallbacks, type-object static methods, constructors, and type-object invoke constructor surfaces.
 
-\section{递归与互递归：summary 固定点}
+\section{Recursion and Mutual Recursion: Summary Fixed Points}
 
-递归不能无限展开。TypeFlow 用 \code{SummaryStatus.IN_PROGRESS} placeholder 和 summary iteration 固定点。
+Recursion cannot be unrolled indefinitely. \TypeFlow{} uses a \code{SummaryStatus.IN_PROGRESS} placeholder together with iterative summary fixed points.
 
 \begin{lstlisting}
 function SOLVE_FUNCTION_SUMMARY(fn, args):
@@ -715,7 +717,7 @@ function SOLVE_FUNCTION_SUMMARY(fn, args):
     return conservative_failed_or_bounded_summary
 \end{lstlisting}
 
-例子：
+Example:
 
 \begin{lstlisting}[language=Python]
 def f(n: int64):
@@ -724,31 +726,31 @@ def f(n: int64):
     return f(n - 1)
 \end{lstlisting}
 
-推断过程：
+Inference trace:
 
 \begin{longtable}{L{0.18\textwidth}L{0.72\textwidth}}
 \toprule
-阶段 & summary 状态 \\
+Phase & Summary State \\
 \midrule
-初次进入 \code{f(int64)} & 创建 \code{IN_PROGRESS} summary。\\
-分析 base branch & return candidate 加入 \code{int64}。\\
-分析 recursive branch & 看到 \code{f(int64)} 正在求解，使用 placeholder，返回保守候选。\\
-下一轮 & placeholder 与 base branch join，如果不再新增类型则固定。\\
-最终 & \code{return=int64}，不会按真实递归深度展开。\\
+First entry to \code{f(int64)} & Creates an \code{IN_PROGRESS} summary.\\
+Analyze base branch & Adds \code{int64} to return candidates.\\
+Analyze recursive branch & Sees \code{f(int64)} in progress; uses placeholder returning conservative candidate.\\
+Next iteration & Joins placeholder with base branch; stabilizes once no new types are added.\\
+Final & \code{return=int64}, without unrolling actual recursion depth.\\
 \bottomrule
 \end{longtable}
 
-\section{增量推断：模块改变时如何少重算}
+\section{Incremental Inference: Minimizing Recomputation on Module Changes}
 
 \begin{center}
 \begin{tikzpicture}[node distance=10mm]
-  \node[tfbox] (update) {update module};
-  \node[tfbox, below=of update] (rev) {revision/signature 变化?};
-  \node[tfbox, below=of rev] (dirty) {标记 dirty\\和 reverse import dependents};
-  \node[tfbox, below=of dirty] (seed) {seed clean summaries};
-  \node[tfbox, below=of seed] (replay) {replay previous\\specialized summaries};
-  \node[tfbox, below=of replay] (analyze) {重算必要模块};
-  \node[tfbox, below=of analyze] (cache) {刷新 cache\\清理 dirty};
+  \node[tfbox] (update) {Update module};
+  \node[tfbox, below=of update] (rev) {Revision / signature\\changed?};
+  \node[tfbox, below=of rev] (dirty) {Mark dirty \&\\reverse import dependents};
+  \node[tfbox, below=of dirty] (seed) {Seed clean summaries};
+  \node[tfbox, below=of seed] (replay) {Replay previous\\specialized summaries};
+  \node[tfbox, below=of replay] (analyze) {Re-analyze required\\modules};
+  \node[tfbox, below=of analyze] (cache) {Refresh cache\\clear dirty};
   \draw[tfarrow] (update) -- (rev);
   \draw[tfarrow] (rev) -- (dirty);
   \draw[tfarrow] (dirty) -- (seed);
@@ -758,7 +760,7 @@ def f(n: int64):
 \end{tikzpicture}
 \end{center}
 
-例子：
+Example:
 
 \begin{lstlisting}
 # a.cy
@@ -770,23 +772,23 @@ def use():
     return choose(True)
 \end{lstlisting}
 
-如果 \code{a.choose} 的 body 改了，但 summary signature 没变，则 \code{b.use} 不必重新全量推断；如果 summary 变了，则 reverse import edge 会把 \code{b} 标 dirty。对于已求过的 \code{choose(True)} 这类 specialization，\code{TypeFlowIncrementalSession} 会尝试 replay previous function summaries，避免丢掉具体调用形态。
+If the body of \code{a.choose} changes while its summary signature remains unchanged, \code{b.use} does not need full re-inference. If the summary changes, the reverse import edge marks \code{b} dirty. For previously solved specializations such as \code{choose(True)}, \code{TypeFlowIncrementalSession} attempts to replay previous function summaries so that concrete call shapes are not lost.
 
-\section{Cy 接入：adapter、report、enforce、apply}
+\section{Cy Integration: Adapter, Report, Enforce, and Apply}
 
-TypeFlow core 不依赖 Cy TypeInferrer。Cy 接入被限制在三层：
+The \TypeFlow{} core does not depend on Cy's \code{TypeInferrer}. Cy integration is confined to three layers:
 
 \begin{enumerate}[label=\arabic*.]
-  \item \textbf{Adapter}: \code{typeflow/adapters/cy_hir.py} 把 semantic HIR 转成 TypeFlow IR/definition，并恢复 import、alias、sidecar effects、synthetic temporaries。
-  \item \textbf{Reporting}: \code{typeflow/reporting.py} 比较当前 HIR resolved type 与 TypeFlow 结果，分类为 \code{same}、\code{typeflow_more_precise}、\code{current_more_precise}、\code{policy_difference}、\code{bug}。
-  \item \textbf{Bridge}: \code{typeflow/cy_bridge.py} 提供默认关闭的 \code{off/audit/enforce/apply} compiler-entry gate。
+  \item \textbf{Adapter}: \code{typeflow/adapters/cy_hir.py} translates semantic HIR into TypeFlow IR/definitions while recovering imports, aliases, sidecar effects, and synthetic temporaries.
+  \item \textbf{Reporting}: \code{typeflow/reporting.py} compares current HIR resolved types with TypeFlow results, classifying each site as \code{same}, \code{typeflow_more_precise}, \code{current_more_precise}, \code{policy_difference}, or \code{bug}.
+  \item \textbf{Bridge}: \code{typeflow/cy_bridge.py} provides a default-off \code{off/audit/enforce/apply} compiler-entry gate.
 \end{enumerate}
 
-apply 模式不是无条件重写 HIR。它只应用 \code{pending_write}，然后重新审计到固定点；如果仍有 violation、manual review、blocked 或 iteration limit，就失败。
+Apply mode does not unconditionally overwrite HIR. It applies only \code{pending_write} entries and then re-audits until a fixed point; if any violation, manual-review item, blocked item, or iteration limit remains, it fails.
 
-\section{lowering-readiness：为什么需要最后验证}
+\section{Lowering-Readiness: Why Final Validation Is Necessary}
 
-TypeFlow 可以在推断阶段保留 unknown/top/可能逃逸等事实，但进入 lowering 前必须明确阻断风险。
+\TypeFlow{} may retain unknown, top, or possible-escape facts during inference, but hazards must be explicitly blocked before lowering.
 
 \begin{lstlisting}
 function VALIDATE_LOWERING_READY(env, return_value):
@@ -802,7 +804,7 @@ function VALIDATE_LOWERING_READY(env, return_value):
     reject escaped values with deallocated or maybe-deallocated region
 \end{lstlisting}
 
-例子：
+Example:
 
 \begin{lstlisting}[language=Python]
 def bad():
@@ -811,48 +813,48 @@ def bad():
     return r
 \end{lstlisting}
 
-推断结果可能知道 \code{return: ref[int64]}，但 validation 会发现返回值携带 local ref target \code{x}，因此不能进入 lowering。这说明 ``推断出类型'' 和 ``lowering 安全'' 是两个阶段。
+Inference may determine \code{return: ref[int64]}, yet validation detects that the return value carries a local ref target \code{x} and blocks it from entering lowering. This demonstrates that ``type inference'' and ``lowering safety'' are distinct stages.
 
-\section{验证体系}
+\section{Verification System}
 
-当前 \code{tools/typeflow_gate.py} 固化了多级 gate：
+\code{tools/typeflow_gate.py} codifies multi-tier verification gates:
 
 \begin{longtable}{L{0.22\textwidth}L{0.68\textwidth}}
 \toprule
-preset & 覆盖面 \\
+Preset & Coverage \\
 \midrule
-\code{smoke} & HIR coverage、unit-core、builtins/root source report。\\
-\code{smoke-plus} & smoke 加 optimization corpus 和 stable integration chunks。\\
-\code{source} & checked-in Cy source report/suggest/enforce。\\
-\code{integration} & embedded integration corpus 和 stable chunks。\\
-\code{integration-}\newline\code{enforce} & selected TypeFlow-authoritative enforcement chunks。\\
-\code{integration-apply} & pending-write apply validation chunks。\\
-\code{ci} & 完整 pinned pre-integration gate set。\\
+\code{smoke} & HIR coverage, \code{unit-core}, and builtins/root source reports.\\
+\code{smoke-plus} & \code{smoke} plus optimization corpus and stable integration chunks.\\
+\code{source} & Checked-in Cy source report/suggest/enforce.\\
+\code{integration} & Embedded integration corpus and stable chunks.\\
+\code{integration-}\newline\code{enforce} & Selected TypeFlow-authoritative enforcement chunks.\\
+\code{integration-apply} & Pending-write apply validation chunks.\\
+\code{ci} & Full pinned pre-integration gate set.\\
 \bottomrule
 \end{longtable}
 
-当前完成性审计记录：完整 \code{ci} preset 覆盖 56 个 gate 且全部通过，\code{unit-core} 为 2369 tests OK。
+Current completeness audit record: the full \code{ci} preset covers 56 gates, all passing, with \code{unit-core} at 2369 tests OK.
 
-\section{代码 review 的具体路线}
+\section{Concrete Code Review Roadmap}
 
-建议按下面顺序 review：
+Review the implementation in the following order:
 
 \begin{enumerate}[label=\arabic*.]
-  \item \code{typeflow/types.py}: 理解 \code{TypeKey} 和类型语法。
-  \item \code{typeflow/domain.py}: 重点读 \code{TypeSet.join}、\code{AbstractValue.join}、\code{TypeEnv.join}。
-  \item \code{typeflow/cfg.py}: 理解 CFGBuilder 如何处理 if/while/for/try/match/return/raise。
-  \item \code{typeflow/engine.py}: 先读入口 \code{analyze}，再读 CFG 主循环 \code{analyze_cfg}，随后读表达式和语句 transfer helper。
-  \item \code{typeflow/functions.py}: 理解 \code{FunctionSummary} 为什么这么大。
-  \item \code{typeflow/incremental.py}: 理解 dirty modules、summary signature、summary replay。
-  \item \code{typeflow/validation.py}: 理解 lowering-readiness 安全边界。
-  \item \code{typeflow/adapters/cy_hir.py}: 最后读，因为它是 Cy 细节最多的一层。
+  \item \code{typeflow/types.py}: understand \code{TypeKey} and type syntax.
+  \item \code{typeflow/domain.py}: focus on \code{TypeSet.join}, \code{AbstractValue.join}, and \code{TypeEnv.join}.
+  \item \code{typeflow/cfg.py}: understand how \code{CFGBuilder} lowers \code{if}/\code{while}/\code{for}/\code{try}/\code{match}/\code{return}/\code{raise}.
+  \item \code{typeflow/engine.py}: start with entry point \code{analyze}, then the CFG main loop \code{analyze_cfg}, then expression and statement transfer helpers.
+  \item \code{typeflow/functions.py}: understand why \code{FunctionSummary} is structured as richly as it is.
+  \item \code{typeflow/incremental.py}: understand dirty modules, summary signatures, and summary replay.
+  \item \code{typeflow/validation.py}: understand lowering-readiness safety boundaries.
+  \item \code{typeflow/adapters/cy_hir.py}: read last, as it contains the highest density of Cy-specific details.
 \end{enumerate}
 
-\section{结论}
+\section{Conclusion}
 
-TypeFlow 的核心不是 ``把所有类型 union 起来''，而是在有限抽象域上进行可终止的抽象执行。它把程序控制流拆成程序点集合 $P$，在每个程序点保存抽象环境 $E$ 中的一个元素；语句和边是 transfer function；分支用 join 合流；条件用 narrowing 精化；循环、递归和跨模块调用用固定点；泛型调用用 expected type 和 actual-side split 提高精度；最终由 validation 决定是否可进入 lowering。
+The essence of \TypeFlow{} is not ``taking the union of all types'', but performing terminating abstract execution over a finite abstract domain. It decomposes program control flow into a set of program points $P$, maintains an element of the abstract environment set $E$ at each point, models statements and edges as transfer functions, merges branches via join, refines conditions via narrowing, solves loops, recursion, and cross-module calls via fixed points, improves generic precision via expected types and actual-side splitting, and delegates lowering safety to final validation.
 
-用一句话总结：
+In one equation:
 
 \[
 \begin{aligned}
@@ -865,6 +867,6 @@ TypeFlow 的核心不是 ``把所有类型 union 起来''，而是在有限抽�
 \end{aligned}
 \]
 
-掌握这五个组成部分，就能读懂当前实现的大部分复杂代码。
+Mastering these five components unlocks most of the complexity in the current implementation.
 
 \end{document}

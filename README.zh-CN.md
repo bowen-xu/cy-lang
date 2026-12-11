@@ -120,7 +120,7 @@ pip install -e ./lljit --no-build-isolation
 
 - **入门与语言规范**：[用户指南](docs/user-guide.md) · [语法规范](docs/language/grammar.md) · [重载解析](docs/language/overload-resolution.md) · [类型推断](docs/language/type-inference.md)
 - **编译器内部设计**：[代码阅读顺序](docs/compiler/code-reading-order.md) · [架构总览](docs/compiler/architecture.md) · [编译流水线](docs/compiler/pipeline.md) · [HIR](docs/compiler/hir.md) · [MIR](docs/compiler/mir.md) · [Interface ABI](docs/compiler/interface-abi.md)
-- **工具链与贡献规范**：[LSP / DAP / VS Code 架构](docs/tooling/lsp-dap-vscode-architecture.md) · [Python 编码规范](docs/contributing/python-coding-standard.md) · [C++ 编码规范](docs/contributing/cpp-coding-standard.md)
+- **运行时与工具链**：[原生支持库](docs/runtime/support-library.md) · [LSP / DAP / VS Code 架构](docs/tooling/lsp-dap-vscode-architecture.md) · [语法维护说明](cyc/grammar/definition/README.md)
 
 ## 运行测试
 

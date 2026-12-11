@@ -1,46 +1,46 @@
-# `@interface` 与 closed ABI vtable 设计草案
+# `@interface` and Closed ABI Vtable Design Draft
 
-本文是一份设计草案，目标是解决 Cy 的两个核心目标之间的张力：
+This document is a design draft addressing the tension between two core goals of Cy:
 
-- 普通类型注解保持约束语义，接近 Python 鸭子类型和 C++ template。
-- `vref[T]` 需要稳定、有限、可提前布局的 vtable ABI。
+- Ordinary type annotations retain constraint semantics, close to Python duck typing and C++ templates.
+- `vref[T]` requires a stable, finite, ahead-of-time vtable ABI layout.
 
-结论是引入编译期 decorator `@interface`，用于显式进入 closed ABI mode。普通函数和普通方法继续是约束函数模板；只有显式 `@interface` 声明，以及 override 既有 interface slot 的方法参与 `vref` 的 vtable surface。`...` 本身不隐式声明 interface slot。
+The resolution is to introduce the compile-time decorator `@interface` to explicitly enter closed ABI mode. Ordinary functions and methods remain constrained function templates; only explicit `@interface` declarations—and methods that override an existing interface slot—participate in the `vref` vtable surface. Ellipsis (`...`) alone does not implicitly declare an interface slot.
 
-## 设计目标
+## Design Goals
 
-- 保留“普通类型注解是约束”的语言哲学。
-- 让 `vref[T]` 的 slot layout 不依赖任意调用点和全程序实例化结果。
-- 让 `@interface` 显式表达“声明 vtable slot / closed ABI instance”。
-- 允许 concrete class 用普通泛函数方法实现 interface slot，只有在 `vref[Interface](actual)` 或静态调用需要时才实例化。
-- 明确 `@interface` 和 `Protocol`、`@overload`、`@const`、`@staticmethod` 的关系。
-- 让错误发生在清晰的边界：open signature 不能进入 vtable；hard Protocol 缺失实现不能作为 concrete actual type。
+- Preserve the language philosophy that ordinary type annotations act as constraints.
+- Ensure `vref[T]` slot layouts do not depend on arbitrary call sites or whole-program instantiation results.
+- Use `@interface` to explicitly express "declare a vtable slot / closed ABI instance".
+- Allow concrete classes to implement interface slots with ordinary generic method templates, instantiated only when `vref[Interface](actual)` or a static call requires them.
+- Clarify how `@interface` interacts with `Protocol`, `@overload`, `@const`, and `@staticmethod`.
+- Report errors at clear boundaries: open signatures cannot enter a vtable, and a hard `Protocol` with missing implementations cannot be materialized as a concrete actual type.
 
-## 已定案
+## Settled Decisions
 
-- closed ABI marker 采用 `@interface`。
-- 普通函数的参数和返回注解都是约束语义。
-- 普通函数的实际返回 ABI 由函数体内返回表达式的推断类型决定，返回注解只做约束检查。
-- `@interface` 修饰的参数和返回类型是 closed interface ABI，不是约束。
-- `@interface` 可以和 `@staticmethod` 配合；这会声明 closed static interface member，但不进入 instance `vref` vtable。
-- `@interface` 不允许修饰泛函数；被修饰的函数签名必须 closed。
+- The closed ABI marker is `@interface`.
+- Parameter and return annotations on ordinary functions carry constraint semantics.
+- The actual return ABI of an ordinary function is determined by the inferred type of the return expressions in its body; the return annotation only performs constraint checking.
+- Parameter and return types on `@interface` declarations specify closed interface ABIs rather than constraints.
+- `@interface` may be combined with `@staticmethod`; this declares a closed static interface member that does not enter the instance `vref` vtable.
+- `@interface` cannot decorate generic functions; the decorated signature must be closed.
 
-## 核心模型
+## Core Model
 
-Cy 中同一段类型注解可以处在两种模式下。
+The same type annotation syntax in Cy can operate in two distinct modes.
 
-### 约束模式
+### Constraint Mode
 
-默认模式。普通函数和普通方法的参数注解是约束：
+This is the default mode. Parameter annotations on ordinary functions and methods act as constraints:
 
 ```python
 def say(x: Speaker) -> int64:
     return len(x.speak())
 ```
 
-这里 `x: Speaker` 表示实参必须满足 `Speaker` 约束。它可以是 `Speaker` 的子类，也可以在未来扩展为结构化满足者。`say` 不是一个固定 ABI 函数，而是约束函数模板。调用 `say(Dog("cy"))` 时，编译器生成类似 `say__Dog(x: Dog)` 的 concrete instance，函数体中的 `x.speak()` 静态解析到 `Dog.speak`。
+Here `x: Speaker` states that the argument must satisfy the `Speaker` constraint. It may be a subclass of `Speaker`, or in the future a structural satisfier. `say` is not a fixed-ABI function, but a constrained function template. When calling `say(Dog("cy"))`, the compiler generates a concrete instance akin to `say__Dog(x: Dog)`, and `x.speak()` inside the body resolves statically to `Dog.speak`.
 
-普通方法同理：
+The same applies to ordinary methods:
 
 ```python
 class Cat:
@@ -48,11 +48,11 @@ class Cat:
         return str(x)
 ```
 
-`Cat.format` 是方法模板。它可以在普通调用 `cat.format(1)` 时实例化，也可以在构造某个 vtable wrapper 时按 interface slot 签名实例化。
+`Cat.format` is a method template. It can be instantiated at an ordinary call site such as `cat.format(1)`, or instantiated against an interface slot signature when constructing a vtable wrapper.
 
-### Closed ABI mode
+### Closed ABI Mode
 
-`@interface` 显式进入 closed ABI mode：
+`@interface` explicitly enters closed ABI mode:
 
 ```python
 class Formatter:
@@ -61,9 +61,9 @@ class Formatter:
         return "base"
 ```
 
-在 `@interface` 方法中，参数和返回类型注解不再是约束，而是固定 storage ABI。`x: Base` 表示 slot ABI 中的参数就是 `Base` 的 closed storage/view 语义，不表示“任意 `Derived(Base)` 都可直接传入同一个 by-value 参数”。
+In an `@interface` method, parameter and return annotations are no longer constraints—they specify fixed storage ABIs. `x: Base` means the slot ABI parameter is the closed storage/view representation of `Base`, not "any `Derived(Base)` may be passed by value into the same parameter".
 
-如果需要动态接受任意 `Base` 派生对象，必须显式写动态边界：
+To dynamically accept any object derived from `Base`, an explicit dynamic boundary must be written:
 
 ```python
 class Formatter:
@@ -72,35 +72,25 @@ class Formatter:
         return x.to_str()
 ```
 
-调用者也必须显式构造：
+Callers must also construct the dynamic view explicitly:
 
 ```python
 fmt.format(vref[Base](derived))
 ```
 
-## 术语
+## Terminology
 
-- **约束签名**：普通 `def` 的签名。类型注解用于检查和推导调用点实例，不直接决定唯一 ABI。
-- **interface ABI 签名**：`@interface` 声明的签名。类型注解在该处被解释为 closed ABI。
-- **closed signature**：所有用户可见参数和返回值都有确定 storage ABI 的签名。隐藏异常状态、erased receiver pointer 等 compiler ABI 不计入用户签名。
-- **open signature**：包含无注解参数、`*args` / `**kwargs`、未绑定泛型参数、未绑定 associated type、约束 union、或其它只能在调用点才能确定 ABI 的签名。
-- **interface member**：由 `@interface` 声明的 closed ABI 成员，可以是 instance member 或 static member。
-- **interface slot**：由 instance interface member 形成的 vtable entry。
-- **witness/vtable instance**：针对 `(Actual, TargetSurface)` 生成的 vtable，例如 `__cy_vtable_Cat_as_Speaker`。
+- **Constraint signature**: The signature of an ordinary `def`. Type annotations check and guide call-site instantiation rather than fixing a single ABI.
+- **Interface ABI signature**: The signature declared with `@interface`. Type annotations here are interpreted as closed ABIs.
+- **Closed signature**: A signature in which every user-visible parameter and return value has a definite storage ABI. Compiler-internal ABI parameters such as hidden exception state or erased receiver pointers do not count against the user signature.
+- **Open signature**: A signature containing unannotated parameters, `*args` / `**kwargs`, unbound generic parameters, unbound associated types, constraint unions, or any other component whose ABI can only be determined at a call site.
+- **Interface member**: A closed ABI member declared with `@interface`, either an instance member or a static member.
+- **Interface slot**: A vtable entry formed by an instance interface member.
+- **Witness/vtable instance**: A vtable generated for a `(Actual, TargetSurface)` pair, such as `__cy_vtable_Cat_as_Speaker`.
 
-## `@interface` 语法
+## `@interface` Syntax
 
-`@interface` 是语言内建 decorator，不是运行时 decorator。
-
-```python
-class Speaker(Protocol):
-    @interface
-    def speak(self) -> str: ...
-```
-
-`@interface` 有两种形式。
-
-第一种是 signature-only declaration：
+`@interface` is a built-in language decorator, not a runtime decorator.
 
 ```python
 class Speaker(Protocol):
@@ -108,11 +98,21 @@ class Speaker(Protocol):
     def speak(self) -> str: ...
 ```
 
-这里的 `...` 表示“不要定义新函数体”。该声明只建立一个 closed ABI interface member / requirement。若它是 instance method，则形成 instance vtable slot；它的实现来自 actual class 上同名普通方法模板在该 slot 签名下的实例化，或来自继承到的 default implementation。换句话说，`@interface + ...` 是实例化已有函数的规格，不是定义一个新的可执行函数。
+`@interface` has two forms.
 
-普通 direct call 也遵守这一点：如果实际对象类型没有提供 concrete override，`obj.method()` 不能把继承来的 `@interface + ...` declaration 当作可执行函数调用，应在语义阶段报错。只有显式 `vref[Interface](obj).method()` 进入动态边界时，soft interface 缺失实现才会走 unimplemented trap slot；hard Protocol 缺失实现仍在具体化边界报错。
+The first is a signature-only declaration:
 
-第二种是 default implementation：
+```python
+class Speaker(Protocol):
+    @interface
+    def speak(self) -> str: ...
+```
+
+Here `...` means "do not define a new function body". The declaration only establishes a closed ABI interface member or requirement. If it is an instance method, it forms an instance vtable slot; its implementation comes from instantiating a same-named ordinary method template on the actual class under that slot signature, or from an inherited default implementation. In other words, `@interface + ...` specifies how to instantiate an existing function rather than defining a new executable function.
+
+Direct calls obey the same rule: if the actual object type does not provide a concrete override, `obj.method()` cannot invoke an inherited `@interface + ...` declaration as an executable function and must fail during semantic analysis. Only when explicitly crossing into the dynamic boundary via `vref[Interface](obj).method()` does a missing soft interface implementation route to an unimplemented trap slot; a missing hard `Protocol` implementation still fails at the materialization boundary.
+
+The second form is a default implementation:
 
 ```python
 class Named:
@@ -121,24 +121,24 @@ class Named:
         return "<unnamed>"
 ```
 
-这里没有使用 `...`，所以它同时定义一个 closed ABI 方法实现，并把该 signature 放入 interface surface。actual class 没有 override 时，vtable slot 可以指向这个 default implementation 的 wrapper。
+Because `...` is not used, this simultaneously defines a closed ABI method implementation and places its signature on the interface surface. When an actual class does not override it, the vtable slot can point to a wrapper around this default implementation.
 
-建议规则：
+Proposed rules:
 
-- `@interface` 不接受参数。
-- `@interface` 可以用于 class instance method 和 `@staticmethod`。
-- `@interface` module function 表示固定 ABI module function：参数和返回注解按 closed ABI 解释，直接调用也按 closed ABI 检查；它不混入 instance vtable surface，也不是 FFI export marker。若 module interface function 逃逸为 runtime `callable[...]`，当前复用 interface callable 的稳定 ABI 边界：`callable[[vref[Box]], R]` 和封闭 `variant[...]` 可用，by-value class callable 参数/返回以及 `ref[Class]` / `cref[Class]` class view callable 参数/返回会在语义阶段拒绝。
-- `@interface` 不可用于 class decorator。
-- `@interface` 不可用于 local function，除非未来引入明确的 runtime ABI function value 语义。
-- instance `@interface` method 必须声明 `self` receiver；无 receiver 的 closed member 必须显式写 `@staticmethod @interface`。
-- `@interface` 与 `@overload` 可以组合。
-- `@interface` 与 `@const` 可以组合，const receiver 是 slot key 的一部分。
-- `@interface` 与 `@staticmethod` 可以组合；staticmethod 不绑定 receiver，因此它是 static interface member，不是 instance vtable slot。
-- `@interface` 不可用于 `__init__` / `__del__`；生命周期 hook 不进入 interface ABI surface。
-- `@interface` 不允许修饰泛函数或 variadic 函数：被修饰函数不能有 method-level generic parameters、`*args` / `**kwargs`、无注解参数、无返回注解或其它 open signature 成分。这个规则同样适用于 `@staticmethod @interface` 和 module-level `@interface` function，因为它们也是 closed ABI 成员。`@interface` 可以引用 class/interface 级泛型参数或 associated type，但对应 `vref[Target]` / interface target 必须先把这些参数绑定成 closed 类型。
-- 默认参数值允许出现在 closed `@interface` 签名中，但默认值必须可赋值给对应的 closed 参数类型。若参数类型引用 class associated type 或 class/interface generic，编译器先使用 target/default binding 生成 keyed closed surface，再按替换后的参数类型检查默认值；例如 `vref[Readable[Item = str]]` 会把 `x: Item = 41` 视为 `x: str = 41` 并报错。默认值不参与 slot key，也不改变 vtable ABI；它只是调用点补参语义。actual 普通方法若比 slot 多出参数，这些额外参数必须都有 closed annotation 和默认值，才可用于满足该 slot。
+- `@interface` takes no arguments.
+- `@interface` can be applied to class instance methods and `@staticmethod`.
+- A module-level `@interface` function denotes a fixed-ABI module function: parameter and return annotations are interpreted as closed ABIs, and direct calls are checked against those closed ABIs; it does not enter any instance vtable surface and is not an FFI export marker. If a module interface function escapes into a runtime `callable[...]`, it reuses the current stable interface callable ABI boundary: `callable[[vref[Box]], R]` and closed `variant[...]` are supported, whereas by-value class callable parameters/returns and `ref[Class]` / `cref[Class]` class view callable parameters/returns are rejected during semantic analysis.
+- `@interface` cannot be used as a class decorator.
+- `@interface` cannot be used on local functions unless explicit runtime ABI function value semantics are introduced in the future.
+- An instance `@interface` method must declare a `self` receiver; a receiverless closed member must explicitly use `@staticmethod @interface`.
+- `@interface` may be combined with `@overload`.
+- `@interface` may be combined with `@const`; receiver constness is part of the slot key.
+- `@interface` may be combined with `@staticmethod`; static methods do not bind a receiver, so they form static interface members rather than instance vtable slots.
+- `@interface` cannot be used on `__init__` or `__del__`; lifecycle hooks do not enter the interface ABI surface.
+- `@interface` cannot decorate generic or variadic functions: the decorated function cannot have method-level generic parameters, `*args` / `**kwargs`, unannotated parameters, missing return annotations, or other open signature components. This rule also applies to `@staticmethod @interface` and module-level `@interface` functions, since they are closed ABI members as well. An `@interface` declaration may reference class/interface-level generic parameters or associated types, provided the corresponding `vref[Target]` / interface target binds them to closed types first.
+- Default parameter values are permitted in closed `@interface` signatures, provided each default value is assignable to its closed parameter type. If a parameter type references a class associated type or class/interface generic parameter, the compiler first substitutes target/default bindings to produce the keyed closed surface and then checks default values against the substituted types; for example, `vref[Readable[Item = str]]` checks `x: Item = 41` as `x: str = 41` and rejects it. Default values are not part of the slot key and do not alter the vtable ABI; they only govern call-site argument filling. If an actual ordinary method declares extra parameters beyond the slot signature, all extra parameters must have closed annotations and default values in order to satisfy that slot.
 
-Decorator 顺序不影响语义。`@interface` 与 `@overload`、`@staticmethod`、`@const` 的组合按 decorator capability 解析，而不是按书写顺序改变含义。例如：
+Decorator order does not affect semantics. Combinations of `@interface` with `@overload`, `@staticmethod`, and `@const` are resolved by decorator capability rather than syntactic order. For example:
 
 ```python
 class Reader:
@@ -147,7 +147,7 @@ class Reader:
     def read(self, n: int64) -> str: ...
 ```
 
-等价于：
+is equivalent to:
 
 ```python
 class Reader:
@@ -156,18 +156,18 @@ class Reader:
     def read(self, n: int64) -> str: ...
 ```
 
-## Ellipsis 与 `@interface`
+## Ellipsis and `@interface`
 
-Ellipsis method 本身不隐式声明 interface slot：
+An ellipsis method by itself does not implicitly declare an interface slot:
 
 ```python
 class Speaker:
     def speak(self) -> str: ...
 ```
 
-上面只是一个没有函数体的普通方法声明；它不进入 `vref[Speaker]` surface，也不产生 vtable slot。所有普通方法仍是泛函数模板，ellipsis 不改变这一点。
+The declaration above is merely an ordinary bodyless method declaration; it does not enter the `vref[Speaker]` surface and produces no vtable slot. All ordinary methods remain generic method templates, and ellipsis does not change that.
 
-只有配合 `@interface` 时，ellipsis 才声明 closed ABI interface slot：
+Only when combined with `@interface` does ellipsis declare a closed ABI interface slot:
 
 ```python
 class Speaker:
@@ -175,16 +175,16 @@ class Speaker:
     def speak(self) -> str: ...
 ```
 
-此时 `...` 不表示空函数，也不表示定义一个新的函数实现。它表示：
+Here `...` neither represents an empty function nor defines a new function implementation. Instead, it means:
 
-- `@interface` 声明一个 closed ABI slot。
-- 该 slot 有 closed ABI。
-- 该 class 自身没有提供 concrete implementation。
-- vtable 填表时，编译器会在 actual class 上查找同名普通方法模板，并按该 slot signature 实例化。
-- soft interface 缺失实现时，vtable slot 指向 unimplemented trap stub。
-- hard `Protocol` 缺失实现时，具体化 actual type 时报错。
+- `@interface` declares a closed ABI slot.
+- The slot has a closed ABI.
+- The declaring class itself provides no concrete implementation.
+- During vtable population, the compiler searches the actual class for a same-named ordinary method template and instantiates it against the slot signature.
+- For a soft interface with a missing implementation, the vtable slot points to an unimplemented trap stub.
+- For a hard `Protocol` with a missing implementation, materializing the actual type produces a compile-time error.
 
-因此 `@interface + ...` 的所有非 `self` 参数和返回值都必须 closed。因为 `@interface` 进入 closed ABI mode，所以裸 `Base` 在该签名里表示 closed `Base` ABI，而不是约束。
+Consequently, every non-`self` parameter and the return type of `@interface + ...` must be closed. Because `@interface` enters closed ABI mode, a bare `Base` in such a signature means closed `Base` ABI rather than a constraint.
 
 ```python
 class Formatter:
@@ -192,7 +192,7 @@ class Formatter:
     def format(self, x: Base) -> str: ...
 ```
 
-这里 `x` 是 closed `Base` 参数。如果想表达“动态接受任意 Base 派生对象”，应该写：
+Here `x` is a closed `Base` parameter. To express "dynamically accept any object derived from `Base`", write:
 
 ```python
 class Formatter:
@@ -200,7 +200,7 @@ class Formatter:
     def format(self, x: vref[Base]) -> str: ...
 ```
 
-如果想表达“对每个具体 `T: Base` 分别形成一个 interface”，应使用泛型 interface：
+To express "form a separate interface for each concrete `T: Base`", use a generic interface:
 
 ```python
 class Formatter[T: Base]:
@@ -210,11 +210,11 @@ class Formatter[T: Base]:
 f: vref[Formatter[Derived]] = vref[Formatter[Derived]](actual)
 ```
 
-此时 `T` 必须在 `vref[Formatter[Derived]]` 的 target type 中被绑定，slot 才是 closed 的。
+Here `T` must be bound in the target type `vref[Formatter[Derived]]` for the slot to be closed.
 
-## 普通方法是否进入 vtable
+## Whether Ordinary Methods Enter the Vtable
 
-为了避免“所有方法都是泛函数”与 vtable layout 冲突，普通方法一律不直接进入 vtable surface。
+To prevent conflicts between "all methods are generic templates" and fixed vtable layouts, ordinary methods never enter the vtable surface automatically.
 
 ```python
 class Scored:
@@ -222,9 +222,9 @@ class Scored:
         return 0
 ```
 
-`score` 是普通方法模板。静态调用 `x.score()` 可以使用它，但 `vref[Scored]` 的 surface 中不会自动包含 `score`。
+`score` is an ordinary method template. Static calls `x.score()` can invoke it, but the `vref[Scored]` surface does not automatically include `score`.
 
-如果希望它成为 vref 可调用 slot，需要显式写：
+To expose it as a `vref`-callable slot, annotate it explicitly:
 
 ```python
 class Scored:
@@ -233,9 +233,9 @@ class Scored:
         return 0
 ```
 
-这样 `Scored.score` 同时是一个 default interface implementation。actual class 没有 override 时，vtable slot 可以指向该 default implementation 的 wrapper。
+`Scored.score` is now also a default interface implementation. When an actual class does not override it, the vtable slot can point to a wrapper for this default implementation.
 
-例外：如果某个 class method override 了继承来的 interface slot，则它可以不写 `@interface`：
+Exception: when a class method overrides an inherited interface slot, it does not need to repeat `@interface`:
 
 ```python
 class Speaker:
@@ -247,9 +247,9 @@ class Dog(Speaker):
         return "woof"
 ```
 
-`Dog.speak` 是 ordinary method template，不直接进入 `vref[Dog]` surface。但它可以实现继承来的 `Speaker.speak` slot。构造 `vref[Speaker](dog)` 时，编译器按 `Speaker.speak` 的 closed slot signature 实例化 `Dog.speak` 并填表。
+`Dog.speak` is an ordinary method template and does not directly enter the `vref[Dog]` surface, yet it can implement the inherited `Speaker.speak` slot. When constructing `vref[Speaker](dog)`, the compiler instantiates `Dog.speak` against `Speaker.speak`'s closed slot signature and fills the vtable.
 
-显式 `@interface` 可用于实现方法以固定 ABI 或改善诊断，但不是必需的：
+Explicitly writing `@interface` on an implementing method is allowed to pin its ABI or improve diagnostics, but is not required:
 
 ```python
 class Dog(Speaker):
@@ -258,9 +258,9 @@ class Dog(Speaker):
         return "woof"
 ```
 
-## `Protocol` 关系
+## Relationship with `Protocol`
 
-`Protocol` 仍然只是 hard interface marker：
+`Protocol` remains strictly a hard interface marker:
 
 ```python
 class Speaker(Protocol):
@@ -268,16 +268,16 @@ class Speaker(Protocol):
     def speak(self) -> str: ...
 ```
 
-hard Protocol class 的规则建议保持：
+The rules for hard `Protocol` classes remain:
 
-- 只能声明 `@interface + ...` requirements、associated type 声明/绑定，以及其它 hard Protocol base。
-- 不允许字段。
-- 不允许 concrete method body。
-- 不允许 default implementation。
-- 可以继续被 abstract class 继承，abstract class 不必立刻补齐所有 requirement。
-- 当某个 class 被实例化、`new`、placement new、或作为 `vref[ProtocolTarget](actual)` 的 actual concrete runtime type 时，必须实现所有 hard requirements。
+- May only declare `@interface + ...` requirements, associated type declarations/bindings, and other hard `Protocol` bases.
+- No fields.
+- No concrete method bodies.
+- No default implementations.
+- May be inherited by abstract classes, which do not need to fulfill every requirement immediately.
+- Whenever a class is instantiated, allocated with `new` or placement new, or used as the actual concrete runtime type of `vref[ProtocolTarget](actual)`, it must satisfy all hard requirements.
 
-hard Protocol 中的 requirement 必须显式写 `@interface`：
+Requirements inside a hard `Protocol` must explicitly write `@interface`:
 
 ```python
 class Readable(Protocol):
@@ -285,9 +285,9 @@ class Readable(Protocol):
     def read(self) -> str: ...
 ```
 
-## Soft interface
+## Soft Interfaces
 
-普通 class 的 `@interface + ...` slot 是 soft interface：
+An `@interface + ...` slot on an ordinary class forms a soft interface:
 
 ```python
 class Drawable:
@@ -300,9 +300,9 @@ class Button:
 d: vref[Drawable] = vref[Drawable](Button())
 ```
 
-如果 `Button` 缺少 `draw`，构造 vref 可以成功，但 `draw` slot 指向 trap stub。
+If `Button` lacks `draw`, constructing the `vref` succeeds, and the `draw` slot points to a trap stub.
 
-如果 target 是 hard Protocol：
+If the target is a hard `Protocol`:
 
 ```python
 class Drawable(Protocol):
@@ -315,9 +315,9 @@ class Button:
 d: vref[Drawable] = vref[Drawable](Button())  # compile-time error
 ```
 
-hard target 要求 actual type 实现所有 requirement。
+A hard target requires the actual type to implement every requirement.
 
-Soft interface-only class 也可以声明 required associated type：
+A soft interface-only class may also declare required associated types:
 
 ```python
 class Readable:
@@ -327,7 +327,7 @@ class Readable:
     def get(self) -> Item: ...
 ```
 
-这种 `type Item` 不是具体存储类的字段或运行时成员，而是 interface surface 的 closed ABI 参数。它只有在 target type 绑定后才能进入 vtable：
+Such a `type Item` is neither a field nor a runtime member of a concrete storage class; it is a closed ABI parameter of the interface surface. It can enter a vtable only after the target type binds it:
 
 ```python
 class Box(Readable):
@@ -340,35 +340,35 @@ box = Box()
 value = vref[Readable[Item = int64]](box).get()
 ```
 
-`vref[Readable]` 仍然是 open target，除非 `Item` 有默认值。普通 concrete class 若有字段或普通方法实现，则不能只写 `type Item`，必须写 `type Item = ConcreteType`；否则会把 open associated type 泄漏到 concrete storage / method lowering 中。
+`vref[Readable]` remains an open target unless `Item` has a default. An ordinary concrete class with fields or ordinary method implementations cannot declare an unbound `type Item`—it must write `type Item = ConcreteType`, otherwise an open associated type would leak into concrete storage or method lowering.
 
-## Closed signature 判定
+## Closed Signature Classification
 
-一个 interface slot 的签名必须 closed。第一阶段建议如下判定。
+Every interface slot signature must be closed. Phase 1 uses the following classification.
 
-Closed 类型包括：
+Closed types include:
 
-- primitive：`int64`、`bool`、`str` 等。
-- `NoneType`。
-- closed class value type：在 interface ABI mode 中的 `Base` 表示固定 `Base` ABI。
-- `ref[T]`、`cref[T]`、`vref[T]`，其中 `T` 的 target surface 可确定。
-- `variant[A, B, ...]`、`optional[T]`，所有 member closed。
-- `list[T]`、`dict[K, V]`、`set[T]`、`tuple[...]`、`array[T, N]`，所有元素类型 closed，`N` 为 const。
-- `callable[[...], R]`，当 callable ABI 自身有明确 lowering，且参数和返回值 closed。当前 interface callable wrapper 中的 by-value class 参数/返回，以及 `ref[Class]` / `cref[Class]` class view 参数/返回，尚未形成稳定 lowering；需要使用 `vref` 或封闭 `variant[...]` 边界。
-- `type[Class]` 或其它已定义固定 runtime representation 的 type object。
-- class/interface 泛型参数或 associated type，只要在 target type 中已绑定，或有默认值并可规范化为 closed type。
+- Primitives: `int64`, `bool`, `str`, etc.
+- `NoneType`.
+- Closed class value types: in interface ABI mode, `Base` denotes the fixed `Base` ABI.
+- `ref[T]`, `cref[T]`, and `vref[T]`, where `T`'s target surface is determined.
+- `variant[A, B, ...]` and `optional[T]`, when all members are closed.
+- `list[T]`, `dict[K, V]`, `set[T]`, `tuple[...]`, and `array[T, N]`, when all element types are closed and `N` is a compile-time constant.
+- `callable[[...], R]`, when the callable ABI itself has a defined lowering and all parameter and return types are closed. Currently, by-value class parameters/returns and `ref[Class]` / `cref[Class]` class view parameters/returns inside interface callable wrappers do not have a stable lowering; use `vref` or a closed `variant[...]` boundary instead.
+- `type[Class]` or other type objects with a defined fixed runtime representation.
+- Class/interface generic parameters or associated types, provided they are bound in the target type or have defaults that normalize to closed types.
 
-Open 类型包括：
+Open types include:
 
-- 无注解参数。
-- `*args` / `**kwargs` variadic 参数。
-- 方法级泛型参数，例如 `def f[T](self, x: T) -> str: ...`，除非未来定义 method generic slot expansion。
-- 未绑定 class 泛型参数。
-- 未绑定 associated type。
-- 约束 union，例如约束模式中的 `A | B`。
-- 任何包含 open 类型的 container、tuple、callable、variant。
+- Unannotated parameters.
+- `*args` / `**kwargs` variadic parameters.
+- Method-level generic parameters, e.g., `def f[T](self, x: T) -> str: ...`, unless method generic slot expansion is defined in the future.
+- Unbound class generic parameters.
+- Unbound associated types.
+- Constraint unions, such as `A | B` in constraint mode.
+- Any container, tuple, callable, or variant containing an open type.
 
-在 `@interface` 签名中发现 open 类型，应编译时报错：
+Encountering an open type in an `@interface` signature produces a compile-time error:
 
 ```python
 class Bad(Protocol):
@@ -376,15 +376,15 @@ class Bad(Protocol):
     def f(self, x) -> str: ...
 ```
 
-诊断示例：
+Example diagnostic:
 
 ```text
 Interface method Bad.f has open parameter x; vtable slots require closed ABI signatures.
 ```
 
-## Bare class 参数的含义
+## Semantics of Bare Class Parameters
 
-这是 `@interface` 最重要的语义变化：
+This is the single most important semantic shift introduced by `@interface`:
 
 ```python
 class Base:
@@ -398,9 +398,9 @@ class Formatter:
     def format(self, x: Base) -> str: ...
 ```
 
-`x: Base` 在这里是 closed `Base` ABI，不是约束。因此它不表示“所有 `Derived(Base)` by-value 都可以传进同一个 slot”。不同 derived class 的大小、布局、析构和 copy/move 规则可能不同，不能共享一个 by-value vtable slot。
+Here `x: Base` is the closed `Base` ABI, not a constraint. It does not mean "any `Derived(Base)` can be passed by value into the same slot". Different derived classes may have different sizes, layouts, destructors, and copy/move rules, so they cannot share a single by-value vtable slot.
 
-建议第一阶段禁止 implicit derived-to-base by-value slicing。也就是说，调用该 slot 时需要 exact `Base` value，或显式构造某种闭合边界：
+Phase 1 forbids implicit derived-to-base by-value slicing. Calling this slot requires an exact `Base` value, or an explicit closed boundary:
 
 ```python
 class Formatter:
@@ -414,17 +414,17 @@ class Formatter:
     def format_sum(self, x: variant[Base, Derived]) -> str: ...
 ```
 
-如果用户的真实意图是“任意 Base 派生对象”，优先推荐 `vref[Base]`：
+When the user's intent is "any object derived from `Base`", `vref[Base]` is recommended:
 
 ```python
 fmt.format_dyn(vref[Base](derived))
 ```
 
-如果真实意图是“按 Base 子对象视图借用”，可以用 `ref[Base]` 或 `cref[Base]`，前提是语言的 base pointer adjustment 规则已经定义清楚。
+When the intent is "borrow a `Base` subobject view", `ref[Base]` or `cref[Base]` can be used, relying on the language's base pointer adjustment rules.
 
-## 泛型 interface
+## Generic Interfaces
 
-泛型 interface 用于把一组 slot family 变成具体 target 时的 closed surface：
+A generic interface turns a family of slots into a closed surface once instantiated with a concrete target:
 
 ```python
 class Consumer[T](Protocol):
@@ -432,26 +432,26 @@ class Consumer[T](Protocol):
     def consume(self, x: T) -> NoneType: ...
 ```
 
-`Consumer` 本身不是可用 vref target，因为 `T` 未绑定：
+`Consumer` itself is not a valid `vref` target because `T` is unbound:
 
 ```python
 vref[Consumer](x)        # error: open interface target
 ```
 
-绑定后是 closed target：
+Once bound, it becomes a closed target:
 
 ```python
 c: vref[Consumer[int64]] = vref[Consumer[int64]](sink)
 c.consume(42)
 ```
 
-这时 slot ABI 固定为：
+Its slot ABI is then fixed as:
 
 ```text
 consume(erased_self, int64, hidden_exc_state) -> NoneType
 ```
 
-如果使用 associated type：
+With an associated type:
 
 ```python
 class Readable(Protocol):
@@ -460,11 +460,11 @@ class Readable(Protocol):
     def read(self) -> Item: ...
 ```
 
-则 `vref[Readable[Item = int64]]` closed，`vref[Readable]` 只有在 `Item` 有默认值时才 closed。
+`vref[Readable[Item = int64]]` is closed, whereas `vref[Readable]` is closed only if `Item` has a default value.
 
-## Overload 关系
+## Relationship with `@overload`
 
-Interface overload 仍必须显式 `@overload`：
+Interface overloads still require explicit `@overload`:
 
 ```python
 class Formatter(Protocol):
@@ -476,14 +476,14 @@ class Formatter(Protocol):
     def format(self, x: str) -> str: ...
 ```
 
-这会生成两个 slot：
+This generates two slots:
 
 ```text
 0: format(self, int64) -> str
 1: format(self, str) -> str
 ```
 
-同名 interface overload 必须能由 receiver kind 和参数类型区分；只改变返回类型不是一个合法 overload。return type 仍保留在 ABI signature 中用于一致性检查，但不能单独生成新 slot：
+Same-named interface overloads must be distinguishable by receiver kind and parameter types; differing only in return type is not a valid overload. The return type is still retained in the ABI signature for consistency checking, but cannot create a new slot on its own:
 
 ```python
 class Bad(Protocol):
@@ -495,7 +495,7 @@ class Bad(Protocol):
     def value(self, x: int64) -> str: ...  # error: return-only overload
 ```
 
-实现 class 可以用两个 concrete overload 实现：
+An implementing class may provide two concrete overloads:
 
 ```python
 class JsonFormatter:
@@ -507,7 +507,7 @@ class JsonFormatter:
         return "\"" + x + "\""
 ```
 
-也可以用一个普通泛函数方法模板同时满足多个 slots：
+Or satisfy multiple slots with a single ordinary generic method template:
 
 ```python
 class AnyFormatter:
@@ -515,44 +515,44 @@ class AnyFormatter:
         return str(x)
 ```
 
-构造 `vref[Formatter](AnyFormatter())` 时，编译器为每个 slot 分别尝试实例化 `AnyFormatter.format`：
+When constructing `vref[Formatter](AnyFormatter())`, the compiler attempts to instantiate `AnyFormatter.format` separately for each slot:
 
 ```text
 slot 0 -> AnyFormatter.format__int64
 slot 1 -> AnyFormatter.format__str
 ```
 
-如果某个 slot 实例化失败：
+If instantiation fails for a slot:
 
-- soft target：该 slot 可指向 trap stub，或按实现策略给出 warning/diagnostic。
-- hard Protocol target：编译时报错。
+- Soft target: the slot points to a trap stub (or emits an optional warning/diagnostic depending on policy).
+- Hard `Protocol` target: compile-time error.
 
-建议 hard Protocol 使用编译时报错，soft interface 保持 trap stub 语义。
+Hard `Protocol` targets must fail at compile time, while soft interfaces retain trap-stub semantics.
 
-## Vtable surface 计算
+## Vtable Surface Computation
 
-`vref[Target]` 的 instance surface 只包含 instance interface ABI methods：
+The instance surface of `vref[Target]` includes only instance interface ABI methods:
 
-- 显式 `@interface + ...` signature-only declarations。
-- 显式 `@interface` methods with body，也就是 default interface implementations。
-- 从 base surface 继承来的 slots。
-- override 继承 slots 的 concrete methods，不新增 slot。
+- Explicit `@interface + ...` signature-only declarations.
+- Explicit `@interface` methods with a body (default interface implementations).
+- Slots inherited from base surfaces.
+- Concrete methods overriding inherited slots (without adding new slots).
 
-普通 methods 不自动进入 surface。
-`@staticmethod @interface` 声明的是 static interface member，不进入 `vref[Target]` 的 instance vtable surface。
+Ordinary methods do not automatically enter the surface.
+`@staticmethod @interface` declares a static interface member and does not enter the `vref[Target]` instance vtable surface.
 
-计算流程：
+Computation steps:
 
-1. 规范化 `Target`。如果 `Target` 有泛型参数或 associated type，先用 target type 中的绑定/default 替换。
-2. 确认 `Target` surface closed；否则 `vref[Target]` 编译时报错。
-3. 对 `Target` 做 class linearization，base 在前，派生在后，直接 base 按源码顺序。
-4. 遍历每个 class 自己声明的 interface ABI methods。
-5. 按现有 overload/override 规则合并。
-6. 同名同 closed signature override 继承 slot。
-7. 同名不同 closed signature 且带 `@overload` 时新增 slot。
-8. 派生类新增 interface method 追加在已有 slots 后。
+1. Normalize `Target`. If `Target` has generic parameters or associated types, substitute bindings/defaults from the target type first.
+2. Verify that `Target`'s surface is closed; otherwise `vref[Target]` fails at compile time.
+3. Linearize `Target`'s class hierarchy with bases before derived classes and direct bases in source order.
+4. Traverse the interface ABI methods declared on each class.
+5. Merge according to existing overload/override rules.
+6. Same name and same closed signature overrides the inherited slot.
+7. Same name, different closed signature, and `@overload` adds a new slot.
+8. New interface methods declared on a derived class are appended after existing slots.
 
-slot key 至少包括：
+A slot key includes at least:
 
 ```text
 (
@@ -564,9 +564,9 @@ slot key 至少包括：
 )
 ```
 
-如果语言长期禁止只按返回类型 overload，return type 仍建议保留在 ABI key 中，作为一致性检查。
+Even though the language forbids return-only overloads, keeping the return type in the ABI key ensures consistency checks.
 
-第一阶段的 HIR 语义 key 采用结构化 tuple，而不是直接使用 `repr(type)`：
+In Phase 1, the HIR semantic key uses a structured tuple rather than raw `repr(type)`:
 
 ```text
 slot_key = (
@@ -577,27 +577,27 @@ slot_key = (
 )
 ```
 
-`type_key` 递归编码类型构造器和子类型，例如 `("vref", key(T))`、`("tuple", (...))`、`("func", param_keys, return_key)`、`("constrained", name, sorted_assoc_bindings)`、`("generic", name, type_arg_keys)`。associated type binding 在 key 中按名称排序，因此 `Readable[Item = int64, Error = str]` 这类 target 的 ABI identity 不依赖源码中 binding 的书写顺序。HIR name resolution 的 interface overload 检查和 hard requirement 匹配使用同一套结构 key；codegen 仍可以把该 key 派生成当前内部符号名，但不能退回只按 method name 或未规范化 `repr(type)` 判断 slot identity。
+`type_key` recursively encodes type constructors and child types, such as `("vref", key(T))`, `("tuple", (...))`, `("func", param_keys, return_key)`, `("constrained", name, sorted_assoc_bindings)`, and `("generic", name, type_arg_keys)`. Associated type bindings are sorted by name inside the key, so the ABI identity of targets such as `Readable[Item = int64, Error = str]` does not depend on binding order in source. HIR name resolution's interface overload checks and hard requirement matching share this exact structured key; codegen may still derive internal symbol names from it, but must never regress to identifying slots solely by method name or unnormalized `repr(type)`.
 
-## Vtable 填表
+## Vtable Population
 
-构造：
+Construction:
 
 ```python
 vref[Target](actual)
 ```
 
-编译器输入：
+Compiler inputs:
 
-- `TargetSurface`：closed interface slots。
-- `Actual`：actual expression 的静态 actual class type。
+- `TargetSurface`: the closed interface slots.
+- `Actual`: the static actual class type of the `actual` expression.
 
-每个 slot 独立填表：
+Each slot is populated independently:
 
-1. 根据 slot name 在 `Actual` 的 method set 中查找候选。
-2. 使用 slot 的 closed signature 作为目标 ABI，尝试实例化候选方法模板。
-3. 选择最匹配的 concrete implementation，遵循现有 overload/override 规则。
-4. 若找到 concrete implementation，生成 wrapper：
+1. Look up candidates matching the slot name in `Actual`'s method set.
+2. Attempt to instantiate candidate method templates using the slot's closed signature as the target ABI.
+3. Select the best concrete implementation according to existing overload/override rules.
+4. If a concrete implementation is found, generate a wrapper:
 
    ```text
    wrapper(erased_obj, slot_args..., hidden_exc_state):
@@ -605,19 +605,19 @@ vref[Target](actual)
        return Actual.method__for_slot(self, slot_args..., hidden_exc_state)
    ```
 
-5. 若只找到 signature-only declaration 或找不到实现：
-   - soft target：slot 指向 ABI 完整的 unimplemented trap stub。
-   - hard Protocol target：报错。
+5. If only a signature-only declaration or no implementation is found:
+   - Soft target: point the slot to an ABI-complete unimplemented trap stub.
+   - Hard `Protocol` target: report a compile-time error.
 
-slot 实例化会把普通方法的约束签名固定到 slot 的 closed ABI。参数按 slot 类型检查和必要的 storage coercion 进入 wrapper；返回值也按 slot 的 closed return ABI 处理。因此普通方法 `def make(self) -> Animal: return Dog()` 在静态调用路径里仍可推断为返回 `Dog`，但它用于实现 `@interface def make(self) -> variant[Animal, Dog]: ...` 时，生成的 slot instance 会返回 `variant[Animal, Dog]`，并把 `Dog` exact 装入 `Dog` member。若 slot 返回 `variant[Animal, Cat]`，`Dog` 不能被装入 `Animal` member 来切片满足 ABI，hard Protocol 会报缺失实现，soft interface 会走 trap。
+Slot instantiation pins an ordinary method's constraint signature to the slot's closed ABI. Parameters enter the wrapper with slot-type checking and any required storage coercion, and the return value is lowered according to the slot's closed return ABI. Thus, an ordinary method `def make(self) -> Animal: return Dog()` still infers `Dog` on static call paths, yet when used to implement `@interface def make(self) -> variant[Animal, Dog]: ...`, the generated slot instance returns `variant[Animal, Dog]` and boxes `Dog` into the exact `Dog` member. If the slot returns `variant[Animal, Cat]`, `Dog` cannot be sliced into the `Animal` member to satisfy the ABI: a hard `Protocol` reports a missing implementation, and a soft interface routes to a trap stub.
 
-MIR/runtime ABI 收集和 codegen wrapper 必须消费语义阶段为 `(Actual, Slot)` 选择出的 implementation，不能在后端再按普通方法签名重新猜测 actual method。否则普通方法的约束返回注解会绕过 closed slot instance，导致 wrapper 以 slot return ABI 调用一个实际返回 ABI 不同的函数。
+MIR/runtime ABI collection and codegen wrappers must consume the `(Actual, Slot)` implementation chosen during semantic analysis rather than re-guessing the actual method from ordinary signatures in the backend. Otherwise, an ordinary method's constraint return annotation could bypass the closed slot instance, causing the wrapper to invoke a function with a mismatched return ABI.
 
-注意：实现方法本身不需要 `@interface`。`@interface` 只用于声明 target surface 或显式固定某个 concrete default method 的 ABI。
+Note: implementing methods do not themselves need `@interface`. `@interface` is only used to declare a target surface or explicitly pin the ABI of a concrete default method.
 
-## Structural vref construction
+## Structural `vref` Construction
 
-该设计自然支持结构化 vref construction：
+This design naturally supports structural `vref` construction:
 
 ```python
 class Speaker(Protocol):
@@ -631,9 +631,9 @@ class Cat:
 speaker: vref[Speaker] = vref[Speaker](Cat())
 ```
 
-`Cat` 不必继承 `Speaker`。`vref[Speaker](Cat())` 是一个 witness 生成点：编译器按 `Speaker` 的 closed slots 检查并实例化 `Cat` 的对应方法。
+`Cat` does not need to inherit from `Speaker`. `vref[Speaker](Cat())` acts as a witness generation site: the compiler checks and instantiates `Cat`'s corresponding methods against `Speaker`'s closed slots.
 
-这比 `call_speaker(Cat())` 更明确：
+This is more explicit than `call_speaker(Cat())`:
 
 ```python
 def call_speaker(x: vref[Speaker]) -> str:
@@ -642,11 +642,11 @@ def call_speaker(x: vref[Speaker]) -> str:
 call_speaker(vref[Speaker](Cat()))
 ```
 
-普通参数 `x: Speaker` 仍是静态约束，不隐式装箱为 vref。
+An ordinary parameter `x: Speaker` remains a static constraint and does not implicitly box into a `vref`.
 
-## 静态约束调用与 vref 调用
+## Static Constraint Calls vs. `vref` Calls
 
-三种调用边界应保持清晰：
+Three call boundaries remain distinct:
 
 ```python
 def call_duck(x):
@@ -659,26 +659,26 @@ def call_dyn(x: vref[Speaker]):
     return x.speak()
 ```
 
-- `call_duck`：纯鸭子类型，调用点实例化。
-- `call_static`：带 `Speaker` 约束，调用点检查并实例化，不走 vtable。
-- `call_dyn`：固定 vref ABI，运行时 slot dispatch。
+- `call_duck`: pure duck typing, instantiated at the call site.
+- `call_static`: constrained by `Speaker`, checked and monomorphized at the call site without a vtable.
+- `call_dyn`: fixed `vref` ABI with runtime slot dispatch.
 
-`call_static(Cat())` 是否允许，取决于未来是否启用 structural constraint satisfaction。即使允许，它也仍是静态单态化，不产生 vref。
+Whether `call_static(Cat())` is allowed depends on whether structural constraint satisfaction is enabled. Even when allowed, it remains static monomorphization and does not produce a `vref`.
 
-`call_dyn(vref[Speaker](Cat()))` 显式进入 dynamic boundary。
+`call_dyn(vref[Speaker](Cat()))` explicitly enters the dynamic boundary.
 
-## 返回类型
+## Return Types
 
-普通函数的返回注解保持约束/检查语义。函数实例化后，实际返回 ABI 由函数体内的返回表达式类型推断决定；返回注解只用于检查推断出的实际返回类型是否满足约束。
+Return annotations on ordinary functions retain constraint/checking semantics. After instantiation, the actual return ABI is inferred from the return expressions in the body, while the return annotation verifies that the inferred return type satisfies the constraint:
 
 ```python
 def make() -> Animal:
     return Dog()
 ```
 
-该函数在普通静态调用路径中可以实例化为返回 `Dog`，编译器检查 `Dog` 满足 `Animal` 约束。`-> Animal` 不把返回 ABI 固定为 exact `Animal` storage，也不隐式装箱为 `vref[Animal]`。
+On ordinary static call paths, this function can be instantiated to return `Dog`, with the compiler verifying that `Dog` satisfies `Animal`. `-> Animal` neither fixes the return ABI to exact `Animal` storage nor implicitly boxes into `vref[Animal]`.
 
-但在 `@interface` 中，返回类型是 closed 接口 ABI，而非约束：
+Inside `@interface`, however, the return type is a closed interface ABI rather than a constraint:
 
 ```python
 class Factory(Protocol):
@@ -686,7 +686,7 @@ class Factory(Protocol):
     def make(self) -> Animal: ...        # returns exact Animal closed ABI
 ```
 
-如果需要返回任意 `Animal` 派生对象，应显式使用 closed dynamic/storage type：
+To return arbitrary `Animal` subclasses, explicitly use a closed dynamic or sum storage type:
 
 ```python
 class Factory(Protocol):
@@ -698,13 +698,13 @@ class Factory2(Protocol):
     def make(self) -> variant[Dog, Cat]: ...
 ```
 
-普通实现方法可以继续写成约束返回；当它被用来满足某个 interface return slot 时，编译器会生成一个专用 slot instance，并在该 instance 中执行 closed return ABI coercion。closed `variant[...]` 返回对 class value 成员使用 exact member storage：`Dog` 只会进入 `Dog` member，不能作为 `Animal` member 隐式切片。
+An ordinary implementing method can continue using a constraint return annotation; when used to satisfy an interface return slot, the compiler generates a dedicated slot instance that performs closed return ABI coercion. Closed `variant[...]` returns use exact member storage for class value members: `Dog` only enters a `Dog` member and is never implicitly sliced into an `Animal` member.
 
-## 异常 ABI
+## Exception ABI
 
-隐藏异常状态是 compiler ABI 的一部分，不影响 interface closed signature 的用户可见判定。
+Hidden exception state is part of the compiler ABI and does not affect the user-visible closedness of an interface signature.
 
-一个 slot：
+For a slot:
 
 ```python
 class Speaker(Protocol):
@@ -712,28 +712,28 @@ class Speaker(Protocol):
     def speak(self) -> str: ...
 ```
 
-底层 wrapper 形态可以是：
+The underlying wrapper may take the form:
 
 ```text
 str wrapper(i8* erased_self, ExceptionState* exc)
 ```
 
-如果 actual method 抛出异常，wrapper 转发同一个 hidden exception state。`@interface` 不改变异常传播规则，只固定用户可见参数和返回值 ABI。
+If the actual method throws an exception, the wrapper forwards the same hidden exception state. `@interface` does not alter exception propagation rules; it only fixes the user-visible parameter and return ABIs.
 
-## 生命周期与 ownership
+## Lifetime and Ownership
 
-`@interface` slot 参数按其 closed storage type 的普通 ABI 传递：
+`@interface` slot parameters follow the ordinary ABI of their closed storage types:
 
-- by-value class 参数按 exact class storage copy/move/destroy 规则处理。
-- `ref[T]` / `cref[T]` 是借用视图，不拥有对象。
-- `vref[T]` 是 object pointer + vtable pointer，不拥有对象。
-- `variant[...]` 拥有 active member，并按 tag 执行 cleanup。
+- By-value class parameters follow exact class storage copy/move/destroy rules.
+- `ref[T]` / `cref[T]` are borrowed views and do not own the object.
+- `vref[T]` is an object pointer plus a vtable pointer and does not own the object.
+- `variant[...]` owns its active member and runs cleanup according to its tag.
 
-erased receiver pointer 不转移 ownership。`vref[T]` 本身不拥有 actual object。
+The erased receiver pointer does not transfer ownership. `vref[T]` itself does not own the actual object.
 
-## 默认实现
+## Default Implementations
 
-普通 class 可以提供 default interface implementation：
+Ordinary classes may provide default interface implementations:
 
 ```python
 class Named:
@@ -745,9 +745,9 @@ class User(Named):
     pass
 ```
 
-`vref[Named](User())` 的 `name` slot 可使用 `Named.name` default implementation，wrapper 需要按继承布局把 erased `User*` 调整到 `Named*` 视图。
+The `name` slot of `vref[Named](User())` can use the default implementation `Named.name`, with the wrapper adjusting the erased `User*` to a `Named*` view according to the inheritance layout.
 
-hard Protocol 不能提供 default method：
+Hard `Protocol` classes cannot provide default methods:
 
 ```python
 class Named(Protocol):
@@ -756,7 +756,7 @@ class Named(Protocol):
         return "<unnamed>"  # error
 ```
 
-如果需要默认实现，应拆成普通 interface/default base：
+When a default implementation is desired, split it into an ordinary interface/default base:
 
 ```python
 class Named:
@@ -769,11 +769,11 @@ class StrictNamed(Protocol):
     def name(self) -> str: ...
 ```
 
-或让 concrete class 同时满足二者。
+or have the concrete class satisfy both.
 
-## `@const` 与 receiver ABI
+## `@const` and Receiver ABI
 
-`@const` 表示 receiver 只读。若 `@const` 方法进入 interface surface，slot key 应包含 const receiver 属性：
+`@const` marks the receiver as read-only. When a `@const` method enters an interface surface, the slot key includes the const-receiver attribute:
 
 ```python
 class Inspectable:
@@ -783,16 +783,16 @@ class Inspectable:
         return "x"
 ```
 
-第一阶段如果 `vref` 没有 const-vref 区分，可以选择：
+In Phase 1, before a separate const-vref type exists, there are two options:
 
-- 允许 `@const @interface` 作为普通 vref 可调用 slot，但 wrapper 以只读 receiver 检查 method body。
-- 或推迟 const interface slot，直到有 `cvref[T]` / readonly vref 设计。
+- Allow `@const @interface` as a regular `vref`-callable slot while checking the method body with a read-only receiver.
+- Defer const interface slots until `cvref[T]` / read-only `vref` is designed.
 
-建议第一阶段采用前者，以减少概念数量，但在 slot key 中保留 const receiver 位，避免未来 ABI 冲突。
+Phase 1 adopts the former to keep the concept count low while reserving the const-receiver bit in the slot key to prevent future ABI collisions.
 
 ## `@staticmethod`
 
-`@staticmethod` 可以和 `@interface` 配合，因为 `@interface` 的核心语义是 closed interface ABI，而不是“必须进入 instance vtable”。`@staticmethod @interface` 声明 static interface member：
+`@staticmethod` can be combined with `@interface` because the core meaning of `@interface` is closed interface ABI rather than "must enter an instance vtable". `@staticmethod @interface` declares a static interface member:
 
 ```python
 class C:
@@ -802,17 +802,17 @@ class C:
         return 1
 ```
 
-这里 `f` 的参数和返回类型按 closed ABI 解释；裸 class 注解表示实际 storage 类型，不表示子类约束。普通 `@staticmethod` 仍是普通方法模板，可以有 method-level generic 并按调用点单态化；一旦叠加 `@interface`，它就不再是普通泛函数：method-level generic、无注解 value 参数和其它 open signature 成分都必须拒绝。它不绑定 `self`，因此不进入 `vref[C]` 的 instance vtable。它可以用于静态接口约束、class/type surface 检查、静态已知 `type[C]` value 上的 type-object 调用，以及 `variant[type[A], type[B]]` 这类 runtime type-object tag 分派。type-object static dispatch 只选择 static interface/member，不读取 object pointer，也不复用 instance vtable。
+Here `f`'s parameter and return types are interpreted as closed ABIs; a bare class annotation denotes the exact storage type rather than a subclass constraint. An ordinary `@staticmethod` remains a method template that may have method-level generics and monomorphizes per call site; once combined with `@interface`, it is no longer an ordinary generic function, so method-level generics, unannotated value parameters, and other open signature components are rejected. Because it binds no `self`, it does not enter `vref[C]`'s instance vtable. It can be used for static interface constraints, class/type surface checks, type-object calls on statically known `type[C]` values, and runtime type-object tag dispatch on `variant[type[A], type[B]]`. Type-object static dispatch only selects static interface/members, never reads an object pointer, and does not reuse instance vtables.
 
-hard `Protocol` 中的 `@staticmethod @interface + ...` 是 hard static requirement；actual type 需要提供同名 compatible static method，或继承到 compatible static default implementation。
+A `@staticmethod @interface + ...` declaration inside a hard `Protocol` is a hard static requirement: the actual type must provide a compatible same-named static method or inherit a compatible static default implementation.
 
-static interface member 不影响 object pointer adjustment、receiver constness 或 instance vtable layout。
+Static interface members do not affect object pointer adjustment, receiver constness, or instance vtable layout.
 
 ## Diagnostics
 
-建议诊断集中在以下位置。
+Recommended diagnostics focus on the following cases.
 
-Open interface slot：
+Open interface slot:
 
 ```python
 class Bad(Protocol):
@@ -824,7 +824,7 @@ class Bad(Protocol):
 Interface method Bad.f has open parameter x; add a closed annotation such as int64, vref[T], ref[T], variant[...], or bind it through a generic interface target.
 ```
 
-Method generic slot：
+Method-generic slot:
 
 ```python
 class Bad(Protocol):
@@ -846,7 +846,7 @@ vref[Consumer](sink)
 vref target Consumer is open because generic parameter T is not bound.
 ```
 
-Hard Protocol missing implementation:
+Hard `Protocol` missing implementation:
 
 ```python
 class Speaker(Protocol):
@@ -880,156 +880,153 @@ Can compile, but `vref[Speaker](Silent()).speak()` traps:
 unimplemented interface method Speaker.speak called through vref[Speaker] for actual type Silent
 ```
 
-## 实现计划
+## Implementation Plan
 
-建议按以下顺序落地。
+Recommended rollout order:
 
-1. Decorator registry 增加 `@interface`。
-   - 无参数。
-   - class method target only，包括 instance method 和 staticmethod。
-   - 与 `@overload` / `@const` / `@staticmethod` 允许组合。
-   - 拒绝 method-level generic parameters 和 open signature。
+1. Add `@interface` to the decorator registry.
+   - No arguments.
+   - Class method targets (instance methods and static methods) as well as module functions.
+   - Composable with `@overload`, `@const`, and `@staticmethod`.
+   - Reject method-level generic parameters and open signatures.
 
-2. HIR 增加 method flag。
-   - `HirFunction.is_interface_abi` 或等价 metadata。
-   - 显式 `@interface` 设置该 flag。
-   - `@interface + ...` 记录为 signature-only interface declaration，不生成普通函数体。
-   - 裸 ellipsis 不设置该 flag。
+2. Add HIR method flags.
+   - `HirFunction.is_interface_abi` or equivalent metadata.
+   - Explicit `@interface` sets the flag.
+   - `@interface + ...` is recorded as a signature-only interface declaration without generating an ordinary function body.
+   - Bare ellipsis does not set the flag.
 
-3. 定义 interface ABI type context。
-   - 区分 constraint context 与 interface ABI context。
-   - 在 interface ABI context 中，bare class type 是 closed storage type。
-   - 检查 open 类型并给出诊断。
+3. Define the interface ABI type context.
+   - Distinguish constraint context from interface ABI context.
+   - In interface ABI context, bare class types represent closed storage types.
+   - Check for open types and report diagnostics.
 
-4. 调整 vref surface collection。
-   - 只收集显式 `@interface` 声明以及继承来的 interface slots。
-   - 只把 instance `@interface` 放入 `vref` instance surface。
-   - `@staticmethod @interface` 保存在 static interface surface，不进入 instance vtable。
-   - 普通 methods 不再自动进入 vref surface。
-   - concrete method override existing slot 时不新增 slot。
+4. Adjust `vref` surface collection.
+   - Collect only explicit `@interface` declarations and inherited interface slots.
+   - Place only instance `@interface` methods into the `vref` instance surface.
+   - Store `@staticmethod @interface` in the static interface surface, outside instance vtables.
+   - Ordinary methods no longer enter the `vref` surface automatically.
+   - Concrete methods overriding an existing slot do not add new slots.
 
-5. 调整 ordinary function/method monomorphization。
-   - 普通参数注解作为约束。
-   - `def say(x: Speaker)` 需要按调用点生成 concrete instance。
-   - 这与当前 duck params、union params、explicit generic monomorphization 应统一。
+5. Align ordinary function/method monomorphization.
+   - Ordinary parameter annotations act as constraints.
+   - `def say(x: Speaker)` generates concrete instances per call site.
+   - Unify this with duck parameters, union parameters, and explicit generic monomorphization.
 
-6. vtable 填表改为 slot-driven instantiation。
-   - 对每个 target slot，用 closed slot signature 实例化 actual method template。
-   - 成功则生成 wrapper。
-   - soft missing 生成 trap stub。
-   - hard missing 报错。
+6. Switch vtable population to slot-driven instantiation.
+   - For each target slot, instantiate the actual method template using the closed slot signature.
+   - Generate a wrapper on success.
+   - Emit a trap stub on soft missing implementations.
+   - Emit a compile-time error on hard missing implementations.
 
-7. 测试覆盖。
-   - `def say(x: Speaker)` 静态调用 `Dog.speak`。
-   - `vref[Speaker](Cat())` 结构化填表。
-   - `@interface def format(self, x: Base)` 不接受 arbitrary Derived by-value。
-   - `@interface def format(self, x: vref[Base])` 支持 dynamic derived。
-   - 一个 generic actual method 满足多个 overload slots。
-   - hard Protocol 缺失实现报错。
-   - soft `@interface + ...` 缺失实现 runtime trap。
+7. Test coverage.
+   - `def say(x: Speaker)` statically calls `Dog.speak`.
+   - `vref[Speaker](Cat())` structural vtable population.
+   - `@interface def format(self, x: Base)` rejects arbitrary `Derived` by value.
+   - `@interface def format(self, x: vref[Base])` supports dynamic derived objects.
+   - A single generic actual method satisfies multiple overload slots.
+   - Hard `Protocol` missing implementation produces a compile-time error.
+   - Soft `@interface + ...` missing implementation triggers a runtime trap.
 
-## 与现有设计文档的差异
+## Differences from Earlier Design Documents
 
-早期 class-as-protocol 草案曾倾向于让普通 instance methods 也进入 `vref[T]` surface。引入
-`@interface` 后修正为：
+Earlier class-as-protocol drafts tended to include ordinary instance methods in the `vref[T]` surface. Introducing `@interface` revises this as follows:
 
-- 普通 methods 默认不进入 vtable surface。
-- `@interface` concrete methods 才是 default interface implementation。
-- 裸 ellipsis methods 不进入 surface。
-- `@interface + ...` 进入 surface，但只声明 slot/requirement，不定义新函数。
-- override 既有 interface slot 的 concrete method 可不显式 `@interface`。
+- Ordinary methods do not enter the vtable surface by default.
+- Concrete `@interface` methods serve as default interface implementations.
+- Bare ellipsis methods do not enter the surface.
+- `@interface + ...` enters the surface as a slot/requirement declaration without defining a new function.
+- Concrete methods overriding an existing interface slot do not need to repeat `@interface`.
 
-这样才能与“所有普通方法默认是泛函数模板”兼容。
+This keeps the design compatible with "all ordinary methods are generic templates by default".
 
-## 当前落地状态
+## Current Implementation Status
 
-已落地的第一阶段行为：
+Phase 1 behaviors currently implemented:
 
-- `@interface` decorator 已进入语义 registry，支持 module function 和 class method target；`@interface(1)` 和空调用形式 `@interface()` 都会被拒绝，`@interface` 是 marker，不是可调用 decorator。
-- `@interface` 可与 `@staticmethod` 组合；static interface member 不进入 instance `vref` vtable。
-- 普通 `@staticmethod` 可作为普通泛方法按调用点单态化；`@staticmethod @interface` 的参数/返回注解同样是 closed ABI 类型，直接 `Class.member(...)` 调用也不能把 class 注解当作子类约束来匹配，method-level generic 和 open signature 会被拒绝。
-- 静态已知 `type[Class]` value 可调用对应 staticmethod / static interface member，例如 `t: type[Tool]; t.version()`；该调用复用 `Class.version()` 的 staticmethod lowering 和 closed ABI 参数检查。
-- `@staticmethod @interface` 可引用 class-level generic parameter，但必须通过 `Tool[int64].member(...)` 或 `type[Tool[int64]]` 这类 closed class target 绑定后调用；裸 `Tool.member(...)` 不会把 interface member 当作普通可推断泛函数。
-- `variant[type[A], type[B]]` 可对所有成员共同拥有的 compatible staticmethod / static interface member 做 runtime tag 分派；每个 case 调用对应 class staticmethod，返回类型按 variant method call 的合流规则检查。
-- `@interface` 可与 `@const` 组合；const interface method 作为 instance slot 进入 `vref` surface，并保留只读 receiver 检查；const receiver 位参与 interface slot key，避免与同名同参数的 mutable slot 合并。
-- `@interface` 拒绝 method-level generic parameters、`*args` / `**kwargs`、无注解 value parameters、缺失返回注解，以及参数/返回/容器/type-object 内部的 open constraint 成分；裸泛型 class target（例如 `Box` 而不是 `Box[int64]`）也会被当作 open signature 拒绝，除非泛型参数可由默认值闭合。可默认闭合的裸泛型 class target 会在 interface signature 校验时重写成显式 closed generic target，例如 `Box` 规范化为 `Box[int64]`。`type[Class]` 可作为 closed interface 参数和返回值，`type[A | B]` 这类嵌套 union 会被拒绝。
-- `type[Box]` 这类 type-object slot 参数若通过默认泛型参数闭合为 `type[Box[int64]]`，调用点传入裸 `Box` type object 时会按期望的 closed concrete type object 处理，而不是保留为 open template type object。
-- 同一 class 内或继承 surface 中的同名 `@interface` overload 必须显式标记 `@overload`；该规则同时适用于 instance interface slot 和 `@staticmethod @interface` static interface member。未标记的第二个同名 interface member 会在 name resolution 阶段报错，包括多父类继承时后出现的 inherited interface overload。同名同 closed signature 仍按 override 处理，不要求 `@overload`。同名同 receiver/参数但返回类型不同的 return-only overload 会被拒绝，即使显式写了 `@overload`。
-- `HirFunction.is_interface_abi` 标记已接入 builder、hard Protocol 校验、vref surface collection 和 MIR/codegen 跳过 signature-only declaration。
-- 旧 `protocol Name:` 顶层声明语法已从 parser surface 移除；用户可见 interface surface 统一由 `class` + `@interface` 声明，hard requirement 由 `class X(Protocol)` 表达。实现内部仍沿用部分 `protocol` 命名作为 legacy carrier，不代表用户语法。
-- 裸 ellipsis 不再隐式声明 vref slot；hard `Protocol` requirement 必须显式写 `@interface + ...`。
-- instance `@interface + ...` signature-only declaration 不是 direct callable；普通 `obj.method()` 只有在 actual type 提供 concrete override/default implementation 时才可调用，否则语义阶段报错。soft missing runtime trap 只属于显式 `vref[...]` 动态调用边界。
-- instance `@interface` 带 concrete body 是 default implementation，同时可作为普通 direct method 被继承调用，也可作为 `vref` slot wrapper 的 fallback implementation；direct call 仍按该 method 的 closed ABI 检查参数和返回值，不退回普通约束语义。
-- hard `Protocol` class 的 nominal bases 必须也是 hard Protocol；不能混入普通 class/default implementation base，默认实现需要拆到普通 interface base 或 concrete class。
-- `vref[T]` 的 class target surface 只收集 instance `@interface` methods；普通方法仍可作为 actual implementation 被 wrapper 调用。
-- `vref[Derived]` 会继承 base class 的 instance interface surface；派生类中同名普通 override 不新增 slot，但可作为继承 slot 的 actual implementation。
-- 派生类中同名同 closed signature 的 concrete `@interface` method 会 override 继承 slot，保留原 slot index，不新增 vtable entry；该 concrete body 作为 class interface default implementation 只对名义继承链上的 actual type 可用，结构化 `vref[BaseInterface](Unrelated())` 缺失实现仍走 soft trap。
-- `@interface` 参数默认值必须匹配对应 closed 参数类型；若参数类型含 associated type/generic binding，则按 target surface 替换后的 closed 类型检查默认值。它不参与 slot key，也不改变 vtable ABI，只在调用点补齐实参。actual 普通方法比 slot 多出的参数若都有 closed annotation 和默认值，也可由默认值补齐后满足该 slot。该规则同样适用于 hard Protocol 的 instance requirement 和 `@staticmethod @interface` static requirement。语义阶段生成的 `_interface_slot_instance` 是填表产物，不再参与源码 declaration overload 校验。
-- hard Protocol target 在 `vref[Protocol](actual)` witness 生成点会检查 actual type 的 requirements；缺失实现会编译时报错，不生成可用 vtable。
-- `isinstance(value, Interface)` 已接入 interface-only / hard Protocol class 的 runtime surface：静态 class value、`vref[Interface]` 和 `variant[...]` member 会使用同一份 runtime satisfier cache 判断 actual class 是否能填满 target interface slot。soft `vref[Interface](actual)` 允许缺失 slot 并生成 trap，但 `isinstance(vref_value, Interface)` 仍按 actual class 是否真实满足 interface surface 判断，缺失实现的 actual 返回 `False`。普通 concrete class 即使声明或继承 `@interface` default method，作为 `isinstance(value, Concrete)` target 时仍保持 nominal 判断。
-- `hasattr(vref[Interface], "slot")` 使用 interface target 的可见 surface，而不是 actual class 字段；constrained class interface target（例如 `vref[Readable[Item = int64]]`）会使用 keyed surface，按绑定后的 slots 判断。
-- hard Protocol requirement 的匹配按 closed slot signature 判定；actual type 即使有同名方法，只要参数/返回/receiver kind 不兼容，也按缺失 requirement 报错。
-- 继承 hard Protocol 但仍缺失 requirement 的 abstract class 可以通过语义分析，但不能被普通构造、`new` 或 placement new 具体化；这些路径会报 unimplemented hard protocol requirement。
-- `def f(x: Class)` 这类普通 class 参数注解按约束语义单态化到实际实参 class，不隐式装箱为 `vref[Class]`。
-- `def f(x: ClassProtocol)` 这类普通 hard Protocol class 参数同样是静态约束语义；继承该 Protocol 的 concrete class 会生成按实际 class storage 的函数实例，不生成 `vref[Protocol]` storage 或 vtable。
-- `def f(x: SoftInterface)` 这类普通 soft class interface 参数也是静态约束语义；结构化满足该 `@interface` surface 的 concrete class 会生成按 actual class storage 的函数实例，不隐式构造 `vref[SoftInterface]`。
-- 普通函数/方法的返回注解按约束语义检查，实际返回 ABI 由 return 表达式推断；例如 `def make() -> Base: return Child()` 的实际 return type 是 `Child`，不是 exact `Base` storage，也不会隐式装箱为 `vref[Base]`。
-- `@staticmethod @interface + ...` 是 static requirement，不是 direct callable；普通 `Class.member(...)` 和 `variant[type[...]].member(...)` 不会把 signature-only requirement 当作 concrete callee。
-- `@staticmethod @interface` hard requirement 必须由 compatible staticmethod 实现满足，不能由实例方法误满足；actual type 可以继承普通 base 上的 compatible static default implementation 来满足该 requirement。结构化 `vref[Protocol](actual)` witness 生成点同样会检查 hard static requirement；即使 target 没有 instance slots，也不会退回名义赋值规则。
-- vtable 填表已支持按 slot 签名实例化 actual method template：无注解 actual 参数可从 closed interface slot 获得具体类型；actual method-level generic 参数可由 slot 参数/返回类型反推，并为不同 overload slots 生成不同实例；返回注解缺失时可使用 slot 返回类型作为 closed ABI。
-- slot-driven actual method instance 在推断完成后会固定为 concrete implementation，不再被普通 duck/class-constraint 模板标记重新污染；因此由 closed slot 生成的 `__iface_...` instance 会进入 MIR/codegen lowering。
-- codegen wrapper 与 MIR runtime actual-method 收集不再为 class `@interface` slot 重新按普通签名猜测 actual method；若语义阶段没有为 `(Actual, Slot)` 记录 closed implementation，soft slot 生成 trap，hard Protocol 在具体化边界报缺失 requirement。
-- MIR runtime vref method collection 现在与 codegen surface 一致：class target 只收集 instance `@interface` methods，普通 methods 和 `@staticmethod @interface` 不会进入 class vref runtime method set，也不会因为同 class 存在 `vref[Class]` target 而污染 exception ABI / callable 参数 metadata。keyed class target（例如 `Runner__Item_int64`）也会映射回 owning class 的 keyed surface 来收集 actual method reachability 和 callable ABI metadata。
-- clean vref wrapper 不再桥接 explicit ABI actual method。若 slot 对应 actual method 仍是 legacy explicit signature，clean slot 会生成 unsupported stub，要求 actual method 迁移到 clean ABI 或由 lowering 阶段诊断为 unsupported boundary；wrapper 内不再分配本地 exception state。
-- codegen 查找 vtable slot index 时，identity fallback 已按完整 slot key 匹配：source name、receiver kind、closed 参数 ABI key 和 closed return ABI key 都参与比较，避免 cloned/keyed interface method 在 overload surface 中退化成只按方法名选 slot。
-- vref dynamic call / method pointer extraction 计算 slot index 时会优先使用 `vref[Target]` 的 target surface，而不是 resolved method 的 declaring owner surface。这样 `vref[Child]` 继承多个 base interface slots 时，base 方法仍按 `Child` surface 中的继承顺序取 slot，派生类新增 overload 追加在 inherited slots 之后；当 target 与 owner 相同则保持旧路径，避免扰动普通 base target 调用。
-- vtable / vref clean wrapper / clean unimplemented trap 的当前 executable 内符号命名已集中到 `cyc.vref_abi` helper：vtable 使用 `__cy_vtable_{Actual}_as_{Target}`，slots 使用 `_slots` / `_clean_slots` 后缀，clean wrapper 使用 `__cy_vref_clean_wrap_{Actual}_as_{Owner}_{Method}`；旧 `__cy_vref_wrap_*` legacy wrapper 与 `__cy_unimplemented_*` legacy stub 已退役，legacy erased slot 现在只保留 null entry。helper 会统一转义非 identifier 字符，并保留 associated binding 已排序后的 keyed target 名称，例如 `Parser__Error_str__Item_int64`。每个生成的 vtable 旁边会生成 witness descriptor global：`__cy_vtable_{Actual}_as_{Target}_descriptor`，当前 schema 为 `{abi_version, target_key_hash, slot_count, actual_type_id, legacy_slots_ptr, clean_slots_ptr, vtable_handle_ptr}`，当前 `abi_version = 3`；collector 仍能读取旧的 5 字段 version 1 descriptor 和 6 字段 version 2 descriptor，但新生成的 descriptor 都带 `target_key_hash` 与外部可引用 vtable handle，用于按 `(target, actual_type_id)` 做 runtime vtable lookup 和 support-link materialization。module 内还会生成 `__cy_vref_witness_descriptors` / `__cy_vref_witness_descriptor_count` 作为当前 executable 的 internal descriptor index，并额外生成 module-qualified external discovery index：`__cy_module_{Module}_vref_witness_descriptors` / `__cy_module_{Module}_vref_witness_descriptor_count`。descriptor 本身目前仍是 internal constant，由 external discovery index 间接暴露地址，避免多 object 中 descriptor 符号直接撞名。每个 module 还会生成 external module manifest `__cy_module_{Module}_interface_abi_manifest`，schema 为 `{manifest_version, module_hash, vref_count, vref_index_ptr, static_count, static_index_ptr, constructor_count, constructor_index_ptr}`，作为外部工具/运行时枚举本 module interface ABI indexes 的统一入口。manifest 自身也会进入 `__cy_interface_abi_manifests` / `__cy_interface_abi_manifest_count` internal index，并额外导出 module-qualified `__cy_module_{Module}_interface_abi_manifests` / `__cy_module_{Module}_interface_abi_manifest_count`，使后续跨 object collector 能以统一 index 形状收集 module manifests；`cyc.interface_abi` 已提供 IR manifest parser 和 collection merge helper，会校验 manifest version、count/null pointer 一致性，按 manifest symbol 去重/拒绝冲突 duplicate，展开 vref/static/constructor 三类 descriptor index 符号，解析 vref descriptor header 与 type-object descriptor header，并解析 static/constructor witness entry arrays。collector 同时接受 typed pointer IR 和 llvmlite 输出的 opaque `ptr` IR；opaque static witness entry 中的 `ptr @fn` 和 constructor witness entry 中的 `ptr @helper` 会从同一 IR 的函数 `define` / `declare` 推出函数类型，并规范化为主模块 materialization 需要的 erased typed bitcast。collector 还会按 type-object descriptor 的 ABI identity 合并 static dispatch group `{target_key_hash, member_key_hash}` 和 constructor dispatch group `{target_key_hash}`，合并不同 module/object 的 actual-type entries；static group 中同一 `actual_type_id` 必须指向同一个 erased function pointer，constructor group 中同一 `actual_type_id` 必须指向同一个 erased boxed constructor helper pointer。constructor entry 的 `result_variant_index` 是 callsite-local payload，不参与跨表 helper identity；merged constructor summary 会记录同一 helper 出现过的 result index 集合。不同 manifest 中相同 descriptor symbol 文本不会单独作为实体 identity，因为跨 object 内部符号文本相同不代表同一实体。`link_support_into_module` 已在 support runtime link 前调用 collector 校验主 IR；`dependency_ir_modules` 会同时参与 LLVM module link 和 ABI collection，`linkable_interface_abi_ir_modules` 表示代码由 native object 等外部输入在最终 link 阶段提供但 sidecar IR 可参与 ABI materialization，`interface_abi_ir_modules` 则作为 ABI-only 输入只参与 collection/validation。linked dependency IR 和 linkable sidecar ABI 中的 merged static witness entries 已可在 LLVM parse 前 materialize 到主模块 static witness descriptor/entry array，并为新增 erased function pointer 补外部 declaration；ABI-only IR 不会被 materialize 进 executable table。constructor witness 的 materialization 是保守的：只有主模块 constructor table 已经拥有同一 actual/result index，也就是主模块 result `variant[...]` 已能表示该 concrete layout 时，linked dependency IR 或 linkable sidecar ABI 的 constructor entry 才会被归一进主模块 table；主模块未知的 constructor actual 保持 validation-only，不扩展主模块 result storage，也不生成可调用 entry。同样的 constructor summary 作为 ABI-only 输入时仍只做 validation。CLI 的 `build` / `ir` 已提供显式 `--dependency-object FILE` 输入，并自动查找 `FILE.interface.ll`、`FILE.cyabi.ll`、去扩展名后的 `.interface.ll` 或 `.cyabi.ll` sidecar；这些 sidecar 作为 linkable ABI 输入参与 materialization，`build` 会把 object 传给 native linker 且将 object 内容纳入 build cache key。`run` 仍拒绝 `--dependency-object`，因为当前 JIT 路径不能解析外部 native object。CLI 的 `run` / `build` / `ir` 也继续支持显式 `--dependency-ir FILE` 与 `--interface-abi-ir FILE` 输入，会把这些 IR 接到同一 support link/collector 路径；`--dependency-source-imports` 已提供第一阶段 import graph ABI sidecar 自动发现：入口文件可达的非 builtin `.cy` import graph 会以 library mode 编译为 interface ABI IR，并作为 linkable ABI 输入参与 collector/materialization；`run` / `ir` 仍只消费 sidecar，不链接 import source object；`build --dependency-source-imports` 已支持 import graph object split 的第一阶段：主模块把 imported dependency top-level function、imported class method 和 imported global storage 降为 external declaration，import graph source 编译为独立 object + sidecar 并接入 native link，公开顶层函数、overloaded 顶层函数、constructor、instance method、staticmethod、overloaded class method 和 public global 以 module-qualified ABI symbol 导出，dependency module lifecycle 由 object 中的 module-qualified global ctor/dtor 执行。constructor unknown result layout 仍属于后续。回归测试已覆盖同一 module 同时存在 vref witness、type-object static witness 和 type-object constructor witness 时，manifest 会同时记录三类 module-qualified index，并能被 collector 展开成 descriptor 集合、header 元数据、type-object entries 和 merged dispatch groups；也覆盖 support link 对 dependency / ABI-only IR module 的跨 module 冲突检测、dependency IR 函数被实际 LLVM link 后执行、dependency IR static witness entry 被 materialize 后可由主模块 table dispatch 调用、opaque `ptr` dependency IR static witness 可经 CLI materialize、dependency object sidecar static witness 可经 CLI `ir` materialize、CLI `build --dependency-object` 会链接 sidecar 暴露的 external symbol、dependency IR / dependency-source constructor unknown actual 保持 validation-only 且不会扩展主模块 table，以及 CLI 显式 ABI-only IR 输入会触发 manifest collector 校验。
-- 上述 constructor unknown result layout 限制特指普通 by-value `type[Interface]()` 返回 `variant[...]` 的用户可见 storage。`vref[Interface](t(args))` 已有 owned-erased result carrier，可在 linkable sidecar 提供 result layout、constructor helper 和 `(Actual, Interface)` vref witness 时消费主模块源码未直接引用的 hidden actual。
-- vref witness descriptor collector 已增加 `merged_vref_descriptors` summary，按 `(target_key_hash, actual_type_id)` 合并 v2/v3 descriptor，并在同一 target/actual 的 slot count 不一致时于 support link 前报错。旧 version 1 descriptor 因没有 target identity 只保留在 raw header 集合中，不进入 merged lookup summary。`link_support_into_module()` 的 manifest profiler event 也会记录 `merged_vref_count`，用于追踪跨 object owned-result -> `vref[Target]` lookup index 是否已经具备足够 witness metadata。support link 现在会在 materialize static witness table 之后、result layout/constructor table 之前尝试 materialize linked vref witness lookup index：优先使用 v3 descriptor 中的外部 vtable handle；若没有 vtable handle，但 linkable sidecar 能提供 legacy/clean slot pointer 的外部可链接 IR，则会在主模块生成 `__cy_linked_vref_witness_{target_hash}_{actual_type_id}` vtable handle，并重写/创建 `__cy_vref_witness_lookup_entries` / `__cy_vref_witness_lookup_entry_count`。如果 dependency descriptor 只能指向 object 内部 slot array 且没有外部 handle，则当前保守跳过该 linked witness，避免主模块生成不可解析的 internal 符号引用。
-- CLI 还提供 `--dependency-source FILE` 作为 source-level artifact path：该输入会以 library mode 编译依赖 `.cy` 文件，不注入入口模块声明，生成缓存中的 dependency object 和 `.interface.ll` sidecar，再把 sidecar 作为 linkable ABI 输入、object 作为 native link 输入接入同一路径。dependency-source 产物会把通用 `__cy_module_init` / `__cy_module_fini` 改写成 module-qualified lifecycle function，并通过 LLVM `global_ctors` / `global_dtors` 接到 native executable startup/shutdown；其它非 ABI-export function definition 会 internalize，避免普通 helper（例如 vararg print wrapper）在多个 object 中重复导出。`run` 与 `--dependency-object` 一样拒绝显式 `--dependency-source`。这一步已经覆盖“从源文件自动生成 object+sidecar、执行 dependency lifecycle，并参与 closed ABI materialization/link”的主路径；dependency-source 的 constructor manifest 若带来主模块 result variant 无法表示的新 actual，会被 collector 验证但不 materialize 到主模块 constructor table。`--dependency-source-imports` 则是更保守的 import 发现路径：它为入口文件可达的非 builtin import graph 生成 sidecar ABI；在 `build` 中，top-level function、imported class method 和 imported global storage 会进一步生成 object 并让主模块通过 external declaration 调用/读取这些 object，从而避免与现有 import 合入模型重复执行初始化。当前仍不是完整 import graph 自动拆分：constructor unknown result layout 还没有闭环。
-- 对 `--dependency-source` / `--dependency-source-imports`，主模块 by-value result variant 无法表示的新 actual 仍只做 validation-only；但如果该 actual 只流入 `vref[Interface](t(args))`，owned-erased 路径会使用 sidecar materialized result layout 和 vref witness lookup，而不要求把 actual 加入主模块 by-value result variant。
-- `skipped_linked_type_object_constructor_entries()` 会把 linkable/ABI-only constructor witness 中因主模块 by-value `variant[...]` 无对应 actual/result index 而保持 validation-only 的 entries 显式汇总为 `{target_key_hash, actual_type_id, helper, source result indices, table symbols, result layout metadata, reason}`。`link_support_into_module()` 会在 profiler 中记录 `support.interface_abi.skipped_constructor_entries` 事件，并在 manifest summary 里记录 `result_layout_count` / `merged_result_layout_count`，便于 build/ir profile 追踪 unknown constructor actual 是否已经具备 size/align/drop 信息。这不是 unknown result layout 的最终 ABI，只是后续 owned-erased result / result-layout manifest 设计的诊断和迁移入口；materializer 仍不扩展主模块 result storage。
-- type-object constructor witness 已开始导出 result layout metadata：每个 constructor entry 的 actual class 会生成 `__cy_type_object_result_layout_{Module}_{Actual}`，schema 为 `{abi_version, actual_type_id, size, align, drop_fn}`，并进入 internal `__cy_type_object_result_layouts` / `__cy_type_object_result_layout_count` 与 module-qualified `__cy_module_{Module}_type_object_result_layouts` / `__cy_module_{Module}_type_object_result_layout_count` index。`drop_fn` 的 ABI 是 `void(i8*)`，只负责销毁 erased address 上的 concrete value，不负责释放 storage；当前 alignment 先按保守 8 字节导出。`cyc.interface_abi` collector 已能解析 typed pointer 和 opaque `ptr` IR 中的 result layout descriptor/header，并把它们纳入 `InterfaceAbiManifestCollection.result_layouts` / `result_layout_headers`；collector 还会按 `actual_type_id` 生成 `merged_result_layouts`，同一 actual type id 的 size、align 或 drop helper 不一致会在 support link 前报错。support link 现在会把 linkable dependency 中主模块尚未拥有的 merged result layout 克隆成主模块 internal descriptor（如 `__cy_linked_type_object_result_layout_{actual_type_id}`），并重写主模块 `__cy_type_object_result_layouts` / `__cy_type_object_result_layout_count` lookup index，使 owned-erased constructor call 能在最终 executable 中按 runtime actual type id 找到跨 object layout metadata；drop helper 以 `void(i8*)` declaration 引入，由后续 dependency object link 解析。该 merge/materialization 是后续 owned-erased result lookup 的前置索引；`type[Interface]()` 跨 object 返回主模块未知 concrete actual 时，仍需要后续 owned-erased result storage/ownership ABI，不能直接扩展 by-value `variant[...]`。
-- owned-erased constructor result 的 runtime header 第一阶段已固定为 `{actual_type_id: i64, data: i8*, layout: result_layout*}`，ABI version 记为 `TYPE_OBJECT_OWNED_RESULT_ABI_VERSION = 1`。support runtime 暴露 `cy_type_object_owned_result_alloc(result*, layout*) -> i8*` 和 `cy_type_object_owned_result_destroy(result*)`：alloc 会校验 result layout ABI version、size 和 alignment，按 layout size/alignment 分配 erased storage，并写入 data / layout，但保持 `actual_type_id = 0` 直到 constructor helper 正常返回；失败时返回 null 并清零 header；destroy 会释放 data 并清零 header，且只有 `actual_type_id != 0` 时才调用 layout 的 `drop_fn` 销毁 erased value。codegen externs 已统一声明这两个 helper，LLVM codegen 也已有 `_type_object_owned_result_type`。MIR/codegen 内部已有 `__cy_type_object_owned_result` marker type、`TYPE_OBJECT_OWNED_RESULT_DESTROY`、`TYPE_OBJECT_OWNED_RESULT_FIELD`、`TYPE_OBJECT_OWNED_RESULT_VREF` 和 `TYPE_OBJECT_RESULT_LAYOUT_LOOKUP` opcode：layout lookup 会扫描当前 executable 的 `__cy_type_object_result_layouts` / `__cy_type_object_result_layout_count`，按 runtime actual type id 找到 result layout descriptor pointer；field opcode 会从 owned-result header 读取 `actual_type_id` / `data` / `layout`；vref opcode 会把 header data 指针和 actual type id 组合成 `vref[Target]` view，并通过 `__cy_vref_witness_lookup_entries` 按 `(target_key_hash, actual_type_id)` 查找 target vtable。scope cleanup 已能把 marker type 视为 owned resource，并可登记 owned result header 后复用 runtime destroy helper。`TYPE_OBJECT_CONSTRUCTOR_CALL` 现在也支持内部 `result_kind = "owned"` / `__cy_type_object_owned_result` 结果路径：命中 constructor table entry 后，用 entry 的 `actual_type_id` 查 result layout，调用 `cy_type_object_owned_result_alloc` 分配 erased storage，再复用现有 boxed constructor helper ABI 把 concrete value 写入 owned data buffer；helper 正常返回后由 callsite 把 entry 的 actual type id 写入 owned-result header。MIR lowering 侧已有一个显式内部开口：当 interface type-object constructor call 被标记为 owned result 时，会把 table-call result type 改为 `__cy_type_object_owned_result` 并在 opcode metadata 中写入 `result_kind = "owned"`；普通未标记调用仍保持 by-value `variant[...]`。该 marker 不是用户可见类型语法。这一步已经把 runtime/layout lookup/cleanup/codegen call 边界接通；语义阶段目前仍把 `type[Interface]()` 结果推断成当前可见 cases 的 by-value `variant[...]`，unknown concrete layout 的用户可见承载边界仍属于后续设计。
-- `TYPE_OBJECT_OWNED_RESULT_VREF` 的 vtable 选择已经从旧的“枚举当前 HIR class map 后按 actual type id select”收缩到统一的 `__cy_vref_witness_lookup_entries` 扫描路径。该 lookup entry schema 为 `{target_key_hash, actual_type_id, vtable_ptr}`，由本模块生成 vtable 时填充；owned-result vref 会用 target key 和 header 中的 actual type id 查找 vtable，miss 时进入 `bad_type_object_owned_result_vref` trap。support link 会把可链接 sidecar 中外部可见 slot pointer 的 vref descriptor materialize 成主模块 lookup entry，使 owned-result -> `vref[Target]` 可以消费这类 linked witness。仍未完全闭环的是 native object 内部 slot array：如果 sidecar descriptor 只暴露 internal slot symbols，当前 materializer 会跳过，后续需要稳定外部 vtable handle、导出 slot array，或让 vref value 支持 descriptor-backed witness 表示。
-- 分离编译的 dependency object 中，result-layout 的 canonical drop helper 可保持 internal。编译依赖时额外导出按 provider 身份和 actual type id 命名的转发函数；链接物化从 dependency IR 或可链接 sidecar 识别对应 provider，复制 descriptor 时指向该转发函数，避免丢失符号或被主模块同名 helper 抢占。已有外部 canonical 符号保持原分派；没有 provider 的旧 sidecar 继续沿用原处理。主模块需要复制 descriptor 且存在多个无法区分的 provider 时，显式诊断歧义。原 descriptor 格式与已有 canonical helper ABI 不变，新增符号作为可选能力。
+- The `@interface` decorator is registered in the semantic registry for module functions and class method targets; both `@interface(1)` and empty call form `@interface()` are rejected because `@interface` is a marker, not a callable decorator.
+- `@interface` composes with `@staticmethod`; static interface members do not enter instance `vref` vtables.
+- Ordinary `@staticmethod` remains a generic method template monomorphized per call site; `@staticmethod @interface` treats parameter and return annotations as closed ABI types, direct `Class.member(...)` calls do not treat class annotations as subclass constraints, and method-level generics or open signatures are rejected.
+- Statically known `type[Class]` values can invoke corresponding static methods / static interface members (e.g., `t: type[Tool]; t.version()`), reusing `Class.version()` staticmethod lowering and closed ABI argument checking.
+- `@staticmethod @interface` may reference class-level generic parameters, but must be invoked through a closed class target such as `Tool[int64].member(...)` or `type[Tool[int64]]`; bare `Tool.member(...)` does not treat an interface member as an inferable generic function.
+- `variant[type[A], type[B]]` supports runtime tag dispatch for compatible static methods / static interface members shared by all variant members; each case calls the corresponding class staticmethod and reconciles return types via variant method call join rules.
+- `@interface` composes with `@const`; const interface methods enter the `vref` surface as instance slots while preserving read-only receiver checks, and the const-receiver bit participates in the interface slot key so it does not collide with a mutable slot of the same name and parameters.
+- `@interface` rejects method-level generic parameters, `*args` / `**kwargs`, unannotated value parameters, missing return annotations, and open constraint components nested inside parameters, returns, containers, or type objects. Bare generic class targets (e.g., `Box` instead of `Box[int64]`) are also rejected as open signatures unless default type arguments close them; default-closable bare generic class targets are normalized to explicit closed generic targets (e.g., `Box` -> `Box[int64]`) during interface signature validation. `type[Class]` is accepted as a closed interface parameter or return type, while nested unions such as `type[A | B]` are rejected.
+- When a type-object slot parameter such as `type[Box]` is closed to `type[Box[int64]]` via default generic arguments, passing a bare `Box` type object at a call site treats it as the expected closed concrete type object rather than leaving it as an open template type object.
+- Same-named `@interface` overloads within a class or across an inherited surface must be explicitly marked `@overload`; this applies to both instance interface slots and `@staticmethod @interface` static interface members. An unmarked second same-named interface member fails during name resolution, including inherited interface overloads introduced via multiple inheritance. Same name and same closed signature still counts as an override and does not require `@overload`. Return-only overloads (same name, receiver, and parameters, different return type) are rejected even with explicit `@overload`.
+- The `HirFunction.is_interface_abi` flag is wired into the HIR builder, hard `Protocol` validation, `vref` surface collection, and MIR/codegen skipping of signature-only declarations.
+- The legacy top-level `protocol Name:` syntax has been removed from the parser surface; user-visible interface surfaces are declared uniformly with `class` + `@interface`, and hard requirements are expressed with `class X(Protocol)`. Internal implementation still retains some `protocol` naming as legacy carriers, which does not represent user syntax.
+- Bare ellipsis no longer implicitly declares a `vref` slot; hard `Protocol` requirements must explicitly write `@interface + ...`.
+- Instance `@interface + ...` signature-only declarations are not directly callable; ordinary `obj.method()` succeeds only when the actual type provides a concrete override or default implementation, otherwise semantic analysis reports an error. Soft missing runtime traps belong strictly to explicit `vref[...]` dynamic call boundaries.
+- Instance `@interface` methods with concrete bodies serve as default implementations: they can be inherited and called directly as ordinary methods and also act as fallback implementations for `vref` slot wrappers; direct calls still check arguments and return values against the closed ABI rather than falling back to constraint semantics.
+- Nominal bases of a hard `Protocol` class must themselves be hard `Protocol` classes; ordinary classes or default-implementation bases cannot be mixed in and must be split into an ordinary interface base or concrete class.
+- `vref[T]` class target surface collection gathers only instance `@interface` methods; ordinary methods can still serve as actual implementations invoked by wrappers.
+- `vref[Derived]` inherits the base class's instance interface surface; a same-named ordinary override on the derived class adds no new slot, but can implement the inherited slot.
+- A concrete `@interface` method in a derived class with the same name and closed signature overrides the inherited slot, preserving the original slot index without adding a vtable entry; its concrete body acts as a class interface default implementation only along the nominal inheritance chain, whereas structural `vref[BaseInterface](Unrelated())` with a missing implementation still traps.
+- Default parameter values on `@interface` declarations must match their closed parameter types; when a parameter type contains an associated type or generic binding, the default is checked against the substituted closed type on the target surface. Defaults are excluded from the slot key and vtable ABI and only fill missing call-site arguments. Extra parameters on an actual ordinary method beyond the slot signature can satisfy the slot if they all have closed annotations and default values. This applies equally to hard `Protocol` instance requirements and `@staticmethod @interface` static requirements. Semantically generated `_interface_slot_instance` nodes are vtable population artifacts and do not participate in source-declaration overload checks.
+- Hard `Protocol` targets validate actual-type requirements at `vref[Protocol](actual)` witness generation sites; missing implementations fail at compile time without producing a usable vtable.
+- `isinstance(value, Interface)` is wired to the runtime surface of interface-only and hard `Protocol` classes: static class values, `vref[Interface]`, and `variant[...]` members share the same runtime satisfier cache to test whether the actual class satisfies all target interface slots. Although soft `vref[Interface](actual)` allows missing slots via traps, `isinstance(vref_value, Interface)` still checks whether the actual class genuinely satisfies the interface surface and returns `False` when slots are missing. Ordinary concrete classes—even those declaring or inheriting `@interface` default methods—retain nominal checks as `isinstance(value, Concrete)` targets.
+- `hasattr(vref[Interface], "slot")` queries the visible surface of the interface target rather than actual class fields; constrained class interface targets (e.g., `vref[Readable[Item = int64]]`) use the keyed surface with bound slots.
+- Hard `Protocol` requirement matching checks the full closed slot signature; even if an actual type has a same-named method, incompatible parameter types, return type, or receiver kind are reported as a missing requirement.
+- An abstract class inheriting a hard `Protocol` with unfulfilled requirements passes semantic analysis, but cannot be materialized via ordinary construction, `new`, or placement new; those paths report unimplemented hard protocol requirements.
+- Ordinary class parameter annotations such as `def f(x: Class)` monomorphize to the actual argument class under constraint semantics rather than implicitly boxing into `vref[Class]`.
+- Ordinary hard `Protocol` class parameters such as `def f(x: ClassProtocol)` likewise use static constraint semantics: concrete subclasses generate instances over their actual class storage without creating `vref[Protocol]` storage or vtables.
+- Ordinary soft class interface parameters such as `def f(x: SoftInterface)` also use static constraint semantics: concrete classes structurally satisfying the `@interface` surface generate instances over their actual class storage without implicitly constructing `vref[SoftInterface]`.
+- Return annotations on ordinary functions and methods are checked as constraints while the actual return ABI is inferred from return expressions; e.g., `def make() -> Base: return Child()` has actual return type `Child`, not exact `Base` storage or an implicit `vref[Base]`.
+- `@staticmethod @interface + ...` is a static requirement and not directly callable; ordinary `Class.member(...)` and `variant[type[...]].member(...)` never treat a signature-only requirement as a concrete callee.
+- Hard `@staticmethod @interface` requirements must be satisfied by a compatible static method and cannot be satisfied by an instance method; actual types may inherit a compatible static default implementation from an ordinary base. Structural `vref[Protocol](actual)` witness generation sites also check hard static requirements even when the target has no instance slots, without falling back to nominal assignment rules.
+- Vtable population supports slot-driven instantiation of actual method templates: unannotated actual parameters receive concrete types from the closed interface slot; actual method-level generic parameters are inferred from slot parameter/return types and produce distinct instances per overload slot; missing return annotations adopt the slot return type as their closed ABI.
+- Once inferred, slot-driven actual method instances are finalized as concrete implementations and are not re-tainted by ordinary duck/class-constraint template flags, so `__iface_...` instances generated from closed slots proceed through MIR/codegen lowering.
+- Codegen wrappers and MIR runtime actual-method collection no longer re-guess actual methods from ordinary signatures for class `@interface` slots; if semantic analysis recorded no closed implementation for `(Actual, Slot)`, soft slots emit trap stubs and hard `Protocol` targets fail at the materialization boundary.
+- MIR runtime `vref` method collection now matches the codegen surface: class targets collect only instance `@interface` methods; ordinary methods and `@staticmethod @interface` do not enter the class `vref` runtime method set and do not pollute exception ABI or callable parameter metadata merely because `vref[Class]` exists. Keyed class targets (e.g., `Runner__Item_int64`) also map back to the owning class's keyed surface for actual method reachability and callable ABI metadata.
+- Clean `vref` wrappers no longer bridge explicit-ABI actual methods. If a slot's actual method still has a legacy explicit signature, the clean slot emits an unsupported stub requiring migration to the clean ABI or diagnostic rejection during lowering; wrappers no longer allocate local exception state.
+- Codegen vtable slot-index lookup uses the full structured slot key as its identity fallback: source name, receiver kind, closed parameter ABI key, and closed return ABI key all participate so cloned/keyed interface methods never degenerate to name-only matching in overload surfaces.
+- Dynamic `vref` calls and method-pointer extraction compute slot indices primarily from `vref[Target]`'s target surface rather than the resolved method's declaring owner surface. When `vref[Child]` inherits multiple base interface slots, base methods keep their inherited slot order in `Child`'s surface and derived overloads append afterward; when target equals owner, the existing path is preserved.
+- Within the current executable, vtable, clean wrapper, and clean unimplemented trap symbol naming is centralized in `cyc.vref_abi`: vtables use `__cy_vtable_{Actual}_as_{Target}`, slot arrays use `_slots` / `_clean_slots` suffixes, and clean wrappers use `__cy_vref_clean_wrap_{Actual}_as_{Owner}_{Method}`; legacy `__cy_vref_wrap_*` wrappers and `__cy_unimplemented_*` stubs are retired, leaving legacy erased slots as null entries. Helpers escape non-identifier characters uniformly and preserve sorted associated-binding keyed target names such as `Parser__Error_str__Item_int64`. Alongside each generated vtable, a witness descriptor global `__cy_vtable_{Actual}_as_{Target}_descriptor` is emitted with schema `{abi_version, target_key_hash, slot_count, actual_type_id, legacy_slots_ptr, clean_slots_ptr, vtable_handle_ptr}` (`abi_version = 3`). The collector remains backward-compatible with 5-field version 1 and 6-field version 2 descriptors, while newly emitted descriptors always carry `target_key_hash` and an externally referable vtable handle for runtime `(target, actual_type_id)` lookup and support-link materialization. Each module also emits internal index globals `__cy_vref_witness_descriptors` / `__cy_vref_witness_descriptor_count`, module-qualified external discovery indexes `__cy_module_{Module}_vref_witness_descriptors` / `__cy_module_{Module}_vref_witness_descriptor_count`, and an external module manifest `__cy_module_{Module}_interface_abi_manifest` with schema `{manifest_version, module_hash, vref_count, vref_index_ptr, static_count, static_index_ptr, constructor_count, constructor_index_ptr}`. Manifests themselves are indexed via internal `__cy_interface_abi_manifests` / `__cy_interface_abi_manifest_count` and module-qualified `__cy_module_{Module}_interface_abi_manifests` / `__cy_module_{Module}_interface_abi_manifest_count`. `cyc.interface_abi` provides the IR manifest parser and collection-merge helpers: validating manifest versions and count/null-pointer consistency, deduplicating or rejecting conflicting manifest symbols, expanding vref/static/constructor descriptor indexes, parsing vref and type-object descriptor headers, and parsing static/constructor witness entry arrays. The collector accepts both typed-pointer IR and opaque `ptr` IR emitted by `llvmlite`; opaque `ptr @fn` static witness entries and `ptr @helper` constructor witness entries infer their function types from `define` / `declare` statements in the same IR and normalize into erased typed bitcasts for main-module materialization. The collector merges static dispatch groups by `{target_key_hash, member_key_hash}` and constructor dispatch groups by `{target_key_hash}` across modules/objects, requiring each `actual_type_id` within a group to map consistently to a single erased function pointer or boxed constructor helper pointer; `result_variant_index` is treated as callsite-local payload and tracked as a set in the merged constructor summary. Matching internal descriptor symbol names across different manifests are never conflated as the same entity. `link_support_into_module` invokes the collector before support runtime linking: `dependency_ir_modules` participate in both LLVM module linking and ABI collection, `linkable_interface_abi_ir_modules` represent sidecar IR whose code is supplied by external native objects at final link time and participate in ABI materialization, and `interface_abi_ir_modules` act as ABI-only inputs for validation. Merged static witness entries from linked dependency IR or linkable sidecar ABI can be materialized into the main module's static witness descriptors/arrays prior to LLVM parsing with external declarations added for new erased function pointers, whereas ABI-only IR is never materialized into executable tables. Constructor witness materialization is conservative: entries from linked dependency IR or linkable sidecar ABI are normalized into the main module's constructor table only when the main module already has the corresponding actual/result index in its result `variant[...]`; unknown constructor actuals remain validation-only without expanding main-module result storage. CLI `build` / `ir` support `--dependency-object FILE` with automatic sidecar discovery (`FILE.interface.ll`, `FILE.cyabi.ll`, stem `.interface.ll`, stem `.cyabi.ll`), passing the object to the native linker and hashing it into the build cache key; `run` rejects `--dependency-object` because the JIT path cannot link external native objects. CLI `run` / `build` / `ir` also accept explicit `--dependency-ir FILE` and `--interface-abi-ir FILE`, and `--dependency-source-imports` provides Phase 1 import-graph ABI sidecar discovery by compiling reachable non-builtin `.cy` imports in library mode as linkable sidecar ABI (`build --dependency-source-imports` further splits top-level functions, imported class methods, and imported global storage into separate objects with module-qualified ABI exports and global ctor/dtor lifecycle hooks, leaving unknown constructor result layouts for later). Regression tests cover combined vref/static/constructor manifests, cross-module conflict detection, linked dependency IR execution, materialized static witness dispatch (including opaque `ptr` and object sidecar paths), CLI `build --dependency-object` linking, validation-only handling of unknown constructor actuals, and explicit ABI-only IR validation.
+- The unknown constructor result layout limitation above applies specifically to ordinary by-value `type[Interface]()` returning a user-visible `variant[...]`. `vref[Interface](t(args))` already has an owned-erased result carrier that can consume hidden actuals not directly referenced in the main module's source whenever linkable sidecars supply the result layout, constructor helper, and `(Actual, Interface)` vref witness.
+- The vref witness descriptor collector includes `merged_vref_descriptors`, merging v2/v3 descriptors by `(target_key_hash, actual_type_id)` and failing before support link if slot counts disagree for the same target and actual. Legacy v1 descriptors lack target identity and remain only in the raw header set. `link_support_into_module()` records `merged_vref_count` in its manifest profiler event. During support link—after static witness table materialization and before result-layout/constructor table materialization—the linker attempts to materialize the linked vref witness lookup index: preferring external vtable handles from v3 descriptors, or synthesizing `__cy_linked_vref_witness_{target_hash}_{actual_type_id}` in the main module when linkable sidecars expose externally linkable legacy/clean slot pointers, and rewriting/creating `__cy_vref_witness_lookup_entries` / `__cy_vref_witness_lookup_entry_count`. Dependency descriptors that reference only internal object slot arrays without external handles are conservatively skipped so the main module never emits unresolvable internal symbol references.
+- The CLI also provides `--dependency-source FILE` as a source-level artifact path: it compiles the dependency `.cy` file in library mode (without entry declarations) into a cached dependency object and `.interface.ll` sidecar, feeding the sidecar as linkable ABI input and the object to the native linker. Dependency-source artifacts rewrite `__cy_module_init` / `__cy_module_fini` into module-qualified lifecycle functions hooked into LLVM `global_ctors` / `global_dtors` and internalize non-ABI-export definitions to avoid duplicate symbol collisions (such as vararg print wrappers). `run` rejects `--dependency-source` just like `--dependency-object`. `--dependency-source-imports` is the more conservative import-discovery path: it generates sidecar ABIs for the reachable non-builtin import graph, and under `build` lowers imported top-level functions, imported class methods, and imported global storage to external declarations backed by compiled dependency objects to avoid duplicate initialization; full automatic import-graph splitting for unknown constructor result layouts remains follow-up work.
+- For `--dependency-source` and `--dependency-source-imports`, new actuals that cannot be represented in the main module's by-value result `variant[...]` remain validation-only for ordinary `type[Interface]()`, whereas if such an actual flows strictly into `vref[Interface](t(args))`, the owned-erased path uses the sidecar-materialized result layout and vref witness lookup without requiring the actual in the main module's by-value result variant.
+- `skipped_linked_type_object_constructor_entries()` explicitly summarizes linkable/ABI-only constructor witness entries kept validation-only due to missing actual/result indices in the main module's by-value `variant[...]` as `{target_key_hash, actual_type_id, helper, source result indices, table symbols, result layout metadata, reason}`. `link_support_into_module()` logs `support.interface_abi.skipped_constructor_entries` and records `result_layout_count` / `merged_result_layout_count` in the manifest summary for profiling and migration tracking without expanding main-module result storage.
+- Type-object constructor witnesses export result layout metadata: each constructor entry's actual class emits `__cy_type_object_result_layout_{Module}_{Actual}` with schema `{abi_version, actual_type_id, size, align, drop_fn}`, indexed under internal `__cy_type_object_result_layouts` / `__cy_type_object_result_layout_count` and module-qualified `__cy_module_{Module}_type_object_result_layouts` / `__cy_module_{Module}_type_object_result_layout_count`. `drop_fn` has ABI `void(i8*)` and destroys the concrete value in place without freeing storage; alignment is conservatively exported as 8 bytes for now. `cyc.interface_abi` parses result-layout descriptors/headers from both typed-pointer and opaque `ptr` IR into `InterfaceAbiManifestCollection.result_layouts` / `result_layout_headers` and builds `merged_result_layouts` keyed by `actual_type_id`, failing before support link if size, align, or drop helper conflicts. Support link clones missing merged result layouts from linkable dependencies into internal descriptors in the main module (e.g., `__cy_linked_type_object_result_layout_{actual_type_id}`), rewrites `__cy_type_object_result_layouts` / `__cy_type_object_result_layout_count`, and declares the drop helper as `void(i8*)` for resolution against dependency objects.
+- Phase 1 of the owned-erased constructor result runtime header is fixed as `{actual_type_id: i64, data: i8*, layout: result_layout*}` with `TYPE_OBJECT_OWNED_RESULT_ABI_VERSION = 1`. The support runtime exposes `cy_type_object_owned_result_alloc(result*, layout*) -> i8*` and `cy_type_object_owned_result_destroy(result*)`: `alloc` validates the layout ABI version, size, and alignment, allocates erased storage, and writes `data` and `layout` while keeping `actual_type_id = 0` until the constructor helper returns normally (returning null and zeroing the header on failure); `destroy` frees `data`, zeroes the header, and invokes `layout->drop_fn` only when `actual_type_id != 0`. Codegen externs declare both helpers, and LLVM codegen defines `_type_object_owned_result_type`. MIR/codegen provide internal marker type `__cy_type_object_owned_result` and opcodes `TYPE_OBJECT_OWNED_RESULT_DESTROY`, `TYPE_OBJECT_OWNED_RESULT_FIELD`, `TYPE_OBJECT_OWNED_RESULT_VREF`, and `TYPE_OBJECT_RESULT_LAYOUT_LOOKUP`. Scope cleanup treats the marker type as an owned resource and runs runtime destroy on scope exit. `TYPE_OBJECT_CONSTRUCTOR_CALL` supports `result_kind = "owned"` / `__cy_type_object_owned_result`: after matching a constructor table entry, it looks up the result layout by `actual_type_id`, allocates erased storage via `cy_type_object_owned_result_alloc`, invokes the existing boxed constructor helper into the owned data buffer, and writes `actual_type_id` into the header upon normal return. Ordinary unmarked calls still return by-value `variant[...]`. This marker is not user-visible type syntax.
+- `TYPE_OBJECT_OWNED_RESULT_VREF` vtable selection is consolidated onto the unified `__cy_vref_witness_lookup_entries` scan (`{target_key_hash, actual_type_id, vtable_ptr}`), trapping via `bad_type_object_owned_result_vref` on miss. Support link materializes linked vref descriptors with externally visible slot pointers into main-module lookup entries; dependency descriptors exposing only internal slot arrays are currently skipped until stable external vtable handles, exported slot arrays, or descriptor-backed witnesses are finalized.
+- In separately compiled dependency objects, canonical result-layout drop helpers may remain internal. Dependency compilation exports an additional forwarding function named by provider identity and `actual_type_id`; link materialization identifies the provider from dependency IR or linkable sidecars and points cloned descriptors to that forwarder, preventing missing symbols or preemption by same-named main-module helpers. Existing external canonical symbols retain direct dispatch, legacy sidecars without providers keep prior behavior, and ambiguous providers are explicitly diagnosed. The descriptor format and canonical helper ABI remain unchanged, with the new symbol acting as an optional capability.
+- The first owned-erased mainline for `vref[Interface](t())` / `vref[Interface](t(args))` (where `t: type[Interface]`) is end-to-end connected. Semantic analysis marks only the constructor call directly inside `vref` construction as an internal owned result; standalone `type[Interface]()` continues returning by-value `variant[...]` over visible concrete cases. MIR lowering stores the owned constructor table result in an addressable hidden local, registers `type_object_owned_result` cleanup, and builds the non-owning `vref` view via `TYPE_OBJECT_OWNED_RESULT_VREF` so the hidden owned result governs lifetime until scope exit. Under zero-cost EH, throwing constructor candidates lower boxed helper calls to `invoke` so unwind edges run hidden owned-result cleanup before entering outer catch/rethrow handlers; because `actual_type_id` stays `0` until construction completes, cleanup frees the erased buffer without running the actual destructor on throw. The constructor table fast path normalizes explicit positional and keyword arguments across all actual constructor cases into a single positional closed ABI argument sequence; default arguments are filled into table arguments only when there is a single actual case or all actual cases supply the same side-effect-free literal default with matching closed parameter types. Other multi-actual omitted defaults, non-literal default adapters, or legacy explicit exception-state ABI constructors remain on conservative fallback/rejection boundaries.
+- Owned-erased constructors can optionally use a versioned fresh-storage capability: new providers pair the local identity of the legacy boxed helper, a new direct-in-storage constructor helper, and the corresponding result layout/drop function; callers matching the capability select the pair atomically, falling back as a unit to the legacy helper and layout otherwise. New layout sizes and alignments are computed via target LLVM constant layout expressions, and destructor activation in the header occurs only after successful construction. Lookup tables read original provider entries rather than reconstructing preemptible function addresses in the caller, preventing mismatches under dynamic symbol interposition; legacy boxed helper and result-layout formats remain unchanged. Linkable sidecar capability declarations validate function signatures, actual identity, provider ownership, and read-only tables. Dynamic symbol interposition has been verified on macOS, while ELF/COFF currently have object-file-level verification only. This capability does not address static layout of ordinary `variant[...]` or value copies of classes with owned fields.
+- When `vref[Interface](t(args))` owned-erased constructor tables encounter paths that cannot form a unified closed ABI argument list (such as multi-actual non-literal defaults), the compiler now reports a compile-time closed ABI constructor dispatch diagnostic instead of leaking an internal MIR lowering error.
+- `build --dependency-source-imports` covers the first native-object mainline for `vref[Interface](t(args))` consuming an imported actual class: the main module can emit `(ImportedActual, Interface)` witness wrappers, vtable handles, and lookup entries for a locally defined interface surface, constructor table entries invoke the imported actual's module-qualified boxed constructor helper, and owned result layouts materialize from linkable sidecars into the main module's lookup index. Because the imported dependency object is unaware of main-module interface slot instances, externalized main-module wrappers call the dependency's exported concrete method ABI (e.g., `dep__Dog__speak`) rather than a non-existent `dep__Dog__speak__iface_slot...` definition; non-externalized IR paths select whichever symbol exists in the current module. Cross-object generic instantiation/export remains future work when an imported actual satisfies a slot only via a callsite-specific generic method instantiation not exported by the dependency object.
+- The same path supports imported `type[Interface]` returning a hidden actual class: the main module need not import the actual class name—as long as the dependency sidecar exposes the constructor helper, result layout, and vref witness, `vref[Interface](choose()(args))` under `build --dependency-source-imports` constructs the owned-erased object and dispatches interface slots.
+- Owned-result `vref` values used as immediate dynamic receivers also enter the clean `vref` call mainline. `vref[Interface](t(args)).method()` loads the clean slot and emits an indirect `invoke`; if the enclosing `try` scope holds hidden owned-result cleanup, the unwind edge routes through `call_exception_cleanup` to destroy the owned-result header/data before calling `cy_rethrow` into the active `try` landing pad. Clean wrappers around clean actual methods emit direct call/return without internal `invoke/resume` or ownership cleanup, leaving exception propagation and cleanup to the callsite `invoke` and landing pads.
+- The HIR semantic layer shares a centralized closed interface key helper: interface overload / return-only overload checks and hard requirement signature matching all use structured type keys instead of ad-hoc `repr(type)`. The key recursively encodes `vref`, `ref`/`cref`, containers, callables, variants, generic classes, and associated-type constrained targets with sorted associated binding names.
+- Generic class/interface targets support explicit and default type-argument normalization: both `vref[Consumer[int64]]` and default-closable `vref[Consumer]` lower to concrete target surfaces, while unbound `vref[Consumer]` fails at compile time (including nested open signatures such as `list[T]`).
+- Class-as-interface targets support runtime associated-type bindings: interface-only classes may declare required associated types, `vref[Readable[Item = int64]]` generates a keyed closed surface (e.g., `Readable__Item_int64`) to check and instantiate actual methods against bound slot signatures, and `vref[Readable]` fails at compile time when a required associated type lacks a default. Ordinary concrete classes still cannot declare unbound `type Item` and must write `type Item = ...`. Hard `@staticmethod @interface` requirements also participate in closed runtime target checks using inherited/target associated-type bindings. Hard associated-type declarations are requirements in their own right: even if no current instance or static slot directly references the associated type, concrete actuals must satisfy it via a default, base binding, or local `type Item = ...` when instantiated, allocated via `new`/placement new, or passed to `vref[Protocol](actual)`. Sub-interfaces may close inherited associated requirements through their own `type Item = ...` default or `Base[Item = ...]` base binding; conflicting defaults from multiple parent interfaces require explicit local disambiguation or fail at compile time. Both vtable construction and slot-index lookup consume the same keyed surface rather than falling back to the raw class surface.
+- Cross-module imported class interfaces and hard `Protocol` keyed `vref` targets cover the main path: when `vref[Readable[Item = int64]](box)` or `vref[Reader[int64]](box)` appears in a module, the dependency walker pulls the imported owning interface surface into the codegen class map so `Readable__Item_int64` / `Reader__int64` resolve back to the owning surface and emit vtables.
+- Associated-type constrained class interface targets in ordinary parameter annotations and generic constraints are wired into class-constraint monomorphization: `def f(x: Readable[Item = int64])` accepts an actual class satisfying that binding and lowers over actual class storage rather than boxing into `vref[Readable]`. Unbound generic constraints such as `def pick[T: Readable](x: T)` close the requirement signature using the actual class's `type Item = ...` before verifying method parameter/return compatibility. `isinstance(value, Readable[Item = int64])` and `match value: case Readable[Item = int64]: ...` share the same keyed runtime satisfier cache across static class values, `vref[...]` actual type IDs, and `variant[...]` active members; when only a subset of `variant[...]` members satisfies a constrained soft interface or hard `class ...(Protocol)` target, the `then` branch / `case` body narrows the stable subject to the matching subset `variant[...]` (re-boxing `case Interface as item` bindings into the narrowed variant), or directly to the single matching member when only one matches.
+- Same-named overloads on associated-type / generic runtime targets preserve the original method's unique overload suffix when creating keyed interface clones (e.g., `Parser__Item_int64__parse__ov1` / `Parser__Item_int64__parse__ov2`), preventing multiple closed slots in a vtable from pointing to the same wrapper.
+- Closed interface by-value class parameters enforce exact storage: `@interface def f(self, x: Base)` accepts only exact `Base` values; passing `Derived(Base)` requires explicit `vref[Base]`, `ref[Base]` / `cref[Base]`, or a closed `variant[...]`. `vref` wrappers spill by-value class slot parameters into the address arguments expected by lowered methods.
+- Closed interface `variant[...]` class parameters and returns box by exact member storage: `variant[Base, Derived]` selects the `Derived` member when receiving or returning `Derived` rather than slicing into `Base`; `variant[Base, Other]` rejects `Derived(Base)` unless `Derived` is explicitly listed or `vref[Base]` / `ref[Base]` / `cref[Base]` is used.
+- Closed interface `ref[Base]` / `cref[Base]` parameters cover explicit base-view boundaries: call sites can form `ref[Base]` via `ref(derived)` or let `cref[Base]` borrow a `Derived(Base)` lvalue under existing read-only borrow rules; both handle non-primary bases in multiple inheritance, with slot wrappers applying standard base pointer adjustment and preserving `ref` write-through to the original object's `Base` subobject.
+- Interface-only class layout classification uses a centralized helper: classes with no instance fields, only interface-only bases, and only `@interface` methods / associated types / constructors contribute no object storage layout; as non-primary bases their field offset is fixed at 0, and pure-interface diamonds do not trigger shared-ancestor storage conflicts while still contributing instance interface surfaces and vtable slots.
+- Closed interface by-value class return values enforce exact storage as well: `@interface def make(self) -> Base` cannot directly return `Derived(Base)` and must explicitly return `vref[Base]` or a closed `variant[...]`.
+- Closed interface callable parameters and returns support the current stable runtime callable ABI: `@interface def run(self, f: callable[[int64], int64])` can be passed through a `vref` wrapper and invoked indirectly, and `@interface def get(self) -> callable[[int64], int64]` can be returned through a `vref` wrapper and invoked at the call site; closed signature validation recurses into callable parameter and return types and rejects open components such as `A | B`. By-value class callables (`callable[[Box], R]` or `callable[[...], Box]`) are currently rejected during `@interface` validation even when `Box` can be closed via default generic arguments, and `callable[[ref[Box]], R]` / `callable[[cref[Box]], R]` are also rejected so forwarding callable values through wrappers cannot drop `ref`/`cref` class-parameter ABI metadata. Verified alternatives are `callable[[vref[Box]], R]` and closed `variant[...]`.
+- Direct calls to module-level `@interface` functions enforce closed ABI checking, and storing them into runtime `callable[...]` enforces the stable callable ABI boundary: `@interface def take(x: Base)` cannot be stored as `callable[[Base], int64]` for indirect calls and must instead use `callable[[vref[Base]], int64]` or a closed `variant[...]`.
+- `@interface def f(self, x: vref[Base])` covers the explicit dynamic derived boundary: callers must explicitly construct `vref[Base](derived)`, and the slot body dispatches dynamically via `Base`'s instance interface surface.
+- Phase 1 of `type[Interface]` is integrated as an interface type-object constraint: `t: type[Speaker] = Dog` verifies that `Dog` satisfies `Speaker`'s soft interface surface or hard `Protocol` requirements and preserves `Dog`'s runtime actual type ID; `type[Readable[Item = int64]]` filters actual classes by associated bindings. Such values can be stored, passed, returned, and compared, and constrained interface type-object values (e.g., local `t: type[Readable[Item = int64]]`) retain exact bindings across assignments and returns without being re-checked structurally as actual classes. `@staticmethod @interface + ...` requirements on `type[Interface]` support Phase 1 static witness dispatch: MIR reads the runtime type ID and dispatches across actual class cases visible in the current executable or reachable through imported functions/modules that satisfy the target and bindings, enforcing closed ABI checks against the requirement signature for both soft static-only interfaces and hard `Protocol` static requirements. Dynamic construction `t()` on an interface type-object variable supports Phase 1 runtime type-id constructor dispatch: the compiler enumerates concrete actual class cases visible in the current executable or reachable via imported functions/modules that satisfy the target/bindings, invokes the matching constructor by actual type ID, and returns a `variant[...]` over those concrete members (excluding hard `Protocol` and soft interface-only classes). Each static witness dispatch site emits an internal descriptor `__cy_type_object_static_witness_{Target}_{Method}_{N}` with schema `{abi_version, target_key_hash, member_key_hash, entry_count, entries_ptr}` and entries `{actual_type_id, erased_function_ptr}`, using deterministic ABI hashes independent of Python process hashing, indexed under `__cy_type_object_static_witness_tables` / `__cy_type_object_static_witness_table_count` and module-qualified `__cy_module_{Module}_type_object_static_witness_tables` / `__cy_module_{Module}_type_object_static_witness_table_count`. Each interface type-object constructor dispatch site emits an internal descriptor `__cy_type_object_constructor_witness_{Target}_{N}` with the same header schema (`member_key_hash = 0`) and entries `{actual_type_id, result_variant_index, erased_boxed_constructor_helper_ptr}`. Boxed helper symbols are generated by `type_object_constructor_helper_symbol()` from origin module, actual class, and closed constructor argument ABI key (e.g., `__cy_type_object_constructor_box_case_Dog_noargs`), excluding table ordinals and `result_variant_index`, with ABI `void(i64* tag_ptr, i8* data_ptr, i64 result_index, ...closed_ctor_args)` and external linkage (including zero-init cases without explicit constructors), indexed under `__cy_type_object_constructor_tables` / `__cy_type_object_constructor_table_count` and module-qualified external discovery indexes. Both descriptor families use `abi_version = 1`, remain internal constants exposed indirectly via external discovery indexes, and are referenced from the module manifest. Runtime case selection scans `entry_count` entries directly: exact closed-ABI static dispatch (without legacy explicit exception state or extra default adapters) bitcasts and invokes the erased function pointer directly, falling back to compile-time case bodies otherwise; constructor dispatch with unified normalized arguments and no legacy explicit exception state reads `result_variant_index` and bitcasts/invokes the boxed helper directly, falling back to compile-time case bodies for non-literal defaults or explicit exception state. Support link materializes merged static entries from linkable dependency IR into main-module descriptors, and safely normalizes constructor entries only when the main module already includes the actual/result index in its result `variant[...]`; unknown constructor actuals remain validation-only in their dependency table and trap if their type ID reaches a main-module by-value callsite. Full cross-object constructor materialization for unknown concrete layouts requires an owned-erased return/ownership boundary or independent result-layout manifest.
+- Missing implementations on soft `@interface + ...` slots emit unimplemented trap stubs; regression tests verify that executing such a slot aborts with a non-zero exit status.
+- Incompatible same-named methods on soft interfaces do not populate the vtable; the slot emits an unimplemented trap stub as a missing implementation.
 
-- `vref[Interface](t())` / `vref[Interface](t(args))` 的第一条 owned-erased 主线已接通，其中 `t: type[Interface]`。语义阶段只在 vref construction 上把对应 interface type-object constructor call 标记为内部 owned result；普通 `type[Interface]()` 本身仍返回当前可见 concrete cases 的 by-value `variant[...]`。MIR lowering 会先把 owned constructor table call 结果写入 addressable hidden local，登记 `type_object_owned_result` cleanup，再通过 `TYPE_OBJECT_OWNED_RESULT_VREF` 生成非 owning vref view，使 view 的 object lifetime 由 hidden owned result 承担到当前 scope 结束。zero-cost EH 下，owned-result constructor table call 若候选 constructor 可能抛出，会把 boxed helper 调用 lowering 成 `invoke`，unwind edge 先执行 hidden owned result cleanup 再进入外层 catch/rethrow 路径；runtime owned-result header 用 `actual_type_id = 0` 表示 data storage 已分配但 object 尚未构造完成，因此 constructor 抛出时 cleanup 只释放 erased data，不调用 actual destructor。constructor table fast path 现在会先把每个 actual constructor case 的显式参数和 keyword 参数规范化成同一组 positional closed ABI 参数；显式参数必须消费同一批用户提供表达式且参数类型序列一致。default 参数只有在 table 只有一个 actual constructor case，或多 actual case 在同一 ABI 参数位置提供相同 side-effect-free literal 默认值且 closed 参数类型一致时，才会被补齐进 table 参数。其它多 actual case 的省略 default 参数、非 literal default 参数适配或 legacy explicit exception-state ABI 的 constructor 仍保持保守 fallback/拒绝边界。
+Areas requiring further work:
 
-- owned-erased constructor 可选使用版本化 fresh-storage 能力：新 provider 将旧 boxed helper 的本地身份、直接在最终存储构造的新 helper 与对应 result layout/drop 成对登记；调用方命中能力时整体选择该对，未命中时整体沿用旧 helper 和旧 layout。新 layout 的大小与对齐由目标 LLVM 常量布局表达式计算，成功构造后才激活 header 的析构。索引读取 provider 原始条目而非在调用方重建可抢占的函数地址，以避免动态符号替换后错配；旧 boxed helper 和旧 result-layout 格式保持不变。可链接 sidecar 的能力声明须校验函数签名、actual identity、provider 归属和只读表；旧 sidecar 或旧调用方继续走原路径。macOS 动态符号替换已实测，ELF/COFF 当前仅有目标文件级验证。该能力不解决普通 variant 的静态布局或含 owned 字段的 class 值复制。
-- `vref[Interface](t(args))` owned-erased constructor table 若遇到多 actual 非 literal default 等不能形成统一 closed ABI 参数列表的路径，现在会在编译期报出 closed ABI constructor dispatch 诊断，而不是泄漏 MIR lowering 的内部异常。
-- `build --dependency-source-imports` 已覆盖 `vref[Interface](t(args))` 消费 imported actual class 的第一条 native object 主线：主模块可以为本模块定义的 interface surface 生成 `(ImportedActual, Interface)` witness wrapper / vtable handle / lookup entry，constructor table entry 仍调用 imported actual 的 module-qualified boxed constructor helper，owned result layout 从 linkable sidecar materialize 到主模块 lookup index。因为 imported dependency object 不知道主模块的 interface slot instance，主模块 wrapper 在 externalized 路径下会优先调用 dependency 已导出的 concrete method ABI（例如 `dep__Dog__speak`），而不是引用不存在的 `dep__Dog__speak__iface_slot...` definition；非 externalized IR 路径则按当前 module 中实际存在的符号选择。若 imported actual 只能通过调用点专用泛函数实例满足 slot，而 dependency object 未导出对应 concrete ABI，仍需要后续的跨 object 泛函数实例化/export 策略。
-- 同一路径也覆盖 imported `type[Interface]` 返回 hidden actual class 的情况：主模块不需要 import actual class 名称，只要 dependency sidecar 暴露 constructor helper、result layout 和 vref witness，`build --dependency-source-imports` 下的 `vref[Interface](choose()(args))` 就可构造 owned-erased object 并调用 interface slot。
-- owned-result vref 作为 immediate dynamic receiver 时也进入 clean vref call 主线。`vref[Interface](t(args)).method()` 会取 clean slot 并生成 indirect `invoke`；如果当前 try scope 中有 hidden owned result cleanup，unwind edge 会先进入 `call_exception_cleanup` landing，销毁 owned result header/data，再 `cy_rethrow` 给原 active try landing 做 `except` 分发。clean wrapper 对 clean actual method 不再生成 wrapper 内 `invoke/resume`，只做直接 call/return；wrapper 本身没有 ownership cleanup，异常传播和 cleanup 由调用点的 `invoke` / cleanup landing 负责。
-- HIR 语义层已有共享的 closed interface key helper：interface overload / return-only overload 检查与 hard requirement signature 匹配都使用结构化 type key，而不是各自手写 `repr(type)`。该 key 会递归编码 `vref`、`ref/cref`、container、callable、variant、generic class 和 associated type constrained target，并对 associated binding 名称排序。
-- generic class/interface target 已支持显式 type argument 和默认 type argument 规范化：`vref[Consumer[int64]]` 与可默认闭合的 `vref[Consumer]` 都会落到 concrete target surface；未绑定的 `vref[Consumer]` 会编译时报错，包括 `list[T]` 这类嵌套 open signature。
-- class-as-interface target 已支持 associated type runtime binding：interface-only class 可声明 required associated type，`vref[Readable[Item = int64]]` 会生成 keyed closed surface（例如 `Readable__Item_int64`），用绑定后的 slot signature 检查/实例化 actual method；`vref[Readable]` 在 required associated type 没有默认值时会编译时报错。普通 concrete class 仍不能声明未绑定 `type Item`，必须给出 `type Item = ...`。hard `@staticmethod @interface` requirement 也会参与 runtime target 的 closed 检查，并使用继承/target 中的 associated type binding 形成 closed static signature。hard associated type 声明本身也是 requirement，即使当前 instance/static slot 没有直接引用该 associated type，concrete actual 在实例化、`new`、placement new 或 `vref[Protocol](actual)` 时仍必须有默认值、base binding 或自身 `type Item = ...`。hard/soft 子接口继承父接口 associated requirement 时，可通过自身 `type Item = ...` 默认值或 `Base[Item = ...]` base binding 闭合 inherited slot；多父接口同名 associated type 默认值冲突时，本地 concrete binding 可作为显式消歧，否则报错。具体实现 class 直接继承 hard Protocol 时，也可用自身 `type Item = ...` 绑定闭合 requirement。vtable 构造和 slot index 查找都会消费同一份 keyed surface，避免后端回退 raw class surface。
-- 跨模块 imported class interface / hard Protocol 的 keyed vref target 已覆盖主路径：当前 module 中出现 `vref[Readable[Item = int64]](box)` 或 `vref[Reader[int64]](box)` 这类 target 时，dependency walker 会把 imported owning interface surface 拉入 codegen class map，使 `Readable__Item_int64` / `Reader__int64` 能解析回原始 surface 并生成对应 vtable。
-- 普通参数注解和泛型约束中的 associated type constrained class interface target 已按约束语义接入 class-constraint 单态化：`def f(x: Readable[Item = int64])` 接收满足该 binding 的 actual class value，并在函数体内按 actual class storage lower，而不是把参数装箱为 `vref[Readable]`。`def pick[T: Readable](x: T)` 这类未显式绑定的 generic constraint 会用 actual class 的 `type Item = ...` 闭合 requirement signature，再检查 actual method 参数/返回是否匹配。`isinstance(value, Readable[Item = int64])` 和 `match value: case Readable[Item = int64]: ...` 会使用同一份 keyed runtime satisfier cache 过滤 static class value、`vref[...]` actual type id 和 `variant[...]` active member；当 `variant[...]` subject 中只有部分 member 满足 constrained soft interface 或 hard `class ... (Protocol)` target 时，then branch / case body 内同一稳定 subject 会收窄到命中 member 组成的更小 `variant[...]`；`case Interface as item` 绑定同样使用该缩窄类型，运行期会把 active member 重新装箱进缩窄后的 subset variant。若只有一个 member 命中，则进一步收窄到该 member，可直接调用 member 的具体方法。
-- associated type / generic runtime target 上的同名 overload 会保留原 method 的唯一 overload 后缀来生成 keyed interface clone，例如 `Parser__Item_int64__parse__ov1` / `Parser__Item_int64__parse__ov2`，避免多个 closed slots 在 vtable 中误指向同一个 wrapper。
-- closed interface by-value class 参数已按 exact storage 检查：`@interface def f(self, x: Base)` 只接受 exact `Base` value；传入 `Derived(Base)` 需要显式使用 `vref[Base]`、`ref[Base]` / `cref[Base]` 或封闭的 `variant[...]`。vref wrapper 会把 slot ABI 的 class value spill 成真实 method lowering 所需的地址参数。
-- closed interface `variant[...]` class 参数和返回值按 exact member storage 装箱：`variant[Base, Derived]` 接收或返回 `Derived` 时选择 `Derived` member，而不是先按 `Base` 子对象切片；`variant[Base, Other]` 不接受 `Derived(Base)`，除非显式加入 `Derived` member 或改用 `vref[Base]` / `ref[Base]` / `cref[Base]`。
-- closed interface `ref[Base]` / `cref[Base]` 参数已覆盖显式 base view 边界：调用点可用 `ref(derived)` 显式形成 `ref[Base]` view，或让 `cref[Base]` 参数按现有只读借用规则自动绑定 `Derived(Base)` lvalue；两者都覆盖多继承非首基类场景，slot wrapper 会沿用普通 ref/cref 的 base pointer adjustment，并保持 `ref` 写回原对象的 Base 子对象。
-- interface-only class layout 判定已有集中 helper：无实例字段、base 也都是 interface-only、成员只包含 `@interface` method / associated type / constructor 的 class 不贡献 object storage layout；作为非首基类时 field offset 固定为 0，纯接口 diamond 不触发 storage shared-ancestor 冲突，但仍贡献 instance interface surface 和 vtable slots。
-- closed interface by-value class 返回值同样按 exact storage 检查：`@interface def make(self) -> Base` 不能直接返回 `Derived(Base)`，应显式返回 `vref[Base]` 或封闭 `variant[...]`。
-- closed interface callable 参数和返回值已支持当前稳定的 runtime callable ABI：`@interface def run(self, f: callable[[int64], int64])` 可经 `vref` wrapper 传递并间接调用，`@interface def get(self) -> callable[[int64], int64]` 可经 `vref` wrapper 返回并在调用点间接调用；callable 参数/返回内部仍递归执行 closed signature 检查，包含 `A | B` union 这类 open 成分会被拒绝。`callable[[Box], R]` 或 `callable[[...], Box]` 这类 by-value class callable 即使 `Box` 可由默认泛型参数闭合，当前也会在 `@interface` 签名校验阶段拒绝；`callable[[ref[Box]], R]` / `callable[[cref[Box]], R]` 这类 class view 参数也会拒绝，避免 wrapper 转发 callable value 时丢失 ref/cref class 参数 ABI 元数据。已验证的 class callable 替代边界是 `callable[[vref[Box]], R]` 和封闭 `variant[...]`。
-- module-level `@interface` function 直接调用已按 closed ABI 检查；显式存入 runtime `callable[...]` 时也会检查当前稳定 callable ABI 边界。`@interface def take(x: Base)` 不能存成 `callable[[Base], int64]` 后间接调用；应改成 `callable[[vref[Base]], int64]` 或封闭 `variant[...]`。
-- `@interface def f(self, x: vref[Base])` 已覆盖显式 dynamic derived 边界：调用点必须显式构造 `vref[Base](derived)`，slot 内部再按 `Base` 的 instance interface surface 动态派发。
-- `type[Interface]` 第一阶段已作为 interface type-object 约束接入：`t: type[Speaker] = Dog` 会检查 `Dog` 满足 `Speaker` 的 soft interface surface 或 hard Protocol requirements，并在运行期值中保留 `Dog` 的 actual type id；`type[Readable[Item = int64]]` 会按 associated binding 过滤 actual class。该值可存储、传参、返回和比较；同一 constrained interface type-object 值（例如局部 `t: type[Readable[Item = int64]]`）在赋值和返回时保持 exact binding，不会被重新当成 actual class 去 structural 检查。`type[Interface]` 上的 `@staticmethod @interface + ...` requirement 已支持第一阶段 static witness dispatch：MIR 会读取 runtime type id，并在当前 executable 可见、以及 imported function / imported module 依赖可达且满足 target/binding 的 actual class cases 中分派到对应 staticmethod；soft static-only interface 与 hard Protocol static requirement 都走该路径，closed ABI 参数/返回检查仍按 requirement signature 执行。interface type-object variable 上的 `t()` dynamic construction 已支持第一阶段 runtime type-id constructor dispatch：编译器枚举当前 executable 可见、以及 imported function / imported module 依赖可达且满足 target/binding 的 concrete actual class cases，按 actual type id 调用对应 constructor，并返回这些 concrete result members 组成的 `variant[...]`；hard Protocol class 和 soft interface-only class 本身都不作为可构造 case。每个使用到的 static witness dispatch site 会生成 internal static witness table descriptor：`__cy_type_object_static_witness_{Target}_{Method}_{N}`，schema 为 `{abi_version, target_key_hash, member_key_hash, entry_count, entries_ptr}`，entry 为 `{actual_type_id, erased_function_ptr}`；`target_key_hash` 和 `member_key_hash` 使用稳定 deterministic ABI hash，不依赖 Python 进程内 hash。module 内同时生成 `__cy_type_object_static_witness_tables` / `__cy_type_object_static_witness_table_count` 作为当前 executable 的 internal static witness descriptor index，并额外生成 module-qualified external discovery index：`__cy_module_{Module}_type_object_static_witness_tables` / `__cy_module_{Module}_type_object_static_witness_table_count`。每个 interface type-object constructor dispatch site 会生成 internal constructor table descriptor：`__cy_type_object_constructor_witness_{Target}_{N}`，descriptor schema 同上，其中 `member_key_hash = 0`，entry 为 `{actual_type_id, result_variant_index, erased_boxed_constructor_helper_ptr}`。boxed helper symbol 由 `type_object_constructor_helper_symbol()` 生成，identity 由 origin module、actual class 和 constructor closed argument ABI key 决定，例如 `case` module 中无参 `Dog` 构造为 `__cy_type_object_constructor_box_case_Dog_noargs`；它不包含 table ordinal 或 `result_variant_index`。当前函数 ABI 为 `void(i64* tag_ptr, i8* data_ptr, i64 result_index, ...closed_ctor_args)`：helper 写入 tag、在 actual class 所在 helper 内构造 concrete object，并把 concrete value 写入调用点提供的 variant data buffer；无显式 constructor 的 zero-init case 也会生成 helper。boxed helper definition 当前使用外部可见 linkage，供后续跨 object link 解析 helper pointer。module 内同时生成 `__cy_type_object_constructor_tables` / `__cy_type_object_constructor_table_count` 和 module-qualified external discovery index：`__cy_module_{Module}_type_object_constructor_tables` / `__cy_module_{Module}_type_object_constructor_table_count`。两类 descriptor 当前 `abi_version = 1`，descriptor 本身仍是 internal constant，由 external discovery index 间接暴露地址；module manifest 会同时记录 static/constructor index 指针和数量。当前 runtime case selection 会读取 descriptor `entry_count` 并扫描 entry array 的完整 payload，而不是按编译时 case 数展开：static dispatch 在 actual static method 与 requirement slot 具有完全一致 closed ABI、且不需要 legacy explicit exception-state ABI 时，会直接 bitcast entry 中的 erased function pointer 并调用；actual 方法需要额外默认参数适配、或调用点需要 explicit exception-state 时，仍 fallback 到当前 executable 编译期生成的 case body。constructor dispatch 在所有候选 constructor 都可由同一组规范化参数调用、且不需要 legacy explicit exception-state ABI 时，会读取 entry 的 `result_variant_index` 和 erased boxed helper pointer，匹配 actual type id 后 bitcast helper 并调用，由 helper 完成 construction 和 variant data boxing；constructor 需要非 literal default 参数适配、或需要 explicit exception-state 时仍 fallback 到当前 executable 编译期生成的 case body。support link 会把 linkable dependency IR 中同一 static ABI group 的 entries materialize 到主模块 descriptor，因此 static table 可以消费 dependency manifest discovery 的结果。constructor table 也有安全 materialization pass，但只能使用主模块 constructor table 已经拥有的 actual/result index，也就是主模块 result `variant[...]` 已能表示的 layout；它不会扩展出新的 result member。dependency IR 若暴露主模块未知的 constructor actual，因为当前 `type[Interface]()` 返回 by-value `variant[...]`，主模块没有该 concrete class layout，support link 只验证该 entry 并保留在 dependency自身表中，不把它 materialize 到主模块 table；若这样的 type id 真的流入主模块 callsite，当前边界仍会走 table miss/trap，而不是构造未知 layout。后续要完成真正跨 object constructor materialization，需要先设计能承载 unknown concrete layout 的返回/ownership 边界，或引入独立的 result-layout manifest。
-- soft `@interface + ...` 缺失实现会生成 unimplemented trap stub；回归测试已覆盖可执行文件运行到该 slot 时以非零状态 abort。
-- soft interface 的同名签名不兼容实现也不会误填 vtable；该 slot 会按 missing implementation 生成 unimplemented trap stub。
+- `@interface` closed signature validation currently covers method-level generics, `*args` / `**kwargs`, unannotated parameters, bare generic class targets without defaults, and union constraints nested in parameters, returns, containers, callables, and type objects (with default-closable bare generic targets normalized to explicit generic targets). More complex dispatch surfaces and FFI export ABIs remain to be completed.
+- Static interface members support statically known `type[Class]` calls, `variant[type[A], type[B]]` runtime tag dispatch, and Phase 1 runtime type-id static witness dispatch on soft/hard `type[Interface]`; `type[Interface]()` supports parallel runtime type-id constructor dispatch. Witness entries are generated from satisfier classes visible in the current executable and imported dependency modules, with module-qualified external discovery indexes, module manifests, manifest indexes, and the Python manifest collector providing cross-object enumeration. Exact closed-ABI static dispatch calls erased function pointers directly (retaining case-body fallback for wrapper/default-arg adaptation or legacy explicit exception state), and unified-argument constructor dispatch calls externally visible boxed constructor helpers directly with stable identity (origin module + actual class + constructor argument ABI key, keeping `result_index` as callsite payload and falling back to case bodies for complex paths). Both dispatch forms cover imported functions, transitive imported functions, and namespace imports returning hidden actual `type[Interface]`, with the post-inference dependency walker tracking actual classes and method owners for static witness cases. The Python collector merges cross-module static/constructor dispatch entries by ABI identity and detects conflicts, and support link consumes dependency IR, linkable object sidecars, import-graph source sidecars, and ABI-only IR modules—materializing static entries into executable tables, safely normalizing known constructor entries, and keeping unknown by-value constructor actuals validation-only. CLI supports explicit IR inputs, `--dependency-object` with sidecar discovery, `--dependency-source` object+sidecar generation with dependency lifecycle execution, and `--dependency-source-imports` (with Phase 1 external declarations and object linking under `build` for top-level functions, imported class methods, and imported global storage). Elevating this to a full import-graph object-split / external-stub strategy and closing cross-object unknown constructor actuals beyond by-value variants remain future work.
+- Vtable surface keys include runtime target/generic/associated-type bindings, the HIR schema is documented and wired into core semantic checks, imported keyed interface targets resolve owning surfaces in current-executable codegen, and symbol naming, witness descriptors, internal/external indexes, module manifests, and collector validation are centralized and regression-tested. Advancing the support-link entry point to a full automatic import-graph splitting policy and stabilizing ABI versioning to an exportable ABI level remain future work.
+- `isinstance(value, Interface[Assoc = T])` and `match value: case Interface[Assoc = T]: ...` cover ordinary class values, `vref[...]`, and `variant[...]`, with HIR flow/narrowing preserving definite-assignment snapshots so keyed satisfier inference does not corrupt local variable state inside branches. Constrained soft interfaces and hard `Protocol` targets narrow stable subjects and `case Interface as item` bindings to a single member or an order-preserving subset `variant[...]`, and `if`/`elif`/`else` `isinstance` chains apply negative narrowing along `else`/`elif` paths while invalidating stale narrowing on writes to stable lvalues (names, class fields, and addressable subscripts such as `list[i]`, `dict[k]`, and `array[i]`). Post-branch binding merges and narrowing for non-stable expressions require separate design.
 
-仍需后续补齐的深水区：
+## Follow-Up Questions
 
-- `@interface` closed signature 检查目前覆盖 method-level generics、`*args` / `**kwargs`、无注解参数、无默认值的裸泛型 class target，以及参数/返回/容器/callable/type-object 内部的 union constraint；可默认闭合的裸泛型 class target 会规范化为显式 generic class target。更复杂的派发表面和 FFI export ABI 仍需继续补齐。
-- static interface member 已支持静态已知 `type[Class]` value 调用、`variant[type[A], type[B]]` runtime tag 分派，以及 soft/hard `type[Interface]` 的第一阶段 runtime type-id static witness dispatch；`type[Interface]()` 也已支持同一类 runtime type-id constructor dispatch。当前实现枚举 current executable 可见及 imported dependency module 中的 satisfier classes 生成 static/constructor witness entries；module-qualified external discovery index、module manifest、manifest index 和 Python 侧 manifest collector 已作为跨 object 枚举入口生成。static witness dispatch 在精确 closed ABI 的常规路径下已直接调用 table entry 中的 erased function pointer；需要 wrapper/default-arg 适配或 legacy explicit exception-state ABI 的路径保留 case body fallback。dynamic constructor dispatch 在参数可规范化为同一组 closed ABI 参数、且无 legacy explicit exception-state 的常规路径下已直接使用 table entry 的 boxed constructor helper pointer 和 result index 完成构造与 variant data boxing；helper identity 稳定在 origin module + actual class + constructor argument ABI key，`result_index` 是 entry/callsite payload，helper definition 已外部可见。复杂 constructor 路径仍保留 case body fallback。static witness dispatch 与 dynamic constructor dispatch 均已覆盖 imported function、传递 imported function 和 namespace import 返回隐藏 actual `type[Interface]` 的主路径；post-inference dependency walker 也会追踪 static witness cases 中的 actual class / method owner，保证 imported function 暴露的 witness entry 有对应 method definition 可降低。Python 侧 collector 已能把多个 module/object 的 type-object static/constructor dispatch entries 按 ABI identity 合并并检测冲突：constructor merge 允许同一 helper 在不同表中带不同 result index，并把这些 index 作为 summary payload 保留。support link API 也能接收真实 dependency IR modules、可链接 object sidecar ABI modules、import graph source sidecar ABI modules 和 ABI-only IR modules；其中 dependency IR / object sidecar ABI / import graph source sidecar ABI 的 static merged entries 已可 materialize 成主模块 executable table，constructor merged entries 只在主模块已有 actual/result index 时安全归一到主模块 result index，ABI-only IR 保持 validation-only；dependency IR 或 object sidecar 若带来主模块 result variant 无法表示的 constructor new actual，会保持 validation-only 且不扩展主模块 constructor table。CLI 已有显式 IR 输入、`--dependency-object` + sidecar discovery、`--dependency-source` 自动生成 object+sidecar 并执行 dependency lifecycle，以及 `--dependency-source-imports` 的 import graph sidecar 发现；`build --dependency-source-imports` 已覆盖 top-level function、imported class method 和 imported global storage import graph 的 external declaration + object link 雏形。后续仍需把它提升为完整 import graph object split / external stub 策略，并补齐 constructor 跨 object new actual 的非 by-value-variant 安全 ABI 边界。
-- vtable surface key 已有按 target/generic/associated type binding 的运行时 key，HIR 层 schema 已文档化并接入主要语义检查；imported keyed interface target 的当前 executable codegen 主路径已可解析 owning surface；当前 executable 内 vtable / wrapper / trap 符号命名、最小 witness descriptor global、internal index、module-qualified external discovery index、module manifest、manifest index 和 manifest collector 已集中到 ABI helper 并有 schema 回归，当前 support link 路径也会执行 collector 校验。collector 已有 type-object dispatch merge summary 和冲突检测，support link API 已有 dependency IR / linkable object sidecar / dependency source / import graph source sidecar / ABI-only IR modules 的消费入口；后续仍需把该入口提升到真正的 import graph 自动拆分策略，并把 ABI 版本演进策略稳定到可导出 ABI 级别。
-- `isinstance(value, Interface[Assoc = T])` 与 `match value: case Interface[Assoc = T]: ...` 已覆盖普通 class value、`vref[...]` 和 `variant[...]` 主路径；HIR flow/narrowing 计算会保护当前 definite-assignment snapshot，避免 keyed interface satisfier 推断污染分支内局部变量状态。constrained soft interface 与 hard Protocol target 已支持稳定 subject 和 `case Interface as item` 绑定的分支内收窄：单 member 命中收窄到该 member，多 member 命中收窄到保持原顺序的更小 `variant[...]`。`if/elif/else` 链中的 `isinstance` 也会做路径内负向收窄：then 分支取命中 member，else / 后续 elif 路径取未命中 member，并可继续被后续 `isinstance` 细分。稳定 subject 在路径内被写入后会失效旧 narrowing，并回到该 lvalue 的真实 storage type；第一阶段覆盖 name、class field 和当前可寻址 subscript（例如 `list[i]` / `dict[k]` / `array[i]`）。后续若引入更强的 narrowing 语义，还需要单独设计分支后 binding 合并和非稳定表达式的收窄规则。
-
-## 后续问题
-
-- closed `Base` by-value 第一阶段已禁止隐式 derived-to-base slicing；若未来需要 slicing，应设计显式转换语法和 copy/destroy 规则。
-- soft interface 缺失实现第一阶段固定为 unimplemented trap stub；后续可考虑在显式 `vref[Target](actual)` witness 生成点提供 opt-in warning，但不改变当前 ABI。
-- `@const @interface` 第一阶段作为普通 `vref` 可调用 slot，并在 key 中保留 const receiver 位；后续若引入 `cvref[T]` / readonly vref，需要定义其与现有 const slot 的 ABI 兼容关系。
-- module-level `@interface` 已用于固定 ABI module function；是否进一步作为 FFI export marker 仍需单独设计。
-- `type[Interface]` 的第一阶段 static witness dispatch 和 dynamic constructor dispatch 已可用，并已有 internal static witness table / dynamic constructor table descriptor、当前 executable index、module-qualified external discovery index、module manifest、manifest collector merge summary 和基于 descriptor entry 的 runtime case selection；static witness 的精确 closed ABI 路径已直接调用 entry function pointer，且 linked dependency IR 的 static entries 已能 materialize 到主模块 table。constructor 的常规路径也已使用 entry boxed helper pointer 和 entry-local result index 完成 result boxing，constructor boxed helper 已采用 module-qualified external definition；support link 已有 constructor materialization 入口，但只能保留主模块已有 actual/result index，不能新增未知 result layout。跨 object 加入主模块未知 actual 仍受 by-value `variant[...]` storage 限制，这类 constructor entry 当前只做 validation，不扩展主模块 table。真实 native object 自动 discovery policy、constructor 跨 object result ABI、以及更强的分支后 binding 合并 / 非稳定表达式 narrowing 语义仍需要单独设计。
+- Phase 1 forbids implicit derived-to-base slicing for closed `Base` by-value parameters; if slicing is needed in the future, explicit conversion syntax and copy/destroy rules should be designed.
+- Missing implementations on soft interfaces are fixed to unimplemented trap stubs in Phase 1; opt-in warnings at explicit `vref[Target](actual)` witness sites may be considered later without changing the ABI.
+- `@const @interface` is exposed as a normal `vref`-callable slot in Phase 1 while reserving the const-receiver bit in the slot key; if `cvref[T]` / read-only `vref` is introduced later, its ABI compatibility with existing const slots must be defined.
+- Module-level `@interface` currently denotes fixed-ABI module functions; whether it should also serve as an FFI export marker requires separate design.
+- Phase 1 static witness dispatch and dynamic constructor dispatch on `type[Interface]` are functional end-to-end with descriptors, discovery indexes, manifests, collector merge summaries, direct erased function/helper dispatch, and conservative support-link materialization. Cross-object unknown constructor actuals remain bounded by by-value `variant[...]` storage (validation-only without expanding main-module tables). Automatic native-object discovery policies, cross-object unknown constructor result ABIs, and richer post-branch binding merges / non-stable expression narrowing remain to be designed separately.
