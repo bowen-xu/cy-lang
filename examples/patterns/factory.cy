@@ -18,10 +18,10 @@ class Square:
 
 def make_area(kind: int64, size: int64) -> int64:
     if kind == 0:
-        shape = Circle(size)
-        return shape.area_twice()
-    shape = Square(size)
-    return shape.area_twice()
+        circle = Circle(size)
+        return circle.area_twice()
+    square = Square(size)
+    return square.area_twice()
 
 def main() -> int64:
     return make_area(0, 3) + make_area(1, 4)
