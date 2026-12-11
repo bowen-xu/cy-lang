@@ -30,7 +30,6 @@ DEFAULT_CY_GLOBS = (
     "*.cy",
     "builtins/*.cy",
     "examples/**/*.cy",
-    "web/examples/**/*.cy",
 )
 DEFAULT_EXTRA_IR_GUARD_OPTS = ("-O1", "-O2")
 REQUIRED_GATE_COMMANDS = (

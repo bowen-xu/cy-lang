@@ -228,7 +228,10 @@ def _node_text(node: object) -> str:
 
 def _module_names_for_path(path: str) -> set[str]:
     normalized = path.replace("\\", "/").strip("/")
-    normalized = normalized.removeprefix("web/examples/")
+    for prefix in ("web/examples/", "examples/"):
+        if normalized.startswith(prefix):
+            normalized = normalized.removeprefix(prefix)
+            break
     normalized = normalized.removesuffix(".cy")
 
     parts = [part for part in normalized.split("/") if part]

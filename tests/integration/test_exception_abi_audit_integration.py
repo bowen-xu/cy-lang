@@ -64,9 +64,6 @@ class ExceptionAbiAuditIntegrationTests(unittest.TestCase):
     def test_examples_compile_with_clean_exception_abi(self):
         self._assert_cy_glob_is_clean("examples/**/*.cy")
 
-    def test_web_examples_compile_with_clean_exception_abi(self):
-        self._assert_cy_glob_is_clean("web/examples/**/*.cy")
-
     def test_builtins_compile_with_clean_exception_abi(self):
         self._assert_cy_glob_is_clean("builtins/*.cy")
 
