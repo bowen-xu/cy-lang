@@ -1,4 +1,4 @@
-"""Cy 编译器 ad hoc 契约的 AST 库存与 baseline 校验。"""
+"""AST inventory and baseline validation for Cy compiler ad hoc contracts."""
 
 from __future__ import annotations
 
@@ -86,7 +86,7 @@ _SEMANTIC_EXCEPTION_ROOTS: Final[tuple[str, ...]] = (
 
 @dataclass(frozen=True, slots=True)
 class AdhocAuditFinding:
-    """一项可定位、可分类的 ad hoc 契约库存。"""
+    """A locatable, classifiable ad hoc contract inventory entry."""
 
     rule: str
     path: str
@@ -95,7 +95,7 @@ class AdhocAuditFinding:
     snippet: str
 
     def as_json(self) -> dict[str, object]:
-        """返回稳定的 JSON 表示。"""
+        """Return a stable JSON representation."""
 
         return {
             "rule": self.rule,
@@ -108,7 +108,7 @@ class AdhocAuditFinding:
 
 @dataclass(frozen=True, slots=True)
 class AdhocAuditBaseline:
-    """按 rule/path 保存的允许库存上限。"""
+    """Allowed inventory upper bounds keyed by rule/path."""
 
     schema_version: int
     reasons: Mapping[str, str]
@@ -117,7 +117,7 @@ class AdhocAuditBaseline:
 
 @dataclass(frozen=True, slots=True)
 class AdhocAuditResult:
-    """库存扫描结果及相对 baseline 的新增项。"""
+    """Inventory scan results and new entries relative to the baseline."""
 
     findings: tuple[AdhocAuditFinding, ...]
     violations: tuple[str, ...]
@@ -125,17 +125,17 @@ class AdhocAuditResult:
 
     @property
     def passed(self) -> bool:
-        """返回当前库存是否未超过 baseline。"""
+        """Return whether the current inventory does not exceed the baseline."""
 
         return not self.violations
 
     def rule_counts(self) -> dict[str, int]:
-        """汇总每条规则的当前数量。"""
+        """Summarize the current count for each rule."""
 
         return dict(sorted(Counter(item.rule for item in self.findings).items()))
 
     def path_counts(self) -> dict[str, dict[str, int]]:
-        """按规则和文件汇总当前数量。"""
+        """Summarize current counts by rule and file."""
 
         grouped: dict[str, Counter[str]] = defaultdict(Counter)
         for finding in self.findings:
@@ -144,7 +144,7 @@ class AdhocAuditResult:
 
 
 class _AdhocContractVisitor(ast.NodeVisitor):
-    """在单个 Python 模块中识别计划列出的脆弱契约。"""
+    """Identify fragile contracts listed in the plan within a single Python module."""
 
     def __init__(self, *, path: str, source: str) -> None:
         self._path: str = path
@@ -154,7 +154,7 @@ class _AdhocContractVisitor(ast.NodeVisitor):
         self.findings: list[AdhocAuditFinding] = []
 
     def scan(self, tree: ast.AST) -> tuple[AdhocAuditFinding, ...]:
-        """建立 parent 关系后扫描语法树。"""
+        """Scan the syntax tree after establishing parent relationships."""
 
         for parent in ast.walk(tree):
             for child in ast.iter_child_nodes(parent):
@@ -164,14 +164,14 @@ class _AdhocContractVisitor(ast.NodeVisitor):
 
     @override
     def visit_ClassDef(self, node: ast.ClassDef) -> None:
-        """提供工具层的 visit_ClassDef 操作。"""
+        """Provide the tool-layer visit_ClassDef operation."""
         self._scope.append(node.name)
         self.generic_visit(node)
         _ = self._scope.pop()
 
     @override
     def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
-        """提供工具层的 visit_FunctionDef 操作。"""
+        """Provide the tool-layer visit_FunctionDef operation."""
         self._record_known_special_case(node)
         self._scope.append(node.name)
         self.generic_visit(node)
@@ -179,14 +179,14 @@ class _AdhocContractVisitor(ast.NodeVisitor):
 
     @override
     def visit_AsyncFunctionDef(self, node: ast.AsyncFunctionDef) -> None:
-        """提供工具层的 visit_AsyncFunctionDef 操作。"""
+        """Provide the tool-layer visit_AsyncFunctionDef operation."""
         self._scope.append(node.name)
         self.generic_visit(node)
         _ = self._scope.pop()
 
     @override
     def visit_Call(self, node: ast.Call) -> None:
-        """提供工具层的 visit_Call 操作。"""
+        """Provide the tool-layer visit_Call operation."""
         self._record_repr_contract(node)
         self._record_llvm_type_string_contract(node)
         self._record_dynamic_metadata_lookup(node)
@@ -197,27 +197,27 @@ class _AdhocContractVisitor(ast.NodeVisitor):
 
     @override
     def visit_Attribute(self, node: ast.Attribute) -> None:
-        """提供工具层的 visit_Attribute 操作。"""
+        """Provide the tool-layer visit_Attribute operation."""
         if node.attr in _DYNAMIC_HIR_METADATA and isinstance(node.ctx, ast.Load):
             self._record("dynamic_hir_metadata_read", node)
         self.generic_visit(node)
 
     @override
     def visit_Assign(self, node: ast.Assign) -> None:
-        """提供工具层的 visit_Assign 操作。"""
+        """Provide the tool-layer visit_Assign operation."""
         for target in node.targets:
             self._record_metadata_target(target, node)
         self.generic_visit(node)
 
     @override
     def visit_AnnAssign(self, node: ast.AnnAssign) -> None:
-        """提供工具层的 visit_AnnAssign 操作。"""
+        """Provide the tool-layer visit_AnnAssign operation."""
         self._record_metadata_target(node.target, node)
         self.generic_visit(node)
 
     @override
     def visit_ExceptHandler(self, node: ast.ExceptHandler) -> None:
-        """提供工具层的 visit_ExceptHandler 操作。"""
+        """Provide the tool-layer visit_ExceptHandler operation."""
         if self._is_semantic_exception_path() and _exception_name(node.type) == "Exception":
             self._record("broad_semantic_exception", node)
         self.generic_visit(node)
@@ -359,7 +359,7 @@ class _AdhocContractVisitor(ast.NodeVisitor):
 
 
 def _ast_node_line(node: ast.AST) -> int:
-    """读取 ad hoc 审计节点的源码行号。"""
+    """Read the source line number of an ad hoc audit node."""
     if isinstance(node, ast.Module):
         return 1
     return cast(ast.expr | ast.stmt, node).lineno
@@ -370,7 +370,7 @@ def audit_cyc_adhoc_contracts(
     *,
     baseline: AdhocAuditBaseline | None = None,
 ) -> AdhocAuditResult:
-    """扫描 `cyc/` 手写 Python，并可选校验库存 baseline。"""
+    """Scan hand-written Python under `cyc/` and optionally validate the inventory baseline."""
 
     findings: list[AdhocAuditFinding] = []
     for path in _python_sources(root):
@@ -388,7 +388,7 @@ def audit_cyc_adhoc_contracts(
 
 
 def baseline_from_json(payload: Mapping[str, object]) -> AdhocAuditBaseline:
-    """解析版本化 JSON baseline。"""
+    """Parse a versioned JSON baseline."""
 
     schema_version = payload.get("schema_version")
     if not isinstance(schema_version, int):

@@ -1,4 +1,4 @@
-"""编译器 gate 的一个阶段实现。"""
+"""Stage implementation for the compiler gate."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ type _MemberAbiSet = tuple[_AbiDescription, ...] | None
 
 
 class _CallableStorageVerifyState(Protocol):
-    """声明 recursive callable-storage evidence 的消费边界。"""
+    """Declare the consumption boundary for recursive callable-storage evidence."""
 
     checks: dict[str, bool]
     container_retain_abis: list[_AbiPair]
@@ -61,13 +61,14 @@ class _CallableStorageVerifyState(Protocol):
 
 
 def run(state: _CallableStorageVerifyState) -> object:
-    """执行当前 gate 阶段。
+    """Execute the current gate stage.
 
     Args:
-        state: gate 阶段共享状态。
+        state: Shared state across gate stages.
 
     Returns:
-        更新后的 gate 状态。"""
+        Updated gate state.
+    """
     state.checks.update(
         {
             "container_value_retain_consumes_child_recursive_abi": (

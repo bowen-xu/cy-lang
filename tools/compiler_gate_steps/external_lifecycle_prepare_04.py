@@ -1,4 +1,4 @@
-"""编译器 gate 的一个阶段实现。"""
+"""Stage implementation for a compiler gate."""
 
 from __future__ import annotations
 
@@ -10,13 +10,14 @@ __all__: list[str] = []
 
 
 def run(state: CompilerGateState) -> object:
-    """执行当前 gate 阶段。
+    """Execute the current gate stage.
 
     Args:
-        state: gate 阶段共享状态。
+        state: Shared state across gate stages.
 
     Returns:
-        更新后的 gate 状态。"""
+        Updated gate state.
+    """
     state.unwind_tuple_dict_list_parameter_source = textwrap.dedent(
         "\n        from dep import Box, make_tuple_dict_list, released\n\n     "
         + '   def fail() -> int64:\n            raise RuntimeError("boom")\n     '

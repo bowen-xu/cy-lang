@@ -157,7 +157,7 @@ def _build_mainline_evidence(
 def _gate_summaries(
     result_by_name: dict[str, GateCommandResult],
 ) -> dict[str, dict[str, object] | None]:
-    """提取各 gate 的 schema-validated summary，供后续 verifier 消费。"""
+    """Extract the schema-validated summary of each gate for downstream verifiers."""
 
     names = (
         "exception_abi",
@@ -181,7 +181,7 @@ def _build_completion_assessment(
     exception_summary: dict[str, object] | None,
     mainline_evidence: dict[str, object],
 ) -> dict[str, object]:
-    """根据已验证 evidence 计算 fail-closed 的完成度 assessment。"""
+    """Compute a fail-closed completion assessment from verified evidence."""
 
     remaining_track_evidence = build_remaining_track_evidence(
         command_passed=command_passed,
@@ -238,7 +238,7 @@ def _build_command_payload(
     command_passed: dict[str, bool],
     schema_errors: dict[str, str | None],
 ) -> dict[str, object]:
-    """构造每条 gate command 的稳定 JSON 证据。"""
+    """Construct stable JSON evidence for each gate command."""
 
     return {
         result.name: {
@@ -254,7 +254,7 @@ def _build_command_payload(
 
 
 def combine_gate_summary(results: list[GateCommandResult]) -> dict[str, object]:
-    """提供工具层的 combine_gate_summary 操作。"""
+    """Provide the tooling-layer combine_gate_summary operation."""
     aggregation = _prepare_gate_aggregation(results)
     missing_commands = aggregation.missing_commands
     duplicate_commands = aggregation.duplicate_commands

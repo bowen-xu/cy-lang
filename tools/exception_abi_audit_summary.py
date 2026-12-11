@@ -39,7 +39,7 @@ __all__: list[str] = []
 
 
 def parse_source_residual_budget(overrides: list[str] | None) -> dict[str, int]:
-    """解析命令行传入的 exception ABI residual 预算覆盖项。"""
+    """Parse CLI-supplied exception ABI residual budget overrides."""
     budget = dict(DEFAULT_SOURCE_RESIDUAL_BUDGET)
     for item in overrides or []:
         if "=" not in item:
@@ -62,7 +62,7 @@ def parse_source_residual_budget(overrides: list[str] | None) -> dict[str, int]:
 
 
 def format_residual_summary(hits: list[ResidualHit]) -> str:
-    """将 residual 命中按类别格式化为稳定的文本摘要。"""
+    """Format residual hits by category into a stable text summary."""
     counts = category_counts(hits)
     lines = ["Exception ABI residual summary:"]
     for category in CATEGORIES:
@@ -75,7 +75,7 @@ def format_residual_summary(hits: list[ResidualHit]) -> str:
 
 
 def residual_summary_dict(hits: list[ResidualHit]) -> dict[str, object]:
-    """将 residual 命中转换为机器可读摘要。"""
+    """Convert residual hits into a machine-readable summary."""
     counts = category_counts(hits)
     return {
         "total": len(hits),
@@ -94,7 +94,7 @@ def residual_summary_dict(hits: list[ResidualHit]) -> dict[str, object]:
 
 
 def legacy_api_usage_summary_dict(hits: list[LegacyApiUsageHit]) -> dict[str, object]:
-    """构造旧 exception ABI API 使用摘要及违规明细。"""
+    """Build a summary and violation details for legacy exception ABI API usage."""
     return {
         "total": len(hits),
         "by_api": dict(sorted(Counter(hit.api for hit in hits).items())),
@@ -119,7 +119,7 @@ def legacy_api_usage_summary_dict(hits: list[LegacyApiUsageHit]) -> dict[str, ob
 def legacy_callable_adapter_inventory_summary_dict(
     hits: list[LegacyCallableAdapterInventoryHit],
 ) -> dict[str, object]:
-    """构造剩余 callable adapter 迁移库存摘要。"""
+    """Build a migration inventory summary of remaining callable adapters."""
     counts = Counter(hit.symbol for hit in hits)
     return {
         "total": len(hits),
@@ -140,16 +140,16 @@ def legacy_callable_adapter_inventory_summary_dict(
 
 
 def legacy_exception_abi_boundary_policy_summary_dict() -> dict[str, object]:
-    """返回允许保留的旧 exception ABI 边界原因。"""
+    """Return the reason an allowed legacy exception ABI boundary may be retained."""
     return {
         "allowed_reasons": sorted(ALLOWED_LEGACY_EXCEPTION_ABI_BOUNDARY_REASONS, key=str),
     }
 
 
 def user_exception_payload_escape_guard_summary(root: Path) -> dict[str, object]:
-    """检查用户异常 payload ownership 的源码保护模式。"""
+    """Check source guard patterns for user exception payload ownership."""
     rel_path = "cyc/mir/exceptions.py"
-    # 门面只负责组合；payload ownership 证明分布在按职责拆分的实现模块中。
+    # The facade only composes; payload ownership proofs live in responsibility-split modules.
     source = read_gate_source(root.resolve(), rel_path)
     checks: dict[str, bool] = {}
     missing: dict[str, list[str]] = {}
@@ -167,7 +167,7 @@ def user_exception_payload_escape_guard_summary(root: Path) -> dict[str, object]
 
 
 def format_user_exception_payload_escape_guard(summary: dict[str, object]) -> str:
-    """将 payload escape guard 摘要格式化为可读文本。"""
+    """Format the payload escape guard summary as human-readable text."""
     lines: list[str] = ["User exception payload escape guard:"]
     checks = summary.get("checks")
     if not isinstance(checks, dict):
@@ -184,7 +184,7 @@ def format_user_exception_payload_escape_guard(summary: dict[str, object]) -> st
 
 
 def format_residual_details(hits: list[ResidualHit]) -> str:
-    """格式化 residual 命中的路径、位置和分类原因。"""
+    """Format the path, location, and classification reason of a residual hit."""
     lines = ["Exception ABI residual details:"]
     if not hits:
         lines.append("- none")
@@ -216,7 +216,7 @@ def format_residual_details(hits: list[ResidualHit]) -> str:
 
 
 def format_legacy_api_usage_violations(hits: list[LegacyApiUsageHit]) -> str:
-    """格式化旧 exception ABI API 违规明细。"""
+    """Format details of legacy exception ABI API violations."""
     lines = ["Legacy exception ABI API usage violations:"]
     if not hits:
         lines.append("- none")
@@ -232,7 +232,7 @@ def format_legacy_api_usage_violations(hits: list[LegacyApiUsageHit]) -> str:
 def format_legacy_callable_adapter_inventory(
     hits: list[LegacyCallableAdapterInventoryHit],
 ) -> str:
-    """格式化剩余 callable adapter 符号计数。"""
+    """Format symbol counts for remaining callable adapters."""
     lines = ["Remaining legacy callable adapter inventory:"]
     if not hits:
         lines.append("- none")
@@ -245,7 +245,7 @@ def format_legacy_callable_adapter_inventory(
 
 
 def mir_exception_abi_functions(mir_module: MirModule) -> list[MirExceptionAbiFunction]:
-    """从 MIR module 提取函数级 exception ABI 状态。"""
+    """Extract function-level exception ABI status from a MIR module."""
     functions: list[MirExceptionAbiFunction] = []
     for func in mir_module.functions:
         mode_value = func.exception_lowering_mode
@@ -267,7 +267,7 @@ def mir_exception_abi_functions(mir_module: MirModule) -> list[MirExceptionAbiFu
 
 
 def format_mir_exception_abi_summary(mir_module: object) -> str:
-    """将 MIR exception ABI 函数状态格式化为摘要。"""
+    """Format MIR exception ABI function statuses into a summary."""
     functions = mir_exception_abi_functions(cast(MirModule, mir_module))
     counts: Counter[str] = Counter(item.mode for item in functions)
     explicit = [
@@ -297,7 +297,7 @@ def format_mir_exception_abi_summary(mir_module: object) -> str:
 
 
 def ir_legacy_exception_marker_counts(ir: str) -> Counter[str]:
-    """统计 LLVM IR 中遗留 exception ABI marker 的出现次数。"""
+    """Count occurrences of legacy exception ABI markers in LLVM IR."""
     return Counter({marker: ir.count(marker) for marker in IR_LEGACY_MARKERS if marker in ir})
 
 
@@ -316,7 +316,7 @@ def _llvm_function_segments(ir: str) -> list[tuple[str, str]]:
 
 
 def ir_legacy_exception_marker_functions(ir: str) -> list[IrLegacyMarkerFunction]:
-    """提取包含遗留 exception ABI marker 的函数。"""
+    """Extract functions containing legacy exception ABI markers."""
     functions: list[IrLegacyMarkerFunction] = []
     for name, body in _llvm_function_segments(ir):
         counts = ir_legacy_exception_marker_counts(body)
@@ -332,7 +332,7 @@ def ir_legacy_exception_marker_functions(ir: str) -> list[IrLegacyMarkerFunction
 
 
 def format_ir_legacy_exception_marker_summary(ir: str) -> str:
-    """格式化 LLVM IR 遗留 marker 摘要。"""
+    """Format a summary of legacy LLVM IR markers."""
     counts = ir_legacy_exception_marker_counts(ir)
     lines = ["LLVM IR legacy exception ABI marker summary:"]
     if counts:

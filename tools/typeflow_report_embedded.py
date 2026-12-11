@@ -30,7 +30,7 @@ _EMBEDDED_CY_STANDALONE_IMPORT_ALLOWLIST = {"time"}
 
 @dataclass(frozen=True)
 class EmbeddedCySourceCase:
-    """表示从 Python 测试中提取的一段可运行 Cy 源码。"""
+    """Represents a runnable Cy source snippet extracted from a Python test."""
 
     lineno: int
     source: str
@@ -142,7 +142,7 @@ class _EmbeddedCySourceExtractor(ast.NodeVisitor):
 
     @override
     def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
-        """访问函数定义并按策略跳过不安全测试。"""
+        """Visit a function definition and skip unsafe tests according to policy."""
         if self._skip_unsafe_tests and node.name.startswith("test_") and "unsafe" in node.name:
             self._unsafe_test_depth += 1
             try:
@@ -155,7 +155,7 @@ class _EmbeddedCySourceExtractor(ast.NodeVisitor):
 
     @override
     def visit_With(self, node: ast.With) -> None:
-        """访问上下文块并维护临时文件路径作用域。"""
+        """Visit a context block and maintain temporary file path scopes."""
         if any(_is_assert_raises_context(item.context_expr) for item in node.items):
             self._assert_raises_depth += 1
             try:
@@ -196,7 +196,7 @@ class _EmbeddedCySourceExtractor(ast.NodeVisitor):
 
     @override
     def visit_Assign(self, node: ast.Assign) -> None:
-        """记录字符串与 Cy 文件路径变量的赋值。"""
+        """Record assignments to string and Cy file path variables."""
         value = _string_expr_value(node.value, self._string_vars)
         for target in node.targets:
             if isinstance(target, ast.Name):
@@ -215,7 +215,7 @@ class _EmbeddedCySourceExtractor(ast.NodeVisitor):
 
     @override
     def visit_Call(self, node: ast.Call) -> None:
-        """提取源码调用、文件写入和路径加载调用。"""
+        """Extract source calls, file writes, and path-loading calls."""
         if (
             self._assert_raises_depth == 0
             and self._unsafe_test_depth == 0
@@ -297,7 +297,7 @@ def extract_embedded_cy_source_cases_from_python_test(
     *,
     skip_unsafe_tests: bool = False,
 ) -> tuple[EmbeddedCySourceCase, ...]:
-    """提取测试文件中的源码案例及其伴随模块。"""
+    """Extract source cases and their companion modules from a test file."""
     with open(path) as f:
         tree = ast.parse(f.read(), filename=path)
     extractor = _EmbeddedCySourceExtractor(skip_unsafe_tests=skip_unsafe_tests)
@@ -310,7 +310,7 @@ def extract_embedded_cy_sources_from_python_test(
     *,
     skip_unsafe_tests: bool = False,
 ) -> tuple[tuple[int, str], ...]:
-    """提取测试文件中嵌入 Cy 源码及其行号。"""
+    """Extract embedded Cy source code and its line numbers from a test file."""
     return tuple(
         (case.lineno, case.source)
         for case in extract_embedded_cy_source_cases_from_python_test(
@@ -320,7 +320,7 @@ def extract_embedded_cy_sources_from_python_test(
 
 
 def expand_python_test_corpus_paths(paths: Iterable[str]) -> tuple[str, ...]:
-    """展开测试文件或目录为稳定排序的 Python 路径集合。"""
+    """Expand a test file or directory into a deterministically sorted collection of Python paths."""
     result: list[str] = []
     for path in paths:
         abs_path = os.path.abspath(path)
@@ -341,7 +341,7 @@ def materialize_embedded_cy_sources(
     *,
     skip_unsafe_tests: bool = False,
 ) -> tuple[str, ...]:
-    """将提取的 Cy 源码和伴随模块写入临时目录。"""
+    """Write extracted Cy source code and companion modules to a temporary directory."""
     result: list[str] = []
     for abs_path in expand_python_test_corpus_paths(paths):
         rel = os.path.relpath(abs_path, ROOT)

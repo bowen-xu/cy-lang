@@ -257,7 +257,7 @@ def inline_primitive_o0_body_summary(
     required_attrs = ("internal", "alwaysinline", "nounwind", "readnone")
 
     def definition_with_attributes(definition: str) -> str:
-        """展开 native LLVM 打印器使用的 ``attributes #N`` 引用。"""
+        """Expand ``attributes #N`` references used by the native LLVM printer."""
 
         group_match = re.search(r"#(\d+)\s*\{?\s*$", definition)
         if group_match is None:

@@ -1,4 +1,4 @@
-"""执行编译器 Python 结构规范的迁移期门禁。"""
+"""Enforce transitional gates for the compiler Python structural standard."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from typing import Final, cast
 
 _ROOT: Final[Path] = Path(__file__).resolve().parents[1]
 if str(_ROOT) not in sys.path:
-    # 直接执行 tools/ 脚本时显式恢复仓库包导入根。
+    # Explicitly restore the repo package import root when running tools/ scripts directly.
     sys.path.insert(0, str(_ROOT))
 
 from tools.python_coding_standard_audit import (
@@ -32,7 +32,7 @@ _DEFAULT_POLICY: Final[Path] = _ROOT / "tools" / "python_coding_standard_policy.
 
 @dataclass(frozen=True, slots=True)
 class _Arguments:
-    """保存 CLI 已校验的参数。"""
+    """Store validated CLI arguments."""
 
     policy: Path
     json_output: bool
@@ -43,7 +43,7 @@ class _Arguments:
 
 
 class _ParsedNamespace(argparse.Namespace):
-    """声明 argparse 写入的字段类型。"""
+    """Declare field types populated by argparse."""
 
     def __init__(self) -> None:
         super().__init__()
@@ -121,13 +121,13 @@ def _policy_json(result: CodingStandardAuditResult) -> str:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """运行 Python 结构规范审计并返回进程退出码。
+    """Run the Python structural standard audit and return the process exit code.
 
     Args:
-        argv: 可选命令行参数；为空时读取当前进程参数。
+        argv: Optional command-line arguments; reads current process arguments when empty.
 
     Returns:
-        未扩大规范债务时返回 0，否则返回 1。
+        0 if standard debt has not increased, otherwise 1.
     """
 
     arguments = _parse_args(argv)

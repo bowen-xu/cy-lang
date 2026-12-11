@@ -1,4 +1,4 @@
-"""编译器 gate 的一个阶段实现。"""
+"""A stage implementation for the compiler gate."""
 
 from __future__ import annotations
 
@@ -35,7 +35,7 @@ __all__: list[str] = []
 
 
 class _ExternalLifecycleWorkspaceState(Protocol):
-    """声明 external lifecycle workspace-06 阶段的 state 能力。"""
+    """Declare the state capability for the external lifecycle workspace-06 stage."""
 
     tmp_path: Path
     checks: dict[str, bool]
@@ -84,13 +84,14 @@ class _ExternalLifecycleWorkspaceState(Protocol):
 
 
 def run(state: _ExternalLifecycleWorkspaceState) -> object:
-    """执行当前 gate 阶段。
+    """Execute the current gate stage.
 
     Args:
-        state: gate 阶段共享状态。
+        state: Shared state for the gate stage.
 
     Returns:
-        更新后的 gate 状态。"""
+        Updated gate state.
+    """
     try:
         state.normal_variant_list_param_ir, state.normal_variant_list_consume_ir = (
             state.compile_externalized(

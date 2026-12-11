@@ -20,7 +20,7 @@ __all__: list[str] = []
 
 
 class _Arguments(Protocol):
-    """声明 compiler gate CLI 解析后的参数形状。"""
+    """Declare the parsed argument shape for the compiler gate CLI."""
 
     root: Path
     runs: int
@@ -34,7 +34,7 @@ class _Arguments(Protocol):
 
 
 class _RunGate(Protocol):
-    """声明延迟导入的 compiler gate 调用 contract。"""
+    """Declare the lazy-imported compiler gate invocation contract."""
 
     def __call__(
         self,
@@ -51,22 +51,23 @@ class _RunGate(Protocol):
 
 
 class _GateModule(Protocol):
-    """声明延迟导入模块暴露的最小 facade。"""
+    """Declare the minimal facade exposed by the lazy-imported module."""
 
     run_gate: _RunGate
 
 
 def _mapping(value: object) -> Mapping[str, object]:
-    """将 gate payload 收窄为可安全读取的字符串键映射。"""
+    """Narrow a gate payload to a safely readable string-keyed mapping."""
 
     return cast(Mapping[str, object], value) if isinstance(value, Mapping) else {}
 
 
 def main() -> int:
-    """执行命令行入口。
+    """Execute the CLI entry point.
 
     Returns:
-        进程退出码。"""
+        Process exit code.
+    """
     parser = argparse.ArgumentParser()
     _ = parser.add_argument("--root", type=Path, default=ROOT)
     _ = parser.add_argument("--runs", type=int, default=3)

@@ -1,4 +1,4 @@
-"""审计 HIR/MIR/codegen 语法单元的 ownership 与 import 边界。"""
+"""Audit ownership and import boundaries for HIR/MIR/codegen grammar units."""
 
 from __future__ import annotations
 
@@ -42,7 +42,7 @@ _BOUNDARY_ROLES: Final[frozenset[str]] = frozenset({"contract", "host", "model"}
 
 @dataclass(frozen=True, slots=True)
 class FeatureOwnershipFinding:
-    """表示一个可定位的 feature ownership 或 import-policy 违规。"""
+    """Represent a locatable feature ownership or import-policy violation."""
 
     code: str
     path: str
@@ -50,7 +50,7 @@ class FeatureOwnershipFinding:
     detail: str
 
     def as_json(self) -> dict[str, object]:
-        """返回稳定的机器可读结果。"""
+        """Return a stable machine-readable result."""
 
         return {
             "code": self.code,
@@ -70,7 +70,7 @@ class _ModuleOwner:
 
 @dataclass(frozen=True, slots=True)
 class _Arguments:
-    """保存 ownership audit 的类型化 CLI 参数。"""
+    """Store typed CLI arguments for the ownership audit."""
 
     root: Path
     as_json: bool
@@ -79,7 +79,7 @@ class _Arguments:
 def audit_compiler_feature_ownership(
     root: Path,
 ) -> tuple[FeatureOwnershipFinding, ...]:
-    """审计编译器 feature 清单、composition root 和具体实现导入。"""
+    """Audit compiler feature manifests, composition roots, and concrete implementation imports."""
 
     manifest = _load_manifest(root)
     paths = iter_python_sources(root, source_roots=COMPILER_SOURCE_ROOTS)
@@ -258,7 +258,7 @@ def _audit_all_imports(
 
 
 def _type_checking_import_lines(tree: ast.AST) -> set[int]:
-    """返回 ``if TYPE_CHECKING`` 分支中的 import 行号。"""
+    """Return line numbers of imports inside ``if TYPE_CHECKING`` branches."""
 
     lines: set[int] = set()
     for node in ast.walk(tree):
@@ -283,7 +283,7 @@ def _import_target(node: ast.AST) -> tuple[str, int] | None:
 
 
 def _parse_args(argv: Sequence[str] | None) -> _Arguments:
-    """解析并收窄 ownership audit 的 CLI 参数。"""
+    """Parse and narrow CLI arguments for the ownership audit."""
 
     parser = argparse.ArgumentParser(description=__doc__)
     _ = parser.add_argument("--root", type=Path, default=_ROOT)
@@ -297,7 +297,7 @@ def _parse_args(argv: Sequence[str] | None) -> _Arguments:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """运行 ownership/import-policy 审计并输出 JSON。"""
+    """Run the ownership/import-policy audit and emit JSON."""
 
     args = _parse_args(argv)
     root = args.root

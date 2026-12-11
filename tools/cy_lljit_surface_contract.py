@@ -27,7 +27,7 @@ __all__: list[str] = []
 def support_ir_hot_path_summary_dict(
     hits: Iterable[SupportIRHotPathHit],
 ) -> dict[str, object]:
-    """提供工具层的 support_ir_hot_path_summary_dict 操作。"""
+    """Provide the tooling-layer support_ir_hot_path_summary_dict operation."""
     hit_tuple = tuple(hits)
     by_scope = Counter(hit.scope for hit in hit_tuple)
     return {
@@ -40,7 +40,7 @@ def support_ir_hot_path_summary_dict(
 def support_ir_file_reference_summary_dict(
     hits: Iterable[SupportIRFileReferenceHit],
 ) -> dict[str, object]:
-    """提供工具层的 support_ir_file_reference_summary_dict 操作。"""
+    """Provide the tooling-layer support_ir_file_reference_summary_dict operation."""
     hit_tuple = tuple(hits)
     by_scope = Counter(hit.scope for hit in hit_tuple)
     return {
@@ -53,7 +53,7 @@ def support_ir_file_reference_summary_dict(
 def support_ir_cache_api_summary_dict(
     hits: Iterable[SupportIRCacheAPIHit],
 ) -> dict[str, object]:
-    """提供工具层的 support_ir_cache_api_summary_dict 操作。"""
+    """Provide the tooling-layer support_ir_cache_api_summary_dict operation."""
     hit_tuple = tuple(hits)
     by_scope = Counter(hit.scope for hit in hit_tuple)
     by_name = Counter(hit.name for hit in hit_tuple)
@@ -106,7 +106,7 @@ def producer_ir_factory_methods(root: Path) -> tuple[str, ...]:
 
 
 def _is_factory_boundary_method(node: ast.stmt) -> bool:
-    """判断类成员是否为需要迁移映射的实例 factory 边界。"""
+    """Determine whether a class member is an instance factory boundary requiring migration mapping."""
 
     if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) or not node.name.startswith(
         "_"

@@ -9,7 +9,7 @@ __all__: list[str] = []
 
 @dataclass(frozen=True)
 class TypeFlowGate:
-    """表示工具层的 TypeFlowGate 数据或行为。"""
+    """Represents TypeFlowGate data or behavior in the tools layer."""
 
     name: str
     category: str
@@ -19,7 +19,7 @@ class TypeFlowGate:
 
 @dataclass(frozen=True)
 class TypeFlowGatePreset:
-    """表示工具层的 TypeFlowGatePreset 数据或行为。"""
+    """Represents TypeFlowGatePreset data or behavior in the tools layer."""
 
     name: str
     description: str
@@ -29,7 +29,7 @@ class TypeFlowGatePreset:
 
 @dataclass(frozen=True)
 class TypeFlowGateRunRecord:
-    """表示工具层的 TypeFlowGateRunRecord 数据或行为。"""
+    """Represents TypeFlowGateRunRecord data or behavior in the tools layer."""
 
     name: str
     category: str

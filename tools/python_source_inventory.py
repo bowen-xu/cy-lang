@@ -1,4 +1,4 @@
-"""统一发现手写 Python 与生成 Python 源文件。"""
+"""Discover hand-written and generated Python source files uniformly."""
 
 from __future__ import annotations
 
@@ -33,7 +33,7 @@ _GENERATED_KINDS: Final[frozenset[str]] = frozenset({"file", "directory"})
 
 @dataclass(frozen=True, slots=True)
 class GeneratedSource:
-    """描述一个由权威来源维护的生成文件或目录。"""
+    """Describe a generated file or directory maintained by an authoritative source."""
 
     path: str
     kind: Literal["file", "directory"]
@@ -44,13 +44,13 @@ class GeneratedSource:
 
 @dataclass(frozen=True, slots=True)
 class GeneratedSourceManifest:
-    """保存生成源清单及其版本。"""
+    """Store the generated-source manifest and its version."""
 
     schema_version: int
     generated_sources: tuple[GeneratedSource, ...]
 
     def is_generated(self, relative_path: str) -> bool:
-        """判断仓库相对路径是否由清单中的生成器维护。"""
+        """Determine whether a repository-relative path is maintained by a generator in the manifest."""
 
         normalized = relative_path.replace("\\", "/").strip("/")
         for source in self.generated_sources:
@@ -64,7 +64,7 @@ class GeneratedSourceManifest:
 
 
 def default_generated_source_manifest(root: Path) -> GeneratedSourceManifest:
-    """从仓库根目录加载默认生成源清单。"""
+    """Load the default generated-source manifest from the repository root."""
 
     path = root / "tools" / _MANIFEST_NAME
     if not path.is_file():
@@ -73,7 +73,7 @@ def default_generated_source_manifest(root: Path) -> GeneratedSourceManifest:
 
 
 def load_generated_source_manifest(path: Path) -> GeneratedSourceManifest:
-    """解析并校验生成源清单。"""
+    """Parse and validate the generated-source manifest."""
 
     payload = cast(object, json.loads(path.read_text(encoding="utf-8")))
     if not isinstance(payload, dict):
@@ -100,7 +100,7 @@ def iter_python_sources(
     include_generated: bool = False,
     manifest: GeneratedSourceManifest | None = None,
 ) -> tuple[Path, ...]:
-    """返回指定源码根下稳定排序的 Python 文件。"""
+    """Return stably sorted Python files under the specified source root."""
 
     active_manifest = manifest or default_generated_source_manifest(root)
     paths: list[Path] = []
@@ -119,7 +119,7 @@ def iter_python_sources(
 
 
 def module_name_for_path(root: Path, path: Path) -> str:
-    """将仓库内 Python 路径转换为点分模块名。"""
+    """Convert an in-repo Python path into a dotted module name."""
 
     relative = path.relative_to(root).with_suffix("")
     parts = list(relative.parts)

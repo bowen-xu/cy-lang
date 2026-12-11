@@ -1,4 +1,4 @@
-"""提供工具输出 JSON 值的共享类型收窄边界。"""
+"""Provide a shared type-narrowing boundary for tool-emitted JSON values."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ __all__: list[str] = ["int_value", "object_items", "object_map"]
 
 
 def object_map(value: object) -> dict[str, object]:
-    """将 JSON object 收窄为字符串键的映射。"""
+    """Narrow a JSON object to a string-keyed mapping."""
     if not isinstance(value, dict) or not all(
         isinstance(key, str) for key in cast(dict[object, object], value)
     ):
@@ -17,14 +17,14 @@ def object_map(value: object) -> dict[str, object]:
 
 
 def object_items(value: object) -> tuple[object, ...]:
-    """将 JSON array 收窄为只读对象序列。"""
+    """Narrow a JSON array to a read-only sequence of objects."""
     if not isinstance(value, (list, tuple)):
         return ()
     return tuple(cast(list[object] | tuple[object, ...], value))
 
 
 def int_value(value: object, default: int = 0) -> int:
-    """读取 JSON 整数；非法值返回默认值。"""
+    """Read a JSON integer, returning the default on invalid values."""
     if isinstance(value, (int, float, str)):
         try:
             return int(value)

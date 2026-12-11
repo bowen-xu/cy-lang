@@ -133,7 +133,7 @@ def _check_build(example: _Example, timeout: float) -> str | None:
             )
         except subprocess.TimeoutExpired:
             return f"{example.path}: 构建或执行超过 {timeout:g} 秒"
-    # 操作系统进程退出码只保留 main 返回值的低 8 位。
+    # OS process exit codes preserve only the low 8 bits of main's return value.
     expected_exit = example.expected % 256
     if result.returncode != expected_exit:
         return (
@@ -143,13 +143,13 @@ def _check_build(example: _Example, timeout: float) -> str | None:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """验证索引中标记通过的示例，并报告未核对预期值的样例数量。
+    """Verify examples marked as passing in the index and report the number of examples without verified expected values.
 
     Args:
-        argv: 可选命令行参数；为 `None` 时读取当前进程参数。
+        argv: Optional command-line arguments; reads current process arguments when `None`.
 
     Returns:
-        索引完整且所有通过示例返回预期值时为 0，否则为 1。
+        0 if the index is complete and all passing examples return their expected values, otherwise 1.
     """
 
     parser = argparse.ArgumentParser(description="核对示例索引与实际返回值")

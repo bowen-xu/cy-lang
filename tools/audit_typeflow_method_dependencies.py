@@ -1,4 +1,4 @@
-"""输出 TypeFlow engine 方法依赖与递归职责闭包审计。"""
+"""Emit an audit of TypeFlow engine method dependencies and recursive responsibility closures."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ __all__: list[str] = ["main"]
 
 
 class _Arguments(argparse.Namespace):
-    """声明命令行解析结果。"""
+    """Declare command-line parsing results."""
 
     def __init__(self) -> None:
         super().__init__()
@@ -21,7 +21,7 @@ class _Arguments(argparse.Namespace):
 
 
 def main(argv: list[str] | None = None) -> int:
-    """运行 TypeFlow 方法依赖审计。"""
+    """Run the TypeFlow method dependency audit."""
 
     parser = argparse.ArgumentParser(description=__doc__)
     _ = parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])

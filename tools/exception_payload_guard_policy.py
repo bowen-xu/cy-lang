@@ -6,8 +6,8 @@ __all__: list[str] = []
 
 
 REQUIRED_USER_EXCEPTION_PAYLOAD_ESCAPE_GUARD_PATTERNS: dict[str, tuple[str, ...]] = {
-    # 这些证据名称属于稳定的审计输出；源码标记指向当前公开职责 API，
-    # 不再依赖重构前的私有 mixin 方法名或动态字段访问文本。
+    # These evidence names are stable audit outputs; source markers target current public APIs,
+    # and no longer rely on pre-refactor private mixin method names or dynamic field access text.
     "persistent_storage": (
         "def statement_stores_payload_ref(",
         "def persistent_storage_alias_names(",

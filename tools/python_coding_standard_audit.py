@@ -1,4 +1,4 @@
-"""编译器手写 Python 代码的结构化规范审计。"""
+"""Structured style and standard audit for hand-written compiler Python code."""
 
 from __future__ import annotations
 
@@ -41,7 +41,7 @@ _CHINESE_CHARACTER_PATTERN: Final[re.Pattern[str]] = re.compile(r"[\u3400-\u9fff
 
 @dataclass(frozen=True, order=True, slots=True)
 class CodingStandardFinding:
-    """表示一种具有稳定位置语义的 Python 规范问题。"""
+    """Represent a Python standard violation with stable location semantics."""
 
     code: str
     module: str
@@ -49,7 +49,7 @@ class CodingStandardFinding:
     detail: str
 
     def as_json(self, *, count: int) -> dict[str, object]:
-        """返回带出现次数的稳定 JSON 对象。"""
+        """Return a stable JSON object with occurrence counts."""
 
         return {
             "code": self.code,
@@ -62,7 +62,7 @@ class CodingStandardFinding:
 
 @dataclass(frozen=True, slots=True)
 class CodingStandardPolicy:
-    """记录迁移期允许保留的规范问题及其最大出现次数。"""
+    """Record coding-standard issues allowed during migration and their maximum occurrence counts."""
 
     schema_version: int
     allowed: Mapping[CodingStandardFinding, int]
@@ -70,7 +70,7 @@ class CodingStandardPolicy:
 
 @dataclass(frozen=True, slots=True)
 class CodingStandardAuditResult:
-    """汇总当前规范库存和相对 policy 的新增问题。"""
+    """Summarize the current standard-issue inventory and new issues relative to policy."""
 
     module_count: int
     findings: Mapping[CodingStandardFinding, int]
@@ -78,12 +78,12 @@ class CodingStandardAuditResult:
 
     @property
     def passed(self) -> bool:
-        """报告当前代码是否未扩大规范债务。"""
+        """Report whether the current code does not increase coding-standard debt."""
 
         return not self.violations
 
     def as_json(self) -> dict[str, object]:
-        """返回稳定、可机读的完整审计报告。"""
+        """Return a stable, machine-readable full audit report."""
 
         ordered_findings = sorted(self.findings.items())
         return {
@@ -99,17 +99,17 @@ class CodingStandardAuditResult:
 
 
 def coding_standard_policy_from_json(payload: object) -> CodingStandardPolicy:
-    """从已解析 JSON 构造 Python 规范 policy。
+    """Construct a Python coding-standard policy from parsed JSON.
 
     Args:
-        payload: `json.loads()` 返回的 policy 根对象。
+        payload: Root policy object returned by `json.loads()`.
 
     Returns:
-        经过结构校验的规范 policy。
+        Structurally validated coding-standard policy.
 
     Raises:
-        TypeError: policy 根对象或 finding 字段类型错误。
-        ValueError: policy 结构或 schema version 不受支持。
+        TypeError: If the policy root object or a finding field has an invalid type.
+        ValueError: If the policy structure or schema version is unsupported.
     """
 
     if not isinstance(payload, dict):
@@ -137,14 +137,14 @@ def audit_python_coding_standard(
     source_roots: Sequence[str] = _COMPILER_SOURCE_ROOTS,
     manifest: GeneratedSourceManifest | None = None,
 ) -> CodingStandardAuditResult:
-    """扫描编译器手写 Python 模块并核对规范债务基线。
+    """Scan hand-written compiler Python modules and check against the coding-standard debt baseline.
 
     Args:
-        root: 仓库根目录。
-        policy: 迁移期允许保留的问题；为 `None` 时只生成库存。
+        root: Repository root directory.
+        policy: Issues allowed during migration; generates an inventory only when `None`.
 
     Returns:
-        当前问题计数与相对 policy 的违规报告。
+        Report of current issue counts and violations relative to policy.
     """
 
     active_manifest = manifest
@@ -227,7 +227,7 @@ def _tool_directive_width_exemptions(
     source: str,
     source_lines: Sequence[str],
 ) -> frozenset[int]:
-    """返回仅因合规工具指令超过行宽的行号。"""
+    """Return line numbers that exceed the line-length limit solely due to compliance tool directives."""
 
     exemptions: set[int] = set()
     tokens = tokenize.generate_tokens(io.StringIO(source).readline)
@@ -272,7 +272,7 @@ def _policy_violations(
 
 
 class _CodingStandardVisitor(ast.NodeVisitor):
-    """提取可稳定比较的 Python 结构规范问题。"""
+    """Extract stably comparable Python structural standard issues."""
 
     def __init__(self, *, module: str, source: str) -> None:
         self._module: str = module
@@ -282,10 +282,10 @@ class _CodingStandardVisitor(ast.NodeVisitor):
         self._exception_handler_depth: int = 0
         self.findings: Counter[CodingStandardFinding] = Counter()
 
-    # ast.NodeVisitor 依赖固定方法名执行类型分派，不能改成普通 snake_case。
+    # ast.NodeVisitor relies on fixed method names for type dispatch and cannot use plain snake_case.
     @override
     def visit_Module(self, node: ast.Module) -> None:
-        """审计模块级导出、文档和子节点。"""
+        """Audit module-level exports, docstrings, and child nodes."""
         all_assignments = tuple(
             statement for statement in node.body if _is_all_assignment(statement)
         )
@@ -306,7 +306,7 @@ class _CodingStandardVisitor(ast.NodeVisitor):
 
     @override
     def visit_ClassDef(self, node: ast.ClassDef) -> None:
-        """审计类文档并在类作用域内继续遍历。"""
+        """Audit class docstrings and continue traversal within the class scope."""
         self._scope.append(node.name)
         self._scope_kinds.append("class")
         if _is_public_name(node.name) and ast.get_docstring(node, clean=False) is None:
@@ -321,17 +321,17 @@ class _CodingStandardVisitor(ast.NodeVisitor):
 
     @override
     def visit_FunctionDef(self, node: ast.FunctionDef) -> None:
-        """审计同步函数的签名、文档和函数体。"""
+        """Audit the signature, docstring, and body of a synchronous function."""
         self._visit_function(node)
 
     @override
     def visit_AsyncFunctionDef(self, node: ast.AsyncFunctionDef) -> None:
-        """审计异步函数的签名、文档和函数体。"""
+        """Audit the signature, docstring, and body of an asynchronous function."""
         self._visit_function(node)
 
     @override
     def visit_Call(self, node: ast.Call) -> None:
-        """记录动态属性调用并继续检查调用参数。"""
+        """Record dynamic attribute calls and continue checking call arguments."""
         if (
             isinstance(node.func, ast.Name)
             and node.func.id in _DYNAMIC_CALL_NAMES
@@ -343,40 +343,40 @@ class _CodingStandardVisitor(ast.NodeVisitor):
 
     @override
     def visit_Attribute(self, node: ast.Attribute) -> None:
-        """记录对动态对象字典的直接访问。"""
+        """Record direct access to dynamic object dictionaries."""
         if node.attr == "__dict__":
             self._add("dynamic-dunder-dict", "__dict__")
         self.generic_visit(node)
 
     @override
     def visit_Assign(self, node: ast.Assign) -> None:
-        """检查普通赋值是否写入外部对象私有字段。"""
+        """Check whether a plain assignment writes to an external object's private field."""
         for target in node.targets:
             self._check_external_private_attribute_write(target)
         self.generic_visit(node)
 
     @override
     def visit_AnnAssign(self, node: ast.AnnAssign) -> None:
-        """检查带注解赋值是否写入外部对象私有字段。"""
+        """Check whether an annotated assignment writes to an external object's private field."""
         self._check_external_private_attribute_write(node.target)
         self.generic_visit(node)
 
     @override
     def visit_AugAssign(self, node: ast.AugAssign) -> None:
-        """检查增强赋值是否写入外部对象私有字段。"""
+        """Check whether an augmented assignment writes to an external object's private field."""
         self._check_external_private_attribute_write(node.target)
         self.generic_visit(node)
 
     @override
     def visit_Import(self, node: ast.Import) -> None:
-        """记录导入私有模块路径的跨模块依赖。"""
+        """Record cross-module dependencies that import private module paths."""
         for alias in node.names:
             if _module_path_has_private_segment(alias.name):
                 self._add("cross-module-private-module-import", alias.name)
 
     @override
     def visit_ImportFrom(self, node: ast.ImportFrom) -> None:
-        """检查 from-import 的私有模块、星号和 Any 边界。"""
+        """Check private modules, star imports, and Any boundaries in from-imports."""
         imported_module = node.module or "." * node.level
         if node.module is not None and _module_path_has_private_segment(node.module):
             self._add("cross-module-private-module-import", node.module)
@@ -394,7 +394,7 @@ class _CodingStandardVisitor(ast.NodeVisitor):
 
     @override
     def visit_ExceptHandler(self, node: ast.ExceptHandler) -> None:
-        """检查异常捕获类型并遍历受控异常处理体。"""
+        """Check caught exception types and traverse controlled exception handler bodies."""
         if node.type is None:
             self._add("bare-except", "except:")
         elif _exception_type_names(node.type) & _BROAD_EXCEPTION_NAMES:
@@ -407,7 +407,7 @@ class _CodingStandardVisitor(ast.NodeVisitor):
 
     @override
     def visit_Raise(self, node: ast.Raise) -> None:
-        """继续检查 raise 表达式中的动态访问。"""
+        """Continue checking dynamic access within raise expressions."""
         if self._exception_handler_depth and node.exc is not None and node.cause is None:
             self._add("unlinked-exception-raise", "raise-without-from")
         self.generic_visit(node)

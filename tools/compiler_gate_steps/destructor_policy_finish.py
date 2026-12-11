@@ -1,4 +1,4 @@
-"""编译器 gate 的 destructor_policy 汇总阶段实现。"""
+"""Summary stage implementation for the compiler gate's destructor_policy."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ __all__: list[str] = []
 
 
 class _DestructorPolicyFinishState(Protocol):
-    """声明 destructor policy 汇总阶段消费的 checks 与 IR evidence。"""
+    """Declare checks and IR evidence consumed by the destructor policy summary stage."""
 
     checks: dict[str, bool]
     errors: list[str]
@@ -19,13 +19,13 @@ class _DestructorPolicyFinishState(Protocol):
 
 
 def run(state: _DestructorPolicyFinishState) -> object:
-    """汇总 Python 风格 ``__del__`` 门禁结果。
+    """Summarize Python-style ``__del__`` gate results.
 
     Args:
-        state: gate 阶段共享状态。
+        state: Shared state across gate stages.
 
     Returns:
-        门禁摘要字典。
+        Gate summary dictionary.
     """
     return {
         "passed": all(state.checks.values())

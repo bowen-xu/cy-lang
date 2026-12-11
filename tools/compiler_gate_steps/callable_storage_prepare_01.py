@@ -1,4 +1,4 @@
-"""编译器 gate 的一个阶段实现。"""
+"""Stage implementation for a compiler gate."""
 
 from __future__ import annotations
 
@@ -10,13 +10,14 @@ __all__: list[str] = []
 
 
 def run(state: CompilerGateState) -> object:
-    """执行当前 gate 阶段。
+    """Execute the current gate stage.
 
     Args:
-        state: gate 阶段共享状态。
+        state: Shared state for the gate stage.
 
     Returns:
-        更新后的 gate 状态。"""
+        Updated gate state.
+    """
     from tools import codegen_ir_helpers as ll
 
     state.ll = ll
@@ -26,8 +27,8 @@ def run(state: CompilerGateState) -> object:
     from cyc.codegen.callable_storage_meta import bind_tuple_metadata_from_meta
 
     state.bind_tuple_metadata_from_meta = bind_tuple_metadata_from_meta
-    # 该 gate 构造并检查 typed-pointer fixture，不能隐式跟随生产默认 backend。
-    # 显式使用 test/tooling-only codegen，native producer 由专项 gate 单独验证。
+    # This gate builds and checks typed-pointer fixtures; it must not implicitly follow the default production backend.
+    # Explicitly use test/tooling-only codegen; the native producer is verified separately by its dedicated gate.
     from tests.unit.codegen_ir_helpers import LLVMCodeGen
 
     state.LLVMCodeGen = LLVMCodeGen
@@ -189,7 +190,7 @@ def run(state: CompilerGateState) -> object:
     state.vref_abi_source = (COMPILER_GATE_ROOT / "cyc/vref_abi.py").read_text(encoding="utf-8")
 
     def method_source(source: str, name: str) -> str:
-        """提供工具层的 method_source 操作。"""
+        """Provide the tool-layer method_source operation."""
         start = source.find(f"    def {name}(")
         if start < 0:
             return ""
@@ -197,7 +198,7 @@ def run(state: CompilerGateState) -> object:
         return source[start:] if end < 0 else source[start:end]
 
     def implementation_method_source(source: str, name: str) -> str:
-        """从聚合源码中提取最后一个实现，跳过前置 Protocol 声明。"""
+        """Extract the last implementation from aggregated source, skipping leading Protocol declarations."""
         marker = f"    def {name}("
         starts: list[int] = []
         offset = 0

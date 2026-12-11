@@ -1,4 +1,4 @@
-"""编译器 gate 的一个阶段实现。"""
+"""Stage implementation for a compiler gate."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ __all__: list[str] = []
 
 
 class _CallableStoragePrepareState(Protocol):
-    """声明 callable-storage prepare 阶段消费和发布的 state 能力。"""
+    """Declare state capabilities consumed and published by the callable-storage prepare stage."""
 
     method_source: Callable[[str, str], str]
     codegen_calls_source: str
@@ -74,13 +74,14 @@ class _CallableStoragePrepareState(Protocol):
 
 
 def run(state: _CallableStoragePrepareState) -> object:
-    """执行当前 gate 阶段。
+    """Execute the current gate stage.
 
     Args:
-        state: gate 阶段共享状态。
+        state: Shared state across gate stages.
 
     Returns:
-        更新后的 gate 状态。"""
+        Updated gate state.
+    """
     state.callable_cleanup_helpers_require_explicit_clean = (
         callable_cleanup_helpers_require_explicit_clean(
             state.method_source,
@@ -444,8 +445,8 @@ def run(state: _CallableStoragePrepareState) -> object:
             in state.callable_iterator_construction_source
         )
     )
-    # 分片后同一 clean-context 数据流跨 callable_tracking、function lowering 与
-    # exception lowering；按稳定 capability token 审计，避免依赖单个方法的排版。
+    # After sharding, the same clean-context dataflow spans callable_tracking, function lowering, and
+    # exception lowering; audit by stable capability tokens to avoid depending on single-method layout.
     state.array_callable_loop_context_preserves_clean_abi = (
         all(
             token in state.mir_functions_source

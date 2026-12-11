@@ -93,7 +93,7 @@ class _Arguments:
 
 
 def _run_support_ir_checks(args: _Arguments) -> bool:
-    """执行 support IR 热路径、缓存 API 与文件引用门禁。"""
+    """Run gates for support IR hot paths, cache APIs, and file references."""
 
     if (
         args.list_support_ir_hot_path
@@ -175,7 +175,7 @@ def _run_support_ir_checks(args: _Arguments) -> bool:
 
 
 def _run_producer_ir_checks(args: _Arguments) -> bool:
-    """执行 producer IR surface、shim 和 provider migration 门禁。"""
+    """Run gates for producer IR surface, shim, and provider migration."""
 
     if not (
         args.list_producer_ir_surface
@@ -302,7 +302,7 @@ def _run_migration_status_checks(
     args: _Arguments,
     migration_status_builder: Callable[[Path], dict[str, object]],
 ) -> bool:
-    """输出 migration status 并执行 completion gate。"""
+    """Print migration status and run the completion gate."""
 
     if not (
         args.print_migration_status
@@ -336,7 +336,7 @@ def _run_migration_status_checks(
 
 
 def _parse_args(argv: list[str] | None) -> _Arguments:
-    """解析命令行参数并收窄为审计协作者使用的类型。"""
+    """Parse command-line arguments and narrow types for audit collaborators."""
 
     parser = argparse.ArgumentParser(description=__doc__)
     _ = parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
@@ -431,10 +431,11 @@ def main(
         cy_lljit_migration_status_dict
     ),
 ) -> int:
-    """执行命令行入口。
+    """Run the command-line entry point.
 
     Returns:
-        进程退出码。"""
+        Process exit code.
+    """
     args = _parse_args(argv)
 
     hits = scan_cy_lljit_backend_migration(args.root)

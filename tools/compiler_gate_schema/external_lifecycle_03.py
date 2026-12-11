@@ -1,4 +1,4 @@
-"""编译器 gate 输出 schema 校验。"""
+"""Compiler gate output schema validation."""
 
 from __future__ import annotations
 
@@ -8,18 +8,19 @@ __all__: list[str] = []
 
 
 def validate(summary: dict[str, object]) -> str | None:
-    """校验 gate 摘要。
+    """Validate the gate summary.
 
     Args:
-        summary: 待校验的 gate 摘要。
+        summary: Gate summary to validate.
 
     Returns:
-        错误信息；校验通过时返回 None。"""
+        Error message, or None if validation passes.
+    """
 
     def require_true_fields(
         container: dict[str, object], failure_prefix: str, fields: tuple[str, ...]
     ) -> str | None:
-        """提供工具层的 require_true_fields 操作。"""
+        """Provide the tool-layer require_true_fields operation."""
         for field in fields:
             if container.get(field) is not True:
                 return f"{failure_prefix}: {field}"
@@ -28,7 +29,7 @@ def validate(summary: dict[str, object]) -> str | None:
     def require_object_true_fields(
         summary_field: str, failure_prefix: str, fields: tuple[str, ...]
     ) -> str | None:
-        """提供工具层的 require_object_true_fields 操作。"""
+        """Provide the tool-layer require_object_true_fields operation."""
         container_value = summary.get(summary_field)
         if not isinstance(container_value, dict):
             return f"external_lifecycle summary JSON is missing object field: {summary_field}"

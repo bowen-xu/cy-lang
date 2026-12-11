@@ -1,4 +1,4 @@
-"""callable storage ABI gate 的大型组合探针；状态由 gate runner 提供。"""
+"""Large composite probe for the callable storage ABI gate; state is provided by the gate runner."""
 
 from __future__ import annotations
 
@@ -38,58 +38,58 @@ class _TypedValue(Protocol):
 
 
 class _Block(Protocol):
-    """声明组合探针使用的基本块接口。"""
+    """Declare the basic block interface used by the composite probe."""
 
     instructions: list[object]
     is_terminated: bool
 
 
 class _Builder(Protocol):
-    """声明组合探针使用的 builder 接口。"""
+    """Declare the builder interface used by the composite probe."""
 
     block: _Block
 
     def ret_void(self) -> object:
-        """发出 void 返回。"""
+        """Emit a void return."""
 
         ...
 
 
 class _Function(Protocol):
-    """声明组合探针使用的 LLVM 函数接口。"""
+    """Declare the LLVM function interface used by the composite probe."""
 
     def append_basic_block(self, name: str) -> _Block:
-        """创建基本块。"""
+        """Create a basic block."""
 
         ...
 
 
 class _Ll(Protocol):
-    """声明组合探针使用的最小 LLVM provider 接口。"""
+    """Declare the minimal LLVM provider interface used by composition probes."""
 
     def create_function_type(self, return_type: object, arg_types: list[object]) -> object:
-        """构造函数类型。"""
+        """Construct a function type."""
 
         ...
 
     def create_function(self, module: object, function_type: object, name: str) -> _Function:
-        """创建 LLVM 函数。"""
+        """Create an LLVM function."""
 
         ...
 
     def create_ir_builder_at(self, block: _Block) -> _Builder:
-        """在基本块处创建 builder。"""
+        """Create a builder at a basic block."""
 
         ...
 
     def create_constant(self, value_type: object, value: object) -> object:
-        """创建 LLVM 常量。"""
+        """Create an LLVM constant."""
 
         ...
 
 
 class _Lowerer(Protocol):
-    """声明 callable storage 探针需要的 MIR lowering 接口。"""
+    """Declare the MIR lowering interface required by callable storage probes."""
 
     def set_probe_function_state(
         self,
@@ -97,66 +97,66 @@ class _Lowerer(Protocol):
         block: MirBasicBlock | None,
         locals: dict[str, MirVar] | None = None,
     ) -> None:
-        """安装探针函数上下文。"""
+        """Install the probe function context."""
 
         ...
 
     def _literal_callable_storage_abi(
         self, expression: object, resolved_type: HirType
     ) -> CallableStorageAbi | None:
-        """查询字面量 callable storage ABI。"""
+        """Query the literal callable storage ABI."""
 
         ...
 
     def _apply_projected_callable_storage_metadata(
         self, variable: MirVar, variable_type: HirType, metadata: dict[str, object]
     ) -> None:
-        """应用投影后的 callable storage metadata。"""
+        """Apply projected callable storage metadata."""
 
         ...
 
     def _project_list_element_callable_metadata(self, variable: MirVar) -> dict[str, object]:
-        """投影 list 元素 metadata。"""
+        """Project list element metadata."""
 
         ...
 
     def _project_dict_value_callable_metadata(self, variable: MirVar) -> dict[str, object]:
-        """投影 dict value metadata。"""
+        """Project dict value metadata."""
 
         ...
 
     def _project_tuple_element_callable_metadata(
         self, variable: MirVar, index: int
     ) -> dict[str, object]:
-        """投影 tuple 元素 metadata。"""
+        """Project tuple element metadata."""
 
         ...
 
     def _apply_array_element_callable_storage_metadata(
         self, variable: MirVar, variable_type: HirType, array_variable: MirVar
     ) -> None:
-        """应用 array 元素 metadata。"""
+        """Apply array element metadata."""
 
         ...
 
     def _emit_iterator_free(self, name: str, iterator_type: HirType) -> None:
-        """发出 iterator cleanup 指令。"""
+        """Emit iterator cleanup instructions."""
 
         ...
 
 
 class _CodeGen:
-    """声明组合探针使用的窄 codegen 能力。"""
+    """Declare the narrow codegen capabilities used by composition probes."""
 
     _builder: _Builder = cast(_Builder, cast(object, None))
 
     def __init__(self, name: str) -> None:
-        """构造 gate 使用的 codegen 实例。"""
+        """Construct the codegen instance used by the gate."""
 
         raise NotImplementedError
 
     def _bind_mir_var(self, var: MirVar, value: object) -> object:
-        """绑定 MIR 变量。"""
+        """Bind a MIR variable."""
 
         del var, value
         raise NotImplementedError
@@ -166,13 +166,13 @@ class _CodeGen:
         hir_type: object,
         **kwargs: object,
     ) -> object:
-        """解析 variant LLVM 类型。"""
+        """Resolve the variant LLVM type."""
 
         del hir_type, kwargs
         raise NotImplementedError
 
     def _llvm_variant_member_value_type(self, value_type: object, **kwargs: object) -> object:
-        """解析 variant 成员 LLVM 类型。"""
+        """Resolve the variant member LLVM type."""
 
         del value_type, kwargs
         raise NotImplementedError
@@ -180,7 +180,7 @@ class _CodeGen:
     def _llvm_type_for_callable_storage_abi(
         self, hir_type: object, callable_storage_abi: object
     ) -> object:
-        """解析 callable storage ABI 对应的 LLVM 类型。"""
+        """Resolve the LLVM type corresponding to the callable storage ABI."""
 
         del hir_type, callable_storage_abi
         raise NotImplementedError
@@ -188,7 +188,7 @@ class _CodeGen:
     def _emit_variant_copy_value(
         self, variant_value: object, variant_type: object, **kwargs: object
     ) -> object:
-        """发出 variant copy。"""
+        """Emit a variant copy."""
 
         del variant_value, variant_type, kwargs
         raise NotImplementedError
@@ -196,7 +196,7 @@ class _CodeGen:
     def _emit_variant_destroy_for_ptr(
         self, variant_ptr: object, variant_type: object, **kwargs: object
     ) -> object:
-        """发出 variant destroy。"""
+        """Emit a variant destroy."""
 
         del variant_ptr, variant_type, kwargs
         raise NotImplementedError
@@ -204,7 +204,7 @@ class _CodeGen:
     def _emit_tuple_copy_value(
         self, tuple_value: object, tuple_type: object, **kwargs: object
     ) -> object:
-        """发出 tuple copy。"""
+        """Emit a tuple copy."""
 
         del tuple_value, tuple_type, kwargs
         raise NotImplementedError
@@ -216,20 +216,20 @@ class _CodeGen:
         source_var: object | None = None,
         **kwargs: object,
     ) -> object:
-        """保留 array value boundary。"""
+        """Preserve the array value boundary."""
 
         del value, array_type, source_var, kwargs
         raise NotImplementedError
 
     def _cleanup_fn_for_type(self, hir_type: object, **kwargs: object) -> object:
-        """选择给定类型的递归清理函数。"""
+        """Select the recursive cleanup function for a given type."""
         del hir_type, kwargs
         raise NotImplementedError
 
     def _emit_owned_value_cleanup_from_ptr(
         self, typed_ptr: object, member_type: object, **kwargs: object
     ) -> None:
-        """清理 owned value。"""
+        """Clean up an owned value."""
 
         del typed_ptr, member_type, kwargs
         raise NotImplementedError
@@ -237,7 +237,7 @@ class _CodeGen:
     def _emit_container_free_value(
         self, ptr: object, kind: str, container_type: object, **kwargs: object
     ) -> None:
-        """清理容器值。"""
+        """Clean up a container value."""
 
         del ptr, kind, container_type, kwargs
         raise NotImplementedError
@@ -245,7 +245,7 @@ class _CodeGen:
     def _emit_list_copy_value(
         self, list_ptr: object, list_type: object, name: str, **kwargs: object
     ) -> object:
-        """记录 list copy。"""
+        """Record a list copy."""
 
         del list_ptr, list_type, name, kwargs
         raise NotImplementedError
@@ -253,7 +253,7 @@ class _CodeGen:
     def _emit_dict_copy_value(
         self, dict_ptr: object, dict_type: object, name: str, **kwargs: object
     ) -> object:
-        """记录 dict copy。"""
+        """Record a dict copy."""
 
         del dict_ptr, dict_type, name, kwargs
         raise NotImplementedError
@@ -261,38 +261,38 @@ class _CodeGen:
     def _emit_set_copy_value(
         self, set_ptr: object, set_type: object, name: str, **kwargs: object
     ) -> object:
-        """记录 set copy。"""
+        """Record a set copy."""
 
         del set_ptr, set_type, name, kwargs
         raise NotImplementedError
 
     def _vref_method_index(self, method: object, target_type: object | None = None) -> int:
-        """查询 vref 方法索引。"""
+        """Query the vref method index."""
 
         del method, target_type
         raise NotImplementedError
 
     def _llvm_list_elem_type(self, hir_type: object, **kwargs: object) -> object:
-        """解析 list 元素 LLVM 类型。"""
+        """Resolve the list element LLVM type."""
 
         del hir_type, kwargs
         raise NotImplementedError
 
     def _llvm_dict_value_type(self, hir_type: object, **kwargs: object) -> object:
-        """解析 dict value LLVM 类型。"""
+        """Resolve the dict value LLVM type."""
 
         del hir_type, kwargs
         raise NotImplementedError
 
     def _llvm_set_elem_type(self, hir_type: object, **kwargs: object) -> object:
-        """解析 set 元素 LLVM 类型。"""
+        """Resolve the set element LLVM type."""
 
         del hir_type, kwargs
         raise NotImplementedError
 
 
 class _CallableStorageVerifyState(Protocol):
-    """当前组合 gate 阶段实际消费的显式状态契约。"""
+    """Explicit state contract actually consumed by the current composition gate phase."""
 
     ll: _Ll
     MirLowerer: type[_Lowerer]
@@ -403,7 +403,7 @@ def _describe_storage_abi(value: object) -> str | None:
 
 
 def run(state: _CallableStorageVerifyState) -> object:
-    """运行 callable storage ABI 组合探针并将证据写回 gate state。"""
+    """Run the callable storage ABI composition probe and write evidence back to gate state."""
     representative_shapes: dict[str, str] = {}
     state.representative_shapes = representative_shapes
     state.abis = {
@@ -471,11 +471,11 @@ def run(state: _CallableStorageVerifyState) -> object:
         state.cref_target.resolved_type = state.callable_int
         state.cref_expr = state.HirCrefExpr(target=state.cref_target)
         state.cref_expr.resolved_type = state.HirCrefType(inner=state.callable_int)
-        # gate 跨对象契约
+        # Cross-object gate contract
         state.ref_abi = state.lowerer._literal_callable_storage_abi(  # pyright: ignore[reportPrivateUsage]
             state.ref_expr, state.ref_expr.resolved_type
         )
-        # gate 跨对象契约
+        # Cross-object gate contract
         state.cref_abi = state.lowerer._literal_callable_storage_abi(  # pyright: ignore[reportPrivateUsage]
             state.cref_expr, state.cref_expr.resolved_type
         )
@@ -490,11 +490,11 @@ def run(state: _CallableStorageVerifyState) -> object:
             state.list_ref_dict_dict_type
         )
         state.list_elem = state.MirVar(name="%list_elem", type=state.ref_dict_dict_type)
-        # gate 跨对象契约
+        # Cross-object gate contract
         state.lowerer._apply_projected_callable_storage_metadata(  # pyright: ignore[reportPrivateUsage]
             state.list_elem,
             state.ref_dict_dict_type,
-            # gate 跨对象契约
+            # Gate cross-object contract
             state.lowerer._project_list_element_callable_metadata(  # pyright: ignore[reportPrivateUsage]
                 state.list_slot
             ),
@@ -504,11 +504,11 @@ def run(state: _CallableStorageVerifyState) -> object:
             state.dict_cref_dict_dict_type
         )
         state.dict_value = state.MirVar(name="%dict_value", type=state.cref_dict_dict_type)
-        # gate 跨对象契约
+        # Gate cross-object contract
         state.lowerer._apply_projected_callable_storage_metadata(  # pyright: ignore[reportPrivateUsage]
             state.dict_value,
             state.cref_dict_dict_type,
-            # gate 跨对象契约
+            # Gate cross-object contract
             state.lowerer._project_dict_value_callable_metadata(  # pyright: ignore[reportPrivateUsage]
                 state.dict_slot
             ),
@@ -518,11 +518,11 @@ def run(state: _CallableStorageVerifyState) -> object:
             state.tuple_ref_dict_dict_type
         )
         state.tuple_elem = state.MirVar(name="%tuple_elem", type=state.ref_dict_dict_type)
-        # gate 跨对象契约
+        # Gate cross-object contract
         state.lowerer._apply_projected_callable_storage_metadata(  # pyright: ignore[reportPrivateUsage]
             state.tuple_elem,
             state.ref_dict_dict_type,
-            # gate 跨对象契约
+            # Gate cross-object contract
             state.lowerer._project_tuple_element_callable_metadata(  # pyright: ignore[reportPrivateUsage]
                 state.tuple_slot, 0
             ),
@@ -532,7 +532,7 @@ def run(state: _CallableStorageVerifyState) -> object:
             state.array_ref_dict_dict_type
         )
         state.array_elem = state.MirVar(name="%array_elem", type=state.ref_dict_dict_type)
-        # gate 跨对象契约
+        # Gate cross-object contract
         state.lowerer._apply_array_element_callable_storage_metadata(  # pyright: ignore[reportPrivateUsage]
             state.array_elem, state.ref_dict_dict_type, state.array_slot
         )
@@ -593,7 +593,7 @@ def run(state: _CallableStorageVerifyState) -> object:
             state.cleanup_block,
         )
         state.list_iterator_type = state.HirUnresolvedType(name="list.iterator")
-        # gate 跨对象契约
+        # Gate cross-object contract
         state.list_iterator_type.inner = state.callable_int  # pyright: ignore[reportAttributeAccessIssue]
         state.iterator_slot = state.MirVar(name="%it_addr", type=state.list_iterator_type)
         state.iterator_slot.callable_storage_abi = state.clean_callable_storage_abi_for_type(
@@ -604,7 +604,7 @@ def run(state: _CallableStorageVerifyState) -> object:
             state.cleanup_block,
             {"it": state.iterator_slot},
         )
-        # gate 跨对象契约
+        # Gate cross-object contract
         state.lowerer._emit_iterator_free(  # pyright: ignore[reportPrivateUsage]
             "it", state.list_iterator_type
         )
@@ -664,7 +664,7 @@ def run(state: _CallableStorageVerifyState) -> object:
     state.seen_type_object_constructor_result_bindings = []
 
     def describe_member_abis(member_abis: object) -> tuple[str | None, ...] | None:
-        """将成员 storage ABI 转换为稳定的描述元组。"""
+        """Convert member storage ABI to a stable descriptor tuple."""
         if member_abis is None:
             return None
         return tuple(_describe_storage_abi(abi) for abi in cast(Iterable[object], member_abis))
@@ -672,7 +672,7 @@ def run(state: _CallableStorageVerifyState) -> object:
     state.describe_member_abis = describe_member_abis
 
     class RecordingCodeGen(state.LLVMCodeGen):
-        """记录 codegen 传递的 callable storage ABI 元数据。"""
+        """Record callable storage ABI metadata passed by codegen."""
 
         @override
         def _bind_mir_var(self, var: MirVar, value: object) -> object:
@@ -810,15 +810,15 @@ def run(state: _CallableStorageVerifyState) -> object:
     state.layout_codegen = state.RecordingCodeGen("callable_storage_abi_gate_layout")
     state.container_array_value_type_seen_offset = len(seen_array_layout_abis)
     if state.abis["array_tuple"] is not None:
-        # gate 跨对象契约
+        # Gate cross-object contract
         state.layout_codegen._llvm_list_elem_type(  # pyright: ignore[reportPrivateUsage, reportUnusedCallResult]
             state.array_tuple_type, callable_storage_abi=state.abis["array_tuple"]
         )
-        # gate 跨对象契约
+        # Gate cross-object contract
         state.layout_codegen._llvm_dict_value_type(  # pyright: ignore[reportPrivateUsage, reportUnusedCallResult]
             state.array_tuple_type, callable_storage_abi=state.abis["array_tuple"]
         )
-        # gate 跨对象契约
+        # Gate cross-object contract
         state.layout_codegen._llvm_set_elem_type(  # pyright: ignore[reportPrivateUsage, reportUnusedCallResult]
             state.array_tuple_type, callable_storage_abi=state.abis["array_tuple"]
         )

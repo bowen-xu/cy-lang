@@ -40,7 +40,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 @dataclass(slots=True)
 class _ReportExecution:
-    """保存逐路径 TypeFlow report 执行结果与 fail gate 状态。"""
+    """Store per-path TypeFlow report execution results and fail gate status."""
 
     json_reports: list[dict[str, object]]
     summary_report: dict[str, object] | None
@@ -58,7 +58,7 @@ def _execute_reports(
     paths: Sequence[str],
     allowed_load_failure_paths: set[str],
 ) -> _ReportExecution:
-    """分析选定路径并聚合 report 与退出门禁状态。"""
+    """Analyze selected paths and aggregate the report and exit gate status."""
 
     json_reports: list[dict[str, object]] = []
     summary_report = new_summary_report() if args.summary_only else None
@@ -144,10 +144,11 @@ def _execute_reports(
 
 
 def main(argv: list[str] | None = None) -> int:
-    """执行命令行入口。
+    """Run the CLI entry point.
 
     Returns:
-        进程退出码。"""
+        Process exit code.
+    """
     parser = build_parser(__doc__ or "")
     args = parse_args(argv, description=__doc__ or "", parser=parser)
 

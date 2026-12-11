@@ -25,10 +25,10 @@ __all__: list[str] = []
 
 
 class _LLJITRuntime(Protocol):
-    """声明 primitive gate 需要的 LLJIT runtime capability。"""
+    """Declare the LLJIT runtime capability required by the primitive gate."""
 
     def cy_support_runtime_symbols(self) -> dict[str, int]:
-        """返回 native support runtime 导出的符号表。"""
+        """Return the symbol table exported by the native support runtime."""
         ...
 
 
@@ -43,7 +43,7 @@ def _run_primitive_probe(
 
     try:
         return probe()
-    except compiler_gate_probe_errors() as exc:  # pragma: no cover - 环境探针失败
+    except compiler_gate_probe_errors() as exc:  # pragma: no cover - environment probe failed
         failure = f"{failure_prefix}: {type(exc).__name__}: {exc}"
         result = dict(fallback)
         result_errors = [*object_items(result.get("errors")), failure]
@@ -55,12 +55,12 @@ def _run_primitive_probe(
 def native_runtime_inline_primitive_exports(
     runtime_symbols: dict[str, int], symbols: frozenset[str]
 ) -> list[str]:
-    """提供工具层的 native_runtime_inline_primitive_exports 操作。"""
+    """Provide the tooling-layer native_runtime_inline_primitive_exports operation."""
     return sorted(set(runtime_symbols) & set(symbols))
 
 
 def generated_primitive_registry_summary(*, root: Path) -> dict[str, object]:
-    """提供工具层的 generated_primitive_registry_summary 操作。"""
+    """Provide the generated_primitive_registry_summary operation at the tool layer."""
     generator_path = root / "generate_basictype_ops.py"
     checked_in_path = root / "cyc" / "grounding" / "primitive_types.py"
     with tempfile.TemporaryDirectory(prefix="cy-primitive-registry-") as tmp:
@@ -85,7 +85,7 @@ def generated_primitive_registry_summary(*, root: Path) -> dict[str, object]:
 
 
 def primitive_support_guard_summary() -> dict[str, object]:
-    """提供工具层的 primitive_support_guard_summary 操作。"""
+    """Provide the primitive_support_guard_summary operation at the tool layer."""
     from cyc.grounding.grounding_space import support_sources
     from cyc.lljit_loader import load_lljit
     from cyc.support_runtime_policy import (
@@ -109,12 +109,12 @@ def primitive_support_guard_summary() -> dict[str, object]:
         runtime = cast(_LLJITRuntime, cast(object, load_lljit()))
         runtime_symbols = runtime.cy_support_runtime_symbols()
         native_runtime_exports = native_runtime_inline_primitive_exports(runtime_symbols, symbols)
-    except compiler_gate_probe_errors() as exc:  # pragma: no cover - 环境探针失败
+    except compiler_gate_probe_errors() as exc:  # pragma: no cover - environment probe failure
         errors.append(f"native runtime symbol export check failed: {type(exc).__name__}: {exc}")
     registry_sync: dict[str, object]
     try:
         registry_sync = generated_primitive_registry_summary(root=ROOT)
-    except compiler_gate_probe_errors() as exc:  # pragma: no cover - 环境探针失败
+    except compiler_gate_probe_errors() as exc:  # pragma: no cover - environment probe failure
         registry_sync = {
             "in_sync": False,
             "generator_path": str(ROOT / "generate_basictype_ops.py"),
@@ -206,7 +206,7 @@ def primitive_support_guard_summary() -> dict[str, object]:
 
 
 def primitive_grounding_lookup_index_summary(*, root: Path = ROOT) -> dict[str, object]:
-    """提供工具层的 primitive_grounding_lookup_index_summary 操作。"""
+    """Provide the primitive_grounding_lookup_index_summary operation at the tool layer."""
     source = (root / "cyc" / "grounding" / "grounding_space.py").read_text(encoding="utf-8")
     source_without_comments = re.sub(r"(?m)#.*$", "", source)
     normalized_source = re.sub(r"\s+", " ", source_without_comments)
@@ -267,7 +267,7 @@ def primitive_grounding_lookup_index_summary(*, root: Path = ROOT) -> dict[str, 
 
 
 def primitive_numeric_opcode_fallback_guard_summary(*, root: Path = ROOT) -> dict[str, object]:
-    """提供工具层的 primitive_numeric_opcode_fallback_guard_summary 操作。"""
+    """Provide the primitive_numeric_opcode_fallback_guard_summary operation at the tool layer."""
     expressions_source = read_gate_source(root, "cyc/mir/expressions.py")
     expr_utils_source = read_gate_source(root, "cyc/mir/expr_utils.py")
     expression_contract_source = (root / "cyc/mir/expression_contract.py").read_text(

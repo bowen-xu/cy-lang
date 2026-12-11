@@ -1,4 +1,4 @@
-"""编译器 gate 的一个阶段实现。"""
+"""Stage implementation for a compiler gate."""
 
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ __all__: list[str] = []
 
 
 def _list_handlers_use_projected_types(source: str, dispatcher: str) -> bool:
-    """检查实际分派的 list handler 使用统一的元素布局投影。"""
+    """Check that actually dispatched list handlers use unified element layout projection."""
     try:
         tree = ast.parse(source)
     except SyntaxError:
@@ -52,7 +52,7 @@ def _list_handlers_use_projected_types(source: str, dispatcher: str) -> bool:
 
 
 class _CallableStoragePrepareState(Protocol):
-    """声明 callable-storage prepare-05 阶段的 state 能力。"""
+    """Declare state capabilities for the callable-storage prepare-05 stage."""
 
     method_source: Callable[[str, str], str]
     implementation_method_source: Callable[[str, str], str]
@@ -141,13 +141,14 @@ class _CallableStoragePrepareState(Protocol):
 
 
 def run(state: _CallableStoragePrepareState) -> object:
-    """执行当前 gate 阶段。
+    """Execute the current gate stage.
 
     Args:
-        state: gate 阶段共享状态。
+        state: Shared state across gate stages.
 
     Returns:
-        更新后的 gate 状态。"""
+        Updated gate state.
+    """
     codegen_callable_storage_projection_text = (
         COMPILER_GATE_ROOT / "cyc/codegen/callable_storage_projection.py"
     ).read_text(encoding="utf-8")

@@ -1,4 +1,4 @@
-"""编译器 gate 的一个阶段实现。"""
+"""Stage implementation for a compiler gate."""
 
 from __future__ import annotations
 
@@ -25,13 +25,13 @@ __all__: list[str] = []
 
 
 class _WriteCase(Protocol):
-    """描述 external lifecycle fixture 写入能力。"""
+    """Describe the external lifecycle fixture writing capability."""
 
     def __call__(self, case_dir: Path, source: str, *, dependency: str = "") -> Path: ...
 
 
 class _RunExecutable(Protocol):
-    """描述 external lifecycle 可执行文件探针能力。"""
+    """Describe the external lifecycle executable probing capability."""
 
     def __call__(
         self,
@@ -44,7 +44,7 @@ class _RunExecutable(Protocol):
 
 
 class _CompileFile(Protocol):
-    """描述 external lifecycle 的窄编译入口。"""
+    """Describe the narrow compilation entry point for external lifecycle."""
 
     def __call__(
         self,
@@ -58,19 +58,19 @@ class _CompileFile(Protocol):
 
 
 class _IrChecks(Protocol):
-    """描述两段 IR 检查回调。"""
+    """Describe the two-stage IR inspection callback."""
 
     def __call__(self, ir: str, scope_ir: str, target: dict[str, bool]) -> None: ...
 
 
 class _ParameterIrChecks(Protocol):
-    """描述带 consume/main 函数的 IR 检查回调。"""
+    """Describe the IR inspection callback with consume/main functions."""
 
     def __call__(self, ir: str, consume_ir: str, main_ir: str, target: dict[str, bool]) -> None: ...
 
 
 class _CompileExternalized(Protocol):
-    """描述 externalized 模块编译回调。"""
+    """Describe the externalized module compilation callback."""
 
     def __call__(
         self, case_dir: Path, source: str, function_name: str = "scope"
@@ -78,7 +78,7 @@ class _CompileExternalized(Protocol):
 
 
 class _ExternalLifecyclePrepareState(Protocol):
-    """声明 external lifecycle prepare-07 阶段使用的窄 state 能力。"""
+    """Declare the narrow state capabilities used by the external lifecycle prepare-07 stage."""
 
     root: Path
     checks: dict[str, bool]
@@ -110,13 +110,14 @@ class _ExternalLifecyclePrepareState(Protocol):
 
 
 def run(state: _ExternalLifecyclePrepareState) -> object:
-    """执行当前 gate 阶段。
+    """Execute the current gate stage.
 
     Args:
-        state: gate 阶段共享状态。
+        state: Shared state across gate stages.
 
     Returns:
-        更新后的 gate 状态。"""
+        Updated gate state.
+    """
     initial_checks = initial_external_lifecycle_prepare_07_checks()
     state.dependency_module_global_variant_list_rollback_ir_checks = (
         initial_checks.dependency_module_global_variant_list_rollback
@@ -160,7 +161,7 @@ def run(state: _ExternalLifecyclePrepareState) -> object:
     def write_case(
         case_dir: Path, source: str, *, dependency: str = state.dependency_source
     ) -> Path:
-        """提供工具层的 write_case 操作。"""
+        """Provide tool-layer write_case operations."""
         case_dir.mkdir(parents=True, exist_ok=True)
         _ = (case_dir / "dep.cy").write_text(dependency, encoding="utf-8")
         path = case_dir / "case.cy"
@@ -176,7 +177,7 @@ def run(state: _ExternalLifecyclePrepareState) -> object:
         dependency: str = state.dependency_source,
         allow_stderr: bool = False,
     ) -> int | None:
-        """提供工具层的 run_executable 操作。"""
+        """Provide the tooling-layer run_executable operation."""
         path = state.write_case(case_dir, source, dependency=dependency)
         output = case_dir / "case"
         build_result = subprocess.run(
@@ -211,7 +212,7 @@ def run(state: _ExternalLifecyclePrepareState) -> object:
     def compile_externalized(
         case_dir: Path, source: str, function_name: str = "scope"
     ) -> tuple[str, str]:
-        """提供工具层的 compile_externalized 操作。"""
+        """Provide the tooling-layer compile_externalized operation."""
         path = state.write_case(case_dir, source)
         ir = state.compile_file(
             str(path),
@@ -225,7 +226,7 @@ def run(state: _ExternalLifecyclePrepareState) -> object:
     state.compile_externalized = compile_externalized
 
     def fill_common_ir_checks(ir: str, scope_ir: str, target: dict[str, bool]) -> None:
-        """提供工具层的 fill_common_ir_checks 操作。"""
+        """Provide the tooling-layer fill_common_ir_checks operation."""
         target["has_scope_function"] = bool(scope_ir)
         target["has_external_make_declaration"] = 'declare i8* @"dep__make_nested"' in ir
         target["has_external_destructor_declaration"] = 'declare void @"dep__Box____del__"' in ir
@@ -243,7 +244,7 @@ def run(state: _ExternalLifecyclePrepareState) -> object:
     state.fill_common_ir_checks = fill_common_ir_checks
 
     def fill_dict_list_ir_checks(ir: str, scope_ir: str, target: dict[str, bool]) -> None:
-        """提供工具层的 fill_dict_list_ir_checks 操作。"""
+        """Provide the tooling-layer fill_dict_list_ir_checks operation."""
         target["has_scope_function"] = bool(scope_ir)
         target["has_external_dict_list_make_declaration"] = (
             'declare i8* @"dep__make_dict_list"' in ir
@@ -266,7 +267,7 @@ def run(state: _ExternalLifecyclePrepareState) -> object:
     def fill_dict_list_parameter_ir_checks(
         ir: str, consume_ir: str, main_ir: str, target: dict[str, bool]
     ) -> None:
-        """提供工具层的 fill_dict_list_parameter_ir_checks 操作。"""
+        """Provide the tooling-layer fill_dict_list_parameter_ir_checks operation."""
         target["has_consume_function"] = bool(consume_ir)
         target["has_external_dict_list_make_declaration"] = (
             'declare i8* @"dep__make_dict_list"' in ir
@@ -290,7 +291,7 @@ def run(state: _ExternalLifecyclePrepareState) -> object:
     def fill_list_tuple_parameter_ir_checks(
         ir: str, consume_ir: str, main_ir: str, target: dict[str, bool]
     ) -> None:
-        """提供工具层的 fill_list_tuple_parameter_ir_checks 操作。"""
+        """Provide the tooling-layer fill_list_tuple_parameter_ir_checks operation."""
         target["has_consume_function"] = bool(consume_ir)
         target["has_external_list_tuple_make_declaration"] = (
             'declare i8* @"dep__make_list_tuple"' in ir
@@ -313,7 +314,7 @@ def run(state: _ExternalLifecyclePrepareState) -> object:
     state.fill_list_tuple_parameter_ir_checks = fill_list_tuple_parameter_ir_checks
 
     def fill_list_tuple_ir_checks(ir: str, scope_ir: str, target: dict[str, bool]) -> None:
-        """提供工具层的 fill_list_tuple_ir_checks 操作。"""
+        """Provide the tooling-layer fill_list_tuple_ir_checks operation."""
         target["has_scope_function"] = bool(scope_ir)
         target["has_external_list_tuple_make_declaration"] = (
             'declare i8* @"dep__make_list_tuple"' in ir
@@ -335,7 +336,7 @@ def run(state: _ExternalLifecyclePrepareState) -> object:
     state.fill_list_tuple_ir_checks = fill_list_tuple_ir_checks
 
     def fill_dict_variant_list_ir_checks(ir: str, scope_ir: str, target: dict[str, bool]) -> None:
-        """提供工具层的 fill_dict_variant_list_ir_checks 操作。"""
+        """Provide the tooling-layer fill_dict_variant_list_ir_checks operation."""
         target["has_scope_function"] = bool(scope_ir)
         target["has_external_dict_variant_list_make_declaration"] = (
             'declare i8* @"dep__make_dict_variant_list"' in ir
@@ -358,7 +359,7 @@ def run(state: _ExternalLifecyclePrepareState) -> object:
     def fill_dict_variant_list_parameter_ir_checks(
         ir: str, consume_ir: str, main_ir: str, target: dict[str, bool]
     ) -> None:
-        """提供工具层的 fill_dict_variant_list_parameter_ir_checks 操作。"""
+        """Provide the tooling-layer fill_dict_variant_list_parameter_ir_checks operation."""
         target["has_consume_function"] = bool(consume_ir)
         target["has_external_dict_variant_list_make_declaration"] = (
             'declare i8* @"dep__make_dict_variant_list"' in ir
@@ -380,7 +381,7 @@ def run(state: _ExternalLifecyclePrepareState) -> object:
     state.fill_dict_variant_list_parameter_ir_checks = fill_dict_variant_list_parameter_ir_checks
 
     def fill_tuple_set_ir_checks(ir: str, scope_ir: str, target: dict[str, bool]) -> None:
-        """提供工具层的 fill_tuple_set_ir_checks 操作。"""
+        """Provide the tooling-layer fill_tuple_set_ir_checks operation."""
         target["has_scope_function"] = bool(scope_ir)
         target["has_external_tuple_set_make_declaration"] = (
             'declare {i8*} @"dep__make_tuple_set"' in ir
@@ -398,7 +399,7 @@ def run(state: _ExternalLifecyclePrepareState) -> object:
     def fill_tuple_set_parameter_ir_checks(
         ir: str, consume_ir: str, main_ir: str, target: dict[str, bool]
     ) -> None:
-        """提供工具层的 fill_tuple_set_parameter_ir_checks 操作。"""
+        """Provide the tooling-layer fill_tuple_set_parameter_ir_checks operation."""
         target["has_consume_function"] = bool(consume_ir)
         target["has_external_tuple_set_make_declaration"] = (
             'declare {i8*} @"dep__make_tuple_set"' in ir

@@ -31,12 +31,12 @@ __all__: list[str] = [
 
 
 def rel_path(path: Path, root: Path) -> str:
-    """返回相对审计根目录的 POSIX 路径。"""
+    """Return the POSIX path relative to the audit root."""
     return path.relative_to(root).as_posix()
 
 
 def scope_for_path(path: str) -> str:
-    """根据路径返回 LLJIT 审计职责范围。"""
+    """Return the LLJIT audit ownership scope for a path."""
     if path == "cyc/legacy_llvm_backend.py":
         return "legacy_backend"
     if path in {"cyc/support.py", "cyc/optimization.py"}:
@@ -53,7 +53,7 @@ def scope_for_path(path: str) -> str:
 
 
 def iter_python_files(root: Path) -> Iterable[Path]:
-    """遍历审计范围内的 Python 源文件。"""
+    """Iterate over Python source files within the audit scope."""
     for root_name in SCAN_ROOTS:
         scan_root = root / root_name
         if not scan_root.exists():
@@ -65,7 +65,7 @@ def iter_python_files(root: Path) -> Iterable[Path]:
 
 
 def source_line(source_lines: list[str], node: ast.AST) -> str:
-    """返回 AST 节点对应的清理后源码行。"""
+    """Return the cleaned source line corresponding to an AST node."""
     line = _node_line(node)
     if line <= 0 or line > len(source_lines):
         return ""
@@ -73,7 +73,7 @@ def source_line(source_lines: list[str], node: ast.AST) -> str:
 
 
 def parent_map(tree: ast.AST) -> dict[ast.AST, ast.AST]:
-    """构建 AST 节点到父节点的映射。"""
+    """Build a mapping from AST nodes to their parent nodes."""
     parents: dict[ast.AST, ast.AST] = {}
     for parent in ast.walk(tree):
         for child in ast.iter_child_nodes(parent):
@@ -82,7 +82,7 @@ def parent_map(tree: ast.AST) -> dict[ast.AST, ast.AST]:
 
 
 def enclosing_function_name(node: ast.AST, parents: dict[ast.AST, ast.AST]) -> str:
-    """返回 AST 节点所属的函数名。"""
+    """Return the enclosing function name for an AST node."""
     current = node
     while current in parents:
         current = parents[current]
@@ -92,7 +92,7 @@ def enclosing_function_name(node: ast.AST, parents: dict[ast.AST, ast.AST]) -> s
 
 
 def ast_call_name(node: ast.AST) -> str:
-    """将调用表达式转换为稳定的限定名称。"""
+    """Convert a call expression into a stable qualified name."""
     if isinstance(node, ast.Name):
         return node.id
     if isinstance(node, ast.Attribute):
@@ -102,21 +102,21 @@ def ast_call_name(node: ast.AST) -> str:
 
 
 def _node_line(node: ast.AST) -> int:
-    """读取带源码位置的 AST 节点行号。"""
+    """Read the line number of an AST node with source location."""
     if isinstance(node, ast.Module):
         return 0
     return cast(ast.expr | ast.stmt, node).lineno
 
 
 def _node_column(node: ast.AST) -> int:
-    """读取带源码位置的 AST 节点列号。"""
+    """Read the column number of an AST node with source location."""
     if isinstance(node, ast.Module):
         return 0
     return cast(ast.expr | ast.stmt, node).col_offset
 
 
 def is_ir_factory_provider_value(node: ast.AST) -> bool:
-    """判断 AST 表达式是否为 IR factory provider 值。"""
+    """Determine whether an AST expression is an IR factory provider value."""
     if isinstance(node, ast.Name):
         return node.id == "shim"
     return (
@@ -186,7 +186,7 @@ def _command_basename(value: str) -> str:
 
 
 def is_file_path_call(call_name: str) -> bool:
-    """判断调用名是否属于文件路径读取边界。"""
+    """Determine whether a call name belongs to a file-path read boundary."""
     return call_name in {
         "open",
         "Path",
@@ -196,7 +196,7 @@ def is_file_path_call(call_name: str) -> bool:
 
 
 def is_support_ir_literal(value: str) -> bool:
-    """判断字符串是否引用 support IR literal。"""
+    """Determine whether a string references a support IR literal."""
     return value == "support.ll" or "support/support.ll" in value
 
 

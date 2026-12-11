@@ -1,4 +1,4 @@
-"""编译器 gate 的一个阶段实现。"""
+"""Stage implementation for a compiler gate."""
 
 from __future__ import annotations
 
@@ -8,13 +8,14 @@ __all__: list[str] = []
 
 
 def run(state: CompilerGateState) -> object:
-    """执行当前 gate 阶段。
+    """Execute the current gate stage.
 
     Args:
-        state: gate 阶段共享状态。
+        state: Shared state across gate stages.
 
     Returns:
-        更新后的 gate 状态。"""
+        Updated gate state.
+    """
     state.checks = {
         "normal_scope_exit_runs_external_nested_cleanup": False,
         "unwind_scope_exit_runs_external_nested_cleanup": False,

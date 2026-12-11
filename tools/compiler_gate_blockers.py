@@ -323,7 +323,7 @@ def build_remaining_track_evidence(
     exception_summary: dict[str, object] | None,
     result_by_name: dict[str, GateCommandResult],
 ) -> list[dict[str, object]]:
-    """构建各条主线的剩余完成证据与阻塞项。"""
+    """Build remaining completion evidence and blockers for each mainline."""
     specs = _build_remaining_track_specs(
         command_passed=command_passed,
         exception_summary=exception_summary,
