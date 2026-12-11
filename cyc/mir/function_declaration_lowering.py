@@ -313,6 +313,7 @@ class FunctionDeclarationLoweringMixin:
             return_type=return_type,
             is_synthetic_helper=(
                 func.symbol_identity.instance_kind == FunctionInstanceKind.SYNTHETIC
+                or func.provenance.builtin_module is not None
                 or func.span is None
                 or func.span.is_synthetic
             ),
@@ -556,6 +557,7 @@ class FunctionDeclarationLoweringMixin:
                 not is_entry
                 and (
                     func.symbol_identity.instance_kind == FunctionInstanceKind.SYNTHETIC
+                    or func.provenance.builtin_module is not None
                     or func.span is None
                     or func.span.is_synthetic
                 )
@@ -763,8 +765,11 @@ def _collect_user_debug_variable_names(
                     for _, exc_var, _ in node.except_clauses
                     if exc_var is not None
                 )
-        elif isinstance(node, HirMatch):
-            if node.span is not None and not node.span.is_synthetic:
-                for case in node.cases:
-                    _collect_match_pattern_bindings(case, names)
+        elif (
+            isinstance(node, HirMatch)
+            and node.span is not None
+            and not node.span.is_synthetic
+        ):
+            for case in node.cases:
+                _collect_match_pattern_bindings(case, names)
     return (user_params, frozenset(names))

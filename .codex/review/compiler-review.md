@@ -1,5 +1,19 @@
 # Cy 编译器 Review 与例子工作记录
 
+## 2026-12-11 内建模块特化函数 DWARF 行号泄漏根因修复
+
+- 在 DAP 真机 PTY 断点回归中发现，调用 `print(val)` 的程序在用户源文件第 3 行下断点时会命中两次
+  （`breakpoint 5.1` 与 `breakpoint 5.2`）：原因是 `builtins/print.cy` 经变参特化生成的
+  `print__va_*` 未设置 `origin_source_path`，且 `cyc/mir/function_declaration_lowering.py`
+  计算 `is_synthetic_helper` 时未检查 `func.provenance.builtin_module is not None`，导致
+  `ModuleDebugInfoEmitter` 回退将 `builtins/print.cy` 的第 3–8 行发射进用户 `.cy` 文件的
+  DWARF 行号表。
+- 在 `cyc/mir/function_declaration_lowering.py` 的方法与顶层函数 lowering 入口统一将
+  `func.provenance.builtin_module is not None` 归入 `is_synthetic_helper`：默认非 `-g`
+  编译与运行时 ABI 完全不变；`-g` 编译下内建特化不再污染用户文件 DWARF，侧车清单标记为
+  `is_internal=True, source_path=None`。已由 `tests/unit/test_dwarf_debug_build.py`（4 项）
+  与 `dap/tests/test_dap_session_e2e.py`（12 项）验证通过。
+
 ## 2026-12-08 引用目标与特化 ABI 的隔离复核
 
 - 多目标读取不仅可同时含名字与字段/下标，还可含参数或未知目标；现有 deref 会在读取

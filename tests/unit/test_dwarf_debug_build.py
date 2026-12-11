@@ -220,6 +220,36 @@ class DwarfDebugBuildTests(unittest.TestCase):
                     self.assertIn("moved = 12", combined)
                     self.assertIn("hello-cy", combined)
 
+    def test_builtin_print_specialization_does_not_leak_user_dwarf_subprogram(
+        self,
+    ) -> None:
+        """内建 ``print`` 特化函数应标记为 internal，不得将内建模板行号发射到用户文件 DWARF 中。"""
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            source_file = Path(tmpdir) / "print_only.cy"
+            _ = source_file.write_text(
+                "def main() -> int64:\n    val: int64 = 55\n    print(val)\n    return 0\n",
+                encoding="utf-8",
+            )
+            debug_ir, manifest = compile_file_with_debug_manifest(
+                str(source_file),
+                opt_level=0,
+            )
+
+        self.assertNotIn('name: "print"', debug_ir)
+        functions = cast(
+            dict[str, dict[str, object]],
+            manifest.to_json_dict()["functions"],
+        )
+        print_entries = [
+            item
+            for key, item in functions.items()
+            if key.startswith("print__va_")
+        ]
+        self.assertEqual(len(print_entries), 1)
+        self.assertTrue(print_entries[0]["is_internal"])
+        self.assertIsNone(print_entries[0]["source_path"])
+
 
 if __name__ == "__main__":
     _ = unittest.main()
